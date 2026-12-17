@@ -8,7 +8,12 @@ import {
 import { giveFeedback, listFeedback } from "../app/service.ts";
 import { feedbackView } from "../app/view.ts";
 
-const STATUS = { not_found: 404, denied: 403, bad_request: 400 } as const;
+const STATUS = {
+  not_found: 404,
+  denied: 403,
+  bad_request: 400,
+  conflict: 409,
+} as const;
 
 function fail(c: Context, e: unknown) {
   if (e instanceof TaskError)

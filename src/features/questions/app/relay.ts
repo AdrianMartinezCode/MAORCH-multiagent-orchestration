@@ -2,7 +2,9 @@
 // confirms it on the page (ADR 0144), or at once when the human set the caller
 // as trusted from the CLI (ADR 0146). `confirmProposal` is the one new caller
 // of `answerQuestion`: the page's route calls it, and `relayAnswer` for a
-// trusted caller.
+// trusted caller. A question in the caller's trees that was already answered
+// says so, with by whom and when; everything else not the caller's stays "no
+// pending question" (ADR 0147).
 
 import { staleThread } from "../../../core/app/dismiss.ts";
 import { readableTask, TaskError } from "../../../core/app/task-service.ts";
@@ -39,7 +41,9 @@ export function proposeAnswer(
     `no pending question ${id} of yours`,
     "not_found",
   );
-  if (q?.status !== "pending") throw refused;
+  // Nothing outside the caller's trees, and no dismissed question, reveals more
+  // than "not yours"; only then is "already answered" said, with by whom (ADR 0147).
+  if (!q || q.answeredBy === "cancel") throw refused;
   const taskId = taskIdOf(q.thread);
   if (
     !taskId ||
@@ -47,6 +51,12 @@ export function proposeAnswer(
     !inTreeOf(store, caller, taskId)
   ) {
     throw refused;
+  }
+  if (q.status !== "pending") {
+    throw new TaskError(
+      `question ${id} was already answered by ${answeredByText(q)} at ${q.answeredAt}`,
+      "conflict",
+    );
   }
   let line: string;
   try {
@@ -64,6 +74,13 @@ export function proposeAnswer(
   });
   deps.events?.emit({ type: "question_proposed", question });
   return { question, taskId };
+}
+
+/** Who answered: the human, or the trusted session whose proposal was applied. */
+function answeredByText(q: Question): string {
+  return q.answeredBy === "relayed"
+    ? `${q.proposal?.by ?? "a session"} (trusted relay)`
+    : "the human";
 }
 
 /** Whether the human trusts `caller`'s relayed answers; read on every call, so revoking is immediate (ADR 0146). */

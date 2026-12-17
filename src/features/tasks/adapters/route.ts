@@ -17,7 +17,12 @@ import {
 } from "../../../core/app/task-service.ts";
 import { isFinal } from "../../../core/domain/task.ts";
 
-const STATUS = { not_found: 404, denied: 403, bad_request: 400 } as const;
+const STATUS = {
+  not_found: 404,
+  denied: 403,
+  bad_request: 400,
+  conflict: 409,
+} as const;
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   const b = await c.req.json().catch(() => null);

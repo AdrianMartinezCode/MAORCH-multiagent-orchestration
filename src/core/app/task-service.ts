@@ -96,7 +96,7 @@ export type TaskServiceDeps = {
 export class TaskError extends Error {
   constructor(
     message: string,
-    readonly code: "not_found" | "denied" | "bad_request",
+    readonly code: "not_found" | "denied" | "bad_request" | "conflict",
   ) {
     super(message);
   }

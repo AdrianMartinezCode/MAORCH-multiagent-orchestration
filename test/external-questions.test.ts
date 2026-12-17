@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/adapters/http/app.ts";
 import { EventBus } from "../src/adapters/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/system/ids.ts";
+import { TaskError } from "../src/core/app/task-service.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { proposeAnswer } from "../src/features/questions/app/relay.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
@@ -321,6 +323,85 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
     expect(h.store.threadMessages("task:t_c")[0]?.body).toMatch(
       /\(relayed by external:term, confirmed by the human\)$/,
     );
+  });
+});
+
+describe("an answered question is told apart from one that is not yours (ADR 0147)", () => {
+  const relay = (choices: string[], id = "q1") =>
+    tool("answer_question", { question_id: id, choices });
+  const caught = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (e) {
+      return e;
+    }
+    return undefined;
+  };
+
+  it("says the human already answered a question of the caller's own tree", async () => {
+    ask("task:t_c");
+    await relay(["Yes"]);
+    const before = h.store.questions.get("q1")?.proposal;
+    const answered = h.store.questions.answer("q1", "No", "human");
+    expect(await relay(["Yes"])).toContain(
+      `question q1 was already answered by the human at ${answered.answeredAt}`,
+    );
+    expect(h.store.questions.get("q1")?.proposal).toEqual(before);
+  });
+
+  it("says a trusted relay already answered it, and by whom", async () => {
+    h.store.externals.setTrustAnswers("term", true);
+    ask("task:t_c");
+    expect(await relay(["Yes"])).toMatchObject({ status: "answered" });
+    const at = h.store.questions.get("q1")?.answeredAt;
+    expect(await relay(["No"])).toContain(
+      `question q1 was already answered by external:term (trusted relay) at ${at}`,
+    );
+    expect(h.store.questions.get("q1")?.answer).toBe("Yes");
+  });
+
+  it("keeps an answered question of another caller's task as not yours", async () => {
+    waitingTask(h.store, "t_x", "external:other");
+    ask("task:t_x");
+    h.store.questions.answer("q1", "Yes", "human");
+    const out = await relay(["Yes"]);
+    expect(out).toContain("no pending question q1 of yours");
+    expect(out).not.toContain("already answered");
+  });
+
+  it("keeps a question dismissed with its task as not found", async () => {
+    ask("task:t_c");
+    h.store.tasks.setState("t_c", "canceled");
+    h.store.questions.dismissThread("task:t_c");
+    expect(h.store.questions.get("q1")?.answeredBy).toBe("cancel");
+    const out = await relay(["Yes"]);
+    expect(out).toContain("no pending question");
+    expect(out).not.toContain("already answered");
+  });
+
+  it("proposeAnswer throws a conflict for an answered question of the caller's tree", () => {
+    ask("task:t_c");
+    h.store.questions.answer("q1", "Yes", "human");
+    const err = caught(() =>
+      proposeAnswer({ store: h.store }, "external:term", "q1", {
+        choices: ["Yes"],
+      }),
+    );
+    expect(err).toBeInstanceOf(TaskError);
+    expect(err).toMatchObject({ code: "conflict" });
+  });
+
+  it("proposeAnswer throws not_found for an answered question of another's tree", () => {
+    waitingTask(h.store, "t_x", "external:other");
+    ask("task:t_x");
+    h.store.questions.answer("q1", "Yes", "human");
+    const err = caught(() =>
+      proposeAnswer({ store: h.store }, "external:term", "q1", {
+        choices: ["Yes"],
+      }),
+    );
+    expect(err).toBeInstanceOf(TaskError);
+    expect(err).toMatchObject({ code: "not_found" });
   });
 });
 
