@@ -5,6 +5,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { trustsAnswers } from "../../core/app/notices.ts";
 import {
   TaskError,
   type TaskServiceDeps,
@@ -95,7 +96,10 @@ function externalServer(
     { name: "agentbus", version: "0.1.0" },
     {
       capabilities: { tools: {} },
-      instructions: noticeInstructions(session || undefined),
+      instructions: noticeInstructions(
+        session || undefined,
+        trustsAnswers(deps.store, caller),
+      ),
     },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({

@@ -12,6 +12,7 @@ import { hookEntry } from "../src/adapters/cli/notices-hook.ts";
 import { pidFile } from "../src/adapters/cli/notices-pids.ts";
 import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import { createApp } from "../src/adapters/http/app.ts";
+import { noticeInstructions } from "../src/adapters/mcp/external-notices.ts";
 import { systemIds } from "../src/adapters/system/ids.ts";
 import {
   deliverNotices,
@@ -306,7 +307,7 @@ describe("notices over agentbus (ADR 0118)", () => {
     expect(await call(other, "read_notices")).toEqual({ notices: [] });
   });
 
-  it.skip("tells an untrusted session the human confirms its relays, a trusted one that they reach the agent at once (ADR 0147)", async () => {
+  it("tells an untrusted session the human confirms its relays, a trusted one that they reach the agent at once (ADR 0147)", async () => {
     const untrusted = (await connect()).getInstructions() ?? "";
     expect(untrusted).toContain("they confirm it on the page.");
     expect(untrusted).not.toContain("reaches the agent at once");
@@ -343,6 +344,24 @@ describe("notices over agentbus (ADR 0118)", () => {
       notices: string[];
     };
     expect(body.notices).toHaveLength(2);
+  });
+});
+
+describe("noticeInstructions (ADR 0147)", () => {
+  it("is the untrusted text by default and when told the caller is not trusted", () => {
+    expect(noticeInstructions("s", false)).toBe(noticeInstructions("s"));
+    expect(noticeInstructions("s", false)).toMatch(
+      /they confirm it on the page\.$/,
+    );
+  });
+
+  it("tells a trusted caller its relay reaches the agent at once", () => {
+    const text = noticeInstructions("s", true);
+    expect(text).toContain("reaches the agent at once");
+    expect(text).toContain(
+      "Questions to the human are the human's: ask the user here, and relay only their own answer with answer_question; they trust this session's relays, so it reaches the agent at once, with no Confirm on the page. Never answer for them.",
+    );
+    expect(text).not.toContain("they confirm it on the page");
   });
 });
 
