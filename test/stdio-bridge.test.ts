@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { desktopEntry } from "../src/adapters/cli/commands.ts";
 import { createApp } from "../src/adapters/http/app.ts";
 import { externalTools } from "../src/adapters/mcp/external.ts";
-import { NOTICE_TOOLS } from "../src/adapters/mcp/external-notices.ts";
+import {
+  NOTICE_TOOLS,
+  noticeInstructions,
+} from "../src/adapters/mcp/external-notices.ts";
 import { runStdioBridge } from "../src/adapters/mcp/stdio-bridge.ts";
 import { systemIds } from "../src/adapters/system/ids.ts";
 import { APPROVAL_TOOL_DEFS } from "../src/features/approvals/adapters/mcp.ts";
@@ -146,6 +149,29 @@ describe("stdio bridge (ADR 0072)", () => {
     expect(h.store.subscriptions.list(who).map((s) => s.target)).toEqual([
       `task:${created.task_id}`,
     ]);
+  });
+
+  it("tells a trusted caller its relays reach the agent at once (ADR 0147)", async () => {
+    const { token } = h.store.externals.add("desk");
+    h.store.externals.setTrustAnswers("desk", true);
+    const client = await bridged(token);
+    expect(client.getInstructions()).toContain("reaches the agent at once");
+    expect(client.getInstructions()).not.toContain(
+      "they confirm it on the page",
+    );
+  });
+
+  it("starts with the static untrusted text when the server cannot be reached (ADR 0147)", async () => {
+    const { token } = h.store.externals.add("desk");
+    h.store.externals.setTrustAnswers("desk", true);
+    const client = await bridged(
+      token,
+      async () => {
+        throw new TypeError("fetch failed");
+      },
+      "sess-1",
+    );
+    expect(client.getInstructions()).toBe(noticeInstructions("sess-1"));
   });
 
   it("says when the token is refused or the server is down", async () => {
