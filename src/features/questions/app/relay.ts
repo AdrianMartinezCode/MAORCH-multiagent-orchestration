@@ -7,6 +7,7 @@
 // pending question" (ADR 0147).
 
 import { staleThread } from "../../../core/app/dismiss.ts";
+import { trustsAnswers } from "../../../core/app/notices.ts";
 import { readableTask, TaskError } from "../../../core/app/task-service.ts";
 import { taskIdOf } from "../../../core/domain/task.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -81,16 +82,6 @@ function answeredByText(q: Question): string {
   return q.answeredBy === "relayed"
     ? `${q.proposal?.by ?? "a session"} (trusted relay)`
     : "the human";
-}
-
-/** Whether the human trusts `caller`'s relayed answers; read on every call, so revoking is immediate (ADR 0146). */
-export function trustsAnswers(
-  store: Pick<Repositories, "externals">,
-  caller: Caller,
-): boolean {
-  if (!caller.startsWith("external:")) return false;
-  const name = caller.slice("external:".length);
-  return store.externals.get(name)?.trustsAnswers === true;
 }
 
 /**

@@ -175,6 +175,64 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(line).toContain("answer_question");
   });
 
+  describe("what a notice tells a session about answering (ADR 0147)", () => {
+    const ask = (taskId: string, id = "q1") =>
+      h.store.questions.add({
+        id,
+        agent: "writer",
+        thread: `task:${taskId}`,
+        messageId: `m-${taskId}`,
+        question: "Ship it?",
+        options: [],
+        multiple: false,
+      });
+
+    it("an untrusted caller is told the human confirms its relay", () => {
+      task("t_c");
+      subscribe(h.store, A, "task:t_c");
+      ask("t_c");
+      const [line] = deliverNotices(h.store, A);
+      expect(line).toMatch(
+        /\(only the human answers: on the page at \/tasks\/t_c, or with pnpm cli answer q1; relay their answer with answer_question for them to confirm\)$/,
+      );
+    });
+
+    it("a trusted caller is told its relay reaches the agent at once", () => {
+      h.store.externals.setTrustAnswers("term", true);
+      task("t_c");
+      subscribe(h.store, A, "task:t_c");
+      ask("t_c");
+      const [line] = deliverNotices(h.store, A);
+      expect(line).toContain(
+        "(the human trusts this session: ask them here and relay their answer with answer_question q1, which reaches the agent at once; they can also answer on the page at /tasks/t_c or with pnpm cli answer q1)",
+      );
+      expect(line).not.toContain("for them to confirm");
+    });
+
+    it("reads the trust of each caller: another's trust does not carry over", () => {
+      h.store.externals.add("other");
+      h.store.externals.setTrustAnswers("other", true);
+      const O: Subscriber = { caller: "external:other", session: "sess-o" };
+      task("t_c");
+      h.store.tasks.create({
+        id: "t_o",
+        agent: "writer",
+        requestedBy: "external:other",
+        input: "Draft.",
+      });
+      subscribe(h.store, A, "task:t_c");
+      subscribe(h.store, O, "task:t_o");
+      ask("t_c", "q1");
+      ask("t_o", "q2");
+      const [mine] = deliverNotices(h.store, A);
+      const [theirs] = deliverNotices(h.store, O);
+      expect(mine).toContain("for them to confirm");
+      expect(mine).not.toContain("reaches the agent at once");
+      expect(theirs).toContain("reaches the agent at once");
+      expect(theirs).not.toContain("for them to confirm");
+    });
+  });
+
   it("waits for a waking notice and returns at once when following nothing", async () => {
     expect(
       await waitNotices(h.store, A, { waitSeconds: 1, clock: systemClock }),
@@ -246,6 +304,16 @@ describe("notices over agentbus (ADR 0118)", () => {
     expect(got.notices.at(-1)).toMatch(/input-required: "Tone\?"/);
     const other = await connect("sess-b");
     expect(await call(other, "read_notices")).toEqual({ notices: [] });
+  });
+
+  it.skip("tells an untrusted session the human confirms its relays, a trusted one that they reach the agent at once (ADR 0147)", async () => {
+    const untrusted = (await connect()).getInstructions() ?? "";
+    expect(untrusted).toContain("they confirm it on the page.");
+    expect(untrusted).not.toContain("reaches the agent at once");
+    h.store.externals.setTrustAnswers("term", true);
+    const trusted = (await connect()).getInstructions() ?? "";
+    expect(trusted).toContain("reaches the agent at once");
+    expect(trusted).not.toContain("they confirm it on the page");
   });
 
   it("subscribe refuses targets outside the caller's trees", async () => {

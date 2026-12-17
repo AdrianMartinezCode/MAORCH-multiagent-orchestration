@@ -31,7 +31,20 @@ const PAGE = 500;
 
 /** What notices read: tasks, subscriptions and what waits on the human. */
 export type NoticeStore = Transactional &
-  Pick<Repositories, "tasks" | "subscriptions" | "approvals" | "questions">;
+  Pick<
+    Repositories,
+    "tasks" | "subscriptions" | "approvals" | "questions" | "externals"
+  >;
+
+/** Whether the human trusts `caller`'s relayed answers; read on every call, so revoking is immediate (ADR 0146). */
+export function trustsAnswers(
+  store: Pick<Repositories, "externals">,
+  caller: Caller,
+): boolean {
+  if (!caller.startsWith("external:")) return false;
+  const name = caller.slice("external:".length);
+  return store.externals.get(name)?.trustsAnswers === true;
+}
 
 /** A session id as Claude Code writes it; anything else is refused. */
 export const isSessionId = (s: string): boolean =>
@@ -295,6 +308,7 @@ export function pendingNotices(
     });
     told.add(a.id);
   }
+  const trusted = trustsAnswers(store, who.caller);
   for (const q of store.questions.pending()) {
     waiting.add(q.id);
     const hit = inTask(q.thread);
@@ -302,8 +316,11 @@ export function pendingNotices(
     const options = q.options.length
       ? ` options: ${q.options.join(" | ")}`
       : "";
+    const how = trusted
+      ? `(the human trusts this session: ask them here and relay their answer with answer_question ${q.id}, which reaches the agent at once; they can also answer on the page at /tasks/${hit.task.id} or with pnpm cli answer ${q.id})`
+      : `(only the human answers: on the page at /tasks/${hit.task.id}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`;
     notices.push({
-      line: `${NOTICE_PREFIX} [${q.agent} · ${hit.task.id}] asks the human: "${clip(q.question, 200)}"${clip(options, 160)} (only the human answers: on the page at /tasks/${hit.task.id}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`,
+      line: `${NOTICE_PREFIX} [${q.agent} · ${hit.task.id}] asks the human: "${clip(q.question, 200)}"${clip(options, 160)} ${how}`,
       wakes: true,
     });
     told.add(q.id);
