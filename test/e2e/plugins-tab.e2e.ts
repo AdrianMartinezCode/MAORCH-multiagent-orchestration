@@ -25,6 +25,9 @@ let server: ChildProcess;
 let browser: Browser;
 let page: Page;
 
+// After a page load, `/api/plugins` answers only once every startup read is
+// served (about 0.9 s on an idle machine), so the default 1 s poll fails under load.
+const LOADED = { timeout: 15_000 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nav = () => page.getByRole("navigation", { name: "Sections" });
 const list = () => page.getByRole("navigation", { name: "Plugins" });
@@ -66,7 +69,7 @@ beforeAll(async () => {
     ],
     { stdio: "ignore" },
   );
-  for (let i = 0; i < 100 && !existsSync(urlFile); i++) await wait(100);
+  for (let i = 0; i < 300 && !existsSync(urlFile); i++) await wait(100);
   const url = new URL(readFileSync(urlFile, "utf8").trim());
   origin = url.origin;
   token = url.search;
@@ -91,11 +94,11 @@ describe("the nav entry", () => {
     expect(names[at - 1]).toBe("Agents");
     expect(names[at + 1]).toBe("Memory");
     const count = nav().locator("#nav-count-plugins");
-    await expect.poll(() => count.textContent()).toBe("2 to fix");
+    await expect.poll(() => count.textContent(), LOADED).toBe("2 to fix");
     expect(await count.getAttribute("class")).toBe("nav-count warn");
     const pillTitle = () => page.locator(".needs-pill").getAttribute("title");
     // The pill reads "Loading…" until the needs list arrives.
-    await expect.poll(pillTitle).toMatch(/need/);
+    await expect.poll(pillTitle, LOADED).toMatch(/need/);
     const pill = await pillTitle();
     await nav().getByRole("link", { name: "Plugins" }).click();
     await page.waitForURL(/\/plugins/);
@@ -107,7 +110,7 @@ describe("the list", () => {
   it("lists faulty, video, audio in that order, with state and summary, and opens the first", async () => {
     await open("/plugins");
     await expect
-      .poll(() => hrefs())
+      .poll(() => hrefs(), LOADED)
       .toEqual(["/plugins/faulty", "/plugins/video", "/plugins/audio"]);
     await page.waitForURL(/\/plugins\/faulty$/);
     const rows = list().getByRole("link");
@@ -150,7 +153,7 @@ describe("a plugin's page", () => {
   it("names the broken one by its registered id, with the manifest id and the fix", async () => {
     await open("/plugins/faulty");
     const text = async () => (await pane().textContent()) ?? "";
-    await expect.poll(text).toContain("Manifest id");
+    await expect.poll(text, LOADED).toContain("Manifest id");
     const t = await text();
     expect(t).toContain("broken · differs");
     expect(t).toContain("Set id: faulty in .agentbus/plugin.md");
@@ -171,7 +174,7 @@ describe("a plugin's page", () => {
   it("says code off once, naming the agent, and shows each fact's command", async () => {
     await open("/plugins/video");
     const notices = pane().locator(".notice");
-    await expect.poll(() => notices.count()).toBe(1);
+    await expect.poll(() => notices.count(), LOADED).toBe(1);
     const text = (await notices.textContent()) ?? "";
     expect(text).toContain("video.encoder");
     expect(text).toContain("Editor runs.");
@@ -192,7 +195,7 @@ describe("a plugin's page", () => {
     await open("/plugins/audio");
     const heads = pane().locator(".pl-group h4");
     await expect
-      .poll(() => heads.allTextContents())
+      .poll(() => heads.allTextContents(), LOADED)
       .toEqual([
         "Agents · 2",
         "Teams · 1",
@@ -224,7 +227,7 @@ describe("a plugin's page", () => {
   it("answers an id the server does not have", async () => {
     await open("/plugins/nope");
     await expect
-      .poll(async () => (await pane().textContent()) ?? "")
+      .poll(async () => (await pane().textContent()) ?? "", LOADED)
       .toContain("No plugin nope on this server.");
     await pane().getByRole("link", { name: "Show all plugins" }).click();
     await page.waitForURL(/\/plugins(\/faulty)?$/);
@@ -260,7 +263,7 @@ describe("a plugin turned off from the terminal", () => {
   it("updates the open tab without a reload", async () => {
     await open("/plugins/video");
     const count = nav().locator("#nav-count-plugins");
-    await expect.poll(() => count.textContent()).toBe("2 to fix");
+    await expect.poll(() => count.textContent(), LOADED).toBe("2 to fix");
     execFileSync(TSX, [
       "src/cli.ts",
       "plugins",
