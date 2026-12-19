@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { projectPath } from "../../../adapters/git/workspace.ts";
+import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
 import type { CaseWorkspace } from "../domain/case.ts";
 import type {
   TrialWorkspace,
@@ -45,6 +46,13 @@ function repoPath(path: string): string {
   }
   return path;
 }
+
+/**
+ * Where trial workspaces go: `data/evals/workspaces/` of this server (git-ignored,
+ * inside the project, so inside the `~` that core agents list in `workspaces:`).
+ */
+export const trialWorkspacesDirFor = (agentsDir: string): string =>
+  join(corePluginRoot(agentsDir).serverRoot, "data", "evals", "workspaces");
 
 const FIXTURE_NAME = /^[a-z][a-z0-9-]*$/;
 

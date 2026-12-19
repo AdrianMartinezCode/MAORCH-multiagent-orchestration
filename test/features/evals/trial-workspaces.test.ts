@@ -12,7 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GitTrialWorkspaces } from "../../../src/features/evals/adapters/git-trial-workspaces.ts";
+import {
+  GitTrialWorkspaces,
+  trialWorkspacesDirFor,
+} from "../../../src/features/evals/adapters/git-trial-workspaces.ts";
 
 const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), "trial-ws-")));
 const git = (cwd: string, ...args: string[]) =>
@@ -191,6 +194,12 @@ describe("GitTrialWorkspaces.create of a repo", () => {
       ws.create({ kind: "repo", path: tmp(), ref: "abc1234" }, "run1/r"),
     );
     expect(existsSync(join(baseDir, "run1/r"))).toBe(false);
+  });
+});
+
+describe("trialWorkspacesDirFor", () => {
+  it("is data/evals/workspaces of the project that owns agents/", () => {
+    expect(trialWorkspacesDirFor("/p/agents")).toBe("/p/data/evals/workspaces");
   });
 });
 
