@@ -21,7 +21,7 @@ Each pass rate comes with its `n` (how many tasks it was judged on) and a Wilson
 
 A **version** is a git commit that touched the folder of the target: `agents/<id>/` for an agent, `teams/<id>/` for a team, and the plugin's own repo for a plugin agent. It is shown as `sha7 date subject`, newest first, so you can see whether the rate moved after a change. Outside a git repo there are none.
 
-Tasks that belong to eval runs are left out of every scorecard, and a team's tree with them. Suites and runs come in a later part.
+Tasks that belong to eval runs are left out of every scorecard, and a team's tree with them. Cases are described below; the runner that runs them comes in a later part.
 
 ## Profiles
 
@@ -41,6 +41,45 @@ Text for people.
 `name` must equal the file name. This repo has `default`, `coder`, `checker`, `lead`, `writer`, `operator` and `team`.
 
 An agent picks its profile with `eval_profile: <name>` in `agent.md`; without it, it gets `default`. A team uses the same key in `team.md` and defaults to `team`. A plugin's agent is scored by the core profiles. A name that matches no file is reported as an error and the target has no scorecard until it is fixed. A broken profile file is reported too, and does not hide the others.
+
+## Cases
+
+A case is a task input plus the checks that say whether a trial passed. It is a markdown file, like everything else an agent owns ([ADR 0162](../decisions/0162-evals.md) §4):
+
+- `agents/<id>/evals/<suite>/<case>.md` for an agent, `teams/<id>/evals/<suite>/<case>.md` for a team, and the same folders under a plugin's `.agentbus/agents/` and `.agentbus/teams/` (their targets are `<plugin>.<name>` and `team:<plugin>.<name>`).
+- `<suite>` is a folder: `regression` (should sit near 100%), `capability` (the growth target) or `evals-holdout` (held-out cases: the runner reads them in code, and the gate denies every agent a read, search or command that names the folder, `evals_holdout_path/1`). A folder of any other name under `evals/` is a load error, so a typo such as `regresion/` never hides cases.
+
+```markdown
+---
+suite: regression             # must match the folder; `holdout` for evals-holdout
+trials: 3                     # default 3
+workspace: fixture:small-ts   # a copy of evals/fixtures/small-ts; or give repo and ref instead
+budget_usd: 1
+checks:                       # code graders, one dimension each; a dimension is used once
+  - { dim: success, state: completed }
+  - { dim: checks-pass, run: "pnpm test" }
+  - { dim: in-scope, files_within: ["src/slug.ts"] }
+  - { dim: policy, no_denials: true }
+judge: [covers-request]       # rubrics, graded in a later part
+source: t_1a2b3c4d            # the real task this case came from
+---
+The task input.
+
+## Reference
+What a passing answer contains (optional).
+```
+
+- **Checks** are `state` (a task state), `run` (a command, `eval_check`), `files_within` (paths or globs), `no_denials: true`, `max_questions`, `max_cost_usd`, `max_turns` and `result_matches` (a regular expression, matched without regard to case). Each check has a `dim` (lowercase letters, digits, `-`) and exactly one of them.
+- **A workspace** is `workspace: fixture:<name>` (or no workspace, for a target that needs none), or the two keys `repo: <path>` (absolute, or starting with `~/`) and `ref: <sha>` (7 to 40 hex characters) to replay a past task at its base commit. Not both.
+- **A bad file** is a load error that names the file and the field, and never stops the other cases from loading.
+
+Examples: `agents/builder/evals/regression/slugify.md` (make the failing tests of `evals/fixtures/small-ts` pass, within `src/slug.ts`) and `agents/reviewer/evals/regression/seeded-pagination-bug.md` (a diff with an off-by-one; the result must name it).
+
+### Fixtures and trial workspaces
+
+`evals/fixtures/<name>/` is a plain folder, not a repo. Each trial gets its own copy as a fresh git repo with one commit (any file named `.git` in the fixture is left out), so a trial never sees another's changes. `repo:` plus `ref:` gives a git worktree of that repo at that commit instead.
+
+The workspaces go in `data/evals/workspaces/<run>/<case>-<trial>/`, in this server's git-ignored `data/`. That is inside `~`, which every core agent that works in folders already lists in `workspaces:` ([ADR 0073](../decisions/0073-task-workspace.md)), so a trial needs no change to an agent or to the gate. A passed trial's workspace is removed; a failed trial's is kept, and its path is what the run records.
 
 ## Reading scorecards
 
