@@ -713,6 +713,68 @@ const SECRET_CASES: GateCase[] = [
     }),
     expected: deny("claude_memory_path/1"),
   },
+  // Held-out eval cases (ADR 0162 §4): the runner reads them in code, no agent does.
+  {
+    name: "no agent reads a held-out eval case (ADR 0162)",
+    input: tool("Read", {
+      file_path: "/home/u/repo/agents/builder/evals/evals-holdout/slugify.md",
+    }),
+    expected: deny("evals_holdout_path/1"),
+  },
+  {
+    name: "a Grep rooted in a held-out eval folder is denied (ADR 0162)",
+    input: tool("Grep", {
+      pattern: "x",
+      path: "/home/u/repo/teams/dev/evals/evals-holdout",
+    }),
+    expected: deny("evals_holdout_path/1"),
+  },
+  {
+    name: "a Glob pattern naming a held-out eval folder is denied (ADR 0162)",
+    input: tool("Glob", { pattern: "/home/u/repo/**/evals-holdout/*.md" }),
+    expected: deny("evals_holdout_path/1"),
+  },
+  ...[
+    "ls agents/builder/evals/evals-holdout",
+    "ls ./agents/builder/evals/evals-holdout/",
+    'ls agents/builder/evals/"evals-holdout"',
+    "ls agents/builder/evals/evals-hold'out'",
+    "ls agents/builder/evals/evals-hold\\out",
+    // A glob where the suite folder goes can expand to it.
+    "ls agents/builder/evals/e*",
+    "ls agents/builder/evals/*/slugify.md",
+    "ls agents/builder/evals/$SUITE",
+    "ls agents/builder/evals/{regression,evals-holdout}",
+  ].map(
+    (command): GateCase => ({
+      name: `Bash ${command} is denied (ADR 0162)`,
+      input: tool("Bash", { command }),
+      expected: deny("evals_holdout_path/1"),
+    }),
+  ),
+  {
+    name: "the regression and capability eval folders are still read (ADR 0162)",
+    input: tool("Read", {
+      file_path: "/home/u/repo/agents/builder/evals/regression/slugify.md",
+    }),
+    expected: allow("read_only_tool/1"),
+  },
+  {
+    name: "a Glob over every agent's suite folders is denied (ADR 0162)",
+    input: tool("Glob", { pattern: "/home/u/repo/agents/*/evals/*/*.md" }),
+    expected: deny("evals_holdout_path/1"),
+  },
+  ...[
+    "ls agents/builder/evals/regression",
+    "ls evals/profiles/*.md",
+    "ls evals/fixtures/small-ts",
+  ].map(
+    (command): GateCase => ({
+      name: `Bash ${command} is not a held-out path (ADR 0162)`,
+      input: tool("Bash", { command }),
+      expected: allow("bash_allowed/2"),
+    }),
+  ),
   // Other spellings of the same Bash path (ADR 0149): repeated or `./` steps,
   // quotes, and shell globs.
   ...[
