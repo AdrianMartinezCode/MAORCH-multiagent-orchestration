@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/adapters/http/app.ts";
 import { EventBus } from "../src/adapters/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/system/ids.ts";
+import { deliverNotices, subscribe } from "../src/core/app/notices.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
@@ -177,6 +178,54 @@ describe("answer_question proposes (ADR 0144)", () => {
     expect(out).toBe(
       "error: task t_c waits on a human question (q1); only the human can answer it, on the page or with `pnpm cli answer q1 <option>`; relay your human's own answer with answer_question q1, which they confirm on the page unless they trust this session's relays",
     );
+  });
+});
+
+describe("get_task shows the human questions its task waits on", () => {
+  it("returns a long ask_human question whole, not clipped", async () => {
+    const long = `Proposal: ${"review this file line by line. ".repeat(100)}`;
+    expect(long.length).toBeGreaterThan(3000);
+    h.store.questions.add({
+      id: "q-long",
+      agent: "plugin-onboarder",
+      thread: "task:t_a",
+      messageId: "m-long",
+      question: long,
+      options: ["Approve", "Change"],
+      multiple: false,
+    });
+    const out = (await tool("get_task", { task_id: "t_a" })) as Record<
+      string,
+      unknown
+    >;
+    expect(out.pending_questions).toEqual([
+      {
+        question_id: "q-long",
+        agent: "plugin-onboarder",
+        question: long,
+        options: ["Approve", "Change"],
+        multiple: false,
+      },
+    ]);
+    expect(JSON.stringify(out)).not.toContain("…");
+    // The one-line notice is clipped, and says where the whole text is.
+    const who = { caller: "external:term", session: "s1" };
+    subscribe(h.store, who, "task:t_a");
+    const [line] = deliverNotices(h.store, who);
+    expect(line).toContain(
+      "(cut: the whole question is in get_task t_a, pending_questions)",
+    );
+  });
+
+  it("leaves out answered questions and those of other tasks", async () => {
+    ask("task:t_b", "q-other");
+    ask("task:t_a", "q-done");
+    h.store.questions.answer("q-done", "Yes", "human");
+    const out = (await tool("get_task", { task_id: "t_a" })) as Record<
+      string,
+      unknown
+    >;
+    expect(out.pending_questions).toBeUndefined();
   });
 });
 

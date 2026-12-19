@@ -18,6 +18,7 @@ import {
   waitForFinal,
   watchTask,
 } from "../../../core/app/task-service.ts";
+import { taskIdOf } from "../../../core/domain/task.ts";
 import type { ExternalPart, ExternalTool } from "../../types.ts";
 import {
   EXTERNAL_TASK_SPECS,
@@ -77,10 +78,22 @@ const CALLS: Record<ExternalTaskName, ExternalTool["call"]> = {
     // The question a waiting task asks is in its last state event.
     const asked = events.findLast((e) => e.type === "task.state")?.data
       .question;
+    // What its agents ask the human, whole: notices clip it to one line.
+    const pending = deps.store.questions
+      .pending()
+      .filter((q) => taskIdOf(q.thread) === task.id)
+      .map((q) => ({
+        question_id: q.id,
+        agent: q.agent,
+        question: q.question,
+        options: q.options,
+        multiple: q.multiple,
+      }));
     return {
       ...shown(task),
       ...(task.state === "input-required" &&
         typeof asked === "string" && { question: asked }),
+      ...(pending.length > 0 && { pending_questions: pending }),
       // What features show for the task (ADR 0128).
       ...featureTaskView(deps, caller, task.id),
       subtasks: subtasksOf(deps.store, task.id),

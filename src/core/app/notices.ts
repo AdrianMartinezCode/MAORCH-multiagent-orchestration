@@ -302,8 +302,13 @@ export function pendingNotices(
     const options = q.options.length
       ? ` options: ${q.options.join(" | ")}`
       : "";
+    const asked = clip(q.question, 200);
+    const whole =
+      asked !== clip(q.question, Number.POSITIVE_INFINITY)
+        ? ` (cut: the whole question is in get_task ${hit.task.id}, pending_questions)`
+        : "";
     notices.push({
-      line: `${NOTICE_PREFIX} [${q.agent} · ${hit.task.id}] asks the human: "${clip(q.question, 200)}"${clip(options, 160)} (only the human answers: on the page at /tasks/${hit.task.id}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`,
+      line: `${NOTICE_PREFIX} [${q.agent} · ${hit.task.id}] asks the human: "${asked}"${whole}${clip(options, 160)} (only the human answers: on the page at /tasks/${hit.task.id}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`,
       wakes: true,
     });
     told.add(q.id);
