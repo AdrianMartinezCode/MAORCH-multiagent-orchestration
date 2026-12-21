@@ -1,7 +1,15 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import type { Envelope } from "../src/core/domain/types.ts";
 
@@ -289,6 +297,13 @@ describe("SqliteStore", () => {
   });
 
   it("log shows messages, a denial with its rule, and turns in order", () => {
+    // Pin created_at: the turn's message, audit and turn share one millisecond (the
+    // tie rule orders them), and the later message is one millisecond after.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
     const m1 = store.enqueue(tell("planner", "write a haiku"));
     store.claimNext();
     store.transaction(() => {
@@ -308,6 +323,7 @@ describe("SqliteStore", () => {
       });
       store.complete(m1.id);
     });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.001Z"));
     store.enqueue(tell("planner", "elsewhere", { thread: "t2" }));
 
     const rows = store.log({ thread: "t1" });
