@@ -9,6 +9,8 @@ The live database grew to 2.6 GB, and the table `turn_steps` took 2290 MB of it.
 
 The readers paid for it. `GET /api/agents/builder` answered 370 MB in 28 s, `GET /api/teams` stalled 41 s behind it on the one event loop, and `GET /api/threads/:id/graph` took 1.3 s to answer 442 bytes, because the graph and subagents routes read every full step to find the few that start a subagent.
 
+The step detail was not the only cause. `GET /api/agents/:id` also ran two git commands for each of the agent's 431 worktrees, synchronously, which froze the live server for 10.8 to 18.7 s on its own, so the live "before" times above (28 s and 41 s) include both causes. The git part is [ADR 0178](0178-agent-instances-own-route.md).
+
 Nothing reads `detail` from a step. The audit table (facts, base answer, layer, rules version, action term) and `gate_traces` (the trace, gzipped) already hold it (ADR 0153).
 
 ## Decision
