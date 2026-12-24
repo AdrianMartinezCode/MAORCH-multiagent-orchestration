@@ -10857,7 +10857,7 @@
         },
         {
           "name": "eval_results",
-          "rows": 170
+          "rows": 171
         },
         {
           "name": "eval_labels",
@@ -14636,7 +14636,7 @@
         "table": "eval_results",
         "rows": [
           {
-            "_rowid": 170,
+            "_rowid": 171,
             "id": "er-demo-lb-18",
             "run_id": null,
             "case_id": "real",
@@ -14650,6 +14650,22 @@
             "created_at": "<time>",
             "judge_model": "groq-oss",
             "result_hash": "0123456789abcdef"
+          },
+          {
+            "_rowid": 170,
+            "id": "run-demo-holdout-trial",
+            "run_id": "run-demo-holdout",
+            "case_id": "held-out",
+            "trial": 1,
+            "task_id": "<task156>",
+            "dimension": "trial",
+            "verdict": "pass",
+            "value": 0.2,
+            "grader": "runner",
+            "reason": null,
+            "created_at": "<time>",
+            "judge_model": null,
+            "result_hash": null
           },
           {
             "_rowid": 169,
@@ -15418,25 +15434,9 @@
             "created_at": "<time>",
             "judge_model": null,
             "result_hash": null
-          },
-          {
-            "_rowid": 121,
-            "id": "run-demo-0-add-slugify-1-trial",
-            "run_id": "run-demo-0",
-            "case_id": "add-slugify",
-            "trial": 1,
-            "task_id": "<task131>",
-            "dimension": "trial",
-            "verdict": "pass",
-            "value": 0.15,
-            "grader": "runner",
-            "reason": null,
-            "created_at": "<time>",
-            "judge_model": null,
-            "result_hash": null
           }
         ],
-        "next": 121
+        "next": 122
       }
     },
     {

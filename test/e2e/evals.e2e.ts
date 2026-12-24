@@ -291,7 +291,9 @@ describe("labels and calibration", () => {
       const page = await open("/evals/labels", width);
       await page.locator(".ev-nitem").first().waitFor();
       const first = page.locator(".ev-nitem").first();
-      const headings = await page.locator(".ev-lb-section h4").allTextContents();
+      const headings = await page
+        .locator(".ev-lb-section h4")
+        .allTextContents();
       expect(headings.map((h) => h.split(" ")[0])).toEqual([
         "Needs",
         "Failed",
@@ -299,8 +301,7 @@ describe("labels and calibration", () => {
         "Queued",
         "Labelled",
       ]);
-      const body =
-        (await page.locator(".ev-labels-view").textContent()) ?? "";
+      const body = (await page.locator(".ev-labels-view").textContent()) ?? "";
       for (const words of [
         "Agent unsure",
         "Held out",

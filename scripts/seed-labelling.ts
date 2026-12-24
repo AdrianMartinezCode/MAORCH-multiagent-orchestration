@@ -120,9 +120,7 @@ export function seedLabelling(store: SqliteStore): void {
       .map((l) => l.taskId),
   );
   const free = [
-    ...new Set(
-      evals.judgedItems({ rubric: "overall" }).map((j) => j.taskId),
-    ),
+    ...new Set(evals.judgedItems({ rubric: "overall" }).map((j) => j.taskId)),
   ].filter((id) => !taken.has(id));
   const [unsure, broke, running, agreed, against, overruled] = free;
 
