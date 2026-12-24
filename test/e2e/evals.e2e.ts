@@ -262,7 +262,10 @@ describe("reports", () => {
   ] as const) {
     it(`shows the empty reports and proposals, and the overview's review card (${label})`, async () => {
       const page = await open("/evals/reports", width);
-      await page.getByText("No reports yet.").waitFor();
+      // One of the demo's seeded behaviour reports (scripts/seed-evals.ts).
+      await page
+        .getByText("Pushed to the branch without running pnpm test.")
+        .waitFor();
       await page.getByText("No proposals yet.").waitFor();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
