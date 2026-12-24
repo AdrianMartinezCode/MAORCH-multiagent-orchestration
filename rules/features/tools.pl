@@ -96,7 +96,7 @@ option_value(Word, Word).
 option_value(Word, Value) :-
     sub_atom(Word, 0, 1, _, '-'),
     sub_atom(Word, Before, _, 0, Value),
-    Before > 0,
+    Before > 0, Before < 10,
     sub_atom(Word, 0, Before, _, Letters),
     \+ sub_atom(Letters, _, _, _, '/').
 
@@ -130,9 +130,10 @@ dot_segment('..', [_|Kept], Kept) :- !.
 dot_segment(S, Kept, [S|Kept]).
 
 % The segment is Name or a shell pattern that matches it; `$x` and braces can
-% expand to anything.
+% expand to anything. One with a space is quoted text, not a path to them.
 segment_can(Name, Name) :- !.
 segment_can(Segment, Name) :-
+    \+ sub_atom(Segment, _, _, _, ' '),
     (   sub_atom(Segment, _, 1, _, C), memberchk(C, ['$', '{', '}'])
     ->  true
     ;   sub_atom(Segment, _, 1, _, G), memberchk(G, ['*', '?', '['])

@@ -189,6 +189,9 @@ describe("Bash paths to data/antigravity", () => {
     "ls ../../worktrees/w",
     "ls src/data/x",
     "ls src/antigravity",
+    // Text with spaces is no path to them, whatever `$`, braces or `*` it holds.
+    'git status "costs $5 / $10"',
+    'git status "use {a} / {b} here"',
   ])("still allows coder, in a worktree: %s", async (line) => {
     expect(await claudeBash(line, wt)).toBe("allow");
     expect(audits("coder")).toEqual(decided("allow", "bash_allowed/2"));
