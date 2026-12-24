@@ -56,9 +56,11 @@ describe("calibrationText", () => {
         }),
       ).text;
     expect(text(18, 2)).toBe(
-      "calibrated (agent 18, human 2) · TPR 0.86 · TNR 0.83 · κ 0.69 · n 20",
+      "calibrated · TPR 0.86 · TNR 0.83 · κ 0.69 · n 20",
     );
-    expect(text(20, 0)).toMatch(/^calibrated \(agent 20, human 0\) · TPR /);
+    expect(text(20, 0)).toBe(
+      "calibrated on agent labels · TPR 0.86 · TNR 0.83 · n 20",
+    );
   });
 
   it("counts the dev labels still needed under 20", () => {

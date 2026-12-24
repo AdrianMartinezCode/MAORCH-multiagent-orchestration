@@ -3,6 +3,7 @@ import { api } from "../../api.ts";
 import {
   DIM_LABEL,
   devLabels,
+  humanChecked,
   doubleSince,
   type EvalRange,
   type EvalScorecard,
@@ -228,7 +229,7 @@ export function AgentEvals({ target, name }: Props) {
                 weekly={card.weeks.flatMap((w) =>
                   w.judged?.[d] ? [w.judged[d]] : [],
                 )}
-                {...(!j.calibrated && {
+                {...(!humanChecked(j) && {
                   uncalibrated: {
                     labels: devLabels(calibration, j.rubric),
                     needed: MIN_DEV_LABELS,

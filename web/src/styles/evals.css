@@ -602,6 +602,12 @@
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+/* Calibrated on an agent's labels alone: stated, never green. */
+.ev-chip.plain {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
 
 /* Failure labels, proposals and reports. */
 .ev-labels {
