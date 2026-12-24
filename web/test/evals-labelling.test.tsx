@@ -137,7 +137,10 @@ const calRow = (o: Partial<EvalCalibrationRow> = {}): EvalCalibrationRow => ({
 type Call = { url: URL; init: RequestInit | undefined };
 
 /** A fake server over `items`; change the returned object to change its answers. */
-function serve(items: LabellingItem[] = [], extra: Record<string, unknown> = {}) {
+function serve(
+  items: LabellingItem[] = [],
+  extra: Record<string, unknown> = {},
+) {
   const server = {
     items,
     calls: [] as Call[],
@@ -234,10 +237,8 @@ const page = (
     onRoute={onRoute}
   />
 );
-const open = (
-  query?: Record<string, string>,
-  onRoute?: (r: Route) => void,
-) => render(page(query, onRoute));
+const open = (query?: Record<string, string>, onRoute?: (r: Route) => void) =>
+  render(page(query, onRoute));
 
 const text = (el: Element | null | undefined) =>
   (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -256,8 +257,7 @@ const press = (el: HTMLElement, name: string | RegExp) =>
   fireEvent.click(within(el).getByRole("button", { name }));
 const link = (el: HTMLElement, name: string) =>
   within(el).getByRole("link", { name });
-const headings = () =>
-  screen.queryAllByRole("heading", { level: 4 }).map(text);
+const headings = () => screen.queryAllByRole("heading", { level: 4 }).map(text);
 const region = () =>
   screen.findByRole("region", { name: "Automatic labelling" });
 const toggle = () =>
@@ -981,9 +981,7 @@ describe("empty, failed and refreshed", () => {
   it("refreshes in place and announces more items that need you", async () => {
     const server = serve([item("t_a", { evidence }), item("t_b")]);
     const tree = (signal: number) => (
-      <RefreshContext.Provider value={signal}>
-        {page()}
-      </RefreshContext.Provider>
+      <RefreshContext.Provider value={signal}>{page()}</RefreshContext.Provider>
     );
     const { container, rerender } = render(tree(0));
     const b = await entry(container, "t_b");

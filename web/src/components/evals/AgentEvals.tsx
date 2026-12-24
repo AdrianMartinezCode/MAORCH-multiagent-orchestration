@@ -3,11 +3,11 @@ import { api } from "../../api.ts";
 import {
   DIM_LABEL,
   devLabels,
-  humanChecked,
   doubleSince,
   type EvalRange,
   type EvalScorecard,
   efficiencyChange,
+  humanChecked,
   MIN_DEV_LABELS,
   profileProblem,
   RANGE_LABEL,
