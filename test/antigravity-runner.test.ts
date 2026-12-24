@@ -375,7 +375,7 @@ describe("AntigravityRunner with a fake agy", () => {
     expect(starts()).toHaveLength(1);
   });
 
-  it.each([
+  it.each<[string, Script[], Script?]>([
     ["a tool step with no decision", [send, { ...read, hook: false }]],
     [
       "a tool step for another path than the hook allowed",
@@ -400,8 +400,17 @@ describe("AntigravityRunner with a fake agy", () => {
     ["a malformed line", [send, { raw: "Error: boom" }]],
     ["changed hooks.json", [send, { tamper: "hooks.json" }, read]],
     ["changed mcp_config.json", [send, { tamper: "mcp_config.json" }, read]],
-  ])("stops the turn for good on %s", async (_, steps) => {
-    const { dispatcher, outcomes } = setup({ steps });
+    [
+      "an ACTIVE step with no decision when agy exits with no result",
+      [send, { ...ls, hook: false, states: ["ACTIVE"] }],
+      { result: "none" },
+    ],
+  ])("stops the turn for good on %s", async (_, steps, script) => {
+    // Longer than the test may take: only the end of the run can stop it.
+    const { dispatcher, outcomes } = setup(
+      { steps, ...script },
+      { toolWaitMs: 60_000 },
+    );
     const msg = task();
     await dispatcher.runOnce();
     expectStopped(outcomes, msg);
