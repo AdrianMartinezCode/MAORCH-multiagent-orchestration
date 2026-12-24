@@ -15,8 +15,8 @@ feature_rule(tools, _, tool(_, read(Path, _)), deny, 'secret_path/1') :-
 feature_rule(tools, _, tool(_, edit(Path, _)), deny, 'secret_path/1') :-
     names_agy_run_files(Path), !.
 feature_rule(tools, _, tool(_, bash(Raw, _)), deny, 'secret_path/1') :-
-    agy_word(Raw, Word),
-    reaches_agy_run_files(Word), !.
+    command_path(Raw, Path),
+    names_agy_run_files(Path), !.
 % The human's own Claude Code notes (<config>/projects/*/memory/) are never
 % read by an agent; part 2 offers them read-only through a tool (ADR 0149).
 feature_rule(tools, _, tool(Tool, read(Path, _)), deny, 'claude_memory_path/1') :-
@@ -42,6 +42,12 @@ feature_rule(tools, _, tool(_, edit(Path, Dir)), D, 'edit_in_workspace/2') :- !,
     ( inside(Dir, Path) -> D = allow ; D = deny ).
 feature_rule(tools, _, tool(_, bash(Raw, _)), deny, 'bash_simple/1') :-
     compound_shell(Raw), !.
+% A command can also reach agy's run files without naming them (`../..`, a
+% glob). Tried after the denies above, so their answers keep their rule.
+feature_rule(tools, _, tool(_, bash(Raw, _)), deny, 'secret_path/1') :-
+    agy_word(Raw, Word),
+    may_reach_agy_run_files(Word),
+    reaches_agy_run_files(Word), !.
 feature_rule(tools, Agent, tool(_, bash(_, Cmd)), D, 'bash_allowed/2') :- !,
     ( bash_ok(Agent, Cmd) -> D = allow ; D = deny ).
 feature_rule(tools, Agent, tool(Name, _), D, 'web_allowed/1') :-
@@ -78,11 +84,16 @@ names_agy_run_files(Text) :-
 agy_word(Raw, Word) :- command_path(Raw, Word).
 agy_word(Raw, Word) :- shell_words(Raw, Words), member(Word, Words).
 
+% Only a word with `antigravity` or a shell pattern can: the rest is skipped,
+% which also keeps the gate's trace of a plain command short.
+may_reach_agy_run_files(Word) :-
+    (   sub_atom(Word, _, _, _, antigravity)
+    ;   sub_atom(Word, _, 1, _, C), memberchk(C, ['*', '?', '[', '{', '$'])
+    ), !.
+
 % A Bash word is not resolved the way a read path is, so it reaches them when it
-% names them, puts `..` before them, or resolves to them (globs included) from
-% the folder the command starts in (command_dir/1).
-reaches_agy_run_files(Word) :-
-    names_agy_run_files(Word), !.
+% puts `..` before them, or resolves to them (globs included) from the folder
+% the command starts in (command_dir/1).
 reaches_agy_run_files(Word) :-
     option_value(Word, Path),
     claude_collapse(Path, Collapsed),
