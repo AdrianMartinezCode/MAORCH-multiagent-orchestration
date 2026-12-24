@@ -1396,6 +1396,13 @@
     "adrs": ["0164"]
   },
   {
+    "name": "command_dir/1",
+    "kind": "fact",
+    "scope": "global",
+    "file": "rules/core/gate.pl",
+    "adrs": ["0032", "0033", "0035"]
+  },
+  {
     "name": "handles_feedback/1",
     "kind": "fact",
     "scope": "global",

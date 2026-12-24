@@ -11335,6 +11335,7 @@
               "thread_hops(0)",
               "thread_turns(0)",
               "tainted",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
@@ -11344,7 +11345,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "taint",
-            "rules_version": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rules_version": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "action_term": "tool('Bash',bash('git diff','git diff'))",
             "trace_id": null
           },
@@ -11363,6 +11364,7 @@
             "facts_json": [
               "thread_hops(0)",
               "thread_turns(0)",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
@@ -11372,7 +11374,7 @@
             "base_decision": "deny",
             "base_rule": "bash_simple/1",
             "layer": "decide_rule",
-            "rules_version": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rules_version": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "action_term": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
             "trace_id": 4
           },
@@ -11391,6 +11393,7 @@
             "facts_json": [
               "thread_hops(0)",
               "thread_turns(0)",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
@@ -11400,7 +11403,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "agent",
-            "rules_version": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rules_version": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "action_term": "tool('Bash',bash('git push -u origin fix/greet-typo','git push -u origin fix/greet-typo'))",
             "trace_id": 3
           },
@@ -11420,6 +11423,7 @@
               "thread_hops(0)",
               "thread_turns(0)",
               "tainted",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
@@ -11429,7 +11433,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "taint",
-            "rules_version": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rules_version": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "action_term": "tool('Bash',bash('git status','git status'))",
             "trace_id": 2
           },
@@ -11448,6 +11452,7 @@
             "facts_json": [
               "thread_hops(0)",
               "thread_turns(0)",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
@@ -11457,7 +11462,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "decide_rule",
-            "rules_version": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rules_version": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "action_term": "tool('Bash',bash('git status','git status'))",
             "trace_id": 1
           },
@@ -26848,13 +26853,14 @@
               "thread_hops(0)",
               "thread_turns(0)",
               "tainted",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rulesVersion": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "traced": false
           },
           {
@@ -26875,13 +26881,14 @@
             "facts": [
               "thread_hops(0)",
               "thread_turns(0)",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rulesVersion": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "traced": true
           },
           {
@@ -26902,13 +26909,14 @@
             "facts": [
               "thread_hops(0)",
               "thread_turns(0)",
+              "command_dir('/home/demo/repo')",
               "capability_denied(browser,browser_run_code_unsafe)",
               "capability_risky(browser,browser_file_upload)",
               "capability_risky(browser,browser_fill_form)",
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "f7e50fd46450d6b5187c7527a7097ccae1d6377460bf8518b54fee19fccd428f",
+            "rulesVersion": "d60f6d98d9f0ec5be0591e195ce13e857ca3a582513efa0e0f18cbc24415c392",
             "traced": true
           }
         ],

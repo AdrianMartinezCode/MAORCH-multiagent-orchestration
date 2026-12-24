@@ -15,8 +15,8 @@ feature_rule(tools, _, tool(_, read(Path, _)), deny, 'secret_path/1') :-
 feature_rule(tools, _, tool(_, edit(Path, _)), deny, 'secret_path/1') :-
     names_agy_run_files(Path), !.
 feature_rule(tools, _, tool(_, bash(Raw, _)), deny, 'secret_path/1') :-
-    command_path(Raw, Path),
-    names_agy_run_files(Path), !.
+    agy_word(Raw, Word),
+    reaches_agy_run_files(Word), !.
 % The human's own Claude Code notes (<config>/projects/*/memory/) are never
 % read by an agent; part 2 offers them read-only through a tool (ADR 0149).
 feature_rule(tools, _, tool(Tool, read(Path, _)), deny, 'claude_memory_path/1') :-
@@ -73,6 +73,71 @@ names_agy_run_files(Text) :-
     claude_collapse(Text, Collapsed),
     atomic_list_concat(Segments, '/', Collapsed),
     append(_, [data, antigravity|_], Segments).
+
+% A command's words, whole (braces kept) and cut as command_path/2 cuts them.
+agy_word(Raw, Word) :- command_path(Raw, Word).
+agy_word(Raw, Word) :- shell_words(Raw, Words), member(Word, Words).
+
+% A Bash word is not resolved the way a read path is, so it reaches them when it
+% names them, puts `..` before them, or resolves to them (globs included) from
+% the folder the command starts in (command_dir/1).
+reaches_agy_run_files(Word) :-
+    names_agy_run_files(Word), !.
+reaches_agy_run_files(Word) :-
+    option_value(Word, Path),
+    claude_collapse(Path, Collapsed),
+    atomic_list_concat(Segments, '/', Collapsed),
+    (   append(_, ['..', antigravity|_], Segments)
+    ;   resolves_to_agy_run_files(Path, Segments)
+    ), !.
+
+% The word itself, or for an option (`-f../x`) what follows its letters.
+option_value(Word, Word).
+option_value(Word, Value) :-
+    sub_atom(Word, 0, 1, _, '-'),
+    sub_atom(Word, Before, _, 0, Value),
+    Before > 0,
+    sub_atom(Word, 0, Before, _, Letters),
+    \+ sub_atom(Letters, _, _, _, '/').
+
+% Segments that can be data then antigravity. Inside the folder the command
+% starts in, only a pair that begins no deeper than its first entry counts, so
+% `src/*/*` stays allowed; outside it (also `~` and `$` paths) any pair does.
+resolves_to_agy_run_files(Path, Segments) :-
+    command_dir(Dir),
+    atomic_list_concat(DirSegments0, '/', Dir),
+    without_dots(DirSegments0, DirSegments),
+    (   sub_atom(Path, 0, 1, _, Start), memberchk(Start, ['/', '~', '$'])
+    ->  All = Segments
+    ;   append(DirSegments, Segments, All)
+    ),
+    without_dots(All, Resolved),
+    append(Before, [Data, Run|_], Resolved),
+    segment_can(Data, data),
+    segment_can(Run, antigravity),
+    \+ ( append(DirSegments, _, Resolved),
+         length(DirSegments, Depth),
+         length(Before, Index),
+         Index > Depth ).
+
+% Empty and `.` segments dropped, and each `..` with the segment before it.
+without_dots(Segments, Kept) :-
+    foldl(dot_segment, Segments, [], Reversed),
+    reverse(Reversed, Kept).
+
+dot_segment(S, Kept, Kept) :- ( S == '' ; S == '.' ), !.
+dot_segment('..', [_|Kept], Kept) :- !.
+dot_segment(S, Kept, [S|Kept]).
+
+% The segment is Name or a shell pattern that matches it; `$x` and braces can
+% expand to anything.
+segment_can(Name, Name) :- !.
+segment_can(Segment, Name) :-
+    (   sub_atom(Segment, _, 1, _, C), memberchk(C, ['$', '{', '}'])
+    ->  true
+    ;   sub_atom(Segment, _, 1, _, G), memberchk(G, ['*', '?', '['])
+    ->  catch(wildcard_match(Segment, Name), _, fail)
+    ), !.
 
 % A path or one word of a command naming <config>/projects/<project>/memory/.
 % The config dir is not a fact, so match its usual `.claude` name; an encoded

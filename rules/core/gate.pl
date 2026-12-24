@@ -13,6 +13,8 @@
 % plugin_repo(Plugin, Dir): the repo of a loaded plugin; acting_workspace(Ws): the
 % workspace of the task the agent acts in, absent outside a task (ADR 0164).
 :- dynamic plugin_repo/2, acting_workspace/1.
+% command_dir(Dir): the folder a Bash command starts in, set for Bash calls only.
+:- dynamic command_dir/1.
 % handles_feedback(Agent): it triages feedback on task results (ADR 0126).
 :- dynamic handles_feedback/1.
 % judges_evals(Agent): it reads the items an eval judge task names (ADR 0162).

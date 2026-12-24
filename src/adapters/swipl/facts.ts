@@ -182,9 +182,17 @@ export function contextFacts(input: GateInput): Fact[] {
   return [
     ...threadFacts(input),
     ...taskFacts(input),
+    ...commandFacts(input),
     ...(input.team ? [{ name: "addressed_team", args: [input.team] }] : []),
     ...capabilityFacts(),
   ];
+}
+
+/** `command_dir/1`: the folder a Bash command starts in, so the rules resolve its relative paths. */
+function commandFacts({ action, workdir }: GateInput): Fact[] {
+  return action?.kind === "tool" && action.tool === "Bash" && workdir
+    ? [{ name: "command_dir", args: [realPath(workdir)] }]
+    : [];
 }
 
 /** `task_depth/1`, `task_chain_agent/1`, `open_tasks/1`, `budget_left/1`, `task_over_budget/0` (ADR 0067), `task_landed/1` and `task_registered/1` (ADR 0161), `acting_workspace/1` (ADR 0164). */
