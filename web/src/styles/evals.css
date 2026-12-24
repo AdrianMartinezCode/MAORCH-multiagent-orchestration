@@ -600,7 +600,7 @@
 }
 .ev-chip.accent {
   background: var(--accent-soft);
-  color: var(--accent-ink);
+  color: var(--accent);
 }
 /* Calibrated on an agent's labels alone: stated, never green. */
 .ev-chip.plain {

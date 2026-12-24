@@ -335,10 +335,9 @@ describe("labels and calibration", () => {
       expect(Math.min(...m.rows)).toBeGreaterThanOrEqual(56);
       expect(Math.min(...m.calibration)).toBeGreaterThanOrEqual(28);
       expect(m.filter).toBe(width < 500 ? 2 : 1);
-      await page.screenshot({
-        path: `${SHOTS}/e2e-evals-labels-${label}.png`,
-        fullPage: true,
-      });
+      // The view scrolls in its own box, so a tall window shows the rows.
+      await page.setViewportSize({ width, height: 2400 });
+      await page.screenshot({ path: `${SHOTS}/e2e-evals-labels-${label}.png` });
       // Turning the switch on asks first, naming the cap; Cancel leaves it off.
       const toggle = page.getByRole("switch", { name: "Automatic labelling" });
       await toggle.click();
