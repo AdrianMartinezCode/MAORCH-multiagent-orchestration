@@ -120,7 +120,9 @@ export function seedLabelling(store: SqliteStore): void {
       .map((l) => l.taskId),
   );
   const free = [
-    ...new Set(evals.judgedItems({ rubric: "overall" }).map((j) => j.taskId)),
+    ...new Set(
+      evals.judgedItems({ rubric: "overall" }).map((j) => j.taskId),
+    ),
   ].filter((id) => !taken.has(id));
   const [unsure, broke, running, agreed, against, overruled] = free;
 
@@ -188,9 +190,9 @@ export function seedLabelling(store: SqliteStore): void {
     status: "completed",
     costUsd: 0,
     createdBy: "human",
-    // Older than the other demo runs: it has no trials to open, so it lists last.
-    startedAt: ago(60 * 24 * 30),
-    endedAt: ago(60 * 24 * 30 - 30),
+    // Older than the other runs, so the list still opens on them.
+    startedAt: ago(60 * 24 * 40),
+    endedAt: ago(60 * 24 * 40 - 30),
     pid: null,
     host: null,
   });
@@ -202,5 +204,21 @@ export function seedLabelling(store: SqliteStore): void {
   });
   tasks.setState(held.id, "working");
   tasks.setState(held.id, "completed", { result: "Done." });
+  // Its trial row: a task of a run stays out of the scorecards.
+  evals.addResult({
+    id: `${run}-trial`,
+    runId: run,
+    caseId: "held-out",
+    trial: 1,
+    taskId: held.id,
+    dimension: "trial",
+    verdict: "pass",
+    value: 0.2,
+    grader: "runner",
+    reason: null,
+    createdAt: ago(60 * 24 * 40),
+    judgeModel: null,
+    resultHash: null,
+  });
   judge(held.id, "pass", 36);
 }
