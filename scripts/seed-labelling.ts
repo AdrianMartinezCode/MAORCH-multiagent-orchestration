@@ -190,8 +190,9 @@ export function seedLabelling(store: SqliteStore): void {
     status: "completed",
     costUsd: 0,
     createdBy: "human",
-    startedAt: ago(60 * 24 * 3),
-    endedAt: ago(60 * 24 * 3 - 30),
+    // Older than the other demo runs: it has no trials to open, so it lists last.
+    startedAt: ago(60 * 24 * 30),
+    endedAt: ago(60 * 24 * 30 - 30),
     pid: null,
     host: null,
   });

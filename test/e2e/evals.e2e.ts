@@ -218,7 +218,8 @@ describe("runs", () => {
     it(`lists runs and opens a run's grid without a page scroll (${label})`, async () => {
       const page = await open("/evals/runs", width);
       await page.locator("table.ev-runs tbody tr").first().waitFor();
-      expect(await page.locator("table.ev-runs tbody tr").count()).toBe(3);
+      // Two suites' runs, an older one and the held-out run of the labels demo.
+      expect(await page.locator("table.ev-runs tbody tr").count()).toBe(4);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
@@ -286,51 +287,75 @@ describe("labels and calibration", () => {
     ["1440", 1440],
     ["390", 390],
   ] as const) {
-    it(`lists disagreements first, with the calibration strip and keys (${label})`, async () => {
+    it(`shows an item in every state, what needs the human first (${label})`, async () => {
       const page = await open("/evals/labels", width);
-      await page.locator(".ev-qitem").first().waitFor();
-      const first = page.locator(".ev-qitem").first();
-      expect(await first.getAttribute("class")).toContain("disagree");
-      expect(await first.textContent()).toContain("caller rated");
-      // 20 at a time, the rest behind a button.
-      expect(await page.locator(".ev-qitem").count()).toBe(20);
-      await page.getByRole("button", { name: /^Show \d+ more$/ }).waitFor();
-      // One calibrated judge and one that is not yet.
-      expect(await page.locator(".ev-calibration .ev-chip.ok").count()).toBe(1);
-      expect(
-        await page.locator(".ev-calibration .ev-chip.dashed").count(),
-      ).toBe(1);
+      await page.locator(".ev-lrow").first().waitFor();
+      for (const s of [".ev-nitem", ".ev-nitem.failed"]) {
+        expect(await page.locator(s).count(), s).toBeGreaterThan(0);
+      }
+      for (const s of ["working", "queued", "labelled"]) {
+        expect(await page.locator(`.ev-lrow.${s}`).count(), s).toBeGreaterThan(
+          0,
+        );
+      }
+      const main = page.locator(".ev-labels-view");
+      for (const words of ["Agent unsure", "Held out", "Failed after 2 tries"]) {
+        await main.getByText(words).first().waitFor();
+      }
+      // A card's evidence is closed at first; a row links both of its tasks.
+      const why = page.locator(".ev-nitem details.ev-why").first();
+      expect(await why.getAttribute("open")).toBeNull();
+      await why.locator("summary").click();
+      await why.locator(".ev-evidence li").first().waitFor();
+      const working = page.locator(".ev-lrow.working").first();
+      await working.getByRole("link", { name: /^Judged task t_/ }).waitFor();
+      await working.getByRole("link", { name: /^Live task t_/ }).waitFor();
       const m = await page.evaluate(() => {
-        const q = document.querySelector(".ev-qitem") as HTMLElement;
-        const actions = q.querySelector(".ev-qitem-actions") as HTMLElement;
-        const body = q.querySelector(".ev-qitem-body") as HTMLElement;
+        const heights = (sel: string) =>
+          [...document.querySelectorAll(sel)].map(
+            (e) => e.getBoundingClientRect().height,
+          );
         return {
           wide: document.documentElement.scrollWidth,
-          qh: q.getBoundingClientRect().height,
-          // The actions sit under the judge's reasoning, never beside or over it.
-          under:
-            actions.getBoundingClientRect().top >=
-            body.getBoundingClientRect().bottom - 1,
-          rows: [...document.querySelectorAll(".ev-calibration li")].map(
-            (l) => l.getBoundingClientRect().height,
-          ),
+          cards: heights(".ev-nitem"),
+          rows: heights(".ev-lrow"),
+          calibration: heights(".ev-calibration li"),
+          // How many lines the six filter links take.
+          filter: new Set(
+            [
+              ...document.querySelectorAll(
+                'nav[aria-label="Show items by state"] a',
+              ),
+            ].map((a) => Math.round(a.getBoundingClientRect().top)),
+          ).size,
         };
       });
       expect(m.wide).toBeLessThanOrEqual(width);
-      expect(m.qh).toBeGreaterThanOrEqual(64);
-      expect(m.under).toBe(true);
-      expect(Math.min(...m.rows)).toBeGreaterThanOrEqual(28);
-      // P labels the focused item and focus moves to the next one.
+      expect(Math.min(...m.cards)).toBeGreaterThanOrEqual(64);
+      expect(Math.min(...m.rows)).toBeGreaterThanOrEqual(56);
+      expect(Math.min(...m.calibration)).toBeGreaterThanOrEqual(28);
+      expect(m.filter).toBe(width < 500 ? 2 : 1);
+      await page.screenshot({
+        path: `${SHOTS}/e2e-evals-labels-${label}.png`,
+        fullPage: true,
+      });
+      // Turning the switch on asks first, naming the cap; Cancel leaves it off.
+      const toggle = page.getByRole("switch", { name: "Automatic labelling" });
+      await toggle.click();
+      await page.getByRole("button", { name: /^Turn on, up to \$/ }).waitFor();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      expect(await toggle.getAttribute("aria-checked")).toBe("false");
+      // P labels the focused item and focus moves on. Undo, so nothing is sent.
+      const first = page.locator(".ev-nitem").first();
       await first.focus();
       await page.keyboard.press("p");
-      expect(await first.textContent()).toContain("Labelled pass");
-      expect(await first.getByRole("button", { name: "Undo" }).count()).toBe(1);
+      expect(await first.textContent()).toContain("Labelled");
       expect(
         await page.evaluate(
           () => document.activeElement?.getAttribute("data-key") ?? "",
         ),
-      ).not.toBe("");
-      await page.screenshot({ path: `${SHOTS}/e2e-evals-labels-${label}.png` });
+      ).not.toBe(await first.getAttribute("data-key"));
+      await first.getByRole("button", { name: "Undo" }).click();
       await page.close();
     });
   }
@@ -391,12 +416,15 @@ async function goNav(page: Page, name: string): Promise<void> {
     .click();
 }
 
-const queueKeys = (page: Page): Promise<string[]> =>
-  page.evaluate(async () => {
-    const res = await fetch("/api/evals/labels/queue?limit=500");
-    const items = (await res.json()) as { taskId: string; rubric: string }[];
-    return items.map((i) => `${i.taskId}:${i.rubric}`);
-  });
+/** The items in one labelling state, as the API has them. */
+const keysIn = (page: Page, state: string): Promise<string[]> =>
+  page.evaluate(async (s) => {
+    const res = await fetch(`/api/evals/labelling?state=${s}&limit=200`);
+    const view = (await res.json()) as {
+      items: { taskId: string; rubric: string }[];
+    };
+    return view.items.map((i) => `${i.taskId}:${i.rubric}`);
+  }, state);
 
 describe("label fixes", () => {
   for (const [label, width] of [
@@ -405,59 +433,51 @@ describe("label fixes", () => {
   ] as const) {
     it(`sends a label made just before a reload (${label})`, async () => {
       const page = await open("/evals/labels", width);
-      await page.locator(".ev-qitem").first().waitFor();
-      const item = page.locator(".ev-qitem").nth(10);
+      const item = page.locator(".ev-lrow.queued").first();
+      await item.waitFor();
       const key = (await item.getAttribute("data-key")) as string;
-      expect(await queueKeys(page)).toContain(key);
+      expect(await keysIn(page, "queued")).toContain(key);
       await item.focus();
       await page.keyboard.press("f");
-      expect(await item.textContent()).toContain("Labelled fail");
+      expect(await item.textContent()).toContain("Labelled by you");
       // Well inside the 10 s Undo window: the reload must still send it.
       await page.reload();
-      await page.locator(".ev-qitem").first().waitFor();
-      await expect.poll(() => queueKeys(page), SLOW).not.toContain(key);
-      expect(await page.locator(`[data-key="${key}"]`).count()).toBe(0);
+      await page.locator(".ev-lrow").first().waitFor();
+      await expect.poll(() => keysIn(page, "queued"), SLOW).not.toContain(key);
+      expect(await keysIn(page, "labelled")).toContain(key);
       await page.close();
     });
 
-    it(`follows the queue in the nav after a label, after it is sent and after a view change (${label})`, async () => {
+    it(`counts what needs the human in the nav, after a label and a view change (${label})`, async () => {
       const page = await open("/evals/labels", width);
       const posts: string[] = [];
       page.on("request", (r) => {
         if (r.method() === "POST" && r.url().endsWith("/api/evals/labels"))
           posts.push(r.postData() ?? "");
       });
-      await page.locator(".ev-qitem").first().waitFor();
-      await expect.poll(() => navCount(page), SLOW).toBeGreaterThan(5);
-      const start = await navCount(page);
-      // The header and the nav agree at once, before the label is sent.
-      await page.locator(".ev-qitem").nth(11).focus();
+      await page.locator(".ev-nitem").first().waitFor();
+      const start =
+        (await keysIn(page, "needs_human")).length +
+        (await keysIn(page, "failed")).length;
+      await expect.poll(() => navCount(page), SLOW).toBe(start);
+      // The nav follows at once, before the label is sent.
+      await page.locator(".ev-nitem").first().focus();
       await page.keyboard.press("p");
       await expect.poll(() => navCount(page), SLOW).toBe(start - 1);
-      expect(await page.locator(".ev-queue-title").textContent()).toMatch(
-        new RegExp(`^${start - 1} to label`),
-      );
       expect(posts).toHaveLength(0);
-      // Sent after 10 s: the nav keeps the count.
-      await expect.poll(() => posts.length, { timeout: 15_000 }).toBe(1);
-      await wait(500);
-      expect(await navCount(page)).toBe(start - 1);
-      // A second label, then a view change: it is sent on the way out.
-      await page.locator(".ev-qitem").nth(11).focus();
-      await page.keyboard.press("f");
-      await expect.poll(() => navCount(page), SLOW).toBe(start - 2);
+      // A view change sends it on the way out, and the count stays.
       await goNav(page, "Tasks");
-      await expect.poll(() => posts.length, SLOW).toBe(2);
-      await expect.poll(() => navCount(page), SLOW).toBe(start - 2);
+      await expect.poll(() => posts.length, SLOW).toBe(1);
+      await expect.poll(() => navCount(page), SLOW).toBe(start - 1);
       await page.screenshot({ path: `${SHOTS}/e2e-evals-nav-${label}.png` });
       await page.close();
     });
 
     it(`gives Pass and Fail the same weight, neither filled as primary (${label})`, async () => {
       const page = await open("/evals/labels", width);
-      await page.locator(".ev-qitem").first().waitFor();
+      await page.locator(".ev-nitem").first().waitFor();
       const look = await page.evaluate(() => {
-        const q = document.querySelector(".ev-qitem") as HTMLElement;
+        const q = document.querySelector(".ev-nitem") as HTMLElement;
         const of = (name: string) => {
           const b = [...q.querySelectorAll("button")].find((x) =>
             x.textContent?.startsWith(name),
@@ -548,7 +568,7 @@ describe("runs fixes", () => {
       await page.getByRole("button", { name: "Clear target filter" }).click();
       await expect
         .poll(() => page.locator("table.ev-runs tbody tr").count(), SLOW)
-        .toBe(3);
+        .toBe(4);
       expect(page.url()).not.toContain("target=");
       expect(await page.getByText("Target: Builder").count()).toBe(0);
       await page.close();
