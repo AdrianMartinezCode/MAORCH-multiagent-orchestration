@@ -34,6 +34,13 @@ export type InstanceInfo = {
   kept: boolean;
 };
 
+/**
+ * An instance worktree of an instantiated Claude agent (ADR 0051), without
+ * absolute paths: the items of `GET /api/agents/:id/instances`, which runs
+ * git, so the details leave it out (ADR 0178).
+ */
+export type AgentInstance = Omit<InstanceInfo, "path" | "workspace">;
+
 /** The body of `GET /api/agents/:id`. */
 export type AgentDetails = AgentActivity & {
   id: string;
@@ -55,8 +62,6 @@ export type AgentDetails = AgentActivity & {
   approvals: Approval[];
   /** The agent's running turns with their latest metrics (ADR 0053). */
   live: LiveTurn[];
-  /** Instance worktrees of an instantiated Claude agent (ADR 0051), without absolute paths. */
-  instances: Omit<InstanceInfo, "path" | "workspace">[];
   /** Workflows the agent reads: its own and its team's, by name (ADR 0115). */
   workflows: string[];
 };

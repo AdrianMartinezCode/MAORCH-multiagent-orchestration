@@ -11,7 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listInstances } from "../src/adapters/claude/instances.ts";
+import {
+  listInstances,
+  listInstancesAsync,
+} from "../src/adapters/claude/instances.ts";
 import { turnWorkdir } from "../src/adapters/claude/workdir.ts";
 import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
@@ -215,6 +218,36 @@ describe("where the task's turn runs", () => {
     });
     expect(instances).toMatchObject([
       { thread: task.thread, workspace: repo, ahead: 0, dirty: false },
+    ]);
+  });
+
+  it("lists instances without blocking the server, as the sync listing does", async () => {
+    const repo = join(root, "repos", "allowed", "one");
+    const made = [];
+    for (const input of ["One.", "Two."]) {
+      const task = await createTask(deps(), term, {
+        agent: "coder",
+        input,
+        workspace: repo,
+      });
+      made.push(turnWorkdir(store, coder(), task.thread, worktreesDir));
+    }
+    const [dirty, ahead] = made as [string, string];
+    writeFileSync(join(dirty, "new.txt"), "x\n");
+    git(ahead, "commit", "--allow-empty", "-m", "ahead");
+    const opts = { store, definitions: fsDefinitions(agentsDir), worktreesDir };
+
+    // A timer that fires while the listing runs shows other requests get served.
+    let ticks = 0;
+    const timer = setInterval(() => ticks++, 0);
+    const listed = await listInstancesAsync(opts);
+    clearInterval(timer);
+
+    expect(ticks).toBeGreaterThan(0);
+    expect(listed).toEqual(listInstances(opts));
+    expect(listed.map((i) => [i.dirty, i.ahead]).sort()).toEqual([
+      [false, 1],
+      [true, 0],
     ]);
   });
 

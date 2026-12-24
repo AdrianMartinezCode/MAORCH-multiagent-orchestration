@@ -260,7 +260,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -451,7 +450,6 @@
           }
         ],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -620,7 +618,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -826,7 +823,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -870,7 +866,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": [],
         "sessions": [],
         "pending": [],
@@ -987,7 +982,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -1057,7 +1051,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -1127,7 +1120,6 @@
         },
         "approvals": [],
         "live": [],
-        "instances": [],
         "workflows": ["adaptive-change", "verify-change"],
         "sessions": [],
         "pending": [],
@@ -28165,6 +28157,64 @@
       "type": "application/json",
       "body": {
         "error": "no such turn of this agent"
+      }
+    }
+  ],
+  "GET /api/agents/:id/instances": [
+    {
+      "url": "/api/agents/architect/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/builder/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/lead/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/planner/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/researcher/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/reviewer/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/scout/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/verifier/instances",
+      "status": 200,
+      "type": "application/json",
+      "body": []
+    },
+    {
+      "url": "/api/agents/nobody/instances",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "no agent 'nobody'"
       }
     }
   ]

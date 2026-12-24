@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { AgentDetails } from "../../contract/views.ts";
+import type { AgentDetails, AgentInstance } from "../../contract/views.ts";
 import type { LiveTurn } from "../../core/domain/events.ts";
 import { teamRoles } from "../../core/domain/team.ts";
 import { attachedNames } from "../../core/domain/workflows/listing.ts";
@@ -8,7 +8,10 @@ import type { Definitions } from "../../ports/definitions.ts";
 import type { AgentDetailsQueries } from "../../ports/store/agent-activity.ts";
 import type { Repositories } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
-import { defaultWorktreesDir, listInstances } from "../claude/instances.ts";
+import {
+  defaultWorktreesDir,
+  listInstancesAsync,
+} from "../claude/instances.ts";
 import { loadAgents, pluginAgents } from "../definitions/agents.ts";
 import { agentFacts } from "../swipl/facts.ts";
 import type { Reaches } from "../swipl/reach.ts";
@@ -48,10 +51,9 @@ function ruleFiles(dir: string | undefined): string[] {
 
 /** `GET /api/agents/:id`: everything about one agent (ADR 0045). */
 export function agentRoutes(app: Hono, deps: Deps): void {
-  app.get("/api/agents/:id", (c) => {
-    const id = c.req.param("id");
-    // Core's agents, then each loaded plugin's, as `/api/agents` lists them.
-    const agent = [
+  /** Core's agents, then each loaded plugin's, as `/api/agents` lists them. */
+  const findAgent = (id: string) =>
+    [
       ...loadAgents(deps.agentsDir, deps.memoryRoot),
       ...pluginAgents(
         deps.definitions.plugins().plugins,
@@ -59,6 +61,35 @@ export function agentRoutes(app: Hono, deps: Deps): void {
         deps.memoryRoot,
       ),
     ].find((a) => a.id === id);
+
+  // One listing per agent at a time: a request that arrives while it runs
+  // shares its result, so several tabs cannot multiply the git processes.
+  const listing = new Map<string, Promise<AgentInstance[]>>();
+  const instancesOf = (id: string): Promise<AgentInstance[]> => {
+    const running = listing.get(id);
+    if (running) return running;
+    const started = listInstancesAsync({
+      store: deps.store,
+      definitions: deps.definitions,
+      worktreesDir: deps.worktreesDir ?? defaultWorktreesDir(deps.agentsDir),
+      agent: id,
+    })
+      .then((all) => all.map(({ path: _, workspace: __, ...rest }) => rest))
+      .finally(() => listing.delete(id));
+    listing.set(id, started);
+    return started;
+  };
+
+  /** `GET /api/agents/:id/instances`: the agent's worktrees; git runs only here, never in the details. */
+  app.get("/api/agents/:id/instances", async (c) => {
+    const id = c.req.param("id");
+    if (!findAgent(id)) return c.json({ error: `no agent '${id}'` }, 404);
+    return c.json(await instancesOf(id));
+  });
+
+  app.get("/api/agents/:id", (c) => {
+    const id = c.req.param("id");
+    const agent = findAgent(id);
     if (!agent) return c.json({ error: `no agent '${id}'` }, 404);
     let definition: AgentDetails["definition"];
     let facts: string[] = [];
@@ -97,12 +128,6 @@ export function agentRoutes(app: Hono, deps: Deps): void {
       },
       approvals: deps.store.approvals.pending().filter((a) => a.agent === id),
       live: deps.live?.(id) ?? [],
-      instances: listInstances({
-        store: deps.store,
-        definitions: deps.definitions,
-        worktreesDir: deps.worktreesDir ?? defaultWorktreesDir(deps.agentsDir),
-        agent: id,
-      }).map(({ path: _, workspace: __, ...rest }) => rest),
       workflows: attachedNames(deps.definitions.workflows(), [
         `agent:${id}`,
         ...(team ? [`team:${team}`] : []),
