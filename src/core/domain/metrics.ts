@@ -13,6 +13,9 @@ export type TurnMetrics = {
   /** Input tokens read from or written to the prompt cache, over the turn. */
   cachedTokens: number;
   outputTokens: number;
+  /** Reasoning tokens and the source's total, as it reports them (agy turns). */
+  thinkingTokens?: number;
+  totalTokens?: number;
   /** US dollars, when the source reports it. */
   costUsd?: number;
   /** From the turn's start to now, or to its end. */
@@ -41,6 +44,8 @@ export class MetricsTracker {
   private window: number | undefined;
   private totals: Omit<ReplyUsage, "cacheWrite"> | undefined;
   private cost: number | undefined;
+  private thinking: number | undefined;
+  private total: number | undefined;
   private duration: number | undefined;
   private peakRss: number | undefined;
   private rss: number | undefined;
@@ -77,6 +82,8 @@ export class MetricsTracker {
     input?: number;
     cached?: number;
     output?: number;
+    thinking?: number;
+    total?: number;
     costUsd?: number;
     durationMs?: number;
     contextWindow?: number;
@@ -88,6 +95,8 @@ export class MetricsTracker {
         output: opts.output,
       };
     }
+    if (opts.thinking !== undefined) this.thinking = opts.thinking;
+    if (opts.total !== undefined) this.total = opts.total;
     if (opts.costUsd !== undefined) this.cost = opts.costUsd;
     if (opts.durationMs !== undefined) this.duration = opts.durationMs;
     if (opts.contextWindow !== undefined) this.window = opts.contextWindow;
@@ -116,6 +125,8 @@ export class MetricsTracker {
       inputTokens: t.input,
       cachedTokens: t.cacheRead,
       outputTokens: t.output,
+      ...(this.thinking !== undefined && { thinkingTokens: this.thinking }),
+      ...(this.total !== undefined && { totalTokens: this.total }),
       ...(this.cost !== undefined && { costUsd: this.cost }),
       durationMs: this.duration ?? this.now() - this.started,
       ...(this.peakRss !== undefined && { peakRssBytes: this.peakRss }),

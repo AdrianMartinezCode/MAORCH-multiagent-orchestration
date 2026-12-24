@@ -234,6 +234,8 @@ describe("AntigravityRunner with a fake agy", () => {
       inputTokens: 100,
       cachedTokens: 40,
       outputTokens: 20,
+      thinkingTokens: 5,
+      totalTokens: 120,
     });
     expect(metrics).not.toHaveProperty("costUsd");
     expect(turns.size).toBe(0);

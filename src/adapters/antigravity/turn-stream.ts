@@ -87,10 +87,9 @@ export class AgyTurnStream {
       this.toolStep(event);
     } else if (event.kind === "result") {
       this.result = event;
-      const { input, output, cacheRead } = event.usage ?? {};
+      const { cacheRead, ...usage } = event.usage ?? {};
       this.tracker.end({
-        ...(input !== undefined && { input }),
-        ...(output !== undefined && { output }),
+        ...usage,
         ...(cacheRead !== undefined && { cached: cacheRead }),
       });
       this.checkAll();
