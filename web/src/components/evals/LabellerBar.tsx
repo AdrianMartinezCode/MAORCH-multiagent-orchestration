@@ -61,7 +61,6 @@ export function LabellerBar({ settings, spentUsd, queued, onSaved }: Props) {
           <span>
             Today <strong>{money(spentUsd)}</strong> of {money(dailyUsd)}
           </span>
-          {/* biome-ignore lint/a11y/useFocusableInteractive: a meter only reports */}
           {/* biome-ignore lint/a11y/useSemanticElements: a meter element cannot take the fill and warn styles */}
           <span
             role="meter"

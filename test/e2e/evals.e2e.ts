@@ -299,7 +299,11 @@ describe("labels and calibration", () => {
         );
       }
       const main = page.locator(".ev-labels-view");
-      for (const words of ["Agent unsure", "Held out", "Failed after 2 tries"]) {
+      for (const words of [
+        "Agent unsure",
+        "Held out",
+        "Failed after 2 tries",
+      ]) {
         await main.getByText(words).first().waitFor();
       }
       // A card's evidence is closed at first; a row links both of its tasks.
