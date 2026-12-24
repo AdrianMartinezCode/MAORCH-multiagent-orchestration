@@ -18,7 +18,7 @@ import { contextText } from "../../core/domain/agent-code.ts";
 import { qualifiedSkill } from "../../core/domain/skills.ts";
 import { taskIdOf } from "../../core/domain/task.ts";
 import type { AgentSpec, Envelope } from "../../core/domain/types.ts";
-import { withTurnContext } from "../../features/context.ts";
+import { isToolless, withTurnContext } from "../../features/context.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { Gate } from "../../ports/gate.ts";
 import type { AgentRunner, TurnResult } from "../../ports/runner.ts";
@@ -108,6 +108,9 @@ export function sdkOptions(opts: {
   maxBudgetUsd?: number;
 }): Options {
   const { spec, turn } = opts;
+  // A toolless agent (the eval judge, ADR 0176) gets a plain system prompt, no
+  // built-in tools and no MCP servers, so each turn stays small.
+  const toolless = isToolless(spec);
   return {
     cwd: turn.workdir,
     abortController: opts.abortController,
@@ -115,12 +118,15 @@ export function sdkOptions(opts: {
     ...(opts.session
       ? { resume: opts.session }
       : {
-          systemPrompt: {
-            type: "preset",
-            preset: "claude_code",
-            append: opts.system,
-          },
+          systemPrompt: toolless
+            ? opts.system
+            : {
+                type: "preset",
+                preset: "claude_code",
+                append: opts.system,
+              },
         }),
+    ...(toolless && { tools: [] }),
     ...(spec.model && { model: spec.model }),
     ...(spec.effort && { effort: spec.effort }),
     // Without it the stream carries a subagent's tool calls but not its text (ADR 0048).
@@ -163,15 +169,17 @@ export function sdkOptions(opts: {
       autoMemoryEnabled: false,
       permissions: { deny: claudeDeny(spec) },
     },
-    mcpServers: {
-      // The agent's capabilities, one stdio server each (ADR 0100).
-      ...claudeCapabilityServers(spec),
-      agentbus: {
-        type: "http",
-        url: `http://127.0.0.1:${opts.port}/mcp`,
-        headers: { Authorization: `Bearer ${turn.token}` },
-      },
-    },
+    mcpServers: toolless
+      ? {}
+      : {
+          // The agent's capabilities, one stdio server each (ADR 0100).
+          ...claudeCapabilityServers(spec),
+          agentbus: {
+            type: "http",
+            url: `http://127.0.0.1:${opts.port}/mcp`,
+            headers: { Authorization: `Bearer ${turn.token}` },
+          },
+        },
     strictMcpConfig: true,
     permissionMode: "dontAsk",
     // Fail closed: a hook that throws blocks the tool call (ADR 0021).
