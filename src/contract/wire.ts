@@ -31,6 +31,9 @@ export type {
 
 import type { AgentDetails as CoreAgentDetails } from "./views.ts";
 
+/** An item of `GET /api/agents/:id/instances` (ADR 0178). */
+export type { AgentInstance } from "./views.ts";
+
 /** `GET /api/agents/:id` with the views features add to it (ADR 0132). */
 export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 

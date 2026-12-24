@@ -25,6 +25,7 @@ import type { TaskDetail } from "./tasks.ts";
 import type {
   AgentCard,
   AgentDetails,
+  AgentInstance,
   Approval,
   CatalogView,
   DbTable,
@@ -95,6 +96,9 @@ export const api = {
     }),
   agent: (id: string) =>
     call<AgentDetails>(`/api/agents/${encodeURIComponent(id)}`),
+  /** The agent's instance worktrees; runs git on the server, so the page asks when the section is opened (ADR 0178). */
+  instances: (id: string) =>
+    call<AgentInstance[]>(`/api/agents/${encodeURIComponent(id)}/instances`),
   /** The steps of one turn of an agent; the page asks when the turn is opened. */
   turnSteps: (id: string, messageId: string) =>
     call<TurnStep[]>(

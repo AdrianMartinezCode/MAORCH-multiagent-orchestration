@@ -230,7 +230,6 @@ describe("the details panel", () => {
     pending: [],
     live: [{ messageId: "m9", agent: "coder", thread: "t9", metrics: claude }],
     approvals: [],
-    instances: [],
     turns: [
       {
         messageId: "m1",

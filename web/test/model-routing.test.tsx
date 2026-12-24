@@ -71,7 +71,6 @@ const details = (model: string): Details => ({
   pending: [],
   live: [],
   approvals: [],
-  instances: [],
   turns: [],
 });
 

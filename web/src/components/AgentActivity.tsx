@@ -93,7 +93,7 @@ export function AgentActivity({
         )}
       </section>
 
-      <Instances instances={details.instances} />
+      <Instances key={details.id} agent={details.id} fresh={details} />
 
       {/* Approvals and questions are under "Waiting on you", from the same state as their cards. */}
       <section aria-label="Queued">

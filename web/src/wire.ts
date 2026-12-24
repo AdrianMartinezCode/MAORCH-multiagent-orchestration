@@ -2,6 +2,7 @@
 
 export type {
   AgentDetails,
+  AgentInstance,
   Approval,
   Attempt,
   AuditEntry,

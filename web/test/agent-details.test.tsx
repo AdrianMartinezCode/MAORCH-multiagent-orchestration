@@ -5,10 +5,12 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentDetails } from "../src/components/AgentDetails.tsx";
+import { RefreshContext } from "../src/hooks/useFetched.ts";
 import type { AgentDetails as Details, TurnStep } from "../src/wire.ts";
 
 const details: Details = {
@@ -81,19 +83,6 @@ const details: Details = {
       createdAt: "2026-12-01T10:02:00.000Z",
     },
   ],
-  instances: [
-    {
-      agent: "coder",
-      thread: "t5",
-      folder: "coder@t5",
-      branch: "agent/coder@t5",
-      ahead: 2,
-      dirty: false,
-      pending: 0,
-      running: true,
-      kept: false,
-    },
-  ],
   turns: [
     {
       messageId: "m1",
@@ -120,15 +109,32 @@ const turnSteps: TurnStep[] = [
   { kind: "model_call", round: 2, text: "Pushing is not allowed." },
 ];
 
-/** Serves the agent and a turn's steps; returns the paths asked for. */
+const instance = {
+  agent: "coder",
+  thread: "t5",
+  folder: "coder@t5",
+  branch: "agent/coder@t5",
+  ahead: 2,
+  dirty: false,
+  pending: 0,
+  running: true,
+  kept: false,
+};
+
+const instancesPath = "/api/agents/coder/instances";
+
+/** Serves the agent, its instances and a turn's steps; returns the paths asked for. */
 function serve(
   d: Details,
   stepsOf: Record<string, TurnStep[]> = { m1: turnSteps },
+  instances: unknown[] = [instance],
 ): string[] {
   const asked: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
     asked.push(path);
     if (path === `/api/agents/${d.id}`) return new Response(JSON.stringify(d));
+    if (path === `/api/agents/${d.id}/instances`)
+      return new Response(JSON.stringify(instances));
     const m = /^\/api\/agents\/[^/]+\/turns\/([^/]+)\/steps$/.exec(path);
     const found = m?.[1] ? stepsOf[m[1]] : undefined;
     if (found) return new Response(JSON.stringify(found));
@@ -346,12 +352,107 @@ describe("AgentDetails", () => {
     expect(asked.filter((p) => p.endsWith("/steps"))).toHaveLength(0);
   });
 
-  it("lists instance worktrees", async () => {
+  it("asks for the instances only when the Instances section is opened", async () => {
+    const asked = serve(details);
     render(<AgentDetails id="coder" tab="activity" onClose={() => {}} />);
     const box = await screen.findByRole("region", { name: "Instances" });
-    expect(within(box).getByText("agent/coder@t5")).toBeTruthy();
+    const el = box.querySelector("details") as HTMLDetailsElement;
+    expect(el.open).toBe(false);
+    expect(within(box).getByText("Instances").tagName).toBe("SUMMARY");
+    expect(asked).not.toContain(instancesPath);
+    expect(within(box).queryByText("agent/coder@t5")).toBeNull();
+
+    await setOpen(el, true);
+    expect(await within(box).findByText("agent/coder@t5")).toBeTruthy();
     expect(within(box).getByText("running")).toBeTruthy();
     expect(within(box).getByText("2")).toBeTruthy();
+    expect(within(box).getByText("clean")).toBeTruthy();
+    expect(asked.filter((p) => p === instancesPath)).toHaveLength(1);
+  });
+
+  it("asks nothing while the section is closed, even when the details are fetched again", async () => {
+    const asked = serve(details);
+    const view = (signal: number) => (
+      <RefreshContext.Provider value={signal}>
+        <AgentDetails id="coder" tab="activity" onClose={() => {}} />
+      </RefreshContext.Provider>
+    );
+    const { rerender } = render(view(0));
+    await screen.findByRole("region", { name: "Instances" });
+    rerender(view(1));
+    await waitFor(() =>
+      expect(asked.filter((p) => p === "/api/agents/coder")).toHaveLength(2),
+    );
+    expect(asked).not.toContain(instancesPath);
+  });
+
+  it("says when there are no instances", async () => {
+    serve(details, { m1: turnSteps }, []);
+    render(<AgentDetails id="coder" tab="activity" onClose={() => {}} />);
+    const box = await screen.findByRole("region", { name: "Instances" });
+    await setOpen(box.querySelector("details") as HTMLDetailsElement, true);
+    expect(await within(box).findByText("No instances.")).toBeTruthy();
+  });
+
+  it("says why the instances did not load", async () => {
+    const served = globalThis.fetch;
+    vi.stubGlobal("fetch", async (path: string) =>
+      path === instancesPath
+        ? new Response(JSON.stringify({ error: "git is gone" }), {
+            status: 500,
+          })
+        : served(path),
+    );
+    render(<AgentDetails id="coder" tab="activity" onClose={() => {}} />);
+    const box = await screen.findByRole("region", { name: "Instances" });
+    await setOpen(box.querySelector("details") as HTMLDetailsElement, true);
+    expect(
+      await within(box).findByText("Could not load instances: git is gone"),
+    ).toBeTruthy();
+  });
+
+  it("reloads the open instances when the details are fetched again, but not while a load is running", async () => {
+    const asked = serve(details);
+    const served = globalThis.fetch;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal("fetch", async (path: string) => {
+      if (path === instancesPath) {
+        asked.push(path);
+        await gate;
+        return new Response(JSON.stringify([instance]));
+      }
+      return served(path);
+    });
+    const agentFetches = () =>
+      asked.filter((p) => p === "/api/agents/coder").length;
+    const instanceFetches = () =>
+      asked.filter((p) => p === instancesPath).length;
+    const view = (signal: number) => (
+      <RefreshContext.Provider value={signal}>
+        <AgentDetails id="coder" tab="activity" onClose={() => {}} />
+      </RefreshContext.Provider>
+    );
+    const { rerender } = render(view(0));
+    const box = await screen.findByRole("region", { name: "Instances" });
+    await setOpen(box.querySelector("details") as HTMLDetailsElement, true);
+    await waitFor(() => expect(instanceFetches()).toBe(1));
+
+    // The details come again while the first load is held: no second request.
+    rerender(view(1));
+    await waitFor(() => expect(agentFetches()).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(instanceFetches()).toBe(1);
+
+    release();
+    expect(await within(box).findByText("agent/coder@t5")).toBeTruthy();
+
+    // Nothing runs now: the next fetch of the details reloads the list.
+    rerender(view(2));
+    await waitFor(() => expect(agentFetches()).toBe(3));
+    await waitFor(() => expect(instanceFetches()).toBe(2));
   });
 
   it("closes on Escape and on the close button", async () => {
