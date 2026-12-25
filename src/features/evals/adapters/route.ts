@@ -1,4 +1,5 @@
 // Scorecards over HTTP (ADR 0162 §2): one target's, or every agent's and team's.
+import { setImmediate } from "node:timers/promises";
 import type { Hono } from "hono";
 import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import { labellingView } from "../app/labelling.ts";
@@ -11,10 +12,11 @@ import {
 } from "../app/labels.ts";
 import { openReport, parseReport, reportView } from "../app/reports.ts";
 import { runsReader } from "../app/service.ts";
+import { sharedRuns } from "../app/shared-runs.ts";
 import {
   parseSince,
   ScorecardsError,
-  scorecardsView,
+  scorecardsSteps,
   scorecardTargets,
 } from "../app/view.ts";
 import {
@@ -23,6 +25,7 @@ import {
   isRunningLimit,
   LABELLING_STATES,
 } from "../domain/labelling.ts";
+import type { ScorecardsView } from "../domain/scorecard.ts";
 import type { LabellingSettings, ReportStatus } from "../ports/store.ts";
 import { gitVersionsFor } from "./git-versions.ts";
 import { labelDeps } from "./label-deps.ts";
@@ -60,23 +63,39 @@ function wholeQuery(
 
 export function evalsRoutes(app: Hono, deps: TaskServiceDeps): void {
   // The git history of each target's folder is read first, with async `git log`
-  // calls, so the server answers other requests meanwhile (ADR 0171).
+  // calls (ADR 0171), then the store in short reads, so the server answers other
+  // requests meanwhile. Identical requests share one computation (ADR 0188).
+  const shared = sharedRuns<ScorecardsView>();
   app.get("/api/evals/scorecards", async (c) => {
+    const target = c.req.query("target");
+    const bucket = c.req.query("bucket");
+    const rawSince = c.req.query("since");
     try {
-      const target = c.req.query("target");
-      const bucket = c.req.query("bucket");
-      const since = parseSince(c.req.query("since"), deps.clock.now());
-      const query = {
-        ...(target && { target }),
-        ...(bucket !== undefined && { bucket }),
-        since,
-      };
-      const input = scorecardsInput(deps.definitions, deps.store.evals);
-      const versions = await gitVersionsFor(
-        scorecardTargets(input, query).map((t) => t.dir),
-        since ?? undefined,
+      const view = await shared(
+        JSON.stringify([target, bucket, rawSince]),
+        async (reading) => {
+          const since = parseSince(rawSince, deps.clock.now());
+          const query = {
+            ...(target && { target }),
+            ...(bucket !== undefined && { bucket }),
+            since,
+          };
+          const input = scorecardsInput(deps.definitions, deps.store.evals);
+          const versions = await gitVersionsFor(
+            scorecardTargets(input, query).map((t) => t.dir),
+            since ?? undefined,
+          );
+          reading();
+          const steps = scorecardsSteps({ ...input, versions }, query);
+          let step = steps.next();
+          while (!step.done) {
+            await setImmediate();
+            step = steps.next();
+          }
+          return step.value;
+        },
       );
-      return c.json(scorecardsView({ ...input, versions }, query));
+      return c.json(view);
     } catch (e) {
       if (e instanceof ScorecardsError)
         return c.json({ error: e.message }, STATUS[e.code]);

@@ -60,6 +60,7 @@ const ROOTS = `
   roots(id) AS (
     SELECT t.id FROM tasks t
     WHERE (@since IS NULL OR t.created_at >= @since)
+      AND (@ids IS NULL OR t.id IN (SELECT value FROM json_each(@ids)))
       AND t.id NOT IN (SELECT id FROM eval_tasks)
       AND CASE WHEN @team = 1
             THEN t.team = @id
@@ -171,6 +172,14 @@ JOIN roots r ON r.id = u.id
 JOIN shape s ON s.unit = u.id
 LEFT JOIN checks ck ON ck.task_id = u.id
 LEFT JOIN tasks c ON c.id = ck.check_id AND c.state IN ('completed', 'failed', 'canceled')
+ORDER BY u.created_at, u.rowid`;
+
+/** The most tasks one read of `scorecardFactSlices` counts (ADR 0188). */
+export const FACTS_SLICE = 50;
+
+const SCORED_IDS_SQL = `
+WITH RECURSIVE ${EVAL_TASKS}, ${ROOTS}
+SELECT u.id FROM tasks u JOIN roots r ON r.id = u.id
 ORDER BY u.created_at, u.rowid`;
 
 type Row = {
@@ -568,11 +577,34 @@ export class SqliteEvals implements EvalsStore {
       .get({ id: taskId, tree: tree ? 1 : 0 }) as TaskCounts;
   }
 
-  scorecardFacts(scope: ScorecardScope, since?: string): ScorecardFact[] {
+  *scorecardFactSlices(
+    scope: ScorecardScope,
+    since?: string,
+  ): Generator<ScorecardFact[]> {
+    const ids = this.db
+      .prepare(SCORED_IDS_SQL)
+      .pluck()
+      .all({
+        id: scope.id,
+        team: scope.kind === "team" ? 1 : 0,
+        since: since ?? null,
+        ids: null,
+      }) as string[];
+    for (let i = 0; i < ids.length; i += FACTS_SLICE) {
+      yield this.scorecardFacts(scope, since, ids.slice(i, i + FACTS_SLICE));
+    }
+  }
+
+  scorecardFacts(
+    scope: ScorecardScope,
+    since?: string,
+    ids?: string[],
+  ): ScorecardFact[] {
     const rows = this.db.prepare(SCORECARD_FACTS_SQL).all({
       id: scope.id,
       team: scope.kind === "team" ? 1 : 0,
       since: since ?? null,
+      ids: ids ? JSON.stringify(ids) : null,
     }) as Row[];
     return rows.map((r) => ({
       id: r.id,

@@ -278,7 +278,22 @@ export function buildScorecard(
 
 /** What `scorecardFor` reads: the facts, and for the judge tiles the sample and the calibration. */
 export type ScorecardReads = Pick<EvalsStore, "scorecardFacts"> &
-  Partial<Pick<EvalsStore, "sampledGrades" | "labels" | "judgedItems">>;
+  Partial<
+    Pick<
+      EvalsStore,
+      "scorecardFactSlices" | "sampledGrades" | "labels" | "judgedItems"
+    >
+  >;
+
+/** Work cut into short synchronous steps; between two of them the caller may let others run (ADR 0188). */
+export type Steps<T> = Generator<void, T>;
+
+/** Runs every step at once. */
+export function runSteps<T>(steps: Steps<T>): T {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
 
 /**
  * Whether a judge is calibrated, from the store's labels and judged items. It
@@ -305,13 +320,31 @@ export function scorecardFor(
   store: ScorecardReads,
   target: string,
   profile: Profile,
-  opts: {
-    since?: string;
-    versions?: VersionMarker[];
-  } & Partial<Calibrations> = {},
+  opts: ScorecardOptions = {},
 ): Scorecard {
+  return runSteps(scorecardSteps(store, target, profile, opts));
+}
+
+type ScorecardOptions = {
+  since?: string;
+  versions?: VersionMarker[];
+} & Partial<Calibrations>;
+
+/** `scorecardFor`, a step per read of the store. */
+export function* scorecardSteps(
+  store: ScorecardReads,
+  target: string,
+  profile: Profile,
+  opts: ScorecardOptions = {},
+): Steps<Scorecard> {
   const scope = scopeOf(target);
-  const facts = store.scorecardFacts(scope, opts.since);
+  const facts: ScorecardFact[] = [];
+  for (const slice of store.scorecardFactSlices?.(scope, opts.since) ?? [
+    store.scorecardFacts(scope, opts.since),
+  ]) {
+    facts.push(...slice);
+    yield;
+  }
   const { sampledGrades } = store;
   const { calibrated, basisOf } = opts;
   const calibration = calibrated

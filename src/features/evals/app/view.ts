@@ -11,8 +11,10 @@ import { profileOf, teamProfileOf } from "./field.ts";
 import { profileErrors } from "./profiles.ts";
 import {
   calibrationOf,
+  runSteps,
   type ScorecardReads,
-  scorecardFor,
+  type Steps,
+  scorecardSteps,
 } from "./scorecard.ts";
 
 /** A request the view cannot answer: a target that is not there, or a bad option. */
@@ -128,23 +130,33 @@ export function scorecardsView(
   input: ScorecardsInput,
   query: ScorecardsQuery = {},
 ): ScorecardsView {
+  return runSteps(scorecardsSteps(input, query));
+}
+
+/** `scorecardsView`, a step per read of the store (ADR 0188). */
+export function* scorecardsSteps(
+  input: ScorecardsInput,
+  query: ScorecardsQuery = {},
+): Steps<ScorecardsView> {
   const { specs, teams, profiles, store, versions } = input;
   const wanted = scorecardTargets(input, query);
   const since = query.since ?? null;
   const byName = new Map(profiles.map((p) => [p.name, p]));
   // Calibration does not depend on the target: read it once, not per target.
   const calibration = calibrationOf(store);
+  yield;
   const scorecards: Scorecard[] = [];
   for (const t of wanted) {
     const profile = byName.get(t.profile);
     if (!profile) continue;
     scorecards.push(
-      scorecardFor(store, t.target, profile, {
+      yield* scorecardSteps(store, t.target, profile, {
         ...(since && { since }),
         versions: versions.commits(t.dir, since ?? undefined),
         ...calibration,
       }),
     );
+    yield;
   }
   const errors = [
     ...input.profileLoadErrors,

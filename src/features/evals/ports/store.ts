@@ -344,9 +344,18 @@ export interface EvalsStore {
   /**
    * The scored tasks of `scope`, oldest first, created at or after `since`
    * when given. A task in `eval_results` is left out, and a team's tree with
-   * it.
+   * it. With `ids`, only those of them.
    */
-  scorecardFacts(scope: ScorecardScope, since?: string): ScorecardFact[];
+  scorecardFacts(
+    scope: ScorecardScope,
+    since?: string,
+    ids?: string[],
+  ): ScorecardFact[];
+  /** `scorecardFacts` in short reads, in the same order (ADR 0188). */
+  scorecardFactSlices(
+    scope: ScorecardScope,
+    since?: string,
+  ): Generator<ScorecardFact[]>;
   /**
    * Completed tasks created at or after `since`, oldest first, that the weekly
    * sampler may judge: none requested by an eval run, none of `eval-judge`.
