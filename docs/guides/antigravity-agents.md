@@ -1,6 +1,6 @@
 # Antigravity agents
 
-An agent with `runner: antigravity-cli` runs Google's `agy` CLI instead of a catalog model. Each message it gets runs one headless `agy` turn in its own git worktree, and every tool call it makes passes the same gate as any other agent ([ADR 0181](../decisions/0181-antigravity-cli-runner.md)). No agent in `agents/` uses it.
+An agent with `runner: antigravity-cli` runs Google's `agy` CLI instead of a catalog model. Each message it gets runs one headless `agy` turn in its own git worktree, and every tool call it makes passes the same gate as any other agent ([ADR 0181](../decisions/0181-antigravity-cli-runner.md)). In `agents/`, `eval-judge` uses it, [without tools](#agents-without-tools).
 
 On 2026-12-24, with `agy` 1.6.4, five turns passed through this runner on the real CLI: work with a commit and a message, a resumed conversation, forbidden actions denied, a web search, and the agentbus tools. Read [What is not verified](#what-is-not-verified) before you rely on it.
 
@@ -33,7 +33,7 @@ You make one small change, run the tests and report the result.
 | Field | Meaning |
 | --- | --- |
 | `model` | Required: one model, no chain. |
-| `workspace`, `workspaces` | One is required, as for [Claude Code agents](claude-code-agents.md#worktrees). |
+| `workspace`, `workspaces` | One is required, as for [Claude Code agents](claude-code-agents.md#worktrees). An [agent without tools](#agents-without-tools) needs one too, but never runs in it. |
 | `bash`, `web` | As for Claude Code agents. |
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max`. `agy models` lists each model with its effort as a suffix: write `gemini-4-hydrogen` with `effort: medium`, or `gemini-4-hydrogen-medium` with no `effort:`. A suffix and a different `effort:` fail the turn. |
 | `max_budget_usd`, `subagents`, `skills`, `capabilities`, `fallback_model`, `tags` | Load errors, as is effort `none`. |
@@ -47,6 +47,15 @@ The turn is stopped for good (no retry, nothing committed, held messages dropped
 **No cost is reported.** A turn stores input, output and cache-read token counts, summed from its steps (`result.usage` in the stream is a running total over the whole conversation). A task budget cannot stop an agy agent's own turns.
 
 On the page the agent's card has an `antigravity` badge, and `pnpm cli models` lists it with its model as `(antigravity-cli)`.
+
+## Agents without tools
+
+A judge (`judges_evals: true`, today `eval-judge`) has no tools, and its turns differ ([ADR 0184](../decisions/0184-eval-judge-on-antigravity.md)):
+
+- **A shorter prompt:** its own instructions, its soul and a short runtime note. `user/USER.md` is not sent, and there is no tool, team, workspace or memory text.
+- **An empty tool list:** `bus_turn` offers it nothing, and its rules deny `agy`'s own tools.
+- **One shared folder:** every turn runs in the empty repo `.no-repo` in the worktrees folder, whatever its `workspace` or its task says. No worktree or branch is made. If the hook died, a write that landed would stay there for later turns.
+- **Task content goes to Google:** the judge reads the input, result and tool calls of the tasks it judges, under your own `agy` account.
 
 ## What the gate denies
 
