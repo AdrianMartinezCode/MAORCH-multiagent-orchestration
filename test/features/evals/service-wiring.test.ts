@@ -10,6 +10,7 @@ import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/system/ids.ts";
 import type { PluginRoot } from "../../../src/core/domain/plugin-root.ts";
 import { loadCases } from "../../../src/features/evals/adapters/cases.ts";
+import { startJudging } from "../../../src/features/evals/adapters/judging.ts";
 import {
   caseSources,
   evalsService,
@@ -112,6 +113,56 @@ describe("judgeParallel", () => {
     expect(judgeParallel({})).toBe(4);
     setServerParallel(0);
     expect(judgeParallel({})).toBe(4);
+  });
+});
+
+// ADR 0185: the weekly judging a server starts, over its real task service and gate.
+describe("startJudging", () => {
+  it("makes one judge task through the gate and writes its verdict", async () => {
+    const store = new SqliteStore(join(tmp, "judging.db"));
+    const { id } = store.tasks.create({
+      agent: "builder",
+      requestedBy: "human",
+      input: "do it",
+    });
+    store.tasks.setState(id, "working");
+    store.tasks.setState(id, "completed", { result: "done" });
+    store.evals.setLabellingSettings({ enabled: true });
+    const stop = startJudging({
+      // A week from now, so the task above is of the last full week.
+      clock: {
+        ...systemClock,
+        now: () => Date.now() + 7 * 86_400_000,
+        every: () => () => {},
+      },
+      ids: systemIds,
+      store,
+      definitions: fsDefinitions(agentsDir, []),
+      workspace: hostPorts.workspace,
+      ...prolog(agentsDir),
+    });
+    const judgeTasks = () =>
+      store.tasks.list().filter((t) => t.requestedBy === "evals:judge-weekly");
+    try {
+      await expect.poll(() => judgeTasks().length).toBe(1);
+      const [made] = judgeTasks();
+      if (!made) throw new Error("no judge task");
+      expect(made.agent).toBe("eval-judge");
+      // What a second caller of the same item waits on.
+      expect(store.evals.openTask("eval-judge", made.input)).toBe(made.id);
+      store.tasks.setState(made.id, "working");
+      store.tasks.setState(made.id, "completed", {
+        result: '{"reasoning":"fine","verdict":"pass"}',
+      });
+      await expect
+        .poll(() => store.evals.realJudgeRows().map((r) => r.verdict), {
+          timeout: 10_000,
+        })
+        .toEqual(["pass"]);
+    } finally {
+      stop();
+      store.close();
+    }
   });
 });
 

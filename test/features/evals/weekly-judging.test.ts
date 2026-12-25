@@ -430,6 +430,18 @@ describe("judgingStatus", () => {
   });
 });
 
+describe("rubric reads", () => {
+  it("reads each rubric once however many judge rows there are", async () => {
+    for (const id of ["a", "b", "c"]) seed(id);
+    // Two items judged, the week not finished.
+    await ticks(2, weeklyJudging(deps()));
+    const made = deps();
+    const rubric = vi.fn(made.judge.rubric);
+    judgingStatus({ ...made, judge: { ...made.judge, rubric } });
+    expect(rubric).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the labelling view", () => {
   it("says which week is judged and how far it is", () => {
     seed("a");

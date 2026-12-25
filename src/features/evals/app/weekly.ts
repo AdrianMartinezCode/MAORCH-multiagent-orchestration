@@ -72,7 +72,8 @@ type Item = ItemPick & {
  * how far it is. A verdict at the rubric's version of today is never asked
  * again; an `unknown` is asked again only when its judge task failed.
  */
-function weekItems(deps: PickDeps, since: string, until: string): Item[] {
+function weekItems(from: PickDeps, since: string, until: string): Item[] {
+  const deps = readingRubricsOnce(from);
   const period = periodPicks(deps, since, undefined, until);
   const key = (p: ItemPick) => pickKey({ taskId: p.task.id, rubric: p.rubric });
   const picked = new Set(period.map(key));
@@ -95,6 +96,16 @@ function weekItems(deps: PickDeps, since: string, until: string): Item[] {
         : "pending";
     return [{ ...pick, state, tries }];
   });
+}
+
+/** A server's judge reads the rubric files on each call: here once a pass. */
+function readingRubricsOnce(deps: PickDeps): PickDeps {
+  const seen = new Map<string, ReturnType<PickDeps["judge"]["rubric"]>>();
+  const rubric = (name: string) => {
+    if (!seen.has(name)) seen.set(name, deps.judge.rubric(name));
+    return seen.get(name) ?? null;
+  };
+  return { ...deps, judge: { rubric } };
 }
 
 const hasVerdict = (r: RealJudgeRow) =>
@@ -191,9 +202,15 @@ export function weeklyJudging(deps: WeeklyDeps): { tick(): Promise<void> } {
       leftUsd: SAMPLE_CAP_USD - spend.costUsd,
     });
     // A sample by hand may have written the verdict while this one waited.
-    const key = pickKey({ taskId: next.task.id, rubric: next.rubric });
-    if (currentRows(deps).get(key)?.some(hasVerdict)) return;
-    addRealGrade(deps, next.task.id, grade);
+    const written = deps.store
+      .realJudgeRows()
+      .some(
+        (r) =>
+          r.taskId === next.task.id &&
+          r.grader === grade.grader &&
+          hasVerdict(r),
+      );
+    if (!written) addRealGrade(deps, next.task.id, grade);
   };
 
   return {
