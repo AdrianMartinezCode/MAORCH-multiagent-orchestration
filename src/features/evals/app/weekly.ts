@@ -29,10 +29,7 @@ const WEEK_MS = 7 * 86_400_000;
 const CAP_EPSILON = 1e-9;
 
 export type StatusDeps = PickDeps & {
-  store: Pick<
-    EvalsStore,
-    "labellingSettings" | "judgeWeek" | "lastJudgeWeek"
-  >;
+  store: Pick<EvalsStore, "labellingSettings" | "judgeWeek" | "lastJudgeWeek">;
   clock: SampleDeps["clock"];
 };
 
@@ -77,8 +74,7 @@ type Item = ItemPick & {
  */
 function weekItems(deps: PickDeps, since: string, until: string): Item[] {
   const period = periodPicks(deps, since, undefined, until);
-  const key = (p: ItemPick) =>
-    pickKey({ taskId: p.task.id, rubric: p.rubric });
+  const key = (p: ItemPick) => pickKey({ taskId: p.task.id, rubric: p.rubric });
   const picked = new Set(period.map(key));
   const stale = stalePicks(deps, undefined, until).filter(
     (p) => !picked.has(key(p)),

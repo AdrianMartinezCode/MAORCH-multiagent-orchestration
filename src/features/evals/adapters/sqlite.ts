@@ -13,6 +13,7 @@ import type {
   FactRating,
   FindingRecord,
   JudgedItem,
+  JudgeWeek,
   LabelEvidence,
   LabelJob,
   LabellingSettings,
@@ -20,7 +21,6 @@ import type {
   ProposalOutcome,
   ProposalRecord,
   ProposalStatus,
-  JudgeWeek,
   RealJudgeRow,
   ReportClose,
   ReportKind,
@@ -655,9 +655,9 @@ export class SqliteEvals implements EvalsStore {
   }
 
   judgeWeek(week: string): JudgeWeek | null {
-    const row = this.db
-      .prepare(`${JUDGE_WEEKS} WHERE week = ?`)
-      .get(week) as JudgeWeek | undefined;
+    const row = this.db.prepare(`${JUDGE_WEEKS} WHERE week = ?`).get(week) as
+      | JudgeWeek
+      | undefined;
     return row ?? null;
   }
 

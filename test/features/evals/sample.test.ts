@@ -164,16 +164,14 @@ function setup(candidates: SampleCandidate[], costUsd = 0.01) {
       realJudgeRows: () =>
         results
           .filter((r) => r.runId === null && r.grader.startsWith("judge:"))
-          .map(
-            ({ taskId, dimension, grader, verdict, reason, createdAt }) => ({
-              taskId,
-              dimension,
-              grader,
-              verdict,
-              reason,
-              createdAt,
-            }),
-          ),
+          .map(({ taskId, dimension, grader, verdict, reason, createdAt }) => ({
+            taskId,
+            dimension,
+            grader,
+            verdict,
+            reason,
+            createdAt,
+          })),
     },
     tasks: {
       create: async (req) => {

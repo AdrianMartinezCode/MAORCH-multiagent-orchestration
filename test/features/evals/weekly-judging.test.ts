@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { labellingView } from "../../../src/features/evals/app/labelling.ts";
+import { labellingLines } from "../../../src/features/evals/app/render.ts";
 import {
   judgeSample,
   pickSample,
@@ -425,5 +427,38 @@ describe("judgingStatus", () => {
       ...end,
       nextAt: "2027-01-04T00:00:00.000Z",
     });
+  });
+});
+
+describe("the labelling view", () => {
+  it("says which week is judged and how far it is", () => {
+    seed("a");
+    const view = labellingView({
+      store: store.evals,
+      clock: deps().clock,
+      rubricSha: () => sha,
+      heldOut: () => false,
+      taskCost: () => null,
+      labeller: () => false,
+      judging: () => judgingStatus(deps()),
+    });
+    expect(view.judging).toMatchObject({ week: WEEK, items: 1, done: 0 });
+    expect(labellingLines(view)[2]).toBe(
+      `judging week ${WEEK}: 0 of 1 done, 0 failed; next starts ${NEXT_AT}`,
+    );
+  });
+});
+
+describe("openTask", () => {
+  it("finds a task with this input only while it has not ended", () => {
+    const { id } = store.tasks.create({
+      agent: "eval-judge",
+      requestedBy: WEEKLY_REQUESTER,
+      input: "the item",
+    });
+    expect(store.evals.openTask("eval-judge", "the item")).toBe(id);
+    expect(store.evals.openTask("eval-judge", "another item")).toBeNull();
+    store.tasks.setState(id, "failed");
+    expect(store.evals.openTask("eval-judge", "the item")).toBeNull();
   });
 });

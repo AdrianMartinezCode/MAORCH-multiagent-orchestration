@@ -21,9 +21,11 @@ import {
   type LabellingDeps,
 } from "../app/labelling.ts";
 import { heldOut } from "../app/trace.ts";
+import { judgingStatus } from "../app/weekly.ts";
 import type { LabelJob } from "../ports/store.ts";
 import { itemSource, traceSourceOf } from "./item-tool.ts";
 import { loadRubrics } from "./rubrics.ts";
+import { judgePickDeps } from "./service.ts";
 
 export const LABEL_EVERY_MS = 5 * 60_000;
 /** Who requests the labelling tasks; a trial's are not part of the daily cap. */
@@ -52,6 +54,8 @@ export function labellingDepsFor(deps: LabellingHubDeps): LabellingDeps {
     heldOut: (id) => heldOut(traceSourceOf(store), id),
     taskCost: (id) => store.tasks.get(id)?.costUsd ?? null,
     labeller: (agent) => isLabeller(agent, definitions.spec(agent)),
+    // Weekly judging (ADR 0185) feeds the items, so the view says how far it is.
+    judging: () => judgingStatus(judgePickDeps(deps)),
   };
 }
 

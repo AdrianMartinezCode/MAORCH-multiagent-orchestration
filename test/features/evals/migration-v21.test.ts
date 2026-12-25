@@ -80,7 +80,7 @@ describe("evals migration v21", () => {
 
   it("a fresh store has the new columns (user_version is 27 since ADR 0179)", () => {
     const db = openDatabase(":memory:");
-    expect(db.pragma("user_version", { simple: true })).toBe(27);
+    expect(db.pragma("user_version", { simple: true })).toBe(28);
     expect(columns(db, "eval_results")).toEqual(
       expect.arrayContaining(["judge_model", "result_hash"]),
     );

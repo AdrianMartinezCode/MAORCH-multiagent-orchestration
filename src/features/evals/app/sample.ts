@@ -109,7 +109,9 @@ export type PickDeps = {
 
 export type SampleDeps = JudgeDeps &
   PickDeps & {
-    store: JudgeDeps["store"] & PickDeps["store"] & Pick<EvalsStore, "addResult">;
+    store: JudgeDeps["store"] &
+      PickDeps["store"] &
+      Pick<EvalsStore, "addResult">;
     clock: Pick<Clock, "now">;
     ids: Pick<Ids, "shortId">;
     /** Judge tasks running at once; one by default (ADR 0168 §7). */
@@ -325,8 +327,7 @@ export async function judgeSample(
   const period = opts.stale ? [] : periodPicks(deps, since, opts.target);
   const stale =
     opts.stale || opts.since === undefined ? stalePicks(deps, opts.target) : [];
-  const key = (p: ItemPick) =>
-    pickKey({ taskId: p.task.id, rubric: p.rubric });
+  const key = (p: ItemPick) => pickKey({ taskId: p.task.id, rubric: p.rubric });
   const picked = new Set(period.map(key));
   return judgePicks(deps, [
     ...period,

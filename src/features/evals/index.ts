@@ -2,12 +2,12 @@
 import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/cli.ts";
 import { GET_EVAL_ITEM } from "./adapters/item-tool.ts";
+import { startJudging } from "./adapters/judging.ts";
 import {
   GET_LABEL_ITEM,
   SUBMIT_LABEL,
   setLabelDeps,
 } from "./adapters/label-tools.ts";
-import { startJudging } from "./adapters/judging.ts";
 import { startLabelling } from "./adapters/labelling.ts";
 import { EVALS_EXTERNAL } from "./adapters/mcp.ts";
 import {

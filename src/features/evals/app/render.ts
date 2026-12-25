@@ -9,6 +9,7 @@ import type { SelfMeasures } from "../domain/self-measures.ts";
 import type { LabellingSettings } from "../ports/store.ts";
 import type { LabellingView } from "./labelling.ts";
 import type { ReportView } from "./reports.ts";
+import type { JudgingStatus } from "./weekly.ts";
 
 const percent = (x: number | null) =>
   x === null ? "-" : `${Math.round(x * 100)}`;
@@ -63,6 +64,13 @@ export function labellingSettingsLine(s: LabellingSettings): string {
   return `labelling ${s.enabled ? "on" : "off"}: max running ${s.maxRunning}, ${usd(s.dailyUsd)} a day, ${usd(s.taskUsd)} a task`;
 }
 
+function judgingLine(j: JudgingStatus): string {
+  const next = `next starts ${j.nextAt}`;
+  if (j.week === null) return `no week judged yet; ${next}`;
+  const verb = j.finished ? "judged" : "judging";
+  return `${verb} week ${j.week}: ${j.done} of ${j.items} done, ${j.failed} failed; ${next}`;
+}
+
 /** The labelling view as text: the settings, the counts, then one line per item. */
 export function labellingLines(view: LabellingView): string[] {
   return [
@@ -70,6 +78,7 @@ export function labellingLines(view: LabellingView): string[] {
     Object.entries(view.counts)
       .map(([state, n]) => `${state} ${n}`)
       .join(", "),
+    ...(view.judging ? [judgingLine(view.judging)] : []),
     ...view.items.map((i) =>
       [
         i.taskId.padEnd(12),

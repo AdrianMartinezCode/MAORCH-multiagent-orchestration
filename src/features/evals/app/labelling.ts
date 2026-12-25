@@ -9,6 +9,7 @@ import {
 } from "../domain/labelling.ts";
 import type { EvalsStore, LabellingSettings } from "../ports/store.ts";
 import { JUDGE_AGENT } from "./item.ts";
+import type { JudgingStatus } from "./weekly.ts";
 
 export type LabellingDeps = {
   store: Pick<
@@ -29,6 +30,8 @@ export type LabellingDeps = {
   taskCost: (taskId: string) => number | null;
   /** Whether the agent is a labeller (`isLabeller`). */
   labeller: (agent: string) => boolean;
+  /** How far weekly judging is; the view leaves it out without it. */
+  judging?: () => JudgingStatus;
 };
 
 export const DEFAULT_LABELLING_LIMIT = 50;
@@ -39,6 +42,8 @@ export type LabellingView = {
   today: { spentUsd: number; capUsd: number };
   counts: Record<LabellingState, number>;
   items: LabellingItem[];
+  /** The week being or last judged (ADR 0185). */
+  judging?: JudgingStatus;
 };
 
 export type LabellingQuery = {
@@ -109,6 +114,7 @@ export function labellingView(
     items: all
       .filter((i) => query.state === undefined || i.state === query.state)
       .slice(offset, offset + limit),
+    ...(deps.judging && { judging: deps.judging() }),
   };
 }
 

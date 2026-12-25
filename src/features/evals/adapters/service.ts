@@ -70,20 +70,29 @@ export function judgeParallel(deps: { parallel?: number }): number {
   return usable(serverParallel) ? serverParallel : DEFAULT_JUDGE_PARALLEL;
 }
 
-/** What judging a real task needs from a server's task service. */
-export function judgeDeps(deps: TaskServiceDeps) {
+/** What choosing the real tasks to judge reads; it starts nothing. */
+export function judgePickDeps(
+  deps: Pick<TaskServiceDeps, "store" | "definitions" | "clock">,
+) {
   const { definitions } = deps;
   return {
     store: deps.store.evals,
     clock: deps.clock,
-    ids: deps.ids,
-    tasks: evalTasks(
-      deps,
-      deps.worktreesDir ?? defaultWorktreesDir(definitions.agentsDir),
-    ),
     judge: evalJudge(definitions, deps.store),
     profile: profileLookup(definitions),
     labeller: (agent: string) => isLabeller(agent, definitions.spec(agent)),
+  };
+}
+
+/** What judging a real task needs from a server's task service. */
+export function judgeDeps(deps: TaskServiceDeps) {
+  return {
+    ...judgePickDeps(deps),
+    ids: deps.ids,
+    tasks: evalTasks(
+      deps,
+      deps.worktreesDir ?? defaultWorktreesDir(deps.definitions.agentsDir),
+    ),
   };
 }
 
