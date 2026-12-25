@@ -10,7 +10,10 @@ import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
 import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/system/ids.ts";
 import type { ScorecardsView } from "../../../src/contract/evals.ts";
-import { FACTS_SLICE } from "../../../src/features/evals/adapters/sqlite.ts";
+import {
+  FACTS_SLICE,
+  nextSlice,
+} from "../../../src/features/evals/adapters/sqlite.ts";
 import { sharedRuns } from "../../../src/features/evals/app/shared-runs.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
@@ -82,6 +85,16 @@ describe("scorecardFactSlices", () => {
       expect(slices.flat()).toEqual(store.evals.scorecardFacts(scope, since));
       for (const s of slices) expect(s.length).toBeLessThanOrEqual(FACTS_SLICE);
     }
+  });
+});
+
+describe("nextSlice", () => {
+  it("halves after a slow read, doubles after a fast one, within bounds", () => {
+    expect(nextSlice(20, 90)).toBe(10);
+    expect(nextSlice(20, 30)).toBe(20);
+    expect(nextSlice(20, 5)).toBe(40);
+    expect(nextSlice(FACTS_SLICE, 5)).toBe(FACTS_SLICE);
+    expect(nextSlice(1, 500)).toBe(1);
   });
 });
 

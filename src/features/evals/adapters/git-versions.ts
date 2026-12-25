@@ -1,5 +1,6 @@
 // The commits that touched a folder, from `git log` (ADR 0162 §2).
 import { execFile, execFileSync } from "node:child_process";
+import { setImmediate } from "node:timers/promises";
 import { promisify } from "node:util";
 import type { VersionMarker } from "../domain/scorecard.ts";
 import type { VersionSource } from "../ports/versions.ts";
@@ -63,8 +64,15 @@ export async function gitVersionsFor(
 ): Promise<VersionSource> {
   const queue = [...new Set(dirs)];
   const results = new Map<string, VersionMarker[]>();
+  // Starting a process holds the loop for some ms: at most one per turn (ADR 0188).
+  let turn: Promise<unknown> = Promise.resolve();
+  const nextTurn = () => {
+    turn = turn.then(() => setImmediate());
+    return turn;
+  };
   const worker = async () => {
     for (let dir = queue.shift(); dir !== undefined; dir = queue.shift()) {
+      await nextTurn();
       try {
         const { stdout } = await execFileAsync("git", gitArgs(dir, since), {
           encoding: "utf8",

@@ -176,6 +176,16 @@ ORDER BY u.created_at, u.rowid`;
 
 /** The most tasks one read of `scorecardFactSlices` counts (ADR 0188). */
 export const FACTS_SLICE = 50;
+const FIRST_SLICE = 10;
+const SLOW_READ_MS = 40;
+const FAST_READ_MS = 20;
+
+/** The tasks to read next, after a read of `size` tasks took `ms`: a task costs 0.3 to 4 ms, by its events and its tree. */
+export function nextSlice(size: number, ms: number): number {
+  if (ms > SLOW_READ_MS) return Math.max(1, Math.floor(size / 2));
+  if (ms < FAST_READ_MS) return Math.min(FACTS_SLICE, size * 2);
+  return size;
+}
 
 const SCORED_IDS_SQL = `
 WITH RECURSIVE ${EVAL_TASKS}, ${ROOTS}
@@ -590,8 +600,14 @@ export class SqliteEvals implements EvalsStore {
         since: since ?? null,
         ids: null,
       }) as string[];
-    for (let i = 0; i < ids.length; i += FACTS_SLICE) {
-      yield this.scorecardFacts(scope, since, ids.slice(i, i + FACTS_SLICE));
+    let size = FIRST_SLICE;
+    for (let from = 0; from < ids.length; ) {
+      const slice = ids.slice(from, from + size);
+      const start = performance.now();
+      const facts = this.scorecardFacts(scope, since, slice);
+      size = nextSlice(size, performance.now() - start);
+      from += slice.length;
+      yield facts;
     }
   }
 

@@ -38,8 +38,12 @@ describe("the audit message_id index", () => {
   });
 
   it.each([
-    ["an agent", { id: "builder", team: 0, since: null }],
-    ["a team", { id: "dev", team: 1, since: "2026-12-01T00:00:00.000Z" }],
+    ["an agent", { id: "builder", team: 0, since: null, ids: null }],
+    [
+      "a team",
+      { id: "dev", team: 1, since: "2026-12-01T00:00:00.000Z", ids: null },
+    ],
+    ["some tasks", { id: "builder", team: 0, since: null, ids: '["t_1"]' }],
   ])(
     "is used by the facts query of %s, with no automatic index on audit",
     (_, params) => {

@@ -185,6 +185,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0185](0185-eval-judge-on-sonnet.md) | The eval judge is a `claude-sdk` agent on Sonnet by the human's decision, with its own prompt and SOUL.md as a plain system prompt, no built-in tools, no MCP servers and no worktree; the risk is a judge of the same family as the agents it grades, checked by calibration against human labels; amends 0162 §5 and 0186 |
 | [0186](0186-judge-item-limit.md) | One judge sample call makes at most 40 new judge tasks (`--max-items`), since a judge that reports no cost never reaches the $1 cap and a rubric edit can make many items stale at once; cached verdicts do not count; the $1 cap stays here and ADR 0185 raises it to $5; overlapping calls can still judge an item twice; amends 0162 §5 |
 | [0187](0187-locked-database-does-not-end-the-server.md) | Store transactions take the write lock at the start, so they wait for another process instead of failing at once; a longer lock is logged and tried again, and a finished turn keeps trying its commit; any other loop error closes the server and exits with code 1, so systemd restarts it; extends 0018 and 0109 |
+| [0188](0188-scorecards-in-short-steps.md) | The scorecards route reads the store in short steps, sized by how long the last one took, with a turn of the event loop between them; identical requests share one computation that has not started to read yet, so no answer is older than its request; no cache, worker or index; extends 0171 |
 
 ## Template
 
