@@ -19,6 +19,7 @@ The judge ran on a native model. The human wants it able to run on a Google mode
 ## Consequences
 
 - No worktree or branch is left per judged item.
+- There is no fallback model (ADR 0162 §5 had a Claude one), so if `agy` is signed out or out of quota, grades come out `unknown`.
 - Judged items (task input, result, tool calls) go to Google under the human's own `agy` account and quota.
 - Verdicts are cached and calibrated per judge model, so a new model starts uncalibrated, and `--stale` does not judge old items again for it.
 - If the hook died, a landed write would stay in `.no-repo`, where later judge turns run.
