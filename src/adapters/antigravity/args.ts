@@ -60,8 +60,8 @@ export function antigravityEnv(
 
 /**
  * The agent's prompt and memory (as native agents get them), plus the workspace
- * rules. A toolless agent gets its prompt files and a short runtime section
- * instead: no tool, workspace, team or memory text.
+ * rules. A toolless agent gets its prompt, its soul and a short runtime section
+ * instead: no user profile, tool, workspace, team or memory text.
  */
 export function antigravitySystemPrompt(
   spec: AgentSpec,
@@ -70,7 +70,8 @@ export function antigravitySystemPrompt(
   if (isToolless(spec)) {
     return [
       spec.systemPrompt,
-      ...promptFileSections(spec.soul, spec.user),
+      // The human agreed to send judged items to Google, not USER.md.
+      ...promptFileSections(spec.soul),
       [
         "## Runtime",
         `You are agent \`${spec.id}\` (${spec.name}). You have no tools: every tool call is denied.`,

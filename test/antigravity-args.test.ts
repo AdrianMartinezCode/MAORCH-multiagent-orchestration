@@ -168,6 +168,21 @@ describe("antigravitySystemPrompt", () => {
     }
   });
 
+  it("gives a toolless agent its soul but not the user profile", () => {
+    const judge: AgentSpec & { judgesEvals: boolean } = {
+      ...SPEC,
+      kind: "instantiated",
+      judgesEvals: true,
+      soul: "Be strict and terse.",
+      user: "The human is called Quillon.",
+    };
+    const text = antigravitySystemPrompt(judge, "/work/tree");
+
+    expect(text).not.toContain("## Workspace");
+    expect(text).toContain("Be strict and terse.");
+    expect(text).not.toContain("The human is called Quillon.");
+  });
+
   it("keeps the system message and the workspace rules for an ordinary agent", () => {
     expect(prompt.startsWith(systemMessage(SPEC))).toBe(true);
     expect(prompt).toContain("## Workspace");
