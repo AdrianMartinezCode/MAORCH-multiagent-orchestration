@@ -147,6 +147,16 @@ pnpm cli evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale]
 
 **In parallel.** The sample runs judge tasks at once, up to the server's `--parallel` limit (4 when no server has announced one). The $1 cap still holds: a new judge task starts only while what is spent, plus the whole budget of each task already running, is under the cap. So a cap stops the sample a little earlier than a serial run would, never later. The judge tasks themselves are carried out by the server. An outside session granted the same way as for `run_eval` has the tool `judge_sample(target?, since?)`.
 
+**Every week, by itself** ([ADR 0185](../decisions/0185-evals-weekly-judging.md)). While [automatic labelling](#automatic-labelling) is on, the server judges each full ISO week (Monday 00:00 UTC to the next Monday) without being asked: the sample of the tasks created in that week, then the pairs that were stale when it ended. It starts as soon as it sees that the last full week is not judged, after Monday 00:00 UTC or later if it was down then, and never catches up an earlier week. There is no setting of its own.
+
+- One item at a time and at most one start a minute, as the judge model allows 8,000 tokens a minute. So it takes one of the server's turns at most.
+- An item whose judge task failed (also one too large for the model) is tried again after the others, 3 tries in all, then stays `unknown`.
+- The $1 cap counts for the whole week. When it is reached, the week ends with items not done.
+- Switching labelling off starts no new judge task and leaves the week unfinished; switched on again in the same week, it goes on.
+- A restart goes on where it was. An item that a sample by hand is judging is waited for, not judged twice.
+
+`pnpm cli evals labelling` and `GET /api/evals/labelling` say which week is being or was last judged, how many of its items are done and how many failed for good, and when the next one starts. A week of about 150 items leads to about $20 of [labelling](#automatic-labelling) at $0.13 an item, which the daily cap spreads over several days.
+
 **The cache.** A judge is asked once per task, rubric version, model and result: the key is the grader, the task, the model and a hash of the result. Judging the same result again costs nothing and its row reason starts with `cached:`. Change the result, the rubric file or the model and it is asked again. An `unknown` answer is never cached.
 
 **Unknown.** An answer that is not the JSON of the rubric (for example `PASS`) grades `unknown` with the raw text as the reason; so does a judge task that failed. An `unknown` never counts as a pass or a fail, and is left out of the calibration.
@@ -199,6 +209,8 @@ pnpm cli evals labelling [--state needs_human] [--json]
 pnpm cli evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]
 ```
 
+The switch also turns on [weekly judging](#judging), which brings new items to the queue.
+
 `serve` must be running on the database: it looks for work when it starts and every 5 minutes, so `on` takes effect at the next round. `off` stops new items; a task already running ends, and a task that ended without an answer is still retried once. A labelling task that asks a question is canceled at the next round, as nobody can answer it, and counts as ended without an answer. An item whose agent label is of an older rubric version is queued again, and an answer at an older version does not replace a label of the current one.
 
 `run` labels one item now, whatever the switch and the daily cap say, and prints the task id. It refuses an item that you labelled, a held-out one, and one with a labelling task still working, whatever state the item shows. With `--trial` it makes only the task: nothing is recorded and it is not counted against the cap.
@@ -232,7 +244,7 @@ curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/jso
   -d '{"enabled":true,"dailyUsd":3}' http://127.0.0.1:7777/api/evals/labelling/settings
 ```
 
-- `GET /api/evals/labelling?state=&rubric=&limit=&offset=` answers `{ settings, today: { spentUsd, capUsd }, counts, items }`. `limit` is 50 by default and at most 200. The counts cover the rubric asked for, in every state. `spentUsd` is the cost of today's labelling tasks so far.
+- `GET /api/evals/labelling?state=&rubric=&limit=&offset=` answers `{ settings, today: { spentUsd, capUsd }, counts, items, judging: { week, items, done, failed, finished, nextAt } }`. `limit` is 50 by default and at most 200. The counts cover the rubric asked for, in every state. `spentUsd` is the cost of today's labelling tasks so far.
 - Each item has its state and reason, the labelling task, the attempts, the label and who wrote it, the agent's verdict, rationale and evidence, the cost, the judges' verdicts and the rating. Items that need you and failed ones come first.
 - `PUT /api/evals/labelling/settings` takes any of the four settings and answers all of them. A bad value answers 400 with `field`.
 

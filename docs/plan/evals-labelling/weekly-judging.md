@@ -1,6 +1,6 @@
 # Weekly judging
 
-Status: planned 2026-12-25. Extends [ADR 0180](../../decisions/0180-evals-automatic-labelling.md) and [ADR 0183](../../decisions/0183-evals-judge-stale.md).
+Status: built 2026-12-25 ([ADR 0185](../../decisions/0185-evals-weekly-judging.md)); not yet seen running on the live database. Extends [ADR 0180](../../decisions/0180-evals-automatic-labelling.md) and [ADR 0183](../../decisions/0183-evals-judge-stale.md).
 
 **Problem.** Automatic labelling picks up judged items by itself, but nothing judges finished tasks by itself: `judgeSample` (`src/features/evals/app/sample.ts`) only runs from `pnpm cli evals judge` or `judge_sample`. Once the queue is empty, no new item arrives. The owner has decided that judging runs every week on its own.
 
