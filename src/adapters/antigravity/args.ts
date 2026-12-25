@@ -2,7 +2,9 @@
 // (docs/plan/antigravity-cli/spec.md, "Design" and "System prompt, budgets,
 // errors").
 import { systemMessage } from "../../core/app/context.ts";
+import { promptFileSections } from "../../core/domain/prompt-files.ts";
 import type { AgentSpec, Envelope } from "../../core/domain/types.ts";
+import { isToolless } from "../../features/context.ts";
 import { claudePrompt, TOKEN_ENV } from "../claude/args.ts";
 
 /**
@@ -56,11 +58,26 @@ export function antigravityEnv(
   return { ...base, [TOKEN_ENV]: token };
 }
 
-/** The agent's prompt and memory (as native agents get them), plus the workspace rules. */
+/**
+ * The agent's prompt and memory (as native agents get them), plus the workspace
+ * rules. A toolless agent gets its prompt files and a short runtime section
+ * instead: no tool, workspace, team or memory text.
+ */
 export function antigravitySystemPrompt(
   spec: AgentSpec,
   workdir: string,
 ): string {
+  if (isToolless(spec)) {
+    return [
+      spec.systemPrompt,
+      ...promptFileSections(spec.soul, spec.user),
+      [
+        "## Runtime",
+        `You are agent \`${spec.id}\` (${spec.name}). You have no tools: every tool call is denied.`,
+        "Your plain text reply ends your turn and is the result of the task.",
+      ].join("\n"),
+    ].join("\n\n");
+  }
   const bash = spec.bash.length
     ? spec.bash.map((b) => `\`${b}\``).join(", ")
     : "none";

@@ -10,6 +10,7 @@ import {
   antigravitySystemPrompt,
 } from "../src/adapters/antigravity/args.ts";
 import { claudePrompt } from "../src/adapters/claude/args.ts";
+import { systemMessage } from "../src/core/app/context.ts";
 import type { AgentSpec, Envelope } from "../src/core/domain/types.ts";
 
 const SPEC: AgentSpec = {
@@ -127,6 +128,49 @@ describe("antigravitySystemPrompt", () => {
     const text = antigravitySystemPrompt({ ...SPEC, web }, "/work/tree");
     expect(text).toMatch(new RegExp(`search_web[^.\\n]*${said}`));
     expect(text).not.toMatch(new RegExp(`search_web[^.\\n]*${unsaid}`));
+  });
+
+  it("gives a toolless agent its prompt, soul, id and name, and no tools, workspace or team", () => {
+    // `judgesEvals` is a feature field, so it is not on the core AgentSpec.
+    const judge: AgentSpec & { judgesEvals: boolean } = {
+      ...SPEC,
+      id: "eval-judge",
+      name: "Verdict Giver",
+      kind: "instantiated",
+      judgesEvals: true,
+      systemPrompt: "You judge the answer.",
+      soul: "Be strict and terse.",
+      teamContext: "## Team\nYou are in the zebra squad.",
+    };
+    const text = antigravitySystemPrompt(judge, "/work/tree");
+
+    for (const said of [
+      "You judge the answer.",
+      "Be strict and terse.",
+      "no tools",
+      "eval-judge",
+      "Verdict Giver",
+    ]) {
+      expect(text).toContain(said);
+    }
+    for (const unsaid of [
+      "bus_turn",
+      "call_mcp_tool",
+      "send_message",
+      "ask_human",
+      "create_task",
+      "remember",
+      "## Workspace",
+      "/work/tree",
+      "zebra squad",
+    ]) {
+      expect(text).not.toContain(unsaid);
+    }
+  });
+
+  it("keeps the system message and the workspace rules for an ordinary agent", () => {
+    expect(prompt.startsWith(systemMessage(SPEC))).toBe(true);
+    expect(prompt).toContain("## Workspace");
   });
 });
 

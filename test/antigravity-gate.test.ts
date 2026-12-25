@@ -847,6 +847,42 @@ describe("/mcp of an antigravity turn", () => {
     expect(tools.map((t) => t.name)).toContain("send_message");
     await client.close();
   });
+
+  it("lists no tools for a toolless agent", async () => {
+    const dir = join(root, "agents", "judge");
+    mkdirSync(dir);
+    writeFileSync(
+      join(dir, "agent.md"),
+      "---\nrunner: antigravity-cli\nmodel: gemini-3-pro\nworkspace: repo\nkind: instantiated\njudges_evals: true\n---\nJudge.\n",
+    );
+    const agent = new Agent({ dir });
+    expect(agent.load()).toMatchObject({
+      judgesEvals: true,
+      kind: "instantiated",
+    });
+    const judge = turns.open({
+      agent,
+      message: store.enqueue({
+        thread: "t2",
+        from: "planner",
+        to: "judge",
+        kind: "tell",
+        body: "judge it",
+        hops: 1,
+      }),
+      workdir: wt,
+    });
+    const client = new Client({ name: "test", version: "0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${judge.token}` } },
+        fetch: async (url, init) => app.request(String(url), init),
+      }),
+    );
+    const { tools } = await client.listTools();
+    expect(tools).toEqual([]);
+    await client.close();
+  });
 });
 
 describe("mapAgyCall", () => {
