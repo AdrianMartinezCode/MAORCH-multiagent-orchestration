@@ -81,6 +81,8 @@ export function evalTasks(
       }
     },
 
+    running: (target, input) => deps.store.evals.openTask(target, input),
+
     workdir(id) {
       const task = deps.store.tasks.get(id);
       if (!task) return null;

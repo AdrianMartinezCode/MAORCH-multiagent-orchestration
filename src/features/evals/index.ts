@@ -7,6 +7,7 @@ import {
   SUBMIT_LABEL,
   setLabelDeps,
 } from "./adapters/label-tools.ts";
+import { startJudging } from "./adapters/judging.ts";
 import { startLabelling } from "./adapters/labelling.ts";
 import { EVALS_EXTERNAL } from "./adapters/mcp.ts";
 import {
@@ -15,6 +16,7 @@ import {
   EVALS_MIGRATION_V22,
   EVALS_MIGRATION_V24,
   EVALS_MIGRATION_V27,
+  EVALS_MIGRATION_V28,
 } from "./adapters/migration.ts";
 import { interruptDeadRuns } from "./adapters/recover.ts";
 import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/reports.ts";
@@ -67,6 +69,7 @@ export const evals = defineFeature({
     EVALS_MIGRATION_V22,
     EVALS_MIGRATION_V24,
     EVALS_MIGRATION_V27,
+    EVALS_MIGRATION_V28,
   ],
   stores: (db) => ({ evals: new SqliteEvals(db) }),
   external: EVALS_EXTERNAL,
@@ -86,5 +89,7 @@ export const evals = defineFeature({
     startLabelling(deps);
     // The judge sample runs no more judge tasks at once than the server runs turns (ADR 0168 §7).
     setServerParallel(deps.parallel);
+    // Weekly judging (ADR 0185): the last full week, while labelling is switched on.
+    startJudging(deps);
   },
 });

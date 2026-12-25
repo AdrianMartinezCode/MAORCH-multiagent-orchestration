@@ -17,6 +17,7 @@ import {
   JUDGE_BUDGET_USD,
   JUDGE_TARGET,
   type JudgeDeps,
+  type JudgeGrade,
   judgeItem,
 } from "./judge.ts";
 import { weekOf } from "./scorecard.ts";
@@ -57,14 +58,21 @@ function judgeable(
   );
 }
 
-/** The task and rubric pairs to judge. Rated tasks all, unrated ones up to `perTarget` per target and week. */
+/**
+ * The task and rubric pairs to judge. Rated tasks all, unrated ones up to
+ * `perTarget` per target and week. `until` leaves out the tasks created at or
+ * after it.
+ */
 export function pickSample(
   tasks: SampleTask[],
-  opts: { since: string; perTarget?: number },
+  opts: { since: string; until?: string; perTarget?: number },
 ): { taskId: string; rubric: string }[] {
   const perTarget = opts.perTarget ?? PER_TARGET;
   const eligible = tasks.filter(
-    (t) => t.createdAt >= opts.since && judgeable(t),
+    (t) =>
+      t.createdAt >= opts.since &&
+      (opts.until === undefined || t.createdAt < opts.until) &&
+      judgeable(t),
   );
   const picked = eligible.filter((t) => t.rated);
   const buckets = new Map<string, SampleTask[]>();
@@ -89,18 +97,24 @@ export function pickSample(
     );
 }
 
-export type SampleDeps = JudgeDeps & {
-  store: JudgeDeps["store"] &
-    Pick<EvalsStore, "addResult" | "sampleTasks" | "realJudgeRows">;
-  clock: Pick<Clock, "now">;
-  ids: Pick<Ids, "shortId">;
+/** What choosing the pairs to judge reads. */
+export type PickDeps = {
+  store: Pick<EvalsStore, "sampleTasks" | "realJudgeRows">;
+  judge: Pick<JudgeDeps["judge"], "rubric">;
   /** The eval profile of an agent; null when it has none. */
   profile: (agent: string) => Profile | null;
   /** Whether the agent is a labeller (`isLabeller`); by its id alone without it. */
   labeller?: (agent: string) => boolean;
-  /** Judge tasks running at once; one by default (ADR 0168 §7). */
-  parallel?: number;
 };
+
+export type SampleDeps = JudgeDeps &
+  PickDeps & {
+    store: JudgeDeps["store"] & PickDeps["store"] & Pick<EvalsStore, "addResult">;
+    clock: Pick<Clock, "now">;
+    ids: Pick<Ids, "shortId">;
+    /** Judge tasks running at once; one by default (ADR 0168 §7). */
+    parallel?: number;
+  };
 
 export type SampleReport = {
   /** Items graded, cached ones included. */
@@ -114,16 +128,23 @@ export type SampleReport = {
 };
 
 /** One task to judge by one rubric, written under one dimension. */
-type ItemPick = { task: SampleCandidate; rubric: string; dim: string };
+export type ItemPick = { task: SampleCandidate; rubric: string; dim: string };
 
-const isLabellerAgent = (deps: SampleDeps, agent: string) =>
+export const pickKey = (p: { taskId: string; rubric: string }): string =>
+  `${p.taskId}\0${p.rubric}`;
+
+const isLabellerAgent = (deps: PickDeps, agent: string) =>
   deps.labeller?.(agent) ?? isLabeller(agent, null);
 
-/** The pairs `pickSample` takes from the tasks created since `since`. */
-function periodPicks(
-  deps: SampleDeps,
+/**
+ * The pairs `pickSample` takes from the tasks created since `since` and, with
+ * `until`, before it.
+ */
+export function periodPicks(
+  deps: PickDeps,
   since: string,
   target?: string,
+  until?: string,
 ): ItemPick[] {
   const candidates = deps.store.sampleTasks(since, target);
   const profiles = new Map<string, Profile | null>();
@@ -143,7 +164,7 @@ function periodPicks(
       profileRubrics: profileOf(c.agent)?.rubrics ?? [],
       labeller: isLabellerAgent(deps, c.agent),
     })),
-    { since },
+    { since, ...(until !== undefined && { until }) },
   );
   return picks.flatMap(({ taskId, rubric }) => {
     const task = byId.get(taskId);
@@ -159,12 +180,18 @@ function periodPicks(
 /**
  * The pairs judged before whose newest verdict at the rubric's current version
  * is missing or `unknown` (ADR 0183). The rubric is the stored grader's, the
- * dimension the one of the pair's newest row.
+ * dimension the one of the pair's newest row. With `before`, only the rows
+ * written before it count: the pairs that were stale then.
  */
-function stalePicks(deps: SampleDeps, target?: string): ItemPick[] {
+export function stalePicks(
+  deps: PickDeps,
+  target?: string,
+  before?: string,
+): ItemPick[] {
   // Per task, then per rubric; the rows come oldest first.
   const judged = new Map<string, Map<string, RealJudgeRow[]>>();
   for (const row of deps.store.realJudgeRows()) {
+    if (before !== undefined && row.createdAt >= before) continue;
     const parts = judgeGraderParts(row.grader);
     if (!parts) continue;
     const pairs = judged.get(row.taskId) ?? new Map<string, RealJudgeRow[]>();
@@ -188,6 +215,29 @@ function stalePicks(deps: SampleDeps, target?: string): ItemPick[] {
         return [{ task, rubric, dim: dimension }];
       }),
     );
+}
+
+/** Writes a grade of a real task as a row of no run (`case_id` "real"). */
+export function addRealGrade(
+  deps: SampleDeps,
+  taskId: string,
+  g: JudgeGrade,
+): void {
+  deps.store.addResult({
+    id: `er_${deps.ids.shortId()}`,
+    runId: null,
+    caseId: "real",
+    trial: 0,
+    taskId,
+    dimension: g.dim,
+    verdict: g.verdict,
+    value: g.value ?? null,
+    grader: g.grader,
+    reason: g.reason,
+    createdAt: new Date(deps.clock.now()).toISOString(),
+    judgeModel: g.judgeModel,
+    resultHash: g.resultHash,
+  });
 }
 
 /**
@@ -228,21 +278,7 @@ async function judgePicks(
       requestedBy: SAMPLE_REQUESTER,
       leftUsd: SAMPLE_CAP_USD - reserved() + JUDGE_BUDGET_USD,
     });
-    deps.store.addResult({
-      id: `er_${deps.ids.shortId()}`,
-      runId: null,
-      caseId: "real",
-      trial: 0,
-      taskId: task.id,
-      dimension: g.dim,
-      verdict: g.verdict,
-      value: g.value ?? null,
-      grader: g.grader,
-      reason: g.reason,
-      createdAt: new Date(deps.clock.now()).toISOString(),
-      judgeModel: g.judgeModel,
-      resultHash: g.resultHash,
-    });
+    addRealGrade(deps, task.id, g);
     report.judged++;
     report.costUsd += g.costUsd;
     if (g.cached) report.cached++;
@@ -289,7 +325,8 @@ export async function judgeSample(
   const period = opts.stale ? [] : periodPicks(deps, since, opts.target);
   const stale =
     opts.stale || opts.since === undefined ? stalePicks(deps, opts.target) : [];
-  const key = (p: ItemPick) => `${p.task.id}\0${p.rubric}`;
+  const key = (p: ItemPick) =>
+    pickKey({ taskId: p.task.id, rubric: p.rubric });
   const picked = new Set(period.map(key));
   return judgePicks(deps, [
     ...period,

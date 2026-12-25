@@ -75,6 +75,8 @@ export interface EvalTasks {
   /** The task once it is final, or as it stands after `timeoutMs`. */
   waitFinal(id: string, timeoutMs: number): Promise<TaskSnapshot>;
   cancel(id: string): Promise<void>;
+  /** The id of a task to `target` with this very input that has not ended. */
+  running?(target: string, input: string): string | null;
   /** The worktree the task's agent worked in, or null when it never ran. */
   workdir(id: string): string | null;
 }

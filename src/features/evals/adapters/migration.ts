@@ -186,6 +186,26 @@ INSERT OR IGNORE INTO eval_labelling (id) VALUES (1);
 };
 
 /**
+ * Version 28 (ADR 0185, weekly judging): the weeks already judged. Which items a
+ * week has and how far they are follows from the judge rows; only that a week is
+ * finished cannot, as a later rating would pick more of its tasks.
+ */
+export const EVALS_MIGRATION_V28: Migration = {
+  version: 28,
+  up: (db) => {
+    db.exec(`
+CREATE TABLE IF NOT EXISTS eval_judge_weeks (
+  week        TEXT PRIMARY KEY,
+  finished_at TEXT NOT NULL,
+  items       INTEGER NOT NULL,
+  done        INTEGER NOT NULL,
+  failed      INTEGER NOT NULL
+);
+`);
+  },
+};
+
+/**
  * Version 21 (E3, ADR 0162 §5): what the judge cache is keyed on
  * (`judge_model`, `result_hash`) and what tells a run a dead process left
  * `running` (`pid`, `host`). Each column is added only when it is missing.

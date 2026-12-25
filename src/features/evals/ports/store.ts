@@ -88,8 +88,19 @@ export type ResultRecord = {
 /** A judge row of a real task (a row of no run), for the stale sample (ADR 0183). */
 export type RealJudgeRow = Pick<
   ResultRecord,
-  "taskId" | "dimension" | "grader" | "verdict"
+  "taskId" | "dimension" | "grader" | "verdict" | "reason" | "createdAt"
 >;
+
+/** A week the weekly judging has finished (`eval_judge_weeks`), named by its Monday. */
+export type JudgeWeek = {
+  week: string;
+  finishedAt: string;
+  items: number;
+  /** Items with a verdict. */
+  done: number;
+  /** Items given up after their tries. */
+  failed: number;
+};
 
 /** A label as written (`eval_labels`): one per task, rubric and labeller. */
 export type LabelRecord = {
@@ -355,6 +366,18 @@ export interface EvalsStore {
   sampleTasks(since: string, target?: string): SampleCandidate[];
   /** Every judge row of a real task, oldest first. */
   realJudgeRows(): RealJudgeRow[];
+  judgeWeek(week: string): JudgeWeek | null;
+  /** The newest finished week. */
+  lastJudgeWeek(): JudgeWeek | null;
+  /** Writes a finished week; one already written stays as it is. */
+  saveJudgeWeek(row: JudgeWeek): void;
+  /** What `requester`'s tasks made since `since` cost, and when it last made one at all. */
+  judgeSpend(
+    requester: string,
+    since: string,
+  ): { costUsd: number; lastStartAt: string | null };
+  /** The newest task of `agent` with this input that has not ended. */
+  openTask(agent: string, input: string): string | null;
   /**
    * The latest judge row of each real task, dimension, rubric version and model
    * (rows of no run), for the tasks of `scope` created at or after `since`.

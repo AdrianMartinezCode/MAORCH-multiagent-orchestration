@@ -70,21 +70,32 @@ export function judgeParallel(deps: { parallel?: number }): number {
   return usable(serverParallel) ? serverParallel : DEFAULT_JUDGE_PARALLEL;
 }
 
+/** What judging a real task needs from a server's task service. */
+export function judgeDeps(deps: TaskServiceDeps) {
+  const { definitions } = deps;
+  return {
+    store: deps.store.evals,
+    clock: deps.clock,
+    ids: deps.ids,
+    tasks: evalTasks(
+      deps,
+      deps.worktreesDir ?? defaultWorktreesDir(definitions.agentsDir),
+    ),
+    judge: evalJudge(definitions, deps.store),
+    profile: profileLookup(definitions),
+    labeller: (agent: string) => isLabeller(agent, definitions.spec(agent)),
+  };
+}
+
 export function evalsService(deps: TaskServiceDeps): EvalsService {
   const { definitions } = deps;
   const { serverRoot, definitionsDir } = definitions.root;
   return createEvalsService({
-    store: deps.store.evals,
-    clock: deps.clock,
-    ids: deps.ids,
+    ...judgeDeps(deps),
     git: new GitEvalGit(),
     workspaces: new GitWorkspaces(
       join(serverRoot, "data", "evals", "workspaces"),
       join(definitionsDir, "evals", "fixtures"),
-    ),
-    tasks: evalTasks(
-      deps,
-      deps.worktreesDir ?? defaultWorktreesDir(definitions.agentsDir),
     ),
     commands: evalCommands(deps.gate),
     proc: { pid: process.pid, host: hostname() },
@@ -92,9 +103,6 @@ export function evalsService(deps: TaskServiceDeps): EvalsService {
     cases: () => loadAllCases(definitions).cases,
     // The cases of a git ref of this repository, for `run_eval(..., ref)` (ADR 0168 §2).
     casesAt: casesAtOf(definitionsDir),
-    judge: evalJudge(definitions, deps.store),
-    profile: profileLookup(definitions),
-    labeller: (agent) => isLabeller(agent, definitions.spec(agent)),
     parallel: judgeParallel(deps),
   });
 }

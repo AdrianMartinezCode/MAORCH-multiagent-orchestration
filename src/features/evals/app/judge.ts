@@ -17,9 +17,15 @@ export const DEFAULT_JUDGE_TIMEOUT_MS = 5 * 60 * 1000;
 
 const FINAL = ["completed", "failed", "canceled"];
 
+/**
+ * How the reason of an `unknown` starts when the judge task failed, or was never
+ * made: the weekly judging tries those again.
+ */
+export const JUDGE_TASK_FAILED = "judge task";
+
 export type JudgeDeps = {
   store: Pick<EvalsStore, "cachedVerdict">;
-  tasks: Pick<EvalTasks, "create" | "waitFinal" | "cancel">;
+  tasks: Pick<EvalTasks, "create" | "waitFinal" | "cancel" | "running">;
   judge: EvalJudge;
   judgeTimeoutMs?: number;
 };
@@ -87,17 +93,24 @@ export async function judgeItem(
   if ("error" in built) {
     return { ...keys, verdict: "unknown", reason: `item: ${built.error}` };
   }
-  const made = await deps.tasks.create({
-    target: JUDGE_TARGET,
-    input: judgeInput(built.item),
-    budgetUsd,
-    requestedBy: req.requestedBy,
-  });
+  const input = judgeInput(built.item);
+  // A judge task still open on this very input is waited on, not made again: a
+  // sample by hand and the weekly judging then judge an item once.
+  const open = deps.tasks.running?.(JUDGE_TARGET, input) ?? null;
+  const made =
+    open !== null
+      ? { id: open }
+      : await deps.tasks.create({
+          target: JUDGE_TARGET,
+          input,
+          budgetUsd,
+          requestedBy: req.requestedBy,
+        });
   if ("error" in made) {
     return {
       ...keys,
       verdict: "unknown",
-      reason: `judge task: ${made.error}`,
+      reason: `${JUDGE_TASK_FAILED}: ${made.error}`,
     };
   }
   const snap = await deps.tasks.waitFinal(
@@ -105,12 +118,13 @@ export async function judgeItem(
     deps.judgeTimeoutMs ?? DEFAULT_JUDGE_TIMEOUT_MS,
   );
   if (!FINAL.includes(snap.state)) await deps.tasks.cancel(made.id);
-  const costed = { ...keys, costUsd: snap.costUsd };
+  // The task another call made is that call's cost.
+  const costed = { ...keys, costUsd: open === null ? snap.costUsd : 0 };
   if (snap.state !== "completed") {
     return {
       ...costed,
       verdict: "unknown",
-      reason: `judge task ${made.id} ${snap.state}`,
+      reason: `${JUDGE_TASK_FAILED} ${made.id} ${snap.state}`,
     };
   }
   const parsed = parseVerdict(snap.result ?? "");

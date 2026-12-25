@@ -20,6 +20,7 @@ import type {
   ProposalOutcome,
   ProposalRecord,
   ProposalStatus,
+  JudgeWeek,
   RealJudgeRow,
   ReportClose,
   ReportKind,
@@ -453,6 +454,9 @@ const toReport = (r: ReportRow): ReportRecord => ({
   closedAt: r.closed_at,
 });
 
+const JUDGE_WEEKS = `SELECT week, finished_at AS finishedAt, items, done, failed
+  FROM eval_judge_weeks`;
+
 export class SqliteEvals implements EvalsStore {
   constructor(private readonly db: Database.Database) {}
 
@@ -642,11 +646,62 @@ export class SqliteEvals implements EvalsStore {
   realJudgeRows(): RealJudgeRow[] {
     return this.db
       .prepare(
-        `SELECT task_id AS taskId, dimension, grader, verdict FROM eval_results
+        `SELECT task_id AS taskId, dimension, grader, verdict, reason,
+                created_at AS createdAt FROM eval_results
          WHERE run_id IS NULL AND grader LIKE 'judge:%'
          ORDER BY created_at, rowid`,
       )
       .all() as RealJudgeRow[];
+  }
+
+  judgeWeek(week: string): JudgeWeek | null {
+    const row = this.db
+      .prepare(`${JUDGE_WEEKS} WHERE week = ?`)
+      .get(week) as JudgeWeek | undefined;
+    return row ?? null;
+  }
+
+  lastJudgeWeek(): JudgeWeek | null {
+    const row = this.db
+      .prepare(`${JUDGE_WEEKS} ORDER BY week DESC LIMIT 1`)
+      .get() as JudgeWeek | undefined;
+    return row ?? null;
+  }
+
+  saveJudgeWeek(row: JudgeWeek): void {
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO eval_judge_weeks (week, finished_at, items, done, failed)
+         VALUES (@week, @finishedAt, @items, @done, @failed)`,
+      )
+      .run(row);
+  }
+
+  judgeSpend(
+    requester: string,
+    since: string,
+  ): { costUsd: number; lastStartAt: string | null } {
+    return this.db
+      .prepare(
+        `SELECT coalesce(SUM(CASE WHEN created_at >= @since THEN cost_usd END), 0) AS costUsd,
+                MAX(created_at) AS lastStartAt
+         FROM tasks WHERE requested_by = @requester`,
+      )
+      .get({ requester, since }) as {
+      costUsd: number;
+      lastStartAt: string | null;
+    };
+  }
+
+  openTask(agent: string, input: string): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT id FROM tasks WHERE agent = ? AND input = ?
+           AND state IN ('submitted', 'working', 'input-required')
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(agent, input) as { id: string } | undefined;
+    return row?.id ?? null;
   }
 
   sampledGrades(scope: ScorecardScope, since?: string): SampledGrade[] {
