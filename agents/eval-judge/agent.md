@@ -1,8 +1,11 @@
 ---
 name: eval-judge
 description: Grades one item (a finished task, its steps and result) against one rubric and returns a verdict JSON object. Use to judge an eval run's trial or a sampled real task, through a task that names the item.
-runner: native
-model: groq-oss
+runner: antigravity-cli
+# The effort is part of the model name because cached verdicts are keyed by the model name.
+model: gemini-4-hydrogen-medium
+# The runner requires a workspace; a toolless agent runs in an empty folder.
+workspace: .
 kind: instantiated
 judges_evals: true
 eval_profile: checker

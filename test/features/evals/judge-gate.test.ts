@@ -57,6 +57,10 @@ describe("what else eval-judge may do", () => {
     ["Read", tool("Read", { file_path: `${WORKDIR}/src/a.ts` })],
     ["Grep", tool("Grep", { pattern: "x", path: `${WORKDIR}/src` })],
     ["Bash", tool("Bash", { command: "ls" })],
+    ["Edit", tool("Edit", { file_path: `${WORKDIR}/src/a.ts` })],
+    ["WebSearch", tool("WebSearch", { query: "x" })],
+    ["mcp__agentbus__send_message", tool("mcp__agentbus__send_message")],
+    ["mcp__agentbus__get_eval_item", tool("mcp__agentbus__get_eval_item")],
     ["send_message", { kind: "send_message", to: "lead", body: "hi" }],
     [
       "create_task",

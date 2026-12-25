@@ -150,7 +150,9 @@ describe.each(subjects)("$label agents", (subject) => {
       expect(spec.web).toBe(false);
       expect(spec.subagents ?? false).toBe(false);
       expect(spec.effort).toBeUndefined();
-      expect(spec.runner).toBe("native");
+      expect(spec.runner).toBe(
+        spec.route === "antigravity" ? "antigravity-cli" : "native",
+      );
     });
 
     it("does not read the human's Claude notes, or only with read (ADR 0151)", () => {

@@ -83,7 +83,7 @@ export interface EvalTasks {
 export interface EvalJudge {
   /** The rubric `name`, or null when no file has it. */
   rubric(name: string): Rubric | null;
-  /** The model `eval-judge` runs on, by its name in config/models.json; a cache key. */
+  /** The model `eval-judge` runs on, the agent's `model:`; a cache key. */
   model(): string;
   /** The item the judge reads, untrimmed, or why it cannot be built. */
   item(taskId: string, rubric: string): { item: EvalItem } | { error: string };

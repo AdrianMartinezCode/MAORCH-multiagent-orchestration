@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/definitions/agents.ts";
-import { loadModelsConfig } from "../../../src/adapters/definitions/models.ts";
 import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
@@ -275,21 +274,17 @@ describe("the eval-judge agent file", () => {
     (s) => s.id === "eval-judge",
   );
 
-  it("loads native on groq-oss with judges_evals and the checker profile", () => {
+  it("loads on antigravity-cli with a gemini model, judges_evals and the checker profile", () => {
     expect(judge).toBeDefined();
     expect(judge).toMatchObject({
-      runner: "native",
-      route: "provider",
-      model: "groq-oss",
+      runner: "antigravity-cli",
+      route: "antigravity",
+      model: expect.stringMatching(/^gemini-/),
       kind: "instantiated",
       evalProfile: "checker",
     });
+    expect(judge?.effort).toBeUndefined();
     expect(judgesEvals(judge as AgentSpec)).toBe(true);
     expect(judge?.canMessage).toEqual([]);
-  });
-
-  it("names a model the catalogue has", () => {
-    const models = loadModelsConfig(join(repo, "config", "models.json"));
-    expect(Object.keys(models.models)).toContain("groq-oss");
   });
 });
