@@ -343,12 +343,12 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
 
   it("answers a case-only batch naming the task for ops that lands it, not as a proposal", () => {
     const commit = "0123456789abcdef0123456789abcdef01234567";
-    const taskOps: unknown[] = [];
+    const taskOps: { id: string }[] = [];
     const ctx = {
       spec: { id: "eval-lead" },
       trigger: { thread: "task:t_9", id: "m_1" },
-      // No proposal is recorded, so the store is never touched.
-      approvals: { store: { evals: {} } },
+      // No proposal is recorded; the commit has no landing task yet.
+      approvals: { store: { evals: {}, tasks: { get: () => undefined } } },
       ids: { uuid: () => "u_1", taskId: () => "t_1" },
       clock: { now: () => 0 },
       taskOps,
@@ -368,10 +368,10 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
     // Nobody approved it, and the landing task is not a proposal.
     expect(out).not.toContain("approved");
     expect(out).toContain(
-      `task t_1 for ops lands commit ${commit} of branch agent/designer (1 file(s)) on main; you get no message about it`,
+      `task ${taskOps[0]?.id} for ops lands commit ${commit} of branch agent/designer (1 file(s)) on main; you get no message about it`,
     );
     expect(out).not.toContain("no task was made");
-    expect(taskOps).toMatchObject([{ op: "create", id: "t_1", agent: "ops" }]);
+    expect(taskOps).toMatchObject([{ op: "create", agent: "ops" }]);
   });
 });
 

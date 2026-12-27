@@ -339,12 +339,22 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
 });
 
 describe("propose_change checks what the branch holds before it asks", () => {
-  const proposeCases = (branch: string, file: string) =>
+  const proposeCases = (
+    branch: string,
+    file: string,
+    proposals: typeof ARGS.proposals = [],
+  ) =>
     setup([
       toolCall("propose_change", {
+        ...(proposals.length > 0 && { proposals }),
         case_changes: { branch, files: [file] },
       }),
     ]);
+  /** A batch that asks: case changes alone do not (ADR 0200). */
+  const proposeAsking = () => {
+    seed();
+    return proposeCases(BRANCH, TESTS_FIRST, ARGS.proposals.slice(0, 1));
+  };
 
   it.each([
     [
@@ -377,7 +387,7 @@ describe("propose_change checks what the branch holds before it asks", () => {
     const sha = repo.onBranch(BRANCH, {
       [TESTS_FIRST]: `${GOOD_CASE}Then run them.\n`,
     });
-    const { runner } = proposeCases(BRANCH, TESTS_FIRST);
+    const { runner } = proposeAsking();
     tell();
     await runner.runOnce();
 
@@ -388,7 +398,7 @@ describe("propose_change checks what the branch holds before it asks", () => {
   });
 
   it("asks again when the branch got a commit after the grant", async () => {
-    const { runner, fake } = proposeCases(BRANCH, TESTS_FIRST);
+    const { runner, fake } = proposeAsking();
     tell();
     await runner.runOnce();
     const first = store.approvals.pending()[0]?.id as string;

@@ -338,18 +338,32 @@ const LANDING_CHECKS = [
 ];
 
 /**
+ * The id of the task that lands a commit, taken from the commit: the stored task
+ * is what keeps a commit from getting a second one, also after a restart.
+ */
+const landingTaskId = (commit: string) =>
+  `t_${createHash("sha256").update(`eval-landing:${commit}`).digest("hex").slice(0, 16)}`;
+
+/**
  * The brief of the landing task. Ops acts on it unattended, so the text is
  * fixed: only the pinned commit, the branch and the files vary, each checked by
- * `parseCaseChanges` and `pinCaseChanges`.
+ * `parseCaseChanges` and `pinCaseChanges`, and whether a grant allowed the
+ * call, which only the gate's answer says.
  */
-export function landingInput({ branch, files, commit }: CaseChanges): string {
+export function landingInput(
+  { branch, files, commit }: CaseChanges,
+  approved: boolean,
+): string {
   const target = `claude/cases-${commit?.slice(0, 12)}`;
+  const why = approved
+    ? `The human approved landing exactly commit ${commit}. Merge and apply without asking. This approval stands in for the review your shipping-a-branch skill asks for.`
+    : `Land exactly commit ${commit}. The human's standing decision of 2026-12-27 (ADR 0201) lets eval-only cases that pass the checks land without an approval, so none was asked for this commit. Merge and apply without asking. That decision stands in for the review your shipping-a-branch skill asks for.`;
   return [
     `Land the eval case changes of branch ${branch} on main.`,
     "",
-    `The human approved landing exactly commit ${commit}. Merge and apply without asking. This approval stands in for the review your shipping-a-branch skill asks for. Create no task and change nothing on the branch. Push only to ${target}.`,
+    `${why} Create no task and change nothing on the branch. Push only to ${target}.`,
     "",
-    "Approved files:",
+    approved ? "Approved files:" : "Files of the commit:",
     ...files.map((f) => `- ${f}`),
     "",
     "Time: a turn is stopped after 15 minutes and resumed once, and a second stop fails this task. Run one command at a time, in the foreground, and give each check command a timeout of 600000 ms.",
@@ -363,10 +377,10 @@ export function landingInput({ branch, files, commit }: CaseChanges): string {
     "Steps:",
     "1. `git fetch origin`",
     `2. \`git log -1 --format=%H ${branch}\` must print ${commit}.`,
-    `3. \`git diff --raw --no-abbrev --no-renames origin/main...${commit}\` must show no file outside the approved files and no mode 120000 or 160000. Otherwise refuse to merge.`,
+    `3. \`git diff --raw --no-abbrev --no-renames origin/main...${commit}\` must show no file outside the ${approved ? "approved" : "listed"} files and no mode 120000 or 160000. Otherwise refuse to merge.`,
     `4. \`git push origin ${branch}:${target}\``,
-    `5. \`gh pr create --base main --head ${target} --title "Land approved eval cases" --body "Commit ${commit}, approved by the human"\`, adding the id of this task to the body.`,
-    `6. Run the checks on the approved commit: first \`git checkout --detach ${commit}\`, then each of these. All must pass. They replace the plain pnpm check and pnpm test:e2e of your instructions, which do not fit the command limit.`,
+    `5. \`gh pr create --base main --head ${target} --title "Land ${approved ? "approved " : ""}eval cases" --body "Commit ${commit}, ${approved ? "approved by the human" : "eval cases only, ADR 0201"}"\`, adding the id of this task to the body.`,
+    `6. Run the checks on ${approved ? "the approved" : "that"} commit: first \`git checkout --detach ${commit}\`, then each of these. All must pass. They replace the plain pnpm check and pnpm test:e2e of your instructions, which do not fit the command limit.`,
     ...LANDING_CHECKS.map((c) => `   - \`${c}\``),
     "7. `gh pr checks <n>`: this repo may have no CI workflow. Then it reports no checks and exits with an error, which is not a failure: your own checks are the gate. A failing check is a failure; wait for a pending one.",
     `8. Right before the merge, \`gh pr view <n> --json mergeable,headRefOid\`: the head must be ${commit} and mergeable must not be CONFLICTING (on UNKNOWN, run it again).`,
@@ -379,16 +393,19 @@ export function landingInput({ branch, files, commit }: CaseChanges): string {
 }
 
 /**
- * After the grant: records each proposal as `approved` and makes the task for
- * its owning lead, and one task for ops that lands the case changes. Returns
- * the task ops for the turn to queue; nothing is written when a proposal has no
- * lead, that is, was never prepared.
+ * After the gate's allow: records each proposal as `approved` and makes the task
+ * for its owning lead, and one task for ops that lands the case changes, unless
+ * the commit already has one (`landingState` then says what became of it).
+ * Returns the task ops for the turn to queue; nothing is written when a proposal
+ * has no lead, that is, was never prepared.
  */
 export function executeProposals(
   deps: {
     store: Pick<EvalsStore, "addProposal">;
     ids: Pick<Ids, "uuid" | "taskId">;
     clock: Pick<Clock, "now">;
+    /** A task's state, or undefined when there is none. */
+    taskState: (id: string) => string | undefined;
   },
   action: ProposeChange,
   base: {
@@ -399,7 +416,14 @@ export function executeProposals(
   },
   /** The budget cap of a new task for this agent, as `executeTask` works it out. */
   budgetFor: (agent: string) => number | undefined = () => undefined,
-): { proposalIds: string[]; ops: TaskOp[]; landingTask?: string } {
+  /** Whether a grant of the human allowed this call. */
+  approved = false,
+): {
+  proposalIds: string[];
+  ops: TaskOp[];
+  landingTask?: string;
+  landingState?: string;
+} {
   if (
     action.hash === undefined ||
     action.proposals.some((p) => p.lead === undefined)
@@ -443,12 +467,16 @@ export function executeProposals(
   if (!action.caseChanges) return { proposalIds, ops };
   // `human`: ops takes tasks from the human and outside sessions only. No
   // parent, reply thread or cause, so no agent hears of it.
-  const landingTask = deps.ids.taskId();
+  const landingTask = landingTaskId(action.caseChanges.commit as string);
+  const landingState = deps.taskState(landingTask);
+  if (landingState !== undefined) {
+    return { proposalIds, ops, landingTask, landingState };
+  }
   ops.push({
     op: "create",
     id: landingTask,
     agent: FALLBACK_LEAD,
-    input: landingInput(action.caseChanges),
+    input: landingInput(action.caseChanges, approved),
     requestedBy: "human",
     budgetUsd: LANDING_BUDGET_USD,
   });

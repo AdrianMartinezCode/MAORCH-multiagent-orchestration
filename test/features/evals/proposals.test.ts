@@ -504,6 +504,7 @@ describe("executeProposals", () => {
     store,
     ids: { uuid: () => `u_${++n}`, taskId: () => `t_${++n}` },
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
+    taskState: () => undefined,
   });
 
   const approved = (
@@ -526,7 +527,7 @@ describe("executeProposals", () => {
       op: "create",
       id,
       agent: "ops",
-      input: landingInput({ ...cases, commit: cases.commit }),
+      input: landingInput({ ...cases, commit: cases.commit }, false),
       requestedBy: "human",
       budgetUsd: 5,
     };

@@ -4,6 +4,7 @@
 // `propose_change(LeadsJson, Hash)`. `run_eval` is in run-tool.ts. Parsing and
 // the work itself are in app/findings.ts, app/proposals.ts and
 // app/self-measures.ts; this file wires them to a call.
+import { APPROVED_RULE } from "../../../core/app/approvals.ts";
 import type { ChainContext } from "../../../core/app/chain/types.ts";
 import { newTaskBudget, siblingSpec } from "../../../core/app/task-guards.ts";
 import { taskIdOf } from "../../../core/domain/task.ts";
@@ -443,7 +444,7 @@ const SPECS: Spec[] = [
   {
     name: "propose_change",
     description:
-      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run and no approval. With a proposal it waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead, and case_changes become one task for ops that lands the branch's commit on main. In case_changes, 'files' must be exactly what 'branch' changes since origin/main, none a symlink or submodule. The branch is 'agent/' then letters, digits, '_', '@' or '-', at most 120 characters. Each file is below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most 200 characters; held-out cases are never proposed.",
+      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run and no approval, except in a thread holding an outside event, which asks first. With a proposal it always waits for the human's approval of exactly this batch. When a call says it waits, end your turn and call it again unchanged once approved. Each approved proposal becomes a task for its owning lead, and case_changes become one task for ops that lands the branch's commit on main, once per commit. In case_changes, 'files' must be exactly what 'branch' changes since origin/main, none a symlink or submodule. The branch is 'agent/' then letters, digits, '_', '@' or '-', at most 120 characters. Each file is below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most 200 characters; held-out cases are never proposed.",
     properties: {
       proposals: {
         type: "array",
@@ -595,6 +596,7 @@ function execute(
   action: FeatureAction,
   ctx: ChainContext,
   state: { facts?: Parameters<typeof newTaskBudget>[1] },
+  approved: boolean,
 ): string {
   const a = asTeam(action);
   const evals = ctx.approvals.store.evals;
@@ -630,8 +632,17 @@ function execute(
     }
     case "propose_change": {
       const parent = taskIdOf(ctx.trigger.thread);
-      const { proposalIds, ops, landingTask } = executeProposals(
-        { store: evals, ids: ctx.ids, clock: ctx.clock },
+      const { proposalIds, ops, landingTask, landingState } = executeProposals(
+        {
+          store: evals,
+          ids: ctx.ids,
+          clock: ctx.clock,
+          // A task made earlier in this turn is queued, not yet stored.
+          taskState: (id) =>
+            ctx.taskOps.some((op) => op.op === "create" && op.id === id)
+              ? "submitted"
+              : ctx.approvals.store.tasks.get(id)?.state,
+        },
         a,
         {
           requestedBy: ctx.spec.id,
@@ -641,6 +652,7 @@ function execute(
         },
         (agent) =>
           newTaskBudget(siblingSpec(ctx.definitions, agent), state.facts ?? {}),
+        approved,
       );
       ctx.taskOps.push(...ops);
       // The landing task is last in `ops` and is no proposal's.
@@ -651,10 +663,13 @@ function execute(
             ? { proposal: proposalIds[i], task: op.id, lead: op.agent }
             : null,
         );
-      const cases =
-        landingTask && a.caseChanges
-          ? `; task ${landingTask} for ops lands commit ${a.caseChanges.commit} of branch ${a.caseChanges.branch} (${a.caseChanges.files.length} file(s)) on main; you get no message about it`
-          : "";
+      let cases = "";
+      if (landingTask && a.caseChanges) {
+        const { commit, branch, files } = a.caseChanges;
+        cases = landingState
+          ? `; commit ${commit} already has task ${landingTask} for ops (state: ${landingState}), so no second landing task is made`
+          : `; task ${landingTask} for ops lands commit ${commit} of branch ${branch} (${files.length} file(s)) on main; you get no message about it`;
+      }
       const next =
         proposalIds.length === 0
           ? "end your turn when you have nothing else to do"
@@ -710,5 +725,6 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
       return "error" in ready ? ready : { action: asFeature(ready.action) };
     },
   }),
-  execute: (action, ctx, _decision, state) => execute(action, ctx, state),
+  execute: (action, ctx, decision, state) =>
+    execute(action, ctx, state, decision.rule === APPROVED_RULE),
 }));

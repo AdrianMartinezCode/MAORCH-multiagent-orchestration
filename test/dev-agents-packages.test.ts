@@ -400,42 +400,51 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
     }
   });
 
-  it("may run every command of the brief that lands approved case changes", async () => {
-    const branch = "agent/eval-case-designer@task@t_ab12";
-    const commit = "0123456789abcdef0123456789abcdef01234567";
-    const brief = landingInput({
-      branch,
-      files: ["agents/builder/evals/regression/tests-first.md"],
-      commit,
-    });
-    const commands = [...brief.matchAll(/`([^`]+)`/g)]
-      .map((m) => m[1] as string)
-      .filter((span) => /^(git|gh|pnpm) /.test(span))
-      .map((span) => span.replaceAll("<n>", "88"));
-    expect(commands).toEqual(
-      expect.arrayContaining([
-        "gh pr merge 88 --merge --delete-branch",
-        `git push origin ${branch}:claude/cases-${commit.slice(0, 12)}`,
-        "pnpm install --frozen-lockfile",
-        expect.stringMatching(/^pnpm test:e2e( |$)/),
-        expect.stringMatching(/^pnpm check/),
-        expect.stringContaining("test/rules-golden.test.ts"),
-        "pnpm check test/features/evals --reporter=dot --silent",
-      ]),
-    );
-    for (const cmd of commands) {
-      expect(cmd, "only <n> is a placeholder").not.toMatch(/<[^>]*>/);
-      await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
-    }
-  });
+  it.each([true, false])(
+    "may run every command of the brief that lands case changes (approved: %s)",
+    async (approved) => {
+      const branch = "agent/eval-case-designer@task@t_ab12";
+      const commit = "0123456789abcdef0123456789abcdef01234567";
+      const brief = landingInput(
+        {
+          branch,
+          files: ["agents/builder/evals/regression/tests-first.md"],
+          commit,
+        },
+        approved,
+      );
+      const commands = [...brief.matchAll(/`([^`]+)`/g)]
+        .map((m) => m[1] as string)
+        .filter((span) => /^(git|gh|pnpm) /.test(span))
+        .map((span) => span.replaceAll("<n>", "88"));
+      expect(commands).toEqual(
+        expect.arrayContaining([
+          "gh pr merge 88 --merge --delete-branch",
+          `git push origin ${branch}:claude/cases-${commit.slice(0, 12)}`,
+          "pnpm install --frozen-lockfile",
+          expect.stringMatching(/^pnpm test:e2e( |$)/),
+          expect.stringMatching(/^pnpm check/),
+          expect.stringContaining("test/rules-golden.test.ts"),
+          "pnpm check test/features/evals --reporter=dot --silent",
+        ]),
+      );
+      for (const cmd of commands) {
+        expect(cmd, "only <n> is a placeholder").not.toMatch(/<[^>]*>/);
+        await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
+      }
+    },
+  );
 
   it("checks only the eval tests on a main that moved after landing case changes", () => {
     const commit = "0123456789abcdef0123456789abcdef01234567";
-    const step = landingInput({
-      branch: "agent/eval-case-designer@task@t_ab12",
-      files: ["agents/builder/evals/regression/tests-first.md"],
-      commit,
-    })
+    const step = landingInput(
+      {
+        branch: "agent/eval-case-designer@task@t_ab12",
+        files: ["agents/builder/evals/regression/tests-first.md"],
+        commit,
+      },
+      false,
+    )
       .split("\n")
       .find((line) => line.startsWith("10. "));
     expect(step).toContain(`git diff --stat ${commit} origin/main`);
