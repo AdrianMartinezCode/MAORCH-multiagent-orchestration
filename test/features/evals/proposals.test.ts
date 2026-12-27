@@ -5,6 +5,7 @@ import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import {
   executeProposals,
+  landingInput,
   owningLead,
   type ProposeChange,
   parseProposeChange,
@@ -33,6 +34,9 @@ describe("owningLead", () => {
   });
 });
 
+const CASE_FILE = "agents/builder/evals/regression/a.md";
+const OTHER_CASE_FILE = "agents/builder/evals/regression/c.md";
+
 const payload = (over: Record<string, unknown> = {}) => ({
   proposals: [
     {
@@ -48,7 +52,7 @@ const payload = (over: Record<string, unknown> = {}) => ({
       evidence_runs: ["e_3"],
     },
   ],
-  case_changes: { branch: "agent/eval-designer@t_1", files: ["a.md"] },
+  case_changes: { branch: "agent/eval-designer@t_1", files: [CASE_FILE] },
   ...over,
 });
 
@@ -71,7 +75,7 @@ describe("parseProposeChange", () => {
     });
     expect(a.caseChanges).toEqual({
       branch: "agent/eval-designer@t_1",
-      files: ["a.md"],
+      files: [CASE_FILE],
     });
   });
 
@@ -88,7 +92,7 @@ describe("parseProposeChange", () => {
       expect(made.action.proposals).toEqual([]);
       expect(made.action.caseChanges).toEqual({
         branch: "agent/eval-designer@t_1",
-        files: ["a.md"],
+        files: [CASE_FILE],
       });
     }
   });
@@ -102,8 +106,8 @@ describe("parseProposeChange", () => {
       {
         proposals: [],
         case_changes: {
-          branch: "b",
-          files: ["data/evals-holdout/builder/h.md"],
+          branch: "agent/b",
+          files: ["agents/builder/evals/evals-holdout/h.md"],
         },
       },
     ],
@@ -145,11 +149,107 @@ describe("parseProposeChange", () => {
         ],
       },
     ],
-    ["case_changes without files", { case_changes: { branch: "b" } }],
+    ["case_changes without files", { case_changes: { branch: "agent/b" } }],
   ])("is an error for %s", (_name, over) => {
     const made = parseProposeChange(payload(over));
     expect("error" in made).toBe(true);
   });
+});
+
+describe("parseProposeChange case_changes names", () => {
+  const BRANCH = "agent/eval-designer@t_1";
+  const withCases = (branch: string, files: string[]) =>
+    parseProposeChange(payload({ case_changes: { branch, files } }));
+  const refused = { error: expect.stringMatching(/^propose_change:/) };
+
+  /** A branch name of exactly `n` characters. */
+  const branchOf = (n: number) => `agent/${"a".repeat(n - "agent/".length)}`;
+  /** A rubric path of exactly `n` characters. */
+  const fileOf = (n: number) =>
+    `evals/rubrics/${"a".repeat(n - "evals/rubrics/.md".length)}.md`;
+
+  it.each([
+    ["main", "main"],
+    ["a space", "agent/x y"],
+    ["a semicolon", "agent/x;rm"],
+    ["a '..' segment", "agent/../x"],
+    ["an option", "--all"],
+    ["a leading '-' after agent/", "agent/-x"],
+    ["an embedded newline", "agent/x\ny"],
+    ["a trailing newline", "agent/x\n"],
+    ["leading whitespace", " agent/x"],
+    ["trailing whitespace", "agent/x "],
+    ["more than 120 characters", branchOf(121)],
+  ])("refuses a branch with %s", (_name, branch) => {
+    expect(withCases(branch, [CASE_FILE])).toEqual(refused);
+  });
+
+  it.each([
+    ["outside evals/ in an agent folder", "agents/a/agent.md"],
+    ["that climbs out with '..'", "agents/a/evals/../agent.md"],
+    ["with a '.' segment", "agents/a/evals/./h.md"],
+    ["with a segment starting with '-'", "agents/a/evals/-h.md"],
+    ["that is absolute", "/etc/x"],
+    ["in src/", "src/a.ts"],
+    ["with a space", "agents/a/evals/a b.md"],
+    ["with a backtick", "agents/a/evals/a`b.md"],
+    ["with an embedded newline", "agents/a/evals/a\nb.md"],
+    ["with a trailing newline", "agents/a/evals/a.md\n"],
+    ["with leading whitespace", " agents/a/evals/a.md"],
+    ["with trailing whitespace", "agents/a/evals/a.md "],
+    ["over 200 characters", fileOf(201)],
+  ])("refuses a file %s", (_name, file) => {
+    expect(withCases(BRANCH, [file])).toEqual(refused);
+  });
+
+  it.each(["agents/a/evals/holdout/h.md", "agents/a/evals/evals-holdout/h.md"])(
+    "refuses a held-out folder inside an allowed one: %s",
+    (file) => {
+      expect(withCases(BRANCH, [file])).toEqual(refused);
+    },
+  );
+
+  it("refuses the same file named twice", () => {
+    expect(withCases(BRANCH, [CASE_FILE, CASE_FILE])).toEqual(refused);
+  });
+
+  it.each([
+    "agents/a/evals/regression/h.md",
+    "teams/dev/evals/regression/h.md",
+    "evals/fixtures/small-ts/.gitignore",
+    "evals/rubrics/r.md",
+  ])("accepts a file below an allowed folder: %s", (file) => {
+    expect(withCases(BRANCH, [file])).toMatchObject({
+      action: { caseChanges: { branch: BRANCH, files: [file] } },
+    });
+  });
+
+  it.each([
+    ["a task branch", "agent/builder@task@t_1"],
+    ["120 characters", branchOf(120)],
+  ])("accepts a branch of %s", (_name, branch) => {
+    expect(withCases(branch, [CASE_FILE])).toMatchObject({
+      action: { caseChanges: { branch, files: [CASE_FILE] } },
+    });
+  });
+
+  it("accepts a file of 200 characters", () => {
+    expect(withCases(BRANCH, [fileOf(200)])).toMatchObject({
+      action: { caseChanges: { branch: BRANCH, files: [fileOf(200)] } },
+    });
+  });
+});
+
+const COMMIT = "a".repeat(40);
+const added = (path: string) => ({
+  path,
+  oldMode: "000000",
+  newMode: "100644",
+});
+/** A branch that added exactly `files`, all of them good. */
+const holding = (files: string[], commit = COMMIT) => ({
+  branchChanges: (_branch: string) => ({ commit, changes: files.map(added) }),
+  contentError: (_commit: string, _path: string): string | null => null,
 });
 
 describe("prepareProposeChange", () => {
@@ -157,6 +257,8 @@ describe("prepareProposeChange", () => {
     teams,
     hasAgent: (id: string) => ["builder", "researcher", "lead"].includes(id),
     runExists: (id: string) => ["e_1", "e_2", "e_3"].includes(id),
+    rejected: () => [],
+    ...holding([CASE_FILE]),
   };
 
   it("adds the sorted, distinct leads and a hash of the payload", () => {
@@ -205,15 +307,17 @@ describe("prepareProposeChange", () => {
       const hashOf = (case_changes: { branch: string; files: string[] }) => {
         const made = prepareProposeChange(
           parsed({ proposals: [], case_changes }),
-          known,
+          { ...known, ...holding(case_changes.files) },
         );
         if ("error" in made) throw new Error(made.error);
         return made.action.hash;
       };
-      const a = hashOf({ branch: "b", files: ["a.md"] });
-      expect(hashOf({ branch: "b", files: ["a.md"] })).toBe(a);
-      expect(hashOf({ branch: "b", files: ["a.md", "c.md"] })).not.toBe(a);
-      expect(hashOf({ branch: "other", files: ["a.md"] })).not.toBe(a);
+      const a = hashOf({ branch: "agent/b", files: [CASE_FILE] });
+      expect(hashOf({ branch: "agent/b", files: [CASE_FILE] })).toBe(a);
+      expect(
+        hashOf({ branch: "agent/b", files: [CASE_FILE, OTHER_CASE_FILE] }),
+      ).not.toBe(a);
+      expect(hashOf({ branch: "agent/other", files: [CASE_FILE] })).not.toBe(a);
     });
 
     it("still checks the proposals a mixed batch has", () => {
@@ -284,6 +388,107 @@ describe("prepareProposeChange", () => {
     );
     expect("error" in made).toBe(false);
   });
+
+  describe("what the case changes' branch holds", () => {
+    const BRANCH = "agent/eval-designer@t_1";
+    const casesOf = (files: string[]) =>
+      parsed({ proposals: [], case_changes: { branch: BRANCH, files } });
+    const holds = (
+      changes: { path: string; oldMode: string; newMode: string }[],
+    ) => ({
+      ...known,
+      branchChanges: () => ({ commit: COMMIT, changes }),
+    });
+    const refusal = (files: string[], deps: typeof known) => {
+      const made = prepareProposeChange(casesOf(files), deps);
+      if (!("error" in made)) throw new Error("not refused");
+      expect(made.error).toMatch(/^propose_change:/);
+      return made.error;
+    };
+
+    it("keeps the commit the branch was read at with the branch and files", () => {
+      const asked: string[] = [];
+      const made = prepareProposeChange(casesOf([CASE_FILE]), {
+        ...known,
+        branchChanges: (branch: string) => {
+          asked.push(branch);
+          return { commit: COMMIT, changes: [added(CASE_FILE)] };
+        },
+      });
+      expect(made).toMatchObject({
+        action: {
+          caseChanges: { branch: BRANCH, files: [CASE_FILE], commit: COMMIT },
+        },
+      });
+      expect(asked).toEqual([BRANCH]);
+    });
+
+    it("gives another hash for the same batch at another commit", () => {
+      const hashAt = (commit: string) => {
+        const made = prepareProposeChange(casesOf([CASE_FILE]), {
+          ...known,
+          ...holding([CASE_FILE], commit),
+        });
+        if ("error" in made) throw new Error(made.error);
+        return made.action.hash;
+      };
+      expect(hashAt("b".repeat(40))).not.toBe(hashAt(COMMIT));
+    });
+
+    it("refuses a branch that changed a file not listed, naming it", () => {
+      const deps = holds([added(CASE_FILE), added(OTHER_CASE_FILE)]);
+      expect(refusal([CASE_FILE], deps)).toContain(OTHER_CASE_FILE);
+    });
+
+    it("refuses a listed file the branch did not change, naming it", () => {
+      const deps = holds([added(CASE_FILE)]);
+      expect(refusal([CASE_FILE, OTHER_CASE_FILE], deps)).toContain(
+        OTHER_CASE_FILE,
+      );
+    });
+
+    it("refuses a branch with no change", () => {
+      refusal([CASE_FILE], holds([]));
+    });
+
+    it.each([
+      ["adds a symlink", "000000", "120000"],
+      ["deletes a symlink", "120000", "000000"],
+      ["adds a submodule", "000000", "160000"],
+      ["deletes a submodule", "160000", "000000"],
+    ])("refuses a branch that %s", (_name, oldMode, newMode) => {
+      refusal([CASE_FILE], holds([{ path: CASE_FILE, oldMode, newMode }]));
+    });
+
+    it("refuses a branch that could not be read", () => {
+      refusal([CASE_FILE], {
+        ...known,
+        branchChanges: () => ({ error: "no branch" }),
+      } as unknown as typeof known);
+    });
+
+    it("refuses a changed file that does not parse, with why", () => {
+      const why = `${CASE_FILE}: no frontmatter`;
+      const deps = { ...known, contentError: () => why };
+      expect(refusal([CASE_FILE], deps)).toContain(why);
+    });
+
+    it("checks each changed file at the commit, but no deleted one", () => {
+      const checked: [string, string][] = [];
+      const made = prepareProposeChange(casesOf([CASE_FILE, OTHER_CASE_FILE]), {
+        ...holds([
+          added(CASE_FILE),
+          { path: OTHER_CASE_FILE, oldMode: "100644", newMode: "000000" },
+        ]),
+        contentError: (commit: string, path: string) => {
+          checked.push([commit, path]);
+          return null;
+        },
+      });
+      expect("error" in made).toBe(false);
+      expect(checked).toEqual([[COMMIT, CASE_FILE]]);
+    });
+  });
 });
 
 describe("executeProposals", () => {
@@ -300,13 +505,49 @@ describe("executeProposals", () => {
     store,
     ids: { uuid: () => `u_${++n}`, taskId: () => `t_${++n}` },
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
+    taskState: () => undefined,
   });
 
-  it("given two proposals, then two approved rows and two task ops to their leads", () => {
-    const prepared = prepareProposeChange(parsed(), {
+  const approved = (
+    over: Record<string, unknown> = {},
+    files = [CASE_FILE],
+  ): ProposeChange => {
+    const prepared = prepareProposeChange(parsed(over), {
       teams,
       hasAgent: () => true,
       runExists: () => true,
+      rejected: () => [],
+      ...holding(files),
+    });
+    if ("error" in prepared) throw new Error(prepared.error);
+    return prepared.action;
+  };
+  const landingOp = (id: string | undefined, action: ProposeChange) => {
+    const cases = action.caseChanges;
+    if (!cases?.commit) throw new Error("no pinned case changes");
+    return {
+      op: "create",
+      id,
+      agent: "ops",
+      input: landingInput({ ...cases, commit: cases.commit }, false),
+      requestedBy: "human",
+      budgetUsd: 5,
+    };
+  };
+  const fromReview = {
+    requestedBy: "eval-lead",
+    parentTaskId: "t_review",
+    replyThread: "task:t_review",
+    cause: "m_1",
+  };
+
+  it("given two proposals, then two approved rows and two task ops to their leads", () => {
+    const prepared = prepareProposeChange(parsed({ case_changes: undefined }), {
+      teams,
+      hasAgent: () => true,
+      runExists: () => true,
+      rejected: () => [],
+      ...holding([CASE_FILE]),
     });
     if ("error" in prepared) throw new Error(prepared.error);
     const out = executeProposals(deps(), prepared.action, {
@@ -344,6 +585,39 @@ describe("executeProposals", () => {
     expect(out.proposalIds).toHaveLength(2);
   });
 
+  it("given no case changes, then no task to land anything", () => {
+    const out = executeProposals(
+      deps(),
+      approved({ case_changes: undefined }),
+      fromReview,
+    );
+    expect(out.ops).toHaveLength(2);
+    expect(out.landingTask).toBeUndefined();
+  });
+
+  it("given proposals and case changes, then the proposal tasks as before and one landing task last", () => {
+    // The same ids for both calls, so the proposal ops can be compared.
+    const run = (action: ProposeChange) => {
+      let id = 0;
+      return executeProposals(
+        {
+          ...deps(),
+          store: { addProposal: () => {} },
+          ids: { uuid: () => `u_${++id}`, taskId: () => `t_${++id}` },
+        },
+        action,
+        fromReview,
+        () => 3,
+      );
+    };
+    const without = run(approved({ case_changes: undefined }));
+    const action = approved();
+    const out = run(action);
+    expect(out.proposalIds).toEqual(without.proposalIds);
+    expect(out.ops.slice(0, -1)).toEqual(without.ops);
+    expect(out.ops.at(-1)).toEqual(landingOp(out.landingTask, action));
+  });
+
   it("writes nothing when the action was not prepared with leads", () => {
     expect(() =>
       executeProposals(deps(), parsed(), { requestedBy: "x" }),
@@ -351,17 +625,26 @@ describe("executeProposals", () => {
     expect(store.listProposals()).toEqual([]);
   });
 
-  it("given a case-only batch, then no row and no task: the grant is the whole effect", () => {
-    const prepared = prepareProposeChange(parsed({ proposals: [] }), {
-      teams,
-      hasAgent: () => true,
-      runExists: () => true,
+  it("given a case-only batch, then no row and one task for ops that lands the approved commit", () => {
+    const files = [CASE_FILE, OTHER_CASE_FILE];
+    const action = approved(
+      {
+        proposals: [],
+        case_changes: { branch: "agent/eval-designer@t_1", files },
+      },
+      files,
+    );
+    const out = executeProposals(deps(), action, fromReview, () => 99);
+    expect(out.landingTask).toEqual(expect.any(String));
+    expect(out).toEqual({
+      proposalIds: [],
+      ops: [landingOp(out.landingTask, action)],
+      landingTask: out.landingTask,
     });
-    if ("error" in prepared) throw new Error(prepared.error);
-    const out = executeProposals(deps(), prepared.action, {
-      requestedBy: "eval-lead",
-    });
-    expect(out).toEqual({ proposalIds: [], ops: [] });
+    const op = out.ops[0];
+    const input = op?.op === "create" ? op.input : "";
+    expect(input).toContain(COMMIT);
+    for (const file of files) expect(input).toContain(file);
     expect(store.listProposals()).toEqual([]);
   });
 

@@ -89,21 +89,51 @@ export function pullUpdate(root: string, exec: Exec = execReal): UpdateResult {
 /**
  * A restart someone asked for. `serve` stops claiming messages, waits for
  * running turns (at most `drainMs`), then starts a new server process with
- * the same arguments and exits.
+ * the same arguments and exits. A hold puts it off, such as an eval run in
+ * progress: while held the restart is not pending, so turns go on.
  */
 export class RestartRequest {
   private reason: string | null = null;
+  private hold: (() => string | null) | null = null;
+  private since: number | null = null;
 
   request(reason: string): void {
     this.reason ??= reason;
   }
 
+  /** Replaces the hold: it says why a restart must wait, or null. */
+  holdWhile(hold: (() => string | null) | null): void {
+    this.hold = hold;
+  }
+
+  /** Why the asked restart waits; null when it does not, or none was asked. */
+  get heldBy(): string | null {
+    if (this.reason === null) return null;
+    try {
+      return this.hold?.() ?? null;
+    } catch (err) {
+      // Not knowing is no leave to restart, such as with a locked database.
+      return `the hold could not be checked: ${String(err)}`;
+    }
+  }
+
   get pending(): string | null {
-    return this.reason;
+    return this.heldBy === null ? this.reason : null;
+  }
+
+  /** Whether the restart has been pending for `drainMs`; a hold starts the count again. */
+  overdue(now: number, drainMs: number): boolean {
+    if (this.pending === null) {
+      this.since = null;
+      return false;
+    }
+    this.since ??= now;
+    return now - this.since >= drainMs;
   }
 
   clear(): void {
     this.reason = null;
+    this.since = null;
   }
 }
 

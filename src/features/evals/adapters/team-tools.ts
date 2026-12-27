@@ -4,6 +4,7 @@
 // `propose_change(LeadsJson, Hash)`. `run_eval` is in run-tool.ts. Parsing and
 // the work itself are in app/findings.ts, app/proposals.ts and
 // app/self-measures.ts; this file wires them to a call.
+import { APPROVED_RULE } from "../../../core/app/approvals.ts";
 import type { ChainContext } from "../../../core/app/chain/types.ts";
 import { newTaskBudget, siblingSpec } from "../../../core/app/task-guards.ts";
 import { taskIdOf } from "../../../core/domain/task.ts";
@@ -51,6 +52,8 @@ import { heldOut, taskTrace } from "../app/trace.ts";
 import { parseSince, ScorecardsError, scorecardsView } from "../app/view.ts";
 import { holdoutTotals } from "../domain/run-view.ts";
 import type { ReportStatus } from "../ports/store.ts";
+import { fileErrorAt } from "./cases-at.ts";
+import { branchChanges } from "./eval-git.ts";
 import { traceSource } from "./item-tool.ts";
 import { currentReportHub, knownTarget } from "./reports.ts";
 import { scorecardsInput } from "./scorecards.ts";
@@ -441,7 +444,7 @@ const SPECS: Spec[] = [
   {
     name: "propose_change",
     description:
-      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run. Waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead.",
+      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run and no approval, except in a thread holding an outside event, which asks first. With a proposal it always waits for the human's approval of exactly this batch. When a call says it waits, end your turn and call it again unchanged once approved. Each approved proposal becomes a task for its owning lead, and case_changes become one task for ops that lands the branch's commit on main, once per commit. In case_changes, 'files' must be exactly what 'branch' changes since origin/main, none a symlink or submodule. The branch is 'agent/' then letters, digits, '_', '@' or '-', at most 120 characters. Each file is below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most 200 characters; held-out cases are never proposed.",
     properties: {
       proposals: {
         type: "array",
@@ -593,6 +596,7 @@ function execute(
   action: FeatureAction,
   ctx: ChainContext,
   state: { facts?: Parameters<typeof newTaskBudget>[1] },
+  approved: boolean,
 ): string {
   const a = asTeam(action);
   const evals = ctx.approvals.store.evals;
@@ -628,8 +632,17 @@ function execute(
     }
     case "propose_change": {
       const parent = taskIdOf(ctx.trigger.thread);
-      const { proposalIds, ops } = executeProposals(
-        { store: evals, ids: ctx.ids, clock: ctx.clock },
+      const { proposalIds, ops, landingTask, landingState } = executeProposals(
+        {
+          store: evals,
+          ids: ctx.ids,
+          clock: ctx.clock,
+          // A task made earlier in this turn is queued, not yet stored.
+          taskState: (id) =>
+            ctx.taskOps.some((op) => op.op === "create" && op.id === id)
+              ? "submitted"
+              : ctx.approvals.store.tasks.get(id)?.state,
+        },
         a,
         {
           requestedBy: ctx.spec.id,
@@ -639,21 +652,32 @@ function execute(
         },
         (agent) =>
           newTaskBudget(siblingSpec(ctx.definitions, agent), state.facts ?? {}),
+        approved,
       );
       ctx.taskOps.push(...ops);
-      const made = ops.map((op, i) =>
-        op.op === "create"
-          ? { proposal: proposalIds[i], task: op.id, lead: op.agent }
-          : null,
-      );
-      const cases = a.caseChanges
-        ? `; approved the case changes of branch ${a.caseChanges.branch} (${a.caseChanges.files.length} file(s))`
-        : "";
+      // The landing task is last in `ops` and is no proposal's.
+      const made = ops
+        .slice(0, proposalIds.length)
+        .map((op, i) =>
+          op.op === "create"
+            ? { proposal: proposalIds[i], task: op.id, lead: op.agent }
+            : null,
+        );
+      let cases = "";
+      if (landingTask && a.caseChanges) {
+        const { commit, branch, files } = a.caseChanges;
+        const over = landingState === "failed" || landingState === "canceled";
+        cases = landingState
+          ? `; commit ${commit} already has task ${landingTask} for ops (state: ${landingState}), so no second landing task is made${over ? "; these cases need a new commit" : ""}`
+          : `; task ${landingTask} for ops lands commit ${commit} of branch ${branch} (${files.length} file(s)) on main; you get no message about it`;
+      }
       const next =
         proposalIds.length === 0
-          ? "no task was made, so end your turn when you have nothing else to do"
+          ? "end your turn when you have nothing else to do"
           : "end your turn when you have nothing else to do, the leads' results arrive as messages";
-      return `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
+      return proposalIds.length === 0
+        ? `${cases.slice(2)}; ${next}`
+        : `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
     }
   }
 }
@@ -691,13 +715,22 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
   ...(s.name === "propose_change" && {
     prepare(action: FeatureAction, ctx: ChainContext) {
       const store = ctx.approvals.store.evals;
+      const dir = ctx.definitions.root.definitionsDir;
       const ready = prepareProposeChange(asTeam(action) as ProposeChange, {
         teams: ctx.definitions.teams().teams,
         hasAgent: (id) => ctx.definitions.spec(id) !== null,
         runExists: (id) => store.getRun(id) !== null,
+        rejected: () =>
+          ctx.approvals.store.approvals
+            .rejectedByPerson()
+            .filter((a) => a.action === "propose_change")
+            .map((a) => a.args),
+        branchChanges: (branch) => branchChanges(dir, branch),
+        contentError: (commit, path) => fileErrorAt(dir, commit, path),
       });
       return "error" in ready ? ready : { action: asFeature(ready.action) };
     },
   }),
-  execute: (action, ctx, _decision, state) => execute(action, ctx, state),
+  execute: (action, ctx, decision, state) =>
+    execute(action, ctx, state, decision.rule === APPROVED_RULE),
 }));

@@ -115,6 +115,45 @@ describe("a restart request", () => {
     expect(r.pending).toBeNull();
   });
 
+  it("is not pending while held, and says what holds it", () => {
+    const r = new RestartRequest();
+    let why: string | null = "busy";
+    r.holdWhile(() => "replaced");
+    r.holdWhile(() => why);
+    expect(r.heldBy).toBeNull();
+    r.request("a");
+    expect(r.pending).toBeNull();
+    expect(r.heldBy).toBe("busy");
+    why = null;
+    expect(r.pending).toBe("a");
+    expect(r.heldBy).toBeNull();
+  });
+
+  it("counts a hold that throws as held", () => {
+    const r = new RestartRequest();
+    r.holdWhile(() => {
+      throw new Error("boom");
+    });
+    r.request("a");
+    expect(r.pending).toBeNull();
+    expect(r.heldBy).not.toBeNull();
+  });
+
+  it("counts the drain time from the end of a hold, not from the request", () => {
+    const r = new RestartRequest();
+    let why: string | null = null;
+    r.holdWhile(() => why);
+    r.request("a");
+    expect(r.overdue(1000, 500)).toBe(false);
+    expect(r.overdue(1400, 500)).toBe(false);
+    why = "busy";
+    expect(r.overdue(5000, 500)).toBe(false);
+    why = null;
+    expect(r.overdue(6000, 500)).toBe(false);
+    expect(r.overdue(6499, 500)).toBe(false);
+    expect(r.overdue(6500, 500)).toBe(true);
+  });
+
   it("holds the dispatcher: no new turn starts, it stops as held", async () => {
     const h = new Harness();
     try {

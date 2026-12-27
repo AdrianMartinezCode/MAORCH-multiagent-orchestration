@@ -301,6 +301,9 @@ risky(create_task(To, _)) :- coding_agent(To).
 % Stopping work someone else started (ADR 0090).
 risky(cancel_task(other)).
 risky(reply_task(other)).
+% Handing ops a branch to merge: a case-only batch asks nothing otherwise
+% (ADR 0200, 0201).
+risky(propose_change(_, _)).
 % A capability tool that sends files or typed data out (ADR 0100).
 risky(tool(_, capability(Cap, Tool, _))) :- capability_risky(Cap, Tool).
 % An agent.ts tool its agent marked risky: true (ADR 0082).

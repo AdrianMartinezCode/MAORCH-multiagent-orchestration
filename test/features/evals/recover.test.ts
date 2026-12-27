@@ -1,7 +1,9 @@
 // Interrupted runs (ADR 0162 §6, E3 piece 6): a run left `running` by a dead
 // process on this host is marked `interrupted` when the server starts.
+import { hostname } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { liveRunsHold } from "../../../src/features/evals/adapters/recover.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import { markInterrupted } from "../../../src/features/evals/app/recover.ts";
 import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
@@ -85,5 +87,34 @@ describe("markInterrupted", () => {
     store.createRun(run({ id: "e_dead", pid: DEAD, host: "here" }));
     expect(recover()).toEqual(["e_dead"]);
     expect(recover()).toEqual([]);
+  });
+});
+
+describe("liveRunsHold", () => {
+  const here = { pid: process.pid, host: hostname() };
+
+  it("counts only the running runs of this process on this host", () => {
+    store.createRun(run({ id: "e_mine", ...here }));
+    store.createRun(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
+    store.createRun(
+      run({ id: "e_host", ...here, host: `${hostname()}-elsewhere` }),
+    );
+    store.createRun(
+      run({
+        id: "e_done",
+        ...here,
+        status: "completed",
+        endedAt: "2026-12-19T10:30:00.000Z",
+      }),
+    );
+    expect(liveRunsHold({ store: { evals: store } })).toBe(
+      "1 eval run(s) in progress",
+    );
+  });
+
+  it("is null when this process has no running run", () => {
+    store.createRun(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
+    store.createRun(run({ id: "e_old" }));
+    expect(liveRunsHold({ store: { evals: store } })).toBeNull();
   });
 });

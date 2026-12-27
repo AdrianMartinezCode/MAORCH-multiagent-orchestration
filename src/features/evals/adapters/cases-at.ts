@@ -1,11 +1,14 @@
 // The cases of one target at a git ref of the server repository (ADR 0168 §2):
 // `git ls-tree` and `git show`, never a checkout, so a designer's branch can be
 // run before it lands. Only core agents and teams: a plugin lives in another
-// repo, and held-out cases live outside every repo (ADR 0167).
+// repo, and held-out cases live outside every repo (ADR 0167). Also whether one
+// case or rubric file parses at a commit, asked before a branch is approved.
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { splitFrontmatter } from "../../../adapters/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import { HOLDOUT_FOLDER, SUITES } from "../domain/case.ts";
+import { HOLDOUT_FOLDER, parseCase, SUITES } from "../domain/case.ts";
+import { parseRubric } from "../domain/rubric.ts";
 import type { CasesAt } from "../ports/runner.ts";
 import { addCase, type CaseLoad } from "./cases.ts";
 import { isSafeRef, resolveRef } from "./eval-git.ts";
@@ -95,6 +98,37 @@ export function loadCasesAt(
   }
   load.cases.sort((a, b) => a.id.localeCompare(b.id));
   return { ...load, sha: at.sha, tree: at.tree };
+}
+
+/** `<owner>/evals/<folder>/<case>.md` of an agent or team, as `loadCases` reads it. */
+const CASE_PATH = /^(agents|teams)\/([^/]+)\/evals\/[^/]+\/[^/]+\.md$/;
+/** `evals/rubrics/<name>.md`, as `loadRubrics` reads it. */
+const RUBRIC_PATH = /^evals\/rubrics\/[^/]+\.md$/;
+
+/**
+ * Why the case or rubric file `path` does not parse as it stands in commit `sha`
+ * of the repo at `dir`; null when it does, or when it is neither.
+ */
+export function fileErrorAt(
+  dir: string,
+  sha: string,
+  path: string,
+): string | null {
+  const [, owner, id] = CASE_PATH.exec(path) ?? [];
+  if (!owner && !RUBRIC_PATH.test(path)) return null;
+  try {
+    const text = git(dir, "cat-file", "blob", `${sha}:${path}`);
+    const split = splitFrontmatter(text, path);
+    if (owner) {
+      const target = owner === "teams" ? `team:${id}` : (id as string);
+      parseCase(path, split, { target });
+    } else {
+      parseRubric(path, text, split);
+    }
+    return null;
+  } catch (err) {
+    return (err as Error).message;
+  }
 }
 
 /** The `casesAt` a service uses: the repo at `dir` is the server's checkout. */

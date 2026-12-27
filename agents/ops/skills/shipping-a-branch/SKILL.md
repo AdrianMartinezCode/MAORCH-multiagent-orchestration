@@ -38,6 +38,15 @@ A rejected push means the remote moved. Look at what is there (`git fetch origin
 
 Green main: call `apply_update`, then write your report and end your turn. If it fails (other uncommitted changes, not on main), report the error and do not retry.
 
+## Landing eval cases
+
+A task that lands eval case changes carries its own brief: follow it. The brief names one of two grounds for merging: the human approved the pinned commit, or, for a batch of case changes alone, the human's standing decision of 2026-12-27 (ADR 0201) lets it land with no approval. Both are enough: do not ask for another. With no approval nobody has looked at the files, so your checks and the server's are the only guard. The brief changes this skill in four places:
+
+- Its grounds replace the reviewed result (1.1), and its branch step replaces looking for one.
+- Its check commands replace section 3's, and after the merge section 4's.
+- It merges with `--squash`, so only the tree you checked reaches main, not the branch's other commits.
+- A conflict, or a branch that overlaps main, fails the task. Do not task `builder`: only the pinned commit may land, and a changed branch is another commit.
+
 ## Excuses that do not hold
 
 | Excuse | Reality |

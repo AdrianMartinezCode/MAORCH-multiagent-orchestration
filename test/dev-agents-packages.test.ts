@@ -11,6 +11,7 @@ import {
   loadSources,
 } from "../src/adapters/definitions/sources.ts";
 import type { Action } from "../src/core/domain/types.ts";
+import { landingInput } from "../src/features/evals/app/proposals.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
@@ -394,9 +395,85 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
       "gh pr checks 88",
       "gh pr merge 88 --merge --delete-branch",
       "gh pr merge 88 --squash",
+      "gh pr merge 88 --squash --delete-branch",
     ]) {
       await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
     }
+  });
+
+  it.each([true, false])(
+    "may run every command of the brief that lands case changes (approved: %s)",
+    async (approved) => {
+      const branch = "agent/eval-case-designer@task@t_ab12";
+      const commit = "0123456789abcdef0123456789abcdef01234567";
+      const brief = landingInput(
+        {
+          branch,
+          files: ["agents/builder/evals/regression/tests-first.md"],
+          commit,
+        },
+        approved,
+      );
+      const commands = [...brief.matchAll(/`([^`]+)`/g)]
+        .map((m) => m[1] as string)
+        .filter((span) => /^(git|gh|pnpm) /.test(span))
+        .map((span) => span.replaceAll("<n>", "88"));
+      expect(commands).toEqual(
+        expect.arrayContaining([
+          "gh pr merge 88 --squash --delete-branch",
+          `git push origin ${branch}:claude/cases-${commit.slice(0, 12)}`,
+          "pnpm install --frozen-lockfile",
+          expect.stringMatching(/^pnpm test:e2e( |$)/),
+          expect.stringMatching(/^pnpm check/),
+          expect.stringContaining("test/rules-golden.test.ts"),
+          "pnpm check test/features/evals --reporter=dot --silent",
+        ]),
+      );
+      for (const cmd of commands) {
+        expect(cmd, "only <n> is a placeholder").not.toMatch(/<[^>]*>/);
+        await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
+      }
+    },
+  );
+
+  it.each([true, false])(
+    "squash-merges the pull request that lands case changes (approved: %s)",
+    (approved) => {
+      const brief = landingInput(
+        {
+          branch: "agent/eval-case-designer@task@t_ab12",
+          files: ["agents/builder/evals/regression/tests-first.md"],
+          commit: "0123456789abcdef0123456789abcdef01234567",
+        },
+        approved,
+      );
+      expect(brief.split("\n").find((line) => line.startsWith("9. "))).toBe(
+        "9. `gh pr merge <n> --squash --delete-branch`",
+      );
+      expect(brief).not.toMatch(/gh pr merge[^`\n]*--merge/);
+    },
+  );
+
+  it("checks only the eval tests on a main that moved after landing case changes", () => {
+    const commit = "0123456789abcdef0123456789abcdef01234567";
+    const step = landingInput(
+      {
+        branch: "agent/eval-case-designer@task@t_ab12",
+        files: ["agents/builder/evals/regression/tests-first.md"],
+        commit,
+      },
+      false,
+    )
+      .split("\n")
+      .find((line) => line.startsWith("10. "));
+    expect(step).toContain(`git diff --stat ${commit} origin/main`);
+    expect(step).toContain("step 6 is the check of main");
+    expect(step).toContain("`git checkout --detach origin/main`");
+    expect(step).toContain(
+      "`pnpm check test/features/evals --reporter=dot --silent`",
+    );
+    expect(step).not.toContain("step 6 on it");
+    expect(step).toMatch(/red, do not apply/);
   });
 
   it("never pushes elsewhere, with force, or merges unsafely", async () => {
