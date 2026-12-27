@@ -330,7 +330,10 @@ describe("the example cases", () => {
 
   it("include a regression case for builder with tests and scope checks", () => {
     const c = load.cases.find(
-      (x) => x.target === "builder" && x.suite === "regression",
+      (x) =>
+        x.target === "builder" &&
+        x.suite === "regression" &&
+        x.id === "add-slugify",
     );
     expect(c?.workspace).toEqual({ kind: "fixture", name: "small-ts" });
     const kinds = c?.checks.map((k) => k.kind) ?? [];
@@ -340,7 +343,10 @@ describe("the example cases", () => {
 
   it("include a regression case for reviewer that names the seeded bug", () => {
     const c = load.cases.find(
-      (x) => x.target === "reviewer" && x.suite === "regression",
+      (x) =>
+        x.target === "reviewer" &&
+        x.suite === "regression" &&
+        x.id === "seeded-off-by-one",
     );
     expect(c?.checks.map((k) => k.kind)).toContain("result_matches");
     expect(c?.input).toMatch(/\.diff|```diff/);
