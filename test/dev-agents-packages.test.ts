@@ -395,6 +395,7 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
       "gh pr checks 88",
       "gh pr merge 88 --merge --delete-branch",
       "gh pr merge 88 --squash",
+      "gh pr merge 88 --squash --delete-branch",
     ]) {
       await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
     }
@@ -419,7 +420,7 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
         .map((span) => span.replaceAll("<n>", "88"));
       expect(commands).toEqual(
         expect.arrayContaining([
-          "gh pr merge 88 --merge --delete-branch",
+          "gh pr merge 88 --squash --delete-branch",
           `git push origin ${branch}:claude/cases-${commit.slice(0, 12)}`,
           "pnpm install --frozen-lockfile",
           expect.stringMatching(/^pnpm test:e2e( |$)/),
@@ -432,6 +433,24 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
         expect(cmd, "only <n> is a placeholder").not.toMatch(/<[^>]*>/);
         await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
       }
+    },
+  );
+
+  it.each([true, false])(
+    "squash-merges the pull request that lands case changes (approved: %s)",
+    (approved) => {
+      const brief = landingInput(
+        {
+          branch: "agent/eval-case-designer@task@t_ab12",
+          files: ["agents/builder/evals/regression/tests-first.md"],
+          commit: "0123456789abcdef0123456789abcdef01234567",
+        },
+        approved,
+      );
+      expect(brief.split("\n").find((line) => line.startsWith("9. "))).toBe(
+        "9. `gh pr merge <n> --squash --delete-branch`",
+      );
+      expect(brief).not.toMatch(/gh pr merge[^`\n]*--merge/);
     },
   );
 

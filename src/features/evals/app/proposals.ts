@@ -260,7 +260,8 @@ function pinCaseChanges(
 /**
  * Checks each target, evidence run and the case changes' branch, and adds what
  * the gate needs: every proposal's owning lead, the sorted distinct leads, the
- * branch's commit and a hash of the payload.
+ * branch's commit and a hash of the payload. Case changes alone are refused for
+ * a commit the human already rejected: the gate would let them land unasked.
  */
 export function prepareProposeChange(
   action: ProposeChange,
@@ -268,6 +269,8 @@ export function prepareProposeChange(
     teams: readonly TeamLike[];
     hasAgent: (id: string) => boolean;
     runExists: (id: string) => boolean;
+    /** The stored arguments of each request the human rejected: the prepared action. */
+    rejected: () => readonly Record<string, unknown>[];
   } & CaseBranch,
 ): { action: ProposeChange } | { error: string } {
   const proposals: Proposal[] = [];
@@ -288,6 +291,18 @@ export function prepareProposeChange(
     const pinned = pinCaseChanges(action.caseChanges, known);
     if ("error" in pinned) return pinned;
     caseChanges = pinned.caseChanges;
+    const commit = caseChanges.commit as string;
+    const rejected = () =>
+      known
+        .rejected()
+        .some(
+          (a) => isObject(a.caseChanges) && a.caseChanges.commit === commit,
+        );
+    if (proposals.length === 0 && rejected()) {
+      return {
+        error: `propose_change: the human rejected a batch holding commit ${commit}; do not send these cases again alone`,
+      };
+    }
   }
   const leads = [...new Set(proposals.map((p) => p.lead as string))].sort();
   const hash = createHash("sha256")
@@ -387,7 +402,7 @@ export function landingInput(
     ...LANDING_CHECKS.map((c) => `   - \`${c}\``),
     "7. `gh pr checks <n>`: this repo may have no CI workflow. Then it reports no checks and exits with an error, which is not a failure: your own checks are the gate. A failing check is a failure; wait for a pending one.",
     `8. Right before the merge, \`gh pr view <n> --json mergeable,headRefOid\`: the head must be ${commit} and mergeable must not be CONFLICTING (on UNKNOWN, run it again).`,
-    "9. `gh pr merge <n> --merge --delete-branch`",
+    "9. `gh pr merge <n> --squash --delete-branch`",
     `10. Check main: \`git fetch origin\`, then \`git diff --stat ${commit} origin/main\`. No output means main holds exactly the tree you checked, so step 6 is the check of main. Otherwise main has moved: \`git checkout --detach origin/main\`, \`pnpm install --frozen-lockfile\`, then \`pnpm check test/features/evals --reporter=dot --silent\`. Not the whole suite again: a second full run does not fit your two turns. If main is red, do not apply.`,
     "11. Call apply_update, then write your report.",
     "",

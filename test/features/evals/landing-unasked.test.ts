@@ -97,6 +97,39 @@ const resultsOf = (fake: FakeModel) =>
     m.role === "tool" ? [m.content] : [],
   );
 
+/** The run a proposal of `mixed` names as its evidence. */
+const storeRun = () =>
+  store.evals.createRun({
+    id: "e_1",
+    target: "builder",
+    suite: "regression",
+    kind: "regression",
+    gitSha: null,
+    dirty: false,
+    trials: 1,
+    status: "completed",
+    costUsd: 0,
+    createdBy: "eval-lead",
+    startedAt: "2026-12-19T10:00:00.000Z",
+    endedAt: null,
+    pid: null,
+    host: null,
+  });
+
+/** One proposal and the case changes: a batch the human is asked about. */
+const mixed = () =>
+  toolCall("propose_change", {
+    proposals: [
+      {
+        target: "builder",
+        change: "Run the tests before the commit",
+        findings: ["f_1"],
+        evidence_runs: ["e_1"],
+      },
+    ],
+    case_changes: { branch: BRANCH, files: [CASE] },
+  });
+
 /** Runs one turn that makes the case-only call. */
 async function callOnce(
   call = propose(),
@@ -125,34 +158,7 @@ describe("the landing task's brief", () => {
   });
 
   it("says the human approved the commit for a granted batch with a proposal", async () => {
-    store.evals.createRun({
-      id: "e_1",
-      target: "builder",
-      suite: "regression",
-      kind: "regression",
-      gitSha: null,
-      dirty: false,
-      trials: 1,
-      status: "completed",
-      costUsd: 0,
-      createdBy: "eval-lead",
-      startedAt: "2026-12-19T10:00:00.000Z",
-      endedAt: null,
-      pid: null,
-      host: null,
-    });
-    const mixed = () =>
-      toolCall("propose_change", {
-        proposals: [
-          {
-            target: "builder",
-            change: "Run the tests before the commit",
-            findings: ["f_1"],
-            evidence_runs: ["e_1"],
-          },
-        ],
-        case_changes: { branch: BRANCH, files: [CASE] },
-      });
+    storeRun();
     const { runner } = setup([[mixed()], [text("done")], [mixed()]]);
     tell();
     await runner.runOnce();
@@ -338,6 +344,7 @@ describe("a repeated case-only call", () => {
       const result = resultsOf(fake).at(-1);
       expect(result).toContain(id);
       expect(result).toContain(state);
+      expect(result).toContain("new commit");
     },
   );
 
@@ -362,6 +369,92 @@ describe("a repeated case-only call", () => {
     expect(resultsOf(fake)).toHaveLength(2);
     expect(opsTasks()).toHaveLength(1);
     expect(resultsOf(fake)[1]).toContain(opsTasks()[0]?.id as string);
+  });
+});
+
+describe("cases the human rejected with their batch", () => {
+  /** The human rejects the mixed batch; the model's next call is `next`. */
+  const rejectedThen = async (next: TurnEvent) => {
+    storeRun();
+    const made = setup([[mixed()], [text("done")], [next]]);
+    tell();
+    await made.runner.runOnce();
+    const id = store.approvals.pending()[0]?.id as string;
+    decideApproval({ store }, id, false);
+    return made;
+  };
+
+  const expectRefused = (fake: FakeModel) => {
+    expect(opsTasks()).toEqual([]);
+    expect(store.approvals.pending()).toEqual([]);
+    const result = resultsOf(fake).at(-1);
+    expect(result).toMatch(/^error: propose_change:/);
+    expect(result).toContain(head);
+    expect(result).toContain("rejected");
+    expect(result).toContain("do not send these cases again alone");
+  };
+
+  it("do not land when sent again alone", async () => {
+    const { runner, fake } = await rejectedThen(propose());
+    await runner.runOnce();
+
+    expectRefused(fake);
+  });
+
+  it("do not land alone after a restart over the same database", async () => {
+    await rejectedThen(text("done"));
+    store.close();
+    store = new SqliteStore(join(dir, "agents.db"));
+    const { runner, fake } = setup([[propose()]]);
+    await runner.runOnce();
+
+    expectRefused(fake);
+  });
+
+  it("do not land alone from another branch at the same commit", async () => {
+    const copy = "agent/eval-designer@t_3";
+    git("branch", copy, head);
+    const { runner, fake } = await rejectedThen(propose([CASE], copy));
+    await runner.runOnce();
+
+    expectRefused(fake);
+  });
+
+  it("do not stop another commit from landing unasked", async () => {
+    const { runner } = await rejectedThen(propose());
+    const newer = repo.onBranch(BRANCH, {
+      [CASE]: `${GOOD_CASE}Then run them.\n`,
+    });
+    await runner.runOnce();
+
+    expect(store.approvals.pending()).toEqual([]);
+    expect(opsTasks()).toHaveLength(1);
+    expect(opsTasks()[0]?.input).toContain(newer);
+  });
+
+  it("are still asked about in a batch with a proposal", async () => {
+    const { runner } = await rejectedThen(mixed());
+    await runner.runOnce();
+
+    expect(opsTasks()).toEqual([]);
+    expect(store.approvals.pending()).toMatchObject([
+      { action: "propose_change" },
+    ]);
+  });
+
+  it("do not include those of an approval that was only dismissed", async () => {
+    storeRun();
+    const { runner } = setup([[mixed()], [text("done")], [propose()]]);
+    tell();
+    await runner.runOnce();
+    expect(store.approvals.pending()).toHaveLength(1);
+    store.approvals.dismissThread("t1", "canceled");
+    tell();
+    await runner.runOnce();
+
+    expect(store.approvals.pending()).toEqual([]);
+    expect(opsTasks()).toHaveLength(1);
+    expect(opsTasks()[0]?.input).toContain(head);
   });
 });
 

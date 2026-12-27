@@ -257,6 +257,7 @@ describe("prepareProposeChange", () => {
     teams,
     hasAgent: (id: string) => ["builder", "researcher", "lead"].includes(id),
     runExists: (id: string) => ["e_1", "e_2", "e_3"].includes(id),
+    rejected: () => [],
     ...holding([CASE_FILE]),
   };
 
@@ -515,6 +516,7 @@ describe("executeProposals", () => {
       teams,
       hasAgent: () => true,
       runExists: () => true,
+      rejected: () => [],
       ...holding(files),
     });
     if ("error" in prepared) throw new Error(prepared.error);
@@ -544,6 +546,7 @@ describe("executeProposals", () => {
       teams,
       hasAgent: () => true,
       runExists: () => true,
+      rejected: () => [],
       ...holding([CASE_FILE]),
     });
     if ("error" in prepared) throw new Error(prepared.error);

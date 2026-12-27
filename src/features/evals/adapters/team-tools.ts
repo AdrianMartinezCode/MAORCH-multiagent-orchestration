@@ -666,8 +666,9 @@ function execute(
       let cases = "";
       if (landingTask && a.caseChanges) {
         const { commit, branch, files } = a.caseChanges;
+        const over = landingState === "failed" || landingState === "canceled";
         cases = landingState
-          ? `; commit ${commit} already has task ${landingTask} for ops (state: ${landingState}), so no second landing task is made`
+          ? `; commit ${commit} already has task ${landingTask} for ops (state: ${landingState}), so no second landing task is made${over ? "; these cases need a new commit" : ""}`
           : `; task ${landingTask} for ops lands commit ${commit} of branch ${branch} (${files.length} file(s)) on main; you get no message about it`;
       }
       const next =
@@ -719,6 +720,11 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
         teams: ctx.definitions.teams().teams,
         hasAgent: (id) => ctx.definitions.spec(id) !== null,
         runExists: (id) => store.getRun(id) !== null,
+        rejected: () =>
+          ctx.approvals.store.approvals
+            .rejectedByPerson()
+            .filter((a) => a.action === "propose_change")
+            .map((a) => a.args),
         branchChanges: (branch) => branchChanges(dir, branch),
         contentError: (commit, path) => fileErrorAt(dir, commit, path),
       });

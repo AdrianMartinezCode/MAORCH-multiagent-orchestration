@@ -332,7 +332,12 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
         spec: () => null,
         root: { definitionsDir: repo.dir },
       },
-      approvals: { store: { evals: { getRun: () => null } } },
+      approvals: {
+        store: {
+          evals: { getRun: () => null },
+          approvals: { rejectedByPerson: () => [] },
+        },
+      },
     } as unknown as ChainContext);
     repo.remove();
     if (!made || "error" in made) throw new Error("not prepared");

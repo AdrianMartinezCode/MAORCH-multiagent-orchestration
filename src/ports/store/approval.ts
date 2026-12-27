@@ -23,6 +23,8 @@ export interface ApprovalStore {
   pending(): Approval[];
   /** Pending, or approved and not used yet. */
   open(): Approval[];
+  /** The requests a person rejected; a dismissal is no rejection (ADR 0093). */
+  rejectedByPerson(): Approval[];
   /** An approved, unused grant for the agent and key. */
   grantFor(agent: AgentId, key: string): Approval | null;
   /** approved → used. False when the grant was already used. */

@@ -147,6 +147,20 @@ export class SqliteApprovals implements ApprovalStore {
     ).map(toApproval);
   }
 
+  rejectedByPerson(): Approval[] {
+    // `dismissThread` rejects too: a pending one as `cancel`, an approved one
+    // with its reason.
+    return (
+      this.db
+        .prepare(
+          `SELECT * FROM approvals WHERE status = 'rejected'
+             AND coalesce(decided_by, 'human') != 'cancel'
+             AND coalesce(reason, '') NOT LIKE 'dismissed after approval: %'`,
+        )
+        .all() as Row[]
+    ).map(toApproval);
+  }
+
   grantFor(agent: AgentId, key: string): Approval | null {
     return this.one(
       `SELECT * FROM approvals WHERE agent = ? AND key = ? AND status = 'approved'
