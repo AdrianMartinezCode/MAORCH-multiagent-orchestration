@@ -298,7 +298,12 @@ describe("run_eval", () => {
 
 describe("propose_change with case changes alone (ADR 0168 §4)", () => {
   const propose = tool("propose_change");
-  const caseOnly = { case_changes: { branch: "designer", files: ["a.md"] } };
+  const caseOnly = {
+    case_changes: {
+      branch: "agent/designer",
+      files: ["agents/builder/evals/regression/a.md"],
+    },
+  };
 
   it("takes a call with case_changes and no proposals, and none at all is refused", () => {
     expect(
@@ -352,7 +357,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       {} as never,
     );
     expect(out).toContain("approved and recorded 0 proposal(s)");
-    expect(out).toContain("case changes of branch designer (1 file(s))");
+    expect(out).toContain("case changes of branch agent/designer (1 file(s))");
     expect(out).toContain("no task was made");
     expect(taskOps).toEqual([]);
   });

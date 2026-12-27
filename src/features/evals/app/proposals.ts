@@ -70,6 +70,59 @@ const heldOutPath = (file: string) =>
     .split("/")
     .some((part) => part === "evals-holdout" || part === "holdout");
 
+// The branch and file names end up in a task an agent lands unattended, so
+// they can carry no space, newline or shell syntax. Without the `m` flag, `$`
+// matches only at the very end, never before a trailing newline.
+const CASE_BRANCH = /^agent\/[A-Za-z0-9_][A-Za-z0-9_@-]*$/;
+const MAX_BRANCH = 120;
+const SEGMENT = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
+const MAX_FILE = 200;
+const EVAL_FOLDERS =
+  /^((agents|teams)\/[^/]+\/evals|evals\/(fixtures|rubrics))\//;
+
+/** Whether a case file is a plain path below an eval folder. */
+const caseFilePath = (file: string) =>
+  file.length <= MAX_FILE &&
+  EVAL_FOLDERS.test(file) &&
+  file
+    .split("/")
+    .every((part) => SEGMENT.test(part) && part !== "." && part !== "..");
+
+/** The case changes of a call, their names checked as sent: nothing is trimmed. */
+function parseCaseChanges(
+  value: unknown,
+): { caseChanges: CaseChanges } | { error: string } {
+  if (!isObject(value) || !text(value.branch) || !list(value.files)) {
+    return {
+      error:
+        "propose_change: 'case_changes' needs a non-empty 'branch' and a non-empty list 'files'",
+    };
+  }
+  const { branch, files } = value;
+  if (branch.length > MAX_BRANCH || !CASE_BRANCH.test(branch)) {
+    return {
+      error: `propose_change: branch ${JSON.stringify(branch)} must be 'agent/' and letters, digits, '_', '@' or '-', at most ${MAX_BRANCH} characters`,
+    };
+  }
+  const held = files.find(heldOutPath);
+  if (held !== undefined) {
+    return {
+      error: `propose_change: ${JSON.stringify(held)} is in a held-out folder; held-out cases are never proposed`,
+    };
+  }
+  const bad = files.find((f) => !caseFilePath(f));
+  if (bad !== undefined) {
+    return {
+      error: `propose_change: file ${JSON.stringify(bad)} must be below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most ${MAX_FILE} characters`,
+    };
+  }
+  const twice = files.find((f, i) => files.indexOf(f) !== i);
+  if (twice !== undefined) {
+    return { error: `propose_change: file '${twice}' is named twice` };
+  }
+  return { caseChanges: { branch, files } };
+}
+
 /**
  * Parses the tool call; every proposal needs a target, a change, findings and
  * evidence runs. A batch may hold only case changes (ADR 0168 §4): there is no
@@ -119,24 +172,9 @@ export function parseProposeChange(
   }
   let caseChanges: CaseChanges | undefined;
   if (hasCases) {
-    if (
-      !isObject(case_changes) ||
-      !text(case_changes.branch) ||
-      !list(case_changes.files)
-    ) {
-      return {
-        error:
-          "propose_change: 'case_changes' needs a non-empty 'branch' and a non-empty list 'files'",
-      };
-    }
-    const files = case_changes.files.map((f) => f.trim());
-    const held = files.find(heldOutPath);
-    if (held !== undefined) {
-      return {
-        error: `propose_change: '${held}' is in a held-out folder; held-out cases are never proposed`,
-      };
-    }
-    caseChanges = { branch: case_changes.branch.trim(), files };
+    const made = parseCaseChanges(case_changes);
+    if ("error" in made) return made;
+    caseChanges = made.caseChanges;
   }
   return {
     action: {

@@ -33,6 +33,9 @@ describe("owningLead", () => {
   });
 });
 
+const CASE_FILE = "agents/builder/evals/regression/a.md";
+const OTHER_CASE_FILE = "agents/builder/evals/regression/c.md";
+
 const payload = (over: Record<string, unknown> = {}) => ({
   proposals: [
     {
@@ -48,7 +51,7 @@ const payload = (over: Record<string, unknown> = {}) => ({
       evidence_runs: ["e_3"],
     },
   ],
-  case_changes: { branch: "agent/eval-designer@t_1", files: ["a.md"] },
+  case_changes: { branch: "agent/eval-designer@t_1", files: [CASE_FILE] },
   ...over,
 });
 
@@ -71,7 +74,7 @@ describe("parseProposeChange", () => {
     });
     expect(a.caseChanges).toEqual({
       branch: "agent/eval-designer@t_1",
-      files: ["a.md"],
+      files: [CASE_FILE],
     });
   });
 
@@ -88,7 +91,7 @@ describe("parseProposeChange", () => {
       expect(made.action.proposals).toEqual([]);
       expect(made.action.caseChanges).toEqual({
         branch: "agent/eval-designer@t_1",
-        files: ["a.md"],
+        files: [CASE_FILE],
       });
     }
   });
@@ -102,8 +105,8 @@ describe("parseProposeChange", () => {
       {
         proposals: [],
         case_changes: {
-          branch: "b",
-          files: ["data/evals-holdout/builder/h.md"],
+          branch: "agent/b",
+          files: ["agents/builder/evals/evals-holdout/h.md"],
         },
       },
     ],
@@ -145,10 +148,94 @@ describe("parseProposeChange", () => {
         ],
       },
     ],
-    ["case_changes without files", { case_changes: { branch: "b" } }],
+    ["case_changes without files", { case_changes: { branch: "agent/b" } }],
   ])("is an error for %s", (_name, over) => {
     const made = parseProposeChange(payload(over));
     expect("error" in made).toBe(true);
+  });
+});
+
+describe("parseProposeChange case_changes names", () => {
+  const BRANCH = "agent/eval-designer@t_1";
+  const withCases = (branch: string, files: string[]) =>
+    parseProposeChange(payload({ case_changes: { branch, files } }));
+  const refused = { error: expect.stringMatching(/^propose_change:/) };
+
+  /** A branch name of exactly `n` characters. */
+  const branchOf = (n: number) => `agent/${"a".repeat(n - "agent/".length)}`;
+  /** A rubric path of exactly `n` characters. */
+  const fileOf = (n: number) =>
+    `evals/rubrics/${"a".repeat(n - "evals/rubrics/.md".length)}.md`;
+
+  it.each([
+    ["main", "main"],
+    ["a space", "agent/x y"],
+    ["a semicolon", "agent/x;rm"],
+    ["a '..' segment", "agent/../x"],
+    ["an option", "--all"],
+    ["a leading '-' after agent/", "agent/-x"],
+    ["an embedded newline", "agent/x\ny"],
+    ["a trailing newline", "agent/x\n"],
+    ["leading whitespace", " agent/x"],
+    ["trailing whitespace", "agent/x "],
+    ["more than 120 characters", branchOf(121)],
+  ])("refuses a branch with %s", (_name, branch) => {
+    expect(withCases(branch, [CASE_FILE])).toEqual(refused);
+  });
+
+  it.each([
+    ["outside evals/ in an agent folder", "agents/a/agent.md"],
+    ["that climbs out with '..'", "agents/a/evals/../agent.md"],
+    ["with a '.' segment", "agents/a/evals/./h.md"],
+    ["with a segment starting with '-'", "agents/a/evals/-h.md"],
+    ["that is absolute", "/etc/x"],
+    ["in src/", "src/a.ts"],
+    ["with a space", "agents/a/evals/a b.md"],
+    ["with a backtick", "agents/a/evals/a`b.md"],
+    ["with an embedded newline", "agents/a/evals/a\nb.md"],
+    ["with a trailing newline", "agents/a/evals/a.md\n"],
+    ["with leading whitespace", " agents/a/evals/a.md"],
+    ["with trailing whitespace", "agents/a/evals/a.md "],
+    ["over 200 characters", fileOf(201)],
+  ])("refuses a file %s", (_name, file) => {
+    expect(withCases(BRANCH, [file])).toEqual(refused);
+  });
+
+  it.each(["agents/a/evals/holdout/h.md", "agents/a/evals/evals-holdout/h.md"])(
+    "refuses a held-out folder inside an allowed one: %s",
+    (file) => {
+      expect(withCases(BRANCH, [file])).toEqual(refused);
+    },
+  );
+
+  it("refuses the same file named twice", () => {
+    expect(withCases(BRANCH, [CASE_FILE, CASE_FILE])).toEqual(refused);
+  });
+
+  it.each([
+    "agents/a/evals/regression/h.md",
+    "teams/dev/evals/regression/h.md",
+    "evals/fixtures/small-ts/.gitignore",
+    "evals/rubrics/r.md",
+  ])("accepts a file below an allowed folder: %s", (file) => {
+    expect(withCases(BRANCH, [file])).toMatchObject({
+      action: { caseChanges: { branch: BRANCH, files: [file] } },
+    });
+  });
+
+  it.each([
+    ["a task branch", "agent/builder@task@t_1"],
+    ["120 characters", branchOf(120)],
+  ])("accepts a branch of %s", (_name, branch) => {
+    expect(withCases(branch, [CASE_FILE])).toMatchObject({
+      action: { caseChanges: { branch, files: [CASE_FILE] } },
+    });
+  });
+
+  it("accepts a file of 200 characters", () => {
+    expect(withCases(BRANCH, [fileOf(200)])).toMatchObject({
+      action: { caseChanges: { branch: BRANCH, files: [fileOf(200)] } },
+    });
   });
 });
 
@@ -210,10 +297,12 @@ describe("prepareProposeChange", () => {
         if ("error" in made) throw new Error(made.error);
         return made.action.hash;
       };
-      const a = hashOf({ branch: "b", files: ["a.md"] });
-      expect(hashOf({ branch: "b", files: ["a.md"] })).toBe(a);
-      expect(hashOf({ branch: "b", files: ["a.md", "c.md"] })).not.toBe(a);
-      expect(hashOf({ branch: "other", files: ["a.md"] })).not.toBe(a);
+      const a = hashOf({ branch: "agent/b", files: [CASE_FILE] });
+      expect(hashOf({ branch: "agent/b", files: [CASE_FILE] })).toBe(a);
+      expect(
+        hashOf({ branch: "agent/b", files: [CASE_FILE, OTHER_CASE_FILE] }),
+      ).not.toBe(a);
+      expect(hashOf({ branch: "agent/other", files: [CASE_FILE] })).not.toBe(a);
     });
 
     it("still checks the proposals a mixed batch has", () => {
