@@ -11,7 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadCasesAt } from "../../../src/features/evals/adapters/cases-at.ts";
+import {
+  fileErrorAt,
+  loadCasesAt,
+} from "../../../src/features/evals/adapters/cases-at.ts";
 import { branchChanges } from "../../../src/features/evals/adapters/eval-git.ts";
 
 let repo: string;
@@ -154,6 +157,73 @@ describe("loadCasesAt", () => {
     const out = loadCasesAt(repo, "main", "reviewer");
     if ("error" in out) throw new Error(out.error);
     expect(out.cases).toEqual([]);
+  });
+});
+
+describe("fileErrorAt", () => {
+  const rubric = (sections: string[]) =>
+    `---\nname: r\ndescription: A rubric.\n---\n${sections.join("\n")}\n`;
+  const SECTIONS = [
+    "## Pass",
+    "## Fail",
+    "## Not a failure",
+    "## Examples",
+    "## Output",
+  ];
+
+  it("is null for a good case file and a good rubric", () => {
+    put("evals/rubrics/r.md", rubric(SECTIONS));
+    const sha = commit("rubric");
+    for (const path of [
+      "agents/builder/evals/regression/old.md",
+      "teams/dev/evals/regression/team-case.md",
+      "evals/rubrics/r.md",
+    ]) {
+      expect(fileErrorAt(repo, sha, path)).toBeNull();
+    }
+  });
+
+  it("names a bad case file of an agent or a team", () => {
+    const paths = [
+      "agents/builder/evals/regression/bad.md",
+      "teams/dev/evals/regression/bad.md",
+    ];
+    for (const path of paths) put(path, "no frontmatter at all");
+    const sha = commit("bad cases");
+    for (const path of paths) {
+      expect(fileErrorAt(repo, sha, path)).toContain(path);
+    }
+  });
+
+  it("names a rubric that does not parse and the section it lacks", () => {
+    put(
+      "evals/rubrics/r.md",
+      rubric(SECTIONS.filter((s) => s !== "## Examples")),
+    );
+    const out = fileErrorAt(repo, commit("rubric"), "evals/rubrics/r.md");
+    expect(out).toContain("evals/rubrics/r.md");
+    expect(out).toContain("## Examples");
+  });
+
+  it("is null for a fixture, a file that is not .md and a deeper path", () => {
+    const paths = [
+      "evals/fixtures/small-ts/README.md",
+      "agents/builder/evals/regression/notes.txt",
+      "agents/builder/evals/regression/deeper/x.md",
+      "evals/rubrics/deeper/x.md",
+    ];
+    for (const path of paths) put(path, "neither a case nor a rubric");
+    const sha = commit("others");
+    for (const path of paths) expect(fileErrorAt(repo, sha, path)).toBeNull();
+  });
+
+  it("reads the file at the commit, not in the working tree", () => {
+    const path = "agents/builder/evals/regression/old.md";
+    put(path, "no frontmatter at all");
+    expect(fileErrorAt(repo, mainSha, path)).toBeNull();
+    const sha = commit("break it");
+    put(path, CASE("Mended, not committed."));
+    expect(fileErrorAt(repo, sha, path)).toContain(path);
   });
 });
 

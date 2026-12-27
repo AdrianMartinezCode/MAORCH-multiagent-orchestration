@@ -23,6 +23,7 @@ import type {
   FeatureAction,
   FeatureTool,
 } from "../../../src/features/types.ts";
+import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const base = { id: "eval-lead" } as AgentSpec;
 const as = (role: string) =>
@@ -321,13 +322,19 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
   });
 
   it("carries no leads and the hash in the gate's term", () => {
+    const repo = branchRepo();
+    repo.onBranch(caseOnly.case_changes.branch, {
+      "agents/builder/evals/regression/a.md": GOOD_CASE,
+    });
     const made = propose.prepare?.(actionOf("propose_change", caseOnly), {
       definitions: {
         teams: () => ({ teams: [] }),
         spec: () => null,
+        root: { definitionsDir: repo.dir },
       },
       approvals: { store: { evals: { getRun: () => null } } },
     } as unknown as ChainContext);
+    repo.remove();
     if (!made || "error" in made) throw new Error("not prepared");
     const [name, leads, hash] = propose.term(made.action, {} as never);
     expect([name, leads]).toEqual(["propose_change", "[]"]);

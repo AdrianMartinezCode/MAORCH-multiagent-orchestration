@@ -239,11 +239,24 @@ describe("parseProposeChange case_changes names", () => {
   });
 });
 
+const COMMIT = "a".repeat(40);
+const added = (path: string) => ({
+  path,
+  oldMode: "000000",
+  newMode: "100644",
+});
+/** A branch that added exactly `files`, all of them good. */
+const holding = (files: string[], commit = COMMIT) => ({
+  branchChanges: (_branch: string) => ({ commit, changes: files.map(added) }),
+  contentError: (_commit: string, _path: string): string | null => null,
+});
+
 describe("prepareProposeChange", () => {
   const known = {
     teams,
     hasAgent: (id: string) => ["builder", "researcher", "lead"].includes(id),
     runExists: (id: string) => ["e_1", "e_2", "e_3"].includes(id),
+    ...holding([CASE_FILE]),
   };
 
   it("adds the sorted, distinct leads and a hash of the payload", () => {
@@ -292,7 +305,7 @@ describe("prepareProposeChange", () => {
       const hashOf = (case_changes: { branch: string; files: string[] }) => {
         const made = prepareProposeChange(
           parsed({ proposals: [], case_changes }),
-          known,
+          { ...known, ...holding(case_changes.files) },
         );
         if ("error" in made) throw new Error(made.error);
         return made.action.hash;
@@ -373,6 +386,107 @@ describe("prepareProposeChange", () => {
     );
     expect("error" in made).toBe(false);
   });
+
+  describe("what the case changes' branch holds", () => {
+    const BRANCH = "agent/eval-designer@t_1";
+    const casesOf = (files: string[]) =>
+      parsed({ proposals: [], case_changes: { branch: BRANCH, files } });
+    const holds = (
+      changes: { path: string; oldMode: string; newMode: string }[],
+    ) => ({
+      ...known,
+      branchChanges: () => ({ commit: COMMIT, changes }),
+    });
+    const refusal = (files: string[], deps: typeof known) => {
+      const made = prepareProposeChange(casesOf(files), deps);
+      if (!("error" in made)) throw new Error("not refused");
+      expect(made.error).toMatch(/^propose_change:/);
+      return made.error;
+    };
+
+    it("keeps the commit the branch was read at with the branch and files", () => {
+      const asked: string[] = [];
+      const made = prepareProposeChange(casesOf([CASE_FILE]), {
+        ...known,
+        branchChanges: (branch: string) => {
+          asked.push(branch);
+          return { commit: COMMIT, changes: [added(CASE_FILE)] };
+        },
+      });
+      expect(made).toMatchObject({
+        action: {
+          caseChanges: { branch: BRANCH, files: [CASE_FILE], commit: COMMIT },
+        },
+      });
+      expect(asked).toEqual([BRANCH]);
+    });
+
+    it("gives another hash for the same batch at another commit", () => {
+      const hashAt = (commit: string) => {
+        const made = prepareProposeChange(casesOf([CASE_FILE]), {
+          ...known,
+          ...holding([CASE_FILE], commit),
+        });
+        if ("error" in made) throw new Error(made.error);
+        return made.action.hash;
+      };
+      expect(hashAt("b".repeat(40))).not.toBe(hashAt(COMMIT));
+    });
+
+    it("refuses a branch that changed a file not listed, naming it", () => {
+      const deps = holds([added(CASE_FILE), added(OTHER_CASE_FILE)]);
+      expect(refusal([CASE_FILE], deps)).toContain(OTHER_CASE_FILE);
+    });
+
+    it("refuses a listed file the branch did not change, naming it", () => {
+      const deps = holds([added(CASE_FILE)]);
+      expect(refusal([CASE_FILE, OTHER_CASE_FILE], deps)).toContain(
+        OTHER_CASE_FILE,
+      );
+    });
+
+    it("refuses a branch with no change", () => {
+      refusal([CASE_FILE], holds([]));
+    });
+
+    it.each([
+      ["adds a symlink", "000000", "120000"],
+      ["deletes a symlink", "120000", "000000"],
+      ["adds a submodule", "000000", "160000"],
+      ["deletes a submodule", "160000", "000000"],
+    ])("refuses a branch that %s", (_name, oldMode, newMode) => {
+      refusal([CASE_FILE], holds([{ path: CASE_FILE, oldMode, newMode }]));
+    });
+
+    it("refuses a branch that could not be read", () => {
+      refusal([CASE_FILE], {
+        ...known,
+        branchChanges: () => ({ error: "no branch" }),
+      } as unknown as typeof known);
+    });
+
+    it("refuses a changed file that does not parse, with why", () => {
+      const why = `${CASE_FILE}: no frontmatter`;
+      const deps = { ...known, contentError: () => why };
+      expect(refusal([CASE_FILE], deps)).toContain(why);
+    });
+
+    it("checks each changed file at the commit, but no deleted one", () => {
+      const checked: [string, string][] = [];
+      const made = prepareProposeChange(casesOf([CASE_FILE, OTHER_CASE_FILE]), {
+        ...holds([
+          added(CASE_FILE),
+          { path: OTHER_CASE_FILE, oldMode: "100644", newMode: "000000" },
+        ]),
+        contentError: (commit: string, path: string) => {
+          checked.push([commit, path]);
+          return null;
+        },
+      });
+      expect("error" in made).toBe(false);
+      expect(checked).toEqual([[COMMIT, CASE_FILE]]);
+    });
+  });
 });
 
 describe("executeProposals", () => {
@@ -396,6 +510,7 @@ describe("executeProposals", () => {
       teams,
       hasAgent: () => true,
       runExists: () => true,
+      ...holding([CASE_FILE]),
     });
     if ("error" in prepared) throw new Error(prepared.error);
     const out = executeProposals(deps(), prepared.action, {
@@ -445,6 +560,7 @@ describe("executeProposals", () => {
       teams,
       hasAgent: () => true,
       runExists: () => true,
+      ...holding([CASE_FILE]),
     });
     if ("error" in prepared) throw new Error(prepared.error);
     const out = executeProposals(deps(), prepared.action, {

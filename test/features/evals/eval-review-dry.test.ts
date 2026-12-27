@@ -24,6 +24,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -32,13 +33,18 @@ const NOW = "2026-12-19T10:00:00.000Z";
 
 let dir: string;
 let store: SqliteStore;
+/** The server's repo, with the designer's branch `BRANCH`. */
+let repo: ReturnType<typeof branchRepo>;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "eval-review-dry-"));
   store = new SqliteStore(join(dir, "agents.db"));
+  repo = branchRepo();
+  repo.onBranch(BRANCH, { [TESTS_FIRST]: GOOD_CASE });
 });
 afterEach(() => {
   store.close();
   rmSync(dir, { recursive: true, force: true });
+  repo.remove();
 });
 
 describe("the eval-review workflow files", () => {
@@ -132,13 +138,17 @@ function setup(script = SCRIPT) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
+  const definitions = fsDefinitions(AGENTS);
   const native = new NativeRunner({
     clock: systemClock,
     store,
     gate,
     models: () => fake,
     ...hostPorts,
-    definitions: fsDefinitions(AGENTS),
+    definitions: {
+      ...definitions,
+      root: { ...definitions.root, definitionsDir: repo.dir },
+    },
   });
   const agent = new Agent({
     dir: join(AGENTS, "eval-lead"),
@@ -174,6 +184,7 @@ const sums = () => {
 // only, and asks for the cases alone. Each tool goes through the real gate. A turn takes
 // five tool rounds, so the flow is two turns: reads and a run, then the batch.
 const BRANCH = "agent/eval-designer@t_1";
+const TESTS_FIRST = "agents/builder/evals/regression/tests-first.md";
 const READS = [
   toolCall("list_label_queue", { limit: 3 }),
   toolCall("sample_tasks", { target: "builder", n: 5 }),
@@ -335,6 +346,75 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     const last = (fake.requests.at(-1)?.messages ?? []).at(-1);
     expect(last?.role === "tool" ? last.content : "").toContain(
       `approved the case changes of branch ${BRANCH}`,
+    );
+  });
+});
+
+describe("propose_change checks what the branch holds before it asks", () => {
+  const proposeCases = (branch: string, file: string) =>
+    setup([
+      toolCall("propose_change", {
+        case_changes: { branch, files: [file] },
+      }),
+    ]);
+
+  it.each([
+    [
+      "a rubric without '## Examples'",
+      "evals/rubrics/tests-first.md",
+      "---\nname: tests-first\ndescription: Tests come first.\n---\n## Pass\n## Fail\n## Not a failure\n## Output\n",
+      "## Examples",
+    ],
+    [
+      "a bad case file",
+      "agents/builder/evals/regression/broken.md",
+      "no frontmatter at all\n",
+      "broken.md",
+    ],
+  ])("refuses %s on the branch, with no pending approval", async (...row) => {
+    const [, file, content, message] = row;
+    const branch = "agent/eval-designer@t_2";
+    repo.onBranch(branch, { [file]: content });
+    const { runner, fake } = proposeCases(branch, file);
+    tell();
+    await runner.runOnce();
+
+    const result = resultsOf(fake)[0];
+    expect(result).toContain("propose_change:");
+    expect(result).toContain(message);
+    expect(store.approvals.pending()).toEqual([]);
+  });
+
+  it("holds the branch's commit in the pending approval's args", async () => {
+    const sha = repo.onBranch(BRANCH, {
+      [TESTS_FIRST]: `${GOOD_CASE}Then run them.\n`,
+    });
+    const { runner } = proposeCases(BRANCH, TESTS_FIRST);
+    tell();
+    await runner.runOnce();
+
+    expect(store.approvals.pending()).toHaveLength(1);
+    expect(store.approvals.pending()[0]?.args).toMatchObject({
+      caseChanges: { branch: BRANCH, files: [TESTS_FIRST], commit: sha },
+    });
+  });
+
+  it("asks again when the branch got a commit after the grant", async () => {
+    const { runner, fake } = proposeCases(BRANCH, TESTS_FIRST);
+    tell();
+    await runner.runOnce();
+    const first = store.approvals.pending()[0]?.id as string;
+
+    decideApproval({ store }, first, true);
+    repo.onBranch(BRANCH, { [TESTS_FIRST]: `${GOOD_CASE}Changed since.\n` });
+    await runner.runOnce(); // the lead makes the same call
+
+    expect(decisions("propose_change")).toEqual(["ask", "ask"]);
+    const pending = store.approvals.pending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.id).not.toBe(first);
+    expect(resultsOf(fake).join("\n")).not.toContain(
+      "approved the case changes",
     );
   });
 });

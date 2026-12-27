@@ -24,8 +24,24 @@ export type Proposal = {
   lead?: string;
 };
 
-/** The designer's case changes: the branch that holds them and the files it changed. */
-export type CaseChanges = { branch: string; files: string[] };
+/**
+ * The designer's case changes: the branch that holds them and the files it
+ * changed. `prepare` fills in `commit`, the head of the branch it checked.
+ */
+export type CaseChanges = { branch: string; files: string[]; commit?: string };
+
+/** What `prepare` reads of the case changes' branch. */
+type CaseBranch = {
+  /** The branch's head and each path it changed since origin/main, with git's modes. */
+  branchChanges: (branch: string) =>
+    | {
+        commit: string;
+        changes: { path: string; oldMode: string; newMode: string }[];
+      }
+    | { error: string };
+  /** Why the file does not parse as it stands in `commit`, or null. */
+  contentError: (commit: string, path: string) => string | null;
+};
 
 export type ProposeChange = {
   kind: "propose_change";
@@ -185,9 +201,63 @@ export function parseProposeChange(
   };
 }
 
+/** Git's modes of a symlink and of a submodule, and of a path that is not there. */
+const LINK_MODES = ["120000", "160000"];
+const NO_FILE = "000000";
+
+const named = (paths: readonly string[]) =>
+  paths.map((p) => JSON.stringify(p)).join(", ");
+
 /**
- * Checks each target and evidence run and adds what the gate needs: every
- * proposal's owning lead, the sorted distinct leads and a hash of the payload.
+ * What lands must be what the human approves, so the branch's commit is pinned:
+ * it must change exactly the listed files, none a symlink or submodule, and
+ * each case or rubric file must parse as it stands in that commit.
+ */
+function pinCaseChanges(
+  { branch, files }: CaseChanges,
+  known: CaseBranch,
+): { caseChanges: CaseChanges } | { error: string } {
+  const refuse = (why: string) => ({ error: `propose_change: ${why}` });
+  const held = known.branchChanges(branch);
+  if ("error" in held) return refuse(held.error);
+  const { commit, changes } = held;
+  if (changes.length === 0) {
+    return refuse(`branch '${branch}' changes nothing since origin/main`);
+  }
+  const links = changes.filter((c) =>
+    [c.oldMode, c.newMode].some((mode) => LINK_MODES.includes(mode)),
+  );
+  if (links.length > 0) {
+    return refuse(
+      `branch '${branch}' changes a symlink or submodule: ${named(links.map((c) => c.path))}`,
+    );
+  }
+  const changed = changes.map((c) => c.path);
+  const unlisted = changed.filter((p) => !files.includes(p));
+  const unchanged = files.filter((f) => !changed.includes(f));
+  if (unlisted.length > 0 || unchanged.length > 0) {
+    const wrong = [
+      ...(unlisted.length > 0 ? [`not listed: ${named(unlisted)}`] : []),
+      ...(unchanged.length > 0
+        ? [`listed but not changed: ${named(unchanged)}`]
+        : []),
+    ].join("; ");
+    return refuse(
+      `'files' must be exactly what branch '${branch}' changes; ${wrong}`,
+    );
+  }
+  for (const { path, newMode } of changes) {
+    if (newMode === NO_FILE) continue;
+    const problem = known.contentError(commit, path);
+    if (problem !== null) return refuse(problem);
+  }
+  return { caseChanges: { branch, files, commit } };
+}
+
+/**
+ * Checks each target, evidence run and the case changes' branch, and adds what
+ * the gate needs: every proposal's owning lead, the sorted distinct leads, the
+ * branch's commit and a hash of the payload.
  */
 export function prepareProposeChange(
   action: ProposeChange,
@@ -195,7 +265,7 @@ export function prepareProposeChange(
     teams: readonly TeamLike[];
     hasAgent: (id: string) => boolean;
     runExists: (id: string) => boolean;
-  },
+  } & CaseBranch,
 ): { action: ProposeChange } | { error: string } {
   const proposals: Proposal[] = [];
   for (const p of action.proposals) {
@@ -210,14 +280,26 @@ export function prepareProposeChange(
     if (missing !== undefined) return { error: `no run ${missing}` };
     proposals.push({ ...p, lead });
   }
+  let caseChanges: CaseChanges | undefined;
+  if (action.caseChanges) {
+    const pinned = pinCaseChanges(action.caseChanges, known);
+    if ("error" in pinned) return pinned;
+    caseChanges = pinned.caseChanges;
+  }
   const leads = [...new Set(proposals.map((p) => p.lead as string))].sort();
   const hash = createHash("sha256")
-    .update(
-      JSON.stringify({ proposals, caseChanges: action.caseChanges ?? null }),
-    )
+    .update(JSON.stringify({ proposals, caseChanges: caseChanges ?? null }))
     .digest("hex")
     .slice(0, 16);
-  return { action: { ...action, proposals, leads, hash } };
+  return {
+    action: {
+      ...action,
+      proposals,
+      ...(caseChanges && { caseChanges }),
+      leads,
+      hash,
+    },
+  };
 }
 
 /** The action as the Prolog list the rules match on: the leads and the payload hash. */

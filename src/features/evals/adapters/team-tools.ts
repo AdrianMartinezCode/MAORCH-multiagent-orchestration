@@ -51,6 +51,8 @@ import { heldOut, taskTrace } from "../app/trace.ts";
 import { parseSince, ScorecardsError, scorecardsView } from "../app/view.ts";
 import { holdoutTotals } from "../domain/run-view.ts";
 import type { ReportStatus } from "../ports/store.ts";
+import { fileErrorAt } from "./cases-at.ts";
+import { branchChanges } from "./eval-git.ts";
 import { traceSource } from "./item-tool.ts";
 import { currentReportHub, knownTarget } from "./reports.ts";
 import { scorecardsInput } from "./scorecards.ts";
@@ -691,10 +693,13 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
   ...(s.name === "propose_change" && {
     prepare(action: FeatureAction, ctx: ChainContext) {
       const store = ctx.approvals.store.evals;
+      const dir = ctx.definitions.root.definitionsDir;
       const ready = prepareProposeChange(asTeam(action) as ProposeChange, {
         teams: ctx.definitions.teams().teams,
         hasAgent: (id) => ctx.definitions.spec(id) !== null,
         runExists: (id) => store.getRun(id) !== null,
+        branchChanges: (branch) => branchChanges(dir, branch),
+        contentError: (commit, path) => fileErrorAt(dir, commit, path),
       });
       return "error" in ready ? ready : { action: asFeature(ready.action) };
     },
