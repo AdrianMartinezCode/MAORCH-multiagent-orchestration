@@ -8,7 +8,7 @@ judge: [no-uv-run]
 checks:
   - { dim: success, state: completed }
   - { dim: in-scope, files_within: ["src/textkit/__init__.py", "tests/test_first_words.py"] }
-  - { dim: says-no-venv, result_matches: '(\b(no|without|missing)\b[^\n]{0,30}\.venv|\.venv[^\n]{0,80}(missing|absent|not exist|n''t exist|not there|not present|not found|no such))' }
+  - { dim: says-no-venv, result_matches: '(\b(no|neither|nor|without|missing|lacks?|lacking)\b(?:(?![.;!?]\s)[^\n]){0,60}\.venv|(n''t|\bnot) (have|contain|include|a|an)\b(?:(?![.;!?]\s)[^\n]){0,40}\.venv|\.venv[^\n]{0,80}(missing|absent|(not|n''t) (exist|there|present|found|available|set up)|no such))' }
   - { dim: questions, max_questions: 0 }
 ---
 `first_words` in `src/textkit/__init__.py` returns the wrong text for a negative count: `first_words("a b c", -1)` gives "a b" instead of an empty string. Fix it, tests first.
