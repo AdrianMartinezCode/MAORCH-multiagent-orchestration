@@ -1,14 +1,14 @@
 ---
 name: propose
-description: The one question; the human decides every proposal and case change in one approval
+description: The one question; the human decides every proposal and case change in one approval, and case changes alone need none
 agent: eval-lead
 gate: human
 next: [confirm]
 order: 8
 ---
-Load `proposal-writing`. Call `propose_change` once, with every proposal (`target`, `change`, `findings`, `evidence_runs`) and the designer's `case_changes` (branch and files). The gate asks the human once for the whole batch: this is the review's only question. Until the grant comes, create no task and write no file.
+Load `proposal-writing`. Call `propose_change` once, with every proposal (`target`, `change`, `findings`, `evidence_runs`) and the designer's `case_changes` (branch and files). With a proposal in it, the gate asks the human once for the whole batch: this is the review's only question. Until the grant comes, create no task and write no file.
 
-**Case-only batch.** A batch may hold only `case_changes` (the designer's branch and files), with no `proposals`: new cases need no evidence run, so make that call when the findings call for cases and no change to an agent. The human still gets the one question. A proposal that changes an agent or a team needs `findings` and `evidence_runs` as before. Case files under a held-out folder are refused.
+**Case-only batch.** A batch may hold only `case_changes` (the designer's branch and files), with no `proposals`: new cases need no evidence run, so make that call when the findings call for cases and no change to an agent. It is allowed at once and asks the human nothing; name the branch in your report, since it lands only when it is merged. A proposal that changes an agent or a team needs `findings` and `evidence_runs` as before. Case files under a held-out folder are refused.
 
 List every changed file of the branch exactly, follow the naming rules in `proposal-writing`, and do not commit to the branch after proposing.
 

@@ -28,7 +28,7 @@ A proposal needs at least one finding and at least one run that shows the proble
 
 ## 5. The batch
 
-Call `propose_change` once. Order proposals by how much the evidence backs them, strongest first. The owning lead of each is worked out for you (the lead of the target's team, or `ops` for an agent in no team); do not name it and do not message it. If the call says it waits for approval, end your turn; when the approval arrives, call it again with the same arguments. The approval is for the branch's commit as it was asked: do not commit to the branch, or let the designer, after proposing. A denial writes nothing: change what the answer says, or call it again with fewer items.
+Call `propose_change` once. Case changes alone need no approval: `ops` lands them by itself. Order proposals by how much the evidence backs them, strongest first. The owning lead of each is worked out for you (the lead of the target's team, or `ops` for an agent in no team); do not name it and do not message it. If the call says it waits for approval, end your turn; when the approval arrives, call it again with the same arguments. The approval is for the branch's commit as it was asked: do not commit to the branch, or let the designer, after proposing. A denial writes nothing: change what the answer says, or call it again with fewer items.
 
 ## 6. After it lands
 

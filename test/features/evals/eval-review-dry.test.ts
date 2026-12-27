@@ -313,7 +313,7 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     expect(stopped).toEqual(["e_live"]);
   });
 
-  it("stops no run of another agent, then asks once for case changes alone and after the grant has ops land them", async () => {
+  it("stops no run of another agent, then has ops land case changes alone without asking", async () => {
     const { runner, fake } = setup(CASES);
     tell();
     await runner.runOnce();
@@ -321,28 +321,15 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     expect(resultsOf(fake)[0]).toContain("was not started by you");
     expect(stopped).toEqual([]);
 
-    // The case-only batch asks once and writes nothing before the grant.
-    expect(decisions("propose_change")).toEqual(["ask"]);
-    const pending = store.approvals.pending();
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toMatchObject({
-      agent: "eval-lead",
-      action: "propose_change",
-    });
-    expect(store.evals.listProposals()).toEqual([]);
-
-    expect(store.tasks.list().filter((t) => t.agent === "ops")).toEqual([]);
-    const args = pending[0]?.args as { caseChanges: { commit: string } };
-    const { commit } = args.caseChanges;
-
-    decideApproval({ store }, pending[0]?.id as string, true);
-    await runner.runOnce(); // the lead calls propose_change again
+    // Case changes alone change no agent, so nobody is asked (ADR 0200).
+    expect(decisions("propose_change")).toEqual(["allow"]);
 
     // No behaviour proposal, so no row: the one new task lands the cases.
     expect(store.evals.listProposals()).toEqual([]);
     const made = store.tasks.list().filter((t) => !t.id.startsWith("t_dry"));
     expect(made).toMatchObject([{ agent: "ops", requestedBy: "human" }]);
-    expect(made[0]?.input).toContain(commit);
+    const commit = /\b[0-9a-f]{40}\b/.exec(made[0]?.input ?? "")?.[0];
+    expect(commit).toBeDefined();
     expect(store.approvals.pending()).toEqual([]);
     const last = (fake.requests.at(-1)?.messages ?? []).at(-1);
     expect(last?.role === "tool" ? last.content : "").toContain(

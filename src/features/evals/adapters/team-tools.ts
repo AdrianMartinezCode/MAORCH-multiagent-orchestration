@@ -443,7 +443,7 @@ const SPECS: Spec[] = [
   {
     name: "propose_change",
     description:
-      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run. Waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead, and approved case_changes become one task for ops that lands the branch's commit on main. In case_changes, 'files' must be exactly what 'branch' changes since origin/main, none a symlink or submodule. The branch is 'agent/' then letters, digits, '_', '@' or '-', at most 120 characters. Each file is below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most 200 characters; held-out cases are never proposed.",
+      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run and no approval. With a proposal it waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead, and case_changes become one task for ops that lands the branch's commit on main. In case_changes, 'files' must be exactly what 'branch' changes since origin/main, none a symlink or submodule. The branch is 'agent/' then letters, digits, '_', '@' or '-', at most 120 characters. Each file is below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most 200 characters; held-out cases are never proposed.",
     properties: {
       proposals: {
         type: "array",
@@ -659,7 +659,9 @@ function execute(
         proposalIds.length === 0
           ? "end your turn when you have nothing else to do"
           : "end your turn when you have nothing else to do, the leads' results arrive as messages";
-      return `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
+      return proposalIds.length === 0
+        ? `${cases.slice(2)}; ${next}`
+        : `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
     }
   }
 }
