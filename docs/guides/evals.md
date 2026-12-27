@@ -289,7 +289,7 @@ The team `evals` (`teams/evals/team.md`, [Teams](teams.md)) reviews how the othe
 
 Once the gate allows the call (at once for case changes alone, on your grant otherwise) the server makes one task for `ops`, from `human`, with a $5 cap. It lands exactly that commit: it opens a PR from `claude/cases-<sha>`, runs the checks, merges and calls `apply_update`. Any mismatch, conflict or red check fails the task. The agent that proposed gets no message about it, so follow the task on the board. A restart that `apply_update` asks for waits while an eval run is in progress in the server.
 
-There is one landing task per commit, ever. A repeated call names that task and its state instead of making a second one. A failed or canceled task is final, so cases that did not land need a new commit on the branch and a new call. After the merge, the same call is refused: the branch changes nothing since `origin/main`.
+There is one landing task per commit, ever. A repeated call names that task and its state instead of making a second one. A failed or canceled task is final, so cases that did not land need a new commit on the branch and a new call. After the merge, the same call is still allowed: with the squash merge the commit is not an ancestor of `main`, so the branch still shows its changes. It makes no second task and names the existing one and its state (`completed`).
 
 For a batch that was not asked, the server's checks and `ops`' checks are the only guard. They check where the files are and that case and rubric files parse, not what they say: the eval lead can also delete or weaken eval cases this way, and fixtures are not parsed.
 
