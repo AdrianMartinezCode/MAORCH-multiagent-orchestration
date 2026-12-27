@@ -1,4 +1,5 @@
 // Evals (ADR 0162) as a feature module (ADR 0128).
+import { restart } from "../../adapters/system/self-update.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/cli.ts";
 import { GET_EVAL_ITEM } from "./adapters/item-tool.ts";
@@ -17,7 +18,7 @@ import {
   EVALS_MIGRATION_V27,
   EVALS_MIGRATION_V28,
 } from "./adapters/migration.ts";
-import { interruptDeadRuns } from "./adapters/recover.ts";
+import { interruptDeadRuns, liveRunsHold } from "./adapters/recover.ts";
 import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/reports.ts";
 import { evalsRoutes } from "./adapters/route.ts";
 import {
@@ -79,6 +80,8 @@ export const evals = defineFeature({
   holdsTask: (store, task) => store.evals.runWaits(task.thread).length > 0,
   onStart(deps) {
     interruptDeadRuns(deps);
+    // A restart asked for waits for the runs this server works on (ADR 0091).
+    restart.holdWhile(() => liveRunsHold(deps));
     // The agents that started a run the last server did not finish hear of it.
     tellLostRuns(deps);
     // `run_eval` starts runs from a turn, which has no task service of its own.

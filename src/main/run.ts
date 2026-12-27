@@ -141,12 +141,9 @@ function restartWhenAsked(
     respawn();
     process.exit(0);
   };
-  let since: number | null = null;
   // The interval is not cleared: the process exits through `go` (ADR 0091).
   systemClock.every(POLL_MS, () => {
-    if (restart.pending === null) return;
-    since ??= systemClock.now();
-    if (systemClock.now() - since >= drainMs) {
+    if (restart.overdue(systemClock.now(), drainMs)) {
       ctx.out("restart: running turns did not end in time; restarting anyway");
       void go();
     }
