@@ -1,7 +1,9 @@
 // `propose_change` (ADR 0162 §6, E4): one batched call that asks the human
 // once for every proposal and case change of a review; case changes alone are
-// allowed without asking (ADR 0200). The call is parsed, its owning leads and
-// payload hash are worked out before the gate, and only after its allow does `executeProposals` record the rows and make the tasks.
+// allowed without asking (ADR 0200), except in a tainted thread. The call is
+// parsed, its owning leads and payload hash are worked out before the gate, and
+// only after its allow does `executeProposals` record the rows and make the
+// tasks.
 import { createHash } from "node:crypto";
 import type { TaskOp } from "../../../core/app/tasks.ts";
 import type { Clock } from "../../../ports/clock.ts";
@@ -209,9 +211,10 @@ const named = (paths: readonly string[]) =>
   paths.map((p) => JSON.stringify(p)).join(", ");
 
 /**
- * What lands must be what the human approves, so the branch's commit is pinned:
- * it must change exactly the listed files, none a symlink or submodule, and
- * each case or rubric file must parse as it stands in that commit.
+ * What lands must be what was checked, and what the human approves when asked,
+ * so the branch's commit is pinned: it must change exactly the listed files,
+ * none a symlink or submodule, and each case or rubric file must parse as it
+ * stands in that commit. With no approval this is the only guard before ops.
  */
 function pinCaseChanges(
   { branch, files }: CaseChanges,
@@ -320,7 +323,7 @@ const taskInput = (id: string, p: Proposal): string =>
     `Evidence runs: ${p.evidenceRuns.join(", ")}`,
   ].join("\n");
 
-/** The budget of the ops task that lands approved case changes. */
+/** The budget of the ops task that lands case changes. */
 export const LANDING_BUDGET_USD = 5;
 
 /**
