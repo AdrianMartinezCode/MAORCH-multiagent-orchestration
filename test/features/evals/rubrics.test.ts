@@ -55,13 +55,14 @@ describe("the rubrics of this repo", () => {
     "red-before-code",
   ];
   const { rubrics, errors } = loadRubrics(ROOT);
+  const LOADED = [...rubrics.keys()].sort();
 
   it("loads every rubric with no error", () => {
     expect(errors).toEqual([]);
-    expect([...rubrics.keys()].sort()).toEqual([...NAMES].sort());
+    expect(LOADED).toEqual(expect.arrayContaining(NAMES));
   });
 
-  it.each(NAMES)("has a name, description, sha and sections in %s", (name) => {
+  it.each(LOADED)("has a name, description, sha and sections in %s", (name) => {
     const file = join(ROOT, "evals", "rubrics", `${name}.md`);
     const rubric = rubrics.get(name);
     expect(rubric?.name).toBe(name);
@@ -73,7 +74,7 @@ describe("the rubrics of this repo", () => {
     }
   });
 
-  it.each(NAMES)("tells the judge how to answer in %s", (name) => {
+  it.each(LOADED)("tells the judge how to answer in %s", (name) => {
     const text = rubrics.get(name)?.text ?? "";
     const output = text.slice(text.indexOf("## Output"));
     expect(output).toContain('"verdict": "pass|fail|unknown"');
