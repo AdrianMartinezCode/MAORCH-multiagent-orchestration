@@ -329,8 +329,10 @@ export const LANDING_BUDGET_USD = 5;
  */
 const LANDING_CHECKS = [
   "pnpm install --frozen-lockfile",
-  "pnpm check --exclude test/rules-golden.test.ts --shard=1/2 --reporter=dot --silent",
-  "pnpm check --exclude test/rules-golden.test.ts --shard=2/2 --reporter=dot --silent",
+  ...[1, 2, 3, 4].map(
+    (n) =>
+      `pnpm check --exclude test/rules-golden.test.ts --shard=${n}/4 --reporter=dot --silent`,
+  ),
   "pnpm check test/rules-golden.test.ts --reporter=dot --silent",
   "pnpm test:e2e --reporter=dot --silent",
 ];
