@@ -1,7 +1,7 @@
 // `propose_change` (ADR 0162 §6, E4): one batched call that asks the human
-// once for every proposal and case change of a review. The call is parsed, its
-// owning leads and payload hash are worked out before the gate, and only after
-// the grant does `executeProposals` record the rows and make the tasks.
+// once for every proposal and case change of a review; case changes alone are
+// allowed without asking (ADR 0200). The call is parsed, its owning leads and
+// payload hash are worked out before the gate, and only after its allow does `executeProposals` record the rows and make the tasks.
 import { createHash } from "node:crypto";
 import type { TaskOp } from "../../../core/app/tasks.ts";
 import type { Clock } from "../../../ports/clock.ts";
