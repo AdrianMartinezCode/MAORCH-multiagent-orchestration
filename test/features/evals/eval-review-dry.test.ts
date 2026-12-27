@@ -313,7 +313,7 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     expect(stopped).toEqual(["e_live"]);
   });
 
-  it("stops no run of another agent, then asks once for case changes alone", async () => {
+  it("stops no run of another agent, then asks once for case changes alone and after the grant has ops land them", async () => {
     const { runner, fake } = setup(CASES);
     tell();
     await runner.runOnce();
@@ -331,21 +331,22 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     });
     expect(store.evals.listProposals()).toEqual([]);
 
+    expect(store.tasks.list().filter((t) => t.agent === "ops")).toEqual([]);
+    const args = pending[0]?.args as { caseChanges: { commit: string } };
+    const { commit } = args.caseChanges;
+
     decideApproval({ store }, pending[0]?.id as string, true);
     await runner.runOnce(); // the lead calls propose_change again
 
-    // No behaviour proposal, so no task and no row: the grant covers the cases.
+    // No behaviour proposal, so no row: the one new task lands the cases.
     expect(store.evals.listProposals()).toEqual([]);
-    expect(
-      store.tasks
-        .list()
-        .map((t) => t.id)
-        .sort(),
-    ).toEqual(["t_dry00001", "t_dry00002"]);
+    const made = store.tasks.list().filter((t) => !t.id.startsWith("t_dry"));
+    expect(made).toMatchObject([{ agent: "ops", requestedBy: "human" }]);
+    expect(made[0]?.input).toContain(commit);
     expect(store.approvals.pending()).toEqual([]);
     const last = (fake.requests.at(-1)?.messages ?? []).at(-1);
     expect(last?.role === "tool" ? last.content : "").toContain(
-      `approved the case changes of branch ${BRANCH}`,
+      `task ${made[0]?.id} for ops lands commit ${commit} of branch ${BRANCH} (1 file(s)) on main; you get no message about it`,
     );
   });
 });
@@ -413,14 +414,13 @@ describe("propose_change checks what the branch holds before it asks", () => {
     const pending = store.approvals.pending();
     expect(pending).toHaveLength(1);
     expect(pending[0]?.id).not.toBe(first);
-    expect(resultsOf(fake).join("\n")).not.toContain(
-      "approved the case changes",
-    );
+    expect(store.tasks.list().filter((t) => t.agent === "ops")).toEqual([]);
+    expect(resultsOf(fake).join("\n")).not.toContain("for ops lands commit");
   });
 });
 
 describe("a dry eval-review turn of eval-lead", () => {
-  it("asks once for the batch, writes nothing, then records both proposals and their tasks after the grant", async () => {
+  it("asks once for the batch, writes nothing, then records both proposals and their tasks and the landing task after the grant", async () => {
     seed();
     const { runner } = setup();
     store.enqueue({
@@ -462,7 +462,12 @@ describe("a dry eval-review turn of eval-lead", () => {
     expect(proposals).toHaveLength(2);
     expect(proposals.map((p) => p.status)).toEqual(["approved", "approved"]);
     expect(proposals.map((p) => p.beforeRun)).toEqual(["e_1", "e_1"]);
-    const made = store.tasks.list().filter((t) => t.id !== "t_dry00001");
+    const added = store.tasks.list().filter((t) => t.id !== "t_dry00001");
+    // The case changes' landing task is the human's; the rest are the lead's.
+    expect(added.filter((t) => t.requestedBy === "human")).toMatchObject([
+      { agent: "ops" },
+    ]);
+    const made = added.filter((t) => t.requestedBy !== "human");
     expect(made.map((t) => t.agent).sort()).toEqual(["lead", "ops"]);
     expect(made.every((t) => t.requestedBy === "eval-lead")).toBe(true);
     expect(new Set(proposals.map((p) => p.taskId))).toEqual(

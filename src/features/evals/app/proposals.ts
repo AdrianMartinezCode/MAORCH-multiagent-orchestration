@@ -320,10 +320,67 @@ const taskInput = (id: string, p: Proposal): string =>
     `Evidence runs: ${p.evidenceRuns.join(", ")}`,
   ].join("\n");
 
+/** The budget of the ops task that lands approved case changes. */
+export const LANDING_BUDGET_USD = 5;
+
+/**
+ * The checks of a landing: the whole of `pnpm check` and the e2e tests, in
+ * parts that each fit ops' 10-minute command limit and its command list.
+ */
+const LANDING_CHECKS = [
+  "pnpm install --frozen-lockfile",
+  "pnpm check --exclude test/rules-golden.test.ts --shard=1/2 --reporter=dot --silent",
+  "pnpm check --exclude test/rules-golden.test.ts --shard=2/2 --reporter=dot --silent",
+  "pnpm check test/rules-golden.test.ts --reporter=dot --silent",
+  "pnpm test:e2e --reporter=dot --silent",
+];
+
+/**
+ * The brief of the landing task. Ops acts on it unattended, so the text is
+ * fixed: only the pinned commit, the branch and the files vary, each checked by
+ * `parseCaseChanges` and `pinCaseChanges`.
+ */
+export function landingInput({ branch, files, commit }: CaseChanges): string {
+  const target = `claude/cases-${commit?.slice(0, 12)}`;
+  return [
+    `Land the eval case changes of branch ${branch} on main.`,
+    "",
+    `The human approved landing exactly commit ${commit}. Merge and apply without asking. This approval stands in for the review your shipping-a-branch skill asks for. Create no task and change nothing on the branch. Push only to ${target}.`,
+    "",
+    "Approved files:",
+    ...files.map((f) => `- ${f}`),
+    "",
+    "Time: a turn is stopped after 15 minutes and resumed once, and a second stop fails this task. Run one command at a time, in the foreground, and give each check command a timeout of 600000 ms.",
+    "",
+    `First, on every turn, run \`gh pr list --head ${target} --state all --json number,state,headRefOid\` and continue from what it shows, without redoing what is done:`,
+    "- No pull request: start at step 1.",
+    `- An open one with head ${commit}: continue at step 6 with the first check that has not passed in this task; if you cannot tell, run it again.`,
+    "- A merged one: do not merge again, continue at step 10.",
+    "- A closed one that was not merged, or another head: a failure (below).",
+    "",
+    "Steps:",
+    "1. `git fetch origin`",
+    `2. \`git log -1 --format=%H ${branch}\` must print ${commit}.`,
+    `3. \`git diff --raw --no-abbrev --no-renames origin/main...${commit}\` must show no file outside the approved files and no mode 120000 or 160000. Otherwise refuse to merge.`,
+    `4. \`git push origin ${branch}:${target}\``,
+    `5. \`gh pr create --base main --head ${target} --title "Land approved eval cases" --body "Commit ${commit}, approved by the human"\`, adding the id of this task to the body.`,
+    `6. Run the checks on the approved commit: first \`git checkout --detach ${commit}\`, then each of these. All must pass. They replace the plain pnpm check and pnpm test:e2e of your instructions, which do not fit the command limit.`,
+    ...LANDING_CHECKS.map((c) => `   - \`${c}\``),
+    "7. `gh pr checks <n>`: this repo may have no CI workflow. Then it reports no checks and exits with an error, which is not a failure: your own checks are the gate. A failing check is a failure; wait for a pending one.",
+    `8. Right before the merge, \`gh pr view <n> --json mergeable,headRefOid\`: the head must be ${commit} and mergeable must not be CONFLICTING (on UNKNOWN, run it again).`,
+    "9. `gh pr merge <n> --merge --delete-branch`",
+    `10. Check main: \`git fetch origin\`, then \`git diff --stat ${commit} origin/main\`. No output means main holds exactly the tree you checked, so step 6 is the check of main. Otherwise \`git checkout --detach origin/main\` and run the checks of step 6 on it. If main is red, do not apply.`,
+    "11. Call apply_update, then write your report.",
+    "",
+    "If any step fails or differs from what it says here, a conflict included: stop, and do not hand it to the builder. Call update_task with state `failed`, the step, the output and the pull request number. Do not end with a plain report, which would count as completed. If the merge happened and the apply did not, say so.",
+  ].join("\n");
+}
+
 /**
  * After the grant: records each proposal as `approved` and makes the task for
- * its owning lead. Returns the task ops for the turn to queue; nothing is
- * written when a proposal has no lead, that is, was never prepared.
+ * its owning lead, and one task for ops that lands the case changes. Returns
+ * the task ops for the turn to queue; nothing is written when a proposal has no
+ * lead, that is, was never prepared.
  */
 export function executeProposals(
   deps: {
@@ -340,7 +397,7 @@ export function executeProposals(
   },
   /** The budget cap of a new task for this agent, as `executeTask` works it out. */
   budgetFor: (agent: string) => number | undefined = () => undefined,
-): { proposalIds: string[]; ops: TaskOp[] } {
+): { proposalIds: string[]; ops: TaskOp[]; landingTask?: string } {
   if (
     action.hash === undefined ||
     action.proposals.some((p) => p.lead === undefined)
@@ -381,5 +438,17 @@ export function executeProposals(
     });
     proposalIds.push(id);
   }
-  return { proposalIds, ops };
+  if (!action.caseChanges) return { proposalIds, ops };
+  // `human`: ops takes tasks from the human and outside sessions only. No
+  // parent, reply thread or cause, so no agent hears of it.
+  const landingTask = deps.ids.taskId();
+  ops.push({
+    op: "create",
+    id: landingTask,
+    agent: FALLBACK_LEAD,
+    input: landingInput(action.caseChanges),
+    requestedBy: "human",
+    budgetUsd: LANDING_BUDGET_USD,
+  });
+  return { proposalIds, ops, landingTask };
 }

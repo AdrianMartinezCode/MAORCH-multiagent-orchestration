@@ -11,6 +11,7 @@ import {
   loadSources,
 } from "../src/adapters/definitions/sources.ts";
 import type { Action } from "../src/core/domain/types.ts";
+import { landingInput } from "../src/features/evals/app/proposals.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
@@ -395,6 +396,34 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
       "gh pr merge 88 --merge --delete-branch",
       "gh pr merge 88 --squash",
     ]) {
+      await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
+    }
+  });
+
+  it("may run every command of the brief that lands approved case changes", async () => {
+    const branch = "agent/eval-case-designer@task@t_ab12";
+    const commit = "0123456789abcdef0123456789abcdef01234567";
+    const brief = landingInput({
+      branch,
+      files: ["agents/builder/evals/regression/tests-first.md"],
+      commit,
+    });
+    const commands = [...brief.matchAll(/`([^`]+)`/g)]
+      .map((m) => m[1] as string)
+      .filter((span) => /^(git|gh|pnpm) /.test(span))
+      .map((span) => span.replaceAll("<n>", "88"));
+    expect(commands).toEqual(
+      expect.arrayContaining([
+        "gh pr merge 88 --merge --delete-branch",
+        `git push origin ${branch}:claude/cases-${commit.slice(0, 12)}`,
+        "pnpm install --frozen-lockfile",
+        expect.stringMatching(/^pnpm test:e2e( |$)/),
+        expect.stringMatching(/^pnpm check/),
+        expect.stringContaining("test/rules-golden.test.ts"),
+      ]),
+    );
+    for (const cmd of commands) {
+      expect(cmd, "only <n> is a placeholder").not.toMatch(/<[^>]*>/);
       await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
     }
   });

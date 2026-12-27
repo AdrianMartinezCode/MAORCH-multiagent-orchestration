@@ -5,6 +5,7 @@ import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import {
   executeProposals,
+  landingInput,
   owningLead,
   type ProposeChange,
   parseProposeChange,
@@ -505,8 +506,40 @@ describe("executeProposals", () => {
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
   });
 
+  const approved = (
+    over: Record<string, unknown> = {},
+    files = [CASE_FILE],
+  ): ProposeChange => {
+    const prepared = prepareProposeChange(parsed(over), {
+      teams,
+      hasAgent: () => true,
+      runExists: () => true,
+      ...holding(files),
+    });
+    if ("error" in prepared) throw new Error(prepared.error);
+    return prepared.action;
+  };
+  const landingOp = (id: string | undefined, action: ProposeChange) => {
+    const cases = action.caseChanges;
+    if (!cases?.commit) throw new Error("no pinned case changes");
+    return {
+      op: "create",
+      id,
+      agent: "ops",
+      input: landingInput({ ...cases, commit: cases.commit }),
+      requestedBy: "human",
+      budgetUsd: 5,
+    };
+  };
+  const fromReview = {
+    requestedBy: "eval-lead",
+    parentTaskId: "t_review",
+    replyThread: "task:t_review",
+    cause: "m_1",
+  };
+
   it("given two proposals, then two approved rows and two task ops to their leads", () => {
-    const prepared = prepareProposeChange(parsed(), {
+    const prepared = prepareProposeChange(parsed({ case_changes: undefined }), {
       teams,
       hasAgent: () => true,
       runExists: () => true,
@@ -548,6 +581,39 @@ describe("executeProposals", () => {
     expect(out.proposalIds).toHaveLength(2);
   });
 
+  it("given no case changes, then no task to land anything", () => {
+    const out = executeProposals(
+      deps(),
+      approved({ case_changes: undefined }),
+      fromReview,
+    );
+    expect(out.ops).toHaveLength(2);
+    expect(out.landingTask).toBeUndefined();
+  });
+
+  it("given proposals and case changes, then the proposal tasks as before and one landing task last", () => {
+    // The same ids for both calls, so the proposal ops can be compared.
+    const run = (action: ProposeChange) => {
+      let id = 0;
+      return executeProposals(
+        {
+          ...deps(),
+          store: { addProposal: () => {} },
+          ids: { uuid: () => `u_${++id}`, taskId: () => `t_${++id}` },
+        },
+        action,
+        fromReview,
+        () => 3,
+      );
+    };
+    const without = run(approved({ case_changes: undefined }));
+    const action = approved();
+    const out = run(action);
+    expect(out.proposalIds).toEqual(without.proposalIds);
+    expect(out.ops.slice(0, -1)).toEqual(without.ops);
+    expect(out.ops.at(-1)).toEqual(landingOp(out.landingTask, action));
+  });
+
   it("writes nothing when the action was not prepared with leads", () => {
     expect(() =>
       executeProposals(deps(), parsed(), { requestedBy: "x" }),
@@ -555,18 +621,26 @@ describe("executeProposals", () => {
     expect(store.listProposals()).toEqual([]);
   });
 
-  it("given a case-only batch, then no row and no task: the grant is the whole effect", () => {
-    const prepared = prepareProposeChange(parsed({ proposals: [] }), {
-      teams,
-      hasAgent: () => true,
-      runExists: () => true,
-      ...holding([CASE_FILE]),
+  it("given a case-only batch, then no row and one task for ops that lands the approved commit", () => {
+    const files = [CASE_FILE, OTHER_CASE_FILE];
+    const action = approved(
+      {
+        proposals: [],
+        case_changes: { branch: "agent/eval-designer@t_1", files },
+      },
+      files,
+    );
+    const out = executeProposals(deps(), action, fromReview, () => 99);
+    expect(out.landingTask).toEqual(expect.any(String));
+    expect(out).toEqual({
+      proposalIds: [],
+      ops: [landingOp(out.landingTask, action)],
+      landingTask: out.landingTask,
     });
-    if ("error" in prepared) throw new Error(prepared.error);
-    const out = executeProposals(deps(), prepared.action, {
-      requestedBy: "eval-lead",
-    });
-    expect(out).toEqual({ proposalIds: [], ops: [] });
+    const op = out.ops[0];
+    const input = op?.op === "create" ? op.input : "";
+    expect(input).toContain(COMMIT);
+    for (const file of files) expect(input).toContain(file);
     expect(store.listProposals()).toEqual([]);
   });
 

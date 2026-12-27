@@ -341,7 +341,8 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
     expect(hash).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it("answers an approved case-only batch with the approval and no task", () => {
+  it("answers an approved case-only batch naming the task for ops that lands it, not as a proposal", () => {
+    const commit = "0123456789abcdef0123456789abcdef01234567";
     const taskOps: unknown[] = [];
     const ctx = {
       spec: { id: "eval-lead" },
@@ -354,6 +355,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
     } as unknown as ChainContext;
     const action = {
       ...(actionOf("propose_change", caseOnly) as object),
+      caseChanges: { ...caseOnly.case_changes, commit },
       leads: [],
       hash: "0123456789abcdef",
     } as unknown as FeatureAction;
@@ -363,10 +365,14 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       { decision: "allow", rule: "r" } as never,
       {} as never,
     );
-    expect(out).toContain("approved and recorded 0 proposal(s)");
-    expect(out).toContain("case changes of branch agent/designer (1 file(s))");
-    expect(out).toContain("no task was made");
-    expect(taskOps).toEqual([]);
+    // The proposal list stays empty: the landing task is not a proposal.
+    expect(out).toContain("approved and recorded 0 proposal(s): []");
+    expect(out).toContain(
+      `task t_1 for ops lands commit ${commit} of branch agent/designer (1 file(s)) on main; you get no message about it`,
+    );
+    expect(out).not.toContain("approved the case changes of branch");
+    expect(out).not.toContain("no task was made");
+    expect(taskOps).toMatchObject([{ op: "create", id: "t_1", agent: "ops" }]);
   });
 });
 

@@ -443,7 +443,7 @@ const SPECS: Spec[] = [
   {
     name: "propose_change",
     description:
-      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run. Waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead.",
+      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run. Waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead, and approved case_changes become one task for ops that lands the branch's commit on main. In case_changes, 'files' must be exactly what 'branch' changes since origin/main, none a symlink or submodule. The branch is 'agent/' then letters, digits, '_', '@' or '-', at most 120 characters. Each file is below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most 200 characters; held-out cases are never proposed.",
     properties: {
       proposals: {
         type: "array",
@@ -630,7 +630,7 @@ function execute(
     }
     case "propose_change": {
       const parent = taskIdOf(ctx.trigger.thread);
-      const { proposalIds, ops } = executeProposals(
+      const { proposalIds, ops, landingTask } = executeProposals(
         { store: evals, ids: ctx.ids, clock: ctx.clock },
         a,
         {
@@ -643,17 +643,21 @@ function execute(
           newTaskBudget(siblingSpec(ctx.definitions, agent), state.facts ?? {}),
       );
       ctx.taskOps.push(...ops);
-      const made = ops.map((op, i) =>
-        op.op === "create"
-          ? { proposal: proposalIds[i], task: op.id, lead: op.agent }
-          : null,
-      );
-      const cases = a.caseChanges
-        ? `; approved the case changes of branch ${a.caseChanges.branch} (${a.caseChanges.files.length} file(s))`
-        : "";
+      // The landing task is last in `ops` and is no proposal's.
+      const made = ops
+        .slice(0, proposalIds.length)
+        .map((op, i) =>
+          op.op === "create"
+            ? { proposal: proposalIds[i], task: op.id, lead: op.agent }
+            : null,
+        );
+      const cases =
+        landingTask && a.caseChanges
+          ? `; task ${landingTask} for ops lands commit ${a.caseChanges.commit} of branch ${a.caseChanges.branch} (${a.caseChanges.files.length} file(s)) on main; you get no message about it`
+          : "";
       const next =
         proposalIds.length === 0
-          ? "no task was made, so end your turn when you have nothing else to do"
+          ? "end your turn when you have nothing else to do"
           : "end your turn when you have nothing else to do, the leads' results arrive as messages";
       return `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
     }
