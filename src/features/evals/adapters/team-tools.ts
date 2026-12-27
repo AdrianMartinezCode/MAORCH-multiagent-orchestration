@@ -441,7 +441,7 @@ const SPECS: Spec[] = [
   {
     name: "propose_change",
     description:
-      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run. Waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead.",
+      "Propose changes to agents and teams, and the case changes of the designer's branch, in one call. A batch may hold only case_changes: new cases need no evidence run and no approval. With a proposal it waits for the human's approval of exactly this batch; then call it again unchanged. Each approved proposal becomes a task for its owning lead.",
     properties: {
       proposals: {
         type: "array",
@@ -646,14 +646,18 @@ function execute(
           ? { proposal: proposalIds[i], task: op.id, lead: op.agent }
           : null,
       );
+      // Case changes alone were allowed by the gate, not approved by the human (ADR 0200).
+      const verb = proposalIds.length === 0 ? "recorded" : "approved";
       const cases = a.caseChanges
-        ? `; approved the case changes of branch ${a.caseChanges.branch} (${a.caseChanges.files.length} file(s))`
+        ? `; ${verb} the case changes of branch ${a.caseChanges.branch} (${a.caseChanges.files.length} file(s))`
         : "";
       const next =
         proposalIds.length === 0
-          ? "no task was made, so end your turn when you have nothing else to do"
+          ? "no task was made and nothing was merged: name the branch in your report, and end your turn when you have nothing else to do"
           : "end your turn when you have nothing else to do, the leads' results arrive as messages";
-      return `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
+      return proposalIds.length === 0
+        ? `${cases.slice(2)}; ${next}`
+        : `approved and recorded ${proposalIds.length} proposal(s): ${json(made)}${cases}; ${next}`;
     }
   }
 }

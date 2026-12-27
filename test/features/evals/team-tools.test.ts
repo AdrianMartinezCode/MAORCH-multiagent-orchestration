@@ -329,7 +329,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
     expect(hash).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it("answers an approved case-only batch with the approval and no task", () => {
+  it("answers a case-only batch as recorded, not approved, with no task (ADR 0200)", () => {
     const taskOps: unknown[] = [];
     const ctx = {
       spec: { id: "eval-lead" },
@@ -351,8 +351,10 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       { decision: "allow", rule: "r" } as never,
       {} as never,
     );
-    expect(out).toContain("approved and recorded 0 proposal(s)");
-    expect(out).toContain("case changes of branch designer (1 file(s))");
+    expect(out).not.toContain("approved");
+    expect(out).toContain(
+      "recorded the case changes of branch designer (1 file(s))",
+    );
     expect(out).toContain("no task was made");
     expect(taskOps).toEqual([]);
   });

@@ -1711,7 +1711,7 @@ const EVAL_TEAM_CASES: GateCase[] = [
     expected: deny("propose_change/2"),
   },
   {
-    name: "a lead's batch of case changes alone, with no leads, asks the human once (ADR 0168)",
+    name: "a lead's batch of case changes alone, with no leads, is allowed (ADR 0200)",
     input: evalsCall(
       "eval-lead",
       evalsAgent("eval-lead", "lead", { id: "evals", role: "lead" }),
@@ -1722,7 +1722,7 @@ const EVAL_TEAM_CASES: GateCase[] = [
         hash: "abc123",
       },
     ),
-    expected: ask("propose_change/2"),
+    expected: allow("propose_change/2"),
   },
   {
     name: "a call with no leads and no hash is denied (ADR 0168)",
