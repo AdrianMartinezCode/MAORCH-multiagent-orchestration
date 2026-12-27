@@ -55,7 +55,10 @@ For the web page instead of the CLI, run `pnpm build:web` once, then `pnpm cli s
 Each folder under `agents/` is an agent:
 
 - `agent.md`: YAML frontmatter (model, who it may message, runner, kind, permissions) and the system prompt below it.
-- `memory/MEMORY.md`: notes the agent saves with its `remember` tool.
+- `SOUL.md`: its stance and voice.
+- Optional: `skills/`, `subagents/`, `knowledge/`, `rules/*.pl`, `agent.ts`, `events.json` and `evals/`.
+
+What an agent learns is not in its folder: its notes are in `data/memory/<agent>/` ([Memory](memory.md)).
 
 The files are read again on every turn, so an edit applies on the agent's next turn without a restart. The agents in this repo:
 
@@ -87,6 +90,17 @@ Agents for training ML models ([ADR 0087](../decisions/0087-ml-agent-roster.md),
 | `model-evaluator` | a run to score, or a milestone | metrics recomputed with per-book intervals and slices; the test set only with your approval |
 
 Only `model-evaluator` reads the held-out folder, and each read asks you first; the other ML agents and `reviewer` are denied it. `reviewer` has an `ml-leakage` lens for training branches.
+
+Teams that hunt bugs, set up other repos and measure the agents themselves. Send the work to the team; its lead hands out the steps ([Teams](teams.md)):
+
+| Team | Give it | You get back |
+| --- | --- | --- |
+| `team:bughunt` | a trusted repo as workspace, a scope and a budget | a ranked list of validated bugs and, if you ask, a local branch with the picked ones fixed ([how](teams.md#hunting-the-bugs-of-a-repo)) |
+| `team:onboarding` | a repo with no plugin yet | a roster to confirm, then its `.agentbus/` landed and registered ([how](plugins.md#asking-the-onboarding-lead)) |
+| `team:evals` | an agent or team to review | failures labelled, new eval cases, and one batch of proposals ([how](evals.md#evals-team)) |
+| `team:ui` | a page to audit, a feature to check, feedback or a redesign | validated findings with screenshots, or a design you approve and a checked branch ([ADR 0101](../decisions/0101-ui-quality-team.md)) |
+
+`eval-labeller` is in no team: the server gives it one judged eval item at a time ([Automatic labelling](evals.md#automatic-labelling)).
 
 **Kinds.** `kind: static` (the default) runs one turn of the agent at a time, whatever the thread. `kind: instantiated` runs one instance per thread, so threads run in parallel: a reply reaches the instance already working in that thread, and a new thread starts a new one.
 

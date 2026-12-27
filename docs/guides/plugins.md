@@ -149,6 +149,8 @@ If you ran the old `plugin-onboarder`, move its notes to the new agent with one 
 
 The page has a Plugins tab (`/plugins`, and `/plugins/<registered id>` for one plugin) after Agents ([ADR 0159](../decisions/0159-plugins-tab.md)). The list shows every registered plugin, those to fix first, with its state and what it loads; a plugin's page shows what is wrong, its facts (registered id, the manifest's id when it differs, version, repo, loading, trust, workspaces) and what it brings (agents, teams, workflows, shared skills, rules). Next to each fact that a command changes the page shows the command as text to copy; the tab has no button that registers, trusts, enables, disables or removes a plugin. The nav count reads `N to fix` when a plugin is broken, has errors or has code off. `GET /api/plugins` carries `teams`, `workflows`, `skills`, `rules` and `manifestId` for it.
 
+![The Plugins tab: a loaded plugin with its facts, the commands that change them, and the agent and rules it brings](../images/plugins.png)
+
 ## Removing and moving
 
 `unregister_plugin` drops the plugin; its agents disappear from `list_agents` on the next call. Removing is refused while an agent of the plugin has an open task, unless forced. If the repo is moved or deleted, `plugins` shows it as broken with its path and loads nothing; remove it and add it again from its new place. A plugin whose manifest `id` changed after registering shows an error until it is removed and added again.
