@@ -420,12 +420,32 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
         expect.stringMatching(/^pnpm test:e2e( |$)/),
         expect.stringMatching(/^pnpm check/),
         expect.stringContaining("test/rules-golden.test.ts"),
+        "pnpm check test/features/evals --reporter=dot --silent",
       ]),
     );
     for (const cmd of commands) {
       expect(cmd, "only <n> is a placeholder").not.toMatch(/<[^>]*>/);
       await expect(decide("ops", bash(cmd)), cmd).resolves.toEqual(allowed);
     }
+  });
+
+  it("checks only the eval tests on a main that moved after landing case changes", () => {
+    const commit = "0123456789abcdef0123456789abcdef01234567";
+    const step = landingInput({
+      branch: "agent/eval-case-designer@task@t_ab12",
+      files: ["agents/builder/evals/regression/tests-first.md"],
+      commit,
+    })
+      .split("\n")
+      .find((line) => line.startsWith("10. "));
+    expect(step).toContain(`git diff --stat ${commit} origin/main`);
+    expect(step).toContain("step 6 is the check of main");
+    expect(step).toContain("`git checkout --detach origin/main`");
+    expect(step).toContain(
+      "`pnpm check test/features/evals --reporter=dot --silent`",
+    );
+    expect(step).not.toContain("step 6 on it");
+    expect(step).toMatch(/red, do not apply/);
   });
 
   it("never pushes elsewhere, with force, or merges unsafely", async () => {

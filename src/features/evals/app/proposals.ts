@@ -371,7 +371,7 @@ export function landingInput({ branch, files, commit }: CaseChanges): string {
     "7. `gh pr checks <n>`: this repo may have no CI workflow. Then it reports no checks and exits with an error, which is not a failure: your own checks are the gate. A failing check is a failure; wait for a pending one.",
     `8. Right before the merge, \`gh pr view <n> --json mergeable,headRefOid\`: the head must be ${commit} and mergeable must not be CONFLICTING (on UNKNOWN, run it again).`,
     "9. `gh pr merge <n> --merge --delete-branch`",
-    `10. Check main: \`git fetch origin\`, then \`git diff --stat ${commit} origin/main\`. No output means main holds exactly the tree you checked, so step 6 is the check of main. Otherwise \`git checkout --detach origin/main\` and run the checks of step 6 on it. If main is red, do not apply.`,
+    `10. Check main: \`git fetch origin\`, then \`git diff --stat ${commit} origin/main\`. No output means main holds exactly the tree you checked, so step 6 is the check of main. Otherwise main has moved: \`git checkout --detach origin/main\`, \`pnpm install --frozen-lockfile\`, then \`pnpm check test/features/evals --reporter=dot --silent\`. Not the whole suite again: a second full run does not fit your two turns. If main is red, do not apply.`,
     "11. Call apply_update, then write your report.",
     "",
     "If any step fails or differs from what it says here, a conflict included: stop, and do not hand it to the builder. Call update_task with state `failed`, the step, the output and the pull request number. Do not end with a plain report, which would count as completed. If the merge happened and the apply did not, say so.",
