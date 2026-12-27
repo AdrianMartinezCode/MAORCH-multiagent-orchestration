@@ -10,7 +10,7 @@ export default defineAgent({
     {
       name: "apply_update",
       description:
-        "Pull origin main into the server's own checkout (fast-forward only), install and build what changed, then restart the server once every running turn, yours included, has ended. Use after a merge to main, never before.",
+        "Pull origin main into the server's own checkout (fast-forward only), install and build what changed, then restart the server once every running turn, yours included, has ended and no eval run is in progress in the server. Use after a merge to main, never before.",
       parameters: { type: "object", properties: {} },
       risky: true,
       run(_args, ctx) {

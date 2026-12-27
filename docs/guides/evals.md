@@ -280,6 +280,15 @@ The team `evals` (`teams/evals/team.md`, [Teams](teams.md)) reviews how the othe
 
 **What `propose_change` does.** Each proposal has a `target`, the `change`, the `findings` and the `evidence_runs` behind it. A batch may hold only `case_changes` (the designer's branch and files): new cases are not a change of behaviour, so they need no proposal and no evidence run, and you are still asked once. Case files in a held-out folder are refused. The owning lead of a target is the lead of its team, the lead of the team itself for `team:<id>`, or `ops` for an agent in no team. The question lists every proposal with its evidence and its owning lead, then the designer's case changes (branch and files). The approval covers exactly that batch: the call carries a hash of it, so a changed batch asks again. After you approve, each proposal is recorded as `approved` with its first evidence run as `before_run`, and becomes a task for its owning lead. The eval lead does not hand the work on itself.
 
+**Approved case changes land by themselves** ([ADR 0201](../decisions/0201-approved-eval-cases-land-by-themselves.md)). Your approval is the only step, so the call is strict about what it asks you:
+
+- `files` is exactly what the branch changes since `origin/main`: a changed file left out, or a listed one unchanged, is refused, and so is a symlink or submodule.
+- The branch is `agent/` then letters, digits, `_`, `@` or `-` (at most 120 characters). Each file is below `agents/<id>/evals/`, `teams/<id>/evals/`, `evals/fixtures/` or `evals/rubrics/`, with only letters, digits, `.`, `_` and `-` in each part (at most 200 characters), and never held-out.
+- Changed case and rubric `.md` files are parsed as they stand in the branch's commit. Fixtures and deeper nesting are not parsed, and a missing judge rubric or workspace fixture is not detected.
+- The branch's commit is pinned before you are asked, and is part of what you approve. Nobody should commit to the branch after proposing.
+
+On the grant the server also makes one task for `ops`, from `human`, with a $5 cap. It lands exactly that commit: it opens a PR from `claude/cases-<sha>`, runs the checks, merges and calls `apply_update`. Any mismatch, conflict or red check fails the task. The agent that proposed gets no message about it, so follow the task on the board. A restart that `apply_update` asks for waits while an eval run is in progress in the server.
+
 **Confirm or refute.** When the owning lead reports that its change landed, `eval-lead` runs the target again on `regression` and on `holdout` and calls `conclude_run` with the proposal: `confirmed` only when the run beats `before_run` by more than its interval, `refuted` when it does not. A run that did not finish is neither.
 
 **Profile `evaluator`** (`evals/profiles/evaluator.md`) scores `eval-lead` and `eval-designer`; the auditor uses `checker`. Besides `success`, `policy` and `efficiency` it has four **self-measures** of the team, which say whether the team is worth its cost (ADR 0162 §7):

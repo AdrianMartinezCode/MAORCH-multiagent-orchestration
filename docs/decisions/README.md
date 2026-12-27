@@ -196,6 +196,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0197](0197-a-task-reply-names-its-question.md) | A task reply over HTTP may name the question it answers by the seq of its state event; the server refuses one for an older question with 409, and the page's card reads the question again when the task changes and sends nothing until it has |
 | [0198](0198-a-feature-can-hold-a-task-open.md) | A feature can hold a task open (`holdsTask`) while something of its own is unfinished; evals does so until a run's end is told to the agent that started it, also after a restart and in a thread that is no task's |
 | [0199](0199-bug-hunt-team.md) | A `bughunt` team (`bughunt-lead`, `bug-crawler`, existing agents for the rest) and a `bug-hunt` sequence workflow hunt the bugs of any repo, rank them and fix the picked ones on a local branch; run files stay in each writer's worktree; `ux-evaluator` gets `dev` and `start` devserver commands, and `npm` needs a `package.json` there |
+| [0201](0201-approved-eval-cases-land-by-themselves.md) | Approved `case_changes` land by themselves: the server makes one `ops` task as `human` for exactly the pinned commit, whose diff and case files are checked before the question; after a moved main only the eval tests are checked, and a restart waits for eval runs in progress |
 
 ## Template
 

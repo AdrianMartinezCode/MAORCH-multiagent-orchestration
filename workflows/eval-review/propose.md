@@ -10,4 +10,6 @@ Load `proposal-writing`. Call `propose_change` once, with every proposal (`targe
 
 **Case-only batch.** A batch may hold only `case_changes` (the designer's branch and files), with no `proposals`: new cases need no evidence run, so make that call when the findings call for cases and no change to an agent. The human still gets the one question. A proposal that changes an agent or a team needs `findings` and `evidence_runs` as before. Case files under a held-out folder are refused.
 
-On the grant each proposal becomes a task for the lead that owns its target, and a row recorded as approved; you hand nothing on yourself. If the call is denied, nothing was written: call again with fewer items, or stop and report. With no proposal worth making, stop and report that.
+List every changed file of the branch exactly, follow the naming rules in `proposal-writing`, and do not commit to the branch after proposing.
+
+On the grant each proposal becomes a task for the lead that owns its target, and a row recorded as approved; `case_changes` become one task for `ops` that lands the branch's commit on `main`. You hand nothing on yourself, and you get no message about that landing. If the call is denied, nothing was written: call again with fewer items, or stop and report. With no proposal worth making, stop and report that.

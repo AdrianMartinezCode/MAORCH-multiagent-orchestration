@@ -38,6 +38,14 @@ A rejected push means the remote moved. Look at what is there (`git fetch origin
 
 Green main: call `apply_update`, then write your report and end your turn. If it fails (other uncommitted changes, not on main), report the error and do not retry.
 
+## Landing approved eval cases
+
+A task that lands approved eval cases carries its own brief: follow it. It changes this skill in three places:
+
+- The human's approval of the pinned commit replaces the reviewed result (1.1), and the brief's branch step replaces looking for one.
+- Its check commands replace section 3's, and after the merge section 4's.
+- A conflict, or a branch that overlaps main, fails the task. Do not task `builder`: a changed branch is no longer what the human approved.
+
 ## Excuses that do not hold
 
 | Excuse | Reality |
