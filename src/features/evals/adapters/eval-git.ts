@@ -36,6 +36,63 @@ export function resolveRef(
   }
 }
 
+/** One path a branch changed, with git's modes: `000000` where the file is not there. */
+export type BranchChange = { path: string; oldMode: string; newMode: string };
+
+/** `git diff --raw -z`: `:<old mode> <new mode> <old id> <new id> <status>\0<path>\0` per change. */
+function parseChanges(out: string): BranchChange[] {
+  const parts = out.split("\0").filter((p) => p !== "");
+  const changes: BranchChange[] = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const [oldMode = "", newMode = ""] = (parts[i] ?? "").slice(1).split(" ");
+    changes.push({ path: parts[i + 1] ?? "", oldMode, newMode });
+  }
+  return changes;
+}
+
+/**
+ * The head of the local branch `branch` and what it changed since it forked
+ * from `origin/main`, as last fetched. A rename is its two paths.
+ */
+export function branchChanges(
+  dir: string,
+  branch: string,
+): { commit: string; changes: BranchChange[] } | { error: string } {
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", dir, ...args], {
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+  let commit: string;
+  try {
+    // show-ref takes an exact ref name only, so `x~1` or a sha is no branch.
+    commit = git(
+      "show-ref",
+      "--verify",
+      "--hash",
+      `refs/heads/${branch}`,
+    ).trim();
+  } catch {
+    return { error: `no branch '${branch}'` };
+  }
+  try {
+    // The repo's config must not hide a change: no submodule skipped, no path cut to `dir`.
+    const out = git(
+      "diff",
+      "--raw",
+      "-z",
+      "--no-abbrev",
+      "--no-renames",
+      "--ignore-submodules=none",
+      "--no-relative",
+      `refs/remotes/origin/main...${commit}`,
+    );
+    return { commit, changes: parseChanges(out) };
+  } catch {
+    return { error: `cannot compare branch '${branch}' with origin/main` };
+  }
+}
+
 export class GitEvalGit implements EvalGit {
   version(dir: string): {
     sha: string | null;
