@@ -449,6 +449,17 @@
 .ev-tick.label {
   fill: var(--ink);
 }
+/* The hovered or focused point's name: never in the way of the pointer. */
+.ev-tip {
+  pointer-events: none;
+}
+.ev-tip rect {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.ev-tip text {
+  fill: var(--ink);
+}
 .ev-notice ul {
   flex-basis: 100%;
   margin: 0;

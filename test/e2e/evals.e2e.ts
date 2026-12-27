@@ -121,59 +121,197 @@ describe("/evals", () => {
     });
   }
 
-  it("prints cost ticks on the Pareto plot, covers no label, and focuses every point", async () => {
-    const page = await open("/evals", 1440);
-    await page.locator(".ev-pareto a.ev-dot").first().waitFor();
-    const result = await page.evaluate(() => {
-      const root = document.querySelector(".ev-pareto") as Element;
-      const rects = (sel: string) =>
-        [...root.querySelectorAll(sel)].map((e) => e.getBoundingClientRect());
-      const dots = [...root.querySelectorAll("a.ev-dot")];
-      const hits = (a: DOMRect, b: DOMRect) =>
-        a.left < b.right &&
-        b.left < a.right &&
-        a.top < b.bottom &&
-        b.top < a.bottom;
-      const covered: string[] = [];
-      dots.forEach((d, i) => {
-        const label = d
-          .querySelector("text")
-          ?.getBoundingClientRect() as DOMRect;
-        dots.forEach((o, j) => {
-          const c = o
-            .querySelector("circle")
-            ?.getBoundingClientRect() as DOMRect;
-          if (i !== j && hits(label, c))
-            covered.push(d.querySelector("text")?.textContent ?? "");
-          const l2 = o
-            .querySelector("text")
-            ?.getBoundingClientRect() as DOMRect;
-          if (i < j && hits(label, l2))
-            covered.push(d.querySelector("text")?.textContent ?? "");
+  for (const width of [1440, 390]) {
+    it(`draws the Pareto names clear of everything and names every point (${width})`, async () => {
+      const page = await open("/evals", width);
+      const points = page.locator(".ev-pareto a.ev-dot");
+      await points.first().waitFor();
+      await page.locator(".ev-pareto svg").scrollIntoViewIfNeeded();
+      // The plot is as wide as its box once it has measured it.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const svg = document.querySelector(".ev-pareto svg");
+            const drawn = svg?.getBoundingClientRect().width ?? 0;
+            const units = Number(svg?.getAttribute("viewBox")?.split(" ")[2]);
+            return Math.abs(drawn - units);
+          }),
+        )
+        .toBeLessThan(1);
+      const drawn = await page.evaluate(() => {
+        const svg = document.querySelector(".ev-pareto svg") as Element;
+        const boxes = (sel: string) =>
+          [...svg.querySelectorAll(sel)].map((e) => ({
+            what: e.textContent || e.closest("a")?.getAttribute("aria-label"),
+            r: e.getBoundingClientRect(),
+          }));
+        const names = boxes("text.label");
+        const others = [
+          ...boxes("a.ev-dot circle"),
+          ...boxes("text.ev-tick:not(.label)"),
+        ];
+        const frame = svg.getBoundingClientRect();
+        const clashes: string[] = [];
+        names.forEach((a, i) => {
+          for (const b of [...names.slice(i + 1), ...others])
+            if (
+              a.r.left < b.r.right &&
+              b.r.left < a.r.right &&
+              a.r.top < b.r.bottom &&
+              b.r.top < a.r.bottom
+            )
+              clashes.push(`${a.what} x ${b.what}`);
+          if (a.r.left < frame.left || a.r.right > frame.right)
+            clashes.push(`${a.what} is cut off`);
         });
+        return {
+          clashes,
+          names: names.length,
+          lowest: Math.min(...names.map((n) => n.r.height)),
+          ticks: boxes("text.ev-tick:not(.label)").map((t) => t.what),
+          aria: [...svg.querySelectorAll("a.ev-dot")].map((a) => ({
+            label: a.getAttribute("aria-label") ?? "",
+            inImage: a.closest('[role="img"]') !== null,
+          })),
+        };
       });
-      return {
-        covered,
-        ticks: [...root.querySelectorAll("text.ev-tick")].map(
-          (t) => t.textContent,
+      expect(drawn.clashes).toEqual([]);
+      expect(drawn.names).toBeGreaterThan(0);
+      expect(drawn.lowest).toBeGreaterThanOrEqual(11);
+      expect(
+        drawn.ticks.filter((t) => /^\$\d/.test(t ?? "")).length,
+      ).toBeGreaterThan(1);
+      expect(drawn.aria.length).toBeGreaterThanOrEqual(14);
+      for (const a of drawn.aria) {
+        expect(a.label).toMatch(/: \d+% success, \$[\d.]+ per success$/);
+        expect(a.inImage).toBe(false);
+      }
+      await page.screenshot({ path: `${SHOTS}/e2e-evals-pareto-${width}.png` });
+
+      // A spot of each point that is on screen: the pointer there names it.
+      // In the order of the page, which is the order of Tab.
+      const spots = await page.evaluate(() =>
+        [...document.querySelectorAll(".ev-pareto a.ev-dot circle")].map(
+          (c) => {
+            const r = c.getBoundingClientRect();
+            const mid = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+            let spot: { x: number; y: number } | null = null;
+            const covering: string[] = [];
+            for (let x = r.left + 0.5; x < r.right; x += 0.5)
+              for (let y = r.top + 0.5; y < r.bottom; y += 0.5) {
+                if (Math.hypot(x - mid.x, y - mid.y) > r.width / 2 - 0.5)
+                  continue;
+                const top = document.elementFromPoint(x, y);
+                if (top === c) spot ??= { x, y };
+                else if (top?.tagName !== "circle")
+                  covering.push(top?.tagName ?? "nothing");
+              }
+            return {
+              name:
+                c.closest("a")?.getAttribute("aria-label")?.split(":")[0] ?? "",
+              spot,
+              covering,
+            };
+          },
         ),
-        tabindex: dots.map((d) => d.getAttribute("tabindex")),
-        labels: dots.map((d) => d.getAttribute("aria-label")),
-        n: rects("circle").length,
-      };
+      );
+      const tip = page.locator(".ev-pareto .ev-tip text");
+      for (const s of spots) {
+        expect(s.covering, `only points over ${s.name}`).toEqual([]);
+        expect(s.spot, `${s.name} shows`).not.toBeNull();
+        await page.mouse.move(s.spot?.x ?? 0, s.spot?.y ?? 0);
+        await expect.poll(() => tip.textContent()).toBe(s.name);
+      }
+      await page.mouse.move(0, 0);
+
+      // Tabbing from point to point shows each name, inside the chart.
+      await points.first().focus();
+      for (const [i, s] of spots.entries()) {
+        if (i > 0) await page.keyboard.press("Tab");
+        await expect.poll(() => tip.textContent()).toBe(s.name);
+        const inside = await page.evaluate(() => {
+          const frame = document
+            .querySelector(".ev-pareto svg")
+            ?.getBoundingClientRect() as DOMRect;
+          const r = document
+            .querySelector(".ev-pareto .ev-tip rect")
+            ?.getBoundingClientRect() as DOMRect;
+          return (
+            r.left >= frame.left &&
+            r.right <= frame.right &&
+            r.top >= frame.top &&
+            r.bottom <= frame.bottom
+          );
+        });
+        expect(inside, `${s.name} inside`).toBe(true);
+      }
+      await page.screenshot({
+        path: `${SHOTS}/e2e-evals-pareto-focus-${width}.png`,
+      });
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog").waitFor();
+      await page.close();
     });
-    expect(result.covered).toEqual([]);
-    expect(
-      result.ticks.filter((t) => /^\$\d/.test(t ?? "")).length,
-    ).toBeGreaterThan(1);
-    expect(result.tabindex.every((t) => t === "0")).toBe(true);
-    expect(result.labels.every((l) => /success, \$/.test(l ?? ""))).toBe(true);
-    // The keyboard reaches a point and Enter opens its agent.
-    await page.locator(".ev-pareto a.ev-dot").first().focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("dialog").waitFor();
-    await page.close();
-  });
+
+    it(`keeps report text, reporter and status apart (${width})`, async () => {
+      for (const long of [false, true]) {
+        for (const path of [
+          "/agents/builder?tab=evals",
+          "/agents/scout?tab=evals",
+          "/teams/dev?tab=evals",
+          "/evals/reports",
+        ]) {
+          const page = await open("/", width);
+          if (long)
+            await page.route("**/api/evals/reports*", async (route) => {
+              const res = await route.fetch();
+              const body = await res.json();
+              for (const r of body.reports) {
+                r.what = "a long report ".repeat(22).slice(0, 300);
+                r.reporter = "external:claude-code";
+              }
+              await route.fulfill({ response: res, json: body });
+            });
+          await page.evaluate(
+            `history.pushState(null, "", ${JSON.stringify(path)});
+             dispatchEvent(new PopStateEvent("popstate"));`,
+          );
+          await page.locator(".ev-rep-head").first().waitFor();
+          const rows = await page.evaluate(() =>
+            [...document.querySelectorAll(".ev-rep-head")].map((head) => {
+              const of = (sel: string) =>
+                head.querySelector(sel)?.getBoundingClientRect() as DOMRect;
+              const meet = (a: DOMRect, b: DOMRect) =>
+                a.left < b.right &&
+                b.left < a.right &&
+                a.top < b.bottom &&
+                b.top < a.bottom;
+              const by = head.querySelector(".ev-rep-by") as HTMLElement;
+              return {
+                text: meet(of(".ev-rep-what"), of(".ev-rep-by")),
+                status: meet(of(".ev-rep-status"), of(".ev-rep-by")),
+                cut: by.scrollWidth > by.clientWidth + 1,
+                target: head.querySelector(".ev-rep-target") !== null,
+              };
+            }),
+          );
+          const where = `${path} ${long ? "long" : "seeded"}`;
+          for (const row of rows)
+            expect(row, where).toEqual({
+              text: false,
+              status: false,
+              cut: false,
+              target: path === "/evals/reports",
+            });
+          await page.screenshot({
+            path: `${SHOTS}/e2e-evals-rows-${path.split(/[/?]/)[2]}-${long ? "long-" : ""}${width}.png`,
+          });
+          await page.unrouteAll({ behavior: "ignoreErrors" });
+          await page.close();
+        }
+      }
+    }, 60_000);
+  }
 
   it("opens an agent from a click anywhere in its heat-table row", async () => {
     const page = await open("/evals/table", 1440);

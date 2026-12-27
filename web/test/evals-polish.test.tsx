@@ -61,7 +61,7 @@ describe("placeLabels", () => {
     const placed = placeLabels(boxes, bounds);
     const rect = (i: number) => {
       const w = (boxes[i]?.text.length ?? 0) * 6.8;
-      const p = placed[i] as (typeof placed)[number];
+      const p = placed[i] as NonNullable<(typeof placed)[number]>;
       const l =
         p.anchor === "start" ? p.x : p.anchor === "end" ? p.x - w : p.x - w / 2;
       return { l, r: l + w, t: p.y - 6.5, b: p.y + 6.5 };
