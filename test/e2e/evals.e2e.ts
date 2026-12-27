@@ -310,7 +310,8 @@ describe("/evals", () => {
           await page.close();
         }
       }
-    }, 60_000);
+      // Eight pages, so more time than one test usually gets.
+    }, 120_000);
   }
 
   it("opens an agent from a click anywhere in its heat-table row", async () => {
