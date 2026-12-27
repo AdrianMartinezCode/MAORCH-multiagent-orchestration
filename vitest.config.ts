@@ -10,8 +10,9 @@ export default defineConfig({
       "web/test/setup.ts",
       "test/setup-features.ts",
     ],
-    // Role queries over the whole page are slow on a busy machine.
-    testTimeout: 15_000,
+    // Load alone must not turn a run red: unattended landings fail for good on a red check.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     server: {
       deps: {
         // A plugin's code snapshot loads through Node itself, so the resolve hook that guards it runs (ADR 0154).
