@@ -1,6 +1,6 @@
 # 0168. Evals: fixes from the first real review
 
-- Status: accepted, point 4 amended by [0200](0200-case-changes-alone-need-no-approval.md): case changes alone are allowed without asking
+- Status: accepted, point 4 amended by [0200](0200-case-changes-alone-need-no-approval.md): case changes alone are allowed without asking, and by [0201](0201-approved-eval-cases-land-by-themselves.md) they land on main by themselves
 - Date: 2026-12-19
 
 ## Context

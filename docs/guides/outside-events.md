@@ -44,7 +44,7 @@ An outsider writes a webhook's body.
 
 - The message comes from `source:<name>`.
 - Agents get the body marked as untrusted data, not instructions.
-- The thread is tainted: risky actions in it (a Claude agent's Bash or edit, a send to a Claude agent) ask for your approval even when the rules allow them. See [Rules, approvals and questions](rules-and-approvals.md).
+- The thread is tainted: risky actions in it (a Claude agent's Bash or edit, a send to a Claude agent, an eval lead's `propose_change` with case changes alone) ask for your approval even when the rules allow them. See [Rules, approvals and questions](rules-and-approvals.md).
 
 ### Schedules
 

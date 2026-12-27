@@ -6,6 +6,6 @@ You run this workflow as the eval lead. Take the files in order: `scorecards`, `
 
 For each step, read its file, then do it, or hand it to the agent it names with `create_task`. Pass your task's `Workspace:` path as `workspace`, and fill `templates/task-input.md` for the input: the agent has not seen this conversation. Your first line of every input is `Workflow: eval-review, file: <path>`.
 
-The human is asked one thing only: the batch of proposals and case changes (`propose`). It is one `propose_change` call, and case changes alone ask nothing. Nothing else is a question.
+The human is asked one thing only: the batch of proposals and case changes (`propose`). It is one `propose_change` call, and case changes alone ask nothing and still land on `main` (the human's standing decision of 2026-12-27), except in a tainted thread, one holding an outside event, where the call asks. Nothing else is a question.
 
 A step you cannot finish is retried once with the error added to the input; if it fails again, stop and report. An individual held-out case is never read, named or asked for in any step; only the lead runs the holdout suite as a whole (`confirm`).

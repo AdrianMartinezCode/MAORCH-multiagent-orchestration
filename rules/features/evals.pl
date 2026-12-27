@@ -36,8 +36,11 @@ feature_rule(evals, Agent, submit_label(_), D, 'submit_label/1') :- !,
 % and for the same roles; eval_read(queue) is list_label_queue, the judged items
 % waiting for the human's label, read-only for the same roles (an agent with no runs_evals role is denied). propose_change asks once for the whole
 % batch when it holds a proposal, and is allowed when it holds case changes alone,
-% which change no agent and land only by a merge (ADR 0200). Its term holds
-% the owning leads as JSON and a hash of the payload, so a grant covers exactly that batch. Each lead must be a team lead, or ops.
+% which change no agent (ADR 0200) and which a task for ops lands on main, unasked
+% by the human's standing decision of 2026-12-27 (ADR 0201); in a tainted thread
+% it asks, risky/1 in core/gate.pl. Its term holds the owning leads as JSON and a
+% hash of the payload, so a grant covers exactly that batch. Each lead must be a
+% team lead, or ops.
 feature_rule(evals, Agent, record_finding(_), D, 'record_finding/1') :- !,
     ( eval_role(Agent, R), memberchk(R, [designer, lead]) -> D = allow ; D = deny ).
 feature_rule(evals, Agent, eval_read(_), D, 'eval_read/1') :- !,
