@@ -22,11 +22,14 @@ describe("the bug-hunt cases", () => {
   const matches = (id: string) =>
     byId(id).checks.filter((k) => k.kind === "result_matches");
 
-  it("are roman-numerals and stockroom, loaded with no error", () => {
+  // Present, not the whole list: an approved case lands with no test edit.
+  it("include roman-numerals and stockroom, loaded with no error", () => {
     const dir = join(ROOT, "teams", "bughunt", "evals");
     expect(load.errors.filter((e) => e.file.startsWith(dir))).toEqual([]);
     expect(cases.map((c) => [c.id, c.file])).toEqual(
-      IDS.map((id) => [id, join(dir, "regression", `${id}.md`)]),
+      expect.arrayContaining(
+        IDS.map((id) => [id, join(dir, "regression", `${id}.md`)]),
+      ),
     );
   });
 
