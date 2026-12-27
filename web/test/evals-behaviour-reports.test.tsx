@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   cleanup,
   fireEvent,
@@ -310,6 +312,30 @@ describe("Behaviour reports", () => {
     const again = list([rep({ id: "rp_1" })], { target: "builder" });
     await screen.findByText("Behaviour reports");
     expect(rows(again.container)[0]?.textContent).not.toContain("Builder");
+  });
+
+  it("marks the row head no-target only when the list has a target", async () => {
+    const head = async (props: { target?: string }) => {
+      const { container } = list([rep({ id: "rp_1" })], props);
+      await screen.findByText("Behaviour reports");
+      return container.querySelector("button.ev-rep-head") as Element;
+    };
+    expect((await head({})).classList.contains("no-target")).toBe(false);
+    cleanup();
+    expect(
+      (await head({ target: "builder" })).classList.contains("no-target"),
+    ).toBe(true);
+  });
+
+  it("gives a no-target row head one grid column less", () => {
+    const css = readFileSync(
+      join(import.meta.dirname, "../src/styles/evals.css"),
+      "utf8",
+    );
+    const rule = /\.ev-rep-head\.no-target\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain(
+      "grid-template-columns: 8rem auto minmax(0, 1fr) auto;",
+    );
   });
 
   it("says it could not load, and tries again", async () => {
