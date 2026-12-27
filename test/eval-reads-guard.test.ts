@@ -1,0 +1,89 @@
+// A test that reads eval files must be one a landing of eval cases runs.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vitest";
+import { evalFile, recordedEvalReads, unlisted } from "./eval-reads-guard.ts";
+
+const ROOT = join(import.meta.dirname, "..");
+
+describe("evalFile", () => {
+  it.each([
+    "agents/x/evals/regression/a.md",
+    "teams/x/evals/a.md",
+    "evals/fixtures/a/b.txt",
+    "evals/rubrics/a.md",
+  ])("names the eval file %s relative to the root", (file) => {
+    expect(evalFile(ROOT, join(ROOT, file))).toBe(file);
+  });
+
+  it("takes a file URL and a path relative to the working folder", () => {
+    const file = "evals/rubrics/overall.md";
+    expect(evalFile(ROOT, pathToFileURL(join(ROOT, file)))).toBe(file);
+    expect(evalFile(process.cwd(), file)).toBe(file);
+  });
+
+  it.each([
+    join(ROOT, "agents/x/agent.md"),
+    join(ROOT, "evals/profiles/a.md"),
+    join(ROOT, "agents/x/evals"),
+    join(ROOT, "evals/rubrics"),
+    join(ROOT, "../elsewhere/evals/rubrics/a.md"),
+    3,
+  ])("is undefined for %s", (path) => {
+    expect(evalFile(ROOT, path)).toBeUndefined();
+  });
+});
+
+describe("unlisted", () => {
+  const read = "evals/rubrics/overall.md";
+
+  it("accepts a test file that read no eval file", () => {
+    expect(unlisted("test/other.test.ts", new Set())).toBeUndefined();
+  });
+
+  it.each([
+    "test/features/store-golden.test.ts",
+    "test/features/evals/a.test.ts",
+  ])("accepts eval reads of the landing test %s", (testFile) => {
+    expect(unlisted(testFile, [read])).toBeUndefined();
+  });
+
+  it.each(["test/other.test.ts", "test/features/evals-other.test.ts"])(
+    "reports eval reads of %s, which no landing runs",
+    (testFile) => {
+      const message = unlisted(testFile, [read]);
+      expect(message).toContain(testFile);
+      expect(message).toContain(read);
+      expect(message).toContain("src/features/evals/domain/landing-tests.ts");
+    },
+  );
+});
+
+describe("recordedEvalReads", () => {
+  it("records a readFileSync of an eval file", () => {
+    readFileSync(join(ROOT, "evals/rubrics/overall.md"), "utf8");
+    expect([...recordedEvalReads()]).toContain("evals/rubrics/overall.md");
+  });
+
+  it("records a promises readFile of an eval file", async () => {
+    await readFile(join(ROOT, "evals/rubrics/covers-request.md"), "utf8");
+    expect([...recordedEvalReads()]).toContain(
+      "evals/rubrics/covers-request.md",
+    );
+  });
+
+  it("records nothing for statSync and readdirSync", () => {
+    const before = [...recordedEvalReads()];
+    statSync(join(ROOT, "evals/rubrics/no-uv-run.md"));
+    readdirSync(join(ROOT, "evals/rubrics"));
+    expect([...recordedEvalReads()]).toEqual(before);
+  });
+
+  it("is filled by a setup file of the vitest config", () => {
+    expect(readFileSync(join(ROOT, "vitest.config.ts"), "utf8")).toContain(
+      '"test/setup-eval-reads.ts"',
+    );
+  });
+});

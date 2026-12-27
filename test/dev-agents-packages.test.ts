@@ -1,7 +1,13 @@
 // The dev agents' own rules, tools and events (ADR 0086), on the real
 // agents/ folder: each rule file says in Prolog what its prompt says.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,6 +18,7 @@ import {
 } from "../src/adapters/definitions/sources.ts";
 import type { Action } from "../src/core/domain/types.ts";
 import { landingInput } from "../src/features/evals/app/proposals.ts";
+import { LANDING_TESTS } from "../src/features/evals/domain/landing-tests.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
@@ -372,6 +379,7 @@ describe("the debugger's CI webhook (ADR 0086)", () => {
 
 describe("ops ships this repo (ADR 0090, 0091)", () => {
   const allowed = { decision: "allow", rule: "bash_allowed/2" };
+  const LANDING_CHECK = `pnpm check ${LANDING_TESTS.join(" ")} --reporter=dot --silent`;
 
   it("never edits and hands work only to debugger and lead", async () => {
     await expect(decide("ops", edit("src/a.ts"))).resolves.toEqual({
@@ -423,10 +431,7 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
           "gh pr merge 88 --squash --delete-branch",
           `git push origin ${branch}:claude/cases-${commit.slice(0, 12)}`,
           "pnpm install --frozen-lockfile",
-          expect.stringMatching(/^pnpm test:e2e( |$)/),
-          expect.stringMatching(/^pnpm check/),
-          expect.stringContaining("test/rules-golden.test.ts"),
-          "pnpm check test/features/evals --reporter=dot --silent",
+          LANDING_CHECK,
         ]),
       );
       for (const cmd of commands) {
@@ -454,7 +459,43 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
     },
   );
 
-  it("checks only the eval tests on a main that moved after landing case changes", () => {
+  it.each([true, false])(
+    "checks only the landing tests before landing case changes (approved: %s)",
+    (approved) => {
+      const brief = landingInput(
+        {
+          branch: "agent/eval-case-designer@task@t_ab12",
+          files: ["agents/builder/evals/regression/tests-first.md"],
+          commit: "0123456789abcdef0123456789abcdef01234567",
+        },
+        approved,
+      );
+      const lines = brief.split("\n");
+      const from = lines.findIndex((line) => line.startsWith("6. ")) + 1;
+      const to = lines.findIndex((line) => line.startsWith("7. "));
+      expect(lines.slice(from, to)).toEqual([
+        "   - `pnpm install --frozen-lockfile`",
+        `   - \`${LANDING_CHECK}\``,
+      ]);
+      for (const absent of ["--shard", "test:e2e", "--exclude"]) {
+        expect(brief).not.toContain(absent);
+      }
+    },
+  );
+
+  it("names only landing tests that exist", () => {
+    expect(LANDING_TESTS).toEqual([
+      "test/features/evals",
+      "test/features/store-golden.test.ts",
+      "test/onboarding-product-operations.test.ts",
+      "test/eval-reads-guard.test.ts",
+    ]);
+    for (const path of LANDING_TESTS) {
+      expect(existsSync(join(ROOT, path)), path).toBe(true);
+    }
+  });
+
+  it("checks only the landing tests on a main that moved after landing case changes", () => {
     const commit = "0123456789abcdef0123456789abcdef01234567";
     const step = landingInput(
       {
@@ -469,9 +510,7 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
     expect(step).toContain(`git diff --stat ${commit} origin/main`);
     expect(step).toContain("step 6 is the check of main");
     expect(step).toContain("`git checkout --detach origin/main`");
-    expect(step).toContain(
-      "`pnpm check test/features/evals --reporter=dot --silent`",
-    );
+    expect(step).toContain(`\`${LANDING_CHECK}\``);
     expect(step).not.toContain("step 6 on it");
     expect(step).toMatch(/red, do not apply/);
   });

@@ -9,6 +9,7 @@ export default defineConfig({
       "test/setup-no-agy.ts",
       "web/test/setup.ts",
       "test/setup-features.ts",
+      "test/setup-eval-reads.ts",
     ],
     // Load alone must not turn a run red: unattended landings fail for good on a red check.
     testTimeout: 60_000,
