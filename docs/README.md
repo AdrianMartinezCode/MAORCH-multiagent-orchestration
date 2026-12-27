@@ -55,6 +55,8 @@ Each iteration was planned as a set of epics before it was built.
 
 Two refactors were planned the same way: [feature modules and one tool-call chain](plan/feature-modules/README.md) and [the full hexagonal layout](plan/hexagonal/README.md).
 
+Later work is planned by topic, not by iteration: [project plugins](plan/project-plugins/README.md), [evals](plan/evals/README.md), [automatic labelling](plan/evals-labelling/README.md), [the Antigravity runner](plan/antigravity-cli/spec.md) and [the bug-hunt team](plan/bug-hunt/spec.md).
+
 ## Research
 
 Background reading done before larger decisions.
@@ -74,4 +76,9 @@ Background reading done before larger decisions.
 | [Feedback](research/feedback/README.md): rating results and turning it into memory or changes safely | [ADR 0126](decisions/0126-feedback-on-task-results.md) |
 | [Software architecture](research/software-architecture/README.md): how to organise the server's own code | [ADR 0128](decisions/0128-feature-modules-tool-call-chain.md), then [ADR 0142](decisions/0142-full-hexagonal.md) |
 | [Adaptive architecture](research/adaptive-architecture/README.md): architecture sized to the project (small stays simple, structured follows conventions, messy is restructured step by step), and the components it needs | [ADR 0127](decisions/0127-shared-skills-architecture-fit.md) (phase 1) |
+| [Agent packages](research/agent-packages/README.md): agents that bring code, hooks and rules | [ADR 0081](decisions/0081-runner-registry.md) to [0085](decisions/0085-agent-events-shared-code.md) |
+| [Development agents](research/dev-agents/README.md): the roster for everyday development | [ADR 0076](decisions/0076-dev-agent-roster.md) |
+| [Project plugins](research/project-plugins/README.md) and [the plugin onboarder](research/plugin-onboarder/README.md): agents that live in another repo, and setting them up | [ADR 0154](decisions/0154-project-plugins.md), [ADR 0160](decisions/0160-plugin-onboarder-agent.md) |
+| [Evals](research/evals/README.md): measuring agents and teams, with the first real reviews and the labeller benchmark | [ADR 0162](decisions/0162-evals.md), [ADR 0180](decisions/0180-evals-automatic-labelling.md) |
+| [Antigravity CLI](research/antigravity-cli/README.md): what `agy` really does, from probes | [ADR 0181](decisions/0181-antigravity-cli-runner.md) |
 | [Storage](research/storage/README.md): six ways to store the agents database, measured; recommends dropping `decision.detail` | none yet; see [ADR 0153](decisions/0153-gate-decision-traces.md) for the trace cap |
