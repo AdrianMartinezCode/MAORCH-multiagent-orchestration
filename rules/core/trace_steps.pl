@@ -78,6 +78,9 @@ va(ask_human).
 va(turn).
 va(update_task).
 va(tool(N, I)) :- va_atom(N), va_info(I).
+va(plugin_read(Op)) :- va_atom(Op).  % plugins: ADR 0154
+va(register_plugin(R)) :- va_atom(R).
+va(land_plugin(C, B, S)) :- va_atom(C), va_atom(B), va_atom(S).
 va(create_task(A, W)) :- va_atom(A), va_atom(W).
 va(reply_task(R)) :- va_rel(R).
 va(cancel_task(R)) :- va_rel(R).
