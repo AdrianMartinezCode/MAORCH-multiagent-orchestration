@@ -93,23 +93,48 @@ const SHAPE = `
     FROM tree JOIN tasks k ON k.id = tree.task_id GROUP BY tree.unit
   )`;
 
-// The checker after a maker's first task under a parent: the earliest task of a
-// verifier or reviewer created after it, in that parent. Teams do not use it.
+// The verdict about a maker task's own work, on the first try. Within one parent,
+// a checker (a verifier or reviewer task, not failed or canceled) is about at most
+// one maker task (any other sibling) created before it: the latest one whose branch
+// its input names; none when the input names only some other task's branch; else
+// the nearest one. A task counts when no checker was about the same agent's earlier
+// work there, and its verdict is the earliest checker's. All siblings are read, not
+// only those in the window, so an earlier check still marks rework. Teams do not
+// use it.
 const CHECKS = `
+  parents(id) AS (
+    SELECT DISTINCT t.parent_task_id FROM roots r JOIN tasks t ON t.id = r.id
+    WHERE @team = 0 AND t.parent_task_id IS NOT NULL
+  ),
+  about(check_id, task_id, created_at, ord) AS MATERIALIZED (
+    SELECT s.id,
+           coalesce(
+             (SELECT m.id FROM tasks m
+              WHERE m.parent_task_id = s.parent_task_id
+                AND m.agent NOT IN ('verifier', 'reviewer')
+                AND (m.created_at, m.rowid) < (s.created_at, s.rowid)
+                AND instr(s.input, 'agent/' || m.agent || '@task@' || m.id) > 0
+              ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1),
+             (SELECT m.id FROM tasks m
+              WHERE m.parent_task_id = s.parent_task_id
+                AND m.agent NOT IN ('verifier', 'reviewer')
+                AND (m.created_at, m.rowid) < (s.created_at, s.rowid)
+                AND s.input NOT LIKE '%agent/%@task@%'
+              ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1)),
+           s.created_at, s.rowid
+    FROM parents JOIN tasks s ON s.parent_task_id = parents.id
+    WHERE s.agent IN ('verifier', 'reviewer')
+      AND s.state NOT IN ('failed', 'canceled')
+  ),
   checks(task_id, check_id) AS (
     SELECT t.id,
-           (SELECT s.id FROM tasks s
-            WHERE s.parent_task_id = t.parent_task_id
-              AND s.agent IN ('verifier', 'reviewer')
-              AND (s.created_at, s.rowid) > (t.created_at, t.rowid)
-            ORDER BY s.created_at, s.rowid LIMIT 1)
-    FROM tasks t
-    WHERE @team = 0 AND t.id IN (SELECT id FROM roots)
-      AND t.parent_task_id IS NOT NULL
-      AND t.agent NOT IN ('verifier', 'reviewer')
-      AND NOT EXISTS (SELECT 1 FROM tasks e
-                      WHERE e.parent_task_id = t.parent_task_id AND e.agent = t.agent
-                        AND (e.created_at, e.rowid) < (t.created_at, t.rowid))
+           (SELECT ab.check_id FROM about ab WHERE ab.task_id = t.id
+            ORDER BY ab.created_at, ab.ord LIMIT 1)
+    FROM roots r JOIN tasks t ON t.id = r.id
+    WHERE @team = 0 AND t.parent_task_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM about ab JOIN tasks m ON m.id = ab.task_id
+                      WHERE m.parent_task_id = t.parent_task_id AND m.agent = t.agent
+                        AND (ab.created_at, ab.ord) < (t.created_at, t.rowid))
   )`;
 
 // A count over the unit's member tasks, from `FROM mem` joined to its task `mt`.
@@ -163,7 +188,7 @@ SELECT u.id, u.agent, u.state, u.created_at, u.updated_at, u.cost_usd,
        )} AS retries,
        ${OVER_MEMBERS("count(*)", TURNS)} AS turns,
        ${OVER_MEMBERS(TOOL_CALLS, TURNS)} AS tool_calls,
-       s.size AS tree_size, s.depth_sum, s.max_depth, s.size - s.agents AS rework,
+       sh.size AS tree_size, sh.depth_sum, sh.max_depth, sh.size - sh.agents AS rework,
        (SELECT count(*) FROM questions q WHERE q.thread IN
          (SELECT k.thread FROM tree JOIN tasks k ON k.id = tree.task_id
           WHERE tree.unit = u.id)) AS questions,
@@ -172,9 +197,9 @@ SELECT u.id, u.agent, u.state, u.created_at, u.updated_at, u.cost_usd,
           WHERE tree.unit = u.id)) AS approvals
 FROM tasks u
 JOIN roots r ON r.id = u.id
-JOIN shape s ON s.unit = u.id
+JOIN shape sh ON sh.unit = u.id
 LEFT JOIN checks ck ON ck.task_id = u.id
-LEFT JOIN tasks c ON c.id = ck.check_id AND c.state IN ('completed', 'failed', 'canceled')
+LEFT JOIN tasks c ON c.id = ck.check_id AND c.state = 'completed'
 ORDER BY u.created_at, u.rowid`;
 
 // Exported so a test can read its query plan.

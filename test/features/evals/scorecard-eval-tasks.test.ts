@@ -126,4 +126,13 @@ describe("the facts query", () => {
     ])
       expect(plan.some((d) => d.includes(index))).toBe(true);
   });
+
+  it("finds a verdict's checkers and makers without scanning tasks", () => {
+    const plan = plansOf(db, () =>
+      db
+        .prepare(SCORECARD_FACTS_SQL)
+        .all({ id: "builder", team: 0, since: null }),
+    );
+    expect(plan.filter((d) => /^SCAN [sm]\b/.test(d))).toEqual([]);
+  });
 });
