@@ -305,6 +305,15 @@ export async function waitNoticesCommand(
   const log = (event: string, detail = "") =>
     logWaiter(root, session, event, detail);
   log("start", eventFrom(stdin));
+  // First in line and all synchronous: the entry point's handler then exits
+  // the process (143), so nothing after this would run.
+  const stop = new AbortController();
+  const onTerm = () => {
+    log("end", "sigterm");
+    release();
+    stop.abort();
+  };
+  process.prependOnceListener("SIGTERM", onTerm);
   const doFetch = io.fetch ?? fetch;
   const transcript = transcriptFrom(stdin);
   if (transcript) {
@@ -331,9 +340,6 @@ export async function waitNoticesCommand(
   // A wake the woken turn never showed: tell it again with what is new.
   const lost = lostWake(root, session, transcript);
   if (lost) log("replay", String(lost.notices.length));
-  const stop = new AbortController();
-  const onTerm = () => stop.abort();
-  process.once("SIGTERM", onTerm);
   const until = Date.now() + (io.deadlineMs ?? DEADLINE_MS);
   const retried = new Set<string>();
   const base = `http://127.0.0.1:${port}/external/notices?session=${session}&wait=`;
@@ -376,7 +382,7 @@ export async function waitNoticesCommand(
         }).catch(() => {});
       }
     }
-    log("end", stop.signal.aborted ? "sigterm" : "deadline");
+    if (!stop.signal.aborted) log("end", "deadline");
     return 0;
   } catch (e) {
     log("end", `error ${e instanceof Error ? e.message : String(e)}`);
