@@ -247,53 +247,50 @@ const LINKS = [
   { name: "nothing", target: "../../shared/gone.json" },
 ];
 
-describe.skip.each(LINKS)(
-  "an events.json that is a symlink to $name",
-  (link) => {
-    /** Trusted with a plain events.json on the reviewer, then the mixer's is linked. */
-    const linked = () => {
-      const root = trusted({
-        "shared/ev.json": tick,
-        "agents/reviewer/events.json": tick,
-      });
-      symlinkSync(
-        link.target,
-        join(root.definitionsDir, "agents", "mixer", "events.json"),
-      );
-      return root;
-    };
-
-    it("makes the trust stale", () => {
-      expect(trustOf(linked())).toBe("stale");
+describe.each(LINKS)("an events.json that is a symlink to $name", (link) => {
+  /** Trusted with a plain events.json on the reviewer, then the mixer's is linked. */
+  const linked = () => {
+    const root = trusted({
+      "shared/ev.json": tick,
+      "agents/reviewer/events.json": tick,
     });
+    symlinkSync(
+      link.target,
+      join(root.definitionsDir, "agents", "mixer", "events.json"),
+    );
+    return root;
+  };
 
-    it("is an inspection error", () => {
-      expect(inspected(linked())).toContainEqual(
-        expect.objectContaining({
-          file: expect.stringContaining("events.json"),
-          problem: expect.stringMatching(/symlink/),
-        }),
-      );
-    });
+  it("makes the trust stale", () => {
+    expect(trustOf(linked())).toBe("stale");
+  });
 
-    it("cannot be pinned", () => {
-      const root = linked();
-      const err = thrownBy(() => source.pinned(root.repoDir));
-      expect(err).toBeInstanceOf(PluginError);
-      expect((err as Error).message).toMatch(/symlink/);
-    });
+  it("is an inspection error", () => {
+    expect(inspected(linked())).toContainEqual(
+      expect.objectContaining({
+        file: expect.stringContaining("events.json"),
+        problem: expect.stringMatching(/symlink/),
+      }),
+    );
+  });
 
-    it("registers none of the plugin's sources", () => {
-      const sources = addPluginSources(
-        loadSources(join(tmp, "no-events.json"), env),
-        [linked()],
-        env,
-      );
-      expect(sources.schedules).toEqual([]);
-      expect(sources.webhooks.size).toBe(0);
-    });
-  },
-);
+  it("cannot be pinned", () => {
+    const root = linked();
+    const err = thrownBy(() => source.pinned(root.repoDir));
+    expect(err).toBeInstanceOf(PluginError);
+    expect((err as Error).message).toMatch(/symlink/);
+  });
+
+  it("registers none of the plugin's sources", () => {
+    const sources = addPluginSources(
+      loadSources(join(tmp, "no-events.json"), env),
+      [linked()],
+      env,
+    );
+    expect(sources.schedules).toEqual([]);
+    expect(sources.webhooks.size).toBe(0);
+  });
+});
 
 describe("a plain events.json", () => {
   it("keeps working", () => {

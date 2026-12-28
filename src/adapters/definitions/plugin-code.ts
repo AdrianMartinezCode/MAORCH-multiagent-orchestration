@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -171,6 +172,26 @@ function codeBelow(dir: string): string[] {
   return found;
 }
 
+/**
+ * The agent's `events.json`, or undefined without one. The event loader reads it
+ * at this path and the snapshot copies it there, so it may not go through a symlink.
+ */
+function ownEvents(
+  definitionsDir: string,
+  realDefs: string,
+  folder: string,
+): string | undefined {
+  const events = join(definitionsDir, "agents", folder, "events.json");
+  if (!reading(events, () => lstatSync(events, { throwIfNoEntry: false }))) {
+    return;
+  }
+  const own = join(realDefs, "agents", folder, "events.json");
+  if (!existsSync(events) || realpathSync(events) !== own) {
+    throw new PluginCodeError(events, LINKED);
+  }
+  return own;
+}
+
 /** Every file the trust hash pins, as paths relative to the plugin's folder, sorted. */
 export function pluginCodeFiles(definitionsDir: string): string[] {
   const realDefs = realpathSync(definitionsDir);
@@ -181,8 +202,8 @@ export function pluginCodeFiles(definitionsDir: string): string[] {
     for (const file of agentCode(definitionsDir, folder).files) {
       if (within(realDefs, file)) files.add(relative(realDefs, file));
     }
-    const events = join(definitionsDir, "agents", folder, "events.json");
-    if (existsSync(events)) files.add(relative(realDefs, realpathSync(events)));
+    const events = ownEvents(definitionsDir, realDefs, folder);
+    if (events) files.add(relative(realDefs, events));
   }
   return [...files].map((f) => f.split(sep).join("/")).sort();
 }
