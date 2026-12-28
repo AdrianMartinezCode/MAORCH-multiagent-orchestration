@@ -449,6 +449,17 @@
 .ev-tick.label {
   fill: var(--ink);
 }
+/* The hovered or focused point's name: never in the way of the pointer. */
+.ev-tip {
+  pointer-events: none;
+}
+.ev-tip rect {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.ev-tip text {
+  fill: var(--ink);
+}
 .ev-notice ul {
   flex-basis: 100%;
   margin: 0;
@@ -764,6 +775,10 @@
   text-align: left;
   cursor: pointer;
 }
+/* An agent's or team's own list leaves the target out: one column less. */
+.ev-rep-head.no-target {
+  grid-template-columns: 8rem auto minmax(0, 1fr) auto;
+}
 .ev-rep-head:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -786,10 +801,10 @@
 }
 .ev-rep-by {
   justify-self: end;
+  min-width: 0;
   max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: right;
   font-size: var(--t-xs);
   color: var(--muted);
 }
@@ -884,7 +899,8 @@
   font-weight: 600;
 }
 @media (max-width: 640px) {
-  .ev-rep-head {
+  .ev-rep-head,
+  .ev-rep-head.no-target {
     grid-template-columns: auto minmax(0, 1fr);
   }
   .ev-rep-head .ev-rep-by {

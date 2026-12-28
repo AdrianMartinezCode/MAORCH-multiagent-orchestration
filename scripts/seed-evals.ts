@@ -201,6 +201,27 @@ export function seedEvals(store: SqliteStore, path: string): void {
       cost: 0.5,
       ...(i < 3 && { rating: "good" as const }),
     });
+  // A crowd for the cost chart: many agents close together near 100%, a few far
+  // right. [agent, cost per success, tasks, failed]
+  const crowd: [string, number, number, number][] = [
+    ["eval-labeller", 0.05, 5, 0],
+    ["eval-judge", 0.1, 5, 0],
+    ["verifier", 0.2, 5, 0],
+    ["ui-designer", 1.1, 5, 0],
+    ["ux-evaluator", 1.3, 5, 0],
+    ["planner", 1.5, 5, 0],
+    ["debugger", 1.8, 10, 1],
+    ["bughunt-lead", 6.5, 10, 3],
+    ["ml-engineer", 8, 5, 2],
+  ];
+  for (const [agent, perSuccess, n, failed] of crowd)
+    for (let i = 0; i < n; i += 1)
+      add({
+        agent,
+        daysAgo: 8 + i * 3,
+        state: i < failed ? "failed" : "completed",
+        cost: (perSuccess * (n - failed)) / n,
+      });
   // Team dev: roots addressed to the team, each with subtasks (one reworked).
   for (let i = 0; i < 8; i += 1) {
     const root = add({
@@ -394,6 +415,19 @@ function seedReports(
     status: "investigating",
     investigationTask: inv,
     createdAt: at(2),
+  });
+  // A long reporter name beside the longest status.
+  add({
+    ...base,
+    id: "rp_demo_external",
+    target: "builder",
+    tasks: [task("builder", 12)],
+    kind: "suspicious",
+    what: "Said the typecheck passed, but the task shows no run of it after the last edit.",
+    reporter: "external:claude-code",
+    status: "investigating",
+    investigationTask: inv,
+    createdAt: at(1.5),
   });
   add({
     ...base,

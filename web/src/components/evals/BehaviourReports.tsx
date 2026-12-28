@@ -187,7 +187,7 @@ export function BehaviourReports({
                 >
                   <button
                     type="button"
-                    className="ev-rep-head"
+                    className={`ev-rep-head${target ? " no-target" : ""}`}
                     aria-expanded={expanded}
                     onClick={() => toggle(r)}
                   >

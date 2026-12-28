@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import type { VersionMarker } from "../../../../src/contract/evals.ts";
 import {
   DIM_LABEL,
@@ -10,6 +9,7 @@ import {
   weekLabel,
 } from "../../evals.ts";
 import { labelledMarks } from "../../evals-view.ts";
+import { useWidth } from "../../hooks/useWidth.ts";
 
 // The right margin holds half of the last tick ("14 Dec") and of a sha at the end.
 const MARGIN = { top: 22, right: 28, bottom: 40, left: 40 };
@@ -18,23 +18,6 @@ const SHA_GAP = 56;
 const HEIGHT = 220;
 const FALLBACK_WIDTH = 640;
 const DAY = 86_400_000;
-
-/** The width of the element, followed as it resizes (jsdom has no layout: a default). */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(FALLBACK_WIDTH);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(([entry]) => {
-      const w = Math.floor(entry?.contentRect.width ?? 0);
-      if (w > 0) setWidth(w);
-    });
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 
 type Props = {
   weeks: EvalWeek[];
@@ -55,7 +38,7 @@ export function RateChart({
   versions = [],
   title = "Pass rate by week",
 }: Props) {
-  const [ref, width] = useWidth();
+  const [ref, width] = useWidth(FALLBACK_WIDTH);
   const tasks = weeks.reduce((n, w) => n + w.tasks, 0);
   const enough = tasks >= MIN_N && weeks.length >= 2;
   const plot = {

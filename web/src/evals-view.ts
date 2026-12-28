@@ -252,64 +252,80 @@ export type PlacedLabel = {
   anchor: "start" | "end" | "middle";
 };
 
-const CHAR_W = 6.8;
-const LABEL_H = 13;
+/** The room a 12px chart text takes on screen, rounded up so a box is never too small. */
+const CHAR_W = 7.2;
+export const LABEL_H = 17;
 const DOT_R = 6;
 
+export type Rect = { l: number; r: number; t: number; b: number };
+
+export const textWidth = (text: string) => text.length * CHAR_W;
+
+/** The box of a chart text centred on `y`. */
+export function textRect(
+  text: string,
+  x: number,
+  y: number,
+  anchor: PlacedLabel["anchor"],
+): Rect {
+  const w = textWidth(text);
+  const l = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+  return { l, r: l + w, t: y - LABEL_H / 2, b: y + LABEL_H / 2 };
+}
+
+const LABEL_PLACES: {
+  dx: number;
+  dy: number;
+  anchor: PlacedLabel["anchor"];
+}[] = [
+  { dx: 9, dy: 0, anchor: "start" },
+  { dx: -9, dy: 0, anchor: "end" },
+  { dx: 0, dy: -15, anchor: "middle" },
+  { dx: 0, dy: 16, anchor: "middle" },
+  { dx: 9, dy: -11, anchor: "start" },
+  { dx: 9, dy: 13, anchor: "start" },
+  { dx: -9, dy: -11, anchor: "end" },
+  { dx: -9, dy: 13, anchor: "end" },
+];
+
 /**
- * Where each point's label goes so no label sits on a point or on another label:
- * right of the point first, then left, above, below and the four diagonals. A label
- * that fits nowhere keeps the first place.
+ * Where each point's label goes so no label sits on a point, on another label or on
+ * a `taken` box (the axis labels), or leaves the bounds: right of the point first,
+ * then left, above, below and the four diagonals. A label that fits nowhere is left
+ * out (`null`).
  */
 export function placeLabels(
   boxes: LabelBox[],
   bounds: { left: number; right: number; top: number; bottom: number },
-): PlacedLabel[] {
-  type Rect = { l: number; r: number; t: number; b: number };
+  taken: Rect[] = [],
+): (PlacedLabel | null)[] {
   const hit = (a: Rect, b: Rect) =>
     a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-  const dots: Rect[] = boxes.map((p) => ({
-    l: p.x - DOT_R,
-    r: p.x + DOT_R,
-    t: p.y - DOT_R,
-    b: p.y + DOT_R,
-  }));
-  const taken: Rect[] = [];
-  return boxes.map((p, i) => {
-    const w = p.text.length * CHAR_W;
-    const options: { dx: number; dy: number; anchor: PlacedLabel["anchor"] }[] =
-      [
-        { dx: 9, dy: 0, anchor: "start" },
-        { dx: -9, dy: 0, anchor: "end" },
-        { dx: 0, dy: -12, anchor: "middle" },
-        { dx: 0, dy: 16, anchor: "middle" },
-        { dx: 9, dy: -11, anchor: "start" },
-        { dx: 9, dy: 13, anchor: "start" },
-        { dx: -9, dy: -11, anchor: "end" },
-        { dx: -9, dy: 13, anchor: "end" },
-      ];
-    const rectOf = (o: (typeof options)[number]): Rect => {
-      const x = p.x + o.dx;
-      const l =
-        o.anchor === "start" ? x : o.anchor === "end" ? x - w : x - w / 2;
-      const cy = p.y + o.dy;
-      return { l, r: l + w, t: cy - LABEL_H / 2, b: cy + LABEL_H / 2 };
-    };
-    const free = (r: Rect) =>
-      r.l >= bounds.left &&
-      r.r <= bounds.right &&
-      r.t >= bounds.top &&
-      r.b <= bounds.bottom &&
-      dots.every((d, j) => j === i || !hit(r, d)) &&
-      taken.every((t) => !hit(r, t));
-    const chosen =
-      options.find((o) => free(rectOf(o))) ??
-      options.find((o) =>
-        dots.every((d, j) => j === i || !hit(rectOf(o), d)),
-      ) ??
-      (options[0] as (typeof options)[number]);
-    taken.push(rectOf(chosen));
-    return { x: p.x + chosen.dx, y: p.y + chosen.dy, anchor: chosen.anchor };
+  const used: Rect[] = [
+    ...taken,
+    ...boxes.map((p) => ({
+      l: p.x - DOT_R,
+      r: p.x + DOT_R,
+      t: p.y - DOT_R,
+      b: p.y + DOT_R,
+    })),
+  ];
+  return boxes.map((p) => {
+    for (const { dx, dy, anchor } of LABEL_PLACES) {
+      const at = { x: p.x + dx, y: p.y + dy, anchor };
+      const r = textRect(p.text, at.x, at.y, anchor);
+      if (
+        r.l >= bounds.left &&
+        r.r <= bounds.right &&
+        r.t >= bounds.top &&
+        r.b <= bounds.bottom &&
+        !used.some((u) => hit(r, u))
+      ) {
+        used.push(r);
+        return at;
+      }
+    }
+    return null;
   });
 }
 
