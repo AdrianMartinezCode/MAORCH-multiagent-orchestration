@@ -122,7 +122,8 @@ const CHECKS = `
                 AND s.input NOT LIKE '%agent/%@task@%'
               ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1)),
            s.created_at, s.rowid
-    FROM parents JOIN tasks s ON s.parent_task_id = parents.id
+    -- CROSS JOIN keeps parents outermost, so siblings come from tasks_parent.
+    FROM parents CROSS JOIN tasks s ON s.parent_task_id = parents.id
     WHERE s.agent IN ('verifier', 'reviewer')
       AND s.state NOT IN ('failed', 'canceled')
   ),
