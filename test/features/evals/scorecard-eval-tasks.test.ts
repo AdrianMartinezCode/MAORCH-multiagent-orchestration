@@ -133,6 +133,14 @@ describe("the facts query", () => {
         .prepare(SCORECARD_FACTS_SQL)
         .all({ id: "builder", team: 0, since: null }),
     );
-    expect(plan.filter((d) => /^SCAN [sm]\b/.test(d))).toEqual([]);
+    // `m` also names messages, and a task joined by its id: not sibling lookups.
+    const lines = plan.filter(
+      (d) =>
+        /^(SCAN|SEARCH) [sm]\b/.test(d) &&
+        !/messages_thread|sqlite_autoindex_tasks_1/.test(d),
+    );
+    for (const alias of ["s", "m"])
+      expect(lines.some((d) => d.split(" ")[1] === alias)).toBe(true);
+    expect(lines.filter((d) => !d.includes("tasks_parent"))).toEqual([]);
   });
 });
