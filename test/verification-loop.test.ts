@@ -247,6 +247,15 @@ describe("parseVerdict", () => {
     });
   });
 
+  it("collects tagged items above the verdict line", () => {
+    expect(
+      parseVerdict("- [blocking] a.ts:1 throws\n\nVerdict: 1 finding"),
+    ).toEqual({
+      verdict: "fail",
+      findings: [{ severity: "blocking", text: "a.ts:1 throws" }],
+    });
+  });
+
   it("takes the first run of untagged items: blocking on a fail, minor on a pass", () => {
     const fail =
       "**Verdict**: `2 findings`\nFindings:\n- a.ts:1 throws\n- b.ts:2 leaks\nChecked:\n- pnpm test";

@@ -2,7 +2,8 @@
 // page asks; nothing is stored (ADR 0119). A subtask is the maker's or a
 // verifier's by the `file:` of its `Workflow:` line, else by its agent; its
 // iteration is the line's `iteration: n/N`, else counted from maker tasks.
-// A verifier's verdict is the first line of its result.
+// A verifier's verdict is the first line of its result that starts with
+// `Verdict`, or the line after a bare `Verdict` heading.
 
 import type { Task, TaskStore } from "../../../ports/store/task.ts";
 import { isFinal } from "../../domain/task.ts";
