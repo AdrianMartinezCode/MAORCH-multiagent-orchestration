@@ -63,19 +63,35 @@ export type LoopRunView = {
 
 const HEAD_FILE = /\bfile:\s*([^\s,;]+)/;
 const HEAD_ITER = /\biteration:\s*(\d+)/;
-const VERDICT =
-  /^verdict\s*:?\s*(pass(?:ed)?|fail(?:ed)?|unknown|no findings|\d+\s+findings?)\b/i;
+// A count in digits or words, never zero: `0 blocking findings` is no pass.
+const COUNT =
+  "(?:[1-9]\\d*|one|two|three|four|five|six|seven|eight|nine|ten)(?:\\s+[a-z-]+)?";
+const VERDICT = new RegExp(
+  `^verdict\\s*:?\\s*(pass(?:ed)?|fail(?:ed)?|unknown|no findings|\\d+\\s+findings?|${COUNT}\\s+findings?|i found\\s+${COUNT}\\s+(?:findings?|issues?))\\b`,
+  "i",
+);
+const BARE_HEADING = /^#+\s*verdict\s*:?$/i;
 const FINDING = /^[-*]\s+(?:\[(blocking|minor)\]\s*)?(.+)$/i;
 
+/** A line without its markdown marks: emphasis, then heading or list marks. */
+function plain(line: string): string {
+  return line
+    .replace(/[*`_]/g, "")
+    .trim()
+    .replace(/^(?:(?:#+|[-+]|\d+[.)])\s+)+/, "");
+}
+
 /**
- * The verdict and findings of a verifier's result. The verdict is its first
- * non-empty line, `Verdict: pass|fail|unknown` (markdown bold and backticks
- * allowed; the reviewer's `no findings` / `N findings` read as pass / fail).
- * When any list item carries `[blocking]` or `[minor]`, the findings are those
- * tagged items, wherever they are, so the evidence lists a verifier adds below
- * (criteria met, commands run) are not findings. Otherwise they are the first
- * run of list items after the verdict. An untagged finding is blocking, unless
- * the verdict is pass: a pass has no blocking findings by definition.
+ * The verdict and findings of a verifier's result. The verdict line is the
+ * first one that starts with `Verdict` once markdown marks are off:
+ * `Verdict: pass|fail|unknown`, or the reviewer's `no findings` / `N findings`,
+ * which read as pass / fail. Under a `## Verdict` heading with no value, the
+ * value is the next line. When any list item carries `[blocking]` or
+ * `[minor]`, the findings are those tagged items, wherever they are, so the
+ * evidence lists a verifier adds below (criteria met, commands run) are not
+ * findings. Otherwise they are the first run of list items after the verdict.
+ * An untagged finding is blocking, unless the verdict is pass: a pass has no
+ * blocking findings by definition.
  */
 export function parseVerdict(result: string | undefined): {
   verdict: Verdict;
@@ -85,8 +101,13 @@ export function parseVerdict(result: string | undefined): {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "");
-  const first = (lines[0] ?? "").replace(/[*`_]/g, "").trim();
-  const m = VERDICT.exec(first);
+  let at = lines.findIndex((l) => /^verdict\b/i.test(plain(l)));
+  let line = plain(lines[at] ?? "");
+  if (BARE_HEADING.test((lines[at] ?? "").replace(/[*`_]/g, ""))) {
+    at += 1;
+    line = `verdict ${plain(lines[at] ?? "")}`;
+  }
+  const m = VERDICT.exec(line);
   if (!m) return { verdict: "unknown", findings: [] };
   const word = (m[1] as string).toLowerCase();
   const verdict: Verdict = word.startsWith("pass")
@@ -96,8 +117,12 @@ export function parseVerdict(result: string | undefined): {
       : word === "no findings" || /^0\s/.test(word)
         ? "pass"
         : "fail";
-  const items = lines.slice(1).map((l) => FINDING.exec(l));
-  const tagged = items.filter((f) => f?.[1] !== undefined);
+  const items = lines.slice(at + 1).map((l) => FINDING.exec(l));
+  // Tagged findings count wherever they are, before the verdict line too.
+  const tagged = lines
+    .filter((_, i) => i !== at)
+    .map((l) => FINDING.exec(l))
+    .filter((f) => f?.[1] !== undefined);
   let picked: RegExpExecArray[];
   if (tagged.length > 0) {
     picked = tagged as RegExpExecArray[];

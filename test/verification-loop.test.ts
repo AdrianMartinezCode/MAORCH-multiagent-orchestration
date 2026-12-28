@@ -272,6 +272,62 @@ describe("parseVerdict", () => {
   ])("reads %j as %s", (text, verdict) => {
     expect(parseVerdict(text).verdict).toBe(verdict);
   });
+
+  it.each([
+    ["## Verdict: 3 findings (1 major, 2 minor)", "fail"],
+    ["- Verdict: pass", "pass"],
+    ["## Verdict\n\n**No findings.** Nothing blocks merging.", "pass"],
+    [
+      "## Verdict\n\n**5 findings, none blocks merging.** I found no bug.",
+      "fail",
+    ],
+    [
+      "The checks are done, so here is the final report.\n\n**Verdict:** no findings. All resolved.",
+      "pass",
+    ],
+    [
+      "# Review of `claude/gate-secrets` (78b82db5)\n\n**Verdict: 7 findings; merge after fixing 1, 2 and 3.**",
+      "fail",
+    ],
+    [
+      "I've finished the checks and I'm writing up the verdict now.\n\nVerdict: pass",
+      "pass",
+    ],
+    [
+      "I've finished checking.\n\n## Verdict\n\n**1 finding (Minor). Nothing blocks merging.**",
+      "fail",
+    ],
+    ["**Verdict:** I found one Minor issue. Nothing blocks merging.", "fail"],
+    ["**Verdict: 2 minor findings. Neither blocks merging.**", "fail"],
+  ])("reads the real form %j as %s", (text, verdict) => {
+    expect(parseVerdict(text).verdict).toBe(verdict);
+  });
+
+  it.each([
+    ["All claims checked; the verdict: pass is below.", "unknown"],
+    ["**Verdict: no blocking findings.**", "unknown"],
+    ["**Verdict:** approve. I found 1 minor problem.", "unknown"],
+    ["## Verdict\n\n**Merge after fixes: 2 findings.**", "unknown"],
+    ["**Verdict:** 4 bugs: 2 major, 2 minor.", "unknown"],
+    ["Verdict: 0 blocking findings, 2 notes", "unknown"],
+    ["Findings\n\n**Review:** 2 findings", "unknown"],
+  ])("does not guess a verdict from %j: %s", (text, verdict) => {
+    expect(parseVerdict(text).verdict).toBe(verdict);
+  });
+
+  it("reads the findings of a result with a preamble from after the verdict line", () => {
+    expect(
+      parseVerdict(
+        "Report.\n- ran pnpm test\n\nVerdict: 2 findings\n- a.ts:1 throws\n- b.ts:2 leaks",
+      ),
+    ).toEqual({
+      verdict: "fail",
+      findings: [
+        { severity: "blocking", text: "a.ts:1 throws" },
+        { severity: "blocking", text: "b.ts:2 leaks" },
+      ],
+    });
+  });
 });
 
 /** Subtasks for the derivation, without a store. */
