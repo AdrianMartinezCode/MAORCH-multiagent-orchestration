@@ -12,6 +12,8 @@ import { scopeOf } from "../../../adapters/definitions/agent-names.ts";
 import { loadAgents } from "../../../adapters/definitions/agents.ts";
 import { trustOf } from "../../../adapters/definitions/plugin-checks.ts";
 import {
+  codeProblem,
+  PluginCodeError,
   pluginCodeFiles,
   pluginCodeHash,
 } from "../../../adapters/definitions/plugin-code.ts";
@@ -119,7 +121,12 @@ export class DiskPluginSource implements PluginSource {
 
   pinned(repo: string): { files: string[]; hash: string } {
     const defs = definitionsDirOf(repo);
-    return { files: pluginCodeFiles(defs), hash: pluginCodeHash(defs) };
+    try {
+      return { files: pluginCodeFiles(defs), hash: pluginCodeHash(defs) };
+    } catch (err) {
+      if (!(err instanceof PluginCodeError)) throw err;
+      throw new PluginError("broken", err.message);
+    }
   }
 
   trustOf(repo: string, trustedHash: string) {
@@ -157,6 +164,8 @@ export class DiskPluginSource implements PluginSource {
     for (const e of workflowLoad.errors) {
       errors.push({ file: e.file, field: null, problem: e.message });
     }
+    const unreadable = codeProblem(root.definitionsDir);
+    if (unreadable) errors.push({ ...unreadable, field: null });
     const { id, name, version } = plugin.manifest;
     return {
       manifest: { id, name, version },

@@ -7,7 +7,13 @@ import type { AgentConfig } from "../../core/domain/agent-config/config.ts";
 import { AgentConfigError } from "../../core/domain/agent-config/errors.ts";
 import type { PluginScope } from "../../core/domain/plugin-ids.ts";
 import type { PluginRoot } from "../../core/domain/plugin-root.ts";
-import { agentCode, plFiles, pluginCodeHash } from "./plugin-code.ts";
+import {
+  agentCode,
+  codeProblem,
+  PluginCodeError,
+  plFiles,
+  pluginCodeHash,
+} from "./plugin-code.ts";
 
 /** Keys a plugin agent may not set: they act on the whole server, not the plugin's repo. */
 const SERVER_WIDE: readonly [string, (c: AgentConfig) => boolean][] = [
@@ -23,9 +29,15 @@ const SERVER_WIDE: readonly [string, (c: AgentConfig) => boolean][] = [
 /** Whether the plugin's code is trusted: no hash pinned, the pinned one, or one that no longer matches. */
 export function trustOf(root: PluginRoot): "none" | "current" | "stale" {
   if (!root.trustedHash) return "none";
-  return pluginCodeHash(root.definitionsDir) === root.trustedHash
-    ? "current"
-    : "stale";
+  try {
+    return pluginCodeHash(root.definitionsDir) === root.trustedHash
+      ? "current"
+      : "stale";
+  } catch (err) {
+    // Code that cannot be read may have changed, so it is not the trusted code.
+    if (err instanceof PluginCodeError) return "stale";
+    throw err;
+  }
 }
 
 /**
@@ -73,6 +85,14 @@ export function checkPluginAgent(
     config.runner === "code"
       ? [file, "runner"]
       : [join(agentDir, "agent.ts"), null];
+  const unreadable = codeProblem(root.definitionsDir);
+  if (unreadable) {
+    throw new AgentConfigError(
+      at,
+      field,
+      `its code is not trusted: ${unreadable.file}: ${unreadable.problem}`,
+    );
+  }
   const trust = trustOf(root);
   if (trust === "none") {
     throw new AgentConfigError(
