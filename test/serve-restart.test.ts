@@ -12,9 +12,7 @@ import { serve } from "../src/main/run.ts";
 const events = vi.hoisted(() => [] as string[]);
 
 vi.mock("../src/adapters/system/self-update.ts", async (original) => ({
-  ...(await original<
-    typeof import("../src/adapters/system/self-update.ts")
-  >()),
+  ...(await original<typeof import("../src/adapters/system/self-update.ts")>()),
   respawn: () => events.push("respawn"),
 }));
 vi.mock("../src/adapters/headless/process.ts", async (original) => {

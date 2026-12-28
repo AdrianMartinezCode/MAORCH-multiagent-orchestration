@@ -128,12 +128,9 @@ describe("ModelCatalog", () => {
       { models: { l: { provider: "ollama", model: "qwen3:8b" } } },
       "test",
     );
-    new ModelCatalog(
-      local,
-      systemClock,
-      { OLLAMA_BASE_URL: "" },
-      factory,
-    ).get("l");
+    new ModelCatalog(local, systemClock, { OLLAMA_BASE_URL: "" }, factory).get(
+      "l",
+    );
     expect(specs[0]?.baseURL).toBe("http://127.0.0.1:11434/v1");
   });
 
@@ -163,12 +160,9 @@ describe("ModelCatalog", () => {
       ...config,
       models: { h: { provider: "groq", model: "llama", baseURL: "" } },
     };
-    new ModelCatalog(
-      blank,
-      systemClock,
-      { GROQ_API_KEY: "k" },
-      factory,
-    ).get("h");
+    new ModelCatalog(blank, systemClock, { GROQ_API_KEY: "k" }, factory).get(
+      "h",
+    );
     expect(specs[0]?.baseURL).toBe("https://example.invalid/v1");
   });
 
