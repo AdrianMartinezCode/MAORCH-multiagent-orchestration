@@ -330,6 +330,63 @@ describe("a bug hunt on a public repository", () => {
   });
 });
 
+describe("another repository's name in the thread", () => {
+  /** A finished chat thread named after another known repository. */
+  function namedThread() {
+    const other = join(root, "zebraproj");
+    git(root, "init", "-q", "-b", "main", other);
+    complete(
+      store.tasks.create({
+        agent: "res",
+        requestedBy: "human",
+        input: "do it",
+        workspace: other,
+      }).id,
+    );
+    store.enqueue({
+      thread: "zebraproj-notes",
+      from: "human",
+      to: "res",
+      kind: "tell",
+      body: "take notes",
+      hops: 0,
+    });
+    store.complete(store.claimNext()?.id ?? "");
+    const wt = ensureWorktree("res", repo, trees, "zebraproj-notes");
+    const sha = commit(wt, { "notes.txt": "work\n" });
+    const branch = git(wt, "branch", "--show-current");
+    return { wt, sha, branch, folder: basename(wt) };
+  }
+
+  it("is not pushed to a public repository", async () => {
+    const item = namedThread();
+    const { gh, created } = publicGh();
+    const planned = await plan(gh);
+    expect(planned.items.find((i) => i.folder === item.folder)).toMatchObject({
+      action: "keep",
+      held: null,
+    });
+    await apply(planned, gh);
+    expect(originHeads()).toEqual(["main"]);
+    expect(created).toEqual([]);
+    expectIntact(item);
+  });
+
+  it("gets no PR for a commit already on a remote branch", async () => {
+    const item = namedThread();
+    git(item.wt, "push", "-q", "origin", "HEAD:refs/heads/feature-x");
+    const { gh, created } = publicGh();
+    const planned = await plan(gh);
+    expect(planned.items.find((i) => i.folder === item.folder)?.action).toBe(
+      "open-pr",
+    );
+    await apply(planned, gh);
+    expect(originHeads()).toEqual(["feature-x", "main"]);
+    expect(created).toEqual([]);
+    expectIntact(item);
+  });
+});
+
 describe("sameRepo", () => {
   const scp = "git@host.example:o/r.git";
 
