@@ -12,8 +12,8 @@ A dry run before switching the sweep on showed that it would publish reproductio
 
 **Bug hunts stay off a repository GitHub does not confirm as private.** This is checked when planning and again before a push or a pull request. A commit is kept when:
 
-- a task in the item's task tree went to team `bughunt`, `bughunt-lead` or `bug-crawler`;
-- an input in that tree names a `bughunt/` path, or asks to reproduce or refute bug reports. A chat thread's messages count the same way;
+- a task in the item's task tree went to team `bughunt`, `bughunt-lead` or `bug-crawler`, or one of the two agents asked for it (a task made from a chat thread has no parent task);
+- an input in that tree starts with `Workflow: bug-hunt`, names a `bughunt/` path, or asks to reproduce or refute bug reports. A chat thread's messages count the same way;
 - the task or thread is unknown to the database;
 - it holds a commit, not on the default branch, of another item that is one of the above, or of any other `agent/*` branch.
 

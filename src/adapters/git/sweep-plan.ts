@@ -371,7 +371,12 @@ function huntOrigins(store: SweepStore) {
       const task = store.tasks.get(id);
       if (!task) return "its task is unknown, so it may be a bug hunt's";
       const hunt = treeOf(task).some((t) =>
-        fromBugHunt({ agent: t.agent, team: t.team, text: t.input }),
+        fromBugHunt({
+          agent: t.agent,
+          team: t.team,
+          requestedBy: t.requestedBy,
+          text: t.input,
+        }),
       );
       return hunt ? found : null;
     }

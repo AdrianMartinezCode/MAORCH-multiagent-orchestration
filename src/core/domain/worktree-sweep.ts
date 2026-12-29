@@ -344,23 +344,27 @@ const HUNT_AGENTS: ReadonlySet<AgentId> = new Set([
   "bug-crawler",
 ]);
 // A file in a `bughunt/` folder (a hunt's run folder, its reports or its
-// reproductions), or a request to reproduce or refute bug reports.
+// reproductions), a brief of the bug-hunt workflow, or a request to reproduce
+// or refute bug reports.
 const HUNT_TEXT =
-  /(?<![\w-])bughunt\/[\w-]|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)/i;
+  /(?<![\w-])bughunt\/[\w-]|^\s*Workflow: bug-hunt(?![\w-])|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)/i;
 
 /**
- * Whether a task or message is a bug hunt's: by who got it, or by what it
- * asks. The wording is a net for hunts run without the team; it can only keep
- * more, and a request worded another way gets past it.
+ * Whether a task or message is a bug hunt's: by who got it or asked for it, or
+ * by what it asks. The wording is a net for hunts run without the team; it can
+ * only keep more, and a request worded another way gets past it.
  */
 export function fromBugHunt(work: {
   agent: AgentId;
   team?: string | null | undefined;
+  /** Who asked for a task: one made from a chat has no parent to tell it by. */
+  requestedBy?: string;
   text: string;
 }): boolean {
   return (
     work.team === HUNT_TEAM ||
     HUNT_AGENTS.has(work.agent) ||
+    HUNT_AGENTS.has(work.requestedBy ?? "") ||
     HUNT_TEXT.test(work.text)
   );
 }

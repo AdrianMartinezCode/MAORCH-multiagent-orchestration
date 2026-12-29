@@ -268,6 +268,28 @@ describe("a bug hunt on a public repository", () => {
     );
   });
 
+  it.each(["bughunt-lead", "bug-crawler"])(
+    "keeps the commits of a task that %s asked for from a chat thread",
+    async (requestedBy) => {
+      await expectHuntKept(
+        unpushed({
+          requestedBy,
+          input:
+            "Prove these findings with a failing test each and commit them.",
+        }),
+      );
+    },
+  );
+
+  it("keeps the commits of a task of the bug-hunt workflow", async () => {
+    await expectHuntKept(
+      unpushed({
+        requestedBy: "human",
+        input: "Workflow: bug-hunt, file: fix.md\nProve these findings.",
+      }),
+    );
+  });
+
   it("keeps a branch that was fast-forwarded from a bug hunt's branch", async () => {
     const hunt = huntChild();
     const item = unpushed();
