@@ -5,6 +5,7 @@
 import { existsSync, statSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { setImmediate as yieldToEvents } from "node:timers/promises";
 import { FINAL_STATES, taskIdOf } from "../../core/domain/task.ts";
 import {
   type InstanceName,
@@ -480,6 +481,8 @@ async function planRepo(
 
   const items: SweepItem[] = [];
   for (const found of instances) {
+    // The holds are sync database reads, and branch-only items await nothing.
+    await yieldToEvents();
     const shas = shasOf(found);
     const lastWrite = Math.max(
       diskTime(commonDir, found),
