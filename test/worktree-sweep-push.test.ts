@@ -20,6 +20,7 @@ import type { Gh } from "../src/adapters/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md).
@@ -206,6 +207,21 @@ function openSweepPrs(count: number) {
   });
 }
 
+describe("sameRepo", () => {
+  const scp = "git@host.example:o/r.git";
+
+  it("is true for the scp, ssh and https forms of one repository", () => {
+    expect(sameRepo(scp, "ssh://git@host.example/o/r")).toBe(true);
+    expect(sameRepo(scp, "https://host.example/o/r")).toBe(true);
+  });
+
+  it("is false for another owner or name, or two different local paths", () => {
+    expect(sameRepo(scp, "https://host.example/p/r")).toBe(false);
+    expect(sameRepo(scp, "https://host.example/o/s")).toBe(false);
+    expect(sameRepo("/x/r", "/x/r.git")).toBe(false);
+  });
+});
+
 describe("applySweep push and pull request", () => {
   it("pushes an unpushed commit and opens a draft PR, then removes in the next sweep", async () => {
     const item = unpushed();
@@ -272,6 +288,19 @@ describe("applySweep push and pull request", () => {
     expect(entry.reason).not.toBe("");
     expectIntact(item);
     expect(created).toEqual([]);
+  });
+
+  it("keeps an item and pushes nothing when origin pushes to another repository", async () => {
+    const other = join(root, "other.git");
+    git(root, "init", "-q", "--bare", "-b", "main", other);
+    git(repo, "config", "remote.origin.pushurl", other);
+    const item = unpushed();
+    const { gh, created } = fakeGh();
+    const { entries } = await sweep(gh);
+    expect(git(other, "for-each-ref")).toBe("");
+    expect(created).toEqual([]);
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expectIntact(item);
   });
 
   it("keeps an item whose origin remote was removed after the plan", async () => {

@@ -54,7 +54,23 @@ export function pushBranch(thread: string, sha: string): string {
   return `${SWEEP_BRANCH_PREFIX}${taskIdOf(thread) ?? thread}-${sha.slice(0, 7)}`;
 }
 
-export type PrRef = { number: number; state: "open" | "closed" | "merged" };
+/** A URL with a host: `scheme://[user@]host/path` or `user@host:path`. */
+const HOSTED =
+  /^(?:(?:ssh|https?|git):\/\/(?:[^/]*@)?([^/@]+)\/|[^/@]+@([^/:]+):)(.+?)(?:\.git)?\/*$/;
+
+/**
+ * Whether two remote URLs name one repository: the ssh and https forms of a
+ * hosted one do. Anything else, such as a local path, must be the same text.
+ */
+export function sameRepo(a: string, b: string): boolean {
+  const address = (url: string) => {
+    const [, host, scpHost, path] = HOSTED.exec(url) ?? [];
+    return path ? `${(host ?? scpHost)?.toLowerCase()}/${path}` : url;
+  };
+  return address(a) === address(b);
+}
+
+export type PrRef ={ number: number; state: "open" | "closed" | "merged" };
 
 /** What was read about one commit: a worktree's HEAD or an `agent/` branch tip. */
 export type TipFacts = {

@@ -13,6 +13,7 @@ import {
   prText,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
+  sameRepo,
 } from "../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
@@ -359,6 +360,15 @@ async function publish(
   });
   const branch = pushBranch(name.thread, sha);
   const times = await commitTimes(dir, [sha]);
+  // `pushurl` or `pushInsteadOf` can send a push to a repo nothing was checked on.
+  const pushUrls = (
+    await git(dir, ["remote", "get-url", "--push", "--all", "origin"])
+  )
+    .trim()
+    .split("\n");
+  if (pushUrls.length !== 1 || !sameRepo(pushUrls[0] ?? "", remote.url)) {
+    return kept("origin pushes to another place than it fetches from");
+  }
 
   const changed = changedSince(await readRepo(dir), item, name);
   if (changed !== null) return kept(changed);
