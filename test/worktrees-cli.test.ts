@@ -1,5 +1,6 @@
-import { execFileSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -10,15 +11,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SweepPlan } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
+import { freePort } from "../src/adapters/http/start.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
+import { exited } from "./db-lock.ts";
 import { gitRepo } from "./git.ts";
 
-// `pnpm cli worktrees [--prune]` (ADR 0051).
+// `pnpm cli worktrees [--prune|--report]` and `serve --sweep-worktrees`
+// (docs/plan/worktree-sweep/spec.md).
 
 let root: string;
 let repo: string;
@@ -71,13 +75,14 @@ beforeEach(() => {
   mkdirSync(bin);
   writeFileSync(
     join(bin, "gh"),
-    `#!/bin/sh\nif [ "$1" = "pr" ]; then echo '[]'; else echo '{"isPrivate":true}'; fi\n`,
+    `#!/bin/sh\nif [ "$2" = "create" ]; then echo https://example.invalid/pull/1; elif [ "$1" = "pr" ]; then echo '[]'; else echo '{"isPrivate":true}'; fi\n`,
     { mode: 0o755 },
   );
   path = process.env.PATH;
   process.env.PATH = `${bin}:${path}`;
 });
 afterEach(() => {
+  vi.useRealTimers();
   process.env.PATH = path;
   rmSync(root, { recursive: true, force: true });
 });
@@ -169,21 +174,142 @@ describe("worktrees", () => {
     expect(existsSync(missing)).toBe(false);
   });
 
-  it("prunes only idle, clean worktrees with nothing ahead, and their branches", async () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const report = () => join(root, "worktree-sweeps.jsonl");
+  const inRepo = (...args: string[]) =>
+    execFileSync("git", args, { cwd: repo, stdio: "pipe", encoding: "utf8" });
+
+  /** Gives the repo a remote holding its commit, and passes the grace periods. */
+  function sweepable() {
+    const origin = join(root, "origin.git");
+    inRepo("clone", "-q", "--bare", repo, origin);
+    inRepo("remote", "add", "origin", origin);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 30 * DAY });
+    return origin;
+  }
+
+  it("prunes by one sweep: removes the idle worktree and opens a PR for unpushed work", async () => {
+    const origin = sweepable();
     const { code, out } = await cli("worktrees", "--prune");
     expect(code).toBe(0);
-    expect(out).toContain("removed  res@idle  (agent/res@idle)");
-    expect(out.filter((l) => l.startsWith("kept"))).toHaveLength(3);
+    expect(out).toContainEqual(
+      expect.stringMatching(/^res@idle {2}removed {2}\S/),
+    );
+    expect(out).toContainEqual(
+      expect.stringMatching(/^res@ahead {2}pr-opened {2}\S/),
+    );
+    expect(out.find((l) => l.startsWith("res@ahead"))).toContain(
+      "https://example.invalid/pull/1",
+    );
+    for (const t of ["busy", "dirty"]) {
+      expect(out).toContainEqual(
+        expect.stringMatching(new RegExp(`^res@${t} {2}kept {2}\\S`)),
+      );
+    }
+    expect(out).toContain("totals: removed 1, pr-opened 1, kept 2, waiting 0");
     expect(existsSync(join(dir(), "res@idle"))).toBe(false);
     for (const t of ["ahead", "busy", "dirty"]) {
       expect(existsSync(join(dir(), `res@${t}`))).toBe(true);
     }
-    const branches = execFileSync("git", ["branch", "--list", "agent/*"], {
-      cwd: repo,
-      encoding: "utf8",
-    });
+    const branches = inRepo("branch", "--list", "agent/*");
     expect(branches).not.toContain("agent/res@idle");
     expect(branches).toContain("agent/res@ahead");
+    expect(
+      execFileSync("git", ["branch", "--list", "agentbus/*"], {
+        cwd: origin,
+        encoding: "utf8",
+      }),
+    ).toContain("agentbus/");
+  });
+
+  it("records a --prune sweep beside the database, without writing the database", async () => {
+    sweepable();
+    const state = () => ({
+      bytes: readFileSync(db).toString("base64"),
+      mtime: statSync(db).mtimeMs,
+    });
+    const before = state();
+    await cli("worktrees", "--prune");
+    expect(existsSync(report())).toBe(true);
+    expect(readFileSync(report(), "utf8")).toContain("res@idle");
+    expect(state()).toEqual(before);
+    expect(existsSync(`${db}.server.pid`)).toBe(false);
+  });
+
+  it("refuses --prune while another server holds the database lock", async () => {
+    sweepable();
+    writeFileSync(`${db}.server.pid`, `${process.ppid}\n`);
+    const { code, err } = await cli("worktrees", "--prune");
+    expect(code).toBe(1);
+    expect(err.join("\n")).toContain("another server");
+    expect(existsSync(report())).toBe(false);
+    for (const folder of FOLDERS) {
+      expect(existsSync(join(dir(), folder))).toBe(true);
+    }
+    expect(readFileSync(`${db}.server.pid`, "utf8")).toBe(`${process.ppid}\n`);
+  });
+
+  it("prints the last sweep with --report, needing no database", async () => {
+    rmSync(db);
+    const entry = (
+      sweep: string,
+      folder: string,
+      action: string,
+      extra: object = {},
+    ) =>
+      JSON.stringify({
+        sweep,
+        at: sweep,
+        repo,
+        folder,
+        action,
+        reason: `why ${folder}`,
+        ...extra,
+      });
+    const first = "2026-01-01T00:00:00.000Z";
+    const last = "2026-01-02T00:00:00.000Z";
+    const url = "https://example.invalid/pull/9";
+    writeFileSync(
+      report(),
+      [
+        entry(first, "res@old", "removed"),
+        entry(last, "res@a", "removed"),
+        entry(last, "res@b", "pr-opened", { pr: url }),
+        entry(last, "res@c", "kept"),
+        '{"sweep":"2026-01-03',
+      ].join("\n"),
+    );
+
+    const { code, out } = await cli("worktrees", "--report");
+
+    expect(code).toBe(0);
+    expect(out).toEqual([
+      `sweep ${last}`,
+      "res@a  removed  why res@a",
+      expect.stringMatching(/^res@b {2}pr-opened {2}why res@b/),
+      "res@c  kept  why res@c",
+      "totals: removed 1, pr-opened 1, kept 1, waiting 0",
+    ]);
+    expect(out[2]).toContain(url);
+    expect(existsSync(db)).toBe(false);
+  });
+
+  it("says no sweep is recorded with --report and no report file", async () => {
+    rmSync(db);
+    const { code, out } = await cli("worktrees", "--report");
+    expect(code).toBe(0);
+    expect(out).toEqual(["no sweep recorded"]);
+    expect(existsSync(db)).toBe(false);
+  });
+
+  it("rejects --prune with --report", async () => {
+    sweepable();
+    const { code, err } = await cli("worktrees", "--prune", "--report");
+    expect(code).toBe(2);
+    expect(err.join("\n")).toContain("--report");
+    expect(err.join("\n")).not.toContain("Unknown option");
+    expect(existsSync(join(dir(), "res@idle"))).toBe(true);
+    expect(existsSync(report())).toBe(false);
   });
 
   // A commit the agent/ branch does not hold, so only HEAD shows the work.
@@ -202,6 +328,7 @@ describe("worktrees", () => {
   it("lists and keeps a commit made on a detached HEAD", async () => {
     const wt = commitOffBranch("detached", "checkout", "--detach");
     expect((await cli("worktrees")).out).toContainEqual(line("res@detached"));
+    sweepable();
     await cli("worktrees", "--prune");
     expect(existsSync(wt)).toBe(true);
   });
@@ -209,7 +336,77 @@ describe("worktrees", () => {
   it("lists and keeps a commit made on a branch the worktree switched to", async () => {
     const wt = commitOffBranch("side", "switch", "-c", "side");
     expect((await cli("worktrees")).out).toContainEqual(line("res@side"));
+    sweepable();
     await cli("worktrees", "--prune");
     expect(existsSync(wt)).toBe(true);
   });
+});
+
+describe("serve --sweep-worktrees", () => {
+  let server: ChildProcess | undefined;
+  let ended: Promise<unknown>;
+  let output: string;
+
+  // A database of its own, with no message queued, so the server runs no turn.
+  const serverDb = () => join(root, "server", "agents.db");
+  const report = () => join(root, "server", "worktree-sweeps.jsonl");
+
+  afterEach(async () => {
+    server?.kill("SIGTERM");
+    await ended;
+    server = undefined;
+  });
+
+  async function serve(...flags: string[]) {
+    cpSync(resolve("rules"), join(root, "rules"), { recursive: true });
+    mkdirSync(join(root, "server"));
+    output = "";
+    const child = spawn(
+      process.execPath,
+      [
+        resolve("node_modules/tsx/dist/cli.mjs"),
+        resolve("src/cli.ts"),
+        "serve",
+        ...flags,
+        "--no-auth",
+        ...["--port", String(await freePort()), "--db", serverDb()],
+        ...["--agents", agents, "--memory", join(root, "memory")],
+        ...["--worktrees", dir()],
+      ],
+      // PATH starts with the fake `gh`.
+      {
+        env: { ...process.env, INVOCATION_ID: "test" },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    server = child;
+    ended = exited(child);
+    for (const stream of [child.stdout, child.stderr]) {
+      stream?.on("data", (d) => {
+        output += d;
+      });
+    }
+    await vi.waitFor(
+      () => {
+        if (child.exitCode === null) expect(output).toContain("serving on");
+      },
+      { timeout: 20_000, interval: 50 },
+    );
+    expect(output).toContain("serving on");
+  }
+
+  it("sweeps when the server starts", async () => {
+    await serve("--sweep-worktrees");
+    await vi.waitFor(
+      () => expect(readFileSync(report(), "utf8")).toContain("res@idle"),
+      { timeout: 10_000, interval: 100 },
+    );
+  }, 40_000);
+
+  it("never sweeps without the flag", async () => {
+    await serve();
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(existsSync(report())).toBe(false);
+    expect(existsSync(join(dir(), "res@idle"))).toBe(true);
+  }, 40_000);
 });

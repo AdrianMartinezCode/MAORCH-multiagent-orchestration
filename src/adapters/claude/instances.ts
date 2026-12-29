@@ -44,7 +44,7 @@ const tryGit = (cwd: string, args: string[]): string | null => {
  */
 function headAndStatus(path: string): { head: string | null; dirty: boolean } {
   const out = tryGit(path, ["status", "--porcelain=v2", "--branch"]);
-  // A worktree git cannot read counts as dirty: never prune it blind.
+  // A worktree git cannot read counts as dirty, never as clean.
   if (out === null) return { head: null, dirty: true };
   const lines = out.split("\n");
   const oid = lines.find((l) => l.startsWith("# branch.oid "))?.split(" ")[2];
@@ -107,21 +107,4 @@ export function listInstances(deps: {
       kept: keptAfterTimeout(deps.store, w.thread),
     };
   });
-}
-
-/** Safe to remove: no work waiting, nothing uncommitted, no commits to lose, not kept. */
-export const prunable = (i: InstanceInfo) =>
-  i.workspace !== null &&
-  i.pending === 0 &&
-  !i.dirty &&
-  i.ahead === 0 &&
-  !i.kept;
-
-/** Removes an instance's worktree and its branch (which holds nothing new). */
-export function removeInstance(i: InstanceInfo): void {
-  if (!prunable(i) || i.workspace === null) {
-    throw new Error(`instance ${i.folder} is not safe to remove`);
-  }
-  git(i.workspace, ["worktree", "remove", i.path]);
-  git(i.workspace, ["branch", "-d", i.branch]);
 }

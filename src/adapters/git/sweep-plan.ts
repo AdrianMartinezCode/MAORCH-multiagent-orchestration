@@ -104,6 +104,8 @@ export type SweepDeps = {
   fetch: boolean;
   /** Epoch ms; the clock of the grace periods. */
   now?: () => number;
+  /** Aborted: the plan is given up, with the signal's error. */
+  signal?: AbortSignal;
 };
 
 const DAY_MS = 86_400_000;
@@ -488,6 +490,7 @@ async function planRepo(
   for (const found of instances) {
     // The holds are sync database reads, and branch-only items await nothing.
     await yieldToEvents();
+    deps.signal?.throwIfAborted();
     const shas = shasOf(found);
     const lastWrite = Math.max(
       diskTime(commonDir, found.path, found.name.branch),
@@ -619,6 +622,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   const folderRepo = new Map<string, string>();
   const unreadable = new Map<string, string>();
   for (const folder of folders) {
+    deps.signal?.throwIfAborted();
     // Without its own `.git`, git would read the repository around it.
     if (!existsSync(join(root, folder, ".git"))) {
       unreadable.set(folder, "the folder is not a git worktree");
@@ -655,6 +659,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     knownRepos,
   };
   for (const commonDir of knownRepos) {
+    deps.signal?.throwIfAborted();
     try {
       const planned = await planRepo(
         deps,
@@ -699,6 +704,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
       moveRuns: false,
     });
   }
+  deps.signal?.throwIfAborted();
   for (const item of plan.items) plan.totals[item.action]++;
   return plan;
 }

@@ -4,11 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  listInstances,
-  prunable,
-  removeInstance,
-} from "../src/adapters/claude/instances.ts";
+import { listInstances } from "../src/adapters/claude/instances.ts";
 import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
@@ -710,7 +706,7 @@ describe("the watchdog timer", () => {
 });
 
 describe("the worktree of a task that stalled is kept", () => {
-  it("is kept, not prunable, and cannot be removed", () => {
+  it("is kept though clean, idle and with nothing ahead", () => {
     const id = "t_0000d00d";
     gitRepo(join(h.root, "repo"));
     mkdirSync(join(h.root, "agents", "res"), { recursive: true });
@@ -744,8 +740,7 @@ describe("the worktree of a task that stalled is kept", () => {
     }).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error("no instance");
 
+    expect(found).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
     expect(found.kept).toBe(true);
-    expect(prunable(found)).toBe(false);
-    expect(() => removeInstance(found)).toThrow();
   });
 });

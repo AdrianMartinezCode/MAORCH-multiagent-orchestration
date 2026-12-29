@@ -51,6 +51,8 @@ export type ApplyDeps = {
   reportPath: string;
   /** Epoch ms; the clock of the grace periods. */
   now?: () => number;
+  /** Aborted: the item at hand is finished at most, and nothing further changes. */
+  signal?: AbortSignal;
 };
 
 export type SweepAction = "removed" | "pr-opened" | "kept" | "waiting";
@@ -130,6 +132,7 @@ function heldNow(
   dir: string,
   times: Map<string, number>,
 ): string | null {
+  if (deps.signal?.aborted) return "the sweep was stopped";
   const lastWrite = Math.max(
     diskTime(dir, item.path, name.branch),
     ...times.values(),
@@ -462,6 +465,7 @@ export async function applySweep(
   for (const item of plan.items) {
     // The holds are sync database reads, and a kept item awaits nothing else.
     await yieldToEvents();
+    if (deps.signal?.aborted) break;
     const results = await applyItem(deps, item, plan.knownRepos, removals);
     for (const result of results) {
       const entry: SweepEntry = {

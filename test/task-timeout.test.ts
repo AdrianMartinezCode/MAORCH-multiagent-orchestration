@@ -3,11 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  listInstances,
-  prunable,
-  removeInstance,
-} from "../src/adapters/claude/instances.ts";
+import { listInstances } from "../src/adapters/claude/instances.ts";
 import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
@@ -359,20 +355,18 @@ describe("the worktree of a task that timed out twice is kept", () => {
     );
   });
 
-  it("is kept, not prunable, and cannot be removed", () => {
+  it("is kept though clean, idle and with nothing ahead", () => {
     failedTask("t_0000dead", true);
     const i = instance("t_0000dead");
     expect(i).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
     expect(i.kept).toBe(true);
-    expect(prunable(i)).toBe(false);
-    expect(() => removeInstance(i)).toThrow();
   });
 
-  it("a task that failed without a timeout is still prunable", () => {
+  it("a task that failed without a timeout is not kept", () => {
     failedTask("t_0000beef", false);
     const i = instance("t_0000beef");
+    expect(i).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
+    expect(i.workspace).not.toBeNull();
     expect(i.kept).toBe(false);
-    expect(prunable(i)).toBe(true);
-    expect(() => removeInstance(i)).not.toThrow();
   });
 });

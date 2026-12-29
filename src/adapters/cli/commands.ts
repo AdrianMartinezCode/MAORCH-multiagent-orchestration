@@ -4,14 +4,11 @@ import { postFromHuman } from "../../core/app/post.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { Store } from "../../ports/store/store.ts";
-import {
-  defaultWorktreesDir,
-  listInstances,
-  prunable,
-  removeInstance,
-} from "../claude/instances.ts";
+import { defaultWorktreesDir } from "../claude/instances.ts";
+import type { SweepEntry } from "../git/sweep-apply.ts";
 import { ghCli } from "../git/sweep-facts.ts";
 import { planSweep, type SweepStore } from "../git/sweep-plan.ts";
+import { lastSweep, runSweep } from "../git/sweep-run.ts";
 import { saveToken, tokenFile } from "./bridge-command.ts";
 import { formatLogRow } from "./format.ts";
 import { hookEntry } from "./notices-hook.ts";
@@ -227,40 +224,55 @@ export async function worktreesPlan(
   ctx.out(`totals: ${totals.join(", ")}`);
 }
 
-/**
- * Lists instance worktrees of instantiated Claude agents (ADR 0051); with
- * `prune`, removes those with no pending work, no uncommitted changes and
- * no commits ahead of the workspace.
- */
-export function worktrees(
-  ctx: CommandContext,
-  opts: { prune?: boolean; worktreesDir?: string } = {},
+/** One line per thing a sweep did, then how many of each. */
+function printSweep(
+  out: (line: string) => void,
+  entries: readonly SweepEntry[],
 ): void {
-  const list = listInstances({
+  const totals = { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 };
+  for (const e of entries) {
+    totals[e.action]++;
+    const details = [
+      e.reason,
+      ...(e.pr ? [e.pr] : []),
+      ...(e.movedTo ? [`runs/ moved to ${e.movedTo}`] : []),
+    ];
+    out(`${e.folder}  ${e.action}  ${details.join("  ")}`);
+  }
+  const counts = Object.entries(totals).map(([a, n]) => `${a} ${n}`);
+  out(`totals: ${counts.join(", ")}`);
+}
+
+/** Runs one sweep now: it removes, pushes and opens draft PRs. */
+export async function worktreesPrune(
+  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+    store: SweepStore;
+  },
+  dataDir: string,
+  opts: { worktreesDir?: string } = {},
+): Promise<void> {
+  const { entries } = await runSweep({
     store: ctx.store,
     definitions: ctx.definitions,
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
+    dataDir,
   });
-  if (list.length === 0) {
-    ctx.out("no instance worktrees");
+  printSweep(ctx.out, entries);
+}
+
+/** Prints the last sweep recorded in `dataDir`. */
+export async function worktreesReport(
+  dataDir: string,
+  out: (line: string) => void,
+): Promise<void> {
+  const entries = await lastSweep(dataDir);
+  const [first] = entries;
+  if (!first) {
+    out("no sweep recorded");
     return;
   }
-  for (const i of list) {
-    const state = [
-      i.running ? "running" : i.pending > 0 ? `${i.pending} pending` : "idle",
-      i.ahead === null ? "ahead ?" : `${i.ahead} ahead`,
-      ...(i.dirty ? ["uncommitted changes"] : []),
-      ...(i.kept ? ["kept: task timed out twice"] : []),
-    ].join(", ");
-    if (opts.prune && prunable(i)) {
-      removeInstance(i);
-      ctx.out(`removed  ${i.folder}  (${i.branch})`);
-    } else {
-      ctx.out(
-        `${opts.prune ? "kept     " : ""}${i.folder}  ${i.branch}  ${state}`,
-      );
-    }
-  }
+  out(`sweep ${first.sweep}`);
+  printSweep(out, entries);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { mcpStdio } from "../adapters/cli/bridge-command.ts";
 import {
@@ -8,8 +8,9 @@ import {
   log,
   send,
   UsageError,
-  worktrees,
   worktreesPlan,
+  worktreesPrune,
+  worktreesReport,
 } from "../adapters/cli/commands.ts";
 import { gate } from "../adapters/cli/gate-command.ts";
 import { models } from "../adapters/cli/models-command.ts";
@@ -23,6 +24,7 @@ import {
   SqliteStore,
 } from "../adapters/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/swipl/engine.ts";
+import { lockDatabase } from "../adapters/system/server-lock.ts";
 import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
@@ -62,6 +64,8 @@ commands:
         [--no-auth]                       no token for the page and API from this machine
         [--claude-bin <path>]             run Claude agents with another binary (page demos)
         [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)
+        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and
+                                          branches, pushes and opens draft pull requests
   models                                  providers, models, chains, routers and what each agent uses
   teams [--json]                          teams (lead, members), broken team files, agents in no team${featureUsage()}
   gate explain <agent> '<term>'           evaluate an action against the current rules, read-only
@@ -82,8 +86,9 @@ commands:
                                           print them to stderr and exit 2 (reads the hook's stdin)
   mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for
                                           Claude Desktop (reads data/externals/<name>.token)
-  worktrees [--prune]                     instance worktrees of instantiated Claude agents
-                                          (--prune: remove idle ones with nothing new)
+  worktrees [--json]                      what the worktree and branch sweep would do now
+  worktrees --prune                       run one sweep now (refuses while the server runs)
+  worktrees --report                      print what the last sweep did
 
 options:
   --db <path>       SQLite file (default data/agents.db)
@@ -198,34 +203,8 @@ export async function main(
     }
   }
 
-  // The sweep's dry run changes nothing, so it reads the database read only,
-  // with no migration, and opens no store.
-  if (command === "worktrees" && !values.prune) {
-    let store: ReturnType<typeof openReadOnlyStore> | undefined;
-    try {
-      store = openReadOnlyStore(values.db);
-      await worktreesPlan(
-        {
-          store,
-          agentsDir: values.agents,
-          definitions: definitionsOf(values.agents, values.db, io),
-          out: io.out,
-        },
-        {
-          json: values.json,
-          ...(values.worktrees !== undefined && {
-            worktreesDir: values.worktrees,
-          }),
-        },
-      );
-      return 0;
-    } catch (e) {
-      io.err(`error: ${(e as Error).message}`);
-      return 1;
-    } finally {
-      store?.close();
-    }
-  }
+  // The sweep only reads the database, so it opens no store and migrates nothing.
+  if (command === "worktrees") return worktreesCommand(values, io);
 
   let limits: TraceLimits;
   try {
@@ -288,6 +267,7 @@ export async function main(
           }),
           ...(values.memory !== undefined && { memoryDir: values.memory }),
           ...(values.models !== undefined && { modelsConfig: values.models }),
+          ...(values["sweep-worktrees"] && { sweepWorktrees: true }),
         });
         break;
       case "models":
@@ -329,15 +309,6 @@ export async function main(
         cancel(ctx, thread);
         break;
       }
-      case "worktrees":
-        // Without --prune the dry run above already answered.
-        worktrees(ctx, {
-          prune: values.prune,
-          ...(values.worktrees !== undefined && {
-            worktreesDir: values.worktrees,
-          }),
-        });
-        break;
       case "external": {
         const [action, name] = rest;
         if (!action || rest.length > 2) {
@@ -381,6 +352,52 @@ export async function main(
     return e instanceof UsageError ? 2 : 1;
   } finally {
     store.close();
+  }
+}
+
+/**
+ * `worktrees`: the dry run, `--prune` (one sweep) or `--report` (the last one).
+ * The database is read only.
+ */
+async function worktreesCommand(
+  values: ReturnType<typeof parse>["values"],
+  io: MainIO,
+): Promise<number> {
+  if (values.prune && values.report) {
+    io.err(
+      `error: worktrees takes --prune or --report, not both\n\n${usage()}`,
+    );
+    return 2;
+  }
+  const dataDir = dirname(values.db);
+  let release = () => {};
+  let store: ReturnType<typeof openReadOnlyStore> | undefined;
+  try {
+    if (values.report) {
+      await worktreesReport(dataDir, io.out);
+      return 0;
+    }
+    // A sweep changes things: never beside a server, which may run its own.
+    if (values.prune) release = lockDatabase(values.db).release;
+    store = openReadOnlyStore(values.db);
+    const ctx = {
+      store,
+      agentsDir: values.agents,
+      definitions: definitionsOf(values.agents, values.db, io),
+      out: io.out,
+    };
+    const dir = values.worktrees !== undefined && {
+      worktreesDir: values.worktrees,
+    };
+    if (values.prune) await worktreesPrune(ctx, dataDir, { ...dir });
+    else await worktreesPlan(ctx, { json: values.json, ...dir });
+    return 0;
+  } catch (e) {
+    io.err(`error: ${(e as Error).message}`);
+    return 1;
+  } finally {
+    store?.close();
+    release();
   }
 }
 
@@ -454,6 +471,8 @@ export function parse(argv: string[]) {
       "url-file": { type: "string" },
       "claude-bin": { type: "string" },
       worktrees: { type: "string" },
+      "sweep-worktrees": { type: "boolean", default: false },
+      report: { type: "boolean", default: false },
       memory: { type: "string" },
       since: { type: "string" },
       stale: { type: "boolean", default: false },
