@@ -35,6 +35,7 @@ import {
   huntCheck,
   KEPT_TASK,
   MAX_OPEN_SWEEP_PRS,
+  movedAside,
   outcomeOf,
   pullRequestFor,
   type SweepItem,
@@ -48,7 +49,7 @@ import { markRemoving } from "./worktree.ts";
 export type ApplyDeps = {
   store: SweepStore;
   gh: Gh;
-  /** Where an untracked `runs/` goes: `<filesDir>/<folder>/`. */
+  /** Where `runs/` and `data/browser/` go: `<filesDir>/<folder>/`. */
   filesDir: string;
   /** The JSON-lines report, appended to. */
   reportPath: string;
@@ -85,7 +86,7 @@ export type SweepEntry = {
     worktree?: { path: string; head: string | null };
     branch?: { name: string; sha: string };
   };
-  /** Where `runs/` was moved. */
+  /** Where `runs/` or `data/browser/` were moved. */
   movedTo?: string;
 };
 
@@ -98,7 +99,6 @@ export type SweepReport = {
 type Result = Omit<SweepEntry, "sweep" | "at" | "repo" | "folder">;
 
 const MAX_REMOVALS = 100;
-const RUNS = "runs/";
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -178,8 +178,8 @@ async function recheckRemote(
 }
 
 /**
- * Why the item must stay after all, or what of `runs/` to move first. All local,
- * so the reads are fresh when the folder goes.
+ * Why the item must stay after all, or what to move aside first. All local, so
+ * the reads are fresh when the folder goes.
  */
 async function recheckLocal(
   deps: ApplyDeps,
@@ -187,7 +187,7 @@ async function recheckLocal(
   name: InstanceName,
   dir: string,
   times: Map<string, number>,
-): Promise<{ keep: string } | { runs: string[] }> {
+): Promise<{ keep: string } | { aside: string[] }> {
   const repo = await readRepo(dir);
   const changed = changedSince(repo, item, name);
   if (changed !== null) return { keep: changed };
@@ -220,27 +220,25 @@ async function recheckLocal(
   const held = heldNow(deps, item, name, dir, times);
   if (held !== null) return { keep: held };
   return {
-    runs: [...(status?.untracked ?? []), ...(status?.ignored ?? [])].filter(
-      (p) => p.startsWith(RUNS),
+    aside: [...(status?.untracked ?? []), ...(status?.ignored ?? [])].filter(
+      movedAside,
     ),
   };
 }
 
 /**
- * Moves the entries of an untracked `runs/` to a folder of their own under
- * `filesDir`, never over what an earlier sweep moved there. Returns the folder
- * and a way back.
+ * Moves `entries` to a folder of their own under `filesDir`, never over what an
+ * earlier sweep moved there. Returns the folder and a way back.
  */
-async function moveRuns(
+async function moveAside(
   filesDir: string,
   folder: string,
   path: string,
   entries: readonly string[],
 ): Promise<{ to: string; undo: () => Promise<void> }> {
   let to = join(filesDir, folder);
-  for (let n = 2; existsSync(join(to, "runs")); n++) {
-    to = join(filesDir, `${folder}-${n}`);
-  }
+  const taken = () => entries.some((entry) => existsSync(join(to, entry)));
+  for (let n = 2; taken(); n++) to = join(filesDir, `${folder}-${n}`);
   const moved: [string, string][] = [];
   const undo = async () => {
     for (const [from, at] of moved.reverse()) {
@@ -324,9 +322,9 @@ async function removeItem(
     const result: Result = { action: "removed", reason: item.reason };
     const deleted: NonNullable<Result["deleted"]> = {};
     if (item.path !== null) {
-      const runs =
-        check.runs.length > 0
-          ? await moveRuns(deps.filesDir, item.folder, item.path, check.runs)
+      const aside =
+        check.aside.length > 0
+          ? await moveAside(deps.filesDir, item.folder, item.path, check.aside)
           : null;
       try {
         // Refuses changes, untracked files, locks and submodules.
@@ -335,12 +333,12 @@ async function removeItem(
       } catch (error) {
         const left = await afterFailedRemoval(dir, item.path, error);
         if (!left.intact) {
-          return { ...kept(left.reason), ...(runs && { movedTo: runs.to }) };
+          return { ...kept(left.reason), ...(aside && { movedTo: aside.to }) };
         }
-        await runs?.undo();
+        await aside?.undo();
         return kept(left.reason);
       }
-      if (runs) result.movedTo = runs.to;
+      if (aside) result.movedTo = aside.to;
       deleted.worktree = { path: item.path, head: item.head?.sha ?? null };
     }
     if (item.branch) {

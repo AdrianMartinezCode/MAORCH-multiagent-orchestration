@@ -2,7 +2,7 @@
 // git and gh, async, one process at a time. Nothing here pushes, deletes or
 // moves a ref. Every failure rejects or reads as unknown, never as empty.
 import { execFile } from "node:child_process";
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   type FileState,
@@ -297,7 +297,18 @@ export async function readWorktree(path: string): Promise<WorktreeState> {
   for (const file of await hiddenChanges(path)) {
     if (!state.changed.includes(file)) state.changed.push(file);
   }
+  state.ignored = await openData(path, state.ignored);
   return state;
+}
+
+/** git names an ignored `data/` as a whole, but what is in it decides. */
+async function openData(path: string, ignored: string[]): Promise<string[]> {
+  if (!ignored.includes("data/")) return ignored;
+  const entries = await readdir(join(path, "data"), { withFileTypes: true });
+  return [
+    ...ignored.filter((p) => p !== "data/"),
+    ...entries.map((e) => `data/${e.name}${e.isDirectory() ? "/" : ""}`),
+  ];
 }
 
 /** The committer time of each commit, epoch ms. */

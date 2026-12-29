@@ -237,7 +237,7 @@ function printSweep(
     const details = [
       e.reason,
       ...(e.pr ? [e.pr] : []),
-      ...(e.movedTo ? [`runs/ moved to ${e.movedTo}`] : []),
+      ...(e.movedTo ? [`ignored or untracked files moved to ${e.movedTo}`] : []),
     ];
     out(`${e.folder}  ${e.action}  ${details.join("  ")}`);
   }

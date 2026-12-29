@@ -79,7 +79,7 @@ export type SweepItem = {
   reason: string;
   /** Why nothing of it may be pushed or removed, or null. */
   held: string | null;
-  /** `runs/` must be moved away before the folder is removed. */
+  /** `runs/` or `data/browser/` must be moved away before the folder goes. */
   moveRuns: boolean;
 };
 
@@ -150,7 +150,13 @@ const REBUILDABLE = new Set([
   ".vite",
   ".eslintcache",
 ]);
-const RUNS = "runs/";
+/**
+ * What is not in git but must outlive the folder: run reports, and the
+ * screenshots of e2e runs. It is moved aside before the folder is removed.
+ */
+const MOVED_ASIDE = ["runs/", "data/browser/"];
+export const movedAside = (path: string) =>
+  MOVED_ASIDE.some((prefix) => path.startsWith(prefix));
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -161,13 +167,15 @@ const message = (error: unknown) =>
  * be anything, such as a `.env` in a tracked `build/`.
  */
 const rebuildable = (path: string) =>
-  path
+  // Nothing in `data/` is made again by a build.
+  !path.startsWith("data/") &&
+  (path
     .split("/")
     .slice(0, -1)
     .some((folder) => TOOL_CACHES.includes(folder)) ||
-  (path.endsWith("/")
-    ? REBUILDABLE.has(basename(path))
-    : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache");
+    (path.endsWith("/")
+      ? REBUILDABLE.has(basename(path))
+      : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache"));
 
 const some = (list: readonly string[]) =>
   list.length > 3
@@ -200,9 +208,9 @@ export function folderBlockers(
   status: WorktreeState,
   locked: boolean,
 ): string[] {
-  const untracked = status.untracked.filter((p) => !p.startsWith(RUNS));
+  const untracked = status.untracked.filter((p) => !movedAside(p));
   const ignored = status.ignored.filter(
-    (p) => !p.startsWith(RUNS) && !rebuildable(p),
+    (p) => !movedAside(p) && !rebuildable(p),
   );
   return [
     ...(locked ? ["the worktree is locked"] : []),
@@ -707,7 +715,7 @@ async function planRepo(
       moveRuns: [
         ...(found.status?.untracked ?? []),
         ...(found.status?.ignored ?? []),
-      ].some((p) => p.startsWith(RUNS)),
+      ].some(movedAside),
     });
   }
   items.sort((a, b) => a.folder.localeCompare(b.folder));
