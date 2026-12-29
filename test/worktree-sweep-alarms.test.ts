@@ -99,7 +99,7 @@ describe("unpublishedNames", () => {
     git("config", "commit.gpgsign", "false");
     sha = commit(
       "a.txt",
-      "uses acme-billing\nthe Sandbox\nmyzebra zebras\nignore .no-repo\n",
+      "uses acme-billing\nthe Quokka\nmyzebra zebras\nignore .acme-cache\n",
     );
   });
   afterEach(() => {
@@ -113,7 +113,7 @@ describe("unpublishedNames", () => {
   });
 
   it("drops a name that a file holds in another case", async () => {
-    expect(await unpublishedNames(dir, sha, ["sandbox"])).toEqual([]);
+    expect(await unpublishedNames(dir, sha, ["quokka"])).toEqual([]);
   });
 
   it("keeps a name that is only inside a longer word", async () => {
@@ -121,13 +121,13 @@ describe("unpublishedNames", () => {
   });
 
   it("drops a name with regex characters that a file holds", async () => {
-    expect(await unpublishedNames(dir, sha, [".no-repo"])).toEqual([]);
+    expect(await unpublishedNames(dir, sha, [".acme-cache"])).toEqual([]);
   });
 
   it("takes the regex characters of a name literally", async () => {
-    const other = commit("a.txt", "see xno-repo here\n");
-    expect(await unpublishedNames(dir, other, [".no-repo"])).toEqual([
-      ".no-repo",
+    const other = commit("a.txt", "see xacme-cache here\n");
+    expect(await unpublishedNames(dir, other, [".acme-cache"])).toEqual([
+      ".acme-cache",
     ]);
   });
 
