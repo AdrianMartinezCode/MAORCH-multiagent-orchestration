@@ -16,6 +16,7 @@ import {
 } from "../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
+  CutShort,
   commitTimes,
   type Gh,
   git,
@@ -55,7 +56,12 @@ export type ApplyDeps = {
   now?: () => number;
   /** Aborted: the item at hand is finished at most, and nothing further changes. */
   signal?: AbortSignal;
+  /** The limit of one `git worktree remove`; `REMOVE_TIMEOUT_MS` when not given. */
+  removeTimeoutMs?: number;
 };
+
+/** A large folder takes minutes to delete, and a kill leaves it half removed. */
+export const REMOVE_TIMEOUT_MS = 600_000;
 
 export type SweepAction = "removed" | "pr-opened" | "kept" | "waiting";
 
@@ -237,7 +243,11 @@ async function moveRuns(
   }
   const moved: [string, string][] = [];
   const undo = async () => {
-    for (const [from, at] of moved.reverse()) await rename(at, from);
+    for (const [from, at] of moved.reverse()) {
+      // A removal that was cut short may have deleted the folder around it.
+      await mkdir(dirname(from), { recursive: true });
+      await rename(at, from);
+    }
   };
   try {
     for (const entry of entries) {
@@ -252,6 +262,46 @@ async function moveRuns(
     throw error;
   }
   return { to, undo };
+}
+
+/**
+ * What a failed `git worktree remove` left, brought back where it can be.
+ * `intact` when the folder is a whole worktree again. A removal that was killed
+ * leaves git's record of the worktree and the folder partly deleted; one that
+ * could not delete a file drops the record all the same.
+ */
+async function afterFailedRemoval(
+  dir: string,
+  path: string,
+  error: unknown,
+): Promise<{ intact: boolean; reason: string }> {
+  const why = message(error);
+  const half = (what: string) => ({
+    intact: false,
+    reason: `half removed: ${path} ${what}; no commit or branch was deleted: ${why}`,
+  });
+  try {
+    if (!existsSync(path)) return half("is gone, but git did not finish");
+    const { worktrees } = await readRepo(dir);
+    if (!worktrees.some((w) => w.path === path)) {
+      return half("is no longer a worktree, and what is left stays there");
+    }
+    // Otherwise git refused, and deleted nothing.
+    if (!(error instanceof CutShort)) return { intact: true, reason: why };
+    const link = join(path, ".git");
+    // `repair` rewrites the file and still exits 1, saying it could not read it.
+    const repair = existsSync(link)
+      ? ""
+      : await git(dir, ["worktree", "repair", path]).catch(message);
+    // Without its own `.git`, git would read the repository around it.
+    if (!existsSync(link)) return half(`has no .git file (${repair})`);
+    // Creates the files that are missing, and writes over none.
+    await git(path, ["checkout-index", "--all", "--quiet"]);
+  } catch (failed) {
+    return half(`could not be restored (${message(failed)})`);
+  }
+  const reason = `the removal was cut short and the tracked files were restored; ignored files may be gone: ${why}`;
+  return { intact: true, reason };
 }
 
 /**
@@ -280,10 +330,15 @@ async function removeItem(
           : null;
       try {
         // Refuses changes, untracked files, locks and submodules.
-        await git(dir, ["worktree", "remove", item.path]);
+        const limit = deps.removeTimeoutMs ?? REMOVE_TIMEOUT_MS;
+        await git(dir, ["worktree", "remove", item.path], "", limit);
       } catch (error) {
+        const left = await afterFailedRemoval(dir, item.path, error);
+        if (!left.intact) {
+          return { ...kept(left.reason), ...(runs && { movedTo: runs.to }) };
+        }
         await runs?.undo();
-        throw error;
+        return kept(left.reason);
       }
       if (runs) result.movedTo = runs.to;
       deleted.worktree = { path: item.path, head: item.head?.sha ?? null };

@@ -105,11 +105,15 @@ function environment(): NodeJS.ProcessEnv {
   };
 }
 
+/** A process killed before it ended: its work may be half done. */
+export class CutShort extends Error {}
+
 function exec(
   command: string,
   args: readonly string[],
   cwd: string,
   input = "",
+  timeout = TIMEOUT_MS,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -119,16 +123,17 @@ function exec(
         cwd,
         env: environment(),
         encoding: "utf8",
-        timeout: TIMEOUT_MS,
+        timeout,
         killSignal: "SIGKILL",
         maxBuffer: MAX_OUTPUT,
       },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout);
         const why = error.killed
-          ? `timed out after ${TIMEOUT_MS / 1000} s`
+          ? `timed out after ${timeout / 1000} s`
           : stderr.trim().slice(0, 500) || error.message;
-        reject(new Error(redact(`${basename(command)} failed: ${why}`)));
+        const Failure = error.killed || error.signal ? CutShort : Error;
+        reject(new Failure(redact(`${basename(command)} failed: ${why}`)));
       },
     );
     // A process that exits without reading must not crash the server.
@@ -138,8 +143,12 @@ function exec(
 }
 
 /** One git process with the sweep's environment and timeout; resolves stdout. */
-export const git = (cwd: string, args: readonly string[], input?: string) =>
-  exec("git", args, cwd, input);
+export const git = (
+  cwd: string,
+  args: readonly string[],
+  input?: string,
+  timeoutMs?: number,
+) => exec("git", args, cwd, input, timeoutMs);
 
 const line = async (cwd: string, args: readonly string[]) =>
   (await git(cwd, args)).replace(/\n$/, "");

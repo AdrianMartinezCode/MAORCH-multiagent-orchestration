@@ -1,0 +1,281 @@
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import {
+  applySweep,
+  REMOVE_TIMEOUT_MS,
+  type SweepEntry,
+} from "../src/adapters/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/git/sweep-facts.ts";
+import { planSweep } from "../src/adapters/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+
+// A `git worktree remove` that is cut short or fails half way
+// (docs/plan/worktree-sweep/gaps.md, fix 7).
+
+const DAY = 24 * 60 * 60 * 1000;
+const REMOVE_LIMIT_MS = 1500;
+// Longer than the slow removal below, so that a missing limit fails on an
+// assertion and not on the test's own timeout.
+const SLOW_TEST_MS = 45_000;
+
+let root: string;
+let origin: string;
+let repo: string;
+let agents: string;
+let trees: string;
+let store: SqliteStore;
+let marker: string;
+let oldPath: string | undefined;
+let readOnly: string[];
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
+
+function identify(cwd: string) {
+  git(cwd, "config", "user.name", "t");
+  git(cwd, "config", "user.email", "t@t");
+  git(cwd, "config", "commit.gpgsign", "false");
+}
+
+function write(cwd: string, path: string, text: string) {
+  mkdirSync(dirname(join(cwd, path)), { recursive: true });
+  writeFileSync(join(cwd, path), text);
+}
+
+/** Writes the files, commits everything and returns the sha. */
+function commit(
+  cwd: string,
+  files: Record<string, string>,
+  message = "work",
+): string {
+  for (const [path, text] of Object.entries(files)) write(cwd, path, text);
+  git(cwd, "add", "-A");
+  git(cwd, "commit", "-qm", message, "--allow-empty");
+  return git(cwd, "rev-parse", "HEAD");
+}
+
+function agent(name: string, extra = "") {
+  write(
+    agents,
+    join(name, "agent.md"),
+    `---\nroute: claude-code\nworkspace: repo\n${extra}---\nRead.\n`,
+  );
+}
+
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), "sweep-removal-")));
+  origin = join(root, "origin.git");
+  repo = join(root, "repo");
+  agents = join(root, "agents");
+  trees = join(root, "worktrees");
+  readOnly = [];
+  // No test may reach the real `gh`.
+  marker = join(root, "real-gh-called");
+  const guard = join(root, "guard");
+  write(guard, "gh", `#!/bin/sh\necho x >> "${marker}"\nexit 1\n`);
+  chmodSync(join(guard, "gh"), 0o755);
+  oldPath = process.env.PATH;
+  process.env.PATH = `${guard}:${oldPath}`;
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  git(root, "clone", "-q", origin, repo);
+  identify(repo);
+  git(repo, "checkout", "-q", "-b", "main");
+  commit(
+    repo,
+    { "a.txt": "hello\n", ".gitignore": ".env\nnode_modules/\n" },
+    "init",
+  );
+  git(repo, "push", "-q", "origin", "main");
+  agent("res", "kind: instantiated\n");
+  store = new SqliteStore(join(root, "agents.db"));
+});
+afterEach(() => {
+  process.env.PATH = oldPath;
+  const called = existsSync(marker);
+  store.close();
+  for (const dir of readOnly) chmodSync(dir, 0o700);
+  rmSync(root, { recursive: true, force: true });
+  expect(called).toBe(false);
+});
+
+const gh: Gh = async (args) =>
+  JSON.stringify(args[0] === "repo" ? { isPrivate: true } : []);
+
+const now = () => Date.now() + 30 * DAY;
+
+/** Plans and applies, with the removal limit of the test when given. */
+async function sweep(removeTimeoutMs?: number) {
+  const planned = await planSweep({
+    store,
+    definitions: fsDefinitions(agents),
+    worktreesDir: trees,
+    gh,
+    fetch: true,
+    now,
+  });
+  return applySweep(
+    {
+      store,
+      gh,
+      filesDir: join(root, "files"),
+      reportPath: join(root, "sweeps.jsonl"),
+      now,
+      ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),
+    },
+    planned,
+  );
+}
+
+/** A done worktree, merged, with an ignored file under node_modules. */
+function merged() {
+  const id = store.tasks.create({
+    agent: "res",
+    requestedBy: "human",
+    input: "do it",
+    workspace: repo,
+  }).id;
+  store.tasks.setState(id, "working");
+  store.tasks.setState(id, "completed");
+  const wt = ensureWorktree("res", repo, trees, `task:${id}`);
+  commit(wt, { [`${id}.txt`]: "work\n" });
+  git(wt, "push", "-q", "origin", "HEAD:main");
+  write(wt, "node_modules/dep/index.js", "x\n");
+  const folder = `res@task@${id}`;
+  return { wt, folder, branch: `agent/${folder}` };
+}
+
+/**
+ * Puts a `git` first on PATH that runs `body` instead of `worktree remove`,
+ * with `$target` the folder; everything else goes to the real git.
+ */
+function fakeRemove(body: string) {
+  const real = execFileSync("sh", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).trim();
+  const bin = join(root, "shim");
+  write(
+    bin,
+    "git",
+    `#!/bin/sh
+if [ "$1" = worktree ] && [ "$2" = remove ]; then
+  for target; do :; done
+${body}
+fi
+exec "${real}" "$@"
+`,
+  );
+  chmodSync(join(bin, "git"), 0o755);
+  process.env.PATH = `${bin}:${process.env.PATH}`;
+}
+
+/** Deletes some of the folder and then hangs until it is killed. */
+const slowRemove = () =>
+  fakeRemove(
+    `  rm -f "$target/.git" "$target/a.txt" "$target/node_modules/dep/index.js"
+  exec sleep 30`,
+  );
+
+const hasBranch = (name: string) => git(repo, "branch", "--list", name) !== "";
+
+function entryOf(entries: SweepEntry[], folder: string): SweepEntry {
+  const entry = entries.find((e) => e.folder === folder);
+  if (!entry) throw new Error(`no entry ${folder}`);
+  return entry;
+}
+
+describe("applySweep removal that does not finish", () => {
+  it("gives a removal at least five minutes", () => {
+    expect(REMOVE_TIMEOUT_MS).toBeGreaterThanOrEqual(5 * 60_000);
+  });
+
+  it(
+    "restores a worktree whose removal was cut short and removes it later",
+    async () => {
+      const item = merged();
+      const path = process.env.PATH;
+      slowRemove();
+
+      const report = await sweep(REMOVE_LIMIT_MS);
+
+      expect(entryOf(report.entries, item.folder)).toMatchObject({
+        action: "kept",
+        reason: expect.stringMatching(/cut short/),
+      });
+      expect(report.totals.removed).toBe(0);
+      expect(existsSync(join(item.wt, ".git"))).toBe(true);
+      expect(existsSync(join(item.wt, "a.txt"))).toBe(true);
+      expect(git(item.wt, "status", "--porcelain")).toBe("");
+      expect(hasBranch(item.branch)).toBe(true);
+
+      process.env.PATH = path;
+      const later = await sweep();
+      expect(entryOf(later.entries, item.folder).action).toBe("removed");
+      expect(existsSync(item.wt)).toBe(false);
+    },
+    SLOW_TEST_MS,
+  );
+
+  it(
+    "puts runs/ back into a worktree whose removal was cut short",
+    async () => {
+      const item = merged();
+      write(item.wt, "runs/1/log.txt", "log\n");
+      slowRemove();
+
+      const { entries } = await sweep(REMOVE_LIMIT_MS);
+
+      expect(entryOf(entries, item.folder).action).toBe("kept");
+      expect(readFileSync(join(item.wt, "runs/1/log.txt"), "utf8")).toBe(
+        "log\n",
+      );
+    },
+    SLOW_TEST_MS,
+  );
+
+  it("reports a worktree that git left half removed", async () => {
+    const item = merged();
+    const locked = join(item.wt, "node_modules", "dep");
+    chmodSync(locked, 0o500);
+    readOnly.push(locked);
+    write(item.wt, "runs/1/log.txt", "log\n");
+
+    const report = await sweep();
+
+    const entry = entryOf(report.entries, item.folder);
+    expect(entry.action).toBe("kept");
+    // Not put back into a folder that is no worktree; the report says where.
+    expect(
+      readFileSync(join(entry.movedTo ?? "", "runs/1/log.txt"), "utf8"),
+    ).toBe("log\n");
+    expect(entry.reason).toMatch(/half removed/);
+    expect(entry.reason).toContain(item.wt);
+    expect(report.totals.removed).toBe(0);
+    expect(hasBranch(item.branch)).toBe(true);
+  });
+
+  it("restores nothing when the removal fails without being cut short", async () => {
+    const item = merged();
+    fakeRemove(`  rm -f "$target/a.txt"
+  echo "fatal: refused" >&2
+  exit 128`);
+
+    const { entries } = await sweep(REMOVE_LIMIT_MS);
+
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expect(existsSync(join(item.wt, "a.txt"))).toBe(false);
+  });
+});
