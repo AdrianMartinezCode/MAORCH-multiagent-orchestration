@@ -136,9 +136,15 @@ const RUNS = "runs/";
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * A rebuildable folder git ignores as a whole, or a known cache file. A file
+ * listed on its own inside such a folder may be anything, such as a `.env` in
+ * a tracked `build/`.
+ */
 const rebuildable = (path: string) =>
-  path.endsWith(".tsbuildinfo") ||
-  path.split("/").some((part) => REBUILDABLE.has(part));
+  path.endsWith("/")
+    ? REBUILDABLE.has(basename(path))
+    : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache";
 
 const some = (list: readonly string[]) =>
   list.length > 3

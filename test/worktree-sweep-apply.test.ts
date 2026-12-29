@@ -194,6 +194,16 @@ function expectKept(
 }
 
 describe("applySweep removal", () => {
+  it("keeps a worktree with an ignored .env inside a build/ folder that has tracked files", async () => {
+    commit(repo, { "build/keep.txt": "tracked\n" });
+    git(repo, "push", "-q", "origin", "main");
+    const item = merged();
+    write(item.wt, "build/.env", "X=1\n");
+    const { entries } = await apply(await plan());
+    expectKept(item, entries);
+    expect(existsSync(join(item.wt, "build", ".env"))).toBe(true);
+  });
+
   it("removes a merged worktree and its branch and reports the deleted shas", async () => {
     const { wt, folder, branch, sha } = merged();
     await apply(await plan());
