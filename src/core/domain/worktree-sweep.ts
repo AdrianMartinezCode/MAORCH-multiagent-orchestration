@@ -70,7 +70,7 @@ export function sameRepo(a: string, b: string): boolean {
   return address(a) === address(b);
 }
 
-export type PrRef ={ number: number; state: "open" | "closed" | "merged" };
+export type PrRef = { number: number; state: "open" | "closed" | "merged" };
 
 /** What was read about one commit: a worktree's HEAD or an `agent/` branch tip. */
 export type TipFacts = {
@@ -286,7 +286,9 @@ export function scanPublished(
   const found = patternsFor(repo).find(([, re]) =>
     texts.some((text) => re.test(text)),
   );
-  return found ? `the branch name or pull request text holds ${found[0]}` : null;
+  return found
+    ? `the branch name or pull request text holds ${found[0]}`
+    : null;
 }
 
 /** The draft PR's title and body; never the task's text. */

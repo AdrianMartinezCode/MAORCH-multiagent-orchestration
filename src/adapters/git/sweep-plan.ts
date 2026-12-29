@@ -10,13 +10,13 @@ import { FINAL_STATES, taskIdOf } from "../../core/domain/task.ts";
 import {
   type InstanceName,
   type Outcome,
+  type PushTarget,
   parseAgentBranch,
   parseWorktreeFolder,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   scanOutgoing,
   scanPublished,
-  type PushTarget,
   tipOutcome,
 } from "../../core/domain/worktree-sweep.ts";
 import type { Definitions } from "../../ports/definitions.ts";
@@ -527,13 +527,7 @@ async function planRepo(
               : { action: "keep", reason: summary.error ?? "origin not read" },
       };
       if (remote && tip.outcome.action === "push-pr") {
-        tip = await scannedPush(
-          commonDir,
-          remote,
-          tip,
-          found.name,
-          knownRepos,
-        );
+        tip = await scannedPush(commonDir, remote, tip, found.name, knownRepos);
         if (tip.push && unreadBranches > 0) {
           tip.outcome = {
             action: "push-pr",

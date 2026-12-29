@@ -337,7 +337,11 @@ describe("worktrees", () => {
     // Commits made after the remote is cloned are on no remote.
     sweepable();
     const run = (cwd: string, ...args: string[]) =>
-      execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
+      execFileSync("git", args, {
+        cwd,
+        stdio: "pipe",
+        encoding: "utf8",
+      }).trim();
     const commitIn = (thread: string, text: string, from?: string) => {
       ensureWorktree("res", repo, dir(), thread);
       const wt = join(dir(), `res@${thread}`);
@@ -354,7 +358,8 @@ describe("worktrees", () => {
 
     const { out } = await cli("worktrees", "--json");
     const plan = JSON.parse(out[0] as string) as SweepPlan;
-    const item = (folder: string) => plan.items.find((i) => i.folder === folder);
+    const item = (folder: string) =>
+      plan.items.find((i) => i.folder === folder);
     const kept = item("res@outer");
     expect(kept?.action).toBe("keep");
     expect(item("res@inner")?.action).toBe("wait");
