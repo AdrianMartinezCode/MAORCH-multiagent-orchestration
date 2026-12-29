@@ -143,15 +143,15 @@ function heldNow(
 }
 
 /**
- * Why the item must stay after all, or what of `runs/` to move first. The slow
- * remote reads come first, so the local ones are fresh when the folder goes.
+ * Why the remote no longer lets the item go, or when its commits were made.
+ * These slow reads come first, before the folder is marked as being removed,
+ * so that a turn can still take it meanwhile.
  */
-async function recheck(
+async function recheckRemote(
   deps: ApplyDeps,
   item: SweepItem,
-  name: InstanceName,
   dir: string,
-): Promise<{ keep: string } | { runs: string[] }> {
+): Promise<{ keep: string } | { times: Map<string, number> }> {
   if (item.tips.length === 0) return { keep: "no commit could be read" };
   const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
   const shas = item.tips.map((tip) => tip.sha);
@@ -165,8 +165,20 @@ async function recheck(
     const outcome = outcomeOf(reads.get(sha), remote, true, false);
     if (outcome.action !== "remove") return { keep: outcome.reason };
   }
-  const times = await commitTimes(dir, shas);
+  return { times: await commitTimes(dir, shas) };
+}
 
+/**
+ * Why the item must stay after all, or what of `runs/` to move first. All local,
+ * so the reads are fresh when the folder goes.
+ */
+async function recheckLocal(
+  deps: ApplyDeps,
+  item: SweepItem,
+  name: InstanceName,
+  dir: string,
+  times: Map<string, number>,
+): Promise<{ keep: string } | { runs: string[] }> {
   const repo = await readRepo(dir);
   const changed = changedSince(repo, item, name);
   if (changed !== null) return { keep: changed };
@@ -250,9 +262,11 @@ async function removeItem(
 ): Promise<Result> {
   const name = parseWorktreeFolder(item.folder);
   if (!name) return kept("not a name the sweep removes");
+  const remote = await recheckRemote(deps, item, dir);
+  if ("keep" in remote) return kept(remote.keep);
   const release = markRemoving(item.folder);
   try {
-    const check = await recheck(deps, item, name, dir);
+    const check = await recheckLocal(deps, item, name, dir, remote.times);
     if ("keep" in check) return kept(check.keep);
     const result: Result = { action: "removed", reason: item.reason };
     const deleted: NonNullable<Result["deleted"]> = {};

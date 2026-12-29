@@ -275,6 +275,28 @@ describe("runSweep", () => {
     ).toHaveLength(1);
   });
 
+  it("lets a run take the folder while its removal reads the remote", async () => {
+    const item = merged();
+    let calls = 0;
+    const refused: unknown[] = [];
+    const { gh } = fakeGh(() => {
+      // The report file is there once applying has begun.
+      if (!existsSync(reportPath)) return;
+      calls++;
+      try {
+        ensureWorktree("res", repo, trees, `task:${item.id}`);
+      } catch (error) {
+        refused.push(error);
+      }
+    });
+
+    await sweep(gh);
+
+    expect(calls).toBeGreaterThan(0);
+    expect(refused).toEqual([]);
+    expect(existsSync(item.wt)).toBe(false);
+  });
+
   it("removes no further item once aborted while applying", async () => {
     await sweepRun();
     const items = [merged(), merged()];
