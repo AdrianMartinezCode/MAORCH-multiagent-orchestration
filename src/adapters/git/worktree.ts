@@ -52,6 +52,17 @@ export function worktreeName(agent: AgentId, thread?: string): WorktreeName {
   return { folder: name, branch: `agent/${name}` };
 }
 
+/** Folders the sweep is removing right now. */
+const removing = new Set<string>();
+
+/** Refuses `folder` in `ensureWorktree` until the returned function is called. */
+export function markRemoving(folder: string): () => void {
+  removing.add(folder);
+  return () => {
+    removing.delete(folder);
+  };
+}
+
 /**
  * The agent's own git worktree (ADR 0024), or the instance's for an
  * instantiated agent's thread (ADR 0051), created from `workspace` on first
@@ -66,6 +77,10 @@ export function ensureWorktree(
 ): string {
   const { folder, branch } = worktreeName(agent, thread);
   const path = resolve(join(worktreesDir, folder));
+  // The turn that asked is released and tries again.
+  if (removing.has(folder)) {
+    throw new Error(`worktree ${folder} is being removed by the sweep`);
+  }
   if (existsSync(join(path, ".git"))) return path;
   try {
     git(workspace, ["rev-parse", "--git-dir"]);

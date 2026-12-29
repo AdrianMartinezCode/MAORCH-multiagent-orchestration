@@ -159,10 +159,11 @@ const shasOf = (found: Pick<Found, "head" | "branch">) =>
     ...new Set([found.head?.sha, found.branch?.sha].filter((sha) => !!sha)),
   ] as string[];
 
-/** Why the folder must stay even when its commits are safe. */
-function folderBlockers(
-  store: SweepStore,
-  thread: string,
+/** A task that timed out or stalled keeps its folder and branch. */
+export const KEPT_TASK = "its task timed out or stalled";
+
+/** What in the worktree keeps the folder, even when its commits are safe. */
+export function folderBlockers(
   status: WorktreeState,
   locked: boolean,
 ): string[] {
@@ -172,9 +173,6 @@ function folderBlockers(
   );
   return [
     ...(locked ? ["the worktree is locked"] : []),
-    ...(keptAfterTimeout(store, thread)
-      ? ["its task timed out or stalled"]
-      : []),
     ...(status.changed.length > 0
       ? [`uncommitted changes in ${some(status.changed)}`]
       : []),
@@ -230,7 +228,10 @@ async function findItems(
     const path = w?.path ?? null;
     let status: WorktreeState | null = null;
     let refusal: string | null = null;
-    const blockers: string[] = [];
+    // Also for a branch with no worktree.
+    const blockers = keptAfterTimeout(deps.store, name.thread)
+      ? [KEPT_TASK]
+      : [];
     if (w && path !== null) {
       const owner = folderRepo.get(name.folder);
       if (w.main) refusal = "the folder is a clone, not a worktree";
@@ -239,9 +240,7 @@ async function findItems(
       } else if (existsSync(path)) {
         try {
           status = await readWorktree(path);
-          blockers.push(
-            ...folderBlockers(deps.store, name.thread, status, w.locked),
-          );
+          blockers.push(...folderBlockers(status, w.locked));
         } catch (error) {
           refusal = `the worktree cannot be read: ${message(error)}`;
         }
@@ -274,10 +273,14 @@ async function findItems(
 }
 
 /** When the folder or its branch was last written to; 0 when neither is there. */
-function diskTime(commonDir: string, found: Found): number {
+export function diskTime(
+  commonDir: string,
+  path: string | null,
+  branch: string,
+): number {
   const paths = [
-    ...(found.path ? [found.path] : []),
-    join(commonDir, "logs", "refs", "heads", found.name.branch),
+    ...(path ? [path] : []),
+    join(commonDir, "logs", "refs", "heads", branch),
   ];
   return Math.max(
     0,
@@ -286,7 +289,7 @@ function diskTime(commonDir: string, found: Found): number {
 }
 
 /** Reads the holds of items; the whole tree of a task counts. */
-function holds(store: SweepStore, now: number) {
+export function holds(store: SweepStore, now: number) {
   const open = store.tasks.list({ allUnfinished: true, limit: 0 });
   const trees = new Map<string, Task[]>();
 
@@ -335,7 +338,7 @@ function holds(store: SweepStore, now: number) {
 }
 
 /** The outcome of one commit from what was read, saying why when it could not be. */
-function outcomeOf(
+export function outcomeOf(
   read: TipRead | undefined,
   remote: RemoteFacts,
   fetch: boolean,
@@ -485,7 +488,7 @@ async function planRepo(
     await yieldToEvents();
     const shas = shasOf(found);
     const lastWrite = Math.max(
-      diskTime(commonDir, found),
+      diskTime(commonDir, found.path, found.name.branch),
       ...shas.map((sha) => times.get(sha) ?? 0),
     );
     const held = holdOf(found.name, lastWrite);

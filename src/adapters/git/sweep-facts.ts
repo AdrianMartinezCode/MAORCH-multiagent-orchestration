@@ -2,8 +2,8 @@
 // git and gh, async, one process at a time. Nothing here pushes, deletes or
 // moves a ref. Every failure rejects or reads as unknown, never as empty.
 import { execFile } from "node:child_process";
-import { realpath } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { lstat, realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import {
   type FileState,
   landedCommit,
@@ -137,7 +137,8 @@ function exec(
   });
 }
 
-const git = (cwd: string, args: readonly string[], input?: string) =>
+/** One git process with the sweep's environment and timeout; resolves stdout. */
+export const git = (cwd: string, args: readonly string[], input?: string) =>
   exec("git", args, cwd, input);
 
 const line = async (cwd: string, args: readonly string[]) =>
@@ -191,6 +192,52 @@ export async function readRepo(dir: string): Promise<LocalRepo> {
   return { commonDir, worktrees, branches };
 }
 
+/**
+ * Tracked files `git status` is told not to look at (assume-unchanged,
+ * skip-worktree) that are on disk and differ from the index. A missing one
+ * holds nothing to lose; one that cannot be compared counts as different.
+ */
+async function hiddenChanges(path: string): Promise<string[]> {
+  const tagged = await git(path, ["ls-files", "-v", "-z"]);
+  // `S` is skip-worktree; a lowercase tag is assume-unchanged.
+  const flagged = new Set(
+    tagged.split("\0").flatMap((e) => (/^[a-zS] /.test(e) ? [e.slice(2)] : [])),
+  );
+  if (flagged.size === 0) return [];
+  const differ: string[] = [];
+  const files: { file: string; blob: string }[] = [];
+  const staged = await git(path, ["ls-files", "-s", "-z"]);
+  for (const entry of staged.split("\0")) {
+    const tab = entry.indexOf("\t");
+    const file = entry.slice(tab + 1);
+    if (!flagged.has(file)) continue;
+    const [mode = "", blob = ""] = entry.slice(0, tab).split(" ");
+    const stats = await lstat(join(path, file)).catch((error) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    });
+    if (!stats) continue;
+    // `--stdin-paths` reads lines and unquotes one that starts with a quote.
+    if (!stats.isFile() || !mode.startsWith("100") || /^"|\n/.test(file)) {
+      differ.push(file);
+    } else {
+      files.push({ file, blob });
+    }
+  }
+  if (files.length > 0) {
+    const hashes = await git(
+      path,
+      ["hash-object", "--stdin-paths"],
+      files.map((f) => `${f.file}\n`).join(""),
+    );
+    const now = hashes.split("\n");
+    differ.push(
+      ...files.filter((f, i) => now[i] !== f.blob).map((f) => f.file),
+    );
+  }
+  return differ;
+}
+
 /** What a worktree folder holds; rejects when the folder is not itself a worktree. */
 export async function readWorktree(path: string): Promise<WorktreeState> {
   // A folder without its own `.git` would read as the repo around it.
@@ -237,6 +284,9 @@ export async function readWorktree(path: string): Promise<WorktreeState> {
     } else if (entry.startsWith("! ")) {
       state.ignored.push(entry.slice(2));
     }
+  }
+  for (const file of await hiddenChanges(path)) {
+    if (!state.changed.includes(file)) state.changed.push(file);
   }
   return state;
 }
