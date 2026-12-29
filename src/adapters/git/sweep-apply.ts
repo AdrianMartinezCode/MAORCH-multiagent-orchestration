@@ -6,9 +6,10 @@ import { existsSync } from "node:fs";
 import { appendFile, mkdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
+import type { AgentId } from "../../core/domain/types.ts";
 import {
+  agentbusBranch,
   type InstanceName,
-  parseAgentBranch,
   parseWorktreeFolder,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
@@ -106,8 +107,13 @@ const message = (error: unknown) =>
 const kept = (reason: string): Result => ({ action: "kept", reason });
 
 /** The human's own branches, whose holding a commit keeps it. */
-const ownBranches = (repo: LocalRepo) =>
-  repo.branches.filter((b) => !parseAgentBranch(b.name));
+const ownBranches = (repo: LocalRepo, agents: readonly AgentId[]) =>
+  repo.branches.filter((b) => !agentbusBranch(b.name, agents));
+
+/** The name of an item: of its folder, or of a loose branch with none. */
+const nameOf = (item: SweepItem, agents: readonly AgentId[]) =>
+  parseWorktreeFolder(item.folder) ??
+  (item.branch && agentbusBranch(item.branch.name, agents));
 
 /** How the repo no longer is as the plan saw it for this item, or null. */
 function changedSince(
@@ -160,6 +166,7 @@ async function recheckRemote(
   deps: ApplyDeps,
   item: SweepItem,
   dir: string,
+  agents: readonly AgentId[],
 ): Promise<{ keep: string } | { times: Map<string, number> }> {
   if (item.tips.length === 0) return { keep: "no commit could be read" };
   const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
@@ -168,7 +175,7 @@ async function recheckRemote(
     dir,
     remote,
     shas,
-    ownBranches(await readRepo(dir)),
+    ownBranches(await readRepo(dir), agents),
   );
   for (const sha of shas) {
     const outcome = outcomeOf(reads.get(sha), remote, true, false);
@@ -310,10 +317,11 @@ async function removeItem(
   deps: ApplyDeps,
   item: SweepItem,
   dir: string,
+  agents: readonly AgentId[],
 ): Promise<Result> {
-  const name = parseWorktreeFolder(item.folder);
+  const name = nameOf(item, agents);
   if (!name) return kept("not a name the sweep removes");
-  const remote = await recheckRemote(deps, item, dir);
+  const remote = await recheckRemote(deps, item, dir, agents);
   if ("keep" in remote) return kept(remote.keep);
   const release = markRemoving(item.folder);
   try {
@@ -372,16 +380,16 @@ async function publish(
   item: SweepItem,
   sha: string,
   dir: string,
-  knownRepos: readonly string[],
+  { knownRepos, agents }: SweepPlan,
 ): Promise<Result> {
-  const name = parseWorktreeFolder(item.folder);
+  const name = nameOf(item, agents);
   if (!name) return kept("not a name the sweep pushes");
   const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
   if ("unknown" in remote.prs) {
     return kept(`pull requests could not be listed: ${remote.prs.unknown}`);
   }
   const local = await readRepo(dir);
-  const reads = await readTips(dir, remote, [sha], ownBranches(local));
+  const reads = await readTips(dir, remote, [sha], ownBranches(local, agents));
   const outcome = outcomeOf(reads.get(sha), remote, true, false);
   if (outcome.action !== "push-pr" && outcome.action !== "open-pr") {
     return kept(outcome.reason);
@@ -469,7 +477,7 @@ const publishable = ({ outcome }: SweepTip) =>
 async function applyItem(
   deps: ApplyDeps,
   item: SweepItem,
-  knownRepos: readonly string[],
+  plan: SweepPlan,
   removals: Map<string, number>,
 ): Promise<Result[]> {
   const { repo } = item;
@@ -478,7 +486,7 @@ async function applyItem(
     if (tips.length > 0 && repo !== null) {
       const results: Result[] = [];
       for (const { sha } of tips) {
-        const result = await publish(deps, item, sha, repo, knownRepos).catch(
+        const result = await publish(deps, item, sha, repo, plan).catch(
           (error): Result => kept(message(error)),
         );
         // A stopped sweep says nothing about the commit.
@@ -493,7 +501,7 @@ async function applyItem(
         const reason = `over the limit of ${MAX_REMOVALS} removals in one sweep`;
         return [{ action: "waiting", reason }];
       }
-      const result = await removeItem(deps, item, repo);
+      const result = await removeItem(deps, item, repo, plan.agents);
       if (result.action === "removed") removals.set(repo, count + 1);
       return [result];
     }
@@ -524,7 +532,7 @@ export async function applySweep(
     // The holds are sync database reads, and a kept item awaits nothing else.
     await yieldToEvents();
     if (deps.signal?.aborted) break;
-    const results = await applyItem(deps, item, plan.knownRepos, removals);
+    const results = await applyItem(deps, item, plan, removals);
     for (const result of results) {
       const entry: SweepEntry = {
         sweep: report.sweep,

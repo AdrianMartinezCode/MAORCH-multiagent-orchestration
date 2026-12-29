@@ -46,6 +46,34 @@ export function parseAgentBranch(branch: string): InstanceName | null {
     : null;
 }
 
+/** Whether a branch is in the namespace agents branch in. */
+export const inAgentNamespace = (branch: string) =>
+  branch.startsWith(BRANCH_PREFIX);
+
+/**
+ * A branch agentbus made, by either name: `agent/<agent>@<thread>`, or a loose
+ * `agent/<agent>-…` or `agent/<agent>/…` an agent made itself. Null for any
+ * other, such as a static agent's own reused `agent/<agent>`, and for one that
+ * names no known agent: its origin is uncertain. A loose branch has no thread;
+ * its name stands in for one, so no record is found for it.
+ */
+export function agentbusBranch(
+  branch: string,
+  agents: readonly AgentId[],
+): InstanceName | null {
+  const instance = parseAgentBranch(branch);
+  if (instance || !inAgentNamespace(branch)) return instance;
+  const folder = branch.slice(BRANCH_PREFIX.length);
+  if (agents.includes(folder)) return null;
+  // The longest id, so that `data-curator-x` is not `data`'s.
+  const agent = agents
+    .filter((id) => ["-", "/"].some((s) => folder.startsWith(`${id}${s}`)))
+    .sort((a, b) => b.length - a.length)[0];
+  return agent === undefined
+    ? null
+    : { agent, thread: folder.replaceAll("/", "-"), folder, branch };
+}
+
 /** The remote branches only the sweep pushes. */
 export const SWEEP_BRANCH_PREFIX = "agentbus/";
 

@@ -7,9 +7,12 @@ import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import { FINAL_STATES, taskIdOf } from "../../core/domain/task.ts";
+import type { AgentId } from "../../core/domain/types.ts";
 import {
+  agentbusBranch,
   fromBugHunt,
   type InstanceName,
+  inAgentNamespace,
   type Outcome,
   type PushTarget,
   parseAgentBranch,
@@ -100,6 +103,8 @@ export type SweepPlan = {
   totals: Record<Action, number>;
   /** The common dir of every repo found, for the scan of a push. */
   knownRepos: string[];
+  /** Every agent's id; they tell which loose branches are agentbus's. */
+  agents: AgentId[];
 };
 
 export type SweepDeps = {
@@ -228,6 +233,7 @@ async function findItems(
   repo: LocalRepo,
   root: string,
   folderRepo: ReadonlyMap<string, string>,
+  agents: readonly AgentId[],
 ): Promise<{ instances: Found[]; statics: SweepItem[] }> {
   const registered = new Map(
     repo.worktrees.flatMap((w, index) =>
@@ -259,13 +265,16 @@ async function findItems(
   }
   const branches = new Map(repo.branches.map((b) => [b.name, b]));
   for (const b of repo.branches) {
-    const name = parseAgentBranch(b.name);
+    const name = agentbusBranch(b.name, agents);
     if (name) names.set(name.folder, name);
   }
 
   const instances: Found[] = [];
   for (const name of names.values()) {
-    const w = registered.get(name.folder);
+    // A loose branch has no folder, also when one happens to share its name.
+    const w = parseAgentBranch(name.branch)
+      ? registered.get(name.folder)
+      : undefined;
     const path = w?.path ?? null;
     let status: WorktreeState | null = null;
     let refusal: string | null = null;
@@ -392,12 +401,15 @@ export function huntCheck(
   let hunted: Set<string> | undefined;
 
   const read = async (): Promise<Set<string>> => {
-    const tips = [
-      ...repo.branches.map((b) => [parseAgentBranch(b.name), b.sha] as const),
-      ...repo.worktrees.map(
-        (w) => [parseWorktreeFolder(basename(w.path)), w.head] as const,
-      ),
-    ].flatMap(([name, sha]) => (name && sha && originOf(name) ? [sha] : []));
+    const tips = repo.worktrees.flatMap((w) => {
+      const name = parseWorktreeFolder(basename(w.path));
+      return name && w.head && originOf(name) ? [w.head] : [];
+    });
+    for (const b of repo.branches) {
+      const name = parseAgentBranch(b.name);
+      // A loose branch has no task tree to show it is no hunt's.
+      if (name ? originOf(name) : inAgentNamespace(b.name)) tips.push(b.sha);
+    }
     return notOnDefault(repo.commonDir, remote, tips);
   };
 
@@ -436,7 +448,8 @@ export function holds(store: SweepStore, now: number) {
     );
     if (waiting) return `a message in its thread is ${waiting.status}`;
     // Not as part of a longer name; the branch name ends with the folder's.
-    const named = new RegExp(`(?<![\\w-])${name.folder}(?![\\w-])`);
+    const folder = name.folder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const named = new RegExp(`(?<![\\w-])${folder}(?![\\w-])`);
     const naming = open.find((t) =>
       named.test(`${t.input}\n${t.workspace ?? ""}`),
     );
@@ -597,9 +610,16 @@ async function planRepo(
   folderRepo: ReadonlyMap<string, string>,
   knownRepos: readonly string[],
   holdOf: ReturnType<typeof holds>,
+  agents: readonly AgentId[],
 ): Promise<{ repo: SweepRepo; items: SweepItem[] }> {
   const { commonDir } = repo;
-  const { instances, statics } = await findItems(deps, repo, root, folderRepo);
+  const { instances, statics } = await findItems(
+    deps,
+    repo,
+    root,
+    folderRepo,
+    agents,
+  );
   const summary: SweepRepo = {
     commonDir,
     error: null,
@@ -624,7 +644,7 @@ async function planRepo(
         commonDir,
         remote,
         tips,
-        repo.branches.filter((b) => !parseAgentBranch(b.name)),
+        repo.branches.filter((b) => !agentbusBranch(b.name, agents)),
       );
       const present = await presentCommits(commonDir, [
         ...tips,
@@ -876,11 +896,13 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   const knownRepos = [...repos].sort();
 
   const holdOf = holds(deps.store, now);
+  const agents = deps.definitions.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
     repos: [],
     items: [],
     totals: { remove: 0, "open-pr": 0, "push-pr": 0, wait: 0, keep: 0 },
     knownRepos,
+    agents,
   };
   for (const commonDir of knownRepos) {
     deps.signal?.throwIfAborted();
@@ -892,6 +914,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
         folderRepo,
         knownRepos,
         holdOf,
+        agents,
       );
       plan.items.push(...planned.items);
       if (planned.items.length > 0 || planned.repo.evalTrials > 0) {
