@@ -127,6 +127,16 @@ export const MAX_OPEN_SWEEP_PRS = 5;
 const ALL = 1_000_000_000;
 const EVAL_CALLER = "evals:";
 const EVAL_WORKSPACES = `${sep}evals${sep}workspaces${sep}`;
+/**
+ * Folders only a tool writes to. They ignore themselves, so git lists what is
+ * in them one by one.
+ */
+const TOOL_CACHES = [
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+];
 /** Ignored folders and files a build makes again. */
 const REBUILDABLE = new Set([
   "node_modules",
@@ -134,10 +144,7 @@ const REBUILDABLE = new Set([
   "build",
   "coverage",
   ".venv",
-  "__pycache__",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
+  ...TOOL_CACHES,
   ".cache",
   ".turbo",
   ".vite",
@@ -149,14 +156,18 @@ const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * A rebuildable folder git ignores as a whole, or a known cache file. A file
- * listed on its own inside such a folder may be anything, such as a `.env` in
- * a tracked `build/`.
+ * Anything below a tool cache, a rebuildable folder git ignores as a whole, or
+ * a known cache file. A file listed on its own inside another such folder may
+ * be anything, such as a `.env` in a tracked `build/`.
  */
 const rebuildable = (path: string) =>
-  path.endsWith("/")
+  path
+    .split("/")
+    .slice(0, -1)
+    .some((folder) => TOOL_CACHES.includes(folder)) ||
+  (path.endsWith("/")
     ? REBUILDABLE.has(basename(path))
-    : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache";
+    : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache");
 
 const some = (list: readonly string[]) =>
   list.length > 3
