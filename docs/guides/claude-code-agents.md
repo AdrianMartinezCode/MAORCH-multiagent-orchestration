@@ -35,7 +35,50 @@ The agent never edits your checkout. The runner creates a worktree on first use 
 | `instantiated` | `data/worktrees/<agent>@<thread>` | `agent/<agent>@<thread>` |
 | A task with a `workspace` | one worktree per task in that repo ([ADR 0073](../decisions/0073-task-workspace.md)) | |
 
-Review or merge those branches yourself. `pnpm cli worktrees` lists them; `pnpm cli worktrees --prune` removes the idle ones with no changes and no commits.
+Review or merge those branches yourself, or let the sweep remove what is merged and open draft pull requests for the rest.
+
+### Sweeping worktrees and branches
+
+The sweep takes each instance worktree (`<agent>@<thread>`, a task's included) and `agent/<agent>@<thread>` branch, in every repo of a worktree, a stored task or an agent's `workspace`, and removes it, opens a pull request for its commits, or keeps it and says why ([ADR 0203](../decisions/0203-worktree-and-branch-sweep.md)).
+
+> **A sweep pushes and opens draft pull requests without asking.** It is off until you ask for it, with `serve --sweep-worktrees` or `worktrees --prune`.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm cli serve --sweep-worktrees` | One sweep at start, without delaying the start, then one an hour. A tick is skipped while a sweep runs. `run` ignores the flag, and with `--db :memory:` nothing is swept. |
+| `pnpm cli worktrees` | Dry run: each item, what would happen to it (`remove`, `open-pr`, `push-pr`, `wait`, `keep`), why, and totals. It never fetches and does not write the database, so it may answer `a fetch is needed`. `--json` prints the whole plan. |
+| `pnpm cli worktrees --prune` | One sweep now. Refused while a server holds the database. |
+| `pnpm cli worktrees --report` | The last sweep that wrote lines. |
+
+Pass the server's `--db` and `--worktrees` to these commands if it has its own. Beside the database, a sweep appends what it did, with the deleted shas, to `worktree-sweeps.jsonl`, and moves the untracked or ignored `runs/` of a worktree it removes to `worktree-files/<folder>/`.
+
+**What happens to commits.** Both the worktree's HEAD and its `agent/` branch are checked, against what `origin` has now. The first row that matches wins:
+
+| The commit | Outcome |
+| --- | --- |
+| is on the default branch, or landed there by squash or rebase | removed |
+| is in an open, merged or closed pull request | removed if still on the remote, else kept |
+| changes nothing against the default branch | kept |
+| is the tip of a remote branch, with no pull request | a draft pull request |
+| is inside a longer remote branch, with no pull request | kept |
+| is held by another worktree's or `agent/` branch's commit | waits for that one |
+| is in another local branch | kept, no pull request |
+| is on no remote | pushed, and a draft pull request |
+
+"Another local branch" is any not named `agent/<agent>@<thread>`: yours, and also one an agent made, such as `claude/*`, or a static agent's `agent/<agent>`. A closed pull request counts as decided: its commits are never pushed again.
+
+**Pushing.** Without force, to `agentbus/<task id or thread>-<sha7>` on the repo's `origin`, also when the commit is already the tip of another remote branch. The pull request has the commit's subject as title and names the agent (without its plugin), the task and the number of commits, never the task's text. Nothing is pushed if a new commit holds a known key format, a private key, a password in a URL or a secret file, or, unless GitHub says the repo is private, the folder name of another repo the sweep knows.
+
+**Holds.** Nothing is pushed or removed while a task in the item's task tree is not final, a message in its thread is queued or claimed, an open task's input names the folder or branch, or the tree was started by `evals:*`. It also waits 3 days after the task tree last changed, or 14 days after the last write when the database has no task for the item (a chat thread's worktree included).
+
+**Kept worktrees.** The folder and branch stay, though their commits can still get a pull request, when the task timed out or stalled, the worktree is locked, it has uncommitted changes or untracked files outside `runs/`, or ignored files other than rebuildable ones (`node_modules`, `dist`, `build`, `coverage`, `.venv`, `__pycache__`, tool caches). Also kept: a shallow clone, a repo with no `origin`, and anything a `git` or `gh` error leaves in doubt. Without a working `gh`, only commits on the default branch, or landed there, can go and nothing is pushed. A static agent's worktree is only listed, and eval trial worktrees are only counted. A commit is removed only when it, or what it changed, is on the remote, and no item is pushed and removed in the same sweep.
+
+**Limits.**
+
+- At most 5 sweep pull requests open per repo, and 100 removals per repo in one sweep; the rest wait.
+- The lock is per database. A server on another database that shares the worktrees folder does not stop `--prune`.
+- `worktree-sweeps.jsonl` gets a line for every item on every sweep and is never trimmed.
+- Commits an agent dropped with a reset are only in the worktree's reflog and go with the worktree.
 
 ## Frontmatter
 

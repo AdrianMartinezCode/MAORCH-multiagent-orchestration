@@ -21,6 +21,8 @@ import {
   addPluginSources,
   loadSources,
 } from "../adapters/definitions/sources.ts";
+import type { Gh } from "../adapters/git/sweep-facts.ts";
+import { runSweep, startSweeps } from "../adapters/git/sweep-run.ts";
 import { gitWorkspace } from "../adapters/git/workspace.ts";
 import { createApp } from "../adapters/http/app.ts";
 import { freePort, listenLocal } from "../adapters/http/start.ts";
@@ -103,6 +105,11 @@ export type StackOptions = {
   parallel?: number;
   /** Where agents' notes live; defaults to `data/memory` under the process root (ADR 0125). */
   memoryDir?: string;
+  /**
+   * Given: the worktree and branch sweep runs at start and hourly, with its
+   * report in `dataDir`. None: nothing is ever swept.
+   */
+  sweep?: { dataDir: string; gh?: Gh };
   /** Time and timers for the engine; defaults to the system clock. */
   clock?: Clock;
   /** Ids and tokens for the engine; defaults to the system ones. */
@@ -327,6 +334,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     parallel: opts.parallel ?? Number.POSITIVE_INFINITY,
     holding: () => dispatcher.holding,
   });
+  const { sweep } = opts;
+  const stopSweeps = sweep
+    ? startSweeps({
+        sweep: (signal) =>
+          runSweep({ store, definitions, worktreesDir, ...sweep, signal }),
+        clock,
+        warn,
+      })
+    : async () => {};
   return {
     dispatcher,
     fireSchedules: (now) =>
@@ -337,10 +353,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ),
     port,
     token,
-    close: () => {
+    close: async () => {
       stopWatchdog();
       stopPluginsWatch();
-      return server.close();
+      // Aborted at once; awaited last, so nothing is removed once closed.
+      const swept = stopSweeps();
+      await server.close();
+      await swept;
     },
   };
 }

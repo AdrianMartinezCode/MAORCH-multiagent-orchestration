@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AgentId } from "../../core/domain/types.ts";
+import { threadOfPart } from "../../core/domain/worktree-sweep.ts";
 
 export const git = (cwd: string, args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -51,6 +52,17 @@ export function worktreeName(agent: AgentId, thread?: string): WorktreeName {
   return { folder: name, branch: `agent/${name}` };
 }
 
+/** Folders the sweep is removing right now. */
+const removing = new Set<string>();
+
+/** Refuses `folder` in `ensureWorktree` until the returned function is called. */
+export function markRemoving(folder: string): () => void {
+  removing.add(folder);
+  return () => {
+    removing.delete(folder);
+  };
+}
+
 /**
  * The agent's own git worktree (ADR 0024), or the instance's for an
  * instantiated agent's thread (ADR 0051), created from `workspace` on first
@@ -65,6 +77,10 @@ export function ensureWorktree(
 ): string {
   const { folder, branch } = worktreeName(agent, thread);
   const path = resolve(join(worktreesDir, folder));
+  // The turn that asked is released and tries again.
+  if (removing.has(folder)) {
+    throw new Error(`worktree ${folder} is being removed by the sweep`);
+  }
   if (existsSync(join(path, ".git"))) return path;
   try {
     git(workspace, ["rev-parse", "--git-dir"]);
@@ -90,14 +106,10 @@ export function instanceWorktrees(
     const at = e.name.indexOf(AT);
     if (!e.isDirectory() || at <= 0) return [];
     const agent = e.name.slice(0, at);
-    const part = e.name.slice(at + 1);
-    const thread = part.startsWith(TASK_NAME)
-      ? `${TASK_THREAD}${part.slice(TASK_NAME.length)}`
-      : part;
     return [
       {
         agent,
-        thread,
+        thread: threadOfPart(e.name.slice(at + 1)),
         path: resolve(join(worktreesDir, e.name)),
         branch: `agent/${e.name}`,
       },

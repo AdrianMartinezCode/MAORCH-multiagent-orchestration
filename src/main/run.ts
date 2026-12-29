@@ -34,6 +34,8 @@ export type StartOptions = ClaudeOverrides & {
   stallMinutes?: number;
   /** Where agents' notes live (ADR 0125); sandboxes pass their own. */
   memoryDir?: string;
+  /** Sweep worktrees and branches at start and hourly; it pushes and opens PRs. */
+  sweepWorktrees?: boolean;
 };
 
 /**
@@ -82,6 +84,10 @@ function recoverAndStart(
     // The registry sits beside the database, so a sandbox's own database has its own (ADR 0154).
     ...(ctx.db !== undefined &&
       ctx.db !== ":memory:" && { pluginsFile: registryFileFor(ctx.db) }),
+    // The report and the kept files sit beside the database too.
+    ...(dev.sweepWorktrees &&
+      ctx.db !== undefined &&
+      ctx.db !== ":memory:" && { sweep: { dataDir: dirname(ctx.db) } }),
     onTurn: (o) => ctx.out(formatOutcome(o)),
     ...(dev.modelsConfig !== undefined && { modelsConfig: dev.modelsConfig }),
     claude: {

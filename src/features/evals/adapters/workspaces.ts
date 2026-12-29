@@ -82,17 +82,16 @@ export class GitWorkspaces implements EvalWorkspaces {
       }
     };
     if (taskWorkdir) {
-      let branch = "";
-      await attempt(async () => {
-        branch = await git(taskWorkdir, "branch", "--show-current");
-      });
       await attempt(() =>
         git(ws.path, "worktree", "remove", "--force", taskWorkdir),
       );
       await attempt(() =>
         rmSync(taskWorkdir, { recursive: true, force: true }),
       );
-      if (ws.source && branch !== "") {
+      // Only the branch made with the folder: the agent may have switched the
+      // worktree to a branch that is not the trial's to delete.
+      if (ws.source) {
+        const branch = `agent/${basename(taskWorkdir)}`;
         await attempt(() => git(ws.source as string, "branch", "-D", branch));
       }
     }

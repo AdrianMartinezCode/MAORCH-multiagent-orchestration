@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { mcpStdio } from "../adapters/cli/bridge-command.ts";
 import {
@@ -8,7 +8,9 @@ import {
   log,
   send,
   UsageError,
-  worktrees,
+  worktreesPlan,
+  worktreesPrune,
+  worktreesReport,
 } from "../adapters/cli/commands.ts";
 import { gate } from "../adapters/cli/gate-command.ts";
 import { models } from "../adapters/cli/models-command.ts";
@@ -17,8 +19,12 @@ import { teams } from "../adapters/cli/teams-command.ts";
 import { fsDefinitions } from "../adapters/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/git/workspace.ts";
 import type { TraceLimits } from "../adapters/sqlite/gate-store.ts";
-import { SqliteStore } from "../adapters/sqlite/sqlite-store.ts";
+import {
+  openReadOnlyStore,
+  SqliteStore,
+} from "../adapters/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/swipl/engine.ts";
+import { lockDatabase } from "../adapters/system/server-lock.ts";
 import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
@@ -58,6 +64,8 @@ commands:
         [--no-auth]                       no token for the page and API from this machine
         [--claude-bin <path>]             run Claude agents with another binary (page demos)
         [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)
+        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and
+                                          branches, pushes and opens draft pull requests
   models                                  providers, models, chains, routers and what each agent uses
   teams [--json]                          teams (lead, members), broken team files, agents in no team${featureUsage()}
   gate explain <agent> '<term>'           evaluate an action against the current rules, read-only
@@ -78,8 +86,9 @@ commands:
                                           print them to stderr and exit 2 (reads the hook's stdin)
   mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for
                                           Claude Desktop (reads data/externals/<name>.token)
-  worktrees [--prune]                     instance worktrees of instantiated Claude agents
-                                          (--prune: remove idle ones with nothing new)
+  worktrees [--json]                      what the worktree and branch sweep would do now
+  worktrees --prune                       run one sweep now (refuses while the server runs)
+  worktrees --report                      print what the last sweep did
 
 options:
   --db <path>       SQLite file (default data/agents.db)
@@ -194,6 +203,9 @@ export async function main(
     }
   }
 
+  // The sweep only reads the database, so it opens no store and migrates nothing.
+  if (command === "worktrees") return worktreesCommand(values, io);
+
   let limits: TraceLimits;
   try {
     limits = traceLimits(values["trace-max-mb"], values["trace-max-days"]);
@@ -202,27 +214,11 @@ export async function main(
     return 2;
   }
   const store = new SqliteStore(values.db, limits);
-  let registryWarning = "";
   const ctx: CommandContext = {
     store,
     db: values.db,
     agentsDir: values.agents,
-    // The registry's plugins too, read when a command asks for definitions, so
-    // `send audio.mixer` works as it does on the server (ADR 0154). An unreadable
-    // registry loads no plugins and warns once, so core still works, as on the server.
-    definitions: fsDefinitions(values.agents, () => {
-      try {
-        return registeredRoots(
-          registryFileFor(values.db),
-          corePluginRoot(values.agents).serverRoot,
-        );
-      } catch (err) {
-        const message = (err as Error).message;
-        if (message !== registryWarning) io.err(message);
-        registryWarning = message;
-        return [];
-      }
-    }),
+    definitions: definitionsOf(values.agents, values.db, io),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -271,6 +267,7 @@ export async function main(
           }),
           ...(values.memory !== undefined && { memoryDir: values.memory }),
           ...(values.models !== undefined && { modelsConfig: values.models }),
+          ...(values["sweep-worktrees"] && { sweepWorktrees: true }),
         });
         break;
       case "models":
@@ -312,9 +309,6 @@ export async function main(
         cancel(ctx, thread);
         break;
       }
-      case "worktrees":
-        worktrees(ctx, { prune: values.prune });
-        break;
       case "external": {
         const [action, name] = rest;
         if (!action || rest.length > 2) {
@@ -359,6 +353,75 @@ export async function main(
   } finally {
     store.close();
   }
+}
+
+/**
+ * `worktrees`: the dry run, `--prune` (one sweep) or `--report` (the last one).
+ * The database is read only.
+ */
+async function worktreesCommand(
+  values: ReturnType<typeof parse>["values"],
+  io: MainIO,
+): Promise<number> {
+  if (values.prune && values.report) {
+    io.err(
+      `error: worktrees takes --prune or --report, not both\n\n${usage()}`,
+    );
+    return 2;
+  }
+  const dataDir = dirname(values.db);
+  let release = () => {};
+  let store: ReturnType<typeof openReadOnlyStore> | undefined;
+  try {
+    if (values.report) {
+      await worktreesReport(dataDir, io.out);
+      return 0;
+    }
+    // A sweep changes things: never beside a server, which may run its own.
+    if (values.prune) release = lockDatabase(values.db).release;
+    store = openReadOnlyStore(values.db);
+    const ctx = {
+      store,
+      agentsDir: values.agents,
+      definitions: definitionsOf(values.agents, values.db, io),
+      out: io.out,
+    };
+    const dir = values.worktrees !== undefined && {
+      worktreesDir: values.worktrees,
+    };
+    if (values.prune) await worktreesPrune(ctx, dataDir, { ...dir });
+    else await worktreesPlan(ctx, { json: values.json, ...dir });
+    return 0;
+  } catch (e) {
+    io.err(`error: ${(e as Error).message}`);
+    return 1;
+  } finally {
+    store?.close();
+    release();
+  }
+}
+
+/**
+ * The definitions of `agentsDir` and the registry's plugins too, read when a
+ * command asks, so `send audio.mixer` works as it does on the server (ADR 0154).
+ * An unreadable registry loads no plugins and warns once, so core still works,
+ * as on the server.
+ */
+function definitionsOf(agentsDir: string, db: string, io: MainIO) {
+  let registryWarning = "";
+  return fsDefinitions(agentsDir, () => {
+    try {
+      return registeredRoots(
+        registryFileFor(db),
+        corePluginRoot(agentsDir).serverRoot,
+      );
+    } catch (err) {
+      const message = (err as Error).message;
+      if (message !== registryWarning) io.err(message);
+      registryWarning = message;
+      return [];
+    }
+  });
 }
 
 /**
@@ -408,6 +471,8 @@ export function parse(argv: string[]) {
       "url-file": { type: "string" },
       "claude-bin": { type: "string" },
       worktrees: { type: "string" },
+      "sweep-worktrees": { type: "boolean", default: false },
+      report: { type: "boolean", default: false },
       memory: { type: "string" },
       since: { type: "string" },
       stale: { type: "boolean", default: false },

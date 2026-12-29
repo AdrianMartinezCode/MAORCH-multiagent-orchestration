@@ -17,7 +17,7 @@ export const defaultWorktreesDir = (agentsDir: string) =>
 export type { InstanceInfo };
 
 /** Whether the thread's task is failed and has a `run.timeout` or `run.stalled` event. */
-function keptAfterTimeout(
+export function keptAfterTimeout(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): boolean {
@@ -37,6 +37,22 @@ const tryGit = (cwd: string, args: string[]): string | null => {
     return null;
   }
 };
+
+/**
+ * A worktree's commit and whether it has uncommitted changes, from one git
+ * process; the commit is null when git cannot say.
+ */
+function headAndStatus(path: string): { head: string | null; dirty: boolean } {
+  const out = tryGit(path, ["status", "--porcelain=v2", "--branch"]);
+  // A worktree git cannot read counts as dirty, never as clean.
+  if (out === null) return { head: null, dirty: true };
+  const lines = out.split("\n");
+  const oid = lines.find((l) => l.startsWith("# branch.oid "))?.split(" ")[2];
+  return {
+    head: oid && oid !== "(initial)" ? oid : null,
+    dirty: lines.some((l) => l !== "" && !l.startsWith("#")),
+  };
+}
 
 /** Every instance worktree, with what it holds and whether its thread has work. */
 export function listInstances(deps: {
@@ -59,13 +75,22 @@ export function listInstances(deps: {
     const workspace = spec
       ? (workspaceOf(deps.store, spec, w.thread)?.repo ?? null)
       : null;
+    const { head, dirty } = existsSync(w.path)
+      ? headAndStatus(w.path)
+      : { head: null, dirty: false };
+    // Both the worktree's HEAD and its branch: a detached or switched HEAD
+    // holds commits the branch does not.
     const ahead =
-      workspace === null
+      workspace === null || head === null
         ? null
-        : tryGit(workspace, ["rev-list", "--count", `HEAD..${w.branch}`]);
-    const status = existsSync(w.path)
-      ? tryGit(w.path, ["status", "--porcelain"])
-      : "";
+        : tryGit(workspace, [
+            "rev-list",
+            "--count",
+            head,
+            w.branch,
+            "--not",
+            "HEAD",
+          ]);
     const mine = deps.store
       .threadMessages(w.thread)
       .filter((m) => m.to === w.agent);
@@ -73,8 +98,7 @@ export function listInstances(deps: {
       ...w,
       folder: relative(deps.worktreesDir, w.path),
       ahead: ahead === null ? null : Number(ahead),
-      // A worktree git cannot read counts as dirty: never prune it blind.
-      dirty: status === null || status !== "",
+      dirty,
       pending: mine.filter(
         (m) => m.status === "queued" || m.status === "claimed",
       ).length,
@@ -83,21 +107,4 @@ export function listInstances(deps: {
       kept: keptAfterTimeout(deps.store, w.thread),
     };
   });
-}
-
-/** Safe to remove: no work waiting, nothing uncommitted, no commits to lose, not kept. */
-export const prunable = (i: InstanceInfo) =>
-  i.workspace !== null &&
-  i.pending === 0 &&
-  !i.dirty &&
-  i.ahead === 0 &&
-  !i.kept;
-
-/** Removes an instance's worktree and its branch (which holds nothing new). */
-export function removeInstance(i: InstanceInfo): void {
-  if (!prunable(i) || i.workspace === null) {
-    throw new Error(`instance ${i.folder} is not safe to remove`);
-  }
-  git(i.workspace, ["worktree", "remove", i.path]);
-  git(i.workspace, ["branch", "-d", i.branch]);
 }
