@@ -241,8 +241,29 @@ export async function readWorktree(path: string): Promise<WorktreeState> {
   return state;
 }
 
+/** The committer time of each commit, epoch ms. */
+export async function commitTimes(
+  dir: string,
+  shas: readonly string[],
+): Promise<Map<string, number>> {
+  const out = await git(
+    dir,
+    ["log", "--no-walk", "--no-show-signature", "--format=%H %ct", "--stdin"],
+    shas.map((sha) => `${sha}\n`).join(""),
+  );
+  return new Map(
+    out
+      .split("\n")
+      .filter((l) => l !== "")
+      .map((l) => {
+        const [sha = "", time] = l.split(" ");
+        return [sha, Number(time) * 1000];
+      }),
+  );
+}
+
 /** Which of `shas` are commits this clone has. */
-async function presentCommits(
+export async function presentCommits(
   dir: string,
   shas: Iterable<string>,
 ): Promise<Set<string>> {

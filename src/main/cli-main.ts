@@ -9,6 +9,7 @@ import {
   send,
   UsageError,
   worktrees,
+  worktreesPlan,
 } from "../adapters/cli/commands.ts";
 import { gate } from "../adapters/cli/gate-command.ts";
 import { models } from "../adapters/cli/models-command.ts";
@@ -17,7 +18,10 @@ import { teams } from "../adapters/cli/teams-command.ts";
 import { fsDefinitions } from "../adapters/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/git/workspace.ts";
 import type { TraceLimits } from "../adapters/sqlite/gate-store.ts";
-import { SqliteStore } from "../adapters/sqlite/sqlite-store.ts";
+import {
+  openReadOnlyStore,
+  SqliteStore,
+} from "../adapters/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/swipl/engine.ts";
 import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
@@ -194,6 +198,35 @@ export async function main(
     }
   }
 
+  // The sweep's dry run changes nothing, so it reads the database read only,
+  // with no migration, and opens no store.
+  if (command === "worktrees" && !values.prune) {
+    let store: ReturnType<typeof openReadOnlyStore> | undefined;
+    try {
+      store = openReadOnlyStore(values.db);
+      await worktreesPlan(
+        {
+          store,
+          agentsDir: values.agents,
+          definitions: definitionsOf(values.agents, values.db, io),
+          out: io.out,
+        },
+        {
+          json: values.json,
+          ...(values.worktrees !== undefined && {
+            worktreesDir: values.worktrees,
+          }),
+        },
+      );
+      return 0;
+    } catch (e) {
+      io.err(`error: ${(e as Error).message}`);
+      return 1;
+    } finally {
+      store?.close();
+    }
+  }
+
   let limits: TraceLimits;
   try {
     limits = traceLimits(values["trace-max-mb"], values["trace-max-days"]);
@@ -202,27 +235,11 @@ export async function main(
     return 2;
   }
   const store = new SqliteStore(values.db, limits);
-  let registryWarning = "";
   const ctx: CommandContext = {
     store,
     db: values.db,
     agentsDir: values.agents,
-    // The registry's plugins too, read when a command asks for definitions, so
-    // `send audio.mixer` works as it does on the server (ADR 0154). An unreadable
-    // registry loads no plugins and warns once, so core still works, as on the server.
-    definitions: fsDefinitions(values.agents, () => {
-      try {
-        return registeredRoots(
-          registryFileFor(values.db),
-          corePluginRoot(values.agents).serverRoot,
-        );
-      } catch (err) {
-        const message = (err as Error).message;
-        if (message !== registryWarning) io.err(message);
-        registryWarning = message;
-        return [];
-      }
-    }),
+    definitions: definitionsOf(values.agents, values.db, io),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -313,7 +330,13 @@ export async function main(
         break;
       }
       case "worktrees":
-        worktrees(ctx, { prune: values.prune });
+        // Without --prune the dry run above already answered.
+        worktrees(ctx, {
+          prune: values.prune,
+          ...(values.worktrees !== undefined && {
+            worktreesDir: values.worktrees,
+          }),
+        });
         break;
       case "external": {
         const [action, name] = rest;
@@ -359,6 +382,29 @@ export async function main(
   } finally {
     store.close();
   }
+}
+
+/**
+ * The definitions of `agentsDir` and the registry's plugins too, read when a
+ * command asks, so `send audio.mixer` works as it does on the server (ADR 0154).
+ * An unreadable registry loads no plugins and warns once, so core still works,
+ * as on the server.
+ */
+function definitionsOf(agentsDir: string, db: string, io: MainIO) {
+  let registryWarning = "";
+  return fsDefinitions(agentsDir, () => {
+    try {
+      return registeredRoots(
+        registryFileFor(db),
+        corePluginRoot(agentsDir).serverRoot,
+      );
+    } catch (err) {
+      const message = (err as Error).message;
+      if (message !== registryWarning) io.err(message);
+      registryWarning = message;
+      return [];
+    }
+  });
 }
 
 /**

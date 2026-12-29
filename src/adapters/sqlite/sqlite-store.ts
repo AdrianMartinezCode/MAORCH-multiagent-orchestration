@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type Database from "better-sqlite3";
+import { existsSync } from "node:fs";
+import Database from "better-sqlite3";
 import type { TurnStep } from "../../core/domain/steps.ts";
 import type {
   AgentId,
@@ -68,6 +69,31 @@ import { SqliteSubscriptions } from "./subscriptions.ts";
 import { SqliteTasks } from "./tasks.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
+
+function threadMessages(
+  db: Database.Database,
+  thread: string,
+): StoredMessage[] {
+  return (
+    db
+      .prepare("SELECT * FROM messages WHERE thread = ? ORDER BY seq")
+      .all(thread) as MessageRow[]
+  ).map(toStored);
+}
+
+/**
+ * The tasks and messages of an existing database, opened read only: no
+ * migration, no journal mode change, and a missing file is not created.
+ */
+export function openReadOnlyStore(path: string) {
+  if (!existsSync(path)) throw new Error(`no database at ${path}`);
+  const db = new Database(path, { readonly: true, fileMustExist: true });
+  return {
+    tasks: new SqliteTasks(db),
+    threadMessages: (thread: string) => threadMessages(db, thread),
+    close: () => void db.close(),
+  };
+}
 
 // The feature repositories (`plans`, `feedback`, ...) are built from the shared
 // database by each feature's `stores` slot in the constructor; this merge gives
@@ -341,11 +367,7 @@ export class SqliteStore implements Store {
   }
 
   threadMessages(thread: string): StoredMessage[] {
-    return (
-      this.db
-        .prepare("SELECT * FROM messages WHERE thread = ? ORDER BY seq")
-        .all(thread) as MessageRow[]
-    ).map(toStored);
+    return threadMessages(this.db, thread);
   }
 
   activeBefore(iso: string): ActiveMessage[] {

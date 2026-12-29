@@ -17,7 +17,7 @@ export const defaultWorktreesDir = (agentsDir: string) =>
 export type { InstanceInfo };
 
 /** Whether the thread's task is failed and has a `run.timeout` or `run.stalled` event. */
-function keptAfterTimeout(
+export function keptAfterTimeout(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): boolean {

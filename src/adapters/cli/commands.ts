@@ -10,6 +10,8 @@ import {
   prunable,
   removeInstance,
 } from "../claude/instances.ts";
+import { ghCli } from "../git/sweep-facts.ts";
+import { planSweep, type SweepStore } from "../git/sweep-plan.ts";
 import { saveToken, tokenFile } from "./bridge-command.ts";
 import { formatLogRow } from "./format.ts";
 import { hookEntry } from "./notices-hook.ts";
@@ -184,6 +186,45 @@ export function external(
   ctx.out(
     `Agents accept its tasks with accepts_tasks_from: [external:${name}] (or "*").`,
   );
+}
+
+/**
+ * Shows what the worktree and branch sweep would do with each item
+ * (docs/plan/worktree-sweep/spec.md). It does not fetch and changes nothing.
+ */
+export async function worktreesPlan(
+  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+    store: SweepStore;
+  },
+  opts: { worktreesDir?: string; json?: boolean } = {},
+): Promise<void> {
+  const plan = await planSweep({
+    store: ctx.store,
+    definitions: ctx.definitions,
+    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
+    gh: ghCli(),
+    fetch: false,
+  });
+  if (opts.json) {
+    ctx.out(JSON.stringify(plan));
+    return;
+  }
+  const list = (repo: string | null) => {
+    for (const i of plan.items.filter((i) => i.repo === repo)) {
+      ctx.out(`${i.folder}  ${i.action}  ${i.reason}`);
+    }
+  };
+  for (const repo of plan.repos) {
+    ctx.out(`repo ${repo.commonDir}`);
+    if (repo.error !== null) ctx.out(repo.error);
+    list(repo.commonDir);
+    if (repo.evalTrials > 0) {
+      ctx.out(`eval trial worktrees: ${repo.evalTrials}`);
+    }
+  }
+  list(null);
+  const totals = Object.entries(plan.totals).map(([a, n]) => `${a} ${n}`);
+  ctx.out(`totals: ${totals.join(", ")}`);
 }
 
 /**

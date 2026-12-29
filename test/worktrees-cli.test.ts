@@ -3,12 +3,16 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SweepPlan } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
@@ -20,6 +24,7 @@ let root: string;
 let repo: string;
 let agents: string;
 let db: string;
+let path: string | undefined;
 const dir = () => join(root, "data", "worktrees");
 
 beforeEach(() => {
@@ -61,8 +66,21 @@ beforeEach(() => {
     hops: 0,
   });
   store.close();
+  // The CLI runs the real `gh`, so a fake one goes first on PATH.
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, "gh"),
+    `#!/bin/sh\nif [ "$1" = "pr" ]; then echo '[]'; else echo '{"isPrivate":true}'; fi\n`,
+    { mode: 0o755 },
+  );
+  path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  process.env.PATH = path;
+  rmSync(root, { recursive: true, force: true });
+});
 
 async function cli(...args: string[]) {
   const out: string[] = [];
@@ -75,15 +93,80 @@ async function cli(...args: string[]) {
 }
 
 describe("worktrees", () => {
-  it("lists instance worktrees with their state", async () => {
+  const FOLDERS = ["res@ahead", "res@busy", "res@dirty", "res@idle"];
+  const line = (folder: string) =>
+    expect.stringMatching(new RegExp(`^${folder} {2}keep {2}\\S`));
+
+  it("lists each item with its action and reason", async () => {
     const { code, out } = await cli("worktrees");
     expect(code).toBe(0);
-    expect(out).toEqual([
-      "res@ahead  agent/res@ahead  idle, 1 ahead",
-      "res@busy  agent/res@busy  1 pending, 0 ahead",
-      "res@dirty  agent/res@dirty  idle, 0 ahead, uncommitted changes",
-      "res@idle  agent/res@idle  idle, 0 ahead",
-    ]);
+    for (const folder of FOLDERS) expect(out).toContainEqual(line(folder));
+  });
+
+  it("counts each action in a totals line", async () => {
+    const { out } = await cli("worktrees");
+    const totals = out.find((l) => l.startsWith("totals:"));
+    expect(totals).toBeDefined();
+    for (const [action, n] of [
+      ["remove", 0],
+      ["open-pr", 0],
+      ["push-pr", 0],
+      ["wait", 0],
+      ["keep", 4],
+    ] as const) {
+      expect(totals).toMatch(
+        new RegExp(
+          `(?<![\\w-])${action}[ :=]+${n}\\b|\\b${n} ${action}(?![\\w-])`,
+        ),
+      );
+    }
+  });
+
+  it("prints the plan as one line of JSON with --json", async () => {
+    const { code, out } = await cli("worktrees", "--json");
+    expect(code).toBe(0);
+    expect(out).toHaveLength(1);
+    const plan = JSON.parse(out[0] as string) as SweepPlan;
+    expect(plan.items.map((i) => i.folder).sort()).toEqual(FOLDERS);
+    expect(plan.repos).toHaveLength(1);
+    expect(plan.totals).toEqual({
+      remove: 0,
+      "open-pr": 0,
+      "push-pr": 0,
+      wait: 0,
+      keep: 4,
+    });
+  });
+
+  it("reads the worktrees folder given by --worktrees", async () => {
+    const other = join(realpathSync(root), "other-trees");
+    ensureWorktree("res", repo, other, "elsewhere");
+    const { out } = await cli("worktrees", "--worktrees", other, "--json");
+    const plan = JSON.parse(out[0] as string) as SweepPlan;
+    expect(plan.items.find((i) => i.folder === "res@elsewhere")?.path).toBe(
+      join(other, "res@elsewhere"),
+    );
+  });
+
+  it("lists the plan without writing to the database", async () => {
+    const state = () => ({
+      bytes: readFileSync(db).toString("base64"),
+      mtime: statSync(db).mtimeMs,
+    });
+    const before = state();
+    const { out } = await cli("worktrees");
+    expect(out).toContainEqual(expect.stringMatching(/^totals:/));
+    expect(state()).toEqual(before);
+  });
+
+  it("fails on a database that does not exist, and does not create it", async () => {
+    const missing = join(root, "missing.db");
+    const code = await main(
+      ["worktrees", "--db", missing, "--agents", agents],
+      { out: () => {}, err: () => {} },
+    );
+    expect(code).toBe(1);
+    expect(existsSync(missing)).toBe(false);
   });
 
   it("prunes only idle, clean worktrees with nothing ahead, and their branches", async () => {
@@ -116,20 +199,16 @@ describe("worktrees", () => {
     return wt;
   }
 
-  it("counts and keeps a commit made on a detached HEAD", async () => {
+  it("lists and keeps a commit made on a detached HEAD", async () => {
     const wt = commitOffBranch("detached", "checkout", "--detach");
-    expect((await cli("worktrees")).out).toContain(
-      "res@detached  agent/res@detached  idle, 1 ahead",
-    );
+    expect((await cli("worktrees")).out).toContainEqual(line("res@detached"));
     await cli("worktrees", "--prune");
     expect(existsSync(wt)).toBe(true);
   });
 
-  it("counts and keeps a commit made on a branch the worktree switched to", async () => {
+  it("lists and keeps a commit made on a branch the worktree switched to", async () => {
     const wt = commitOffBranch("side", "switch", "-c", "side");
-    expect((await cli("worktrees")).out).toContainEqual(
-      expect.stringMatching(/^res@side {2}\S+ {2}idle, 1 ahead$/),
-    );
+    expect((await cli("worktrees")).out).toContainEqual(line("res@side"));
     await cli("worktrees", "--prune");
     expect(existsSync(wt)).toBe(true);
   });
