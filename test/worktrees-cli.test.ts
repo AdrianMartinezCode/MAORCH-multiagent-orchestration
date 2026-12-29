@@ -333,6 +333,37 @@ describe("worktrees", () => {
     expect(existsSync(wt)).toBe(true);
   });
 
+  it("says why a commit waits for a commit that is kept", async () => {
+    // Commits made after the remote is cloned are on no remote.
+    sweepable();
+    const run = (cwd: string, ...args: string[]) =>
+      execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
+    const commitIn = (thread: string, text: string, from?: string) => {
+      ensureWorktree("res", repo, dir(), thread);
+      const wt = join(dir(), `res@${thread}`);
+      if (from) run(wt, "reset", "-q", "--hard", from);
+      writeFileSync(join(wt, `${thread}.txt`), text);
+      run(wt, "add", ".");
+      const who = ["-c", "user.email=t@t", "-c", "user.name=t"];
+      run(wt, ...who, "commit", "-qm", "work");
+      return run(wt, "rev-parse", "HEAD");
+    };
+    const inner = commitIn("inner", "work\n");
+    const url = "https://user:hunter2@host.example/x\n";
+    const outer = commitIn("outer", url, inner);
+
+    const { out } = await cli("worktrees", "--json");
+    const plan = JSON.parse(out[0] as string) as SweepPlan;
+    const item = (folder: string) => plan.items.find((i) => i.folder === folder);
+    const kept = item("res@outer");
+    expect(kept?.action).toBe("keep");
+    expect(item("res@inner")?.action).toBe("wait");
+    expect(item("res@inner")?.reason).toContain(
+      `held by ${outer.slice(0, 7)}, which is kept: ${kept?.tips[0]?.outcome.reason}`,
+    );
+    expect(item("res@inner")?.reason).not.toContain("goes first");
+  });
+
   it("lists and keeps a commit made on a branch the worktree switched to", async () => {
     const wt = commitOffBranch("side", "switch", "-c", "side");
     expect((await cli("worktrees")).out).toContainEqual(line("res@side"));

@@ -562,7 +562,10 @@ async function planRepo(
     });
   }
   items.sort((a, b) => a.folder.localeCompare(b.folder));
-  if (remote) oneRequestPerCommit(items, instances, remote);
+  if (remote) {
+    oneRequestPerCommit(items, instances, remote);
+    sayWhyHolderStays(items, instances);
+  }
   return { repo: summary, items: [...items, ...statics] };
 }
 
@@ -610,6 +613,40 @@ function oneRequestPerCommit(
         sha: tip.sha,
         outcome: { action: "wait", for: tip.sha, reason },
       };
+    });
+    const found = instances.find((f) => f.name.folder === item.folder);
+    if (changed && found) Object.assign(item, summarize(found, item.tips));
+  }
+}
+
+/**
+ * A commit waiting for the one that holds it says so when that one is kept, and
+ * why. Only the reason changes.
+ */
+function sayWhyHolderStays(
+  items: SweepItem[],
+  instances: readonly Found[],
+): void {
+  const all = items.flatMap((item) => item.tips);
+  /** Why the commit is kept; undefined when a sweep may still publish it. */
+  const keptFor = (sha: string) => {
+    const same = all.filter((t) => t.sha === sha).map((t) => t.outcome);
+    const goes = same.some(
+      (o) => o.action === "push-pr" || o.action === "open-pr",
+    );
+    return goes ? undefined : same.find((o) => o.action === "keep")?.reason;
+  };
+  for (const item of items) {
+    let changed = false;
+    item.tips = item.tips.map((tip) => {
+      const { outcome } = tip;
+      // A commit waiting for itself waits for a pull request, not a holder.
+      if (outcome.action !== "wait" || outcome.for === tip.sha) return tip;
+      const why = keptFor(outcome.for);
+      if (why === undefined) return tip;
+      changed = true;
+      const reason = `held by ${outcome.for.slice(0, 7)}, which is kept: ${why}`;
+      return { sha: tip.sha, outcome: { ...outcome, reason } };
     });
     const found = instances.find((f) => f.name.folder === item.folder);
     if (changed && found) Object.assign(item, summarize(found, item.tips));
