@@ -309,6 +309,31 @@ describe("the sweep and loose agent branches", () => {
     expect(created).toEqual([]);
   });
 
+  it("keeps a loose branch off a public repository when a thread has its name", async () => {
+    unpushedBranch("agent/builder-xyz");
+    const { id } = store.enqueue({
+      thread: "builder-xyz",
+      from: "coder",
+      to: "res",
+      kind: "tell",
+      body: "hello",
+      hops: 0,
+    });
+    store.claimNext();
+    store.complete(id);
+    const { gh, created } = fakeGh(false);
+
+    const planned = await plan(gh);
+
+    expect(itemOf(planned, "builder-xyz")).toMatchObject({
+      action: "keep",
+      reason: expect.stringMatching(/bug hunt/i),
+    });
+    await apply(planned, gh);
+    expect(originHeads()).toEqual(["main"]);
+    expect(created).toEqual([]);
+  });
+
   it.each(["agent/builder-x", "agent/hex-phase-4", "agent/coder"])(
     "publishes no task commit that %s holds too on a public repository",
     async (other) => {
