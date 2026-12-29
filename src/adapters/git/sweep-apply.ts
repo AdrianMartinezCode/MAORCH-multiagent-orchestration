@@ -14,6 +14,7 @@ import {
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   sameRepo,
+  scanPublished,
 } from "../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
@@ -35,6 +36,7 @@ import {
   KEPT_TASK,
   MAX_OPEN_SWEEP_PRS,
   outcomeOf,
+  pushTarget,
   type SweepItem,
   type SweepPlan,
   type SweepStore,
@@ -345,13 +347,7 @@ async function publish(
   // A commit on a remote branch publishes nothing new.
   if (outcome.action === "push-pr") {
     const tip = { sha, outcome };
-    const scanned = await scannedPush(
-      dir,
-      remote,
-      tip,
-      name.thread,
-      knownRepos,
-    );
+    const scanned = await scannedPush(dir, remote, tip, name, knownRepos);
     if (!scanned.push) return kept(scanned.outcome.reason);
   }
   const commits = await git(dir, [
@@ -372,6 +368,12 @@ async function publish(
     commits: Number(commits),
     subject: subject.trim(),
   });
+  // Also for `open-pr`, which `scannedPush` does not see.
+  const unsafe = scanPublished(
+    { ...name, title: text.title },
+    pushTarget(dir, remote, knownRepos),
+  );
+  if (unsafe !== null) return kept(unsafe);
   const branch = pushBranch(name.thread, sha);
   const times = await commitTimes(dir, [sha]);
   // `pushurl` or `pushInsteadOf` can send a push to a repo nothing was checked on.

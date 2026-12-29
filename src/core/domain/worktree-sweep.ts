@@ -234,17 +234,28 @@ const wholeName = (name: string) =>
     "i",
   );
 
-/** Why the commits must not be pushed, or null. Never quotes a secret. */
-export function scanOutgoing(
-  commits: readonly OutgoingCommit[],
-  repo: { isPrivate: boolean; otherRepos: readonly string[] },
-): string | null {
+/** Where a push goes: what it must not publish depends on it. */
+export type PushTarget = {
+  isPrivate: boolean;
+  otherRepos: readonly string[];
+};
+
+/** What must not be published: secrets and, in public, other repos' names. */
+function patternsFor(repo: PushTarget): [string, RegExp][] {
   const names: [string, RegExp][] = repo.isPrivate
     ? []
     : repo.otherRepos
         .filter((name) => name !== "")
         .map((name) => [`the name of repository ${name}`, wholeName(name)]);
-  const patterns = [...SECRETS, ...names];
+  return [...SECRETS, ...names];
+}
+
+/** Why the commits must not be pushed, or null. Never quotes a secret. */
+export function scanOutgoing(
+  commits: readonly OutgoingCommit[],
+  repo: PushTarget,
+): string | null {
+  const patterns = patternsFor(repo);
   for (const commit of commits) {
     const at = `commit ${commit.sha.slice(0, 7)}`;
     const file = commit.paths.find((path) => SECRET_FILE.test(path));
@@ -254,6 +265,28 @@ export function scanOutgoing(
     if (found) return `${at} holds ${found[0]}`;
   }
   return null;
+}
+
+/** A plugin agent's id names its plugin, which may be private. */
+const shownAgent = (agent: AgentId) => agent.replace(/^[a-z0-9-]+\./, "");
+
+/**
+ * Why the names a push publishes must not be, or null: what varies in the
+ * branch name and the PR text, not their fixed words.
+ */
+export function scanPublished(
+  input: { agent: AgentId; thread: string; title?: string },
+  repo: PushTarget,
+): string | null {
+  const texts = [
+    taskIdOf(input.thread) ?? input.thread,
+    shownAgent(input.agent),
+    input.title ?? "",
+  ];
+  const found = patternsFor(repo).find(([, re]) =>
+    texts.some((text) => re.test(text)),
+  );
+  return found ? `the branch name or pull request text holds ${found[0]}` : null;
 }
 
 /** The draft PR's title and body; never the task's text. */
@@ -269,8 +302,7 @@ export function prText(input: {
     body: [
       "Opened by the agentbus worktree sweep for commits that had no pull request.",
       "",
-      // A plugin agent's id names its plugin, which may be private.
-      `- Agent: ${input.agent.replace(/^[a-z0-9-]+\./, "")}`,
+      `- Agent: ${shownAgent(input.agent)}`,
       task ? `- Task: ${task}` : `- Thread: ${input.thread}`,
       `- Commits: ${input.commits}`,
     ].join("\n"),

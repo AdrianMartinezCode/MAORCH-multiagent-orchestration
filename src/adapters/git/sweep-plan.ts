@@ -15,6 +15,8 @@ import {
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   scanOutgoing,
+  scanPublished,
+  type PushTarget,
   tipOutcome,
 } from "../../core/domain/worktree-sweep.ts";
 import type { Definitions } from "../../ports/definitions.ts";
@@ -378,12 +380,21 @@ export function outcomeOf(
   return tipOutcome(read);
 }
 
+export const pushTarget = (
+  repo: string,
+  remote: RemoteFacts,
+  knownRepos: readonly string[],
+): PushTarget => ({
+  isPrivate: remote.isPrivate,
+  otherRepos: otherRepoNames(repo, knownRepos, remote.url),
+});
+
 /** A push only goes ahead when nothing it publishes is secret. */
 export async function scannedPush(
   repo: string,
   remote: RemoteFacts,
   tip: SweepTip,
-  thread: string,
+  name: InstanceName,
   knownRepos: readonly string[],
 ): Promise<SweepTip> {
   const keep = (reason: string): SweepTip => ({
@@ -392,12 +403,10 @@ export async function scannedPush(
   });
   try {
     const commits = await outgoingCommits(repo, remote, tip.sha);
-    const why = scanOutgoing(commits, {
-      isPrivate: remote.isPrivate,
-      otherRepos: otherRepoNames(repo, knownRepos, remote.url),
-    });
+    const target = pushTarget(repo, remote, knownRepos);
+    const why = scanOutgoing(commits, target) ?? scanPublished(name, target);
     if (why !== null) return keep(why);
-    const branch = pushBranch(thread, tip.sha);
+    const branch = pushBranch(name.thread, tip.sha);
     return { ...tip, push: { branch, commits: commits.length } };
   } catch (error) {
     return keep(message(error));
@@ -522,7 +531,7 @@ async function planRepo(
           commonDir,
           remote,
           tip,
-          found.name.thread,
+          found.name,
           knownRepos,
         );
         if (tip.push && unreadBranches > 0) {

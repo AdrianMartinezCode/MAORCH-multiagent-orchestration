@@ -12,12 +12,36 @@ import {
   pushBranch,
   removable,
   scanOutgoing,
+  scanPublished,
   type TipFacts,
   threadOfPart,
   tipOutcome,
 } from "../src/core/domain/worktree-sweep.ts";
 
 // The pure rules of the sweep (docs/plan/worktree-sweep/spec.md).
+
+describe("scanPublished", () => {
+  const publicRepo = { isPrivate: false, otherRepos: ["otherproj"] };
+  const clean = { agent: "builder", thread: "task:t_1" };
+
+  it.each([
+    ["the thread", { ...clean, thread: "fix-otherproj" }],
+    ["the agent name", { ...clean, agent: "otherproj" }],
+    ["the PR title", { ...clean, title: "copy from otherproj" }],
+  ])("names why a public push must not publish %s", (_, input) => {
+    expect(scanPublished(input, publicRepo)).toEqual(expect.any(String));
+  });
+
+  it("lets a private repository publish another repository's name", () => {
+    const input = { ...clean, thread: "fix-otherproj" };
+    expect(scanPublished(input, { ...publicRepo, isPrivate: true })).toBeNull();
+  });
+
+  it("ignores the words of the fixed PR text and branch prefix", () => {
+    const otherRepos = ["sweep", "agentbus"];
+    expect(scanPublished(clean, { isPrivate: false, otherRepos })).toBeNull();
+  });
+});
 
 describe("names", () => {
   it("reads an instance worktree folder", () => {
