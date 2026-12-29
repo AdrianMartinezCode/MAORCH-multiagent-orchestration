@@ -91,6 +91,8 @@ export type SweepPlan = {
   repos: SweepRepo[];
   items: SweepItem[];
   totals: Record<Action, number>;
+  /** The common dir of every repo found, for the scan of a push. */
+  knownRepos: string[];
 };
 
 export type SweepDeps = {
@@ -107,7 +109,7 @@ export type SweepDeps = {
 const DAY_MS = 86_400_000;
 const KNOWN_GRACE_DAYS = 3;
 const UNKNOWN_GRACE_DAYS = 14;
-const MAX_OPEN_SWEEP_PRS = 5;
+export const MAX_OPEN_SWEEP_PRS = 5;
 const ALL = 1_000_000_000;
 const EVAL_CALLER = "evals:";
 const EVAL_WORKSPACES = `${sep}evals${sep}workspaces${sep}`;
@@ -367,7 +369,7 @@ export function outcomeOf(
 }
 
 /** A push only goes ahead when nothing it publishes is secret. */
-async function scannedPush(
+export async function scannedPush(
   repo: string,
   remote: RemoteFacts,
   tip: SweepTip,
@@ -650,6 +652,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     repos: [],
     items: [],
     totals: { remove: 0, "open-pr": 0, "push-pr": 0, wait: 0, keep: 0 },
+    knownRepos,
   };
   for (const commonDir of knownRepos) {
     try {

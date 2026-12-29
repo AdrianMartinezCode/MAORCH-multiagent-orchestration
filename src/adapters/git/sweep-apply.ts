@@ -10,6 +10,9 @@ import {
   type InstanceName,
   parseAgentBranch,
   parseWorktreeFolder,
+  prText,
+  pushBranch,
+  SWEEP_BRANCH_PREFIX,
 } from "../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
@@ -29,10 +32,13 @@ import {
   folderBlockers,
   holds,
   KEPT_TASK,
+  MAX_OPEN_SWEEP_PRS,
   outcomeOf,
   type SweepItem,
   type SweepPlan,
   type SweepStore,
+  type SweepTip,
+  scannedPush,
 } from "./sweep-plan.ts";
 import { markRemoving } from "./worktree.ts";
 
@@ -91,6 +97,47 @@ const kept = (reason: string): Result => ({ action: "kept", reason });
 const ownBranches = (repo: LocalRepo) =>
   repo.branches.filter((b) => !parseAgentBranch(b.name));
 
+/** How the repo no longer is as the plan saw it for this item, or null. */
+function changedSince(
+  repo: LocalRepo,
+  item: SweepItem,
+  name: InstanceName,
+): string | null {
+  const index = repo.worktrees.findIndex((w) => w.path === item.path);
+  const entry = repo.worktrees[index];
+  if (item.path !== null) {
+    if (!entry || index === 0) return "the worktree changed since the plan";
+    if (entry.head !== item.head?.sha) return "HEAD moved since the plan";
+  }
+  const elsewhere = repo.worktrees.find(
+    (w) => w.branch === name.branch && w.path !== item.path,
+  );
+  if (elsewhere) return `${name.branch} is checked out in ${elsewhere.path}`;
+  if (item.branch) {
+    const current = repo.branches.find((b) => b.name === name.branch);
+    if (current?.sha !== item.branch.sha) {
+      return "the branch moved since the plan";
+    }
+  }
+  return null;
+}
+
+/** Asked last, with nothing awaited between it and the change that follows. */
+function heldNow(
+  deps: ApplyDeps,
+  item: SweepItem,
+  name: InstanceName,
+  dir: string,
+  times: Map<string, number>,
+): string | null {
+  const lastWrite = Math.max(
+    diskTime(dir, item.path, name.branch),
+    ...times.values(),
+  );
+  const held = holds(deps.store, deps.now?.() ?? Date.now())(name, lastWrite);
+  return held === null ? null : `held: ${held}`;
+}
+
 /**
  * Why the item must stay after all, or what of `runs/` to move first. The slow
  * remote reads come first, so the local ones are fresh when the folder goes.
@@ -117,23 +164,9 @@ async function recheck(
   const times = await commitTimes(dir, shas);
 
   const repo = await readRepo(dir);
-  const index = repo.worktrees.findIndex((w) => w.path === item.path);
-  const entry = repo.worktrees[index];
-  if (item.path !== null && (!entry || index === 0)) {
-    return { keep: "the worktree changed since the plan" };
-  }
-  const elsewhere = repo.worktrees.find(
-    (w) => w.branch === name.branch && w.path !== item.path,
-  );
-  if (elsewhere) {
-    return { keep: `${name.branch} is checked out in ${elsewhere.path}` };
-  }
-  if (item.branch) {
-    const current = repo.branches.find((b) => b.name === name.branch);
-    if (current?.sha !== item.branch.sha) {
-      return { keep: "the branch moved since the plan" };
-    }
-  }
+  const changed = changedSince(repo, item, name);
+  if (changed !== null) return { keep: changed };
+  const entry = repo.worktrees.find((w) => w.path === item.path);
 
   let status: WorktreeState | null = null;
   if (entry) {
@@ -159,13 +192,8 @@ async function recheck(
   ];
   if (blockers.length > 0) return { keep: blockers.join("; ") };
 
-  // Last, with nothing awaited between it and the first change.
-  const lastWrite = Math.max(
-    diskTime(dir, item.path, name.branch),
-    ...times.values(),
-  );
-  const held = holds(deps.store, deps.now?.() ?? Date.now())(name, lastWrite);
-  if (held !== null) return { keep: `held: ${held}` };
+  const held = heldNow(deps, item, name, dir, times);
+  if (held !== null) return { keep: held };
   return {
     runs: [...(status?.untracked ?? []), ...(status?.ignored ?? [])].filter(
       (p) => p.startsWith(RUNS),
@@ -260,13 +288,144 @@ async function removeItem(
   }
 }
 
+/**
+ * Pushes one commit to its own `agentbus/*` branch, never forced, and opens a
+ * draft PR from it, so that every PR of the sweep counts toward the limit. A
+ * commit already on a remote branch gets that branch too.
+ */
+async function publish(
+  deps: ApplyDeps,
+  item: SweepItem,
+  sha: string,
+  dir: string,
+  knownRepos: readonly string[],
+): Promise<Result> {
+  const name = parseWorktreeFolder(item.folder);
+  if (!name) return kept("not a name the sweep pushes");
+  const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
+  if ("unknown" in remote.prs) {
+    return kept(`pull requests could not be listed: ${remote.prs.unknown}`);
+  }
+  const reads = await readTips(
+    dir,
+    remote,
+    [sha],
+    ownBranches(await readRepo(dir)),
+  );
+  const outcome = outcomeOf(reads.get(sha), remote, true, false);
+  if (outcome.action !== "push-pr" && outcome.action !== "open-pr") {
+    return kept(outcome.reason);
+  }
+  const open = remote.prs.list.filter(
+    (pr) =>
+      pr.state === "open" && pr.headBranch.startsWith(SWEEP_BRANCH_PREFIX),
+  ).length;
+  if (open >= MAX_OPEN_SWEEP_PRS) {
+    const reason = `waits: ${open} sweep pull requests are already open in this repository`;
+    return { action: "waiting", reason, sha };
+  }
+  // A commit on a remote branch publishes nothing new.
+  if (outcome.action === "push-pr") {
+    const tip = { sha, outcome };
+    const scanned = await scannedPush(
+      dir,
+      remote,
+      tip,
+      name.thread,
+      knownRepos,
+    );
+    if (!scanned.push) return kept(scanned.outcome.reason);
+  }
+  const commits = await git(dir, [
+    "rev-list",
+    "--count",
+    `${remote.defaultSha}..${sha}`,
+  ]);
+  const subject = await git(dir, [
+    "log",
+    "-1",
+    "--no-show-signature",
+    "--format=%s",
+    sha,
+  ]);
+  const text = prText({
+    agent: name.agent,
+    thread: name.thread,
+    commits: Number(commits),
+    subject: subject.trim(),
+  });
+  const branch = pushBranch(name.thread, sha);
+  const times = await commitTimes(dir, [sha]);
+
+  const changed = changedSince(await readRepo(dir), item, name);
+  if (changed !== null) return kept(changed);
+  const held = heldNow(deps, item, name, dir, times);
+  if (held !== null) return kept(held);
+  await git(dir, [
+    "push",
+    "--no-follow-tags",
+    "--no-recurse-submodules",
+    "origin",
+    `${sha}:refs/heads/${branch}`,
+  ]);
+  try {
+    const url = await deps.gh(
+      [
+        "pr",
+        "create",
+        "--repo",
+        remote.url,
+        "--draft",
+        "--head",
+        branch,
+        "--base",
+        remote.defaultBranch,
+        "--title",
+        text.title,
+        "--body",
+        text.body,
+      ],
+      dir,
+    );
+    return {
+      action: "pr-opened",
+      reason: outcome.reason,
+      sha,
+      pushed: branch,
+      pr: url.trim(),
+    };
+  } catch (error) {
+    // A later sweep finds the branch and opens the PR.
+    const reason = `pushed, but no pull request was opened: ${message(error)}`;
+    return { ...kept(reason), sha, pushed: branch };
+  }
+}
+
+const publishable = ({ outcome }: SweepTip) =>
+  outcome.action === "push-pr" || outcome.action === "open-pr";
+
+/** What happens to one item; an item is never pushed and removed in one sweep. */
 async function applyItem(
   deps: ApplyDeps,
   item: SweepItem,
+  knownRepos: readonly string[],
   removals: Map<string, number>,
 ): Promise<Result[]> {
   const { repo } = item;
   try {
+    const tips = item.tips.filter(publishable);
+    if (tips.length > 0 && repo !== null) {
+      const results: Result[] = [];
+      for (const { sha } of tips) {
+        results.push(
+          await publish(deps, item, sha, repo, knownRepos).catch((error) => ({
+            ...kept(message(error)),
+            sha,
+          })),
+        );
+      }
+      return results;
+    }
     if (item.action === "remove" && repo !== null) {
       const count = removals.get(repo) ?? 0;
       if (count >= MAX_REMOVALS) {
@@ -303,7 +462,8 @@ export async function applySweep(
   for (const item of plan.items) {
     // The holds are sync database reads, and a kept item awaits nothing else.
     await yieldToEvents();
-    for (const result of await applyItem(deps, item, removals)) {
+    const results = await applyItem(deps, item, plan.knownRepos, removals);
+    for (const result of results) {
       const entry: SweepEntry = {
         sweep: report.sweep,
         at: time(),
