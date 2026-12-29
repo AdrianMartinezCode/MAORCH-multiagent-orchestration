@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AgentId } from "../../core/domain/types.ts";
+import { threadOfPart } from "../../core/domain/worktree-sweep.ts";
 
 export const git = (cwd: string, args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -90,14 +91,10 @@ export function instanceWorktrees(
     const at = e.name.indexOf(AT);
     if (!e.isDirectory() || at <= 0) return [];
     const agent = e.name.slice(0, at);
-    const part = e.name.slice(at + 1);
-    const thread = part.startsWith(TASK_NAME)
-      ? `${TASK_THREAD}${part.slice(TASK_NAME.length)}`
-      : part;
     return [
       {
         agent,
-        thread,
+        thread: threadOfPart(e.name.slice(at + 1)),
         path: resolve(join(worktreesDir, e.name)),
         branch: `agent/${e.name}`,
       },

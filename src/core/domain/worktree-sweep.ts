@@ -1,0 +1,262 @@
+// The pure rules of the worktree and branch sweep
+// (docs/plan/worktree-sweep/spec.md): what agentbus made, what may happen to a
+// commit, and what a push may carry. Reading and changing git are adapters.
+import { qualified } from "./plugin-ids.ts";
+import { taskIdOf } from "./task.ts";
+import type { AgentId } from "./types.ts";
+
+/** An instance worktree or its branch, by name. */
+export type InstanceName = {
+  agent: AgentId;
+  thread: string;
+  folder: string;
+  branch: string;
+};
+
+const AGENT = qualified("[A-Za-z0-9][\\w-]*");
+const THREAD_PART = /^(?:task@)?[A-Za-z0-9][\w-]{0,63}$/;
+const TASK_PART = "task@";
+const BRANCH_PREFIX = "agent/";
+
+/** The thread a worktree name's thread part stands for: `task@<id>` is `task:<id>`. */
+export function threadOfPart(part: string): string {
+  return part.startsWith(TASK_PART)
+    ? `task:${part.slice(TASK_PART.length)}`
+    : part;
+}
+
+/** `<agent>@<thread>`, a folder agentbus made; null for any other name. */
+export function parseWorktreeFolder(folder: string): InstanceName | null {
+  const at = folder.indexOf("@");
+  const agent = folder.slice(0, at);
+  const part = folder.slice(at + 1);
+  if (at <= 0 || !AGENT.test(agent) || !THREAD_PART.test(part)) return null;
+  return {
+    agent,
+    thread: threadOfPart(part),
+    folder,
+    branch: `${BRANCH_PREFIX}${folder}`,
+  };
+}
+
+/** `agent/<agent>@<thread>`, a branch agentbus made; null for any other. */
+export function parseAgentBranch(branch: string): InstanceName | null {
+  return branch.startsWith(BRANCH_PREFIX)
+    ? parseWorktreeFolder(branch.slice(BRANCH_PREFIX.length))
+    : null;
+}
+
+/** The remote branches only the sweep pushes. */
+export const SWEEP_BRANCH_PREFIX = "agentbus/";
+
+/** The remote branch the sweep pushes to: `agentbus/<task id or thread>-<sha7>`. */
+export function pushBranch(thread: string, sha: string): string {
+  return `${SWEEP_BRANCH_PREFIX}${taskIdOf(thread) ?? thread}-${sha.slice(0, 7)}`;
+}
+
+export type PrRef = { number: number; state: "open" | "closed" | "merged" };
+
+/** What was read about one commit: a worktree's HEAD or an `agent/` branch tip. */
+export type TipFacts = {
+  /** Reachable from the live default branch. */
+  onDefault: boolean;
+  /** Its changes are on the default branch by squash or rebase. */
+  landed: boolean;
+  /** A PR whose head holds the tip; "unknown" when GitHub could not be asked. */
+  pr: PrRef | null | "unknown";
+  /** A ref that `git ls-remote` lists right now holds the tip. */
+  onRemote: boolean;
+  /** A live remote branch that holds the tip; `exact` when the tip is its head. */
+  remoteBranch: { name: string; exact: boolean } | null;
+  /** The net change against the merge base is empty. */
+  noChange: boolean;
+  /** Another agentbus tip that holds this one. */
+  outerTip: string | null;
+  /** The human's own local branches that hold the tip. */
+  localBranches: string[];
+};
+
+export type Outcome =
+  | { action: "remove"; reason: string }
+  | { action: "open-pr"; branch: string; reason: string }
+  | { action: "push-pr"; reason: string }
+  | { action: "wait"; for: string; reason: string }
+  | { action: "keep"; reason: string };
+
+const remove = (reason: string): Outcome => ({ action: "remove", reason });
+const keep = (reason: string): Outcome => ({ action: "keep", reason });
+
+/** What may happen to a commit; the first row of the spec's table that matches. */
+export function tipOutcome(tip: TipFacts): Outcome {
+  if (tip.onDefault) return remove("on the default branch");
+  if (tip.landed) return remove("landed on the default branch");
+  if (tip.pr === "unknown") return keep("pull requests could not be listed");
+  if (tip.pr) {
+    // A PR in any state counts as decided: never push these commits again.
+    const { state, number } = tip.pr;
+    return tip.onRemote
+      ? remove(`on the remote, in ${state} PR #${number}`)
+      : keep(`in ${state} PR #${number}, but no longer on the remote`);
+  }
+  if (tip.noChange) return keep("no net change against the default branch");
+  const remote = tip.remoteBranch;
+  if (remote?.exact) {
+    return {
+      action: "open-pr",
+      branch: remote.name,
+      reason: `on remote branch ${remote.name}, with no PR`,
+    };
+  }
+  if (remote) return keep(`inside remote branch ${remote.name}, with no PR`);
+  if (tip.outerTip !== null) {
+    return {
+      action: "wait",
+      for: tip.outerTip,
+      reason: `held by ${tip.outerTip.slice(0, 7)}, which goes first`,
+    };
+  }
+  if (tip.localBranches.length > 0) {
+    return keep(`in your local branch ${tip.localBranches.join(", ")}`);
+  }
+  return { action: "push-pr", reason: "on no remote" };
+}
+
+/** The local copy goes only when every one of its tips may. */
+export function removable(outcomes: readonly Outcome[]): boolean {
+  return outcomes.length > 0 && outcomes.every((o) => o.action === "remove");
+}
+
+/** A file in one commit; null when the commit does not have it. */
+export type FileState = { mode: string; blob: string } | null;
+
+/**
+ * The default branch commit at which every file the tip changed is as in the
+ * tip, or null. `changed` is the tip's net change against the merge base;
+ * `commits` are the first-parent commits after it, oldest first, each with the
+ * files it changed.
+ */
+export function landedCommit(
+  changed: ReadonlyMap<string, FileState>,
+  commits: Iterable<{ sha: string; files: ReadonlyMap<string, FileState> }>,
+): string | null {
+  if (changed.size === 0) return null;
+  // At the merge base every changed file differs from the tip, so none matches.
+  const matched = new Set<string>();
+  for (const commit of commits) {
+    for (const [path, state] of commit.files) {
+      const want = changed.get(path);
+      if (want === undefined) continue;
+      if (want?.blob === state?.blob && want?.mode === state?.mode) {
+        matched.add(path);
+      } else {
+        matched.delete(path);
+      }
+    }
+    if (matched.size === changed.size) return commit.sha;
+  }
+  return null;
+}
+
+/** A merged PR as GitHub lists it, with what git says about it. Times in ms. */
+export type MergedPr = {
+  number: number;
+  base: string;
+  containsTip: boolean;
+  mergeOnDefault: boolean;
+  mergedAt: number;
+};
+
+/** The merged PR that landed a tip committed at `committedAt`, or null. */
+export function landedPr(
+  committedAt: number,
+  prs: readonly MergedPr[],
+  defaultBranch: string,
+): number | null {
+  const found = prs.find(
+    (pr) =>
+      pr.base === defaultBranch &&
+      pr.containsTip &&
+      pr.mergeOnDefault &&
+      committedAt <= pr.mergedAt,
+  );
+  return found?.number ?? null;
+}
+
+/** A commit a push would publish. */
+export type OutgoingCommit = {
+  sha: string;
+  message: string;
+  /** Files it adds or changes. */
+  paths: string[];
+  /** Lines it adds. */
+  added: string[];
+};
+
+const SECRETS: readonly [string, RegExp][] = [
+  ["a private key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/],
+  ["an AWS key", /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/],
+  // `sk-` also ends words like "task-", so it must start one.
+  ["an API key", /(?<![\w-])(?:sk-|gsk_)[\w-]{20,}/],
+  ["a GitHub token", /gh[opusr]_[A-Za-z0-9]{30,}|github_pat_\w{22,}/],
+  [
+    "an access token",
+    /xox[abprs]-[\w-]{10,}|AIza[\w-]{35}|glpat-[\w-]{20,}|npm_[A-Za-z0-9]{36}/,
+  ],
+  [
+    "a password in a URL",
+    // A placeholder (`${token}`, `<password>`, `***`) is not one.
+    /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]*:(?!\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@)[^\s/@'"`]+@/i,
+  ],
+];
+
+const SECRET_FILE =
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|credentials\.json|secrets\.(?:json|ya?ml))$/i;
+
+const wholeName = (name: string) =>
+  new RegExp(
+    `(?<![A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`,
+    "i",
+  );
+
+/** Why the commits must not be pushed, or null. Never quotes a secret. */
+export function scanOutgoing(
+  commits: readonly OutgoingCommit[],
+  repo: { isPrivate: boolean; otherRepos: readonly string[] },
+): string | null {
+  const names: [string, RegExp][] = repo.isPrivate
+    ? []
+    : repo.otherRepos
+        .filter((name) => name !== "")
+        .map((name) => [`the name of repository ${name}`, wholeName(name)]);
+  const patterns = [...SECRETS, ...names];
+  for (const commit of commits) {
+    const at = `commit ${commit.sha.slice(0, 7)}`;
+    const file = commit.paths.find((path) => SECRET_FILE.test(path));
+    if (file !== undefined) return `${at} holds the secret file ${file}`;
+    const texts = [commit.message, ...commit.paths, ...commit.added];
+    const found = patterns.find(([, re]) => texts.some((t) => re.test(t)));
+    if (found) return `${at} holds ${found[0]}`;
+  }
+  return null;
+}
+
+/** The draft PR's title and body; never the task's text. */
+export function prText(input: {
+  agent: AgentId;
+  thread: string;
+  commits: number;
+  subject: string;
+}): { title: string; body: string } {
+  const task = taskIdOf(input.thread);
+  return {
+    title: input.subject,
+    body: [
+      "Opened by the agentbus worktree sweep for commits that had no pull request.",
+      "",
+      // A plugin agent's id names its plugin, which may be private.
+      `- Agent: ${input.agent.replace(/^[a-z0-9-]+\./, "")}`,
+      task ? `- Task: ${task}` : `- Thread: ${input.thread}`,
+      `- Commits: ${input.commits}`,
+    ].join("\n"),
+  };
+}
