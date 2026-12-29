@@ -254,6 +254,43 @@ describe("applySweep removal", () => {
     expect(existsSync(wt)).toBe(false);
   });
 
+  it("keeps a worktree git refuses to remove, with its runs/ put back", async () => {
+    const lib = join(root, "lib");
+    git(root, "init", "-q", "-b", "main", lib);
+    git(lib, "config", "user.name", "t");
+    git(lib, "config", "user.email", "t@t");
+    git(lib, "config", "commit.gpgsign", "false");
+    commit(lib, { "lib.txt": "lib\n" });
+    const item = done();
+    const local = ["-c", "protocol.file.allow=always"];
+    git(item.wt, ...local, "submodule", "add", "-q", lib, "sub");
+    commit(item.wt, {});
+    git(item.wt, "push", "-q", "origin", "HEAD:main");
+    write(item.wt, "runs/x.txt", "log\n");
+
+    const { entries } = await apply(await plan());
+
+    const entry = entryOf(entries, item.folder);
+    expect(entry.action).toBe("kept");
+    expect(entry.reason).toContain("submodules");
+    expect(readFileSync(join(item.wt, "runs", "x.txt"), "utf8")).toBe("log\n");
+    expect(existsSync(join(filesDir, item.folder, "runs", "x.txt"))).toBe(
+      false,
+    );
+    expect(hasBranch(item.branch)).toBe(true);
+  });
+
+  it("removes a merged worktree whose folder is already gone", async () => {
+    const item = merged();
+    rmSync(item.wt, { recursive: true, force: true });
+
+    const { entries } = await apply(await plan());
+
+    expect(entryOf(entries, item.folder).action).toBe("removed");
+    expect(git(repo, "worktree", "list")).not.toContain(item.folder);
+    expect(hasBranch(item.branch)).toBe(false);
+  });
+
   it("keeps a worktree locked after the plan", async () => {
     const item = merged();
     const planned = await plan();
