@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import { FINAL_STATES, taskIdOf } from "../../core/domain/task.ts";
 import {
+  fromBugHunt,
   type InstanceName,
   type Outcome,
   type PushTarget,
@@ -28,6 +29,7 @@ import {
   commitTimes,
   type Gh,
   type LocalRepo,
+  notOnDefault,
   otherRepoNames,
   outgoingCommits,
   presentCommits,
@@ -300,12 +302,10 @@ export function diskTime(
   );
 }
 
-/** Reads the holds of items; the whole tree of a task counts. */
-export function holds(store: SweepStore, now: number) {
-  const open = store.tasks.list({ allUnfinished: true, limit: 0 });
+/** Every task of the tree a task is in, read once per tree. */
+function taskTrees(store: SweepStore) {
   const trees = new Map<string, Task[]>();
-
-  const treeOf = (task: Task): Task[] => {
+  return (task: Task): Task[] => {
     const root = store.tasks.chain(task.id).at(-1) ?? task;
     let tree = trees.get(root.id);
     if (!tree) {
@@ -319,6 +319,80 @@ export function holds(store: SweepStore, now: number) {
     }
     return tree;
   };
+}
+
+/**
+ * Why the item's commits may be a bug hunt's, or null. An origin this database
+ * does not know may be one.
+ */
+function huntOrigins(store: SweepStore) {
+  const treeOf = taskTrees(store);
+  return ({ agent, thread }: InstanceName): string | null => {
+    const found = "its work is a bug hunt's";
+    if (fromBugHunt({ agent, text: "" })) return found;
+    const id = taskIdOf(thread);
+    if (id) {
+      const task = store.tasks.get(id);
+      if (!task) return "its task is unknown, so it may be a bug hunt's";
+      const hunt = treeOf(task).some((t) =>
+        fromBugHunt({ agent: t.agent, team: t.team, text: t.input }),
+      );
+      return hunt ? found : null;
+    }
+    const messages = store.threadMessages(thread);
+    if (messages.length === 0) {
+      return "its thread is unknown, so it may be a bug hunt's";
+    }
+    const hunt = messages.some((m) =>
+      fromBugHunt({ agent: m.from, team: m.team, text: m.body }),
+    );
+    return hunt ? found : null;
+  };
+}
+
+/**
+ * Why a commit must not be pushed or given a PR because of a bug hunt, or null.
+ * A hunt's reproductions stay off a repository not confirmed private, also in
+ * another item's commits that hold them.
+ */
+export function huntCheck(
+  store: SweepStore,
+  repo: LocalRepo,
+  remote: RemoteFacts,
+) {
+  const originOf = huntOrigins(store);
+  const kept = "kept off a repository not confirmed private";
+  let hunted: Set<string> | undefined;
+
+  const read = async (): Promise<Set<string>> => {
+    const tips = [
+      ...repo.branches.map((b) => [parseAgentBranch(b.name), b.sha] as const),
+      ...repo.worktrees.map(
+        (w) => [parseWorktreeFolder(basename(w.path)), w.head] as const,
+      ),
+    ].flatMap(([name, sha]) => (name && sha && originOf(name) ? [sha] : []));
+    return notOnDefault(repo.commonDir, remote, tips);
+  };
+
+  return async (name: InstanceName, sha: string): Promise<string | null> => {
+    if (remote.isPrivate) return null;
+    const why = originOf(name);
+    if (why !== null) return `${why}: ${kept}`;
+    hunted ??= await read();
+    if (hunted.size === 0) return null;
+    const shared = [
+      ...(await notOnDefault(repo.commonDir, remote, [sha])),
+    ].find((commit) => hunted?.has(commit));
+    return shared
+      ? `holds commit ${shared.slice(0, 7)} of a bug hunt: ${kept}`
+      : null;
+  };
+}
+
+/** Reads the holds of items; the whole tree of a task counts. */
+export function holds(store: SweepStore, now: number) {
+  const open = store.tasks.list({ allUnfinished: true, limit: 0 });
+  const treeOf = taskTrees(store);
 
   /** Why nothing of the item may be pushed or removed, or null. */
   return (name: InstanceName, lastWrite: number): string | null => {
@@ -503,6 +577,7 @@ async function planRepo(
     }
   }
 
+  const hunted = remote ? huntCheck(deps.store, repo, remote) : null;
   const items: SweepItem[] = [];
   for (const found of instances) {
     // The holds are sync database reads, and branch-only items await nothing.
@@ -526,6 +601,11 @@ async function planRepo(
               ? outcomeOf(reads.get(sha), remote, deps.fetch, defaultMissing)
               : { action: "keep", reason: summary.error ?? "origin not read" },
       };
+      const { action } = tip.outcome;
+      if (hunted && (action === "push-pr" || action === "open-pr")) {
+        const why = await hunted(found.name, sha).catch(message);
+        if (why !== null) tip.outcome = { action: "keep", reason: why };
+      }
       if (remote && tip.outcome.action === "push-pr") {
         tip = await scannedPush(commonDir, remote, tip, found.name, knownRepos);
         if (tip.push && unreadBranches > 0) {

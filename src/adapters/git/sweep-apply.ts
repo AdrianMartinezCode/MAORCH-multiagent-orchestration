@@ -33,6 +33,7 @@ import {
   diskTime,
   folderBlockers,
   holds,
+  huntCheck,
   KEPT_TASK,
   MAX_OPEN_SWEEP_PRS,
   outcomeOf,
@@ -326,16 +327,15 @@ async function publish(
   if ("unknown" in remote.prs) {
     return kept(`pull requests could not be listed: ${remote.prs.unknown}`);
   }
-  const reads = await readTips(
-    dir,
-    remote,
-    [sha],
-    ownBranches(await readRepo(dir)),
-  );
+  const local = await readRepo(dir);
+  const reads = await readTips(dir, remote, [sha], ownBranches(local));
   const outcome = outcomeOf(reads.get(sha), remote, true, false);
   if (outcome.action !== "push-pr" && outcome.action !== "open-pr") {
     return kept(outcome.reason);
   }
+  // The repository may have turned public since the plan.
+  const hunted = await huntCheck(deps.store, local, remote)(name, sha);
+  if (hunted !== null) return kept(hunted);
   const open = remote.prs.list.filter(
     (pr) =>
       pr.state === "open" && pr.headBranch.startsWith(SWEEP_BRANCH_PREFIX),

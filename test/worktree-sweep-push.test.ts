@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
@@ -119,10 +119,10 @@ function pr(number: number, head: string, headRefName: string) {
 }
 
 /** A `gh` with these pull requests; `pr create` adds to them. */
-function fakeGh(prs: object[] = []) {
+function fakeGh(prs: object[] = [], isPrivate = true) {
   const created: string[][] = [];
   const gh: Gh = async (args) => {
-    if (args[0] === "repo") return JSON.stringify({ isPrivate: true });
+    if (args[0] === "repo") return JSON.stringify({ isPrivate });
     if (args[1] !== "create") return JSON.stringify(prs);
     created.push([...args]);
     const head = args[args.indexOf("--head") + 1] ?? "";
@@ -162,16 +162,23 @@ const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
 
 const sweep = async (gh: Gh) => apply(await plan(gh), gh);
 
+function complete(id: string) {
+  store.tasks.setState(id, "working");
+  store.tasks.setState(id, "completed");
+}
+
 /** A completed task with one unpushed commit in its worktree. */
-function unpushed() {
+function unpushed(
+  task: Partial<Parameters<typeof store.tasks.create>[0]> = {},
+) {
   const id = store.tasks.create({
     agent: "res",
     requestedBy: "human",
     input: "do it",
     workspace: repo,
+    ...task,
   }).id;
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  complete(id);
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   const sha = commit(wt, { [`${id}.txt`]: "work\n" });
   const folder = `res@task@${id}`;
@@ -194,7 +201,7 @@ function entryOf(entries: SweepEntry[], folder: string): SweepEntry {
   return entry;
 }
 
-function expectIntact(item: Item) {
+function expectIntact(item: Pick<Item, "wt" | "sha" | "branch">) {
   expect(git(item.wt, "rev-parse", "HEAD")).toBe(item.sha);
   expect(hasBranch(item.branch)).toBe(true);
 }
@@ -206,6 +213,122 @@ function openSweepPrs(count: number) {
     return pr(i + 1, base, `agentbus/${name}`);
   });
 }
+
+const publicGh = () => fakeGh([], false);
+
+/** A worktree item whose task is a child of a bug hunt team's task. */
+function huntChild() {
+  const lead = store.tasks.create({
+    agent: "bughunt-lead",
+    team: "bughunt",
+    requestedBy: "human",
+    input: "hunt",
+  }).id;
+  complete(lead);
+  return unpushed({ parentTaskId: lead, requestedBy: "agent:bughunt-lead" });
+}
+
+/** On a public repository the item is planned as kept and nothing leaves. */
+async function expectHuntKept(item: Pick<Item, "wt" | "sha" | "branch">) {
+  const { gh, created } = publicGh();
+  const planned = await plan(gh);
+  const folder = basename(item.wt);
+  expect(planned.items.find((i) => i.folder === folder)).toMatchObject({
+    action: "keep",
+    reason: expect.stringMatching(/bug hunt/i),
+  });
+  const before = originHeads();
+  await apply(planned, gh);
+  expect(originHeads()).toEqual(before);
+  expect(created).toEqual([]);
+  expectIntact(item);
+}
+
+describe("a bug hunt on a public repository", () => {
+  it("keeps the commits of a task under a bug hunt team's task", async () => {
+    await expectHuntKept(huntChild());
+  });
+
+  it("keeps the commits of a second opinion on bug reports", async () => {
+    await expectHuntKept(
+      unpushed({
+        requestedBy: "external:desktop",
+        input:
+          "# Second opinion on 8 bug reports: reproduce or refute, do NOT fix\n",
+      }),
+    );
+  });
+
+  it("keeps the commits of a task that reads a bughunt file", async () => {
+    await expectHuntKept(
+      unpushed({
+        requestedBy: "external:desktop",
+        input: "Read `/x/data/bughunt/C.md` and add tests",
+      }),
+    );
+  });
+
+  it("keeps a branch that was fast-forwarded from a bug hunt's branch", async () => {
+    const hunt = huntChild();
+    const item = unpushed();
+    // Start again from the hunt's commit, then add a commit of its own.
+    git(item.wt, "reset", "-q", "--hard", base);
+    git(item.wt, "merge", "-q", "--ff-only", hunt.branch);
+    const sha = commit(item.wt, { "own.txt": "work\n" });
+
+    await expectHuntKept({ ...item, sha });
+    expectIntact(hunt);
+  });
+
+  it("opens no PR for a bug hunt commit already on a remote branch", async () => {
+    const item = huntChild();
+    git(item.wt, "push", "-q", "origin", "HEAD:refs/heads/feature-x");
+    await expectHuntKept(item);
+  });
+
+  it("keeps a worktree whose task the store does not know", async () => {
+    const wt = ensureWorktree("res", repo, trees, "task:t_nothere");
+    const sha = commit(wt, { "unknown.txt": "work\n" });
+    await expectHuntKept({ wt, sha, branch: "agent/res@task@t_nothere" });
+  });
+
+  it("opens the PR of a bug hunt on a private repository", async () => {
+    const item = huntChild();
+    const { gh, created } = fakeGh();
+    const planned = await plan(gh);
+    expect(planned.items.find((i) => i.folder === item.folder)?.action).toBe(
+      "push-pr",
+    );
+    const { entries } = await apply(planned, gh);
+    expect(entryOf(entries, item.folder).action).toBe("pr-opened");
+    expect(git(origin, "rev-parse", item.target)).toBe(item.sha);
+    expect(created).toHaveLength(1);
+  });
+
+  it("opens the PR of an ordinary task on a public repository", async () => {
+    const item = unpushed();
+    const { gh, created } = publicGh();
+    const planned = await plan(gh);
+    expect(planned.items.find((i) => i.folder === item.folder)?.action).toBe(
+      "push-pr",
+    );
+    const { entries } = await apply(planned, gh);
+    expect(entryOf(entries, item.folder).action).toBe("pr-opened");
+    expect(git(origin, "rev-parse", item.target)).toBe(item.sha);
+    expect(created).toHaveLength(1);
+  });
+
+  it("pushes nothing when the repository turned public after the plan", async () => {
+    const item = huntChild();
+    const planned = await plan(fakeGh().gh);
+    const { gh, created } = publicGh();
+    const { entries } = await apply(planned, gh);
+    expect(originHeads()).toEqual(["main"]);
+    expect(created).toEqual([]);
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expectIntact(item);
+  });
+});
 
 describe("sameRepo", () => {
   const scp = "git@host.example:o/r.git";

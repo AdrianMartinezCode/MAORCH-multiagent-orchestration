@@ -267,6 +267,33 @@ export function scanOutgoing(
   return null;
 }
 
+const HUNT_TEAM = "bughunt";
+const HUNT_AGENTS: ReadonlySet<AgentId> = new Set([
+  "bughunt-lead",
+  "bug-crawler",
+]);
+// A file in a `bughunt/` folder (a hunt's run folder, its reports or its
+// reproductions), or a request to reproduce or refute bug reports.
+const HUNT_TEXT =
+  /(?<![\w-])bughunt\/[\w-]|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)/i;
+
+/**
+ * Whether a task or message is a bug hunt's: by who got it, or by what it
+ * asks. The wording is a net for hunts run without the team; it can only keep
+ * more, and a request worded another way gets past it.
+ */
+export function fromBugHunt(work: {
+  agent: AgentId;
+  team?: string | null | undefined;
+  text: string;
+}): boolean {
+  return (
+    work.team === HUNT_TEAM ||
+    HUNT_AGENTS.has(work.agent) ||
+    HUNT_TEXT.test(work.text)
+  );
+}
+
 /** A plugin agent's id names its plugin, which may be private. */
 const shownAgent = (agent: AgentId) => agent.replace(/^[a-z0-9-]+\./, "");
 

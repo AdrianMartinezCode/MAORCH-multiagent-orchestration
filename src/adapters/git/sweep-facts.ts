@@ -678,6 +678,24 @@ export async function readTips(
   return read;
 }
 
+/** The commits of `tips` that the default branch does not reach. */
+export async function notOnDefault(
+  dir: string,
+  remote: RemoteFacts,
+  tips: readonly string[],
+): Promise<Set<string>> {
+  const present = await presentCommits(dir, [...tips, remote.defaultSha]);
+  const known = tips.filter((sha) => present.has(sha));
+  if (known.length === 0) return new Set();
+  // Without it, all of history would read as not on it.
+  if (!present.has(remote.defaultSha)) {
+    throw new Error("origin's default branch is not in this clone");
+  }
+  const revs = [...new Set(known), `^${remote.defaultSha}`].join("\n");
+  const out = await git(dir, ["rev-list", "--stdin"], `${revs}\n`);
+  return new Set(out.split("\n").filter(Boolean));
+}
+
 /**
  * The commits a push of `tip` would publish, for `scanOutgoing`. A merge shows
  * what it adds beyond the automatic merge of its parents.
