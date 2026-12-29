@@ -10,11 +10,9 @@ import {
   type InstanceName,
   parseAgentBranch,
   parseWorktreeFolder,
-  prText,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   sameRepo,
-  scanPublished,
 } from "../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
@@ -37,7 +35,7 @@ import {
   KEPT_TASK,
   MAX_OPEN_SWEEP_PRS,
   outcomeOf,
-  pushTarget,
+  pullRequestFor,
   type SweepItem,
   type SweepPlan,
   type SweepStore,
@@ -75,6 +73,8 @@ export type SweepEntry = {
   pushed?: string;
   /** The PR's URL. */
   pr?: string;
+  /** The commit was tried and got no PR: later sweeps try the others first. */
+  noPr?: true;
   deleted?: {
     worktree?: { path: string; head: string | null };
     branch?: { name: string; sha: string };
@@ -350,30 +350,9 @@ async function publish(
     const scanned = await scannedPush(dir, remote, tip, name, knownRepos);
     if (!scanned.push) return kept(scanned.outcome.reason);
   }
-  const commits = await git(dir, [
-    "rev-list",
-    "--count",
-    `${remote.defaultSha}..${sha}`,
-  ]);
-  const subject = await git(dir, [
-    "log",
-    "-1",
-    "--no-show-signature",
-    "--format=%s",
-    sha,
-  ]);
-  const text = prText({
-    agent: name.agent,
-    thread: name.thread,
-    commits: Number(commits),
-    subject: subject.trim(),
-  });
   // Also for `open-pr`, which `scannedPush` does not see.
-  const unsafe = scanPublished(
-    { ...name, title: text.title },
-    await pushTarget(dir, remote, knownRepos),
-  );
-  if (unsafe !== null) return kept(unsafe);
+  const text = await pullRequestFor(dir, remote, sha, name, knownRepos);
+  if ("keep" in text) return kept(text.keep);
   const branch = pushBranch(name.thread, sha);
   const times = await commitTimes(dir, [sha]);
   // `pushurl` or `pushInsteadOf` can send a push to a repo nothing was checked on.
@@ -446,12 +425,12 @@ async function applyItem(
     if (tips.length > 0 && repo !== null) {
       const results: Result[] = [];
       for (const { sha } of tips) {
-        results.push(
-          await publish(deps, item, sha, repo, knownRepos).catch((error) => ({
-            ...kept(message(error)),
-            sha,
-          })),
+        const result = await publish(deps, item, sha, repo, knownRepos).catch(
+          (error): Result => kept(message(error)),
         );
+        // A stopped sweep says nothing about the commit.
+        const failed = result.action === "kept" && !deps.signal?.aborted;
+        results.push({ ...result, sha, ...(failed && { noPr: true }) });
       }
       return results;
     }

@@ -10,7 +10,7 @@ import {
   type SweepReport,
 } from "./sweep-apply.ts";
 import { type Gh, ghCli } from "./sweep-facts.ts";
-import { planSweep, type SweepStore } from "./sweep-plan.ts";
+import { attemptKey, planSweep, type SweepStore } from "./sweep-plan.ts";
 
 export const SWEEP_MS = 3_600_000;
 
@@ -45,6 +45,7 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
     definitions,
     worktreesDir,
     fetch: true,
+    noPr: await noPrAttempts(dataDir),
   });
   return applySweep(
     {
@@ -56,15 +57,15 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
   );
 }
 
-/** The report lines of the last sweep recorded in `dataDir`; empty when none. */
-export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
+/** Every report line recorded in `dataDir`, oldest first. */
+async function reportLines(dataDir: string): Promise<SweepEntry[]> {
   const text = await readFile(sweepReportPath(dataDir), "utf8").catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return "";
       throw error;
     },
   );
-  const entries = text.split("\n").flatMap((line) => {
+  return text.split("\n").flatMap((line) => {
     try {
       return [JSON.parse(line) as SweepEntry];
     } catch {
@@ -72,6 +73,24 @@ export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
       return [];
     }
   });
+}
+
+/** When each commit was last tried and got no PR, by `attemptKey`. */
+export async function noPrAttempts(
+  dataDir: string,
+): Promise<Map<string, string>> {
+  return new Map(
+    (await reportLines(dataDir)).flatMap((e) =>
+      e.noPr && e.repo !== null && e.sha !== undefined
+        ? [[attemptKey(e.repo, e.folder, e.sha), e.at] as const]
+        : [],
+    ),
+  );
+}
+
+/** The report lines of the last sweep recorded in `dataDir`; empty when none. */
+export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
+  const entries = await reportLines(dataDir);
   const last = entries.at(-1)?.sweep;
   return entries.filter((entry) => entry.sweep === last);
 }

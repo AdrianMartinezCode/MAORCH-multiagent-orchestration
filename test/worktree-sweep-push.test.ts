@@ -383,7 +383,7 @@ describe("another repository's name in the thread", () => {
     const { gh, created } = publicGh();
     const planned = await plan(gh);
     expect(planned.items.find((i) => i.folder === item.folder)?.action).toBe(
-      "open-pr",
+      "keep",
     );
     await apply(planned, gh);
     expect(originHeads()).toEqual(["feature-x", "main"]);

@@ -14,6 +14,7 @@ import {
   type PushTarget,
   parseAgentBranch,
   parseWorktreeFolder,
+  prText,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   scanOutgoing,
@@ -28,6 +29,7 @@ import { keptAfterTimeout } from "../claude/instances.ts";
 import {
   commitTimes,
   type Gh,
+  git,
   type LocalRepo,
   notOnDefault,
   otherRepoNames,
@@ -111,7 +113,12 @@ export type SweepDeps = {
   now?: () => number;
   /** Aborted: the plan is given up, with the signal's error. */
   signal?: AbortSignal;
+  /** When a commit was last tried and got no PR, ISO, by `attemptKey`. */
+  noPr?: ReadonlyMap<string, string>;
 };
+
+export const attemptKey = (repo: string, folder: string, sha: string) =>
+  [repo, folder, sha].join("\0");
 
 const DAY_MS = 86_400_000;
 const KNOWN_GRACE_DAYS = 3;
@@ -470,6 +477,42 @@ export const pushTarget = async (
       ),
 });
 
+/**
+ * The title and body of the sweep's PR for `sha`, or why they or the branch
+ * name must not be published.
+ */
+export async function pullRequestFor(
+  repo: string,
+  remote: RemoteFacts,
+  sha: string,
+  name: InstanceName,
+  knownRepos: readonly string[],
+): Promise<{ title: string; body: string } | { keep: string }> {
+  const commits = await git(repo, [
+    "rev-list",
+    "--count",
+    `${remote.defaultSha}..${sha}`,
+  ]);
+  const subject = await git(repo, [
+    "log",
+    "-1",
+    "--no-show-signature",
+    "--format=%s",
+    sha,
+  ]);
+  const text = prText({
+    agent: name.agent,
+    thread: name.thread,
+    commits: Number(commits),
+    subject: subject.trim(),
+  });
+  const unsafe = scanPublished(
+    { ...name, title: text.title },
+    await pushTarget(repo, remote, knownRepos),
+  );
+  return unsafe === null ? text : { keep: unsafe };
+}
+
 /** A push only goes ahead when nothing it publishes is secret. */
 export async function scannedPush(
   repo: string,
@@ -622,6 +665,20 @@ async function planRepo(
           };
         }
       }
+      // Decided before the slots are counted: what may not be named takes none.
+      const next = tip.outcome.action;
+      if (remote && (next === "push-pr" || next === "open-pr")) {
+        const text = await pullRequestFor(
+          commonDir,
+          remote,
+          sha,
+          found.name,
+          knownRepos,
+        ).catch((error) => ({ keep: message(error) }));
+        if ("keep" in text) {
+          tip = { sha, outcome: { action: "keep", reason: text.keep } };
+        }
+      }
       tips.push(tip);
     }
     items.push({
@@ -644,7 +701,9 @@ async function planRepo(
   }
   items.sort((a, b) => a.folder.localeCompare(b.folder));
   if (remote) {
-    oneRequestPerCommit(items, instances, remote);
+    const triedAt = (folder: string, sha: string) =>
+      deps.noPr?.get(attemptKey(commonDir, folder, sha)) ?? "";
+    oneRequestPerCommit(items, instances, remote, triedAt);
     sayWhyHolderStays(items, instances);
   }
   return { repo: summary, items: [...items, ...statics] };
@@ -652,12 +711,15 @@ async function planRepo(
 
 /**
  * One pull request per commit, none for a commit another item holds back, and
- * at most five open sweep pull requests in a repo.
+ * at most five open sweep pull requests in a repo. A commit that was tried and
+ * got no PR takes a slot after those not yet tried, the longest ago first, so
+ * that one that keeps failing blocks none for ever.
  */
 function oneRequestPerCommit(
   items: SweepItem[],
   instances: readonly Found[],
   remote: RemoteFacts,
+  triedAt: (folder: string, sha: string) => string,
 ): void {
   const held = new Map(
     items.flatMap((item) =>
@@ -673,30 +735,38 @@ function oneRequestPerCommit(
             pr.headBranch.startsWith(SWEEP_BRANCH_PREFIX),
         ).length
       : 0;
+  // The sort is stable: the rest stays in folder order.
+  const asking = items
+    .flatMap((item) =>
+      item.tips
+        .filter(
+          ({ outcome }) =>
+            outcome.action === "push-pr" || outcome.action === "open-pr",
+        )
+        .map((tip) => ({ item, tip, at: triedAt(item.folder, tip.sha) })),
+    )
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const waiting = new Map<SweepTip, SweepTip>();
+  for (const { item, tip } of asking) {
+    const other = held.get(tip.sha) ?? taken.get(tip.sha);
+    let reason: string;
+    if (other !== undefined) {
+      reason = `the same commit as ${other}, which goes first`;
+    } else if (open >= MAX_OPEN_SWEEP_PRS) {
+      reason = `waits: ${MAX_OPEN_SWEEP_PRS} sweep pull requests are already open or planned in this repository`;
+    } else {
+      taken.set(tip.sha, item.folder);
+      open++;
+      continue;
+    }
+    const outcome = { action: "wait" as const, for: tip.sha, reason };
+    waiting.set(tip, { sha: tip.sha, outcome });
+  }
   for (const item of items) {
-    let changed = false;
-    item.tips = item.tips.map((tip) => {
-      const { action } = tip.outcome;
-      if (action !== "push-pr" && action !== "open-pr") return tip;
-      const other = held.get(tip.sha) ?? taken.get(tip.sha);
-      let reason: string;
-      if (other !== undefined) {
-        reason = `the same commit as ${other}, which goes first`;
-      } else if (open >= MAX_OPEN_SWEEP_PRS) {
-        reason = `waits: ${MAX_OPEN_SWEEP_PRS} sweep pull requests are already open or planned in this repository`;
-      } else {
-        taken.set(tip.sha, item.folder);
-        open++;
-        return tip;
-      }
-      changed = true;
-      return {
-        sha: tip.sha,
-        outcome: { action: "wait", for: tip.sha, reason },
-      };
-    });
+    if (!item.tips.some((tip) => waiting.has(tip))) continue;
+    item.tips = item.tips.map((tip) => waiting.get(tip) ?? tip);
     const found = instances.find((f) => f.name.folder === item.folder);
-    if (changed && found) Object.assign(item, summarize(found, item.tips));
+    if (found) Object.assign(item, summarize(found, item.tips));
   }
 }
 

@@ -8,7 +8,7 @@ import { defaultWorktreesDir } from "../claude/instances.ts";
 import type { SweepEntry } from "../git/sweep-apply.ts";
 import { ghCli } from "../git/sweep-facts.ts";
 import { planSweep, type SweepStore } from "../git/sweep-plan.ts";
-import { lastSweep, runSweep } from "../git/sweep-run.ts";
+import { lastSweep, noPrAttempts, runSweep } from "../git/sweep-run.ts";
 import { saveToken, tokenFile } from "./bridge-command.ts";
 import { formatLogRow } from "./format.ts";
 import { hookEntry } from "./notices-hook.ts";
@@ -193,7 +193,7 @@ export async function worktreesPlan(
   ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
     store: SweepStore;
   },
-  opts: { worktreesDir?: string; json?: boolean } = {},
+  opts: { worktreesDir?: string; dataDir?: string; json?: boolean } = {},
 ): Promise<void> {
   const plan = await planSweep({
     store: ctx.store,
@@ -201,6 +201,8 @@ export async function worktreesPlan(
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     gh: ghCli(),
     fetch: false,
+    // So that the PRs shown are those a sweep would try.
+    ...(opts.dataDir && { noPr: await noPrAttempts(opts.dataDir) }),
   });
   if (opts.json) {
     ctx.out(JSON.stringify(plan));
