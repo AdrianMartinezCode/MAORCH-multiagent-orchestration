@@ -782,6 +782,36 @@ export async function outgoingCommits(
   return [...commits.values()];
 }
 
+/**
+ * The names that no file at `sha` holds as a whole word, whatever the case.
+ * `sha` is the live default branch: a word published there reveals nothing
+ * new. A name that cannot be looked up counts as unpublished.
+ */
+export async function unpublishedNames(
+  dir: string,
+  sha: string,
+  names: readonly string[],
+): Promise<string[]> {
+  const unpublished: string[] = [];
+  for (const name of names) {
+    // `-w` also counts `_` as part of a word, which only keeps more. A regular
+    // expression instead of `-F` is some twenty times slower on a whole tree.
+    // git grep exits 1 when nothing matches, so a failure also lands here.
+    await git(dir, [
+      "grep",
+      "-q",
+      "-I",
+      "-i",
+      "-w",
+      "-F",
+      "-e",
+      name,
+      sha,
+    ]).catch(() => unpublished.push(name));
+  }
+  return unpublished;
+}
+
 const repoName = (commonDir: string) =>
   basename(commonDir) === ".git"
     ? basename(dirname(commonDir))

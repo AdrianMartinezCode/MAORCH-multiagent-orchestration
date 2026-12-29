@@ -27,6 +27,10 @@ Cleanup was manual (`pnpm cli worktrees --prune`) and trusted folder names. It c
 - A squash merge counts as landed, so the sweep can remove the landed eval branches that [0201](0201-approved-eval-cases-land-by-themselves.md) says `--prune` leaves.
 - The lock is per database, the report `worktree-sweeps.jsonl` is never trimmed, and commits dropped by a reset go with the worktree's reflog.
 
+## Follow-ups
+
+- [0204](0204-sweep-scan-fewer-false-alarms.md): the scan knows more key formats and raises fewer false alarms.
+
 ## Alternatives considered
 
 - Ask for approval before each push: rejected by the human.

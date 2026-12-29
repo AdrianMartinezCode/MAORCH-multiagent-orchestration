@@ -331,8 +331,8 @@ describe("a bug hunt on a public repository", () => {
 });
 
 describe("another repository's name in the thread", () => {
-  /** A finished chat thread named after another known repository. */
-  function namedThread() {
+  /** Makes `zebraproj` a repository the store knows. */
+  function knownOther() {
     const other = join(root, "zebraproj");
     git(root, "init", "-q", "-b", "main", other);
     complete(
@@ -343,6 +343,11 @@ describe("another repository's name in the thread", () => {
         workspace: other,
       }).id,
     );
+  }
+
+  /** A finished chat thread named after another known repository. */
+  function namedThread() {
+    knownOther();
     store.enqueue({
       thread: "zebraproj-notes",
       from: "human",
@@ -384,6 +389,80 @@ describe("another repository's name in the thread", () => {
     expect(originHeads()).toEqual(["feature-x", "main"]);
     expect(created).toEqual([]);
     expectIntact(item);
+  });
+
+  /** The name is already a word on the target's live default branch. */
+  function publishName() {
+    commit(repo, { "docs.txt": "about zebraproj\n" });
+    git(repo, "push", "-q", "origin", "main");
+  }
+
+  it("is pushed when the default branch already holds the name", async () => {
+    publishName();
+    const item = namedThread();
+    const { gh, created } = publicGh();
+    const planned = await plan(gh);
+    expect(planned.items.find((i) => i.folder === item.folder)?.action).toBe(
+      "push-pr",
+    );
+    const { entries } = await apply(planned, gh);
+    expect(entryOf(entries, item.folder).action).toBe("pr-opened");
+    expect(
+      git(
+        origin,
+        "rev-parse",
+        `agentbus/zebraproj-notes-${item.sha.slice(0, 7)}`,
+      ),
+    ).toBe(item.sha);
+    expect(created).toHaveLength(1);
+  });
+
+  it("gets a PR for a remote branch when the default branch holds the name", async () => {
+    publishName();
+    const item = namedThread();
+    git(item.wt, "push", "-q", "origin", "HEAD:refs/heads/feature-x");
+    const { gh, created } = publicGh();
+    await sweep(gh);
+    expect(created).toHaveLength(1);
+    expectIntact(item);
+  });
+
+  /** A task whose commit message holds the other repository's name. */
+  function namingCommit(files: Record<string, string> = {}) {
+    knownOther();
+    const item = unpushed();
+    const sha = commit(item.wt, files, "copy from zebraproj");
+    return { ...item, sha, target: `agentbus/${item.id}-${sha.slice(0, 7)}` };
+  }
+
+  async function expectNameKept(item: ReturnType<typeof namingCommit>) {
+    const { gh, created } = publicGh();
+    const { entries } = await sweep(gh);
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expect(originHeads()).toEqual(["main"]);
+    expect(created).toEqual([]);
+    expectIntact(item);
+  }
+
+  it("pushes a message with the name when the default branch holds it", async () => {
+    publishName();
+    const item = namingCommit();
+    const { gh, created } = publicGh();
+    const { entries } = await sweep(gh);
+    expect(entryOf(entries, item.folder).action).toBe("pr-opened");
+    expect(git(origin, "rev-parse", item.target)).toBe(item.sha);
+    expect(created).toHaveLength(1);
+  });
+
+  it("keeps a message with the name that only the local default branch holds", async () => {
+    const item = namingCommit();
+    // Committed after the worktree was made, and never pushed.
+    commit(repo, { "docs.txt": "about zebraproj\n" });
+    await expectNameKept(item);
+  });
+
+  it("keeps a message with the name that only the outgoing commit holds", async () => {
+    await expectNameKept(namingCommit({ "docs.txt": "about zebraproj\n" }));
   });
 });
 

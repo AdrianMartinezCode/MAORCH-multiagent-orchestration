@@ -208,6 +208,31 @@ export type OutgoingCommit = {
   added: string[];
 };
 
+// No other `@` before the path: otherwise the host is what follows the last one.
+const ONE_AT = /(?![^\s/?#'"`]*@)/.source;
+// `http://localhost:3000@evil.com/` is how a URL check is tested: a loopback
+// name as the user, and a port or one letter as the password.
+const LOOK_ALIKE = /(?:localhost|127\.0\.0\.1):(?:\d{1,5}|[a-z])@/.source;
+// Hosts reserved for examples (RFC 2606). Not `.test` or `localhost`: a password
+// for a local development server can be a real one.
+const EXAMPLE_HOST =
+  /(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|invalid)(?::\d+)?\.?(?=$|[/?#\s'"`)\]>])/
+    .source;
+// A placeholder (`${token}`, `<password>`, `***`) is not a password.
+const PLACEHOLDER = /\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@/.source;
+
+const URL_PASSWORD = new RegExp(
+  [
+    /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\//.source,
+    `(?!${LOOK_ALIKE}${ONE_AT})`,
+    /[^\s/:@'"`]*:/.source,
+    `(?!${PLACEHOLDER})`,
+    /[^\s/@'"`]+@/.source,
+    `(?!${EXAMPLE_HOST})`,
+  ].join(""),
+  "i",
+);
+
 const SECRETS: readonly [string, RegExp][] = [
   ["a private key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/],
   ["an AWS key", /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/],
@@ -240,11 +265,7 @@ const SECRETS: readonly [string, RegExp][] = [
     /aws_secret_access_key["']?\s*[:=]\s*["']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
   ],
   ["a signed token (JWT)", /(?<![\w-])eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{20,}/],
-  [
-    "a password in a URL",
-    // A placeholder (`${token}`, `<password>`, `***`) is not one.
-    /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]*:(?!\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@)[^\s/@'"`]+@/i,
-  ],
+  ["a password in a URL", URL_PASSWORD],
 ];
 
 const SECRET_FILE =

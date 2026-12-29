@@ -40,6 +40,7 @@ import {
   readWorktree,
   repoOf,
   type TipRead,
+  unpublishedNames,
   type WorktreeState,
 } from "./sweep-facts.ts";
 
@@ -454,13 +455,19 @@ export function outcomeOf(
   return tipOutcome(read);
 }
 
-export const pushTarget = (
+export const pushTarget = async (
   repo: string,
   remote: RemoteFacts,
   knownRepos: readonly string[],
-): PushTarget => ({
+): Promise<PushTarget> => ({
   isPrivate: remote.isPrivate,
-  otherRepos: otherRepoNames(repo, knownRepos, remote.url),
+  otherRepos: remote.isPrivate
+    ? []
+    : await unpublishedNames(
+        repo,
+        remote.defaultSha,
+        otherRepoNames(repo, knownRepos, remote.url),
+      ),
 });
 
 /** A push only goes ahead when nothing it publishes is secret. */
@@ -477,7 +484,7 @@ export async function scannedPush(
   });
   try {
     const commits = await outgoingCommits(repo, remote, tip.sha);
-    const target = pushTarget(repo, remote, knownRepos);
+    const target = await pushTarget(repo, remote, knownRepos);
     const why = scanOutgoing(commits, target) ?? scanPublished(name, target);
     if (why !== null) return keep(why);
     const branch = pushBranch(name.thread, tip.sha);

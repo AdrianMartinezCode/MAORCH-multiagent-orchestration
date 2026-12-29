@@ -199,6 +199,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0200](0200-case-changes-alone-need-no-approval.md) | `propose_change` with case changes alone is allowed without asking; a batch that proposes a change to an agent or team still asks once (amended by 0201: the cases land, and a tainted thread asks) |
 | [0201](0201-approved-eval-cases-land-by-themselves.md) | Eval `case_changes` land on main by themselves, with no approval when the batch holds nothing else and after the grant otherwise (a tainted thread always asks): the server makes one `ops` task as `human` per commit, ever, for exactly the pinned commit, whose diff and case files are checked before the gate; after a moved main only the eval tests are checked, and a restart waits for eval runs in progress |
 | [0203](0203-worktree-and-branch-sweep.md) | `serve --sweep-worktrees` sweeps worktrees and `agent/*` branches at start and hourly (extends 0051, 0116, 0117): it removes only what the live remote confirms, and pushes unpushed commits to new `agentbus/*` branches as draft PRs without asking; `cli worktrees` is the dry run, `--prune` one sweep, `--report` the last one |
+| [0204](0204-sweep-scan-fewer-false-alarms.md) | The sweep's scan stops more key and token formats; another repo's name already on the target's default branch, a reserved example host and a URL-check test string no longer stop a push (extends 0203) |
 
 ## Template
 

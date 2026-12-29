@@ -371,7 +371,7 @@ async function publish(
   // Also for `open-pr`, which `scannedPush` does not see.
   const unsafe = scanPublished(
     { ...name, title: text.title },
-    pushTarget(dir, remote, knownRepos),
+    await pushTarget(dir, remote, knownRepos),
   );
   if (unsafe !== null) return kept(unsafe);
   const branch = pushBranch(name.thread, sha);
