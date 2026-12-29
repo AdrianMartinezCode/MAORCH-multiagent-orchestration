@@ -16,7 +16,7 @@ export type InstanceInfo = {
   folder: string;
   path: string;
   branch: string;
-  /** Commits on the branch that the workspace's checked-out branch lacks; null if unknown. */
+  /** Commits of the worktree's HEAD or branch that the workspace's checkout lacks; null if unknown. */
   ahead: number | null;
   /** Uncommitted changes in the worktree. */
   dirty: boolean;

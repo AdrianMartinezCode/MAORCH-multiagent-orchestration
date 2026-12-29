@@ -38,6 +38,22 @@ const tryGit = (cwd: string, args: string[]): string | null => {
   }
 };
 
+/**
+ * A worktree's commit and whether it has uncommitted changes, from one git
+ * process; the commit is null when git cannot say.
+ */
+function headAndStatus(path: string): { head: string | null; dirty: boolean } {
+  const out = tryGit(path, ["status", "--porcelain=v2", "--branch"]);
+  // A worktree git cannot read counts as dirty: never prune it blind.
+  if (out === null) return { head: null, dirty: true };
+  const lines = out.split("\n");
+  const oid = lines.find((l) => l.startsWith("# branch.oid "))?.split(" ")[2];
+  return {
+    head: oid && oid !== "(initial)" ? oid : null,
+    dirty: lines.some((l) => l !== "" && !l.startsWith("#")),
+  };
+}
+
 /** Every instance worktree, with what it holds and whether its thread has work. */
 export function listInstances(deps: {
   store: Pick<Repositories, "tasks"> & Pick<ThreadQueries, "threadMessages">;
@@ -59,13 +75,22 @@ export function listInstances(deps: {
     const workspace = spec
       ? (workspaceOf(deps.store, spec, w.thread)?.repo ?? null)
       : null;
+    const { head, dirty } = existsSync(w.path)
+      ? headAndStatus(w.path)
+      : { head: null, dirty: false };
+    // Both the worktree's HEAD and its branch: a detached or switched HEAD
+    // holds commits the branch does not.
     const ahead =
-      workspace === null
+      workspace === null || head === null
         ? null
-        : tryGit(workspace, ["rev-list", "--count", `HEAD..${w.branch}`]);
-    const status = existsSync(w.path)
-      ? tryGit(w.path, ["status", "--porcelain"])
-      : "";
+        : tryGit(workspace, [
+            "rev-list",
+            "--count",
+            head,
+            w.branch,
+            "--not",
+            "HEAD",
+          ]);
     const mine = deps.store
       .threadMessages(w.thread)
       .filter((m) => m.to === w.agent);
@@ -73,8 +98,7 @@ export function listInstances(deps: {
       ...w,
       folder: relative(deps.worktreesDir, w.path),
       ahead: ahead === null ? null : Number(ahead),
-      // A worktree git cannot read counts as dirty: never prune it blind.
-      dirty: status === null || status !== "",
+      dirty,
       pending: mine.filter(
         (m) => m.status === "queued" || m.status === "claimed",
       ).length,

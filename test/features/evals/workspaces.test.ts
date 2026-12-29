@@ -187,6 +187,23 @@ describe("a repo workspace", () => {
     expect(sh(repo, "branch", "--list", "agent/builder@task@t_2")).toBe("");
   });
 
+  it("keeps a branch the task's worktree switched to", async () => {
+    const ws = await workspaces.create({
+      runId: "e_1",
+      caseId: "c",
+      trial: 1,
+      workspace: { kind: "repo", path: repo, ref: first },
+    });
+    const wt = join(tmp, "worktrees", "builder@task@t_3");
+    sh(ws.path, "worktree", "add", wt, "-b", "agent/builder@task@t_3");
+    sh(wt, "switch", "-c", "keep-me");
+    put(wt, "b.txt", "mine");
+    commitAll(wt, "mine");
+    await workspaces.cleanup(ws, wt);
+    expect(sh(repo, "branch", "--list", "keep-me")).not.toBe("");
+    expect(sh(repo, "branch", "--list", "agent/builder@task@t_3")).toBe("");
+  });
+
   it("names the ref when it is not in the repo", async () => {
     await expect(
       workspaces.create({

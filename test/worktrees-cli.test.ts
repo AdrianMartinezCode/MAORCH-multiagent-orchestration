@@ -102,4 +102,35 @@ describe("worktrees", () => {
     expect(branches).not.toContain("agent/res@idle");
     expect(branches).toContain("agent/res@ahead");
   });
+
+  // A commit the agent/ branch does not hold, so only HEAD shows the work.
+  function commitOffBranch(thread: string, ...leave: string[]) {
+    ensureWorktree("res", repo, dir(), thread);
+    const wt = join(dir(), `res@${thread}`);
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd: wt, stdio: "pipe" });
+    git(...leave);
+    writeFileSync(join(wt, "c.txt"), "work\n");
+    git("add", ".");
+    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "work");
+    return wt;
+  }
+
+  it("counts and keeps a commit made on a detached HEAD", async () => {
+    const wt = commitOffBranch("detached", "checkout", "--detach");
+    expect((await cli("worktrees")).out).toContain(
+      "res@detached  agent/res@detached  idle, 1 ahead",
+    );
+    await cli("worktrees", "--prune");
+    expect(existsSync(wt)).toBe(true);
+  });
+
+  it("counts and keeps a commit made on a branch the worktree switched to", async () => {
+    const wt = commitOffBranch("side", "switch", "-c", "side");
+    expect((await cli("worktrees")).out).toContainEqual(
+      expect.stringMatching(/^res@side {2}\S+ {2}idle, 1 ahead$/),
+    );
+    await cli("worktrees", "--prune");
+    expect(existsSync(wt)).toBe(true);
+  });
 });
