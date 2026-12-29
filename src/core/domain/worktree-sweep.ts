@@ -219,6 +219,28 @@ const SECRETS: readonly [string, RegExp][] = [
     /xox[abprs]-[\w-]{10,}|AIza[\w-]{35}|glpat-[\w-]{20,}|npm_[A-Za-z0-9]{36}/,
   ],
   [
+    "a payment or webhook key",
+    /(?<![A-Za-z0-9])(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{24,})/,
+  ],
+  [
+    "a service token",
+    // Hugging Face, PyPI, DigitalOcean, Shopify and SendGrid.
+    /(?<![A-Za-z0-9])(?:hf_[A-Za-z0-9]{30,}|pypi-AgEIcHlwaS5vcmc[\w-]{50,}|dop_v1_[a-f0-9]{64}|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}|SG\.[\w-]{22}\.[\w-]{43})/,
+  ],
+  [
+    "a Google or Slack credential",
+    /(?<![A-Za-z0-9])(?:GOCSPX-[\w-]{28}|ya29\.[\w-]{30,}|xapp-\d-[A-Z0-9]+-\d+-[a-f0-9]{32,})/,
+  ],
+  [
+    "a chat webhook or bot token",
+    /hooks\.slack\.com\/services\/T\w+\/B\w+\/\w{20,}|discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]{60,}|(?<!\d)\d{8,10}:AA[\w-]{33}/,
+  ],
+  [
+    "a cloud storage key",
+    /aws_secret_access_key["']?\s*[:=]\s*["']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
+  ],
+  ["a signed token (JWT)", /(?<![\w-])eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{20,}/],
+  [
     "a password in a URL",
     // A placeholder (`${token}`, `<password>`, `***`) is not one.
     /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]*:(?!\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@)[^\s/@'"`]+@/i,
