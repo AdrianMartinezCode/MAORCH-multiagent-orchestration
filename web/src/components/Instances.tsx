@@ -12,8 +12,8 @@ export function Instances({ instances }: { instances: Instance[] }) {
     <section aria-label="Instances">
       <h3>Instances</h3>
       <p className="hint">
-        One git worktree per thread. <code>pnpm cli worktrees --prune</code>{" "}
-        removes idle ones with nothing new.
+        One git worktree per thread. <code>pnpm cli worktrees</code> shows what
+        a sweep would do with each, without changing anything.
       </p>
       <table className="grid">
         <thead>

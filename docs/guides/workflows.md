@@ -116,7 +116,7 @@ Find plus fix in one task is at most $45: a medium hunt fixes what fits below th
 - A commit hook is never skipped. A hook that runs the tests refuses every fix while a test already fails, unless that test is one of the bugs picked: the fixes then stay uncommitted in the builder's worktree, and the report says where.
 - The page of another repo is opened with `npm run dev`, `npm start` or a URL the task gives. Otherwise its UI is read as source and reported as not opened. npm refuses a repo whose `package.json` requires another package manager in `devEngines`: give a URL.
 - The hunt covers the last commit, not uncommitted work.
-- It leaves worktrees and branches behind (`pnpm cli worktrees --prune`).
+- It leaves worktrees and branches behind. `pnpm cli worktrees` shows what a [sweep](claude-code-agents.md#sweeping-worktrees-and-branches) would do with them, without changing anything. A sweep also pushes an unpushed fix branch and opens a draft pull request for it, once its grace period has passed.
 
 ## See what is there
 
