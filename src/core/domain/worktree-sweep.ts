@@ -395,15 +395,18 @@ export function prText(input: {
   thread: string;
   commits: number;
   subject: string;
+  /** A loose branch's name, shown instead of the thread it does not have. */
+  branch?: string;
 }): { title: string; body: string } {
   const task = taskIdOf(input.thread);
+  const thread = task ? `- Task: ${task}` : `- Thread: ${input.thread}`;
   return {
     title: input.subject,
     body: [
       "Opened by the agentbus worktree sweep for commits that had no pull request.",
       "",
       `- Agent: ${shownAgent(input.agent)}`,
-      task ? `- Task: ${task}` : `- Thread: ${input.thread}`,
+      input.branch ? `- Branch: ${input.branch}` : thread,
       `- Commits: ${input.commits}`,
     ].join("\n"),
   };

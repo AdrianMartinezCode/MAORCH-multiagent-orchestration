@@ -272,6 +272,28 @@ describe("the sweep and loose agent branches", () => {
     expect(created[0]).toContain(target);
   });
 
+  it("names the branch, not a thread, in a loose branch's PR body", async () => {
+    unpushedBranch("agent/builder-new");
+    const { gh, created } = fakeGh();
+
+    await apply(await plan(gh), gh);
+
+    expect(created).toHaveLength(1);
+    const lines = created[0]?.join("\n").split("\n");
+    expect(lines).toContain("- Branch: agent/builder-new");
+    expect(lines?.filter((l) => l.startsWith("- Thread:"))).toEqual([]);
+  });
+
+  it("says a held commit of unknown origin is or may be a bug hunt's", async () => {
+    const item = unpushedAlsoOn("agent/builder-x");
+
+    const planned = await plan(fakeGh(false).gh);
+
+    expect(itemOf(planned, item.folder)?.reason).toContain(
+      `holds commit ${item.sha.slice(0, 7)}, which is or may be a bug hunt's: kept off a repository not confirmed private`,
+    );
+  });
+
   it("keeps an unpushed loose branch off a public repository", async () => {
     unpushedBranch("agent/builder-new");
     const { gh, created } = fakeGh(false);

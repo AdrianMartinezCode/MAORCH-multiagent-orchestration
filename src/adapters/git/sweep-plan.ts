@@ -423,7 +423,7 @@ export function huntCheck(
       ...(await notOnDefault(repo.commonDir, remote, [sha])),
     ].find((commit) => hunted?.has(commit));
     return shared
-      ? `holds commit ${shared.slice(0, 7)} of a bug hunt: ${kept}`
+      ? `holds commit ${shared.slice(0, 7)}, which is or may be a bug hunt's: ${kept}`
       : null;
   };
 }
@@ -537,6 +537,8 @@ export async function pullRequestFor(
     thread: name.thread,
     commits: Number(commits),
     subject: subject.trim(),
+    // A loose branch has no thread.
+    ...(!parseAgentBranch(name.branch) && { branch: name.branch }),
   });
   const unsafe = scanPublished(
     { ...name, title: text.title },
