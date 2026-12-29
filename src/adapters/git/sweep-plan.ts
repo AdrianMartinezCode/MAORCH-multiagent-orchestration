@@ -328,7 +328,9 @@ export function holds(store: SweepStore, now: number) {
     if (waiting) return `a message in its thread is ${waiting.status}`;
     // Not as part of a longer name; the branch name ends with the folder's.
     const named = new RegExp(`(?<![\\w-])${name.folder}(?![\\w-])`);
-    const naming = open.find((t) => named.test(t.input));
+    const naming = open.find((t) =>
+      named.test(`${t.input}\n${t.workspace ?? ""}`),
+    );
     if (naming) return `open task ${naming.id} names ${name.folder}`;
     const changed = task
       ? Math.max(...tree.map((t) => Date.parse(t.updatedAt)))

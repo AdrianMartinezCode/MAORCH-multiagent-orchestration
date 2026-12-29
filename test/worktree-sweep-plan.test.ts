@@ -208,6 +208,12 @@ describe("planSweep", () => {
     expectHeld(find(await plan(), folder));
   });
 
+  it("holds an item that an open task of another tree has as its workspace", async () => {
+    const { folder, wt } = done();
+    newTask({ workspace: wt });
+    expectHeld(find(await plan(), folder));
+  });
+
   it("holds an item with a queued message, or started by an eval", async () => {
     const queued = unpushed();
     store.enqueue({
