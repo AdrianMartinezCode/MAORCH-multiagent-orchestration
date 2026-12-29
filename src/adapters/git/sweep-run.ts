@@ -1,6 +1,6 @@
 // One whole sweep (docs/plan/worktree-sweep/spec.md), its last report and the
 // server's hourly timer.
-import { readFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
@@ -40,14 +40,15 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
     ...(now && { now }),
     ...(signal && { signal }),
   };
+  const noPr = await noPrAttempts(dataDir);
   const plan = await planSweep({
     ...shared,
     definitions,
     worktreesDir,
     fetch: true,
-    noPr: await noPrAttempts(dataDir),
+    noPr,
   });
-  return applySweep(
+  const report = await applySweep(
     {
       ...shared,
       filesDir: join(dataDir, "worktree-files"),
@@ -55,17 +56,57 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
     },
     plan,
   );
+  await rememberNoPr(dataDir, noPr, report.entries);
+  return report;
 }
 
-/** Every report line recorded in `dataDir`, oldest first. */
-async function reportLines(dataDir: string): Promise<SweepEntry[]> {
-  const text = await readFile(sweepReportPath(dataDir), "utf8").catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return "";
-      throw error;
-    },
+/** A file's text; empty when there is no file. */
+const textOf = (path: string) =>
+  readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  });
+
+// The failed tries have a small file of their own: the report is never
+// trimmed, so no sweep reads it.
+const noPrPath = (dataDir: string) => join(dataDir, "worktree-no-pr.json");
+
+/** When each commit was last tried and got no PR, by `attemptKey`. */
+export async function noPrAttempts(
+  dataDir: string,
+): Promise<Map<string, string>> {
+  const text = await textOf(noPrPath(dataDir));
+  try {
+    return new Map(Object.entries(JSON.parse(text) as Record<string, string>));
+  } catch {
+    // None recorded yet, or a damaged file: only the order of tries is lost.
+    return new Map();
+  }
+}
+
+/** Adds a sweep's failed tries to those already remembered. */
+async function rememberNoPr(
+  dataDir: string,
+  before: ReadonlyMap<string, string>,
+  entries: readonly SweepEntry[],
+): Promise<void> {
+  const failed = entries.flatMap((e) =>
+    e.noPr && e.repo !== null && e.sha !== undefined
+      ? [[attemptKey(e.repo, e.folder, e.sha), e.at] as const]
+      : [],
   );
-  return text.split("\n").flatMap((line) => {
+  if (failed.length === 0) return;
+  const path = noPrPath(dataDir);
+  const all = Object.fromEntries([...before, ...failed]);
+  // Renamed into place, so a killed process leaves the old file whole.
+  await writeFile(`${path}.tmp`, JSON.stringify(all));
+  await rename(`${path}.tmp`, path);
+}
+
+/** The report lines of the last sweep recorded in `dataDir`; empty when none. */
+export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
+  const text = await textOf(sweepReportPath(dataDir));
+  const entries = text.split("\n").flatMap((line) => {
     try {
       return [JSON.parse(line) as SweepEntry];
     } catch {
@@ -73,24 +114,6 @@ async function reportLines(dataDir: string): Promise<SweepEntry[]> {
       return [];
     }
   });
-}
-
-/** When each commit was last tried and got no PR, by `attemptKey`. */
-export async function noPrAttempts(
-  dataDir: string,
-): Promise<Map<string, string>> {
-  return new Map(
-    (await reportLines(dataDir)).flatMap((e) =>
-      e.noPr && e.repo !== null && e.sha !== undefined
-        ? [[attemptKey(e.repo, e.folder, e.sha), e.at] as const]
-        : [],
-    ),
-  );
-}
-
-/** The report lines of the last sweep recorded in `dataDir`; empty when none. */
-export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
-  const entries = await reportLines(dataDir);
   const last = entries.at(-1)?.sweep;
   return entries.filter((entry) => entry.sweep === last);
 }

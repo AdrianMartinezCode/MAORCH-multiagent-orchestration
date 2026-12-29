@@ -78,7 +78,7 @@ Pass the server's `--db` and `--worktrees` to these commands if it has its own. 
 **Limits.**
 
 - At most 5 sweep pull requests open per repo, and 100 removals per repo in one sweep; the rest wait. A slot is free again once a pull request is merged or closed.
-- A commit that was tried and got no pull request is marked `noPr` in the report. Commits not yet tried get slots first, then the longest-ago failure.
+- A commit that was tried and got no pull request is marked `noPr` in the report and remembered in `worktree-no-pr.json` beside the database. Commits not yet tried get slots first, then the longest-ago failure.
 - One `git worktree remove` has 10 minutes. If it is killed, the sweep restores the worktree's `.git` file and missing tracked files and reports the item kept, cut short; ignored files may be gone. A folder it cannot restore is reported `half removed` with its path. A server or machine that dies during a removal is not repaired.
 - The lock is per database. A server on another database that shares the worktrees folder does not stop `--prune`.
 - `worktree-sweeps.jsonl` gets a line for every item on every sweep and is never trimmed.

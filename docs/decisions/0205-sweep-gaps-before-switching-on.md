@@ -17,7 +17,7 @@ A dry run before switching the sweep on showed that it would publish reproductio
 - the task or thread is unknown to the database;
 - it holds a commit, not on the default branch, of another item that is one of the above, or of any other `agent/*` branch.
 
-**PR slots go to commits that can use them.** A commit whose branch name or pull request text is unsafe is kept before slots are counted. A publish that fails is written to `worktree-sweeps.jsonl` with `noPr`. Commits not yet tried get slots first, then the longest-ago failure. Nothing is excluded or expires.
+**PR slots go to commits that can use them.** A commit whose branch name or pull request text is unsafe is kept before slots are counted. A publish that fails is written to `worktree-sweeps.jsonl` with `noPr`, and remembered in `worktree-no-pr.json` beside it, which the next sweep and the dry run read: the report is never trimmed, so no sweep reads it. Commits not yet tried get slots first, then the longest-ago failure. Nothing is excluded or expires.
 
 **A removal has 10 minutes.** When git is killed, the sweep restores the worktree's `.git` file and missing tracked files, and reports the item kept, cut short. A folder that cannot be restored is reported half removed, with its path. Neither counts as removed.
 

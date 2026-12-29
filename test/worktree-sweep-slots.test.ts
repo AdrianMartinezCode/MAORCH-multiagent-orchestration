@@ -15,7 +15,7 @@ import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import type { SweepEntry } from "../src/adapters/git/sweep-apply.ts";
 import type { Gh } from "../src/adapters/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/git/sweep-plan.ts";
-import { runSweep } from "../src/adapters/git/sweep-run.ts";
+import { noPrAttempts, runSweep } from "../src/adapters/git/sweep-run.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 
@@ -179,7 +179,8 @@ describe("the pull request slots of a sweep", () => {
     ).toEqual(["keep", "keep", "keep", "keep", "keep", "open-pr"]);
   });
 
-  it("does not let five PRs that keep failing block the sixth for ever", async () => {
+  /** Six unpushed items, the PRs of the first five failing every time. */
+  function fiveFailing() {
     const all = items(6).map((item) => {
       const sha = commit(item.wt, { [`${item.id}.txt`]: "work\n" });
       return { ...item, sha, head: `agentbus/${item.id}-${sha.slice(0, 7)}` };
@@ -197,6 +198,11 @@ describe("the pull request slots of a sweep", () => {
         gh,
         now,
       });
+    return { failed, last, heads, tried, sweep };
+  }
+
+  it("does not let five PRs that keep failing block the sixth for ever", async () => {
+    const { failed, last, heads, tried, sweep } = fiveFailing();
 
     const first = (await sweep()).entries;
     expect(failed.map((i) => entryOf(first, i.folder).action)).toEqual(
@@ -213,5 +219,19 @@ describe("the pull request slots of a sweep", () => {
       expect(git(item.wt, "rev-parse", "HEAD")).toBe(item.sha);
       expect(git(repo, "branch", "--list", item.branch)).not.toBe("");
     }
+  }, 30_000);
+
+  it("remembers the failed PR attempts without the report", async () => {
+    const { last, sweep } = fiveFailing();
+    const data = join(root, "data");
+
+    await sweep();
+    // The report is never trimmed, so the server must not read it.
+    rmSync(join(data, "worktree-sweeps.jsonl"));
+    expect((await noPrAttempts(data)).size).toBe(5);
+
+    const second = (await sweep()).entries;
+    expect(entryOf(second, last.folder).action).toBe("pr-opened");
+    expect((await noPrAttempts(data)).size).toBeGreaterThanOrEqual(5);
   }, 30_000);
 });
