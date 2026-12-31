@@ -30,6 +30,7 @@ import type {
 import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import { newTaskBudget } from "../task/domain/model/task-budget.ts";
+import type { TaskChange } from "../task/domain/model/task-change.ts";
 import { MILESTONES, type TaskEvent } from "../task/domain/model/task-event.ts";
 import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
 import { clampWait } from "../task/domain/model/task-wait.ts";
@@ -40,7 +41,7 @@ import type { ChainState, EffectSink } from "./chain/types.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { listTasks as listTaskLines } from "./queries/task-views.ts";
 import { siblingSpec, taskFacts, withTaskWorkspace } from "./task-guards.ts";
-import { applyTaskOps, type TaskOp, taskActionError } from "./tasks.ts";
+import { applyTaskOps, taskActionError } from "./tasks.ts";
 
 /**
  * What task actions, and the feature routes and tools built on them, use: the
@@ -132,7 +133,7 @@ function throwOnDeny(state: ChainState<TaskContext>): void {
 }
 
 /** Applies ops in one transaction and announces what they queued and cancelled. */
-function apply(deps: TaskServiceDeps, ops: TaskOp[]): void {
+function apply(deps: TaskServiceDeps, ops: TaskChange[]): void {
   const { queued, cancelled } = deps.store.transaction(() =>
     applyTaskOps(deps.store, ops),
   );

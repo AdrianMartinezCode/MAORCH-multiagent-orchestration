@@ -3,8 +3,8 @@ import type { NewQuestion } from "../../ports/store/question.ts";
 import type { Agent } from "../domain/agent.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { Envelope, ToolCall } from "../domain/types.ts";
+import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { Outgoing } from "./act.ts";
-import type { TaskOp } from "./tasks.ts";
 
 /** Marks a subagent parent not yet known by tool call id: `task:<task id>`. */
 export const TASK_PREFIX = "task:";
@@ -30,7 +30,7 @@ export type OpenTurn = {
   /** Questions to the human, held like `outgoing` (ADR 0055). */
   questions: NewQuestion[];
   /** Task changes, held like `outgoing` (ADR 0065). */
-  taskOps: TaskOp[];
+  taskOps: TaskChange[];
   /** agentbus calls made this turn, saved with the turn record. */
   toolCalls: ToolCall[];
   /** Model replies and tool calls, stored if the turn commits (ADR 0045). */

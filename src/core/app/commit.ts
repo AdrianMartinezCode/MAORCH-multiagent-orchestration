@@ -7,14 +7,10 @@ import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { TurnMetrics } from "../domain/metrics.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { AgentId, Envelope, ToolCall } from "../domain/types.ts";
+import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { Outgoing } from "./act.ts";
 import { emitCancelled } from "./dismiss.ts";
-import {
-  applyTaskOps,
-  settleAfterCommit,
-  type TaskOp,
-  type TaskOpsStore,
-} from "./tasks.ts";
+import { applyTaskOps, settleAfterCommit, type TaskOpsStore } from "./tasks.ts";
 
 export type TurnCommit = {
   trigger: Envelope;
@@ -33,7 +29,7 @@ export type TurnCommit = {
   /** Questions to the human the turn asked (ADR 0055). */
   questions?: NewQuestion[];
   /** Task changes the turn asked for (ADR 0065). */
-  taskOps?: TaskOp[];
+  taskOps?: TaskChange[];
 };
 
 /** What a turn's commit writes to. */
