@@ -1,12 +1,26 @@
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { Envelope } from "../../../domain/types.ts";
+import { callerBody, hasInbox } from "../../domain/model/task-notice.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
 
+/**
+ * Posts the task's news to an agent caller's inbox, in the thread it asked from.
+ * `body` replaces the usual text (the first-timeout notice, ADR 0116).
+ */
 export class NotifyTaskCallerUseCase implements NotifyTaskCallerPort {
-  constructor(readonly queue: Pick<MessageQueue, "enqueue">) {}
+  constructor(private readonly queue: Pick<MessageQueue, "enqueue">) {}
 
-  execute(_: NotifyTaskCallerCommand): Envelope | null {
-    throw new Error("not implemented");
+  execute({ task, question, body }: NotifyTaskCallerCommand): Envelope | null {
+    if (!hasInbox(task.requestedBy)) return null;
+    return this.queue.enqueue({
+      thread: task.replyThread ?? task.thread,
+      from: task.agent,
+      to: task.requestedBy,
+      kind: "reply",
+      ...(task.cause && { replyTo: task.cause, cause: task.cause }),
+      body: body ?? callerBody(task, question),
+      hops: 0,
+    });
   }
 }

@@ -127,6 +127,10 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
     "src/core/task/domain/model/task-change.ts",
     "src/core/app/dismiss.ts", // the CancelledThread type only
   ],
+  [
+    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
 ];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
