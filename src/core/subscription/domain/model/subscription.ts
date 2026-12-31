@@ -13,10 +13,10 @@ export const LEVELS: readonly SubscriptionLevel[] = ["actionable", "all"];
 
 export type Subscription = {
   /** `task:<id>`, `agent:<id>` or `thread:<id>`. */
-  target: string;
+  readonly target: string;
   /** Which notices wake the session: only those needing it, or every one. */
-  level: SubscriptionLevel;
-  createdAt: string;
+  readonly level: SubscriptionLevel;
+  readonly createdAt: string;
 };
 
 export type TargetKind = "task" | "agent" | "thread";
@@ -25,6 +25,17 @@ export type TargetKind = "task" | "agent" | "thread";
 export type ParsedTarget = { target: string; kind: TargetKind; id: string };
 
 export const Subscription = {
+  /** Makes every new subscription. The time is passed in. */
+  create: ({
+    target,
+    level,
+    at,
+  }: {
+    target: string;
+    level: SubscriptionLevel;
+    at: string;
+  }): Subscription => ({ target, level, createdAt: at }),
+
   /** A bare `t_…` id means `task:t_…`. */
   normalizeTarget: (raw: string): string =>
     raw.trim().startsWith("t_") ? `task:${raw.trim()}` : raw.trim(),

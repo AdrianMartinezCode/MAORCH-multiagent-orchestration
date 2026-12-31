@@ -63,6 +63,7 @@ export function subscriptionModule({
     checkTarget,
     getLatestCursor,
     unitOfWork,
+    clock,
   );
   return {
     subscribe,
@@ -74,6 +75,7 @@ export function subscriptionModule({
       findTaskChain,
       getLatestCursor,
       unitOfWork,
+      clock,
     ),
     findPendingNotices,
     deliverNotices,

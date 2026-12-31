@@ -48,7 +48,7 @@ export type TurnRow = {
 };
 
 export function toEnvelope(row: MessageRow): Message {
-  const env: Message = {
+  return {
     id: row.id,
     thread: row.thread,
     from: row.from_agent,
@@ -57,23 +57,22 @@ export function toEnvelope(row: MessageRow): Message {
     body: row.body,
     hops: row.hops,
     createdAt: row.created_at,
+    ...(row.reply_to !== null && { replyTo: row.reply_to }),
+    ...(row.cause !== null && { cause: row.cause }),
+    ...(row.team !== null && { team: row.team }),
   };
-  if (row.reply_to !== null) env.replyTo = row.reply_to;
-  if (row.cause !== null) env.cause = row.cause;
-  if (row.team !== null) env.team = row.team;
-  return env;
 }
 
 export function toStored(row: MessageRow): StoredMessage {
-  const msg: StoredMessage = {
+  return {
     ...toEnvelope(row),
     status: row.status,
     attempts: row.attempts,
+    ...(row.last_error !== null && { lastError: row.last_error }),
+    ...(row.attempt_errors && {
+      attemptErrors: JSON.parse(row.attempt_errors) as string[],
+    }),
   };
-  if (row.last_error !== null) msg.lastError = row.last_error;
-  if (row.attempt_errors)
-    msg.attemptErrors = JSON.parse(row.attempt_errors) as string[];
-  return msg;
 }
 
 export function toAuditEntry(row: AuditRow): AuditEntry {

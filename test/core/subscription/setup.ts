@@ -6,9 +6,10 @@ import { DeliverNoticesUseCase } from "../../../src/core/subscription/commands/d
 import { SubscribeUseCase } from "../../../src/core/subscription/commands/subscribe/subscribe.use-case.ts";
 import { UnsubscribeUseCase } from "../../../src/core/subscription/commands/unsubscribe/unsubscribe.use-case.ts";
 import { WaitForNoticesUseCase } from "../../../src/core/subscription/commands/wait-for-notices/wait-for-notices.use-case.ts";
-import type {
-  Subscriber,
-  SubscriptionLevel,
+import {
+  type Subscriber,
+  Subscription,
+  type SubscriptionLevel,
 } from "../../../src/core/subscription/domain/model/subscription.ts";
 import { CheckTargetUseCase } from "../../../src/core/subscription/queries/check-target/check-target.use-case.ts";
 import { FindPendingNoticesUseCase } from "../../../src/core/subscription/queries/find-pending-notices/find-pending-notices.use-case.ts";
@@ -115,6 +116,7 @@ export function world({ hints = [] }: { hints?: string[] } = {}) {
       checkTarget,
       getLatestCursor,
       unitOfWork,
+      clock,
     ),
     unsubscribe: new UnsubscribeUseCase(subs, checkTarget),
     claimSubscriptions: new ClaimSubscriptionsUseCase(
@@ -123,6 +125,7 @@ export function world({ hints = [] }: { hints?: string[] } = {}) {
       findTaskChain,
       getLatestCursor,
       unitOfWork,
+      clock,
     ),
     waitForNotices: new WaitForNoticesUseCase(
       findPendingNotices,
@@ -148,7 +151,16 @@ export function world({ hints = [] }: { hints?: string[] } = {}) {
       target: string,
       level: SubscriptionLevel = "actionable",
       as: Subscriber = who,
-    ) => subscriptions.subscribe(as, target, level, tasks.latestCursor()),
+    ) =>
+      subscriptions.subscribe(
+        as,
+        Subscription.create({
+          target,
+          level,
+          at: new Date(clock.time).toISOString(),
+        }),
+        tasks.latestCursor(),
+      ),
     followed: (as: Subscriber = who) =>
       subscriptions.list(as).map((s) => s.target),
     /** More events of other tasks than one check looks at. */

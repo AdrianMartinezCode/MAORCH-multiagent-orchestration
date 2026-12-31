@@ -3,12 +3,12 @@
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 
 export type Schedule = {
-  name: string;
-  to: AgentId;
-  body: string;
-  every: { n: number; unit: "m" | "h" | "d" };
+  readonly name: string;
+  readonly to: AgentId;
+  readonly body: string;
+  readonly every: { readonly n: number; readonly unit: "m" | "h" | "d" };
   /** Local `HH:MM`, only for day schedules. */
-  at?: { hour: number; minute: number };
+  readonly at?: { readonly hour: number; readonly minute: number };
 };
 
 /** What became of one schedule: `skipped` is due, but for an unknown agent. */

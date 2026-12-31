@@ -1,3 +1,4 @@
+import type { Clock } from "../../../../ports/clock.ts";
 import { DomainError } from "../../../shared/domain.error.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
@@ -31,6 +32,7 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
     private readonly findTaskChain: FindTaskChainPort,
     private readonly getLatestCursor: GetLatestCursorPort,
     private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ who, claim }: ClaimSubscriptionsCommand): ClaimResult {
@@ -51,7 +53,12 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
           out.skipped.push(target);
           continue;
         }
-        this.subscriptions.subscribe(who, target, level ?? "actionable", start);
+        const subscription = Subscription.create({
+          target,
+          level: level ?? "actionable",
+          at: new Date(this.clock.now()).toISOString(),
+        });
+        this.subscriptions.subscribe(who, subscription, start);
         this.subscriptions.unsubscribe(shared, target);
         out.subscribed.push(target);
       }
