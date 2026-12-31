@@ -4,8 +4,8 @@ import { ConfirmAnswerCommand } from "../../../src/core/question/commands/confir
 import { ConfirmAnswerUseCase } from "../../../src/core/question/commands/confirm-answer/confirm-answer.use-case.ts";
 import { ProposalChangedError } from "../../../src/core/question/domain/errors/proposal-changed.error.ts";
 import { QuestionAnsweredError } from "../../../src/core/question/domain/errors/question-answered.error.ts";
-import { QuestionNotProposedError } from "../../../src/core/question/domain/errors/question-not-proposed.error.ts";
 import { QuestionNotFoundError } from "../../../src/core/question/domain/errors/question-not-found.error.ts";
+import { QuestionNotProposedError } from "../../../src/core/question/domain/errors/question-not-proposed.error.ts";
 import type { Question } from "../../../src/core/question/domain/model/question.ts";
 import type { AnswerQuestionPort } from "../../../src/core/question/ports/in/answer-question.port.ts";
 import { aMessage } from "../fakes/a-message.ts";
