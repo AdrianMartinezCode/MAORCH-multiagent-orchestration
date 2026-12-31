@@ -25,7 +25,10 @@ export function traceGoldenPart(part: number): void {
   );
 
   let grant = false;
-  const { gate } = tracedGate(AGENTS, { granted: () => grant });
+  const { gate } = tracedGate(AGENTS, {
+    granted: () => grant,
+    agents: () => specs,
+  });
 
   afterEach(() => {
     grant = false;
