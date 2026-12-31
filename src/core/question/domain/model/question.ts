@@ -33,7 +33,7 @@ export type Question = {
    * the row after the answer as the record.
    */
   readonly proposal?: Readonly<{
-    choices?: string[];
+    choices?: readonly string[];
     text?: string;
     /** The one line the page shows: what `Question.answerText` makes of the choices and text. */
     answer: string;
@@ -51,9 +51,9 @@ export type NewQuestion = Pick<
 /** What the human picked and typed to answer a question. */
 export type QuestionAnswer = {
   /** Options chosen; each must be one the agent offered. */
-  choices?: string[];
+  readonly choices?: readonly string[];
   /** Free text: the whole answer, or added to the choices ("Other…"). */
-  text?: string;
+  readonly text?: string;
 };
 
 /** A proposal as it is made; `propose` gives it its time. */

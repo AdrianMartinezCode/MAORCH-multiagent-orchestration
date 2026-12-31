@@ -1,5 +1,7 @@
+import type { Approval } from "../../../approval/domain/model/approval.ts";
 import type { ListOpenApprovalsPort } from "../../../approval/ports/in/list-open-approvals.port.ts";
 import { ListOpenApprovalsQuery } from "../../../approval/queries/list-open-approvals/list-open-approvals.query.ts";
+import type { Question } from "../../../question/domain/model/question.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
@@ -25,16 +27,17 @@ export class DismissAllStaleWaitsUseCase implements DismissAllStaleWaitsPort {
           ...this.listPendingQuestions.execute(new ListPendingQuestionsQuery()),
         ].map((waiting) => waiting.thread),
       );
-      const out: DismissedWaits = { approvals: [], questions: [] };
+      const approvals: Approval[] = [];
+      const questions: Question[] = [];
       for (const thread of threads) {
         const stale = this.dismissStaleWaits.execute(
           new DismissStaleWaitsCommand(thread),
         );
         if (!stale) continue;
-        out.approvals.push(...stale.approvals);
-        out.questions.push(...stale.questions);
+        approvals.push(...stale.approvals);
+        questions.push(...stale.questions);
       }
-      return out;
+      return { approvals, questions };
     });
   }
 }

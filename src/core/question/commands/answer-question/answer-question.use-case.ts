@@ -29,7 +29,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: EventPublisher,
+    private readonly events: Pick<EventPublisher, "emit">,
   ) {}
 
   execute({ id, answer, relay }: AnswerQuestionCommand): {

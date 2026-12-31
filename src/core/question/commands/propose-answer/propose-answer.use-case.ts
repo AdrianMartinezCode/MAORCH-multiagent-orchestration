@@ -19,7 +19,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
     private readonly questions: Pick<QuestionRepository, "get" | "save">,
     private readonly checkThreadVisible: CheckThreadVisiblePort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: EventPublisher,
+    private readonly events: Pick<EventPublisher, "emit">,
   ) {}
 
   execute({ caller, id, answer }: ProposeAnswerCommand): {

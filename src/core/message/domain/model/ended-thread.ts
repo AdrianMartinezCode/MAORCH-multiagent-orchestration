@@ -5,10 +5,16 @@
 import type { Approval } from "../../../approval/domain/model/approval.ts";
 import type { Question } from "../../../question/domain/model/question.ts";
 
-export type DismissedWaits = { approvals: Approval[]; questions: Question[] };
+export type DismissedWaits = {
+  readonly approvals: readonly Approval[];
+  readonly questions: readonly Question[];
+};
 
 /** A thread that ended: the messages it stopped and what it dismissed. */
-export type EndedThread = DismissedWaits & { thread: string; ids: string[] };
+export type EndedThread = DismissedWaits & {
+  readonly thread: string;
+  readonly ids: readonly string[];
+};
 
 export const EndedThread = {
   /** Whether ending the thread changed anything worth announcing. */

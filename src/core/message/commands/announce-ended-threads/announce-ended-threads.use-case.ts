@@ -11,7 +11,7 @@ export class AnnounceEndedThreadsUseCase implements AnnounceEndedThreadsPort {
         this.events.emit({
           type: "thread_cancelled",
           thread,
-          messageIds: ids,
+          messageIds: [...ids],
         });
       }
       for (const approval of approvals) {
