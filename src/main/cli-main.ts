@@ -11,13 +11,14 @@ import {
   worktreesReport,
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
-import { gate } from "../adapters/in/cli/gate-command.ts";
+import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
+import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
 import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
+import type { TraceLimits } from "../adapters/out/sqlite/sqlite-gate-trace.repository.ts";
 import {
   openReadOnlyStore,
   SqliteStore,
@@ -38,7 +39,7 @@ import {
   type ExternalCallerModule,
   externalCallerModule,
 } from "./external-caller.module.ts";
-import { gateModule } from "./gate.module.ts";
+import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
@@ -350,9 +351,10 @@ export async function main(
       case "gate":
         await gate(
           {
-            ...ctx,
+            out: ctx.out,
+            ...gateQueriesModule({ store, clock: systemClock, engine: null }),
             // The registry's plugins too, so `gate explain audio.mixer …` works (E6).
-            explainer: () =>
+            explainAction: () =>
               startExplainer(
                 values.agents,
                 undefined,
@@ -427,7 +429,8 @@ export async function main(
     return 0;
   } catch (e) {
     const help = e instanceof UsageError ? `\n\n${usage()}` : "";
-    io.err(`error: ${(e as Error).message}${help}`);
+    const { message } = gateErrorResponse(e) ?? (e as Error);
+    io.err(`error: ${message}${help}`);
     return e instanceof UsageError ? 2 : 1;
   } finally {
     store.close();

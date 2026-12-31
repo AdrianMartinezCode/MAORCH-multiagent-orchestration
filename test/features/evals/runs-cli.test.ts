@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { EvalRunView } from "../../../src/contract/evals.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { main } from "../../../src/main/cli-main.ts";
@@ -24,7 +25,7 @@ beforeEach(() => {
     "---\nmodel: default\ncan_message: []\n---\nYou are a.\n",
   );
   const db = openDatabase(join(root, "data", "agents.db"));
-  const store = new SqliteEvals(db);
+  const store = new SqliteEvals(db, new SqliteDecisionReader(db));
   const base = {
     suite: "regression",
     kind: "regression" as const,

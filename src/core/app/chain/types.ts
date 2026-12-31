@@ -1,9 +1,10 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import type { Gate, GateInput } from "../../../ports/gate.ts";
-import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { Action } from "../../domain/action.ts";
-import type { GateResult } from "../../domain/gate.ts";
 import type { ToolCall } from "../../domain/tool.ts";
+import type { Action } from "../../gate/domain/model/action.ts";
+import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { ActContext, ToolOutcome } from "../act.ts";
 
 /** The fixed stage order of the tool-call chain (ADR 0128, 0129). */
@@ -42,7 +43,7 @@ export type EffectSink = { effects: Effect[]; push(e: Effect): void };
 export type BaseContext = {
   path: ToolPath;
   effects: EffectSink;
-  gate: Gate;
+  gate: ActionPolicy;
   audit: (entry: AuditEntry) => void;
   /** Who is acting: an agent id, or an outside caller (`external:<name>`). */
   agentId: string;

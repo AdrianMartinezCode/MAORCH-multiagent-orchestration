@@ -13,8 +13,8 @@ import type {
 } from "../../../core/app/chain/types.ts";
 import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
 import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
+import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import type { GateInput } from "../../../ports/gate.ts";
 import {
   listTopics,
   matchingNotes,
@@ -251,7 +251,7 @@ async function review(
       );
     });
     // The gate now finds the grant, and settle uses it.
-    state.gateResult = await ctx.gate(input);
+    state.gateResult = await ctx.gate.decide(input);
     return next();
   }
 

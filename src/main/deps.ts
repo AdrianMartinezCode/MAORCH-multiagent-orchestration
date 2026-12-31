@@ -11,26 +11,30 @@ import {
 } from "../adapters/out/definitions/rule-assignments.ts";
 import { specLoader } from "../adapters/out/definitions/spec-cache.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
-import { PrologExplainer } from "../adapters/out/swipl/explain.ts";
-import { createPrologGate, type Granted } from "../adapters/out/swipl/gate.ts";
-import type { GateExplainer } from "../adapters/out/swipl/gate-explain.ts";
 import {
-  createHandsTasks,
-  createReaches,
-  type Reaches,
-} from "../adapters/out/swipl/reach.ts";
+  type Granted,
+  PrologActionPolicy,
+} from "../adapters/out/swipl/prolog-action.policy.ts";
+import { PrologExplainedActionPolicy } from "../adapters/out/swipl/prolog-explained-action.policy.ts";
+import { PrologReachReader } from "../adapters/out/swipl/prolog-reach.reader.ts";
+import { PrologRuleReader } from "../adapters/out/swipl/prolog-rule.reader.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../core/agent/domain/model/team.ts";
 import type { EntityDeps } from "../core/app/act.ts";
-import type { Mode } from "../core/domain/gate-traces.ts";
-import type { Catalogue } from "../core/domain/rule-assignments.ts";
+import type { Catalogue } from "../core/gate/domain/model/rule-assignments.ts";
+import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
+import type { ExplainActionPort } from "../core/gate/ports/in/explain-action.port.ts";
+import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
+import type { ExplainedActionPolicy } from "../core/gate/ports/out/explained-action.policy.ts";
+import type { ReachReader } from "../core/gate/ports/out/reach.reader.ts";
+import type { RuleReader } from "../core/gate/ports/out/rule.reader.ts";
 import {
   corePluginRoot,
   type PluginRoots,
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
-import type { Gate } from "../ports/gate.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
+import { explainActionModule } from "./gate.module.ts";
 import { pluginModule } from "./plugin.module.ts";
 
 /**
@@ -55,11 +59,12 @@ export function entityDeps(
 }
 
 export type PrologDeps = {
-  gate: Gate;
-  reaches: Reaches;
-  handsTasks: Reaches;
-  /** Explain, matrix and the rules browser over the same rules (ADR 0153). */
-  explainer: GateExplainer;
+  gate: ActionPolicy;
+  reachReader: ReachReader;
+  /** Explain and matrix over the same rules (ADR 0153). */
+  explainedPolicy: ExplainedActionPolicy;
+  /** The rules browser over them. */
+  ruleReader: RuleReader;
 };
 
 /** The rule catalogue of `rulesDir`; a folder with none offers no rule, so any `rules:` entry is an error. */
@@ -77,14 +82,14 @@ export async function startExplainer(
   agentsDir: string,
   rulesDir = join(corePluginRoot(agentsDir).serverRoot, "rules"),
   plugins: PluginRoots = [],
-): Promise<GateExplainer> {
-  const { explainer } = prologDeps({
+): Promise<ExplainActionPort> {
+  const { explainedPolicy } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,
     agentsDir,
     plugins,
   });
-  return explainer;
+  return explainActionModule(explainedPolicy).explainAction;
 }
 
 /**
@@ -122,14 +127,14 @@ export function prologDeps(opts: {
   // Read again only after a file the specs come from changes (ADR 0176).
   const agents = specLoader(opts.agentsDir, opts.plugins ?? []);
   return {
-    gate: createPrologGate({
+    gate: new PrologActionPolicy({
       rules,
       agents,
       ...(opts.granted && { granted: opts.granted }),
       ...(opts.traceMode && { traceMode: opts.traceMode }),
     }),
-    reaches: createReaches({ rules, agents }),
-    handsTasks: createHandsTasks({ rules, agents }),
-    explainer: new PrologExplainer(rules, agents),
+    reachReader: new PrologReachReader({ rules, agents }),
+    explainedPolicy: new PrologExplainedActionPolicy(rules, agents),
+    ruleReader: new PrologRuleReader(rules, agents),
   };
 }

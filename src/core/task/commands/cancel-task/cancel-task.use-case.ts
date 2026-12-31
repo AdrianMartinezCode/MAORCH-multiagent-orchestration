@@ -1,5 +1,5 @@
-import type { Action } from "../../../domain/action.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
+import type { Action } from "../../../gate/domain/model/action.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
 import type { Task } from "../../domain/model/task.ts";
 import { taskRelation } from "../../domain/model/task-relation.ts";
@@ -19,13 +19,13 @@ export class CancelTaskUseCase implements CancelTaskPort {
     private readonly tasks: Pick<TaskRepository, "get" | "chain">,
   ) {}
 
-  async execute({ caller, taskId, origin }: CancelTaskCommand): Promise<Task> {
+  async execute({ caller, taskId }: CancelTaskCommand): Promise<Task> {
     const action: Action = { kind: "cancel_task", taskId };
     this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     // Its own task or one below it; the gate decides on another's (ADR 0090).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(
-      new AuthorizeActionCommand(caller, action, origin, { relation }),
+      new AuthorizeActionCommand(caller, action, { relation }),
     );
     this.changeTasks.execute(
       new ChangeTasksCommand([{ op: "cancel", taskId, by: caller }]),

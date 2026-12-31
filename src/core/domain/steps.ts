@@ -1,4 +1,4 @@
-import type { StepDecision } from "./gate.ts";
+import type { StepDecision } from "../gate/domain/model/gate-result.ts";
 import type { Attempt } from "./turn.ts";
 
 /**

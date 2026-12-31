@@ -28,6 +28,7 @@ import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
@@ -39,7 +40,7 @@ import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
-import { modeFor } from "../core/domain/gate-traces.ts";
+import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import {
   corePluginRoot,
@@ -59,7 +60,11 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
-import { gateModule } from "./gate.module.ts";
+import {
+  agentGateModule,
+  gateModule,
+  gateQueriesModule,
+} from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
@@ -219,14 +224,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
           openaiModelFactory,
         ));
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
-  const { gate, reaches, handsTasks, explainer } = prologDeps({
+  const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,
     agentsDir,
     plugins: pluginRoots,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
     // Read on each decision, so a changed setting applies to the next one (ADR 0153).
-    traceMode: (agent) => modeFor(store.traceSettings.get(), agent),
+    traceMode: (agent) =>
+      TraceSettings.modeFor(store.traceSettings.get(), agent),
   });
   const tasks = {
     ...taskModule({
@@ -289,10 +295,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     workspace,
     gate,
     approvals,
-    reaches,
-    handsTasks,
-    explainer,
-    rulesDir,
+    ...agentGateModule({
+      reachReader,
+      agentRuleReader: new PrologAgentRuleReader(rulesDir),
+    }),
+    gateQueries: gateQueriesModule({
+      store,
+      clock,
+      engine: { explained: explainedPolicy, rules: ruleReader },
+    }),
     webhooks: sources.webhooks,
     ...(catalog && { models: catalog }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),

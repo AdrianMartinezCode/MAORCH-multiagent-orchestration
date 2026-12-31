@@ -36,7 +36,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
   ) {}
 
   async execute(command: CreateTaskCommand): Promise<Task> {
-    const { caller, input, origin } = command;
+    const { caller, input } = command;
     if (!input.trim()) throw new InvalidTaskError("input is empty");
     const { agent, team } = this.resolveTaskTarget.execute(
       new ResolveTaskTargetQuery(command.agent),
@@ -52,7 +52,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
       new FindDelegationFactsQuery(caller),
     );
     await this.authorizeAction.execute(
-      new AuthorizeActionCommand(caller, action, origin, facts, team),
+      new AuthorizeActionCommand(caller, action, facts, team),
     );
     const id = this.ids.taskId();
     const budgetUsd = newTaskBudget(

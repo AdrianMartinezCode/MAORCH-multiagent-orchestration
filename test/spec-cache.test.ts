@@ -75,7 +75,7 @@ describe("the gate's specs", () => {
     const { gate } = prolog(p.agents);
     const spec = head(loadAllSpecs(p.agents, []));
     const send = () =>
-      gate({
+      gate.decide({
         agent: "a",
         spec,
         action: { kind: "create_task", agent: "b", input: "x" },

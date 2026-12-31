@@ -14,9 +14,9 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { systemMessage } from "../../src/core/app/context.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import { withTurnContext } from "../../src/features/context.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
 import { ALLOW, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -93,9 +93,11 @@ async function read(agent: string, args: Record<string, unknown>) {
   const inputs: GateInput[] = [];
   const ctx = {
     ...r.ctx,
-    gate: async (input: GateInput) => {
-      inputs.push(input);
-      return gate(input);
+    gate: {
+      decide: async (input: GateInput) => {
+        inputs.push(input);
+        return gate.decide(input);
+      },
     },
   };
   const outcome = await runTool({ id: "c1", name: "read_workflow", args }, ctx);

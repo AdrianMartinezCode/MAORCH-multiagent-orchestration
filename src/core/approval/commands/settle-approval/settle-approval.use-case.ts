@@ -1,7 +1,7 @@
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { GateResult } from "../../../domain/gate.ts";
-import { describeDecision } from "../../../domain/gate.ts";
 import { APPROVED_RULE } from "../../../gate/domain/model/approved-rule.ts";
+import type { GateResult } from "../../../gate/domain/model/gate-result.ts";
+import { describeDecision } from "../../../gate/domain/model/gate-result.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Approval } from "../../domain/model/approval.ts";
 import type { RequestApprovalPort } from "../../ports/in/request-approval.port.ts";

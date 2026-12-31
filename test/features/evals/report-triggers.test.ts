@@ -261,7 +261,7 @@ describe("the agent trigger: report_behaviour", () => {
     });
     if ("error" in action) throw new Error(action.error);
     for (const agent of ["eval-judge", "evals:e_1"]) {
-      const decision = await gate({
+      const decision = await gate.decide({
         agent,
         action: action.action,
         spec: { ...(real as object), id: agent } as never,
@@ -514,7 +514,7 @@ describe("closing a report through close_report", () => {
   it("is denied to a designer", async () => {
     const gate = prolog(AGENTS).gate;
     const spec = fsProject(AGENTS).agents.find("eval-designer");
-    const decision = await gate({
+    const decision = await gate.decide({
       agent: "eval-designer",
       action: { kind: "close_report", reportId: "rp_1" } as never,
       spec: spec as never,

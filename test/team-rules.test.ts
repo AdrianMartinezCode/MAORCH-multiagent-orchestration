@@ -3,7 +3,7 @@
 // team whose rules do not load fails closed for its members only. How a team
 // and an agent loosen, and what stops them, is in rule-strength.test.ts.
 import { describe, expect, it } from "vitest";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 
 const fx = ruleFixture();

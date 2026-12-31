@@ -17,7 +17,7 @@ import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { systemMessage } from "../../src/core/app/context.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { GateResult } from "../../src/core/domain/gate.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
 import { writeTopic } from "../../src/features/memory/app/files.ts";
@@ -261,9 +261,11 @@ describe("memory golden (before feature modules phase 3)", () => {
       port: 7777,
       turns,
       ...prolog(w.agentsDir),
-      gate: async (input) => {
-        gateActions.push(input.action);
-        return result;
+      gate: {
+        decide: async (input) => {
+          gateActions.push(input.action);
+          return result;
+        },
       },
     });
     const open = (trigger: Message) =>

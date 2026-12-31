@@ -67,9 +67,7 @@ describe("dismissal on cancel", () => {
       workspace: hostPorts.workspace,
       events: bus,
       ...prolog(agentsDir),
-    }).cancelTask.execute(
-      new CancelTaskCommand("external:term", "t_a", "external"),
-    );
+    }).cancelTask.execute(new CancelTaskCommand("external:term", "t_a"));
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
       decidedBy: "cancel",

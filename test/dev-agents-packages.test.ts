@@ -16,11 +16,11 @@ import {
   addAgentSources,
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { landingInput } from "../src/features/evals/app/proposals.ts";
 import { LANDING_TESTS } from "../src/features/evals/domain/landing-tests.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -30,7 +30,7 @@ const WORK = "/home/u/work/repo";
 const { gate } = prolog(AGENTS);
 const spec = (id: string) => new Agent({ dir: join(AGENTS, id) }).load();
 const decide = (agent: string, action: Action | FeatureAction) =>
-  gate({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
+  gate.decide({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
 
 const edit = (path: string): Action => ({
   kind: "tool",
@@ -544,10 +544,10 @@ describe("ops ships this repo (ADR 0090, 0091)", () => {
       input: {},
     };
     await expect(
-      gate({ agent: "ops", action, spec: loaded.spec } as GateInput),
+      gate.decide({ agent: "ops", action, spec: loaded.spec } as GateInput),
     ).resolves.toEqual({ decision: "allow", rule: "own_tool/2" });
     await expect(
-      gate({
+      gate.decide({
         agent: "ops",
         action,
         spec: loaded.spec,

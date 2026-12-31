@@ -29,7 +29,8 @@ Same method as [E2](e2-task.md) to [E5](e5-message-schedule-subscription.md). No
 | `ports/out/explained-action.policy.ts`, `ports/out/rule.reader.ts` | `GateExplainer` |
 | `ports/out/reach.reader.ts`: `messages()`, `tasks()` | `Reaches`, twice |
 | `ports/out/audit.log.ts` | `store/audit.ts` |
-| `ports/out/decision.reader.ts` | `GateQueries` |
+| `ports/out/decision.reader.ts`: `list`, `find`, `rulesFiles`, `changedBy` | `GateQueries` |
+| `ports/out/agent-rule.reader.ts`: `facts(spec)`, `files()`; needs no engine | `agentFacts` and `ruleNames`, read by `find-agent.route.ts` |
 | `ports/out/gate-trace.repository.ts`, `trace-settings.repository.ts` | `GateTraces`, `GateTraceSettings` |
 
 `RulesLoadError` is not a refusal: the server's own files are wrong. Like `AgentConfigError` it stays a plain `Error`, in `domain/errors/`, and the routes of the gate keep their 503 for it in the error mapper.
@@ -44,13 +45,13 @@ A server without the engine (tests, some commands) has no explainer: those route
 - `adapters/out/sqlite/`: `SqliteDecisionReader`, `SqliteGateTraceRepository`, `SqliteTraceSettingsRepository`. `features/evals` builds the reader itself today: it gets the port.
 - `adapters/in/http/gate/`: one file per route of `/api/gate/*` and `/api/settings/gate-traces`; bodies and queries checked by zod, with today's texts and statuses. `adapters/in/cli/gate/`: `gate explain`, `gate trace`.
 - `POST /gate` and `/gate/antigravity` decide a turn's tool call: they stay where they are until E7.
-- `find-agent.route.ts` imports facts and rule names from the Prolog adapter. It asks `queries/list-agent-facts` and `queries/list-agent-rules` over `RuleReader` instead.
+- `find-agent.route.ts` imports facts and rule names from the Prolog adapter. It asks `queries/get-agent-rules` over `AgentRuleReader` instead, which works without the engine, as today.
 
 ## Slices
 
 | # | Slice | After |
 | --- | --- | --- |
-| 0 | Moves and renames, `gate(input)` to `policy.decide(input)`, by script (orchestrator) | E5 |
+| 0 | Moves and renames, `gate(input)` to `policy.decide(input)`, and the ports, request types and errors that slices 1 and 2 share, by script (orchestrator) | E5 |
 | 1 | `authorize-action` without the chain; the four adapters of `swipl`; `reach.reader`; the `accepts_tasks_from` test | 0 |
 | 2 | The queries and `change-trace-settings` over the readers and repositories of SQLite | 0 |
 | 3 | Entry points: the routes of the gate, its two commands, the agent routes; `contract/gate.ts` only exports | 1, 2 |

@@ -855,7 +855,7 @@ describe("AntigravityRunner on agy errors", () => {
       workspace: hostPorts.workspace,
       ...prolog(agents),
     }).createTask.execute(
-      new CreateTaskCommand("external:term", "coder", "Fix it.", "external"),
+      new CreateTaskCommand("external:term", "coder", "Fix it."),
     );
     const { dispatcher } = setup(signedOut);
     await dispatcher.runOnce();

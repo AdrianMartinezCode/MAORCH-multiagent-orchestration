@@ -361,7 +361,7 @@ describe("approvals through POST /gate", () => {
       granted: () => true,
     });
     await expect(
-      gate({
+      gate.decide({
         agent: "coder",
         action: { kind: "tool", tool: "Bash", input: { command: "lsof" } },
         spec: new Agent({ dir: join(h.root, "agents", "coder") }).load(),

@@ -381,7 +381,7 @@ describe("gate", () => {
     const { gate } = prolog(agents);
     const read = async (id: string, workflow: string) =>
       (
-        await gate({
+        await gate.decide({
           agent: id,
           action: readAction(workflow),
           spec: new Agent({ dir: join(agents, id) }).load(),
@@ -407,7 +407,7 @@ describe("gate", () => {
       const spec = new Agent({ dir: join(agents, "lead") }).load();
       const read = async (workflow: string, who = "lead") =>
         (
-          await gate({
+          await gate.decide({
             agent: who,
             action: readAction(workflow),
             spec:
