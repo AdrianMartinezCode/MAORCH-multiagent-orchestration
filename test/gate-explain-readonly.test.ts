@@ -278,6 +278,26 @@ describe("POST /api/gate/matrix", () => {
     });
   });
 
+  it("answers allow to an asked cell when granted", async () => {
+    const cell = async (granted: boolean) => {
+      const res = await post("/api/gate/matrix", {
+        agents: ["builder"],
+        actions,
+        tainted: true,
+        granted,
+      });
+      return ((await res.json()) as Matrix).rows[0]?.cells[0];
+    };
+    expect(await cell(false)).toEqual({
+      decision: "ask",
+      rule: "tainted_thread/1",
+    });
+    expect(await cell(true)).toEqual({
+      decision: "allow",
+      rule: "approved/0",
+    });
+  });
+
   it("answers 400 above 50 agents or 40 actions, and to bad terms", async () => {
     const agents = Array.from({ length: 51 }, (_, i) => `a${i}`);
     const res = await post("/api/gate/matrix", {
