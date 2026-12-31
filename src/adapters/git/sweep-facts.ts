@@ -99,9 +99,13 @@ export async function branchesInOperations(
       "rebase-merge/head-name",
       "rebase-apply/head-name",
       "BISECT_START",
+      // `rebase --update-refs`: each branch it moves at its end, and two shas.
+      "rebase-merge/update-refs",
     ]) {
       const text = await readFile(join(dir, file), "utf8").catch(absent(""));
-      branches.add(text.trim().replace(/^refs\/heads\//, ""));
+      for (const ref of text.split("\n")) {
+        branches.add(ref.trim().replace(/^refs\/heads\//, ""));
+      }
     }
   }
   return branches;

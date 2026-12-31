@@ -82,7 +82,7 @@ Pass the server's `--db` and `--worktrees` to these commands if it has its own. 
 - a running container or other process has it, or a folder in it, mounted;
 - anything in it changed in the last 24 hours (`node_modules`, `.venv` and tool caches are not looked at);
 - the sweep cannot tell, for example because a program of yours does not let itself be inspected, or the system has no `/proc`;
-- a merge, cherry-pick, revert, rebase or bisect is unfinished, or it has refs of its own (`refs/worktree/`);
+- a merge, cherry-pick, revert, rebase or bisect is unfinished, or it has refs of its own (`refs/worktree/`); a branch such a rebase works on, or will move (`--update-refs`), stays too;
 - an ignored `build/`, `dist/` or `coverage/` holds a `.env` file or a git repository;
 - the folder is missing (you moved it, or its drive is not mounted): git's record and the branch stay. Bring it back, or run `git worktree prune` once you are sure; until then its thread gets no new worktree.
 

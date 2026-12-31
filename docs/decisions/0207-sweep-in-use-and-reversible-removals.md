@@ -14,7 +14,7 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **Mounts count too.** A container shows its own paths, and another user's process cannot be inspected, but every process's `/proc/<pid>/mountinfo` can be read. A folder stays when a mount there has its root in the folder, on the folder's filesystem (found through the sweep's own mount table), or its mount point in it. A mount of a folder above it does not count, as every process has `/`. The plan and the report say how many processes of other users could not be inspected.
 
-**Also kept:** an unfinished merge, cherry-pick, revert, rebase or bisect; refs under `refs/worktree/` or `refs/rewritten/`; a branch a rebase or bisect in any worktree works on; a `.env` file or a repository of its own under `build/`, `dist/` or `coverage/`.
+**Also kept:** an unfinished merge, cherry-pick, revert, rebase or bisect; refs under `refs/worktree/` or `refs/rewritten/`; a branch a rebase or bisect in any worktree works on, or that a stopped `rebase --update-refs` will move; a `.env` file or a repository of its own under `build/`, `dist/` or `coverage/`.
 
 **A missing folder keeps.** A registered worktree whose folder is not there (moved by hand, a drive not mounted) keeps git's record and its branch: its HEAD reflog, `refs/worktree/` refs and unfinished work cannot be read. Its commits can still be pushed. Its thread gets no new worktree until a person brings the folder back or runs `git worktree prune`.
 
@@ -67,7 +67,6 @@ Use the in-use check does not see:
 - A file an SSH login itself holds open (`internal-sftp`), and any program that takes the name of an exception; a change in the last 24 hours still keeps the folder.
 - What `/proc` does not show: Windows programs reaching the folder through `\\wsl$`, watchers with no file open, sockets.
 - Command-line paths it cannot resolve: a chain of `cd` in a script, a bare symlink name, a symlinked path with spaces.
-- A branch that a `rebase --update-refs` elsewhere will update later (only the rebased branch is read); its tip is saved.
 
 Saved refs:
 
