@@ -4,7 +4,7 @@
 // keeps the item, with the reason.
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, rename } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type { AgentId } from "../../core/domain/types.ts";
 import {
@@ -51,7 +51,7 @@ import {
   scannedPush,
 } from "./sweep-plan.ts";
 import { expireSaved, type SavedCommit, saveCommit } from "./sweep-saved.ts";
-import { markRemoving } from "./worktree.ts";
+import { type Move, markRemoving, moveBack } from "./worktree.ts";
 
 export type ApplyDeps = {
   store: SweepStore;
@@ -279,35 +279,35 @@ async function recheckLocal(
 
 /**
  * Moves `entries` to a folder of their own under `filesDir`, never over what an
- * earlier sweep moved there. Returns the folder and a way back.
+ * earlier sweep moved there. `record` gets the moves before the first one.
+ * Returns the folder and a way back, false when something had to stay there.
  */
 async function moveAside(
   filesDir: string,
   folder: string,
   path: string,
   entries: readonly string[],
-): Promise<{ to: string; undo: () => Promise<void> }> {
+  record: (moves: Move[]) => void,
+): Promise<{ to: string; undo: () => boolean }> {
   let to = join(filesDir, folder);
   const taken = () => entries.some((entry) => existsSync(join(to, entry)));
   for (let n = 2; taken(); n++) to = join(filesDir, `${folder}-${n}`);
-  const moved: [string, string][] = [];
-  const undo = async () => {
-    for (const [from, at] of moved.reverse()) {
-      // A removal that was cut short may have deleted the folder around it.
-      await mkdir(dirname(from), { recursive: true });
-      await rename(at, from);
-    }
-  };
+  // `resolve` drops a folder's trailing `/`.
+  const moves = entries.map(
+    (entry): Move => [resolve(path, entry), resolve(to, entry)],
+  );
+  // Written down first: a kill between two moves leaves each one findable.
+  record(moves);
+  // An entry not moved has nothing at its new place, and stays as it is.
+  const undo = () =>
+    moves.map(([from, at]) => moveBack(from, at)).every(Boolean);
   try {
-    for (const entry of entries) {
-      const from = join(path, entry);
-      const at = join(to, entry);
+    for (const [from, at] of moves) {
       await mkdir(dirname(at), { recursive: true });
       await rename(from, at);
-      moved.push([from, at]);
     }
   } catch (error) {
-    await undo();
+    undo();
     throw error;
   }
   return { to, undo };
@@ -455,7 +455,13 @@ async function removeItem(
     if (item.path !== null) {
       const aside =
         check.aside.length > 0
-          ? await moveAside(deps.filesDir, item.folder, item.path, check.aside)
+          ? await moveAside(
+              deps.filesDir,
+              item.folder,
+              item.path,
+              check.aside,
+              release.moving,
+            )
           : null;
       try {
         // Refuses changes, untracked files, locks and submodules.
@@ -467,8 +473,8 @@ async function removeItem(
           const where = aside && { movedTo: aside.to };
           return { ...kept(left.reason), ...where, saved };
         }
-        await aside?.undo();
-        return kept(left.reason);
+        const stayed = aside && !aside.undo() && { movedTo: aside.to };
+        return { ...kept(left.reason), ...stayed };
       }
       if (aside) result.movedTo = aside.to;
       deleted.worktree = { path: item.path, head: item.head?.sha ?? null };

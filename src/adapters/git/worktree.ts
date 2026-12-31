@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -62,11 +64,14 @@ export function worktreeName(agent: AgentId, thread?: string): WorktreeName {
 /** Folders the sweep of this process is removing right now. */
 const removing = new Set<string>();
 
+/** A file or folder moved out of a worktree before its removal. */
+export type Move = readonly [from: string, at: string];
+
 /**
  * A removal under way, in a file next to the folder: other processes see it,
  * and one left by a killed process says what to restore.
  */
-type Removal = { pid: number; repo: string; path: string };
+type Removal = { pid: number; repo: string; path: string; moves?: Move[] };
 
 const MARKER = /^\.removing-.*\.json$/;
 const markerPath = (worktreesDir: string, folder: string) =>
@@ -74,24 +79,65 @@ const markerPath = (worktreesDir: string, folder: string) =>
 
 /**
  * Refuses `folder` in `ensureWorktree` until the returned function is called;
- * with `at`, in other processes too.
+ * with `at`, in other processes too. Its `moving` notes in the marker what is
+ * about to be moved out of the folder.
  */
 export function markRemoving(
   folder: string,
   at?: { repo: string; path: string },
-): () => void {
+): (() => void) & { moving: (moves: Move[]) => void } {
   const marker = at && markerPath(dirname(at.path), folder);
-  if (at && marker) {
-    const removal: Removal = { pid: process.pid, ...at };
+  const moving = (moves: Move[]) => {
+    if (!at || !marker) return;
+    const removal: Removal = { pid: process.pid, ...at, moves };
     // Renamed into place, so that no one reads half of it.
     writeFileSync(`${marker}.tmp`, JSON.stringify(removal));
     renameSync(`${marker}.tmp`, marker);
-  }
+  };
+  moving([]);
   removing.add(folder);
-  return () => {
+  const release = () => {
     removing.delete(folder);
     if (marker) rmSync(marker, { force: true });
   };
+  return Object.assign(release, { moving });
+}
+
+/**
+ * Moves `at` back to `from`, never over what is there: into a folder that is
+ * there again goes only what it lacks. False when something stayed at `at`.
+ */
+export function moveBack(from: string, at: string): boolean {
+  const moved = lstatSync(at, { throwIfNoEntry: false });
+  if (!moved) return true;
+  const there = lstatSync(from, { throwIfNoEntry: false });
+  if (!there) {
+    // A removal that was cut short may have deleted the folder around it.
+    mkdirSync(dirname(from), { recursive: true });
+    renameSync(at, from);
+    return true;
+  }
+  if (!there.isDirectory() || !moved.isDirectory()) return false;
+  return readdirSync(at)
+    .map((name) => moveBack(join(from, name), join(at, name)))
+    .every(Boolean);
+}
+
+/**
+ * Whether a `git worktree remove` of `path` still runs, left by a server killed
+ * alone: it would delete what is moved back into the folder.
+ */
+function beingDeleted(path: string): boolean {
+  if (process.platform !== "linux") return false;
+  return readdirSync("/proc").some((pid) => {
+    if (!/^\d+$/.test(pid)) return false;
+    try {
+      const args = readFileSync(`/proc/${pid}/cmdline`, "utf8");
+      return args.includes(`worktree\0remove\0${path}\0`);
+    } catch {
+      return false;
+    }
+  });
 }
 
 function alive(pid: number): boolean {
@@ -105,11 +151,12 @@ function alive(pid: number): boolean {
 }
 
 /** Makes a worktree whole again after its removal was killed. */
-function restore({ repo, path }: Removal): void {
+function restore({ repo, path, moves = [] }: Removal): void {
   if (!existsSync(path)) return;
   const listed = git(repo, ["worktree", "list", "--porcelain"]).split("\n");
   // Git no longer records it: what is left stays as it is.
   if (!listed.includes(`worktree ${path}`)) return;
+  for (const [from, at] of moves) moveBack(from, at);
   const link = join(path, ".git");
   if (!existsSync(link)) {
     try {
@@ -144,7 +191,7 @@ function settleRemoval(marker: string): boolean {
     // Not one of ours to act on.
   }
   if (removal) {
-    if (alive(removal.pid)) return false;
+    if (alive(removal.pid) || beingDeleted(removal.path)) return false;
     restore(removal);
   }
   rmSync(marker, { force: true });

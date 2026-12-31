@@ -43,7 +43,7 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **Saved refs** after 30 days, as above.
 
-**Moved files.** `runs/` and `data/browser/` are renamed into `data/worktree-files/`, never over an entry already there, and moved back when the removal fails and the folder is still whole.
+**Moved files.** `runs/` and `data/browser/` are renamed into `data/worktree-files/`, never over an entry already there. The planned moves are written to the removal marker before the first one. They are moved back, never over what is there (into a folder that is there again goes only what it lacks), when the removal fails and the folder is still whole, or when the repair of a killed removal finds it still registered. What cannot go back stays in `data/worktree-files/`. While a `git worktree remove` of the folder still runs (a server killed alone), nothing is repaired.
 
 ## Consequences: what can still be lost or missed
 
@@ -79,10 +79,10 @@ Saved refs:
 
 Removals cut short:
 
-- A server stopped during a removal (systemd signals git too) can leave the folder half deleted. What is missing is tracked or rebuildable, the branch is not yet deleted, and moved files stay in `data/worktree-files/`. Rebuildable files are not restored and the item gets no report line.
+- A server stopped during a removal (systemd signals git too) can leave the folder half deleted. What is missing is tracked, rebuildable or moved aside, and the branch is not yet deleted. Rebuildable files are not restored and the item gets no report line. When git had already deleted the folder or dropped its record, moved files stay in `data/worktree-files/`; with the record left, the sweep keeps the missing folder.
 - A tracked file deleted on purpose and not committed is recreated if a marker is left over.
-- A marker whose process id was reused keeps the folder refused. If only the server is killed, git may still be deleting while a repair runs.
-- Moving files back can write over a file that something other than an agent recreated at the same path.
+- A marker whose process id was reused keeps the folder refused.
+- The running git is found by its command line in Linux `/proc` only; elsewhere a repair can run while it still deletes.
 
 Limits and locks:
 
