@@ -6,6 +6,7 @@ import type { CheckAgentExistsPort } from "../core/agent/ports/in/check-agent-ex
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ClaimSubscriptionsUseCase } from "../core/subscription/commands/claim-subscriptions/claim-subscriptions.use-case.ts";
+import { CreateFollowedTaskUseCase } from "../core/subscription/commands/create-followed-task/create-followed-task.use-case.ts";
 import { DeliverNoticesUseCase } from "../core/subscription/commands/deliver-notices/deliver-notices.use-case.ts";
 import { SubscribeUseCase } from "../core/subscription/commands/subscribe/subscribe.use-case.ts";
 import { UnsubscribeUseCase } from "../core/subscription/commands/unsubscribe/unsubscribe.use-case.ts";
@@ -13,6 +14,7 @@ import { WaitForNoticesUseCase } from "../core/subscription/commands/wait-for-no
 import { CheckTargetUseCase } from "../core/subscription/queries/check-target/check-target.use-case.ts";
 import { FindPendingNoticesUseCase } from "../core/subscription/queries/find-pending-notices/find-pending-notices.use-case.ts";
 import { ListSubscriptionsUseCase } from "../core/subscription/queries/list-subscriptions/list-subscriptions.use-case.ts";
+import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
@@ -25,12 +27,15 @@ export function subscriptionModule({
   store,
   clock,
   checkAgentExists,
+  createTask,
 }: {
   store: Pick<Store, "subscriptions" | "tasks" | "approvals" | "questions"> &
     ConstructorParameters<typeof SqliteUnitOfWork>[0];
   clock: Clock;
   /** From `agentModule`: a followed agent must exist. */
   checkAgentExists: CheckAgentExistsPort;
+  /** From `taskModule`, so it is built first. */
+  createTask: CreateTaskPort;
 }): FeatureSubscriptions {
   const { subscriptions, tasks, approvals, questions } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
@@ -53,13 +58,15 @@ export function subscriptionModule({
     findTaskChain,
     unitOfWork,
   );
+  const subscribe = new SubscribeUseCase(
+    subscriptions,
+    checkTarget,
+    getLatestCursor,
+    unitOfWork,
+  );
   return {
-    subscribe: new SubscribeUseCase(
-      subscriptions,
-      checkTarget,
-      getLatestCursor,
-      unitOfWork,
-    ),
+    subscribe,
+    createFollowedTask: new CreateFollowedTaskUseCase(createTask, subscribe),
     unsubscribe: new UnsubscribeUseCase(subscriptions, checkTarget),
     claim: new ClaimSubscriptionsUseCase(
       subscriptions,

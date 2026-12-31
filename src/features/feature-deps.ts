@@ -16,6 +16,7 @@ import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
 import type { ClaimSubscriptionsPort } from "../core/subscription/ports/in/claim-subscriptions.port.ts";
+import type { CreateFollowedTaskPort } from "../core/subscription/ports/in/create-followed-task.port.ts";
 import type { DeliverNoticesPort } from "../core/subscription/ports/in/deliver-notices.port.ts";
 import type { FindPendingNoticesPort } from "../core/subscription/ports/in/find-pending-notices.port.ts";
 import type { ListSubscriptionsPort } from "../core/subscription/ports/in/list-subscriptions.port.ts";
@@ -90,6 +91,7 @@ export type FeatureSubscriptions = {
   deliverNotices: DeliverNoticesPort;
   waitForNotices: WaitForNoticesPort;
   list: ListSubscriptionsPort;
+  createFollowedTask: CreateFollowedTaskPort;
 };
 
 /**

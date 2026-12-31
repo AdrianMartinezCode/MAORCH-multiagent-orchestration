@@ -248,6 +248,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     store,
     clock,
     checkAgentExists: entities.agents.exists,
+    createTask: tasks.createTask,
   });
   const approvals = approvalModule({
     store,

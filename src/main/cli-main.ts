@@ -539,6 +539,20 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
+  // No listeners here, as above.
+  const taskUseCases = taskModule({
+    lifecycle: tasks,
+    store,
+    ...gateModule({ gate, store }),
+    listAgents: entities.agents.list,
+    resolveTaskTarget: entities.agents.resolveTaskTarget,
+    findAgent: entities.agents.find,
+    projectRoot: entities.projectRoot,
+    workspace: gitWorkspace,
+    clock: systemClock,
+    ids: systemIds,
+    events: new EventBus(),
+  });
   return {
     store,
     approvals,
@@ -546,24 +560,12 @@ async function taskDeps(
       store,
       clock: systemClock,
       checkAgentExists: entities.agents.exists,
+      createTask: taskUseCases.createTask,
     }),
     authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
-    // No listeners here, as above.
     tasks: {
-      ...taskModule({
-        lifecycle: tasks,
-        store,
-        ...gateModule({ gate, store }),
-        listAgents: entities.agents.list,
-        resolveTaskTarget: entities.agents.resolveTaskTarget,
-        findAgent: entities.agents.find,
-        projectRoot: entities.projectRoot,
-        workspace: gitWorkspace,
-        clock: systemClock,
-        ids: systemIds,
-        events: new EventBus(),
-      }),
+      ...taskUseCases,
       answerQuestion: tasks.answerQuestion,
       confirmAnswer: tasks.confirmAnswer,
       relayAnswer: tasks.relayAnswer,

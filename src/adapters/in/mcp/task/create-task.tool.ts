@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { Caller } from "../../../../core/domain/caller.ts";
 import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
-import { SubscribeCommand } from "../../../../core/subscription/commands/subscribe/subscribe.command.ts";
-import { CreateTaskCommand } from "../../../../core/task/commands/create-task/create-task.command.ts";
+import { CreateFollowedTaskCommand } from "../../../../core/subscription/commands/create-followed-task/create-followed-task.command.ts";
 import { WaitForTaskQuery } from "../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type {
   FeatureSubscriptions,
@@ -34,20 +33,23 @@ export const createTaskTool = {
   inputSchema: toolSchema(schema),
   async call(
     deps: {
-      tasks: Pick<FeatureTasks, "createTask" | "waitForTask">;
-      subscriptions: Pick<FeatureSubscriptions, "subscribe">;
+      tasks: Pick<FeatureTasks, "waitForTask">;
+      subscriptions: Pick<FeatureSubscriptions, "createFollowedTask">;
     },
     caller: Caller,
     args: Record<string, unknown>,
     session: string,
   ) {
     const { agent, input, workspace, wait_seconds } = parseArgs(schema, args);
-    const task = await deps.tasks.createTask.execute(
-      new CreateTaskCommand(caller, agent, input, "external", workspace),
-    );
     // The session that asked hears what its task needs (ADR 0118).
-    deps.subscriptions.subscribe.execute(
-      new SubscribeCommand({ caller, session }, `task:${task.id}`),
+    const task = await deps.subscriptions.createFollowedTask.execute(
+      new CreateFollowedTaskCommand(
+        { caller, session },
+        agent,
+        input,
+        "external",
+        workspace,
+      ),
     );
     return taskResponse(
       wait_seconds

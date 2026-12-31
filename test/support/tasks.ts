@@ -117,7 +117,17 @@ export const subscriptionsApi = (
   store: FeatureDeps["store"],
   checkAgentExists: EntityDeps["agents"]["exists"],
   clock: Clock = systemClock,
-) => subscriptionModule({ store: whole(store), clock, checkAgentExists });
+  // Only `create_task` asks it: a test of the rest gives none.
+  createTask: TaskModule["createTask"] = {
+    execute: () => Promise.reject(new Error("no create-task in this test")),
+  },
+) =>
+  subscriptionModule({
+    store: whole(store),
+    clock,
+    checkAgentExists,
+    createTask,
+  });
 
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
 export const approvalApi = ({
@@ -220,18 +230,22 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     approvals: ApprovalUseCases;
     subscriptions: FeatureDeps["subscriptions"];
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
-  } => ({
-  ...projectDeps(deps.project),
-  ...deps,
-  tasks: taskApi(deps),
-  approvals: approvalApi(deps),
-  subscriptions: subscriptionsApi(
-    deps.store,
-    projectDeps(deps.project).agents.exists,
-    deps.clock,
-  ),
-  authenticateExternalCaller: externalCallerApi(deps.store).authenticate,
-});
+  } => {
+  const tasks = taskApi(deps);
+  return {
+    ...projectDeps(deps.project),
+    ...deps,
+    tasks,
+    approvals: approvalApi(deps),
+    subscriptions: subscriptionsApi(
+      deps.store,
+      projectDeps(deps.project).agents.exists,
+      deps.clock,
+      tasks.createTask,
+    ),
+    authenticateExternalCaller: externalCallerApi(deps.store).authenticate,
+  };
+};
 
 // The calls of an outside caller, as the goldens write them.
 type Outside = { tasks: FeatureDeps["tasks"] };
