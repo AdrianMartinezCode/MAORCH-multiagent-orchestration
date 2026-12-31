@@ -10,21 +10,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { vi } from "vitest";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { loadModelsConfig } from "../../src/adapters/definitions/models.ts";
-import { loadSources } from "../../src/adapters/definitions/sources.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { openaiModelFactory } from "../../src/adapters/openai/factory.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
-import { PrologEngine } from "../../src/adapters/swipl/engine.ts";
-import { systemClock } from "../../src/adapters/system/clock.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { createApp } from "../../src/adapters/in/http/app.ts";
+import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
+import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { openaiModelFactory } from "../../src/adapters/out/openai/factory.ts";
+import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { PrologEngine } from "../../src/adapters/out/swipl/engine.ts";
+import { systemClock } from "../../src/adapters/out/system/clock.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { CancelRegistry } from "../../src/core/app/cancel.ts";
 import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import { modeFor } from "../../src/core/domain/gate-traces.ts";
-import { pluginsDeps } from "../../src/features/plugins/adapters/wiring.ts";
+import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
@@ -135,10 +135,12 @@ function compact(value: unknown, keep: number): unknown {
 /** The seed's gate decisions, as scripts/seed-gate.ts, on the fixture's builder. */
 async function seedGate(store: SqliteStore, agentsDir: string) {
   const { loadSpecs } = await import(
-    "../../src/adapters/definitions/agents.ts"
+    "../../src/adapters/out/definitions/agents.ts"
   );
-  const { createPrologGate } = await import("../../src/adapters/swipl/gate.ts");
-  const { PrologRules } = await import("../../src/adapters/swipl/rules.ts");
+  const { createPrologGate } = await import(
+    "../../src/adapters/out/swipl/gate.ts"
+  );
+  const { PrologRules } = await import("../../src/adapters/out/swipl/rules.ts");
   const { auditDetail } = await import("../../src/core/domain/gate.ts");
   const { teamsDirFor } = await import("../../src/core/domain/team.ts");
   const rules = new PrologRules(
@@ -151,7 +153,7 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
   const builder = specs.find((s) => s.id === "builder");
   if (!builder) {
     const { loadAgents } = await import(
-      "../../src/adapters/definitions/agents.ts"
+      "../../src/adapters/out/definitions/agents.ts"
     );
     for (const a of loadAgents(agentsDir)) a.load();
     throw new Error(`no builder in ${specs.map((s) => s.id).join(", ")}`);
@@ -197,11 +199,11 @@ async function seed(db: string, root: string) {
   vi.doMock("../../scripts/seed-gate.ts", () => ({
     seedGate: (store: SqliteStore) => seedGate(store, join(root, "agents")),
   }));
-  const rubrics = "../../src/features/evals/adapters/rubrics.ts";
+  const rubrics = "../../src/features/evals/adapters/out/fs/rubrics.ts";
   vi.doMock(rubrics, async () => {
     const real =
       await vi.importActual<
-        typeof import("../../src/features/evals/adapters/rubrics.ts")
+        typeof import("../../src/features/evals/adapters/out/fs/rubrics.ts")
       >(rubrics);
     return { loadRubrics: () => real.loadRubrics(root) };
   });

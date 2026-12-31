@@ -3,7 +3,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, it } from "vitest";
-import { loadAllAgents } from "../../src/adapters/definitions/agents.ts";
+import { loadAllAgents } from "../../src/adapters/out/definitions/agents.ts";
 import { snapshot } from "./snapshot.ts";
 import type { Opened, World } from "./world.ts";
 
