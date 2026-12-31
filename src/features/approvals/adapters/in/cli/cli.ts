@@ -4,7 +4,7 @@ import {
 } from "../../../../../adapters/in/cli/commands.ts";
 import { DecideApprovalCommand } from "../../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
 import { Approval } from "../../../../../core/approval/domain/model/approval.ts";
-import { ListApprovalsQuery } from "../../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
+import { ListPendingApprovalsQuery } from "../../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 
 /** `pnpm cli approvals`, `approve <id>` and `reject <id>` (ADR 0037). */
@@ -31,7 +31,9 @@ export const APPROVALS_CLI: CliCommand[] = [
 
 /** Lists pending approvals, oldest first (ADR 0037). */
 function approvals(ctx: CommandContext): void {
-  const pending = ctx.approvals.list.execute(new ListApprovalsQuery());
+  const pending = ctx.approvals.listPending.execute(
+    new ListPendingApprovalsQuery(),
+  );
   if (pending.length === 0) ctx.out("no pending approvals");
   for (const a of pending) {
     ctx.out(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ListApprovalsQuery } from "../../../src/core/approval/queries/list-approvals/list-approvals.query.ts";
 import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-approvals/list-approvals.use-case.ts";
+import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
@@ -25,7 +26,7 @@ function setup() {
   );
   const failure: { error?: Error } = {};
   const useCase = new ListApprovalsUseCase(
-    approvals,
+    new ListPendingApprovalsUseCase(approvals),
     {
       execute: ({ thread }) =>
         thread === Task.threadOf("t_2") ? "task failed" : null,
@@ -38,18 +39,12 @@ function setup() {
       },
     },
   );
-  const list = (caller?: Caller) =>
+  const list = (caller: Caller) =>
     useCase.execute(new ListApprovalsQuery(caller)).map((a) => a.id);
   return { failure, list };
 }
 
 describe("ListApprovalsUseCase", () => {
-  it("lists every pending approval without a caller", () => {
-    const { list } = setup();
-
-    expect(list()).toEqual(["mine", "ended", "theirs", "chat"]);
-  });
-
   it("lists a caller only the pending ones of its live task threads", () => {
     const { list } = setup();
 

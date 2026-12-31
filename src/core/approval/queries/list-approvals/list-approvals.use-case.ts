@@ -7,20 +7,21 @@ import { CheckThreadEndedQuery } from "../../../task/queries/check-thread-ended/
 import { GetTaskQuery } from "../../../task/queries/get-task/get-task.query.ts";
 import type { Approval } from "../../domain/model/approval.ts";
 import type { ListApprovalsPort } from "../../ports/in/list-approvals.port.ts";
-import type { ApprovalRepository } from "../../ports/out/approval.repository.ts";
+import type { ListPendingApprovalsPort } from "../../ports/in/list-pending-approvals.port.ts";
+import { ListPendingApprovalsQuery } from "../list-pending-approvals/list-pending-approvals.query.ts";
 import type { ListApprovalsQuery } from "./list-approvals.query.ts";
 
 export class ListApprovalsUseCase implements ListApprovalsPort {
   constructor(
-    private readonly approvals: Pick<ApprovalRepository, "pending">,
+    private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly checkThreadEnded: CheckThreadEndedPort,
     private readonly getTask: GetTaskPort,
   ) {}
 
   execute({ caller }: ListApprovalsQuery): Approval[] {
-    const pending = this.approvals.pending();
-    if (caller === undefined) return pending;
-    return pending.filter((approval) => this.isIn(approval.thread, caller));
+    return this.listPendingApprovals
+      .execute(new ListPendingApprovalsQuery())
+      .filter((approval) => this.isIn(approval.thread, caller));
   }
 
   /** Whether the thread is a live task's, the caller's or below one of theirs. */

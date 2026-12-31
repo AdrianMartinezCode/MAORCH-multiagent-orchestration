@@ -3,7 +3,7 @@ import { DecideApprovalCommand } from "../../../../../core/approval/commands/dec
 import { ApprovalNotFoundError } from "../../../../../core/approval/domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../../../../core/approval/domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../../../../core/approval/domain/errors/approval-stale.error.ts";
-import { ListApprovalsQuery } from "../../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
+import { ListPendingApprovalsQuery } from "../../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 /**
@@ -12,7 +12,7 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
  */
 export function approvalRoutes(app: Hono, deps: FeatureDeps): void {
   app.get("/api/approvals", (c) =>
-    c.json(deps.approvals.list.execute(new ListApprovalsQuery())),
+    c.json(deps.approvals.listPending.execute(new ListPendingApprovalsQuery())),
   );
 
   app.post("/api/approvals/:id", async (c) => {

@@ -19,7 +19,7 @@ const unused = (): never => {
   throw new Error("approvals not used");
 };
 const noApprovals = {
-  list: { execute: unused },
+  listPending: { execute: unused },
   decide: { execute: unused },
 };
 

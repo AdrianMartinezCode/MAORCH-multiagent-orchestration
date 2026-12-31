@@ -35,7 +35,7 @@ export type CommandContext = {
     listPendingQuestions: ListPendingQuestionsPort;
   };
   /** The approval's use cases a command needs. */
-  approvals: Pick<ApprovalUseCases, "list" | "decide">;
+  approvals: Pick<ApprovalUseCases, "listPending" | "decide">;
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;
   agentsDir: string;
