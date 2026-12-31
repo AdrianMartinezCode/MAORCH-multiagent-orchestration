@@ -130,32 +130,6 @@ export type AppPair = readonly [from: string, to: string];
  * import uses.
  */
 export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
-  // Tasks read what waits on the human through its repositories; E3's slices 3
-  // and 4 give them in ports and remove these.
-  [
-    "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts",
-    "src/core/approval/ports/out/approval.repository.ts",
-  ],
-  [
-    "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts",
-    "src/core/question/ports/out/question.repository.ts",
-  ],
-  [
-    "src/core/task/queries/check-task-action/check-task-action.use-case.ts",
-    "src/core/approval/ports/out/approval.repository.ts",
-  ],
-  [
-    "src/core/task/queries/check-task-action/check-task-action.use-case.ts",
-    "src/core/question/ports/out/question.repository.ts",
-  ],
-  [
-    "src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts",
-    "src/core/approval/ports/out/approval.repository.ts",
-  ],
-  [
-    "src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts",
-    "src/core/question/ports/out/question.repository.ts",
-  ],
   // The turn's task tools run on today's chain and read its context; E6
   // removes these two.
   ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],

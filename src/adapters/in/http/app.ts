@@ -5,6 +5,7 @@ import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
 import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
+import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import {
   type AgentRun,
   type AgentState,
@@ -16,6 +17,7 @@ import {
 } from "../../../core/domain/events.ts";
 import type { Webhook } from "../../../core/domain/sources.ts";
 import { agentSteps } from "../../../core/domain/workflows/listing.ts";
+import { ListPendingQuestionsQuery } from "../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -189,8 +191,10 @@ export function createApp(deps: AppDeps): Hono {
     const pending: Record<string, number> = {};
     // Approvals and questions both wait for the human (ADR 0037, 0055).
     for (const a of [
-      ...store.approvals.pending(),
-      ...store.questions.pending(),
+      ...deps.approvals.listPending.execute(new ListPendingApprovalsQuery()),
+      ...deps.tasks.listPendingQuestions.execute(
+        new ListPendingQuestionsQuery(),
+      ),
     ]) {
       pending[a.agent] = (pending[a.agent] ?? 0) + 1;
     }
@@ -262,6 +266,7 @@ export function createApp(deps: AppDeps): Hono {
 
   agentRoutes(app, {
     store,
+    listPendingApprovals: deps.approvals.listPending,
     agentsDir,
     definitions,
     reaches: deps.reaches,
