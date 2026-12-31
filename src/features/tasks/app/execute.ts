@@ -2,15 +2,12 @@ import type {
   ChainContext,
   ChainState,
 } from "../../../core/app/chain/types.ts";
-import {
-  listTasks,
-  shownTask,
-  subtasksOf,
-} from "../../../core/app/queries/task-views.ts";
+import { listTasks, subtasksOf } from "../../../core/app/queries/task-views.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
 import { replyVia } from "../../../core/task/domain/model/task-relation.ts";
+import { shownTask } from "../../../core/task/domain/model/task-view.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
 

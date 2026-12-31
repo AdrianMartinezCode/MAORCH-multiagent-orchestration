@@ -2,9 +2,9 @@
 // shows for a finished task, and what the session is told.
 
 import { subscribe } from "../../../core/app/notices.ts";
-import { shownTask as shown } from "../../../core/app/queries/task-views.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { shownTask as shown } from "../../../core/task/domain/model/task-view.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
 import { giveFeedback, listFeedback } from "./service.ts";

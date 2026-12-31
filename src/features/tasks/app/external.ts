@@ -4,7 +4,6 @@
 import { subscribe } from "../../../core/app/notices.ts";
 import {
   featureTaskView,
-  shownTask as shown,
   subtasksOf,
 } from "../../../core/app/queries/task-views.ts";
 import { listTeams } from "../../../core/app/queries/team-list.ts";
@@ -20,6 +19,7 @@ import {
 } from "../../../core/app/task-service.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { shownTask as shown } from "../../../core/task/domain/model/task-view.ts";
 import type { ExternalPart, ExternalTool } from "../../types.ts";
 import {
   EXTERNAL_TASK_SPECS,

@@ -2,10 +2,11 @@
 // A memory note and a resolution touch only the feedback the turn's own task
 // triages, so every change traces back to one feedback; reads see any.
 
-import { shownTask, subtasksOf } from "../../../core/app/queries/task-views.ts";
+import { subtasksOf } from "../../../core/app/queries/task-views.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { shownTask } from "../../../core/task/domain/model/task-view.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
