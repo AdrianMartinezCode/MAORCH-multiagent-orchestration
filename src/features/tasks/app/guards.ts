@@ -1,9 +1,9 @@
 import type { ChainContext } from "../../../core/app/chain/types.ts";
-import { taskFacts } from "../../../core/app/task-guards.ts";
-import { taskActionError } from "../../../core/app/tasks.ts";
 import { resolveAction } from "../../../core/domain/address.ts";
 import type { TeamId } from "../../../core/domain/types.ts";
+import { delegationFacts } from "../../../core/task/domain/model/delegation-facts.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { taskActionError } from "../../../core/task/domain/model/task-action-check.ts";
 import { pluginMarks } from "../../../core/task/domain/model/task-event.ts";
 import { taskRelation } from "../../../core/task/domain/model/task-relation.ts";
 import {
@@ -59,7 +59,7 @@ export function taskGateFacts(
   const store = ctx.approvals.store;
   const task = asTask(action);
   if (task.kind === "create_task") {
-    const facts = taskFacts(store, spec.id, trigger.thread);
+    const facts = delegationFacts(store.tasks, spec.id, trigger.thread);
     const pending = ctx.taskOps.filter((o) => o.op === "create");
     facts.openTasks = (facts.openTasks ?? 0) + pending.length;
     // What the turn's earlier creates hold is no longer there to hand out.
