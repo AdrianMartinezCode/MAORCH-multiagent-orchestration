@@ -9,6 +9,7 @@ import { CancelThreadTaskUseCase } from "../core/task/commands/cancel-thread-tas
 import { ChargeTaskUseCase } from "../core/task/commands/charge-task/charge-task.use-case.ts";
 import { FailTaskUseCase } from "../core/task/commands/fail-task/fail-task.use-case.ts";
 import { FailTaskRunUseCase } from "../core/task/commands/fail-task-run/fail-task-run.use-case.ts";
+import { MoveTaskUseCase } from "../core/task/commands/move-task/move-task.use-case.ts";
 import { NotifyTaskCallerUseCase } from "../core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
 import { RecordTaskToolCallUseCase } from "../core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
 import { SettleTaskRunUseCase } from "../core/task/commands/settle-task-run/settle-task-run.use-case.ts";
@@ -23,6 +24,7 @@ import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-cal
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
 import { RegistryTaskHoldReader } from "./registry-task-hold.reader.ts";
@@ -43,22 +45,26 @@ export type TaskLifecycleModule = {
 export function taskLifecycleModule({
   store,
   events,
+  clock,
 }: {
   store: Store;
   events: EventPublisher;
+  clock: Clock;
 }): TaskLifecycleModule {
   const { tasks, approvals, questions } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
+  const moveTask = new MoveTaskUseCase(tasks, clock);
   const notifyTaskCaller = new NotifyTaskCallerUseCase(store);
   const cancelSubtasks = new CancelSubtasksUseCase(
     tasks,
+    moveTask,
     store,
     approvals,
     questions,
   );
   const chargeTask = new ChargeTaskUseCase(tasks, unitOfWork);
   const failTask = new FailTaskUseCase(
-    tasks,
+    moveTask,
     store,
     approvals,
     questions,
@@ -68,15 +74,17 @@ export function taskLifecycleModule({
   return {
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
+      moveTask,
       store,
       approvals,
       questions,
       cancelSubtasks,
       notifyTaskCaller,
+      clock,
     ),
     cancelSubtasks,
     cancelThreadTask: new CancelThreadTaskUseCase(
-      tasks,
+      moveTask,
       unitOfWork,
       events,
       cancelSubtasks,
@@ -97,6 +105,7 @@ export function taskLifecycleModule({
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,
+      moveTask,
       store,
       approvals,
       questions,
@@ -105,6 +114,6 @@ export function taskLifecycleModule({
       failTask,
       notifyTaskCaller,
     ),
-    startTaskRun: new StartTaskRunUseCase(tasks),
+    startTaskRun: new StartTaskRunUseCase(tasks, moveTask),
   };
 }

@@ -2,6 +2,7 @@
 // the class under test gets, or what the use cases announce is lost.
 
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -15,13 +16,15 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
+import type { Clock } from "../../src/ports/clock.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 
 export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
-): TaskLifecycleModule => taskLifecycleModule({ store, events });
+  clock: Clock = systemClock,
+): TaskLifecycleModule => taskLifecycleModule({ store, events, clock });
 
 /** Every task use case over `deps`, as `main` wires them. */
 export const taskApi = ({
@@ -35,7 +38,7 @@ export const taskApi = ({
     ...deps,
     events,
     // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
-    lifecycle: taskPorts(deps.store as Store, events),
+    lifecycle: taskPorts(deps.store as Store, events, deps.clock),
   });
 
 /** `deps` with the task's use cases built over them, as a `FeatureDeps`. */

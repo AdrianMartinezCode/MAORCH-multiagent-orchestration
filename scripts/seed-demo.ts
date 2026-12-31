@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemClock } from "../src/adapters/out/system/clock.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
@@ -172,7 +173,7 @@ function turn(
         ],
       }),
     },
-    taskLifecycleModule({ store, events: new EventBus() }),
+    taskLifecycleModule({ store, events: new EventBus(), clock: systemClock }),
   );
 }
 

@@ -4,6 +4,7 @@ import { CancelThreadTaskUseCase } from "../../../src/core/task/commands/cancel-
 import { ChargeTaskUseCase } from "../../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { FailTaskUseCase } from "../../../src/core/task/commands/fail-task/fail-task.use-case.ts";
 import { FailTaskRunUseCase } from "../../../src/core/task/commands/fail-task-run/fail-task-run.use-case.ts";
+import { MoveTaskUseCase } from "../../../src/core/task/commands/move-task/move-task.use-case.ts";
 import { NotifyTaskCallerUseCase } from "../../../src/core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
 import { RecordTaskToolCallUseCase } from "../../../src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
 import { SettleTaskRunUseCase } from "../../../src/core/task/commands/settle-task-run/settle-task-run.use-case.ts";
@@ -13,6 +14,7 @@ import type { TaskState } from "../../../src/core/task/domain/model/task-state.t
 import type { StoredMessage } from "../../../src/ports/store/queue.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeApprovalStore } from "../fakes/fake-approval.store.ts";
+import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeQuestionStore } from "../fakes/fake-question.store.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
@@ -29,15 +31,19 @@ export function setup() {
   const holds = new FakeTaskHoldReader();
   const unitOfWork = new ImmediateUnitOfWork();
 
+  const clock = new FakeClock();
+  const moveTask = new MoveTaskUseCase(tasks, clock);
+
   const notify = new NotifyTaskCallerUseCase(queue);
   const cancelSubtasks = new CancelSubtasksUseCase(
     tasks,
+    moveTask,
     queue,
     approvals,
     questions,
   );
   const fail = new FailTaskUseCase(
-    tasks,
+    moveTask,
     queue,
     approvals,
     questions,
@@ -75,23 +81,28 @@ export function setup() {
     questions,
     events,
     holds,
+    clock,
     task,
     message,
+    moveTask,
     notify,
     cancelSubtasks,
     fail,
     charge,
     apply: new ApplyTaskChangesUseCase(
       tasks,
+      moveTask,
       queue,
       approvals,
       questions,
       cancelSubtasks,
       notify,
+      clock,
     ),
-    start: new StartTaskRunUseCase(tasks),
+    start: new StartTaskRunUseCase(tasks, moveTask),
     settle: new SettleTaskRunUseCase(
       tasks,
+      moveTask,
       queue,
       approvals,
       questions,
@@ -110,7 +121,7 @@ export function setup() {
       notify,
     ),
     cancelThread: new CancelThreadTaskUseCase(
-      tasks,
+      moveTask,
       unitOfWork,
       events,
       cancelSubtasks,

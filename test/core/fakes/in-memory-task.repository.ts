@@ -1,5 +1,4 @@
 import type { Caller } from "../../../src/core/domain/caller.ts";
-import type { AgentId } from "../../../src/core/domain/types.ts";
 import {
   type NewTask,
   Task,
@@ -33,6 +32,16 @@ export class InMemoryTaskRepository implements TaskRepository {
     return { ...task };
   }
 
+  add(task: Task): void {
+    if (this.rows.has(task.id)) throw new Error(`task ${task.id} exists`);
+    this.store(task);
+  }
+
+  save(task: Task): void {
+    if (this.rows.has(task.id)) this.store(task);
+  }
+
+  // create, setState and move only seed tests, as in the SQLite adapter.
   create(t: NewTask): Task {
     const id = t.id ?? `t_${this.rows.size.toString(16).padStart(8, "0")}`;
     if (this.rows.has(id)) throw new Error(`task ${id} exists`);
@@ -80,6 +89,7 @@ export class InMemoryTaskRepository implements TaskRepository {
       .map((t) => ({ ...t }));
   }
 
+  // Only seeds tests, as `create` above.
   setState(id: string, state: TaskState, opts: Outcome = {}): Task {
     const task = this.require(id);
     if (!Task.canMove(task.state, state)) {
@@ -103,6 +113,7 @@ export class InMemoryTaskRepository implements TaskRepository {
     return this.require(id);
   }
 
+  // Only seeds tests, as `create` above.
   move(id: string, state: TaskState, opts?: Outcome): Task | null {
     const task = this.get(id);
     if (!task || !Task.canMove(task.state, state)) return null;
@@ -122,7 +133,7 @@ export class InMemoryTaskRepository implements TaskRepository {
     data: Record<string, unknown> = {},
   ): TaskEvent {
     const event = this.write(taskId, type, data);
-    this.appended.push(event);
+    if (type !== "task.state") this.appended.push(event);
     return event;
   }
 
@@ -139,14 +150,6 @@ export class InMemoryTaskRepository implements TaskRepository {
   openCount(requestedBy: Caller): number {
     return [...this.rows.values()].filter(
       (t) => t.requestedBy === requestedBy && !Task.isFinal(t.state),
-    ).length;
-  }
-
-  runningCount(agent: AgentId): number {
-    return [...this.rows.values()].filter(
-      (t) =>
-        t.agent === agent &&
-        (t.state === "working" || t.state === "input-required"),
     ).length;
   }
 
@@ -180,6 +183,11 @@ export class InMemoryTaskRepository implements TaskRepository {
 
   latestCursor(): number {
     return this.log.length;
+  }
+
+  /** As SQLite, which has no column for `workflow` and `step`. */
+  private store({ workflow: _, step: __, ...task }: Task): void {
+    this.rows.set(task.id, task);
   }
 
   private require(id: string): Task {

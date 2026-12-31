@@ -1,9 +1,10 @@
+import type { Clock } from "../../../../ports/clock.ts";
 import type { ApprovalStore } from "../../../../ports/store/approval.ts";
 import type { QuestionStore } from "../../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import { changed, endThread } from "../../../app/dismiss.ts";
 import type { Envelope } from "../../../domain/types.ts";
-import type { Task } from "../../domain/model/task.ts";
+import { Task } from "../../domain/model/task.ts";
 import type {
   CancelledThread,
   TaskChangeResult,
@@ -11,9 +12,11 @@ import type {
 import { callerBody, taskBody } from "../../domain/model/task-notice.ts";
 import type { ApplyTaskChangesPort } from "../../ports/in/apply-task-changes.port.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
+import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import { CancelSubtasksCommand } from "../cancel-subtasks/cancel-subtasks.command.ts";
+import { MoveTaskCommand } from "../move-task/move-task.command.ts";
 import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-caller.command.ts";
 import type { ApplyTaskChangesCommand } from "./apply-task-changes.command.ts";
 
@@ -24,11 +27,13 @@ import type { ApplyTaskChangesCommand } from "./apply-task-changes.command.ts";
 export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   constructor(
     private readonly tasks: TaskRepository,
+    private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "enqueue" | "cancelThread">,
     private readonly approvals: ApprovalStore,
     private readonly questions: QuestionStore,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ changes }: ApplyTaskChangesCommand): TaskChangeResult {
@@ -52,18 +57,23 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     const failed: Task[] = [];
     for (const op of changes) {
       if (op.op === "create") {
-        const task = this.tasks.create({
-          id: op.id,
-          agent: op.agent,
-          requestedBy: op.requestedBy,
-          input: op.input,
-          ...(op.replyThread && { replyThread: op.replyThread }),
-          ...(op.cause && { cause: op.cause }),
-          ...(op.parentTaskId && { parentTaskId: op.parentTaskId }),
-          ...(op.budgetUsd !== undefined && { budgetUsd: op.budgetUsd }),
-          ...(op.workspace && { workspace: op.workspace }),
-          ...(op.team && { team: op.team }),
-        });
+        const task = Task.create(
+          {
+            id: op.id,
+            agent: op.agent,
+            requestedBy: op.requestedBy,
+            input: op.input,
+            ...(op.replyThread && { replyThread: op.replyThread }),
+            ...(op.cause && { cause: op.cause }),
+            ...(op.parentTaskId && { parentTaskId: op.parentTaskId }),
+            ...(op.budgetUsd !== undefined && { budgetUsd: op.budgetUsd }),
+            ...(op.workspace && { workspace: op.workspace }),
+            ...(op.team && { team: op.team }),
+          },
+          new Date(this.clock.now()).toISOString(),
+        );
+        this.tasks.add(task);
+        this.tasks.append(task.id, "task.state", { state: task.state });
         push(
           this.queue.enqueue({
             thread: task.thread,
@@ -77,7 +87,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
           }),
         );
       } else if (op.op === "update") {
-        const task = this.tasks.move(
+        const task = this.move(
           op.taskId,
           op.state,
           op.state === "completed"
@@ -121,7 +131,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         const task =
           current?.state === "working"
             ? current
-            : this.tasks.move(op.taskId, "working");
+            : this.move(op.taskId, "working");
         if (task) {
           this.tasks.append(task.id, "message", {
             from: op.from,
@@ -142,7 +152,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         }
       } else {
         const why = op.reason ?? `canceled by ${op.by}`;
-        const task = this.tasks.move(op.taskId, "canceled", { error: why });
+        const task = this.move(op.taskId, "canceled", { error: why });
         if (task) {
           const own = endThread(ends, task.thread, why);
           if (changed(own)) cancelled.push(own);
@@ -170,5 +180,9 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
       notify(task);
     }
     return { queued, cancelled };
+  }
+
+  private move(...args: ConstructorParameters<typeof MoveTaskCommand>) {
+    return this.moveTask.execute(new MoveTaskCommand(...args));
   }
 }

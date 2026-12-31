@@ -2,6 +2,7 @@
 // thread its messages run in.
 import type { Caller } from "../../../domain/caller.ts";
 import type { AgentId, TeamId } from "../../../domain/types.ts";
+import { InvalidTaskError } from "../errors/invalid-task.error.ts";
 import { FINAL_STATES, MOVES, type TaskState } from "./task-state.ts";
 
 export type Task = {
@@ -42,6 +43,37 @@ export type Task = {
 const THREAD_PREFIX = "task:";
 
 export const Task = {
+  /** Makes every new task, so the rules are checked in one place. */
+  create(fields: TaskFields, at: string): Task {
+    if (!fields.input.trim()) throw new InvalidTaskError("input is empty");
+    return {
+      ...fields,
+      thread: Task.threadOf(fields.id),
+      state: "submitted",
+      costUsd: 0,
+      createdAt: at,
+      updatedAt: at,
+    };
+  },
+  /**
+   * The task in `state`, or null when the move is not allowed. A result or an
+   * error not given keeps the old one.
+   */
+  move(
+    task: Task,
+    state: TaskState,
+    { result, error }: TaskOutcome,
+    at: string,
+  ): Task | null {
+    if (!Task.canMove(task.state, state)) return null;
+    return {
+      ...task,
+      state,
+      ...(result !== undefined && { result }),
+      ...(error !== undefined && { error }),
+      updatedAt: at,
+    };
+  },
   /** The thread a task's messages run in. */
   threadOf: (id: string): string => `${THREAD_PREFIX}${id}`,
   /** The task a thread belongs to, or null for any other thread. */
@@ -68,3 +100,9 @@ export type NewTask = Pick<Task, "agent" | "requestedBy" | "input"> &
       | "team"
     >
   >;
+
+/** What a new task is made of: `NewTask` with its id already given. */
+export type TaskFields = NewTask & Pick<Task, "id">;
+
+/** What a move says about how the task ended. */
+export type TaskOutcome = Partial<Pick<Task, "result" | "error">>;
