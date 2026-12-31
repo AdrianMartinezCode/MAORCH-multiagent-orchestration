@@ -290,7 +290,7 @@ export function createApp(deps: AppDeps): Hono {
     );
   });
   threadRoutes(app, { store, definitions });
-  metricsRoutes(app, { store, definitions });
+  metricsRoutes(app, { store, agents: deps.agents });
   gateApiRoutes(app, {
     store,
     ...(deps.explainer && { explainer: deps.explainer }),
@@ -334,7 +334,7 @@ export function createApp(deps: AppDeps): Hono {
   dbRoutes(app, { store });
   hookRoutes(app, {
     store,
-    definitions,
+    agents: deps.agents,
     events,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),
