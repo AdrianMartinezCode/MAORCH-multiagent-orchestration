@@ -54,7 +54,7 @@ it("fails a thread another agent's turn ended, dismissing waits only", () => {
   expect(state).toBe("failed");
   expect(s.approvals.items[0]).toMatchObject({
     status: "rejected",
-    decidedBy: "cancel",
+    decidedBy: "human",
   });
   expect(out.ended.map((e) => e.ids)).toEqual([[]]);
   expect(s.queue.messages[0]?.status).toBe("done");

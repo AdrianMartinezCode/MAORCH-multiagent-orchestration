@@ -5,11 +5,9 @@ import type Database from "better-sqlite3";
 import type {
   Approval,
   ApprovalStatus,
-} from "../../../core/approval/domain/model/approval.ts";
-import type {
-  ApprovalRepository,
   NewApproval,
-} from "../../../core/approval/ports/out/approval.repository.ts";
+} from "../../../core/approval/domain/model/approval.ts";
+import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
 import { now } from "./rows.ts";
@@ -47,19 +45,75 @@ const toApproval = (r: Row): Approval => ({
   ...(r.status !== "pending" && { decidedBy: r.decided_by ?? "human" }),
 });
 
+const toRow = (a: Approval): Row => ({
+  id: a.id,
+  agent: a.agent,
+  thread: a.thread,
+  message_id: a.messageId,
+  action: a.action,
+  args_json: JSON.stringify(a.args),
+  key: a.key,
+  rule: a.rule,
+  status: a.status,
+  reason: a.reason ?? null,
+  created_at: a.createdAt,
+  decided_at: a.decidedAt ?? null,
+  decided_by: a.decidedBy ?? null,
+});
+
 export class SqliteApprovalRepository implements ApprovalRepository {
   constructor(private readonly db: Database.Database) {}
+
+  add(approval: Approval): void {
+    this.db
+      .prepare(
+        `INSERT INTO approvals (id, agent, thread, message_id, action, args_json, key, rule,
+                                status, reason, created_at, decided_at, decided_by)
+         VALUES (@id, @agent, @thread, @message_id, @action, @args_json, @key, @rule,
+                 @status, @reason, @created_at, @decided_at, @decided_by)`,
+      )
+      .run(toRow(approval));
+  }
+
+  save(approval: Approval): void {
+    this.db
+      .prepare(
+        `UPDATE approvals SET agent = @agent, thread = @thread, message_id = @message_id,
+           action = @action, args_json = @args_json, key = @key, rule = @rule,
+           status = @status, reason = @reason, created_at = @created_at,
+           decided_at = @decided_at, decided_by = @decided_by
+         WHERE id = @id`,
+      )
+      .run(toRow(approval));
+  }
+
+  openOfThread(thread: string): Approval[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT * FROM approvals WHERE thread = ? AND status IN ('pending', 'approved')
+           ORDER BY created_at, rowid`,
+        )
+        .all(thread) as Row[]
+    ).map(toApproval);
+  }
+
+  pendingFor(agent: AgentId, thread: string, key: string): Approval | null {
+    return this.one(
+      `SELECT * FROM approvals WHERE agent = ? AND key = ? AND thread = ?
+         AND status = 'pending'`,
+      agent,
+      key,
+      thread,
+    );
+  }
+
+  // The old methods, until the callers and the test seeds are switched (E3).
 
   request(req: NewApproval): { approval: Approval; created: boolean } {
     return this.db
       .transaction(() => {
-        const existing = this.one(
-          `SELECT * FROM approvals WHERE agent = ? AND key = ? AND thread = ?
-             AND status = 'pending'`,
-          req.agent,
-          req.key,
-          req.thread,
-        );
+        const existing = this.pendingFor(req.agent, req.thread, req.key);
         if (existing) return { approval: existing, created: false };
         const id = randomBytes(4).toString("hex");
         this.db
