@@ -8,8 +8,9 @@ import {
 } from "../../../src/core/question/commands/answer-question/answer-question.command.ts";
 import { AnswerQuestionUseCase } from "../../../src/core/question/commands/answer-question/answer-question.use-case.ts";
 import { InvalidAnswerError } from "../../../src/core/question/domain/errors/invalid-answer.error.ts";
-import { QuestionClosedError } from "../../../src/core/question/domain/errors/question-closed.error.ts";
+import { QuestionAnsweredError } from "../../../src/core/question/domain/errors/question-answered.error.ts";
 import { QuestionNotFoundError } from "../../../src/core/question/domain/errors/question-not-found.error.ts";
+import { QuestionTaskEndedError } from "../../../src/core/question/domain/errors/question-task-ended.error.ts";
 import type { Question } from "../../../src/core/question/domain/model/question.ts";
 import type { QuestionRepository } from "../../../src/core/question/ports/out/question.repository.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
@@ -177,7 +178,7 @@ it("reads, answers and saves inside one unit of work, then emits both events", (
 it("refuses a question answered just before its unit of work began", () => {
   const s = setup({}, { before: () => resolveQuestion(s.repo, "q1", "b") });
   expect(refusal(() => s.answer())).toEqual([
-    QuestionClosedError,
+    QuestionAnsweredError,
     "question q1 is already answered",
   ]);
   expect(s.repo.get("q1")?.answer).toBe("b");
@@ -212,7 +213,7 @@ it("commits an ended thread's dismissal, announces it, then refuses", () => {
   };
   const s = setup({}, { stale });
   expect(refusal(() => s.answer())).toEqual([
-    QuestionClosedError,
+    QuestionTaskEndedError,
     "question q1 belongs to an ended task (cancelled); dismissed",
   ]);
   expect(s.log.filter((l) => l !== "in:get")).toEqual([

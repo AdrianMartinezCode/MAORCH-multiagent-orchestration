@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { ProposeAnswerCommand } from "../../../src/core/question/commands/propose-answer/propose-answer.command.ts";
 import { ProposeAnswerUseCase } from "../../../src/core/question/commands/propose-answer/propose-answer.use-case.ts";
 import { InvalidAnswerError } from "../../../src/core/question/domain/errors/invalid-answer.error.ts";
-import { QuestionNotFoundError } from "../../../src/core/question/domain/errors/question-not-found.error.ts";
+import { PendingQuestionNotFoundError } from "../../../src/core/question/domain/errors/pending-question-not-found.error.ts";
 import type {
   Question,
   QuestionAnswer,
@@ -123,7 +123,7 @@ it("reads and saves inside one unit of work, then emits question_proposed", () =
 });
 
 const refused = [
-  QuestionNotFoundError,
+  PendingQuestionNotFoundError,
   "no pending question q1 of yours",
 ] as const;
 
@@ -144,7 +144,7 @@ it.each([
 
 it("refuses an unknown question as not the caller's", () => {
   expect(refusal(() => setup().propose({ text: "x" }, "nope"))).toEqual([
-    QuestionNotFoundError,
+    PendingQuestionNotFoundError,
     "no pending question nope of yours",
   ]);
 });

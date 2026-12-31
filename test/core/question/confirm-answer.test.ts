@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 import { AnswerQuestionCommand } from "../../../src/core/question/commands/answer-question/answer-question.command.ts";
 import { ConfirmAnswerCommand } from "../../../src/core/question/commands/confirm-answer/confirm-answer.command.ts";
 import { ConfirmAnswerUseCase } from "../../../src/core/question/commands/confirm-answer/confirm-answer.use-case.ts";
-import { QuestionClosedError } from "../../../src/core/question/domain/errors/question-closed.error.ts";
+import { ProposalChangedError } from "../../../src/core/question/domain/errors/proposal-changed.error.ts";
+import { QuestionAnsweredError } from "../../../src/core/question/domain/errors/question-answered.error.ts";
+import { QuestionNotProposedError } from "../../../src/core/question/domain/errors/question-not-proposed.error.ts";
 import { QuestionNotFoundError } from "../../../src/core/question/domain/errors/question-not-found.error.ts";
 import type { Question } from "../../../src/core/question/domain/model/question.ts";
 import type { AnswerQuestionPort } from "../../../src/core/question/ports/in/answer-question.port.ts";
@@ -64,21 +66,21 @@ it.each([
     "an answered question",
     "q1",
     { proposal, status: "answered" as const },
-    QuestionClosedError,
+    QuestionAnsweredError,
     "question q1 is already answered",
   ],
   [
     "a question with no proposal",
     "q1",
     {},
-    QuestionClosedError,
+    QuestionNotProposedError,
     "question q1 has no proposal",
   ],
   [
     "a proposal made since the human looked",
     "q1",
     { proposal: { ...proposal, at: "2030-01-02T00:00:00.000Z" } },
-    QuestionClosedError,
+    ProposalChangedError,
     "the proposal on question q1 changed; look at it again",
   ],
 ])("refuses %s", (_name, id, over, error, message) => {

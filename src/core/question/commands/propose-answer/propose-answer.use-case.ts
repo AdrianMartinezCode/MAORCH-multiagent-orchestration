@@ -7,7 +7,7 @@ import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { CheckThreadVisiblePort } from "../../../task/ports/in/check-thread-visible.port.ts";
 import { CheckThreadVisibleQuery } from "../../../task/queries/check-thread-visible/check-thread-visible.query.ts";
-import { QuestionNotFoundError } from "../../domain/errors/question-not-found.error.ts";
+import { PendingQuestionNotFoundError } from "../../domain/errors/pending-question-not-found.error.ts";
 import { Question } from "../../domain/model/question.ts";
 import type { ProposeAnswerPort } from "../../ports/in/propose-answer.port.ts";
 import type { QuestionRepository } from "../../ports/out/question.repository.ts";
@@ -28,7 +28,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
   } {
     // `save` checks nothing: the question is read, checked and saved in here.
     const out = this.unitOfWork.run(() => {
-      const refused = new QuestionNotFoundError(id, { ofCaller: true });
+      const refused = new PendingQuestionNotFoundError(id);
       const current = this.questions.get(id);
       if (current?.status !== "pending") throw refused;
       const taskId = Task.idOf(current.thread);

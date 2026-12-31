@@ -2,7 +2,9 @@
 import type { AgentId } from "../../../domain/types.ts";
 import { InvalidAnswerError } from "../errors/invalid-answer.error.ts";
 import { InvalidQuestionError } from "../errors/invalid-question.error.ts";
-import { QuestionClosedError } from "../errors/question-closed.error.ts";
+import { ProposalChangedError } from "../errors/proposal-changed.error.ts";
+import { QuestionAnsweredError } from "../errors/question-answered.error.ts";
+import { QuestionNotProposedError } from "../errors/question-not-proposed.error.ts";
 
 export type Question = {
   /** Short id the human types: `pnpm cli answer <id> "<text>"`. */
@@ -106,9 +108,7 @@ export const Question = {
   /** Throws unless the question still waits for its answer. */
   checkPending(question: Question): void {
     if (question.status !== "pending") {
-      throw new QuestionClosedError(
-        `question ${question.id} is already answered`,
-      );
+      throw new QuestionAnsweredError(question.id);
     }
   },
   /**
@@ -121,14 +121,8 @@ export const Question = {
   ): NonNullable<Question["proposal"]> {
     Question.checkPending(question);
     const { id, proposal } = question;
-    if (!proposal) {
-      throw new QuestionClosedError(`question ${id} has no proposal`);
-    }
-    if (proposal.at !== proposedAt) {
-      throw new QuestionClosedError(
-        `the proposal on question ${id} changed; look at it again`,
-      );
-    }
+    if (!proposal) throw new QuestionNotProposedError(id);
+    if (proposal.at !== proposedAt) throw new ProposalChangedError(id);
     return proposal;
   },
   /** The question answered, or null when it is not pending. */
