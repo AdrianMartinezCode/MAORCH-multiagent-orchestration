@@ -7,11 +7,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { proposeChange } from "../src/features/memory/app/changes.ts";
 import { noteId } from "../src/features/memory/app/notes.ts";
 import { cliSuite } from "./contract/cli.ts";
 import { mcpSuite } from "./contract/mcp.ts";
-import { buildWorld, type Opened, type World } from "./contract/world.ts";
+import {
+  buildWorld,
+  HOOK_SECRET,
+  type Opened,
+  type World,
+} from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
 
 type From<T> = T | ((o: Opened) => T | Promise<T>);
@@ -24,7 +30,9 @@ type Case = {
   body?: From<unknown>;
   /** A body sent as written, not as JSON. */
   raw?: string;
-  headers?: Record<string, string>;
+  headers?: From<Record<string, string>>;
+  /** An answer that never ends: its status and type only. */
+  endless?: boolean;
   /** The gate denies, as it does when the rules fail; it never denies the human otherwise. */
   gateDenies?: boolean;
   setup?: (o: Opened) => unknown;
@@ -843,6 +851,127 @@ const writes: Case[] = [
   }),
 ];
 
+// --- Outside /api: webhooks, outside sessions and the gate hooks. ---
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+const hooked = auth(HOOK_SECRET);
+const outside = (o: Opened) =>
+  auth(o.store.externals.add("contract-outside").token);
+/** The token of an open turn of the builder. */
+const inTurn = (o: Opened) => {
+  const agent = loadAllAgents(
+    join(world.root, "agents"),
+    [],
+    o.memoryRoot,
+  ).find((a) => a.id === "builder");
+  if (!agent) throw new Error("no builder");
+  const message = o.store.enqueue({
+    thread: "t-contract",
+    from: "human",
+    to: "builder",
+    kind: "tell",
+    body: "Check the contract.",
+    hops: 0,
+  });
+  return auth(
+    o.turns.open({ agent, message, workdir: "/home/demo/repo" }).token,
+  );
+};
+
+const session = "0f8b6c1e-2222-4333-8444-555566667777";
+const hook = "/hooks/:name";
+const stream = "/external/stream";
+const notices = "/external/notices";
+const subscriptions = "/external/subscriptions";
+const bash = { tool_name: "Bash", tool_input: { command: "git status" } };
+const agy = {
+  toolCall: { name: "run_command", args: { CommandLine: "git status" } },
+  cwd: "/home/demo/repo",
+};
+
+const outer: Case[] = [
+  post(hook, "a source", "/hooks/ci", {
+    headers: hooked,
+    body: { build: "failed" },
+    after: posted,
+  }),
+  post(hook, "bad size", "/hooks/ci", {
+    headers: hooked,
+    raw: "x".repeat(64 * 1024 + 1),
+  }),
+  post(hook, "bad secret", "/hooks/ci", { headers: auth("nope"), body: {} }),
+  post(hook, "unknown source", "/hooks/none", { headers: hooked, body: {} }),
+
+  get(stream, "a caller", stream, { headers: outside, endless: true }),
+  get(stream, "unknown token", stream, { headers: auth("nope") }),
+
+  get(notices, "nothing pending", `${notices}?session=${session}&wait=0`, {
+    headers: outside,
+  }),
+  get(notices, "bad session", `${notices}?session=%20`, { headers: outside }),
+  get(notices, "bad wait", `${notices}?wait=x`, { headers: outside }),
+  get(notices, "unknown token", notices, { headers: auth("nope") }),
+
+  post(subscriptions, "a task and an unknown name", subscriptions, {
+    headers: outside,
+    body: (o: Opened) => ({
+      session,
+      subscribe: [{ target: task(o, WORKING).id }, { target: "nobody" }],
+    }),
+  }),
+  post(subscriptions, "bad session [wrong-shape]", subscriptions, {
+    headers: outside,
+    raw: "nope",
+  }),
+  post(subscriptions, "unknown token", subscriptions, {
+    headers: auth("nope"),
+    body: { session },
+  }),
+
+  post("/external/reactions", "a message", "/external/reactions", {
+    headers: outside,
+    body: {
+      session,
+      tasks: [],
+      messages: [{ uuid: "m1", at: "2026-12-22T11:00:00.000Z", text: "Good." }],
+    },
+  }),
+  post("/external/reactions", "[wrong-shape]", "/external/reactions", {
+    headers: outside,
+    body: {},
+  }),
+  post("/external/reactions", "unknown token", "/external/reactions", {
+    headers: auth("nope"),
+    body: {},
+  }),
+
+  post("/gate", "a tool call", "/gate", { headers: inTurn, body: bash }),
+  post("/gate", "[wrong-shape]", "/gate", { headers: inTurn, body: {} }),
+  post("/gate", "no token", "/gate", { headers: {}, body: bash }),
+  post("/gate", "unknown token", "/gate", {
+    headers: auth("nope"),
+    body: bash,
+  }),
+
+  post("/gate/antigravity", "a tool call", "/gate/antigravity", {
+    headers: inTurn,
+    body: agy,
+  }),
+  post(
+    "/gate/antigravity",
+    "body not JSON [wrong-shape]",
+    "/gate/antigravity",
+    {
+      headers: inTurn,
+      raw: "nope",
+    },
+  ),
+  post("/gate/antigravity", "unknown token", "/gate/antigravity", {
+    headers: auth("nope"),
+    body: agy,
+  }),
+];
+
 // --- Which may be refused. ---
 
 /** A case name that says it is a refusal. */
@@ -893,6 +1022,7 @@ const groups = [
     more: [] as string[],
   })),
   { file: golds("write"), cases: writes, more: [] },
+  { file: golds("outside"), cases: outer, more: [] },
 ];
 
 /** The writers use `JSON.stringify`; the repo's format is Biome's. */
@@ -939,9 +1069,13 @@ describe("http", () => {
       const res = await o.request(path, {
         method: c.route.split(" ")[0] as string,
         ...(body !== undefined && { body }),
-        ...(c.headers && { headers: c.headers }),
+        ...(c.headers && { headers: await resolve(c.headers, o) }),
       });
       const type = res.headers.get("content-type") ?? "";
+      if (c.endless) {
+        await res.body?.cancel();
+        return world.mask({ status: res.status, type });
+      }
       const got = type.includes("json") ? await res.json() : await res.text();
       const after = await c.after?.(o);
       return world.mask(
@@ -973,7 +1107,7 @@ describe("http", () => {
   }
 
   it("names no refusal that is not a case", () => {
-    const asked = new Set([...reads, ...writes].map(key));
+    const asked = new Set([...reads, ...writes, ...outer].map(key));
     expect([...REFUSED].filter((k) => !asked.has(k))).toEqual([]);
   });
 
@@ -1010,15 +1144,46 @@ describe("http", () => {
 
   const streamed = ["GET /api/events"];
 
-  it("has a case for every /api route, and no case for another", () => {
+  /** Routes with no case here, and why. */
+  const leftOut = [
+    // MCP's endpoints: test/contract/mcp.ts records them.
+    "ALL /mcp",
+    "ALL /mcp/external",
+    // The page and its static files: they come from the web build, not from
+    // a contract. This world has none.
+    "GET /",
+    "GET /favicon.svg",
+    "GET /gate/:tab/:sub",
+    "GET /assets/:name",
+    // The page's deep links: each answers the same page.
+    ...[
+      "agents",
+      "db",
+      "evals",
+      "gate",
+      "memory",
+      "metrics",
+      "plugins",
+      "tasks",
+      "teams",
+      "threads",
+      "workflows",
+    ].flatMap((view) => [`GET /${view}`, `GET /${view}/:id`]),
+  ];
+
+  it("has a case for every route, and no case for another", () => {
     const o = world.open();
     const routes = new Set(
       o.app.routes
-        .filter((r) => r.method !== "ALL" && r.path.startsWith("/api"))
-        .map((r) => `${r.method} ${r.path}`),
+        // `ALL /*` and the like are middleware, not routes.
+        .filter((r) => r.method !== "ALL" || !r.path.includes("*"))
+        .map((r) => `${r.method} ${r.path}`)
+        .filter((r) => !leftOut.includes(r)),
     );
     o.close();
-    const covered = new Set([...reads, ...writes].map((c) => c.route));
+    const covered = new Set(
+      [...reads, ...writes, ...outer].map((c) => c.route),
+    );
     for (const r of streamed) covered.add(r);
     expect({
       withoutCase: [...routes].filter((r) => !covered.has(r)),
