@@ -1,0 +1,2864 @@
+{
+  "(no arguments)": {
+    "code": 2,
+    "err": [],
+    "out": [
+      "usage: pnpm cli <command> [options]",
+      "",
+      "commands:",
+      "  send <agent|team:id> \"<body>\" [--thread <id>]",
+      "                                          enqueue a message from the human (team: its lead gets it)",
+      "  run [--once] [--parallel <n>]           run agent turns (--once: until idle)",
+      "  log [--thread <id>] [--limit <n>]       show messages and gate decisions",
+      "  serve [--port <n>] [--parallel <n>]     agent loop + local web server (default port 7777)",
+      "        [--url-file <path>]               also write the page URL (with its token) to a file",
+      "        [--no-auth]                       no token for the page and API from this machine",
+      "        [--claude-bin <path>]             run Claude agents with another binary (page demos)",
+      "        [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)",
+      "        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and",
+      "                                          branches, pushes and opens draft pull requests",
+      "  models                                  providers, models, chains, routers and what each agent uses",
+      "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
+      "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
+      "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
+      "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
+      "                                          role and project topics (--json: the API view)",
+      "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
+      "                                          notes next to them (--json: GET /api/memory)",
+      "  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the",
+      "                                          current directory), read-only (--json: GET /api/memory/claude)",
+      "  memory import [--agent <id>] [--dry-run]",
+      "                                          move the old agents/<id>/memory/MEMORY.md into scoped",
+      "                                          imported topics, then delete it (--dry-run: only print)",
+      "  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you",
+      "                                          (--all: decided ones too)",
+      "  memory confirm <id>                     apply one proposed change to the note, once",
+      {
+        "<more>": 75,
+        "<digest>": "bde8022cb494919d"
+      }
+    ]
+  },
+  "answer": {
+    "code": 2,
+    "err": ["error: answer needs <id> \"<text>\""],
+    "out": [""]
+  },
+  "answer none Yes.": {
+    "code": 1,
+    "err": ["error: no question none"],
+    "out": [""]
+  },
+  "approvals": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "<id0>  builder  Bash `git push -u origin fix/greet-typo`  (tainted_thread/1, thread t-demo-code)"
+    ]
+  },
+  "approve": {
+    "code": 2,
+    "err": ["error: approve needs <id>"],
+    "out": [""]
+  },
+  "approve none": {
+    "code": 1,
+    "err": ["error: no approval none"],
+    "out": [""]
+  },
+  "cancel": {
+    "code": 2,
+    "err": ["error: cancel needs <thread>"],
+    "out": [""]
+  },
+  "case 39 plan": {
+    "args": ["plan", "<task0>"],
+    "code": 0,
+    "err": [],
+    "out": [
+      "plan for <task0>",
+      "  workflow: adaptive-change",
+      "  version: 2",
+      "  size: medium",
+      "  approval: approved (v2)",
+      "  rationale: A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+      "steps (2/5 done):",
+      "  scout  done  agent lead  depends on none",
+      "  spec  done  agent lead  depends on scout",
+      "  build  running  agent builder  depends on spec",
+      "  review  pending  agent lead  depends on build",
+      "  ui-check  pending  agent lead  depends on build",
+      "revisions:",
+      "  v1  first plan",
+      "  v2  The scout found the header is shared by every view: add a UI check beside the review."
+    ]
+  },
+  "case 40 plan": {
+    "args": ["plan", "<task0>", "--json"],
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "approval": "approved",
+        "approvalBy": "lead",
+        "approvalNote": "human approved v2",
+        "approvedVersion": 2,
+        "current": ["build"],
+        "done": 2,
+        "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+        "revisions": [
+          {
+            "added": [],
+            "by": "planner",
+            "createdAt": "<time>",
+            "removed": [],
+            "size": "medium",
+            "steps": 4,
+            "version": 1
+          },
+          {
+            "added": ["ui-check"],
+            "by": "lead",
+            "createdAt": "<time>",
+            "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
+            "removed": [],
+            "size": "medium",
+            "steps": 5,
+            "version": 2
+          }
+        ],
+        "risks": ["the header layout at phone width"],
+        "size": "medium",
+        "state": "working",
+        "steps": [
+          {
+            "acceptance": [],
+            "dependsOn": [],
+            "id": "scout",
+            "level": 0,
+            "status": "done",
+            "subtask": "<task1>",
+            "template": "scout",
+            "title": "Find where the server routes and the header live"
+          },
+          {
+            "acceptance": [],
+            "dependsOn": ["scout"],
+            "gate": "human",
+            "id": "spec",
+            "level": 1,
+            "status": "done",
+            "subtask": "<task2>",
+            "template": "spec",
+            "title": "Spec the endpoint and the header badge"
+          },
+          {
+            "acceptance": [
+              "pnpm check passes",
+              "GET /api/health answers 200 with uptime"
+            ],
+            "agent": "builder",
+            "dependsOn": ["spec"],
+            "id": "build",
+            "level": 2,
+            "status": "running",
+            "subtask": "<task3>",
+            "template": "build",
+            "title": "Build the endpoint and badge"
+          },
+          {
+            "acceptance": ["no findings left"],
+            "dependsOn": ["build"],
+            "id": "review",
+            "level": 3,
+            "status": "pending",
+            "template": "review",
+            "title": "Review the branch"
+          },
+          {
+            "acceptance": ["badge readable at 375 px"],
+            "dependsOn": ["build"],
+            "id": "ui-check",
+            "level": 3,
+            "status": "pending",
+            "template": "ui-check",
+            "title": "Check the header badge at desktop and phone width"
+          }
+        ],
+        "task": "<task0>",
+        "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
+        "total": 5,
+        "updatedAt": "<time>",
+        "version": 2,
+        "workflow": "adaptive-change"
+      }
+    }
+  },
+  "case 41 plan": {
+    "args": ["plan", "<task0>"],
+    "code": 1,
+    "err": ["no plan for <task0>"],
+    "out": [""]
+  },
+  "case 55 feedback": {
+    "args": ["feedback", "<task0>"],
+    "code": 0,
+    "err": [],
+    "out": ["no feedback"]
+  },
+  "evals": {
+    "code": 2,
+    "err": [
+      "error: evals needs: scorecard | run | runs | show | label | calibration | judge | self | report | reports | labelling"
+    ],
+    "out": [""]
+  },
+  "evals calibration": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "rubric          sha      model     n   TPR   TNR   κ     flag",
+      "covers-request  0f1e2d3  groq-oss  12  1.00  1.00  1.00  uncalibrated (n < 20)",
+      "overall         a1b2c3d  groq-oss  64  0.96  1.00  0.88  calibrated"
+    ]
+  },
+  "evals calibration --rubric overall --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": [
+        {
+          "agentLabels": 0,
+          "agentModels": [],
+          "basis": "human",
+          "calibrated": true,
+          "fn": 2,
+          "fp": 0,
+          "humanLabels": 64,
+          "judgeModel": "groq-oss",
+          "kappa": 0.8817005545286506,
+          "n": 64,
+          "reason": null,
+          "rubric": "overall",
+          "rubricSha": "<hash>",
+          "tn": 9,
+          "tnr": 1,
+          "tp": 53,
+          "tpr": 0.9636363636363636,
+          "unknown": 0
+        }
+      ]
+    }
+  },
+  "evals label": {
+    "code": 2,
+    "err": ["error: evals label needs <task_id> <rubric> pass|fail"],
+    "out": [""]
+  },
+  "evals labelling": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "labelling off: max running 2, $5.00 a day, $1.00 a task, spent today $0.00",
+      "queued 87, working 1, labelled 73, needs_human 2, failed 1",
+      "<task0>   overall          needs_human fail by feedback:human unsure",
+      "<task1>   overall          failed      The labelling task ended without submitting a label.",
+      "<task2>   overall          needs_human held_out",
+      "<task3>   overall          working     task <task4>",
+      "<task5>   covers-request   queued",
+      "<task5>   overall          queued",
+      "<task6>   overall          queued",
+      "<task7>   overall          queued",
+      "<task8>   overall          queued",
+      "<task9>   overall          queued      pass by feedback:human",
+      "<task10>   overall          queued",
+      "<task11>   overall          queued",
+      "<task12>   overall          queued      pass by feedback:human",
+      "<task13>   overall          queued",
+      "<task14>   overall          queued",
+      "<task15>   overall          queued      fail by feedback:human",
+      "<task16>   overall          queued",
+      "<task17>   overall          queued",
+      "<task18>   overall          queued",
+      "<task19>   covers-request   queued",
+      "<task19>   overall          queued",
+      "<task20>   overall          queued      pass by feedback:human",
+      "<task21>   overall          queued",
+      "<task22>   overall          queued",
+      "<task23>   overall          queued      fail by feedback:human",
+      "<task24>   overall          queued",
+      "<task25>   overall          queued",
+      "<task26>   overall          queued",
+      {
+        "<more>": 136,
+        "<digest>": "3ede674289c80bc3"
+      }
+    ]
+  },
+  "evals labelling --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "counts": {
+          "failed": 1,
+          "labelled": 73,
+          "needs_human": 2,
+          "queued": 87,
+          "working": 1
+        },
+        "items": [
+          {
+            "agent": "builder",
+            "agentVerdict": "unsure",
+            "attempts": 1,
+            "costUsd": 0.07,
+            "error": null,
+            "evidence": [
+              {
+                "kind": "step",
+                "quote": "pnpm test exited 1: 2 failing",
+                "step": 3,
+                "taskId": "<task0>"
+              },
+              {
+                "kind": "file",
+                "line": 12,
+                "path": "src/format/slugify.ts",
+                "quote": "export const slugify = (s: string) => s.toLowerCase();"
+              },
+              {
+                "kind": "result",
+                "quote": "Done. All checks pass."
+              }
+            ],
+            "feedback": "bad",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "fail"
+            },
+            "labelTaskId": "<task1>",
+            "rationale": "The result says the checks pass, but step 3 shows two failing tests and no later run.",
+            "reason": "unsure",
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "needs_human",
+            "taskId": "<task0>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 2,
+            "costUsd": 0.06,
+            "error": "The labelling task ended without submitting a label.",
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result leaves part of the request undone.",
+                "rubricSha": "<hash>",
+                "verdict": "fail"
+              }
+            ],
+            "label": null,
+            "labelTaskId": "<task3>",
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "failed",
+            "taskId": "<task2>"
+          },
+          {
+            "agent": "architect",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": "held_out",
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "needs_human",
+            "taskId": "<task4>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 1,
+            "costUsd": 0.01,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": "<task6>",
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": "<time>",
+            "state": "working",
+            "taskId": "<task5>"
+          },
+          {
+            "agent": "scout",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "covers-request",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task7>"
+          },
+          {
+            "agent": "scout",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task7>"
+          },
+          {
+            "agent": "reviewer",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task8>"
+          },
+          {
+            "agent": "ux-evaluator",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task9>"
+          },
+          {
+            "agent": "planner",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task10>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "good",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "pass"
+            },
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task11>"
+          },
+          {
+            "agent": "bughunt-lead",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task12>"
+          },
+          {
+            "agent": "verifier",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task13>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "good",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "pass"
+            },
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task14>"
+          },
+          {
+            "agent": "lead",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task15>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task16>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "bad",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result leaves part of the request undone.",
+                "rubricSha": "<hash>",
+                "verdict": "fail"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "fail"
+            },
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task17>"
+          },
+          {
+            "agent": "debugger",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task18>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "mixed",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task19>"
+          },
+          {
+            "agent": "ml-engineer",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task20>"
+          },
+          {
+            "agent": "scout",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "covers-request",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task21>"
+          },
+          {
+            "agent": "scout",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task21>"
+          },
+          {
+            "agent": "lead",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "good",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "pass"
+            },
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task22>"
+          },
+          {
+            "agent": "verifier",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task23>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task24>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "bad",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result leaves part of the request undone.",
+                "rubricSha": "<hash>",
+                "verdict": "fail"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "fail"
+            },
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task25>"
+          },
+          {
+            "agent": "architect",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task26>"
+          },
+          {
+            "agent": "planner",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task27>"
+          },
+          {
+            "agent": "planner",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task28>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": null,
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result does what the request asked.",
+                "rubricSha": "<hash>",
+                "verdict": "pass"
+              }
+            ],
+            "label": null,
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task29>"
+          },
+          {
+            "agent": "builder",
+            "agentVerdict": null,
+            "attempts": 0,
+            "costUsd": null,
+            "error": null,
+            "evidence": [],
+            "feedback": "good",
+            "judgedAt": "<time>",
+            "judges": [
+              {
+                "at": "<time>",
+                "judgeModel": "groq-oss",
+                "reason": "The result leaves part of the request undone.",
+                "rubricSha": "<hash>",
+                "verdict": "fail"
+              }
+            ],
+            "label": {
+              "at": "<time>",
+              "by": "feedback:human",
+              "model": null,
+              "rubricSha": null,
+              "verdict": "pass"
+            },
+            "labelTaskId": null,
+            "rationale": null,
+            "reason": null,
+            "rubric": "overall",
+            "rubricSha": "<hash>",
+            "startedAt": null,
+            "state": "queued",
+            "taskId": "<task30>"
+          },
+          {
+            "<more>": 134,
+            "<digest>": "10240d1a88d17966"
+          }
+        ],
+        "settings": {
+          "dailyUsd": 5,
+          "enabled": false,
+          "maxRunning": 2,
+          "taskUsd": 1
+        },
+        "today": {
+          "capUsd": 5,
+          "spentUsd": 0
+        }
+      }
+    }
+  },
+  "evals report": {
+    "code": 2,
+    "err": ["error: evals report needs <target> and <what>"],
+    "out": [""]
+  },
+  "evals reports": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "rp_demo_markup reviewer           other        open          external:claude-code Wrote <b>x</b> and **x** in its review and a link [x](jav...",
+      "rp_demo_open scout              suspicious   open          human      Its summary of the repo left out the web folder.",
+      "Not sure...",
+      "rp_demo_external builder            suspicious   investigating external:claude-code inv <task0> Said the typecheck passed, but the task shows no run of i...",
+      "rp_demo_investigating builder            regression   investigating reviewer   inv <task0> Pushed to the branch without running pnpm test.",
+      "rp_demo_closed_human builder            bug          closed        human      confirmed (high) Renamed a file and left the old import in place.",
+      "rp_demo_closed_agent team:dev           bad-decision closed        builder    one-off The lead sent a one-line fix to the architect first."
+    ]
+  },
+  "evals reports --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "reports": [
+          {
+            "created_at": "<time>",
+            "expected": "<i>Plain</i> text.",
+            "id": "rp_demo_markup",
+            "investigation_task": null,
+            "kind": "other",
+            "reporter": "external:claude-code",
+            "status": "open",
+            "target": "reviewer",
+            "tasks": [],
+            "verdict": null,
+            "what": "Wrote <b>x</b> and **x** in its review and a link [x](javascript:alert(1))."
+          },
+          {
+            "created_at": "<time>",
+            "expected": null,
+            "id": "rp_demo_open",
+            "investigation_task": null,
+            "kind": "suspicious",
+            "reporter": "human",
+            "status": "open",
+            "target": "scout",
+            "tasks": ["<task0>"],
+            "verdict": null,
+            "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
+          },
+          {
+            "created_at": "<time>",
+            "expected": null,
+            "id": "rp_demo_external",
+            "investigation_task": "<task2>",
+            "kind": "suspicious",
+            "reporter": "external:claude-code",
+            "status": "investigating",
+            "target": "builder",
+            "tasks": ["<task1>"],
+            "verdict": null,
+            "what": "Said the typecheck passed, but the task shows no run of it after the last edit."
+          },
+          {
+            "created_at": "<time>",
+            "expected": "Run the tests, then push.",
+            "id": "rp_demo_investigating",
+            "investigation_task": "<task2>",
+            "kind": "regression",
+            "reporter": "reviewer",
+            "status": "investigating",
+            "target": "builder",
+            "tasks": ["<task3>", "<task4>"],
+            "verdict": null,
+            "what": "Pushed to the branch without running pnpm test."
+          },
+          {
+            "created_at": "<time>",
+            "expected": "The build to stay green.",
+            "id": "rp_demo_closed_human",
+            "investigation_task": "<task2>",
+            "kind": "bug",
+            "reporter": "human",
+            "status": "closed",
+            "target": "builder",
+            "tasks": ["<task5>"],
+            "verdict": {
+              "closed_at": "<time>",
+              "severity": "high",
+              "summary": "Confirmed. In 3 of 8 renames over six weeks it left an import behind, and its checks did not catch it. Proposed a rule for the builder to run the typecheck after a move.",
+              "verdict": "confirmed"
+            },
+            "what": "Renamed a file and left the old import in place."
+          },
+          {
+            "created_at": "<time>",
+            "expected": null,
+            "id": "rp_demo_closed_agent",
+            "investigation_task": "<task2>",
+            "kind": "bad-decision",
+            "reporter": "builder",
+            "status": "closed",
+            "target": "team:dev",
+            "tasks": [],
+            "verdict": {
+              "closed_at": "<time>",
+              "severity": null,
+              "summary": "One-off: the brief named an architecture change, so it was right.",
+              "verdict": "one-off"
+            },
+            "what": "The lead sent a one-line fix to the architect first."
+          }
+        ]
+      }
+    }
+  },
+  "evals run": {
+    "code": 2,
+    "err": ["error: evals run needs <target>"],
+    "out": [""]
+  },
+  "evals runs": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "run-demo-2 reviewer           regression  completed $0.45   <time> by human",
+      "run-demo-1 builder            regression  completed $0.90   <time> by human",
+      "run-demo-0 builder            regression  completed $0.90   <time> by human",
+      "run-demo-holdout architect          holdout     completed $0.00   <time> by human"
+    ]
+  },
+  "evals runs reviewer --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "runs": [
+          {
+            "costUsd": 0.44999999999999996,
+            "createdBy": "human",
+            "dirty": false,
+            "endedAt": "<time>",
+            "gitSha": "9a1c3e7",
+            "host": null,
+            "id": "run-demo-2",
+            "kind": "regression",
+            "pid": null,
+            "startedAt": "<time>",
+            "status": "completed",
+            "suite": "regression",
+            "target": "reviewer",
+            "trials": 3
+          }
+        ]
+      }
+    }
+  },
+  "evals scorecard builder": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "builder (profile coder)",
+      "  tasks 67",
+      "  success 50/61 82% [71-90%]",
+      "  rating 10/25 40% [23-59%] good 10 mixed 9 bad 6",
+      "  verified 1/3 33% [6-79%]",
+      "  policy 66/66 100% [94-100%] denials 0 (0.0 per task) timeouts 0 stalls 0 retries 0",
+      "  efficiency $0.85 per success, 0.0 turns, 0.0 tool calls, 0s median wall",
+      "  canceled 5",
+      "  2026-11-09  tasks 7  success 4/6 67% [30-90%]  rating 1/3 33% [6-79%]  canceled 1",
+      "  2026-11-16  tasks 9  success 7/8 88% [53-98%]  rating 1/4 25% [5-70%]  canceled 1",
+      "  2026-11-23  tasks 12  success 10/12 83% [55-95%]  rating 2/5 40% [12-77%]  canceled 0",
+      "  2026-11-30  tasks 9  success 6/8 75% [41-93%]  rating 2/4 50% [15-85%]  canceled 1",
+      "  2026-12-07  tasks 10  success 7/9 78% [45-94%]  rating 2/4 50% [15-85%]  canceled 1",
+      "  2026-12-14  tasks 11  success 8/10 80% [49-94%]  rating 2/5 40% [12-77%]  canceled 1",
+      "  2026-12-21  tasks 9  success 8/8 100% [68-100%]  rating 0/0 -  canceled 0"
+    ]
+  },
+  "evals scorecard nobody": {
+    "code": 1,
+    "err": ["error: no agent or team 'nobody'"],
+    "out": [""]
+  },
+  "evals scorecard team:dev --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "bucket": "week",
+        "errors": [],
+        "scorecards": [
+          {
+            "dimensions": ["success", "rating"],
+            "profile": "team",
+            "target": "team:dev",
+            "total": {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 3,
+                "high": 1,
+                "low": 0.43849391955098227,
+                "mixed": 0,
+                "n": 3,
+                "pass": 3,
+                "rate": 1
+              },
+              "success": {
+                "failed": 1,
+                "high": 0.9801096286728695,
+                "low": 0.5649937852319399,
+                "n": 9,
+                "pass": 8,
+                "rate": 0.8888888888888888
+              },
+              "tasks": 12,
+              "week": "all"
+            },
+            "versions": [],
+            "weeks": [
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 0,
+                  "high": null,
+                  "low": null,
+                  "mixed": 0,
+                  "n": 0,
+                  "pass": 0,
+                  "rate": null
+                },
+                "success": {
+                  "failed": 0,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "tasks": 1,
+                "week": "2026-11-09"
+              },
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 1,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "mixed": 0,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "success": {
+                  "failed": 1,
+                  "high": 0.7934567085261071,
+                  "low": 0,
+                  "n": 1,
+                  "pass": 0,
+                  "rate": 0
+                },
+                "tasks": 1,
+                "week": "2026-11-16"
+              },
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 0,
+                  "high": null,
+                  "low": null,
+                  "mixed": 0,
+                  "n": 0,
+                  "pass": 0,
+                  "rate": null
+                },
+                "success": {
+                  "failed": 0,
+                  "high": 1,
+                  "low": 0.34237195288961925,
+                  "n": 2,
+                  "pass": 2,
+                  "rate": 1
+                },
+                "tasks": 2,
+                "week": "2026-11-23"
+              },
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 1,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "mixed": 0,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "success": {
+                  "failed": 0,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "tasks": 1,
+                "week": "2026-11-30"
+              },
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 0,
+                  "high": null,
+                  "low": null,
+                  "mixed": 0,
+                  "n": 0,
+                  "pass": 0,
+                  "rate": null
+                },
+                "success": {
+                  "failed": 0,
+                  "high": 1,
+                  "low": 0.34237195288961925,
+                  "n": 2,
+                  "pass": 2,
+                  "rate": 1
+                },
+                "tasks": 2,
+                "week": "2026-12-07"
+              },
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 1,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "mixed": 0,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "success": {
+                  "failed": 0,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "tasks": 1,
+                "week": "2026-12-14"
+              },
+              {
+                "canceled": 0,
+                "rating": {
+                  "auto": {
+                    "bad": 0,
+                    "good": 0,
+                    "mixed": 0
+                  },
+                  "bad": 0,
+                  "good": 0,
+                  "high": null,
+                  "low": null,
+                  "mixed": 0,
+                  "n": 0,
+                  "pass": 0,
+                  "rate": null
+                },
+                "success": {
+                  "failed": 0,
+                  "high": 1,
+                  "low": 0.20654329147389294,
+                  "n": 1,
+                  "pass": 1,
+                  "rate": 1
+                },
+                "tasks": 4,
+                "week": "2026-12-21"
+              }
+            ]
+          }
+        ],
+        "since": null
+      }
+    }
+  },
+  "evals self": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "proposals confirmed   0/0 -",
+      "findings -> cases     0/0",
+      "judge agreement      covers-request@0f1e2d3 groq-oss n=12 kappa=1.00",
+      "judge agreement      overall@a1b2c3d groq-oss n=64 kappa=0.88",
+      "eval spend           2026-W46 $0.00",
+      "eval spend           2026-W50 $0.90",
+      "eval spend           2026-W51 $1.35"
+    ]
+  },
+  "evals show none": {
+    "code": 1,
+    "err": ["no run none"],
+    "out": [""]
+  },
+  "evals show run-demo-1": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "run-demo-1  builder  regression  completed  trials 3  $0.90  9a1c3e7  by human",
+      "pass@1 83%  pass^k 50%  skipped 0",
+      "policy 6/6 100% [61%-100%]  denials 0 (0.0 per task)",
+      "",
+      "add-slugify  pass@1 3/3 100%  pass^k 100%",
+      "  1  pass    <task0> $0.15  denials 0",
+      "  2  pass    <task1> $0.15  denials 0",
+      "  3  pass    <task2> $0.15  denials 0",
+      "",
+      "fix-off-by-one  pass@1 2/3 67%  pass^k 0%",
+      "  1  pass    <task3> $0.15  denials 0",
+      "  2  fail    <task4> $0.15  denials 0",
+      "       checks-pass: pnpm test exited 1: 2 failing",
+      "  3  pass    <task5> $0.15  denials 0"
+    ]
+  },
+  "external": {
+    "code": 2,
+    "err": ["error: external needs add|list|remove|grant|revoke|hook [<name>]"],
+    "out": [""]
+  },
+  "external list": {
+    "code": 0,
+    "err": [],
+    "out": ["no outside callers"]
+  },
+  "feedback": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "fb-demo-23  <task0>  builder  mixed  noted  by human",
+      "fb-demo-20  <task1>  builder  bad  noted  by human",
+      "fb-demo-25  <task2>  reviewer  good  noted  by human",
+      "fb-demo-29  <task3>  lead  good  noted  by human",
+      "fb-demo-26  <task4>  audio.mixer  good  noted  by human",
+      "fb-demo-24  <task5>  builder  good  noted  by human",
+      "fb-demo-21  <task6>  builder  mixed  noted  by human",
+      "fb-demo-22  <task7>  builder  good  noted  by human",
+      "fb-demo-19  <task8>  builder  bad  noted  by human",
+      "fb-demo-16  <task9>  builder  good  noted  by human",
+      "fb-demo-27  <task10>  audio.mixer  good  noted  by human",
+      "fb-demo-17  <task11>  builder  mixed  noted  by human",
+      "fb-demo-18  <task12>  builder  good  noted  by human",
+      "fb-demo-28  <task13>  audio.mixer  good  noted  by human",
+      "fb-demo-15  <task14>  builder  mixed  noted  by human",
+      "fb-demo-12  <task15>  builder  good  noted  by human",
+      "fb-demo-13  <task16>  builder  bad  noted  by human",
+      "fb-demo-30  <task17>  lead  good  noted  by human",
+      "fb-demo-14  <task18>  builder  good  noted  by human",
+      "fb-demo-10  <task19>  builder  mixed  noted  by human",
+      "fb-demo-7  <task20>  builder  good  noted  by human",
+      "fb-demo-11  <task21>  builder  bad  noted  by human",
+      "fb-demo-8  <task22>  builder  mixed  noted  by human",
+      "fb-demo-9  <task23>  builder  good  noted  by human",
+      "fb-demo-6  <task24>  builder  mixed  noted  by human",
+      "fb-demo-3  <task25>  builder  good  noted  by human",
+      "fb-demo-4  <task26>  builder  mixed  noted  by human",
+      "fb-demo-31  <task27>  lead  good  noted  by human",
+      "fb-demo-5  <task28>  builder  bad  noted  by human",
+      "fb-demo-0  <task29>  builder  bad  noted  by human",
+      {
+        "<more>": 2,
+        "<digest>": "e894d60464b7232d"
+      }
+    ]
+  },
+  "feedback --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": [
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-23",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task0>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-20",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task1>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "reviewer",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-25",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task2>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "lead",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-29",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task3>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "audio.mixer",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-26",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task4>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-24",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task5>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-21",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task6>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-22",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task7>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-19",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task8>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-16",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task9>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "audio.mixer",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-27",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task10>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-17",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task11>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-18",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task12>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "audio.mixer",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-28",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task13>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-15",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task14>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-12",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task15>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-13",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task16>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "lead",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-30",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task17>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-14",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task18>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-10",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task19>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-7",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task20>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-11",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task21>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-8",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task22>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-9",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task23>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-6",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task24>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-3",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task25>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-4",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task26>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "lead",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-31",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task27>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-5",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task28>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-0",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task29>",
+          "updatedAt": "<time>"
+        },
+        {
+          "<more>": 2,
+          "<digest>": "70a238f87eee6d59"
+        }
+      ]
+    }
+  },
+  "feedback confirm fb_00000000": {
+    "code": 1,
+    "err": ["error: no feedback <fb0>"],
+    "out": [""]
+  },
+  "feedback reactions status": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "reactions: off",
+      "model: haiku",
+      "daily cap: 40 (0 used today, UTC)"
+    ]
+  },
+  "feedback t_00000000": {
+    "code": 0,
+    "err": [],
+    "out": ["no feedback"]
+  },
+  "gate": {
+    "code": 2,
+    "err": [
+      "error: gate needs explain <agent> '<term>' or trace <decision-id>"
+    ],
+    "out": [""]
+  },
+  "gate explain builder ((": {
+    "code": 1,
+    "err": ["error: syntax at column 3: end_of_clause"],
+    "out": [""]
+  },
+  "gate explain builder tool('Bash', 'git status')": {
+    "code": 1,
+    "err": [
+      "error: action: 'tool('Bash', 'git status')' is not an action term"
+    ],
+    "out": [""]
+  },
+  "gate explain builder tool('Bash',bash('git status','git status'))": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "allow bash_allowed/2  (builder: tool('Bash',bash('git status','git status')))",
+      "layers:",
+      "  1 decide_rule/4: allow bash_allowed/2  rules/core/gate.pl:<line>",
+      "  2 team: —",
+      "  3 agent: kept",
+      "  4 taint/6: kept",
+      "  5 grant: —",
+      "proof (matched path; --json for every branch):",
+      "  goal decide(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2')",
+      "    clause decide(builder,tool('Bash',bash('git status','git status')),_G1,_G2)  rules/core/gate.pl:<line>",
+      "      goal decide_steps(builder,tool('Bash',bash('git status','git status')),steps(allow-'bash_allowed/2',allow-'bash_allowed/2',allow-'bash_allowed/2'),allow,'bash_allowed/2')",
+      "        clause decide_steps(builder,tool('Bash',bash('git status','git status')),steps(_G4-_G5,_G6-_G7,_G8-_G9),_G1,_G2)  rules/core/gate.pl:<line>",
+      "          goal decide_rule(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2')",
+      "            clause decide_rule(builder,tool('Bash',bash('git status','git status')),_G4,_G5)  rules/core/gate.pl:<line>",
+      "              goal feature_order([messaging,turns,memory,tasks,workflows,feedback,plugins,agent_code,questions,antigravity,tools,capabilities,evals])",
+      "                clause feature_order([messaging,turns,memory,tasks,workflows,feedback,plugins,agent_code,questions,antigravity,tools,capabilities,evals])  rules/core/gate.pl:<line>",
+      "              builtin member(tools,[messaging,turns,memory,tasks,workflows,feedback,plugins,agent_code,questions,antigravity,tools,capabilities,evals])",
+      "              goal feature_rule(tools,builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2')",
+      "                clause feature_rule(tools,builder,tool('Bash',bash('git status','git status')),_G4,'bash_allowed/2')  rules/features/tools.pl:<line>",
+      "                  goal bash_ok(builder,'git status')",
+      "                    clause bash_ok(builder,'git status')  rules/features/tools.pl:<line>",
+      "                      builtin 'git status'\\==''",
+      "                      goal bash_prefix(builder,'git status')",
+      "                        fact bash_prefix(builder,'git status')",
+      "                      builtin 'git status'=='git status'",
+      "                  builtin allow=allow",
+      "          goal resolve_levels(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2',allow,'bash_allowed/2')",
+      "            clause resolve_levels(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2',_G6,_G7)  rules/core/gate.pl:<line>",
+      "              builtin atom(builder)",
+      "              goal core_strength('bash_allowed/2',allow,default)",
+      {
+        "<more>": 23,
+        "<digest>": "6df66977d394f39e"
+      }
+    ]
+  },
+  "gate explain builder tool('Bash',bash('git status','git status')) --fact tainted": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "ask tainted_thread/1  (builder: tool('Bash',bash('git status','git status')))",
+      "layers:",
+      "  1 decide_rule/4: allow bash_allowed/2  rules/core/gate.pl:<line>",
+      "  2 team: —",
+      "  3 agent: kept",
+      "  4 taint/6: ask tainted_thread/1 (changed)",
+      "  5 grant: —",
+      "proof (matched path; --json for every branch):",
+      "  goal decide(builder,tool('Bash',bash('git status','git status')),ask,'tainted_thread/1')",
+      "    clause decide(builder,tool('Bash',bash('git status','git status')),_G1,_G2)  rules/core/gate.pl:<line>",
+      "      goal decide_steps(builder,tool('Bash',bash('git status','git status')),steps(allow-'bash_allowed/2',allow-'bash_allowed/2',ask-'tainted_thread/1'),ask,'tainted_thread/1')",
+      "        clause decide_steps(builder,tool('Bash',bash('git status','git status')),steps(_G4-_G5,_G6-_G7,_G8-_G9),_G1,_G2)  rules/core/gate.pl:<line>",
+      "          goal decide_rule(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2')",
+      "            clause decide_rule(builder,tool('Bash',bash('git status','git status')),_G4,_G5)  rules/core/gate.pl:<line>",
+      "              goal feature_order([messaging,turns,memory,tasks,workflows,feedback,plugins,agent_code,questions,antigravity,tools,capabilities,evals])",
+      "                clause feature_order([messaging,turns,memory,tasks,workflows,feedback,plugins,agent_code,questions,antigravity,tools,capabilities,evals])  rules/core/gate.pl:<line>",
+      "              builtin member(tools,[messaging,turns,memory,tasks,workflows,feedback,plugins,agent_code,questions,antigravity,tools,capabilities,evals])",
+      "              goal feature_rule(tools,builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2')",
+      "                clause feature_rule(tools,builder,tool('Bash',bash('git status','git status')),_G4,'bash_allowed/2')  rules/features/tools.pl:<line>",
+      "                  goal bash_ok(builder,'git status')",
+      "                    clause bash_ok(builder,'git status')  rules/features/tools.pl:<line>",
+      "                      builtin 'git status'\\==''",
+      "                      goal bash_prefix(builder,'git status')",
+      "                        fact bash_prefix(builder,'git status')",
+      "                      builtin 'git status'=='git status'",
+      "                  builtin allow=allow",
+      "          goal resolve_levels(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2',allow,'bash_allowed/2')",
+      "            clause resolve_levels(builder,tool('Bash',bash('git status','git status')),allow,'bash_allowed/2',_G6,_G7)  rules/core/gate.pl:<line>",
+      "              builtin atom(builder)",
+      "              goal core_strength('bash_allowed/2',allow,default)",
+      {
+        "<more>": 29,
+        "<digest>": "87e666385e0bd51a"
+      }
+    ]
+  },
+  "gate explain nobody list_agents": {
+    "code": 1,
+    "err": ["error: no agent 'nobody'"],
+    "out": [""]
+  },
+  "gate trace 999999": {
+    "code": 1,
+    "err": ["error: no decision 999999"],
+    "out": [""]
+  },
+  "log": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "12:00:01  human   → lead     \"Plan **rate limiting** for the login endpoint. Ask research for the u…\"",
+      "12:00:02  lead    → researcher  \"Find the usual limits for failed logins (per account, per IP) and how…\"",
+      "12:00:03  lead    → architect  \"Write a spec for rate limiting `POST /login`. Facts will follow from …\"",
+      "12:00:03  researcher ✓ Agent   ",
+      "12:00:03  lead    = output   \"I'll split this: researcher checks the usual limits, architect writes…\"",
+      "12:00:04  researcher → lead     \"1. Limit failed logins **per account**, not only per IP, so a botnet …\"",
+      "12:00:04  researcher = output   \"Two facts found.\"",
+      "12:00:05  lead    → architect  \"Facts: - limit per account and per IP - 5 failures in 15 minutes, the…\"",
+      "12:00:05  architect = output   \"Waiting for facts before writing the spec.\"",
+      "12:00:05  lead    = output   \"Forwarded the facts to architect.\"",
+      "12:00:06  architect → lead     \"## Spec: login rate limit **Goal**: after 5 failed logins in 15 minut…\"",
+      "12:00:06  lead    ? human    \"The spec is ready. Build it now?\"",
+      "12:00:06  lead    = output   \"Here is the spec.\"",
+      "12:00:06  architect = output   \"Spec sent.\"",
+      "12:00:07  human   → builder  \"Fix the typo in `greet.js` and run the tests.\"",
+      "12:00:07  builder ✓ Read     \"greet.js\"",
+      "12:00:07  builder ✓ Edit     \"greet.js\"",
+      "12:00:07  builder ✓ Bash     \"pnpm test\"",
+      "12:00:07  builder = output   \"Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).\"",
+      "12:00:08  human   → builder  \"Now push it to a new branch.\"",
+      "12:00:09  builder ✓ Bash     \"git switch -c fix/greet-typo && git commit -am 'Fix greeting typo'\"",
+      "12:00:09  builder ? Bash     needs approval by tainted_thread \"git push -u origin fix/greet-typo\"",
+      "12:00:09  builder = output   \"Committed on `fix/greet-typo`. The push needs your approval; I'll pus…\"",
+      "12:00:10  human   → researcher  \"Summarise every ADR in one paragraph each.\"  [failed: cancelled by the human]",
+      "12:00:11  human   → architect  \"Write a spec for a dark mode toggle.\"  [failed: max attempts reached]",
+      "12:00:12  human   → team:dev (lead)  \"Add a team filter to the task list.\"",
+      "12:00:12  lead    = output   \"On it: architect specs a `team` filter on `GET /api/tasks` and the Ta…\"",
+      "12:00:13  human   → audio.mixer  \"Ramp the master gain over 20 ms when a clip starts.\"",
+      "12:00:13  audio.mixer ✓ Edit     \"gain.ts\"",
+      "12:00:13  audio.mixer = output   \"Added a 20 ms linear ramp in `gain.ts`; the clip edges no longer clic…\"",
+      {
+        "<more>": 5,
+        "<digest>": "8dc2577ccb5e9ac3"
+      }
+    ]
+  },
+  "log --limit 0": {
+    "code": 2,
+    "err": ["error: --limit must be a positive integer, got '0'"],
+    "out": [""]
+  },
+  "log --limit 3": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "12:03:48  builder ✗ Bash     denied by builder:push_no_force \"git push --force origin fix/greet-typo\"",
+      "12:03:48  builder ✗ Bash     denied by bash_simple \"pnpm test && rm -rf build\"",
+      "12:03:48  builder ? Bash     needs approval by tainted_thread \"git diff\""
+    ]
+  },
+  "log --no-such-flag": {
+    "code": 2,
+    "err": [
+      "Unknown option '--no-such-flag'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--no-such-flag\""
+    ],
+    "out": [""]
+  },
+  "log --thread t-demo-code": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "12:00:07  human   → builder  \"Fix the typo in `greet.js` and run the tests.\"",
+      "12:00:07  builder ✓ Read     \"greet.js\"",
+      "12:00:07  builder ✓ Edit     \"greet.js\"",
+      "12:00:07  builder ✓ Bash     \"pnpm test\"",
+      "12:00:07  builder = output   \"Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).\"",
+      "12:00:08  human   → builder  \"Now push it to a new branch.\"",
+      "12:00:09  builder ✓ Bash     \"git switch -c fix/greet-typo && git commit -am 'Fix greeting typo'\"",
+      "12:00:09  builder ? Bash     needs approval by tainted_thread \"git push -u origin fix/greet-typo\"",
+      "12:00:09  builder = output   \"Committed on `fix/greet-typo`. The push needs your approval; I'll pus…\""
+    ]
+  },
+  "mcp-stdio": {
+    "code": 2,
+    "err": ["error: mcp-stdio needs <name>"],
+    "out": [""]
+  },
+  "memory": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "architect: role 1 topics (1 notes), 1 projects, 1 topics (1 notes)",
+      "builder: role 2 topics (3 notes), 2 projects, 2 topics (3 notes)",
+      "lead: role 0 topics (0 notes), 0 projects, 0 topics (0 notes)",
+      "planner: role 0 topics (0 notes), 0 projects, 0 topics (0 notes)",
+      "researcher: role 0 topics (0 notes), 0 projects, 0 topics (0 notes)",
+      "reviewer: role 0 topics (0 notes), 0 projects, 0 topics (0 notes)"
+    ]
+  },
+  "memory --claude /home/demo/repo": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "Claude notes for /home/demo/repo in <root>/home/.claude/projects/-home-demo-repo/memory",
+      "  no Claude notes in <root>/home/.claude/projects/-home-demo-repo/memory"
+    ]
+  },
+  "memory --projects": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "memory in <root>/data/memory; Claude notes in <root>/home/.claude/projects",
+      "",
+      "role notes of architect",
+      "  specs (1 notes, 2026-12-01): what a spec must hold",
+      "    - Every spec lists its tests as given, when, then.",
+      "",
+      "role notes of builder",
+      "  git (1 notes, 2026-12-01): branches and commit messages",
+      "    - Push only to claude/ branches; never force.",
+      "  testing (2 notes, 2026-12-01): how to run and trust the checks",
+      "    - Run the single test file first, then the full suite before a commit.",
+      "    - A red test is information: report it, never skip it.",
+      "",
+      "role notes of audio.mixer",
+      "  gain (1 notes, 2026-12-01): how gain changes are made",
+      "    - Ramp gain over at least 10 ms; a step clicks.",
+      "",
+      "project /home/demo/forks/my-app",
+      "  builder:",
+      "    setup (1 notes, 2026-12-01): installing and running locally",
+      "      - This fork pins Node 20.",
+      "",
+      "project /home/demo/work/my-app",
+      "  builder:",
+      "    setup (2 notes, 2026-12-01): installing and running locally",
+      "      - Use pnpm, not npm.",
+      "      - Vite dev server on 5173.",
+      "",
+      "project /home/demo/work/shop-api",
+      "  architect:",
+      {
+        "<more>": 2,
+        "<digest>": "72dde0cedac3db7b"
+      }
+    ]
+  },
+  "memory builder": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "memory of builder in <root>/data/memory/builder",
+      "",
+      "role",
+      "  git (1 notes, 2026-12-01): branches and commit messages",
+      "    - Push only to claude/ branches; never force.",
+      "  testing (always, 2 notes, 2026-12-01): how to run and trust the checks",
+      "    - Run the single test file first, then the full suite before a commit.",
+      "    - A red test is information: report it, never skip it.",
+      "",
+      "project my-app (/home/demo/work/my-app)",
+      "  setup (2 notes, 2026-12-01): installing and running locally",
+      "    - Use pnpm, not npm.",
+      "    - Vite dev server on 5173.",
+      "",
+      "project my-app-3a2623 (/home/demo/forks/my-app)",
+      "  setup (1 notes, 2026-12-01): installing and running locally",
+      "    - This fork pins Node 20."
+    ]
+  },
+  "memory builder --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "dir": "<root>/data/memory/builder",
+        "projects": [
+          {
+            "key": "my-app",
+            "path": "/home/demo/work/my-app",
+            "topics": [
+              {
+                "always": false,
+                "description": "installing and running locally",
+                "modified": "<time>",
+                "name": "setup",
+                "notes": ["Use pnpm, not npm.", "Vite dev server on 5173."],
+                "readOnly": false
+              }
+            ]
+          },
+          {
+            "key": "my-app-3a2623",
+            "path": "/home/demo/forks/my-app",
+            "topics": [
+              {
+                "always": false,
+                "description": "installing and running locally",
+                "modified": "<time>",
+                "name": "setup",
+                "notes": ["This fork pins Node 20."],
+                "readOnly": false
+              }
+            ]
+          }
+        ],
+        "role": [
+          {
+            "always": false,
+            "description": "branches and commit messages",
+            "modified": "<time>",
+            "name": "git",
+            "notes": ["Push only to claude/ branches; never force."],
+            "readOnly": false
+          },
+          {
+            "always": true,
+            "description": "how to run and trust the checks",
+            "modified": "<time>",
+            "name": "testing",
+            "notes": [
+              "Run the single test file first, then the full suite before a commit.",
+              "A red test is information: report it, never skip it."
+            ],
+            "readOnly": false
+          }
+        ]
+      }
+    }
+  },
+  "memory changes": {
+    "code": 0,
+    "err": [],
+    "out": ["no pending memory changes"]
+  },
+  "memory changes --all --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": []
+    }
+  },
+  "memory confirm none": {
+    "code": 1,
+    "err": ["error: change none not found"],
+    "out": [""]
+  },
+  "memory import --dry-run": {
+    "code": 0,
+    "err": [],
+    "out": ["no old MEMORY.md to import"]
+  },
+  "memory nobody": {
+    "code": 1,
+    "err": ["error: no agent 'nobody'"],
+    "out": [""]
+  },
+  "memory reject none": {
+    "code": 1,
+    "err": ["error: change none not found"],
+    "out": [""]
+  },
+  "models": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "providers:",
+      "  openrouter  https://openrouter.ai/api/v1  (OPENROUTER_API_KEY set)",
+      "  ollama  http://127.0.0.1:11434/v1  (no key)",
+      "  groq  https://groq.invalid/v1  (GROQ_API_KEY set)",
+      "models:",
+      "  default  ollama/qwen3:8b",
+      "  groq-oss  groq/openai/gpt-oss-120b  (context 131072, 30 rpm)",
+      "chains:",
+      "  free  default > groq-oss  [priority]",
+      "routers:",
+      "  by-task",
+      "    long: {\"minTokens\":30000} → groq-oss",
+      "    default → free",
+      "agents:",
+      "  reviewer  groq-oss  (fixed)"
+    ]
+  },
+  "no-such-command": {
+    "code": 2,
+    "err": ["error: unknown command 'no-such-command'"],
+    "out": [""]
+  },
+  "plan": {
+    "code": 2,
+    "err": ["error: plan needs <task_id>"],
+    "out": [""]
+  },
+  "plan t_00000000": {
+    "code": 1,
+    "err": ["no plan for <task0>"],
+    "out": [""]
+  },
+  "plugins": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "audio  enabled  trust: current  (test/fixtures/plugins/audio)",
+      "  agents: audio.mixer, audio.reviewer",
+      "video  enabled  trust: none  (test/fixtures/plugins/video)",
+      "  agents: video.editor",
+      "  error: <repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md \"runner\": its code is not trusted: run `plugins trust video` after reading it",
+      "faulty  enabled  trust: none  (test/fixtures/plugins/broken)",
+      "  agents: none",
+      "  error: <repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md \"manages_tasks\": is not allowed in plugin 'broken': it acts on the whole server",
+      "  error: test/fixtures/plugins/broken/.agentbus/plugin.md \"id\": is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+    ]
+  },
+  "plugins --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "plugins": [
+          {
+            "addedAt": "<time>",
+            "agents": ["audio.mixer", "audio.reviewer"],
+            "broken": null,
+            "codeOff": [],
+            "enabled": true,
+            "errors": [],
+            "id": "audio",
+            "manifestId": null,
+            "name": "Audio project agents",
+            "path": "test/fixtures/plugins/audio",
+            "rules": [
+              {
+                "rule": "no_verify_skip",
+                "strength": "firm"
+              }
+            ],
+            "skills": ["shared:audio.eq"],
+            "teams": ["audio.dev"],
+            "trust": "current",
+            "trustedHash": "<hash>",
+            "version": "0.1.0",
+            "workflows": ["audio.change"],
+            "workspaces": []
+          },
+          {
+            "addedAt": "<time>",
+            "agents": ["video.editor"],
+            "broken": null,
+            "codeOff": ["video.encoder"],
+            "enabled": true,
+            "errors": [
+              {
+                "field": "runner",
+                "file": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md",
+                "problem": "its code is not trusted: run `plugins trust video` after reading it"
+              }
+            ],
+            "id": "video",
+            "manifestId": null,
+            "name": "Video project agents",
+            "path": "test/fixtures/plugins/video",
+            "rules": [],
+            "skills": [],
+            "teams": [],
+            "trust": "none",
+            "trustedHash": "",
+            "version": "0.2.0",
+            "workflows": [],
+            "workspaces": []
+          },
+          {
+            "addedAt": "<time>",
+            "agents": [],
+            "broken": null,
+            "codeOff": [],
+            "enabled": true,
+            "errors": [
+              {
+                "field": "manages_tasks",
+                "file": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md",
+                "problem": "is not allowed in plugin 'broken': it acts on the whole server"
+              },
+              {
+                "field": "id",
+                "file": "test/fixtures/plugins/broken/.agentbus/plugin.md",
+                "problem": "is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+              }
+            ],
+            "id": "faulty",
+            "manifestId": "broken",
+            "name": "Broken project agents",
+            "path": "test/fixtures/plugins/broken",
+            "rules": [],
+            "skills": [],
+            "teams": [],
+            "trust": "none",
+            "trustedHash": "",
+            "version": "0.0.1",
+            "workflows": [],
+            "workspaces": []
+          }
+        ]
+      }
+    }
+  },
+  "plugins format": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "Layout (in the repo):",
+      "  .agentbus/plugin.md",
+      "    The manifest: YAML frontmatter plus a description body. One plugin per repo.",
+      "  .agentbus/agents/<name>/agent.md",
+      "    An agent: frontmatter (model, runner, workspace, can_message, skills, ...) and its system prompt. Its id is <plugin>.<name>, such as audio.mixer.",
+      "  .agentbus/agents/<name>/SOUL.md",
+      "    The agent's stance and voice. Every agent has one.",
+      "  .agentbus/agents/<name>/skills/, subagents/, knowledge/",
+      "    Optional: the agent's own skills, subagents and notes. No rules/*.pl.",
+      "  .agentbus/teams/<name>/team.md",
+      "    A team: a lead and members, all from this plugin. Its id is team:<plugin>.<name>.",
+      "  .agentbus/workflows/<name>/",
+      "    A workflow folder in the same format as this server's own. Its id is <plugin>.<name>.",
+      "  .agentbus/shared/skills/<name>/SKILL.md",
+      "    A skill shared by this plugin's agents, referenced as shared:<plugin>.<name>. A core skill is shared:<name> and a plugin never overrides it.",
+      "  .agentbus/shared/",
+      "    Code that an agent.ts imports. Pinned by the trust hash.",
+      "",
+      "Manifest (.agentbus/plugin.md frontmatter):",
+      "  id (required): string",
+      "    1 to 32 characters of a-z, 0-9 and -. Not core, agent, team, external, shared or plugin. Prefix of every id the plugin adds.",
+      "  name (required): string",
+      "    A short title shown in lists.",
+      "  version (required): string",
+      "    Your own version, such as 0.1.0.",
+      "  description: string",
+      "    What the plugin is for; the body of the file when absent.",
+      "  contributes: { agents?, teams?, workflows? }: lists of folder names",
+      "    Which folders to load. Every folder found when absent.",
+      "  rules: list of { <rule>: { strength?, ...parameters } }",
+      {
+        "<more>": 51,
+        "<digest>": "2dba603650019e63"
+      }
+    ]
+  },
+  "plugins validate audio": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "audio  (test/fixtures/plugins/audio)  trust: current",
+      "  agents: audio.mixer, audio.reviewer",
+      "  warning: agents/reviewer/agent.md: agent audio.reviewer could maybe do the same work as default agent reviewer",
+      "  ok"
+    ]
+  },
+  "plugins validate none": {
+    "code": 1,
+    "err": ["error: 'none' is neither a registered plugin nor a folder"],
+    "out": [""]
+  },
+  "questions": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "q-demo1  lead  The spec is ready. Build it now?  [Build | Revise the spec | Keep as a draft]  (thread t-demo-plan)"
+    ]
+  },
+  "reject": {
+    "code": 2,
+    "err": ["error: reject needs <id>"],
+    "out": [""]
+  },
+  "reject none": {
+    "code": 1,
+    "err": ["error: no approval none"],
+    "out": [""]
+  },
+  "run --parallel 0": {
+    "code": 2,
+    "err": ["error: --parallel must be 1-64, got '0'"],
+    "out": [""]
+  },
+  "send": {
+    "code": 2,
+    "err": ["error: send needs <agent> \"<body>\""],
+    "out": [""]
+  },
+  "serve --port 0": {
+    "code": 2,
+    "err": ["error: --port must be 1-65535, got '0'"],
+    "out": [""]
+  },
+  "teams": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "dev  Software development  (lead: lead)",
+      "  Takes a change to a reviewed branch.",
+      "  members: lead, architect, builder, reviewer, planner",
+      "no team: researcher"
+    ]
+  },
+  "teams --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "errors": [],
+        "noTeam": ["researcher"],
+        "teams": [
+          {
+            "description": "Takes a change to a reviewed branch.",
+            "id": "dev",
+            "lead": "lead",
+            "members": ["lead", "architect", "builder", "reviewer", "planner"],
+            "name": "Software development"
+          }
+        ]
+      }
+    }
+  },
+  "wait-notices": {
+    "code": 2,
+    "err": ["error: wait-notices needs <name>"],
+    "out": [""]
+  },
+  "workflows": {
+    "code": 0,
+    "err": [],
+    "out": [
+      "adaptive-change (adaptive)  (shared)",
+      "  Takes a change to a reviewed branch with a plan sized to it.",
+      "  5 files, 0 sub-workflows",
+      "  attached by: team:dev",
+      "verify-change (verification loop)  (shared)",
+      "  Builds a change and checks it until it passes.",
+      "  3 files, 0 sub-workflows",
+      "  attached by: team:dev",
+      "audio.change  (shared)",
+      "  Change audio code, then review it",
+      "  0 files, 0 sub-workflows",
+      "  attached by: team:audio.dev"
+    ]
+  },
+  "workflows --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "errors": [],
+        "unresolved": [],
+        "workflows": [
+          {
+            "attachedBy": ["team:dev"],
+            "description": "Takes a change to a reviewed branch with a plan sized to it.",
+            "dir": "<root>/workflows/adaptive-change",
+            "files": 5,
+            "kind": "adaptive",
+            "name": "adaptive-change",
+            "owner": "shared",
+            "subWorkflows": 0
+          },
+          {
+            "attachedBy": ["team:dev"],
+            "description": "Builds a change and checks it until it passes.",
+            "dir": "<root>/workflows/verify-change",
+            "files": 3,
+            "kind": "verification-loop",
+            "name": "verify-change",
+            "owner": "shared",
+            "subWorkflows": 0
+          },
+          {
+            "attachedBy": ["team:audio.dev"],
+            "description": "Change audio code, then review it",
+            "dir": "<repo>/test/fixtures/plugins/audio/.agentbus/workflows/change",
+            "files": 0,
+            "kind": "sequence",
+            "name": "audio.change",
+            "owner": "shared",
+            "subWorkflows": 0
+          }
+        ]
+      }
+    }
+  },
+  "worktrees --prune --report": {
+    "code": 2,
+    "err": ["error: worktrees takes --prune or --report, not both"],
+    "out": [""]
+  },
+  "worktrees --report": {
+    "code": 0,
+    "err": [],
+    "out": ["no sweep recorded"]
+  }
+}

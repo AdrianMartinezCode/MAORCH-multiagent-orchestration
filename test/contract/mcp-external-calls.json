@@ -1,0 +1,1035 @@
+{
+  "answer_question :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: expected question_id (string), choices? (string[]), text? (string)"
+  },
+  "answer_question :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: expected question_id (string), choices? (string[]), text? (string)"
+  },
+  "cancel_task :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "cancel_task :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "create_task :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "create_task :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "decide_approval :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: expected approval_id (string), approve (true or false), reason? (string)"
+  },
+  "decide_approval :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: expected approval_id (string), approve (true or false), reason? (string)"
+  },
+  "delete_memory :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "delete_memory :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "edit_memory :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "edit_memory :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "get_eval_run :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'run_id' must be a non-empty string"
+  },
+  "get_eval_run :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'run_id' must be a non-empty string"
+  },
+  "get_task :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "get_task :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "give_feedback :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "give_feedback :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "judge_sample :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "next": "the verdicts are rows of eval_results; read them with the label queue and the calibration",
+      "status": "running"
+    }
+  },
+  "judge_sample :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: target must be a string"
+  },
+  "list_agents :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "agents": [
+        {
+          "acceptsTasks": false,
+          "description": "Writes specs.",
+          "id": "architect",
+          "name": "Architect",
+          "team": "dev",
+          "teamRole": "member",
+          "workspace": "<root>"
+        },
+        {
+          "acceptsTasks": true,
+          "description": "Implements a change on its own branch.",
+          "id": "builder",
+          "name": "Builder",
+          "team": "dev",
+          "teamRole": "member",
+          "workspace": "<root>",
+          "workspaces": ["<root>/home"]
+        },
+        {
+          "acceptsTasks": true,
+          "description": "Plans the work and hands it to members.",
+          "id": "lead",
+          "name": "Lead",
+          "team": "dev",
+          "teamRole": "lead",
+          "workspace": "<root>"
+        },
+        {
+          "<more>": 10,
+          "<digest>": "73ac5887062cdf65"
+        }
+      ],
+      "teams": [
+        {
+          "acceptsTasks": true,
+          "description": "Takes a change to a reviewed branch.",
+          "id": "dev",
+          "lead": "lead",
+          "members": [
+            "lead",
+            "architect",
+            "builder",
+            {
+              "<more>": 2,
+              "<digest>": "10f30a1e1c267a04"
+            }
+          ],
+          "name": "Software development"
+        },
+        {
+          "acceptsTasks": false,
+          "description": "Changes audio code and reviews it.",
+          "id": "audio.dev",
+          "lead": "audio.mixer",
+          "members": ["audio.mixer", "audio.reviewer"],
+          "name": "Audio development"
+        }
+      ]
+    }
+  },
+  "list_agents :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'workspace' must be a non-empty string"
+  },
+  "list_approvals :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "approvals": []
+    }
+  },
+  "list_approvals :: wrong types": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "approvals": []
+    }
+  },
+  "list_eval_runs :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "runs": [
+        {
+          "costUsd": 0.44999999999999996,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "<time>",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-2",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "<time>",
+          "status": "completed",
+          "suite": "regression",
+          "target": "reviewer",
+          "trials": 3
+        },
+        {
+          "costUsd": 0.9,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "<time>",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-1",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "<time>",
+          "status": "completed",
+          "suite": "regression",
+          "target": "builder",
+          "trials": 3
+        },
+        {
+          "costUsd": 0.9,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "<time>",
+          "gitSha": "5d2b8f0",
+          "host": null,
+          "id": "run-demo-0",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "<time>",
+          "status": "completed",
+          "suite": "regression",
+          "target": "builder",
+          "trials": 3
+        },
+        {
+          "<more>": 1,
+          "<digest>": "21b0ce6d49afd1b3"
+        }
+      ]
+    }
+  },
+  "list_eval_runs :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: target must be a string"
+  },
+  "list_feedback :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "feedback": []
+    }
+  },
+  "list_feedback :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "list_memory :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "list_memory :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'scope' must be a non-empty string"
+  },
+  "list_plugins :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "plugins": [
+        {
+          "addedAt": "<time>",
+          "agents": ["audio.mixer", "audio.reviewer"],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [],
+          "id": "audio",
+          "manifestId": null,
+          "name": "Audio project agents",
+          "path": "test/fixtures/plugins/audio",
+          "rules": [
+            {
+              "rule": "no_verify_skip",
+              "strength": "firm"
+            }
+          ],
+          "skills": ["shared:audio.eq"],
+          "teams": ["audio.dev"],
+          "trust": "current",
+          "trustedHash": "<hash>",
+          "version": "0.1.0",
+          "workflows": ["audio.change"],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": ["video.editor"],
+          "broken": null,
+          "codeOff": ["video.encoder"],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "runner",
+              "file": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md",
+              "problem": "its code is not trusted: run `plugins trust video` after reading it"
+            }
+          ],
+          "id": "video",
+          "manifestId": null,
+          "name": "Video project agents",
+          "path": "test/fixtures/plugins/video",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.2.0",
+          "workflows": [],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": [],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "manages_tasks",
+              "file": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md",
+              "problem": "is not allowed in plugin 'broken': it acts on the whole server"
+            },
+            {
+              "field": "id",
+              "file": "test/fixtures/plugins/broken/.agentbus/plugin.md",
+              "problem": "is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+            }
+          ],
+          "id": "faulty",
+          "manifestId": "broken",
+          "name": "Broken project agents",
+          "path": "test/fixtures/plugins/broken",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.0.1",
+          "workflows": [],
+          "workspaces": []
+        }
+      ]
+    }
+  },
+  "list_plugins :: wrong types": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "plugins": [
+        {
+          "addedAt": "<time>",
+          "agents": ["audio.mixer", "audio.reviewer"],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [],
+          "id": "audio",
+          "manifestId": null,
+          "name": "Audio project agents",
+          "path": "test/fixtures/plugins/audio",
+          "rules": [
+            {
+              "rule": "no_verify_skip",
+              "strength": "firm"
+            }
+          ],
+          "skills": ["shared:audio.eq"],
+          "teams": ["audio.dev"],
+          "trust": "current",
+          "trustedHash": "<hash>",
+          "version": "0.1.0",
+          "workflows": ["audio.change"],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": ["video.editor"],
+          "broken": null,
+          "codeOff": ["video.encoder"],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "runner",
+              "file": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md",
+              "problem": "its code is not trusted: run `plugins trust video` after reading it"
+            }
+          ],
+          "id": "video",
+          "manifestId": null,
+          "name": "Video project agents",
+          "path": "test/fixtures/plugins/video",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.2.0",
+          "workflows": [],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": [],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "manages_tasks",
+              "file": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md",
+              "problem": "is not allowed in plugin 'broken': it acts on the whole server"
+            },
+            {
+              "field": "id",
+              "file": "test/fixtures/plugins/broken/.agentbus/plugin.md",
+              "problem": "is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+            }
+          ],
+          "id": "faulty",
+          "manifestId": "broken",
+          "name": "Broken project agents",
+          "path": "test/fixtures/plugins/broken",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.0.1",
+          "workflows": [],
+          "workspaces": []
+        }
+      ]
+    }
+  },
+  "list_reports :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "reports": []
+    }
+  },
+  "list_reports :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: status must be one of open, investigating, closed"
+  },
+  "list_subscriptions :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "subscriber": "external:contract-approver",
+      "subscriptions": [],
+      "waiting": []
+    }
+  },
+  "list_subscriptions :: wrong types": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "subscriber": "external:contract-approver",
+      "subscriptions": [],
+      "waiting": []
+    }
+  },
+  "list_tasks :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "tasks": []
+    }
+  },
+  "list_tasks :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'open_only' must be true or false"
+  },
+  "plugin_format :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "frontmatterLimits": [
+        "workspace and workspaces: inside the manifest's workspaces; default the repo.",
+        "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+        "capabilities: devserver is not allowed.",
+        {
+          "<more>": 3,
+          "<digest>": "90cf2df30d29b6f3"
+        }
+      ],
+      "layout": [
+        {
+          "path": ".agentbus/plugin.md",
+          "what": "The manifest: YAML frontmatter plus a description body. One plugin per repo."
+        },
+        {
+          "path": ".agentbus/agents/<name>/agent.md",
+          "what": "An agent: frontmatter (model, runner, workspace, can_message, skills, ...) and its system prompt. Its id is <plugin>.<name>, such as audio.mixer."
+        },
+        {
+          "path": ".agentbus/agents/<name>/SOUL.md",
+          "what": "The agent's stance and voice. Every agent has one."
+        },
+        {
+          "<more>": 5,
+          "<digest>": "9c6592b4509271a7"
+        }
+      ],
+      "loadErrors": [
+        "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
+        "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+        "A workspace or workspaces entry outside the manifest's workspaces.",
+        {
+          "<more>": 7,
+          "<digest>": "dad0a8e4d214bc61"
+        }
+      ],
+      "manifest": [
+        {
+          "field": "id",
+          "meaning": "1 to 32 characters of a-z, 0-9 and -. Not core, agent, team, external, shared or plugin. Prefix of every id the plugin adds.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "name",
+          "meaning": "A short title shown in lists.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "version",
+          "meaning": "Your own version, such as 0.1.0.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "<more>": 4,
+          "<digest>": "b1bb913a357b48a5"
+        }
+      ],
+      "rules": {
+        "delegate_only": {
+          "decisions": ["deny"],
+          "means": "The agent creates tasks only for the listed agents.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "delegate_only_or_ask": {
+          "decisions": ["ask", "deny"],
+          "means": "The agent creates tasks for the listed agents, asks the human first for any plugin agent (none for an agent of a plugin this same task registered), and creates none for another core agent.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm"]
+        },
+        "delegate_team_or": {
+          "decisions": ["deny"],
+          "means": "A team's lead creates tasks only for the other members of its team and for the listed agents across teams.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_except": {
+          "decisions": ["deny"],
+          "means": "The agent edits anywhere in its workspace except under the listed folders or files.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_only": {
+          "decisions": ["deny"],
+          "means": "The agent edits only inside one of the listed folders of its workspace.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "heldout_ask": {
+          "decisions": ["ask"],
+          "means": "Every read, search or command that names the ml-heldout folder asks first, and a grant covers that one exact call.",
+          "params": [],
+          "strengths": ["default", "firm"]
+        },
+        "local_pages": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine only (localhost and 127.0.0.1).",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "local_pages_and_mockups": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine and its own .html mockups under a runs/ folder.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_delegation": {
+          "decisions": ["deny"],
+          "means": "The agent creates no task for anyone.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_edit": {
+          "decisions": ["deny"],
+          "means": "The agent edits no file.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_heldout": {
+          "decisions": ["deny"],
+          "means": "The agent may not read the ml-heldout folder or name it in a command.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_verify_skip": {
+          "decisions": ["deny"],
+          "means": "A git commit or merge runs the repo's hooks: no --no-verify, nor -n on a commit, in any spelling.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "search_scope": {
+          "decisions": ["deny"],
+          "means": "A Grep or Glob stays inside the worktree or the ML store, so it cannot reach the held-out folder.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        }
+      }
+    }
+  },
+  "plugin_format :: wrong types": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "frontmatterLimits": [
+        "workspace and workspaces: inside the manifest's workspaces; default the repo.",
+        "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+        "capabilities: devserver is not allowed.",
+        {
+          "<more>": 3,
+          "<digest>": "90cf2df30d29b6f3"
+        }
+      ],
+      "layout": [
+        {
+          "path": ".agentbus/plugin.md",
+          "what": "The manifest: YAML frontmatter plus a description body. One plugin per repo."
+        },
+        {
+          "path": ".agentbus/agents/<name>/agent.md",
+          "what": "An agent: frontmatter (model, runner, workspace, can_message, skills, ...) and its system prompt. Its id is <plugin>.<name>, such as audio.mixer."
+        },
+        {
+          "path": ".agentbus/agents/<name>/SOUL.md",
+          "what": "The agent's stance and voice. Every agent has one."
+        },
+        {
+          "<more>": 5,
+          "<digest>": "9c6592b4509271a7"
+        }
+      ],
+      "loadErrors": [
+        "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
+        "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+        "A workspace or workspaces entry outside the manifest's workspaces.",
+        {
+          "<more>": 7,
+          "<digest>": "dad0a8e4d214bc61"
+        }
+      ],
+      "manifest": [
+        {
+          "field": "id",
+          "meaning": "1 to 32 characters of a-z, 0-9 and -. Not core, agent, team, external, shared or plugin. Prefix of every id the plugin adds.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "name",
+          "meaning": "A short title shown in lists.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "version",
+          "meaning": "Your own version, such as 0.1.0.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "<more>": 4,
+          "<digest>": "b1bb913a357b48a5"
+        }
+      ],
+      "rules": {
+        "delegate_only": {
+          "decisions": ["deny"],
+          "means": "The agent creates tasks only for the listed agents.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "delegate_only_or_ask": {
+          "decisions": ["ask", "deny"],
+          "means": "The agent creates tasks for the listed agents, asks the human first for any plugin agent (none for an agent of a plugin this same task registered), and creates none for another core agent.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm"]
+        },
+        "delegate_team_or": {
+          "decisions": ["deny"],
+          "means": "A team's lead creates tasks only for the other members of its team and for the listed agents across teams.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_except": {
+          "decisions": ["deny"],
+          "means": "The agent edits anywhere in its workspace except under the listed folders or files.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_only": {
+          "decisions": ["deny"],
+          "means": "The agent edits only inside one of the listed folders of its workspace.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "heldout_ask": {
+          "decisions": ["ask"],
+          "means": "Every read, search or command that names the ml-heldout folder asks first, and a grant covers that one exact call.",
+          "params": [],
+          "strengths": ["default", "firm"]
+        },
+        "local_pages": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine only (localhost and 127.0.0.1).",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "local_pages_and_mockups": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine and its own .html mockups under a runs/ folder.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_delegation": {
+          "decisions": ["deny"],
+          "means": "The agent creates no task for anyone.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_edit": {
+          "decisions": ["deny"],
+          "means": "The agent edits no file.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_heldout": {
+          "decisions": ["deny"],
+          "means": "The agent may not read the ml-heldout folder or name it in a command.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_verify_skip": {
+          "decisions": ["deny"],
+          "means": "A git commit or merge runs the repo's hooks: no --no-verify, nor -n on a commit, in any spelling.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "search_scope": {
+          "decisions": ["deny"],
+          "means": "A Grep or Glob stays inside the worktree or the ML store, so it cannot reach the held-out folder.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        }
+      }
+    }
+  },
+  "read_memory :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "read_memory :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'agent' must be a non-empty string"
+  },
+  "read_notices :: missing arguments": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "notices": []
+    }
+  },
+  "read_notices :: wrong types": {
+    "as": "approver",
+    "isError": false,
+    "json": {
+      "notices": []
+    }
+  },
+  "register_plugin :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: repo is required and must be a non-empty string"
+  },
+  "register_plugin :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: repo is required and must be a non-empty string"
+  },
+  "reply_task :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "reply_task :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "report_behaviour :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: report_behaviour needs a non-empty 'target' and 'what'"
+  },
+  "report_behaviour :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: report_behaviour needs a non-empty 'target' and 'what'"
+  },
+  "run_eval :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'target' must be a non-empty string"
+  },
+  "run_eval :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: suite must be one of regression, capability"
+  },
+  "scaffold_plugin :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: repo is required and must be a non-empty string"
+  },
+  "scaffold_plugin :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: agents must be a list of strings"
+  },
+  "subscribe :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'target' must be a non-empty string"
+  },
+  "subscribe :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'level' must be actionable or all"
+  },
+  "unregister_plugin :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: id is required and must be a non-empty string"
+  },
+  "unregister_plugin :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: force must be true or false"
+  },
+  "unsubscribe :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'target' must be a non-empty string"
+  },
+  "unsubscribe :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'target' must be a non-empty string"
+  },
+  "validate_plugin :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: give exactly one of repo or id"
+  },
+  "validate_plugin :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: repo must be a non-empty string"
+  },
+  "watch_task :: missing arguments": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "watch_task :: wrong types": {
+    "as": "approver",
+    "isError": true,
+    "text": "error: 'after_seq' must be a number >= 0"
+  }
+}

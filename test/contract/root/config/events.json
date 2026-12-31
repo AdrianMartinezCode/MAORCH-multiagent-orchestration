@@ -1,0 +1,3 @@
+{
+  "webhooks": { "ci": { "to": "builder", "secretEnv": "WEBHOOK_CI_SECRET" } }
+}

@@ -1,0 +1,387 @@
+// The world of the contract golden tests (HTTP here; MCP and CLI can reuse it):
+// a temp project copied from `root/`, a database seeded by scripts/seed-demo.ts
+// under a fixed date, and the app built as `startStack` builds it, without a
+// server. Nothing reads the repo's agents/, teams/, workflows/ or data/, no
+// model is called and nothing is spawned by the fakes.
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Hono } from "hono";
+import { vi } from "vitest";
+import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
+import { loadModelsConfig } from "../../src/adapters/definitions/models.ts";
+import { loadSources } from "../../src/adapters/definitions/sources.ts";
+import { createApp } from "../../src/adapters/http/app.ts";
+import { EventBus } from "../../src/adapters/memory/event-bus.ts";
+import { openaiModelFactory } from "../../src/adapters/openai/factory.ts";
+import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
+import { PrologEngine } from "../../src/adapters/swipl/engine.ts";
+import { systemClock } from "../../src/adapters/system/clock.ts";
+import { systemIds } from "../../src/adapters/system/ids.ts";
+import { CancelRegistry } from "../../src/core/app/cancel.ts";
+import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
+import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { modeFor } from "../../src/core/domain/gate-traces.ts";
+import { pluginsDeps } from "../../src/features/plugins/adapters/wiring.ts";
+import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
+import { prologDeps } from "../../src/main/deps.ts";
+import { wireFeatures } from "../../src/main/features.ts";
+import { Masker } from "../features/golden.ts";
+
+export const TOKEN = "test-token";
+export const PORT = 7777;
+export const BASE = `http://127.0.0.1:${PORT}`;
+export const HOOK_SECRET = "hook-secret";
+
+const REPO = join(import.meta.dirname, "..", "..");
+const FIXTURE = join(import.meta.dirname, "root");
+const RULES = join(REPO, "rules");
+/** Every date in the world counts from here; after the seed's own fixed dates. */
+const NOW = Date.parse("2026-12-21T12:00:00.000Z");
+
+const nodeCrypto = createRequire(import.meta.url)("node:crypto");
+
+/**
+ * Makes `randomUUID` and `randomBytes` count instead of being random, and moves
+ * the faked clock one second per id, so ids, their order and what hashes them
+ * (such as the eval splits) are the same in every run.
+ */
+function fakeIds() {
+  const real = {
+    randomUUID: nodeCrypto.randomUUID,
+    randomBytes: nodeCrypto.randomBytes,
+  };
+  let n = 0;
+  const next = () => {
+    n += 1;
+    vi.setSystemTime(Date.now() + 1000);
+    return createHash("sha256").update(`id-${n}`).digest();
+  };
+  nodeCrypto.randomUUID = () => {
+    const h = next().toString("hex");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  };
+  nodeCrypto.randomBytes = (size: number) => next().subarray(0, size);
+  syncBuiltinESMExports();
+  return {
+    /** Starts the ids of a new copy of the database at `from`. */
+    reset: (from: number) => {
+      n = from;
+    },
+    restore: () => {
+      Object.assign(nodeCrypto, real);
+      syncBuiltinESMExports();
+    },
+  };
+}
+
+/**
+ * `Masker`, plus the repo's path, every git or content hash, and the ids it
+ * does not know: short ids, `t-` threads, `rp_` reports, `mc_` changes and
+ * `n_` notes.
+ */
+class ContractMasker extends Masker {
+  private readonly others = new Map<string, string>();
+
+  override mask<T>(value: T): T {
+    // The repo's path goes first: a worktree's folder name looks like a task id.
+    const placed = JSON.stringify(value).replaceAll(REPO, "<repo>");
+    const text = JSON.stringify(super.mask(JSON.parse(placed)))
+      .replace(/\b([0-9a-f]{64}|[0-9a-f]{40})\b/g, "<hash>")
+      // Line numbers in the gate's rules move with any rule edit.
+      .replace(/(\.pl):\d+/g, "$1:<line>")
+      .replace(
+        /\b(?:(?:rp|mc)_[0-9a-f-]{8,}|n_[0-9a-f]{12}|t-[0-9a-f]{8}|(?=\d*[a-f])[0-9a-f]{8})\b/g,
+        (id) => {
+          let label = this.others.get(id);
+          if (!label) {
+            label = `<id${this.others.size}>`;
+            this.others.set(id, label);
+          }
+          return label;
+        },
+      );
+    return JSON.parse(text) as T;
+  }
+}
+
+/** Object keys sorted, and a long list cut to its head and a digest of the rest. */
+function compact(value: unknown, keep: number): unknown {
+  if (Array.isArray(value)) {
+    const items = value.map((v) => compact(v, keep));
+    if (items.length <= keep) return items;
+    const rest = JSON.stringify(items.slice(keep));
+    return [
+      ...items.slice(0, keep),
+      {
+        "<more>": items.length - keep,
+        "<digest>": createHash("sha256")
+          .update(rest)
+          .digest("hex")
+          .slice(0, 16),
+      },
+    ];
+  }
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => [k, compact(v, keep)]),
+  );
+}
+
+/** The seed's gate decisions, as scripts/seed-gate.ts, on the fixture's builder. */
+async function seedGate(store: SqliteStore, agentsDir: string) {
+  const { loadSpecs } = await import(
+    "../../src/adapters/definitions/agents.ts"
+  );
+  const { createPrologGate } = await import("../../src/adapters/swipl/gate.ts");
+  const { PrologRules } = await import("../../src/adapters/swipl/rules.ts");
+  const { auditDetail } = await import("../../src/core/domain/gate.ts");
+  const { teamsDirFor } = await import("../../src/core/domain/team.ts");
+  const rules = new PrologRules(
+    await PrologEngine.start(),
+    RULES,
+    agentsDir,
+    teamsDirFor(agentsDir),
+  );
+  const specs = loadSpecs(agentsDir);
+  const builder = specs.find((s) => s.id === "builder");
+  if (!builder) {
+    const { loadAgents } = await import(
+      "../../src/adapters/definitions/agents.ts"
+    );
+    for (const a of loadAgents(agentsDir)) a.load();
+    throw new Error(`no builder in ${specs.map((s) => s.id).join(", ")}`);
+  }
+  for (const [mode, command, tainted] of [
+    ["all", "git status", false],
+    ["all", "git status", true],
+    ["all", "git push --force origin fix/greet-typo", false],
+    ["all", "pnpm test && rm -rf build", false],
+    ["off", "git diff", true],
+  ] as const) {
+    const gate = createPrologGate({
+      rules,
+      agents: () => specs,
+      traceMode: () => mode,
+    });
+    const result = await gate({
+      agent: "builder",
+      spec: builder,
+      action: { kind: "tool", tool: "Bash", input: { command } },
+      workdir: "/home/demo/repo",
+      thread: {
+        id: "t-demo-fix",
+        hops: 0,
+        turns: 0,
+        ...(tainted && { tainted }),
+      },
+    });
+    store.audit({
+      agent: "builder",
+      action: "tool:Bash",
+      args: { command },
+      decision: result.decision,
+      rule: result.rule,
+      ...auditDetail(result),
+    });
+  }
+}
+
+/** Runs scripts/seed-demo.ts once, in this process, into `db`. */
+async function seed(db: string, root: string) {
+  // The two places where the seed would read the repo's own definitions.
+  vi.doMock("../../scripts/seed-gate.ts", () => ({
+    seedGate: (store: SqliteStore) => seedGate(store, join(root, "agents")),
+  }));
+  const rubrics = "../../src/features/evals/adapters/rubrics.ts";
+  vi.doMock(rubrics, async () => {
+    const real =
+      await vi.importActual<
+        typeof import("../../src/features/evals/adapters/rubrics.ts")
+      >(rubrics);
+    return { loadRubrics: () => real.loadRubrics(root) };
+  });
+  const argv = process.argv;
+  const log = console.log;
+  process.argv = [argv[0] ?? "node", "seed-demo.ts", db];
+  console.log = () => {};
+  try {
+    await import("../../scripts/seed-demo.ts");
+  } finally {
+    process.argv = argv;
+    console.log = log;
+    vi.doUnmock("../../scripts/seed-gate.ts");
+    vi.doUnmock(rubrics);
+  }
+}
+
+export type Opened = {
+  app: Hono;
+  store: SqliteStore;
+  events: EventBus;
+  definitions: ReturnType<typeof fsDefinitions>;
+  memoryRoot: string;
+  /** The turns whose tokens `/mcp` accepts. */
+  turns: TurnRegistry;
+  /** A request to the app with the page token; `headers` replace it. */
+  request: (
+    path: string,
+    init?: {
+      method?: string;
+      body?: string;
+      headers?: Record<string, string>;
+    },
+  ) => Promise<Response>;
+  close: () => void;
+};
+
+export type World = {
+  root: string;
+  /** A fresh copy of the seeded data and an app on it; close it before the next. */
+  open: () => Opened;
+  /** Masked, key-sorted, lists longer than `keep` cut; labels start over per call. */
+  mask: (value: unknown, keep?: number) => unknown;
+  dispose: () => void;
+};
+
+export async function buildWorld(): Promise<World> {
+  wireFeatures();
+  const timezone = process.env.TZ;
+  process.env.TZ = "UTC";
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  const ids = fakeIds();
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "contract-")));
+  // The plugins of the seeded registry are the repo's test/fixtures/plugins:
+  // its paths are relative to the folder the tests run in.
+  cpSync(FIXTURE, root, { recursive: true });
+  const env = { HOME: process.env.HOME, CLAUDE: process.env.CLAUDE_CONFIG_DIR };
+  process.env.HOME = join(root, "home");
+  delete process.env.CLAUDE_CONFIG_DIR;
+  mkdirSync(join(root, "home"));
+
+  const data = join(root, "data");
+  const pristine = join(root, "pristine");
+  mkdirSync(data);
+  const db = join(data, "agents.db");
+  await seed(db, root);
+  cpSync(data, pristine, { recursive: true });
+
+  const agentsDir = join(root, "agents");
+  const pluginsFile = join(data, "plugins.json");
+  const memoryRoot = join(data, "memory");
+  const engine = await PrologEngine.start();
+  let current: SqliteStore;
+  const pluginRoots = () =>
+    loadableRoots(
+      pluginsDeps({
+        file: pluginsFile,
+        serverRoot: root,
+        store: current,
+        clock: systemClock,
+      }),
+    );
+  const definitions = fsDefinitions(agentsDir, pluginRoots);
+  const prologOpts = {
+    engine,
+    rulesDir: RULES,
+    agentsDir,
+    plugins: pluginRoots,
+    granted: (agent: string, key: string) =>
+      current.approvals.grantFor(agent, key) !== null,
+    traceMode: (agent: string) => modeFor(current.traceSettings.get(), agent),
+  };
+  const prolog = prologDeps(prologOpts);
+  const sources = loadSources(join(root, "config", "events.json"), {
+    WEBHOOK_CI_SECRET: HOOK_SECRET,
+  });
+
+  const open = (): Opened => {
+    rmSync(data, { recursive: true, force: true });
+    cpSync(pristine, data, { recursive: true });
+    ids.reset(100_000);
+    vi.setSystemTime(NOW + 86_400_000);
+    const store = new SqliteStore(db);
+    current = store;
+    const events = new EventBus();
+    const cancels = new CancelRegistry(systemClock);
+    cancels.follow(events);
+    const turns = new TurnRegistry(systemIds);
+    const app = createApp({
+      store,
+      agentsDir,
+      worktreesDir: join(data, "worktrees"),
+      token: TOKEN,
+      port: PORT,
+      events,
+      turns,
+      cancels,
+      clock: systemClock,
+      ids: systemIds,
+      // No git: the folder a task names is taken or refused by its name.
+      workspace: {
+        taskWorkspace: (_root, _target, requested) => {
+          if (requested === undefined) return {};
+          return requested === "/home/demo/nowhere"
+            ? { error: `no folder ${requested}` }
+            : { workspace: requested };
+        },
+      },
+      definitions,
+      ...prolog,
+      rulesDir: RULES,
+      webhooks: sources.webhooks,
+      models: new ModelCatalog(
+        loadModelsConfig(join(root, "config", "models.json")),
+        systemClock,
+        {},
+        openaiModelFactory,
+      ),
+      memoryRoot,
+      pluginsFile,
+      taskPollMs: 5,
+      warn: () => {},
+    });
+    return {
+      app,
+      store,
+      events,
+      definitions,
+      memoryRoot,
+      turns,
+      request: async (path, init = {}) =>
+        app.request(`${BASE}${path}`, {
+          method: init.method ?? "GET",
+          headers: init.headers ?? {
+            authorization: `Bearer ${TOKEN}`,
+            "content-type": "application/json",
+          },
+          ...(init.body !== undefined && { body: init.body }),
+        }),
+      close: () => store.close(),
+    };
+  };
+
+  return {
+    root,
+    open,
+    mask: (value, keep = 8) =>
+      compact(
+        new ContractMasker(root).mask(JSON.parse(JSON.stringify(value))),
+        keep,
+      ),
+    dispose: () => {
+      ids.restore();
+      vi.useRealTimers();
+      process.env.HOME = env.HOME;
+      if (timezone === undefined) delete process.env.TZ;
+      else process.env.TZ = timezone;
+      if (env.CLAUDE !== undefined) process.env.CLAUDE_CONFIG_DIR = env.CLAUDE;
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
