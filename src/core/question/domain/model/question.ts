@@ -1,6 +1,7 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type { AgentId } from "../../../domain/types.ts";
 import { InvalidAnswerError } from "../errors/invalid-answer.error.ts";
+import { InvalidQuestionError } from "../errors/invalid-question.error.ts";
 import { QuestionClosedError } from "../errors/question-closed.error.ts";
 
 export type Question = {
@@ -56,8 +57,26 @@ export type QuestionAnswer = {
 /** A proposal as it is made; `propose` gives it its time. */
 export type NewProposal = Omit<NonNullable<Question["proposal"]>, "at">;
 
+/** How many choices a question may offer. */
+export const MAX_OPTIONS = 6;
+
 export const Question = {
+  /** Whether there is something to ask. */
+  hasText: (question: string): boolean => question.trim() !== "",
+  /** At most `MAX_OPTIONS`, all different once trimmed. */
+  validOptions: (options: readonly string[]): boolean =>
+    options.length <= MAX_OPTIONS &&
+    new Set(options.map((o) => o.trim())).size === options.length,
+  /** Makes every new question, so its rules are checked in one place. */
   create(fields: NewQuestion, at: string): Question {
+    if (!Question.hasText(fields.question)) {
+      throw new InvalidQuestionError("a question needs some text");
+    }
+    if (!Question.validOptions(fields.options)) {
+      throw new InvalidQuestionError(
+        `a question takes up to ${MAX_OPTIONS} different options`,
+      );
+    }
     return { ...fields, status: "pending", createdAt: at };
   },
   /** The answer as one line of text; throws when it does not fit the question. */

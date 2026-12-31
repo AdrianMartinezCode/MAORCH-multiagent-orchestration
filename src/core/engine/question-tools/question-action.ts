@@ -1,6 +1,6 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import type { ToolCall } from "../../domain/types.ts";
-import { MAX_OPTIONS } from "./question-tool-specs.ts";
+import { MAX_OPTIONS, Question } from "../../question/domain/model/question.ts";
 
 /** A question to the human with optional choices (ADR 0055). */
 export type AskHuman = {
@@ -22,7 +22,7 @@ export function toQuestionAction(
   call: ToolCall,
 ): { action: FeatureAction } | { error: string } {
   const { question, options, multiple } = call.args;
-  if (!nonEmpty(question)) {
+  if (typeof question !== "string" || !Question.hasText(question)) {
     return {
       error: "ask_human needs a non-empty string argument 'question'",
     };
@@ -30,9 +30,8 @@ export function toQuestionAction(
   const opts = options ?? [];
   if (
     !Array.isArray(opts) ||
-    opts.length > MAX_OPTIONS ||
     !opts.every(nonEmpty) ||
-    new Set(opts.map((o) => o.trim())).size !== opts.length
+    !Question.validOptions(opts)
   ) {
     return {
       error: `ask_human 'options' must be up to ${MAX_OPTIONS} different non-empty strings`,
