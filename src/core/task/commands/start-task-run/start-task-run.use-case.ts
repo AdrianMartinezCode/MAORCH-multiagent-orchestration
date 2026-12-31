@@ -1,5 +1,7 @@
+import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { StartTaskRunPort } from "../../ports/in/start-task-run.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
+import { MoveTaskCommand } from "../move-task/move-task.command.ts";
 import type { StartTaskRunCommand } from "./start-task-run.command.ts";
 
 /**
@@ -9,13 +11,16 @@ import type { StartTaskRunCommand } from "./start-task-run.command.ts";
  * so the turn that reads the notice cannot complete the task.
  */
 export class StartTaskRunUseCase implements StartTaskRunPort {
-  constructor(private readonly tasks: TaskRepository) {}
+  constructor(
+    private readonly tasks: TaskRepository,
+    private readonly moveTask: MoveTaskPort,
+  ) {}
 
   execute({ message }: StartTaskRunCommand): void {
     const task = this.tasks.ofThread(message.thread);
     if (!task) return;
     if (message.to === task.agent && task.state !== "input-required") {
-      this.tasks.move(task.id, "working");
+      this.moveTask.execute(new MoveTaskCommand(task.id, "working"));
     }
     this.tasks.append(task.id, "run.started", {
       messageId: message.id,

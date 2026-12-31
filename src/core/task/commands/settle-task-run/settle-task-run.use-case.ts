@@ -6,12 +6,14 @@ import { Task } from "../../domain/model/task.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
+import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { SettleTaskRunPort } from "../../ports/in/settle-task-run.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import type { TaskHoldReader } from "../../ports/out/task-hold.reader.ts";
 import { ChargeTaskCommand } from "../charge-task/charge-task.command.ts";
 import { FailTaskCommand } from "../fail-task/fail-task.command.ts";
+import { MoveTaskCommand } from "../move-task/move-task.command.ts";
 import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-caller.command.ts";
 import type { SettleTaskRunCommand } from "./settle-task-run.command.ts";
 
@@ -25,6 +27,7 @@ import type { SettleTaskRunCommand } from "./settle-task-run.command.ts";
 export class SettleTaskRunUseCase implements SettleTaskRunPort {
   constructor(
     private readonly tasks: TaskRepository,
+    private readonly moveTask: MoveTaskPort,
     private readonly threads: Pick<ThreadQueries, "threadMessages">,
     private readonly approvals: ApprovalStore,
     private readonly questions: QuestionStore,
@@ -60,9 +63,11 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
       const quiet = `the thread went quiet after ${agent}'s turn, without an answer from ${task.agent}`;
       return this.failTask.execute(new FailTaskCommand(task, quiet, true));
     }
-    const done = this.tasks.move(task.id, "completed", {
-      result: output.trim() || "(no answer)",
-    });
+    const done = this.moveTask.execute(
+      new MoveTaskCommand(task.id, "completed", {
+        result: output.trim() || "(no answer)",
+      }),
+    );
     if (!done) return nothing;
     const notice = this.notifyTaskCaller.execute(
       new NotifyTaskCallerCommand(done),

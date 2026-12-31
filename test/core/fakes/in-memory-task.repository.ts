@@ -131,7 +131,7 @@ export class InMemoryTaskRepository implements TaskRepository {
     data: Record<string, unknown> = {},
   ): TaskEvent {
     const event = this.write(taskId, type, data);
-    this.appended.push(event);
+    if (type !== "task.state") this.appended.push(event);
     return event;
   }
 

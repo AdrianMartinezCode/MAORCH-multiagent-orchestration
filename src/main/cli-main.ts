@@ -221,7 +221,11 @@ export async function main(
   }
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
-  const tasks = taskLifecycleModule({ store, events: new EventBus() });
+  const tasks = taskLifecycleModule({
+    store,
+    events: new EventBus(),
+    clock: systemClock,
+  });
   const ctx: CommandContext = {
     store,
     tasks,

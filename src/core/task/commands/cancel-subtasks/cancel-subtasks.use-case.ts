@@ -5,7 +5,9 @@ import { changed, endThread } from "../../../app/dismiss.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
+import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
+import { MoveTaskCommand } from "../move-task/move-task.command.ts";
 import type { CancelSubtasksCommand } from "./cancel-subtasks.command.ts";
 
 /**
@@ -17,6 +19,7 @@ import type { CancelSubtasksCommand } from "./cancel-subtasks.command.ts";
 export class CancelSubtasksUseCase implements CancelSubtasksPort {
   constructor(
     private readonly tasks: TaskRepository,
+    private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "cancelThread">,
     private readonly approvals: ApprovalStore,
     private readonly questions: QuestionStore,
@@ -38,7 +41,9 @@ export class CancelSubtasksUseCase implements CancelSubtasksPort {
       seen.add(task.id);
       todo.push(...this.tasks.children(task.id));
       if (Task.isFinal(task.state)) continue;
-      this.tasks.move(task.id, "canceled", { error: why });
+      this.moveTask.execute(
+        new MoveTaskCommand(task.id, "canceled", { error: why }),
+      );
       const ended = endThread(ends, task.thread, why);
       if (changed(ended)) out.push(ended);
     }
