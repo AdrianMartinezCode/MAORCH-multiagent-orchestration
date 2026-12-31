@@ -3,8 +3,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { splitFrontmatter } from "../src/adapters/out/definitions/frontmatter.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import type { GateInput } from "../src/ports/gate.ts";

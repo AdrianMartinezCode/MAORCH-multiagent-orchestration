@@ -9,7 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { claudeSystemPrompt } from "../../src/adapters/out/claude/args.ts";
-import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import { runTool } from "../../src/core/app/act.ts";

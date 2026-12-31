@@ -9,7 +9,7 @@ import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { systemMessage } from "../../src/core/app/context.ts";

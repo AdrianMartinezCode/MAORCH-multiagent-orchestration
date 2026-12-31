@@ -7,6 +7,8 @@ import type { AgentSpec } from "../../domain/model/agent-spec.ts";
  * time, so edits apply on the next turn without a watcher or a restart.
  */
 export interface AgentFolderReader extends AgentFolder {
+  /** The plugin the agent is in; unset for core's agents. */
+  readonly pluginId?: string | undefined;
   /**
    * The plugin agents a core agent's turn in `workspace` may see (ADR 0164),
    * or null; unset when the agent has no plugin registry to ask.

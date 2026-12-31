@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { teamFields } from "../src/adapters/out/definitions/teams.ts";
 import type { Team } from "../src/core/agent/domain/model/team.ts";
 import { teamContext } from "../src/core/agent/domain/model/team-context.ts";

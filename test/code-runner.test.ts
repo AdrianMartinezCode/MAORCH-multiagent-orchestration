@@ -3,11 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAgents,
-} from "../src/adapters/out/definitions/agents.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";

@@ -266,8 +266,14 @@ it("new-layout files import only what their layer may", () => {
       [
         OUT,
         "export interface TaskRepository {}",
-        [SHARED, G_MODEL, COMMAND],
+        [SHARED, G_MODEL, COMMAND, `${TASK}/ports/out/task.reader.ts`],
         [G_COMMAND, G_OUT, USE_CASE, adapter],
+      ],
+      [
+        IN,
+        "export interface CreateTaskPort extends UseCase<CreateTaskCommand, void> {}",
+        [],
+        [OUT],
       ],
       [
         USE_CASE,

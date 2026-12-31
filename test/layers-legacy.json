@@ -1,6 +1,5 @@
 [
   "src/core/app/act.ts",
-  "src/core/app/agent-config.ts",
   "src/core/app/cancel.ts",
   "src/core/app/capability-tool.ts",
   "src/core/app/chain/core-steps.ts",

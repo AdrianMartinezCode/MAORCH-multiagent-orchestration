@@ -10,10 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAllAgents,
-} from "../src/adapters/out/definitions/agents.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";

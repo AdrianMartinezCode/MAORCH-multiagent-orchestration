@@ -9,7 +9,8 @@
 // purpose: re-record it with `pnpm golden:record`.
 //
 // Import surface (retarget these when the modules move):
-//   FsAgent, loadAgents        src/adapters/out/definitions/agents.ts
+//   FsAgentFolderReader        src/adapters/out/definitions/fs-agent-folder.reader.ts
+//   loadAgents                 src/adapters/out/definitions/agents.ts
 //   loadTeams                  src/adapters/out/definitions/teams.ts
 //   listWorkflows              src/adapters/out/definitions/workflow-listing.ts
 //   loadWorkflow               src/adapters/out/definitions/workflows.ts
@@ -21,10 +22,8 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAgents,
-} from "../../src/adapters/out/definitions/agents.ts";
+import { loadAgents } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadTeams } from "../../src/adapters/out/definitions/teams.ts";
 import { listWorkflows } from "../../src/adapters/out/definitions/workflow-listing.ts";

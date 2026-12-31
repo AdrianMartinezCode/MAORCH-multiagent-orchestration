@@ -5,8 +5,8 @@ import {
   type CapabilityConnector,
   capabilityHost,
 } from "../src/adapters/out/capabilities/session.ts";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import {
   FakeModel,
   type FakeScript,

@@ -1,30 +1,12 @@
-import { existsSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
-import type { TeamLoad } from "../../../core/agent/domain/model/team.ts";
-import {
-  type PluginScope,
-  qualified,
-} from "../../../core/plugin/domain/model/plugin-id.ts";
-import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 import {
   corePluginRoot,
   type PluginRoots,
 } from "../../../core/plugin/domain/model/plugin-root.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
-import { scopeOf } from "./agent-names.ts";
-import { FsAgent, loadAllSpecs, specsAt } from "./agents.ts";
-import { loadPlugins } from "./plugins.ts";
-import { loadTeams, teamSource } from "./teams.ts";
-import { listWorkflows } from "./workflow-listing.ts";
-import {
-  loadWorkflow,
-  readWorkflowFile,
-  workflowAt,
-  workflowSteps,
-} from "./workflows.ts";
-
-/** An agent id: a folder name, or `<plugin>.<folder>` (ADR 0154). */
-const AGENT_ID = qualified("[\\w-]+");
+import { FsAgentRepository } from "./fs-agent.repository.ts";
+import { FsPluginRepository } from "./fs-plugin.repository.ts";
+import { FsTeamRepository } from "./fs-team.repository.ts";
+import { FsWorkflowRepository } from "./fs-workflow.repository.ts";
 
 /**
  * The definitions of the project whose agents are in `agentsDir`, read from its
@@ -35,113 +17,23 @@ export function fsDefinitions(
   agentsDir: string,
   pluginRoots: PluginRoots = [],
 ): Definitions {
-  const core = teamSource(agentsDir);
-  const plugins = (): LoadedPlugin[] => loadPlugins(pluginRoots).plugins;
-  /** Core's agents folder, then each loaded plugin's. */
-  const folders = (): {
-    agentsDir: string;
-    plugin?: LoadedPlugin;
-    scope?: PluginScope;
-  }[] => [
-    { agentsDir },
-    ...plugins().map((plugin) => ({
-      agentsDir: plugin.agentsDir,
-      plugin,
-      scope: scopeOf(plugin, agentsDir),
-    })),
-  ];
-  /** The agents folder and plugin a workflow folder belongs to: its plugin's, else `fallback` (core's). */
-  const ownerOf = (
-    workflowDir: string,
-    fallback = agentsDir,
-  ): { agentsDir: string; scope?: PluginScope } => {
-    const at = resolve(workflowDir);
-    const owner = plugins().find((p) => {
-      const rel = relative(resolve(p.root.definitionsDir), at);
-      return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
-    });
-    return owner
-      ? { agentsDir: owner.agentsDir, scope: scopeOf(owner, agentsDir) }
-      : { agentsDir: fallback };
-  };
-  /** Where agent `id` lives: bare ids are core's, `<plugin>.<name>` the plugin's. */
-  const locate = (
-    id: string,
-  ):
-    | { dir: string; plugin?: LoadedPlugin; scope?: PluginScope }
-    | undefined => {
-    if (!AGENT_ID.test(id)) return undefined;
-    const dot = id.indexOf(".");
-    if (dot < 0) {
-      const dir = join(agentsDir, id);
-      return existsSync(join(dir, "agent.md")) ? { dir } : undefined;
-    }
-    const owner = folders().find(
-      (f) => f.plugin?.manifest.id === id.slice(0, dot),
-    );
-    if (!owner?.plugin || !owner.scope) return undefined;
-    const dir = join(owner.agentsDir, id.slice(dot + 1));
-    return existsSync(join(dir, "agent.md"))
-      ? { dir, plugin: owner.plugin, scope: owner.scope }
-      : undefined;
-  };
+  const agents = new FsAgentRepository(agentsDir, pluginRoots);
+  const teams = new FsTeamRepository(agentsDir, pluginRoots);
+  const plugins = new FsPluginRepository(pluginRoots);
+  const workflows = new FsWorkflowRepository(agentsDir, pluginRoots);
   return {
     agentsDir,
     root: corePluginRoot(agentsDir),
-    teamsDir: core.teamsDir,
-    teams: (): TeamLoad => {
-      const loads = [
-        core.teams(),
-        ...plugins().map((p) =>
-          loadTeams(p.agentsDir, undefined, scopeOf(p, agentsDir)),
-        ),
-      ];
-      return {
-        teams: loads.flatMap((l) => l.teams),
-        errors: loads.flatMap((l) => l.errors),
-      };
-    },
-    plugins: () => loadPlugins(pluginRoots),
-    hasAgent: (id) => locate(id) !== undefined,
-    spec: (id) => {
-      const found = locate(id);
-      if (!found) return null;
-      try {
-        return new FsAgent({
-          dir: found.dir,
-          ...(found.plugin &&
-            found.scope && { root: found.plugin.root, plugin: found.scope }),
-        }).load();
-      } catch {
-        return null;
-      }
-    },
-    specs: (workspace) => {
-      const all = loadAllSpecs(agentsDir, pluginRoots);
-      return workspace === undefined ? all : specsAt(all, workspace);
-    },
-    workflows: () => {
-      const listings = folders().map((f) =>
-        listWorkflows(f.agentsDir, f.scope),
-      );
-      return {
-        workflows: listings.flatMap((l) => l.workflows),
-        errors: listings.flatMap((l) => l.errors),
-        unresolved: listings.flatMap((l) => l.unresolved),
-      };
-    },
-    workflow: (dir) => {
-      const o = ownerOf(dir);
-      return loadWorkflow(dir, 1, o.agentsDir, o.scope);
-    },
-    workflowSteps: (dir) => {
-      const o = ownerOf(dir);
-      return workflowSteps(dir, o.agentsDir, o.scope);
-    },
-    workflowAt: (dir, path, root) => {
-      const o = ownerOf(dir, root);
-      return workflowAt({ dir }, path, o.agentsDir, o.scope);
-    },
-    workflowFile: (wf, file) => readWorkflowFile(wf, file),
+    teamsDir: teams.dir,
+    teams: () => teams.all(),
+    plugins: () => plugins.all(),
+    hasAgent: (id) => agents.has(id),
+    spec: (id) => agents.find(id),
+    specs: (workspace) => agents.all(workspace),
+    workflows: () => workflows.workflows(),
+    workflow: (dir) => workflows.workflow(dir),
+    workflowSteps: (dir) => workflows.workflowSteps(dir),
+    workflowAt: (dir, path, root) => workflows.workflowAt(dir, path, root),
+    workflowFile: (wf, file) => workflows.workflowFile(wf, file),
   };
 }
