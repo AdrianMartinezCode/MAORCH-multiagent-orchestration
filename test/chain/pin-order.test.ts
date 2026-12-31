@@ -1,0 +1,222 @@
+// What the tool-call chain does and in which order, pinned before it is
+// refactored: the step lists, then the audit row against the published events.
+
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { afterAll, expect, it } from "vitest";
+import { decideToolUse } from "../../src/adapters/in/http/gate-route.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
+import { HOOK_STEPS } from "../../src/core/engine/tool-call/hook-steps.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import { systemClock } from "../clock.ts";
+import { hostPorts } from "../ports.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
+import { approvalApi, taskApi, taskPorts } from "../support/tasks.ts";
+import { ALLOW, DENY, World } from "./world.ts";
+
+const world = new World();
+afterAll(() => world.cleanup());
+
+it("CORE_STEPS are these stages and ids, in this order", () => {
+  expect(CORE_STEPS.map((s) => [s.stage, s.id])).toEqual([
+    ["resolve", "core:resolve"],
+    ["guards", "core:guards"],
+    ["gate", "core:gate"],
+    ["approvals", "core:approvals"],
+    ["audit", "core:audit"],
+    ["execute", "core:execute"],
+  ]);
+  expect(CORE_STEPS.map((s) => s.core)).toEqual(CORE_STEPS.map(() => true));
+});
+
+it("HOOK_STEPS are these stages and ids, in this order, all core", () => {
+  expect(HOOK_STEPS.map((s) => [s.stage, s.id])).toEqual([
+    ["resolve", "hook:resolve"],
+    ["gate", "core:gate"],
+    ["gate", "hook:pass-through"],
+    ["approvals", "core:approvals"],
+    ["audit", "core:audit"],
+    ["execute", "hook:execute"],
+  ]);
+  expect(HOOK_STEPS.map((s) => s.core)).toEqual(HOOK_STEPS.map(() => true));
+});
+
+/** One log of the audit rows and the published events, as they happen. */
+function recorder() {
+  const log: unknown[] = [];
+  const store: SqliteStore = Object.create(world.store);
+  store.audit = (row) => {
+    log.push({ audit: row });
+    world.store.audit(row);
+  };
+  const events: EventPublisher = {
+    publish: (event) => {
+      log.push({ event });
+    },
+  };
+  return { log, store, events };
+}
+
+function openTurn() {
+  return new OpenTurnRegistry(systemIds).open({
+    agent: new Agent({
+      dir: join(world.agentsDir, "lead"),
+      memoryRoot: world.memoryRoot,
+    }),
+    message: world.trigger("t1"),
+    workdir: world.root,
+  });
+}
+
+/** One send_message to builder through the agentbus MCP handler. */
+async function sendViaAgentbus(result: GateResult) {
+  const { log, store, events } = recorder();
+  const { gate } = world.scriptedGate(result);
+  const turn = openTurn();
+  const project = fsProject(world.agentsDir);
+  const deps = {
+    store,
+    tasks: taskApi({
+      store: world.store,
+      gate,
+      project,
+      clock: systemClock,
+      ...hostPorts,
+    }),
+    gate,
+    events,
+    approvals: approvalApi({ store: world.store, events }),
+    workspace: hostPorts.workspace,
+    ...projectDeps(project),
+    ids: hostPorts.ids,
+    clock: systemClock,
+  };
+  const transport = new StreamableHTTPClientTransport(
+    new URL("http://127.0.0.1/mcp"),
+    {
+      fetch: async (url, init) =>
+        handleAgentbus(new Request(String(url), init), turn, deps),
+    },
+  );
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(transport);
+  try {
+    await client.callTool({
+      name: "send_message",
+      arguments: { to: "builder", body: "hi" },
+    });
+  } finally {
+    await client.close();
+  }
+  return { log, turn };
+}
+
+it.each([
+  ["allowed", ALLOW, "sent to builder"],
+  ["denied", DENY, "denied by can_message"],
+])(
+  "an %s agentbus call writes its audit row, then publishes tool_result",
+  async (_, result, content) => {
+    const { log, turn } = await sendViaAgentbus(result);
+    const call = {
+      id: expect.any(String),
+      name: "send_message",
+      args: { to: "builder", body: "hi" },
+    };
+    const label = {
+      action: "send_message",
+      args: { to: "builder", body: "hi" },
+    };
+    const decision = { decision: result.decision, rule: result.rule };
+    expect(log).toStrictEqual([
+      {
+        audit: {
+          agent: "lead",
+          ...label,
+          ...decision,
+          messageId: turn.message.id,
+        },
+      },
+      {
+        event: {
+          type: "tool_result",
+          agent: "lead",
+          messageId: turn.message.id,
+          call,
+          result: content,
+          decision,
+          audit: label,
+        },
+      },
+    ]);
+    expect(turn.steps).toStrictEqual([
+      {
+        kind: "tool_call",
+        name: "send_message",
+        args: { to: "builder", body: "hi" },
+        result: content,
+        decision,
+      },
+    ]);
+  },
+);
+
+it("a hook call passed through for the agentbus tool records nothing", async () => {
+  const pass: GateResult = { decision: "allow", rule: "agentbus_tool/1" };
+  const r = await world.hook(pass, "mcp__agentbus__send_message", {
+    to: "builder",
+    body: "hi",
+  });
+  expect(r.reply.hookSpecificOutput.permissionDecision).toBe("allow");
+  expect(r.gateInputs).toHaveLength(1);
+  expect(r.audit).toEqual([]);
+  expect(r.turn.steps).toEqual([]);
+  expect(r.events).toEqual([]);
+  expect(r.effects.effects).toEqual([]);
+});
+
+it("an allowed hook call writes its audit row, then publishes tool_result", async () => {
+  const { log, store, events } = recorder();
+  const { gate } = world.scriptedGate(ALLOW);
+  const turn = openTurn();
+  const effects = newEffectSink();
+  const approvals = approvalApi({ store: world.store, events });
+  await decideToolUse(
+    { store, tasks: taskPorts(world.store), gate, approvals, events },
+    turn,
+    { tool: "Bash", input: { command: "ls" }, id: "tu1" },
+    "hook",
+    effects,
+  );
+  const label = { action: "tool:Bash", args: { command: "ls" } };
+  const decision = { decision: "allow", rule: ALLOW.rule };
+  expect(log).toStrictEqual([
+    {
+      audit: {
+        agent: "lead",
+        ...label,
+        ...decision,
+        messageId: turn.message.id,
+      },
+    },
+    {
+      event: {
+        type: "tool_result",
+        agent: "lead",
+        messageId: turn.message.id,
+        call: { id: "tu1", name: "Bash", args: { command: "ls" } },
+        result: "allowed by test",
+        decision,
+      },
+    },
+  ]);
+  expect(effects.effects).toEqual([{ kind: "permission" }]);
+});

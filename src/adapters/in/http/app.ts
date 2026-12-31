@@ -3,6 +3,7 @@ import type {
   ApprovalUseCases,
   EntityDeps,
   TaskReads,
+  ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
 import { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
@@ -87,7 +88,7 @@ export type AppDeps = {
     countQueuedMessages: CountQueuedMessagesPort;
   };
   /** The features' task ports, and the reads the tools of an agentbus turn use. */
-  tasks: FeatureDeps["tasks"] & TaskReads;
+  tasks: FeatureDeps["tasks"] & TaskReads & ThreadContextReads;
   agentsDir: string;
   token: string;
   port: number;
@@ -296,11 +297,19 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.post("/gate", (c) =>
-    gateHook(c, { store, gate, approvals: deps.approvals, turns, events }),
+    gateHook(c, {
+      store,
+      tasks: deps.tasks,
+      gate,
+      approvals: deps.approvals,
+      turns,
+      events,
+    }),
   );
   app.post("/gate/antigravity", (c) =>
     antigravityGateHook(c, {
       store,
+      tasks: deps.tasks,
       gate,
       approvals: deps.approvals,
       turns,

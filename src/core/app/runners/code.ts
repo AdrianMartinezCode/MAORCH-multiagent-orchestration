@@ -11,6 +11,7 @@ import type {
   CommitTasks,
   EntityDeps,
   TaskReads,
+  ThreadContextReads,
 } from "../../engine/entity-use-cases.ts";
 import { ReleaseTurnCommand } from "../../engine/release-turn/release-turn.command.ts";
 import type { RunningTurnRegistry } from "../../engine/running-turn.registry.ts";
@@ -23,13 +24,13 @@ import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
 import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
 import { HISTORY_LIMIT } from "../context.ts";
-import { threadContext } from "../thread-context.ts";
 import { callTool, newEffects } from "./native.ts";
 
 export type CodeRunnerDeps = {
@@ -38,7 +39,7 @@ export type CodeRunnerDeps = {
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
-  tasks: CommitTasks & TaskReads;
+  tasks: CommitTasks & TaskReads & ThreadContextReads;
   gate: ActionPolicy;
   approvals: ApprovalUseCases;
   ids: IdGenerator;
@@ -71,7 +72,9 @@ export class CodeRunner implements AgentRunner {
         spec,
         agent,
         tools,
-        thread: threadContext(store, message),
+        thread: this.deps.tasks.getThreadContext.execute(
+          new GetThreadContextQuery(message),
+        ),
       };
       const history = store
         .history(spec.id, message.thread, HISTORY_LIMIT)
