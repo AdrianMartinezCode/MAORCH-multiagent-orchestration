@@ -1,17 +1,24 @@
-import type { ModelFactory } from "../../../ports/models.ts";
-import type { ModelEvent } from "../../model/domain/model/model-call.ts";
-import { Health } from "../../model/domain/model/model-health.ts";
+import type { CatalogView } from "../../../core/model/domain/model/model-catalog.ts";
+import { Health } from "../../../core/model/domain/model/model-health.ts";
+import {
+  type NameKind,
+  nameKind,
+} from "../../../core/model/domain/model/model-name.ts";
 import {
   type ChainEntry,
   type ModelEntry,
   type ModelsConfig,
   type RouterEntry,
   splitInline,
-} from "../../model/domain/model/models-config.ts";
-import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
-import type { Clock } from "../../shared/clock.ts";
-import { ChainModel, type Member } from "./chain.ts";
-import { RouterModel } from "./router.ts";
+} from "../../../core/model/domain/model/models-config.ts";
+import type { ModelGateway } from "../../../core/model/ports/out/model.gateway.ts";
+import type { ModelCatalogReader } from "../../../core/model/ports/out/model-catalog.reader.ts";
+import type { ModelGatewayFactory } from "../../../core/model/ports/out/model-gateway.factory.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import { ChainModelGateway, type Member } from "./chain-model.gateway.ts";
+import { MissingKeyModelGateway } from "./missing-key-model.gateway.ts";
+import type { ModelFactory } from "./model.factory.ts";
+import { RouterModelGateway } from "./router-model.gateway.ts";
 
 // Names → adapters (ADR 0062): a model, a chain, a router, or an inline chain
 // (`a > b`). Adapters are built on first use and reused, so chains keep their
@@ -19,43 +26,9 @@ import { RouterModel } from "./router.ts";
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 
-export type NameKind = "model" | "chain" | "router" | "inline";
-
-/** What the API and the CLI show; never a key, only whether it is set. */
-export type CatalogView = {
-  providers: {
-    name: string;
-    baseURL: string;
-    keyEnv?: string;
-    keySet: boolean;
-  }[];
-  models: (ModelEntry & { name: string })[];
-  chains: (ChainEntry & { name: string })[];
-  routers: (RouterEntry & { name: string })[];
-  health: ReturnType<Health["snapshot"]>;
-};
-
-/** Stands in for a model whose key is missing: a chain skips it like a 401. */
-class MissingKey implements ModelGateway {
-  constructor(
-    readonly id: string,
-    private readonly env: string,
-  ) {}
-  // biome-ignore lint/correctness/useYield: always throws
-  async *complete(): AsyncIterable<ModelEvent> {
-    throw Object.assign(
-      new Error(`${this.env} is not set (see .env.example)`),
-      {
-        status: 401,
-      },
-    );
-  }
-  cost(): number {
-    return 0;
-  }
-}
-
-export class ModelCatalog {
+export class CatalogModelGatewayFactory
+  implements ModelGatewayFactory, ModelCatalogReader
+{
   readonly health: Health;
   private readonly direct = new Map<string, ModelGateway>();
   private readonly composed = new Map<string, ModelGateway>();
@@ -75,14 +48,7 @@ export class ModelCatalog {
   }
 
   kind(name: string): NameKind | undefined {
-    if (name in this.config.models) return "model";
-    if (name in this.config.chains) return "chain";
-    if (name in this.config.routers) return "router";
-    const parts = splitInline(name);
-    if (parts.length > 1 && parts.every((p) => p in this.config.models)) {
-      return "inline";
-    }
-    return undefined;
+    return nameKind(this.config, name);
   }
 
   /** The adapter for a name; throws on an unknown name, or a fixed model without its key. */
@@ -110,7 +76,7 @@ export class ModelCatalog {
   private compose(name: string, kind: NameKind): ModelGateway {
     if (kind === "router") {
       const router = this.config.routers[name] as RouterEntry;
-      return new RouterModel(name, router, (target) => this.get(target));
+      return new RouterModelGateway(name, router, (target) => this.get(target));
     }
     const chain: ChainEntry =
       kind === "chain"
@@ -119,12 +85,14 @@ export class ModelCatalog {
     const members: Member[] = chain.models.map((m) => {
       const entry = this.config.models[m] as ModelEntry;
       return {
-        adapter: this.leaf(m, 0) ?? new MissingKey(m, this.keyEnv(m) ?? "key"),
+        adapter:
+          this.leaf(m, 0) ??
+          new MissingKeyModelGateway(m, this.keyEnv(m) ?? "key"),
         ...(entry.tools !== undefined && { tools: entry.tools }),
         ...(entry.context !== undefined && { context: entry.context }),
       };
     });
-    return new ChainModel(
+    return new ChainModelGateway(
       name,
       members,
       this.health,

@@ -70,7 +70,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     clock: systemClock,
     store,
     gate,
-    models: () => fake,
+    models: { get: () => fake },
     ...hostPorts,
     approvals: approvalApi({ store }),
     tasks: taskApi({

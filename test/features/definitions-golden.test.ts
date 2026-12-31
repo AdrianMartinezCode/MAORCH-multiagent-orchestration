@@ -16,7 +16,7 @@
 //   loadWorkflow               src/adapters/out/definitions/workflows.ts
 //   renderRouter               src/core/domain/workflows/router.ts
 //   loadModelsConfig           src/adapters/out/definitions/models.ts
-//   ModelCatalog (view)        src/core/app/models/catalog.ts
+//   CatalogModelGatewayFactory (view)        src/adapters/out/models/catalog-model-gateway.factory.ts
 //   systemMessage, buildContext src/core/app/context.ts
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,8 +28,8 @@ import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadTeams } from "../../src/adapters/out/definitions/teams.ts";
 import { listWorkflows } from "../../src/adapters/out/definitions/workflow-listing.ts";
 import { loadWorkflow } from "../../src/adapters/out/definitions/workflows.ts";
+import { CatalogModelGatewayFactory } from "../../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import { buildContext, systemMessage } from "../../src/core/app/context.ts";
-import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
 import { renderRouter } from "../../src/core/domain/workflows/router.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { systemClock } from "../clock.ts";
@@ -137,11 +137,11 @@ describe("definitions golden (before a Definitions repository)", () => {
     check("models.config", m.mask(config));
     check(
       "models.view.nokeys",
-      new ModelCatalog(config, systemClock, {}, factory).view(),
+      new CatalogModelGatewayFactory(config, systemClock, {}, factory).view(),
     );
     check(
       "models.view.keys",
-      new ModelCatalog(config, systemClock, keys, factory).view(),
+      new CatalogModelGatewayFactory(config, systemClock, keys, factory).view(),
     );
   });
 

@@ -23,7 +23,7 @@ import type {
   Served,
   Usage,
 } from "../../model/domain/model/model-call.ts";
-import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
+import type { ModelGatewayFactory } from "../../model/ports/out/model-gateway.factory.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
 import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
@@ -69,7 +69,7 @@ export type TurnDeps = {
   gate: ActionPolicy;
   /** What settles an `ask` or a grant (ADR 0037). */
   approvals: ApprovalUseCases;
-  models: (alias: string) => ModelGateway;
+  models: ModelGatewayFactory;
   /** Times the turn for its metrics. */
   clock: Clock;
   /** Optional live events for a UI; the turn works the same without them. */
@@ -254,7 +254,7 @@ export async function runTurn(
   );
   if (!spec.model) throw new Error(`agent '${spec.id}' has no model`);
   const alias = spec.model;
-  const model = deps.models(alias);
+  const model = deps.models.get(alias);
   const history = deps.store.history(spec.id, trigger.thread, HISTORY_LIMIT);
   const messages: ChatMessage[] = buildContext(
     spec,

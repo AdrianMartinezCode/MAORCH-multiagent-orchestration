@@ -16,7 +16,6 @@ import {
   type QueryFn,
 } from "../adapters/out/claude/sdk-runner.ts";
 import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
-import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
   addPluginSources,
@@ -26,7 +25,7 @@ import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
+import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
@@ -36,13 +35,12 @@ import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list
 import { CancelRegistry } from "../core/app/cancel.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
-import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
-import type { ModelGateway } from "../core/model/ports/out/model.gateway.ts";
+import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.factory.ts";
 import {
   corePluginRoot,
   type PluginRoot,
@@ -67,6 +65,7 @@ import {
   gateQueriesModule,
 } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
+import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -101,9 +100,9 @@ export type StackOptions = {
   noAuth?: boolean;
   onTurn?: (outcome: TurnOutcome) => void;
   /** Model lookup for native agents; defaults to the catalog. */
-  models?: (alias: string) => ModelGateway;
+  models?: ModelGatewayFactory;
   /** Models, chains and routers (ADR 0062); defaults to `modelsConfig` unless `models` is given. */
-  catalog?: ModelCatalog;
+  catalog?: CatalogModelGatewayFactory;
   /** Defaults to `config/models.json`. */
   modelsConfig?: string;
   /** Overrides for the Claude Code runner (tests pass a fake `bin` and `env`). */
@@ -215,16 +214,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       `dismissed ${stale.approvals.length} stale approval(s), ${stale.questions.length} question(s)`,
     );
   }
-  const catalog =
-    opts.catalog ??
-    (opts.models
-      ? undefined
-      : new ModelCatalog(
-          loadModelsConfig(opts.modelsConfig),
-          clock,
-          opts.env ?? process.env,
-          openaiModelFactory,
-        ));
+  let { catalog, models } = opts;
+  if (!models) {
+    catalog ??= modelCatalogOf(opts.modelsConfig, clock, opts.env);
+    models = catalog;
+  }
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
   const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
@@ -308,7 +302,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       engine: { explained: explainedPolicy, rules: ruleReader },
     }),
     webhooks: sources.webhooks,
-    ...(catalog && { models: catalog }),
+    ...(catalog && { models: modelModule({ catalog }) }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
@@ -327,7 +321,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
-    models: opts.models ?? ((name) => (catalog as ModelCatalog).get(name)),
+    models,
     clock,
     events,
     cancels,

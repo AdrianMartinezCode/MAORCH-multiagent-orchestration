@@ -6,6 +6,7 @@ import type {
   ChatCompletionCreateParamsNonStreaming,
 } from "openai/resources/chat/completions";
 import { describe, expect, it } from "vitest";
+import { loadModelsConfig } from "../src/adapters/out/definitions/models.ts";
 import {
   type ChatClient,
   fromCompletion,
@@ -13,12 +14,9 @@ import {
   toOpenAIMessage,
 } from "../src/adapters/out/openai/openai-model.ts";
 import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
+import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
 import type { ToolSpec } from "../src/core/turn/domain/model/tool-call.ts";
 import { createModel } from "../src/main/create-model.ts";
-import {
-  loadModelsConfig,
-  parseModelsConfig,
-} from "../src/main/models-config.ts";
 
 type ToolCallFixture = { id: string; name: string; arguments: string };
 

@@ -1,17 +1,9 @@
-import type {
-  ModelEvent,
-  ModelRequest,
-  RouteContext,
-} from "../../model/domain/model/model-call.ts";
-import type {
-  RouterEntry,
-  RuleWhen,
-} from "../../model/domain/model/models-config.ts";
-import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
-import { estimateTokens } from "./chain.ts";
+import type { ModelRequest, RouteContext } from "./model-call.ts";
+import { estimateTokens } from "./model-chain.ts";
+import type { RouterEntry, RuleWhen } from "./models-config.ts";
 
-// A task router (ADR 0062): the first rule whose conditions all hold picks the
-// target, else the default. Rules are evaluated on every model call.
+// The rules of a task router (ADR 0062): the first rule whose conditions all
+// hold picks the target, else the default.
 
 /** Whether every condition `when` gives holds for this call. */
 export function ruleMatches(
@@ -44,23 +36,4 @@ export function pickRoute(
     }
   }
   return { rule: "default", target: router.default };
-}
-
-export class RouterModel implements ModelGateway {
-  constructor(
-    readonly id: string,
-    private readonly router: RouterEntry,
-    /** Resolves a target (model, chain or inline chain) to its adapter. */
-    private readonly resolve: (target: string) => ModelGateway,
-  ) {}
-
-  async *complete(req: ModelRequest): AsyncIterable<ModelEvent> {
-    const { rule, target } = pickRoute(this.router, req);
-    yield { type: "route", router: this.id, rule, target };
-    yield* this.resolve(target).complete(req);
-  }
-
-  cost(): number {
-    return 0; // the target reports its own cost in `done`
-  }
 }

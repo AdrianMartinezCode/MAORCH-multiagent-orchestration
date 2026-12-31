@@ -5,7 +5,6 @@ import type {
   TaskReads,
 } from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
-import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
@@ -15,6 +14,8 @@ import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/cou
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { FindModelKindPort } from "../../../core/model/ports/in/find-model-kind.port.ts";
+import type { GetModelCatalogPort } from "../../../core/model/ports/in/get-model-catalog.port.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
@@ -59,6 +60,7 @@ import {
   threadRoutes,
 } from "./message/message.routes.ts";
 import { metricsRoutes } from "./metrics-route.ts";
+import { getModelCatalogRoute } from "./model/get-model-catalog.route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
 import {
@@ -122,7 +124,10 @@ export type AppDeps = {
   /** Running turns, so cancelling a thread stops them (ADR 0058). */
   cancels?: CancelRegistry;
   /** Models, chains and routers with their health (ADR 0062). */
-  models?: Pick<ModelCatalog, "view" | "kind">;
+  models?: {
+    getModelCatalog: GetModelCatalogPort;
+    findModelKind: FindModelKindPort;
+  };
   /** How often task streams poll the store; tests make it short (ADR 0070). */
   taskPollMs?: number;
   /** Where agents' notes live; default `data/memory` under the process root (ADR 0125). */
@@ -211,7 +216,7 @@ export function createApp(deps: AppDeps): Hono {
     agentsDir,
     listReachableAgents: deps.listReachableAgents,
     getAgentRules: deps.getAgentRules,
-    ...(deps.models && { models: deps.models }),
+    ...(deps.models && { findModelKind: deps.models.findModelKind }),
     ...(deps.worktreesDir !== undefined && {
       worktreesDir: deps.worktreesDir,
     }),
@@ -219,18 +224,7 @@ export function createApp(deps: AppDeps): Hono {
     live: (agent) => [...liveTurns.values()].filter((t) => t.agent === agent),
   });
 
-  // The catalog and live health (ADR 0062); never a key, only whether it is set.
-  app.get("/api/models", (c) =>
-    c.json(
-      deps.models?.view() ?? {
-        providers: [],
-        models: [],
-        chains: [],
-        routers: [],
-        health: {},
-      },
-    ),
-  );
+  getModelCatalogRoute(app, deps.models ?? {});
 
   app.get("/api/log", (c) => {
     const thread = c.req.query("thread");

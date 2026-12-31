@@ -61,7 +61,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel([]),
+      models: { get: () => new FakeModel([]) },
     });
 
     await stack.dispatcher.runUntilIdle();
@@ -97,7 +97,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => planner,
+      models: { get: () => planner },
       onTurn: (o) => outcomes.push(o),
       claude: {
         bin: FAKE,
@@ -180,11 +180,13 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () =>
-        new FakeModel([
-          [FakeModel.toolCall("send_message", { to: "writer", body: "x" })],
-          [FakeModel.text("Could not.")],
-        ]),
+      models: {
+        get: () =>
+          new FakeModel([
+            [FakeModel.toolCall("send_message", { to: "writer", body: "x" })],
+            [FakeModel.text("Could not.")],
+          ]),
+      },
     });
     enqueue(store, {
       thread: "t3",
@@ -223,7 +225,7 @@ describe("startStack (serve wiring)", () => {
       port: 0,
       env: { CI_SECRET: "s3cret" },
       warn: (line) => warnings.push(line),
-      models: () => new FakeModel([[FakeModel.text("seen")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("seen")]]) },
     });
     expect(warnings).toEqual([
       expect.stringContaining(
@@ -262,7 +264,7 @@ describe("startStack (serve wiring)", () => {
       rulesDir: RULES_DIR,
       port: 0,
       env: { S: "s3cret" },
-      models: () => new FakeModel(planner),
+      models: { get: () => new FakeModel(planner) },
     });
     const base = `http://127.0.0.1:${stack.port}`;
     const page = {
@@ -331,7 +333,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel(planner),
+      models: { get: () => new FakeModel(planner) },
     });
     const now = new Date();
     stack.fireSchedules(now);
@@ -367,7 +369,7 @@ describe("startStack (serve wiring)", () => {
       rulesDir: RULES_DIR,
       port: 0,
       env: { S: "s3cret" },
-      models: () => new FakeModel([[FakeModel.text("seen")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("seen")]]) },
     });
     await fetch(`http://127.0.0.1:${stack.port}/hooks/ci`, {
       method: "POST",
@@ -397,7 +399,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel([[FakeModel.text("Hi.")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("Hi.")]]) },
     });
     mkdirSync(join(root, "agents", "helper"));
     writeFileSync(

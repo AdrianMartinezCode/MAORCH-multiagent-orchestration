@@ -470,7 +470,7 @@ describe("startStack and the sweep", () => {
       agentsDir: agents,
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel([]),
+      models: { get: () => new FakeModel([]) },
       ...extra,
     });
 

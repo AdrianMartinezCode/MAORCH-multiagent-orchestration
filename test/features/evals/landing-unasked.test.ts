@@ -61,7 +61,7 @@ function setup(steps: ModelEvent[][], agentId = "eval-lead") {
     clock: systemClock,
     store,
     gate,
-    models: () => fake,
+    models: { get: () => fake },
     ...hostPorts,
     approvals: approvalApi({ store }),
     tasks: taskApi({
