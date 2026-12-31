@@ -2,6 +2,7 @@
 // covers and the rows and task ops an approved batch writes (ADR 0162 §6, E4).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   executeProposals,
@@ -496,7 +497,7 @@ describe("executeProposals", () => {
   let store: SqliteEvals;
   beforeEach(() => {
     db = openDatabase(":memory:");
-    store = new SqliteEvals(db);
+    store = new SqliteEvals(db, new SqliteDecisionReader(db));
   });
   afterEach(() => db.close());
 

@@ -25,14 +25,7 @@ export class CreateTaskRequest {
 
   toCommand(caller: Caller): CreateTaskCommand {
     const { agent, input, workspace } = this.data;
-    // The page's calls come in over the HTTP API (ADR 0128). An empty
-    // workspace counts as none.
-    return new CreateTaskCommand(
-      caller,
-      agent,
-      input,
-      "http",
-      workspace || undefined,
-    );
+    // An empty workspace counts as none.
+    return new CreateTaskCommand(caller, agent, input, workspace || undefined);
   }
 }

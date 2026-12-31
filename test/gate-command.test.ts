@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { auditDetail } from "../src/core/domain/gate.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../src/main/cli-main.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/ports/gate.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
 
@@ -47,7 +47,7 @@ async function audited(mode: "all" | "off", tainted: boolean): Promise<number> {
     workdir: "/home/u/repo",
     thread: { id: "t1", hops: 0, turns: 0, ...(tainted && { tainted }) },
   };
-  const result = await deps.gate(input);
+  const result = await deps.gate.decide(input);
   store.audit({
     agent: "builder",
     action: "tool:Bash",
@@ -56,7 +56,7 @@ async function audited(mode: "all" | "off", tainted: boolean): Promise<number> {
     rule: result.rule,
     ...auditDetail(result),
   });
-  const id = store.gateDecisions({ limit: 1 }).rows[0]?.id as number;
+  const id = store.decisions.list({ limit: 1 }).rows[0]?.id as number;
   store.close();
   return id;
 }
@@ -100,10 +100,20 @@ describe("gate explain", () => {
       "tool('Bash',bash('ls'",
     );
     expect(bad.code).toBe(1);
-    expect(bad.err).toMatch(/syntax at column \d+/);
+    expect(bad.err).toMatchInlineSnapshot(
+      `"error: syntax at column 22: operator_expected"`,
+    );
     const nobody = await cli("gate", "explain", "nobody", STATUS);
     expect(nobody.code).toBe(1);
-    expect(nobody.err).toContain("no agent 'nobody'");
+    expect(nobody.err).toBe("error: no agent 'nobody'");
+  });
+
+  it("words a term that is not an action", async () => {
+    const bad = await cli("gate", "explain", "builder", "halt");
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatchInlineSnapshot(
+      `"error: action: 'halt' is not an action term"`,
+    );
   });
 
   it("needs an agent and a term", async () => {
@@ -120,6 +130,28 @@ describe("gate trace", () => {
     expect(out).toMatch(/^ask tainted_thread\/1 {2}\(decision \d+, builder:/);
     expect(out).toContain("4 taint/6: ask tainted_thread/1 (changed)");
     expect(out).toContain("decide(builder,");
+  });
+
+  it("prints the stored trace as it is with --json", async () => {
+    const id = await audited("all", true);
+    const { out } = await cli("gate", "trace", String(id), "--json");
+    const store = new SqliteStore(db);
+    const traceId = store.decisions.find(id)?.traceId ?? null;
+    const stored = traceId === null ? null : store.gateTraces.read(traceId);
+    store.close();
+    expect(stored).not.toBeNull();
+    expect(out).toBe(JSON.stringify(JSON.parse(String(stored)), null, 2));
+  });
+
+  it("words a missing decision and a trace that was not kept", async () => {
+    const id = await audited("off", false);
+    expect((await cli("gate", "trace", String(id), "--json")).out).toBe(
+      `decision ${id} (allow bash_allowed/2): trace not recorded, ` +
+        "or already pruned. 'gate explain' evaluates it against the current rules.",
+    );
+    expect((await cli("gate", "trace", "999")).err).toBe(
+      "error: no decision 999",
+    );
   });
 
   it("says when no trace was recorded, and fails on an unknown id", async () => {

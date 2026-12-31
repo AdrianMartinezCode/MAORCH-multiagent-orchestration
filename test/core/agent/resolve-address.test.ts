@@ -4,7 +4,7 @@ import { addressedTo } from "../../../src/core/agent/domain/model/team-address.t
 import type { TeamRepository } from "../../../src/core/agent/ports/out/team.repository.ts";
 import { ResolveAddressQuery } from "../../../src/core/agent/queries/resolve-address/resolve-address.query.ts";
 import { ResolveAddressUseCase } from "../../../src/core/agent/queries/resolve-address/resolve-address.use-case.ts";
-import type { Action } from "../../../src/core/domain/action.ts";
+import type { Action } from "../../../src/core/gate/domain/model/action.ts";
 import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { InMemoryTeamRepository } from "../fakes/in-memory-team.repository.ts";
 import { refusal } from "../fakes/refusal.ts";

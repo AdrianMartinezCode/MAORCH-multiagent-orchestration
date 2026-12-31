@@ -25,7 +25,7 @@ export const replyTaskTool = {
     const { task_id, message } = parseArgs(schema, args);
     return taskResponse(
       await deps.tasks.replyTask.execute(
-        new ReplyTaskCommand(caller, task_id, message, "external"),
+        new ReplyTaskCommand(caller, task_id, message),
       ),
     );
   },

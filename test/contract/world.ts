@@ -22,7 +22,7 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { CancelRegistry } from "../../src/core/app/cancel.ts";
 import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import { modeFor } from "../../src/core/domain/gate-traces.ts";
+import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
 import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
@@ -184,11 +184,13 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
   const { loadSpecs } = await import(
     "../../src/adapters/out/definitions/agents.ts"
   );
-  const { createPrologGate } = await import(
-    "../../src/adapters/out/swipl/gate.ts"
+  const { PrologActionPolicy } = await import(
+    "../../src/adapters/out/swipl/prolog-action.policy.ts"
   );
   const { PrologRules } = await import("../../src/adapters/out/swipl/rules.ts");
-  const { auditDetail } = await import("../../src/core/domain/gate.ts");
+  const { auditDetail } = await import(
+    "../../src/core/gate/domain/model/gate-result.ts"
+  );
   const { teamsDirFor } = await import(
     "../../src/core/agent/domain/model/team.ts"
   );
@@ -214,12 +216,12 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
     ["all", "pnpm test && rm -rf build", false],
     ["off", "git diff", true],
   ] as const) {
-    const gate = createPrologGate({
+    const gate = new PrologActionPolicy({
       rules,
       agents: () => specs,
       traceMode: () => mode,
     });
-    const result = await gate({
+    const result = await gate.decide({
       agent: "builder",
       spec: builder,
       action: { kind: "tool", tool: "Bash", input: { command } },
@@ -341,7 +343,8 @@ export async function buildWorld(): Promise<World> {
     plugins: pluginRoots,
     granted: (agent: string, key: string) =>
       current.approvals.grantFor(agent, key) !== null,
-    traceMode: (agent: string) => modeFor(current.traceSettings.get(), agent),
+    traceMode: (agent: string) =>
+      TraceSettings.modeFor(current.traceSettings.get(), agent),
   };
   const prolog = prologDeps(prologOpts);
   const sources = loadSources(join(root, "config", "events.json"), {

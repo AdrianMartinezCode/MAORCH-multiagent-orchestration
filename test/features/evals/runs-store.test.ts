@@ -2,6 +2,7 @@
 // of one trial's task.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type {
   ResultRecord,
@@ -16,7 +17,7 @@ let seq = 0;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
   seq = 0;
 });
 afterEach(() => db.close());

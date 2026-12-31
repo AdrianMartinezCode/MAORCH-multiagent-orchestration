@@ -1,12 +1,13 @@
-// The rows rules/core/trace.pl logs → the proof tree of the page's contract
-// (src/contract/gate.ts). Pure: no engine. Rows are `[n, …]` nodes, `[p, …]`
-// ports and `[h, …]` clauses whose head did not unify (see trace.pl).
+// The rows rules/core/trace.pl logs → the proof tree of a Trace
+// (core/gate/domain/model/gate-trace.ts). Pure: no engine. Rows are `[n, …]`
+// nodes, `[p, …]` ports and `[h, …]` clauses whose head did not unify (see
+// trace.pl).
 import type {
   ClauseRef,
   Origin,
   Port,
   TraceNode,
-} from "../../../contract/gate.ts";
+} from "../../../core/gate/domain/model/gate-trace.ts";
 
 /** What `trace_decide/8` returned: the node and port rows, the step rows, the cap hit. */
 export type RawTrace = {

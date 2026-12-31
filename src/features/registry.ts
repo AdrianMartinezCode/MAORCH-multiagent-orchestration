@@ -1,6 +1,6 @@
 import type { BaseContext, Interceptor } from "../core/app/chain/types.ts";
 import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
-import type { Action } from "../core/domain/action.ts";
+import type { Action } from "../core/gate/domain/model/action.ts";
 import { FEATURES } from "./list.ts";
 import type {
   ExternalPart,

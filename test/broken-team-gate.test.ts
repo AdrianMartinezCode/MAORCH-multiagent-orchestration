@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { prolog } from "./prolog.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { fsProject } from "./support/agents.ts";
@@ -137,7 +137,7 @@ describe("a plugin team.md that does not load", () => {
     const decide = async (agent: string) => {
       const spec = fsProject(core, roots).agents.find(agent);
       if (!spec?.workspace) throw new Error(`no agent ${agent}`);
-      const r = await gate({
+      const r = await gate.decide({
         agent,
         spec,
         action: {

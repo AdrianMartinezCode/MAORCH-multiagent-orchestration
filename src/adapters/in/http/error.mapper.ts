@@ -7,6 +7,7 @@ import {
   DomainError,
   type ErrorKind,
 } from "../../../core/shared/domain.error.ts";
+import { gateErrorResponse } from "./gate/gate-error.response.ts";
 
 const STATUS = {
   invalid: 400,
@@ -37,6 +38,8 @@ export function mapErrors(app: Hono): void {
         STATUS[e.kind],
       );
     }
+    const gate = gateErrorResponse(e);
+    if (gate) return c.json(gate.body, gate.status);
     if (e instanceof DomainError) return refusal(c, e);
     if (e instanceof HTTPException) return e.getResponse();
     console.error(e);

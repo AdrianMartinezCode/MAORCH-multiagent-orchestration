@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { engine, prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
@@ -81,7 +81,7 @@ async function decide(
 ): Promise<string> {
   const spec = fsProject(agentsDir, roots).agents.find(agent);
   if (!spec?.workspace) throw new Error(`no agent ${agent} with a workspace`);
-  const r = await gate({
+  const r = await gate.decide({
     agent,
     spec,
     action: action(spec.workspace),
@@ -462,7 +462,7 @@ describe("a rules: that is not a list fails closed", () => {
       const run = async (agent: string) => {
         const spec = fsProject(dir, []).agents.find(agent);
         if (!spec?.workspace) throw new Error(`no agent ${agent}`);
-        const r = await gate({
+        const r = await gate.decide({
           agent,
           spec,
           action: bash("git status")(spec.workspace),

@@ -16,8 +16,8 @@ import type { CancelRegistry } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
 import type { ChatMessage } from "../src/core/domain/turn.ts";
+import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
-import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
@@ -63,7 +63,7 @@ export class Harness {
       store?: Store;
       events?: EventPublisher;
       /** Wraps the Prolog gate, e.g. to force a turn decision. */
-      gate?: (gate: Gate) => Gate;
+      gate?: (gate: ActionPolicy) => ActionPolicy;
       /** Rules other than rules/ (one folder per test file, see prolog.ts). */
       rulesDir?: string;
       /** Running turns a test can cancel (ADR 0058). */

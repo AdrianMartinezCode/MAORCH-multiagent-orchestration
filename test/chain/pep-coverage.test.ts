@@ -17,13 +17,13 @@ import { runTool } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { ActionOrigin } from "../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
-import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
@@ -115,9 +115,11 @@ async function viaAgentbus(
   thread: string,
 ) {
   const gateInputs: GateInput[] = [];
-  const gate: Gate = async (input) => {
-    gateInputs.push(input);
-    return DENY;
+  const gate: ActionPolicy = {
+    decide: async (input) => {
+      gateInputs.push(input);
+      return DENY;
+    },
   };
   const turn = new TurnRegistry(systemIds).open({
     agent: new Agent({
@@ -224,43 +226,38 @@ it.each([
 });
 
 const taskCalls = {
-  createTask: (tasks: TaskModule, origin: ActionOrigin) =>
+  createTask: (tasks: TaskModule) =>
     tasks.createTask.execute(
-      new CreateTaskCommand("external:cli", "writer", "Write it", origin),
+      new CreateTaskCommand("external:cli", "writer", "Write it"),
     ),
-  replyTask: (tasks: TaskModule, origin: ActionOrigin) =>
-    tasks.replyTask.execute(
-      new ReplyTaskCommand("lead", T.child, "README.md", origin),
-    ),
-  cancelTask: (tasks: TaskModule, origin: ActionOrigin) =>
-    tasks.cancelTask.execute(new CancelTaskCommand("lead", T.open, origin)),
+  replyTask: (tasks: TaskModule) =>
+    tasks.replyTask.execute(new ReplyTaskCommand("lead", T.child, "README.md")),
+  cancelTask: (tasks: TaskModule) =>
+    tasks.cancelTask.execute(new CancelTaskCommand("lead", T.open)),
 };
 const allTasks = () => world.store.tasks.list({ limit: 10_000 });
 
-it.each(
-  (["external", "http"] as const).flatMap((path) =>
-    (Object.keys(taskCalls) as (keyof typeof taskCalls)[]).map(
-      (name) => [path, name] as const,
-    ),
-  ),
-)("%s %s: a denying gate leaves no effect", async (path, name) => {
-  const { deps, project } = world.taskDeps(DENY);
-  const effects = newEffectSink();
-  const before = allTasks();
-  await expect(
-    taskCalls[name](taskApi({ ...deps, project, effects }), path),
-  ).rejects.toMatchObject({ kind: "denied" });
-  expect(effects.effects).toEqual([]);
-  expect(allTasks()).toEqual(before);
-});
+it.each(Object.keys(taskCalls) as (keyof typeof taskCalls)[])(
+  "%s: a denying gate leaves no effect",
+  async (name) => {
+    const { deps, project } = world.taskDeps(DENY);
+    const effects = newEffectSink();
+    const before = allTasks();
+    await expect(
+      taskCalls[name](taskApi({ ...deps, project, effects })),
+    ).rejects.toMatchObject({ kind: "denied" });
+    expect(effects.effects).toEqual([]);
+    expect(allTasks()).toEqual(before);
+  },
+);
 
 it.each([
-  ["external", "createTask", "create_task"],
-  ["http", "replyTask", "reply_task"],
-] as const)("%s %s: an allow records one effect", async (path, name, kind) => {
+  ["createTask", "create_task"],
+  ["replyTask", "reply_task"],
+] as const)("%s: an allow records one effect", async (name, kind) => {
   const { deps, project } = world.taskDeps(ALLOW);
   const effects = newEffectSink();
-  await taskCalls[name](taskApi({ ...deps, project, effects }), path);
+  await taskCalls[name](taskApi({ ...deps, project, effects }));
   expect(effects.effects).toEqual([{ kind }]);
 });
 

@@ -12,8 +12,8 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import type { GateResult } from "../../src/core/domain/gate.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { systemClock } from "../clock.ts";
 import { createApp } from "../support/app.ts";
 import { addExternal } from "../support/externals.ts";
@@ -248,10 +248,12 @@ describe("outside task tools golden (before phase 8b)", () => {
     let deny = false;
     const hono = app({
       taskPollMs: 10,
-      gate: async (input: GateInput): Promise<GateResult> => {
-        if (!deny) return w.gate(input);
-        w.gateLog.push({ term: [], decision: "deny", rule: "test_deny/0" });
-        return { decision: "deny", rule: "test_deny/0" };
+      gate: {
+        decide: async (input: GateInput): Promise<GateResult> => {
+          if (!deny) return w.gate.decide(input);
+          w.gateLog.push({ term: [], decision: "deny", rule: "test_deny/0" });
+          return { decision: "deny", rule: "test_deny/0" };
+        },
       },
     });
     const http = async (path: string, init: RequestInit = {}) => {

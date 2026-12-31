@@ -4,6 +4,7 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import {
   SCORECARD_FACTS_SQL,
   SqliteEvals,
@@ -22,7 +23,7 @@ const at = (n: number) => new Date(Date.UTC(2026, 11, 1, n)).toISOString();
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
   const task = db.prepare(
     `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, input, state, team, created_at, updated_at)
      VALUES (?, ?, ?, ?, 'task:' || ?, 'do', 'completed', ?, ?, ?)`,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import { Harness, lastToolResult, send, text } from "./harness.ts";
 
 let h: Harness;
@@ -19,10 +20,11 @@ const pingPong: Record<string, FakeScript> = {
 
 /** Answers `turn` with `result`, everything else with the real gate. */
 const turnIs =
-  (result: Awaited<ReturnType<Gate>>) =>
-  (real: Gate): Gate =>
-  async (input) =>
-    input.action.kind === "turn" ? result : real(input);
+  (result: GateResult) =>
+  (real: ActionPolicy): ActionPolicy => ({
+    decide: async (input) =>
+      input.action.kind === "turn" ? result : real.decide(input),
+  });
 
 const audits = () =>
   h.store.log().flatMap((r) => (r.type === "audit" ? [r.entry] : []));

@@ -12,11 +12,12 @@ import {
   shownState,
 } from "../../../../core/domain/events.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
+import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
+import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import type { CountQueuedMessagesPort } from "../../../../core/message/ports/in/count-queued-messages.port.ts";
 import { CountQueuedMessagesQuery } from "../../../../core/message/queries/count-queued-messages/count-queued-messages.query.ts";
 import type { ListPendingQuestionsPort } from "../../../../core/question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
-import type { Reaches } from "../../../out/swipl/reach.ts";
 import {
   type AgentResponse,
   agentResponse,
@@ -29,8 +30,7 @@ export type ListAgentsRouteDeps = {
   workflows: Pick<EntityDeps["workflows"], "workflows" | "workflow">;
   listPendingApprovals: ListPendingApprovalsPort;
   listPendingQuestions: ListPendingQuestionsPort;
-  reaches: Reaches;
-  handsTasks?: Reaches;
+  listReachableAgents: ListReachableAgentsPort;
   models?: Pick<ModelCatalog, "kind">;
   /** The agent's runs, kept from live events. */
   run: (agent: string) => AgentRun | undefined;
@@ -42,8 +42,8 @@ export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
     const queued = deps.countQueuedMessages.execute(
       new CountQueuedMessagesQuery(),
     );
-    const reaches = deps.reaches();
-    const handsTasks = deps.handsTasks?.() ?? {};
+    const { messages: reaches, tasks: handsTasks } =
+      deps.listReachableAgents.execute(new ListReachableAgentsQuery());
     const pending: Record<string, number> = {};
     // Approvals and questions both wait for the human (ADR 0037, 0055).
     for (const a of [

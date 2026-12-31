@@ -4,15 +4,18 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { specLoader } from "../src/adapters/out/definitions/spec-cache.ts";
 import {
-  createPrologGate,
+  PrologActionPolicy,
   type TraceMode,
-} from "../src/adapters/out/swipl/gate.ts";
+} from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
-import type { Trace, TraceNode } from "../src/contract/gate.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
-import type { GateResult } from "../src/core/domain/gate.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
+import type {
+  Trace,
+  TraceNode,
+} from "../src/core/gate/domain/model/gate-trace.ts";
+import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import { engine, RULES_DIR, rulesWithFirst } from "./prolog.ts";
 
 /** A gate that traces every decision (or as `mode` says), returning `detail`. */
@@ -27,14 +30,14 @@ export function tracedGate(
     /** The specs when they are already read, so no decision stats their files. */
     agents?: () => AgentSpec[];
   } = {},
-): { gate: Gate; rules: PrologRules } {
+): { gate: ActionPolicy; rules: PrologRules } {
   const rules = new PrologRules(
     engine,
     opts.rulesDir ?? RULES_DIR,
     agentsDir,
     opts.teamsDir ?? teamsDirFor(agentsDir),
   );
-  const gate = createPrologGate({
+  const gate = new PrologActionPolicy({
     rules,
     // As the production gate: read again only after a file changes (ADR 0176).
     agents: opts.agents ?? specLoader(agentsDir, []),

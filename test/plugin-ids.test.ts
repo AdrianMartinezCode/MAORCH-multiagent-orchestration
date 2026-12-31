@@ -372,10 +372,12 @@ describe("the gate over dotted ids", () => {
       agentsDir,
       plugins: [root],
     });
-    expect(deps.reaches()["audio.mixer"]).toEqual(["audio.reviewer"]);
+    expect(deps.reachReader.messages()["audio.mixer"]).toEqual([
+      "audio.reviewer",
+    ]);
     const spec = fsProject(agentsDir, [root]).agents.find("audio.mixer");
     expect(spec).not.toBeNull();
-    const result = await deps.gate({
+    const result = await deps.gate.decide({
       agent: "audio.mixer",
       ...(spec && { spec }),
       action: { kind: "send_message", to: "audio.reviewer", body: "hi" },

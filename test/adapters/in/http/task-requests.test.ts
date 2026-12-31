@@ -36,25 +36,23 @@ describe("CreateTaskRequest", () => {
   const command = (body: unknown) =>
     CreateTaskRequest.parse(body).toCommand("human");
 
-  it("makes an http command of the caller, the agent and the input", () => {
+  it("makes a command of the caller, the agent and the input", () => {
     expect(command({ agent: "worker", input: "do it" })).toStrictEqual(
-      new CreateTaskCommand("human", "worker", "do it", "http", undefined),
+      new CreateTaskCommand("human", "worker", "do it", undefined),
     );
   });
 
   it("keeps the workspace", () => {
     expect(
       command({ agent: "worker", input: "do it", workspace: "/x" }),
-    ).toStrictEqual(
-      new CreateTaskCommand("human", "worker", "do it", "http", "/x"),
-    );
+    ).toStrictEqual(new CreateTaskCommand("human", "worker", "do it", "/x"));
   });
 
   it("counts an empty workspace as none", () => {
     expect(
       command({ agent: "worker", input: "do it", workspace: "" }),
     ).toStrictEqual(
-      new CreateTaskCommand("human", "worker", "do it", "http", undefined),
+      new CreateTaskCommand("human", "worker", "do it", undefined),
     );
   });
 
@@ -64,7 +62,7 @@ describe("CreateTaskRequest", () => {
     ["an empty agent", "", "do it"],
   ])("accepts %s, which is for the core to judge", (_name, agent, input) => {
     expect(command({ agent, input })).toStrictEqual(
-      new CreateTaskCommand("human", agent, input, "http", undefined),
+      new CreateTaskCommand("human", agent, input, undefined),
     );
   });
 
@@ -77,7 +75,7 @@ describe("CreateTaskRequest", () => {
       budgetUsd: 9,
     };
     expect(command(body)).toStrictEqual(
-      new CreateTaskCommand("human", "worker", "do it", "http", undefined),
+      new CreateTaskCommand("human", "worker", "do it", undefined),
     );
   });
 
@@ -105,28 +103,28 @@ describe("ReplyTaskRequest", () => {
   const command = (body: unknown) =>
     ReplyTaskRequest.parse(body).toCommand("human", "t_1");
 
-  it("makes an http command of the caller, the task and the message", () => {
+  it("makes a command of the caller, the task and the message", () => {
     expect(command({ message: "yes" })).toStrictEqual(
-      new ReplyTaskCommand("human", "t_1", "yes", "http", undefined),
+      new ReplyTaskCommand("human", "t_1", "yes", undefined),
     );
   });
 
   it.each([3, 0, -1, 1e300])("keeps asked %s", (asked) => {
     expect(command({ message: "yes", asked })).toStrictEqual(
-      new ReplyTaskCommand("human", "t_1", "yes", "http", asked),
+      new ReplyTaskCommand("human", "t_1", "yes", asked),
     );
   });
 
   it("keeps the spaces around the message", () => {
     expect(command({ message: "  yes  " })).toStrictEqual(
-      new ReplyTaskCommand("human", "t_1", "  yes  ", "http", undefined),
+      new ReplyTaskCommand("human", "t_1", "  yes  ", undefined),
     );
   });
 
   it("ignores extra keys", () => {
     const body = { message: "yes", taskId: "t_2", caller: "boss" };
     expect(command(body)).toStrictEqual(
-      new ReplyTaskCommand("human", "t_1", "yes", "http", undefined),
+      new ReplyTaskCommand("human", "t_1", "yes", undefined),
     );
   });
 

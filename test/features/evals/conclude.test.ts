@@ -1,6 +1,7 @@
 // conclude_run, record_finding and list_findings over the store (ADR 0162 §6, E4).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   concludeRun,
@@ -19,7 +20,7 @@ const clock = { now: () => Date.parse("2026-12-20T10:00:00.000Z") };
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
   store.createRun({
     id: "e_2",
     target: "builder",

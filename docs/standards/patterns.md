@@ -168,7 +168,7 @@ export class CreateTaskRequest {
 
 When clients already know a 400's text, `parse` keeps it: it uses `safeParse` and throws `wrongShape(text)` from `error.mapper.ts`. The contract golden records those texts.
 
-When a route words a refusal differently from the error's own text, that wording is in `error.mapper.ts` too. A route has no `try`/`catch`.
+When a route words a refusal differently from the error's own text, that wording is in `error.mapper.ts` too. A route has no `try`/`catch`. An entity whose error answers have a shape of their own keeps them in `<entity>-error.response.ts` beside its routes, and the mapper asks it (`gate/gate-error.response.ts`); the CLI does the same from its one `catch`.
 
 `toCommand` is on the request, not `CreateTaskCommand.from(request)`: the adapter knows the core, never the other way round. `caller` is a parameter because it comes from authentication, never from the body.
 

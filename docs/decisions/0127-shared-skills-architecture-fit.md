@@ -1,6 +1,6 @@
 # 0127. Shared skills, and architecture sized to the project
 
-- Status: accepted
+- Status: accepted; amended by [0209](0209-reviewer-works-alone.md): `bug-hunter` and `finding-validator` are removed, and the `reviewer` applies the lens's bar itself
 - Date: 2026-12-10
 
 ## Context

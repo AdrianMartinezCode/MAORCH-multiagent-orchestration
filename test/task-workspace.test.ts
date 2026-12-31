@@ -31,13 +31,7 @@ const createTask = (
   req: { agent: string; input: string; workspace?: string },
 ) =>
   tasks.createTask.execute(
-    new CreateTaskCommand(
-      caller,
-      req.agent,
-      req.input,
-      "external",
-      req.workspace,
-    ),
+    new CreateTaskCommand(caller, req.agent, req.input, req.workspace),
   );
 const listAgents = ({ tasks }: Deps, caller: Caller) =>
   tasks.listAgents.execute(new ListAgentsQuery(caller));

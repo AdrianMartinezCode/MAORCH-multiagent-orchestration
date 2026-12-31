@@ -11,15 +11,16 @@ import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/i
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { LiveTurn } from "../../../../core/domain/events.ts";
 import { attachedNames } from "../../../../core/domain/workflows/listing.ts";
+import type { GetAgentRulesPort } from "../../../../core/gate/ports/in/get-agent-rules.port.ts";
+import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
+import { GetAgentRulesQuery } from "../../../../core/gate/queries/get-agent-rules/get-agent-rules.query.ts";
+import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import { registry } from "../../../../features/registry.ts";
 import type { AgentDetailsQueries } from "../../../../ports/store/agent-activity.ts";
 import {
   defaultWorktreesDir,
   listInstances,
 } from "../../../out/claude/instances.ts";
-import { agentFacts } from "../../../out/swipl/facts.ts";
-import type { Reaches } from "../../../out/swipl/reach.ts";
-import { ruleNames } from "../../../out/swipl/rules.ts";
 import {
   type AgentDetailsResponse,
   brokenDefinitionResponse,
@@ -37,26 +38,13 @@ export type FindAgentRouteDeps = {
   workflows: Pick<EntityDeps["workflows"], "workflows">;
   listPendingApprovals: ListPendingApprovalsPort;
   agentsDir: string;
-  reaches: Reaches;
-  /** The gate's rules folder, to list the files every decision consults. */
-  rulesDir?: string;
+  listReachableAgents: ListReachableAgentsPort;
+  getAgentRules: GetAgentRulesPort;
   /** Where Claude worktrees live; default `data/worktrees` next to the agents folder. */
   worktreesDir?: string;
   /** The agent's running turns, kept from live events (ADR 0053). */
   live?: (agent: string) => LiveTurn[];
 };
-
-const fact = ({ name, args }: { name: string; args: unknown[] }) =>
-  `${name}(${args.map(String).join(", ")})`;
-
-function ruleFiles(dir: string | undefined): string[] {
-  if (!dir) return [];
-  try {
-    return ruleNames(dir);
-  } catch {
-    return [];
-  }
-}
 
 /** `GET /api/agents/:id`: everything about one agent (ADR 0045). */
 export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
@@ -65,16 +53,17 @@ export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
     const agent = deps.findListing.execute(new FindAgentListingQuery(id));
     if (!agent) return c.json({ error: `no agent '${id}'` }, 404);
     let definition: AgentDetailsResponse["definition"];
-    let facts: string[] = [];
     let specTeam: string | undefined;
     // A broken agent.md still shows its activity.
     if (!agent.spec) {
       definition = brokenDefinitionResponse(agent.error);
     } else {
       definition = definitionResponse(agent.spec);
-      facts = agentFacts([agent.spec]).map(fact);
       specTeam = agent.spec.team;
     }
+    const rules = deps.getAgentRules.execute(
+      new GetAgentRulesQuery(agent.spec),
+    );
     const { teams } = deps.loadTeams.execute(new LoadTeamsQuery());
     const team = teamRoles(teams).get(id)?.team ?? specTeam;
     const details: AgentDetailsResponse = {
@@ -86,9 +75,12 @@ export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
         ...registry.features.map((f) => f.agentView?.(agent) ?? {}),
       ),
       rules: {
-        facts,
-        reaches: deps.reaches()[id] ?? [],
-        files: ruleFiles(deps.rulesDir),
+        facts: rules.facts,
+        reaches:
+          deps.listReachableAgents.execute(
+            new ListReachableAgentsQuery("messages"),
+          ).messages[id] ?? [],
+        files: rules.files,
       },
       approvals: deps.listPendingApprovals
         .execute(new ListPendingApprovalsQuery())

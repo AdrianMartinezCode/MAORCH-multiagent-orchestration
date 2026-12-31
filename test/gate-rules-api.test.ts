@@ -12,7 +12,7 @@ import type {
   Entity,
   EntitySummary,
   RulesVersion,
-} from "../src/contract/gate.ts";
+} from "../src/core/gate/domain/model/rule-entity.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";

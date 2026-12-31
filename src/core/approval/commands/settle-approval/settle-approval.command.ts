@@ -1,5 +1,5 @@
-import type { GateInput } from "../../../../ports/gate.ts";
-import type { GateResult } from "../../../domain/gate.ts";
+import type { GateInput } from "../../../gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../../gate/domain/model/gate-result.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
 import type { Audited } from "../../domain/model/approval.ts";
 

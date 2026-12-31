@@ -1,5 +1,5 @@
-import type { Action } from "../../../domain/action.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
+import type { Action } from "../../../gate/domain/model/action.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
 import { TaskQuestionClosedError } from "../../domain/errors/task-question-closed.error.ts";
 import type { Task } from "../../domain/model/task.ts";
@@ -25,7 +25,6 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
     caller,
     taskId,
     message,
-    origin,
     asked,
   }: ReplyTaskCommand): Promise<Task> {
     const action: Action = { kind: "reply_task", taskId, message };
@@ -34,7 +33,7 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
     // Its own task or one below it; the gate decides on another's (ADR 0114).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(
-      new AuthorizeActionCommand(caller, action, origin, { relation }),
+      new AuthorizeActionCommand(caller, action, { relation }),
     );
     // Again: the authorization awaits, and the question may have closed.
     this.checkAsked(taskId, asked);

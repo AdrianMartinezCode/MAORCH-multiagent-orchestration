@@ -7,13 +7,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
-import { describeDecision } from "../../../../../core/domain/gate.ts";
+import { describeDecision } from "../../../../../core/gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../../../../core/gate/ports/out/action.policy.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { CancelTaskCommand } from "../../../../../core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../../../../core/task/commands/create-task/create-task.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import { WaitForTaskQuery } from "../../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
-import type { Gate } from "../../../../../ports/gate.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
 import type {
@@ -41,7 +41,6 @@ export function evalTasks(deps: FeatureDeps, worktreesDir: string): EvalTasks {
             req.requestedBy,
             req.target,
             req.input,
-            "external",
             req.workspace,
             req.budgetUsd,
           ),
@@ -80,7 +79,7 @@ export function evalTasks(deps: FeatureDeps, worktreesDir: string): EvalTasks {
     async cancel(id) {
       try {
         await deps.tasks.cancelTask.execute(
-          new CancelTaskCommand(requester(id), id, "external"),
+          new CancelTaskCommand(requester(id), id),
         );
       } catch (err) {
         reason(err);
@@ -109,11 +108,11 @@ const COMMAND_TIMEOUT_MS = 10 * 60 * 1000;
 /** The caller the gate sees for a case's commands; the rule reads its `evals:` prefix. */
 const CHECK_CALLER = "evals:check";
 
-export function evalCommands(gate: Gate): EvalCommands {
+export function evalCommands(gate: ActionPolicy): EvalCommands {
   return {
     async run(target, command, cwd): Promise<CommandOutcome> {
       const action = evalCheckAction(target, command);
-      const decision = await gate({ agent: CHECK_CALLER, action });
+      const decision = await gate.decide({ agent: CHECK_CALLER, action });
       if (decision.decision !== "allow") {
         return { allowed: false, reason: describeDecision(decision) };
       }

@@ -8,10 +8,13 @@ import type { Hono } from "hono";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Explanation, Matrix } from "../src/contract/gate.ts";
-import { auditDetail } from "../src/core/domain/gate.ts";
+import type {
+  Explanation,
+  Matrix,
+} from "../src/core/gate/domain/model/explanation.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/ports/gate.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
@@ -64,7 +67,7 @@ const bash = (command: string, tainted = false): GateInput => ({
 });
 
 async function decide(input: GateInput): Promise<number> {
-  const result = await deps.gate(input);
+  const result = await deps.gate.decide(input);
   store.audit({
     agent: input.agent,
     action: "tool:Bash",
@@ -73,7 +76,7 @@ async function decide(input: GateInput): Promise<number> {
     rule: result.rule,
     ...auditDetail(result),
   });
-  return store.gateDecisions({ limit: 1 }).rows[0]?.id as number;
+  return store.decisions.list({ limit: 1 }).rows[0]?.id as number;
 }
 
 const post = (path: string, body: unknown) =>
@@ -86,7 +89,7 @@ const explain = (body: Record<string, unknown>) =>
   post("/api/gate/explain", { agent: "builder", action: STATUS, ...body });
 
 const counts = () => ({
-  audit: store.gateDecisions({ limit: 200 }).rows.length,
+  audit: store.decisions.list({ limit: 200 }).rows.length,
   traces: store.gateTraces.stats().traces,
 });
 
@@ -140,7 +143,7 @@ describe("POST /api/gate/explain", () => {
   it("changes nothing: no audit row, no trace, no fact, same live answer", async () => {
     await decide(bash("git status"));
     const before = counts();
-    const live = await deps.gate(bash("git status"));
+    const live = await deps.gate.decide(bash("git status"));
 
     await explain({ tainted: true, granted: true });
     await post("/api/gate/matrix", {
@@ -159,7 +162,7 @@ describe("POST /api/gate/explain", () => {
     expect(engine.once("tainted")).toBeNull();
     expect(engine.once("granted")).toBeNull();
     expect(engine.once("agent(_)")).toBeNull();
-    const after = await deps.gate(bash("git status"));
+    const after = await deps.gate.decide(bash("git status"));
     expect({ ...after, detail: undefined }).toEqual({
       ...live,
       detail: undefined,
@@ -242,7 +245,7 @@ describe("POST /api/gate/decisions/:id/reevaluate", () => {
       decision: "deny",
       rule: "default_deny/0",
     });
-    const id = store.gateDecisions({ limit: 1 }).rows[0]?.id;
+    const id = store.decisions.list({ limit: 1 }).rows[0]?.id;
     expect(
       (await post(`/api/gate/decisions/${id}/reevaluate`, {})).status,
     ).toBe(409);
@@ -272,6 +275,26 @@ describe("POST /api/gate/matrix", () => {
     expect(tainted.rows[0]?.cells[0]).toEqual({
       decision: "ask",
       rule: "tainted_thread/1",
+    });
+  });
+
+  it("answers allow to an asked cell when granted", async () => {
+    const cell = async (granted: boolean) => {
+      const res = await post("/api/gate/matrix", {
+        agents: ["builder"],
+        actions,
+        tainted: true,
+        granted,
+      });
+      return ((await res.json()) as Matrix).rows[0]?.cells[0];
+    };
+    expect(await cell(false)).toEqual({
+      decision: "ask",
+      rule: "tainted_thread/1",
+    });
+    expect(await cell(true)).toEqual({
+      decision: "allow",
+      rule: "approved/0",
     });
   });
 

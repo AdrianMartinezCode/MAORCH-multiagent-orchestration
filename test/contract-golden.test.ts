@@ -1060,7 +1060,11 @@ describe("http", () => {
   async function answer1(c: Case) {
     const o = world.open(
       c.gateDenies
-        ? { gate: async () => ({ decision: "deny", rule: "rules_error/0" }) }
+        ? {
+            gate: {
+              decide: async () => ({ decision: "deny", rule: "rules_error/0" }),
+            },
+          }
         : {},
     );
     try {

@@ -1,4 +1,4 @@
-import type { ThreadContext } from "../../ports/gate.ts";
+import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
 
