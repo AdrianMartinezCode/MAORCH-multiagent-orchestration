@@ -1,12 +1,11 @@
 import { expect, it } from "vitest";
 import type { CheckAgentExistsPort } from "../../../src/core/agent/ports/in/check-agent-exists.port.ts";
-import { FireDueSchedulesCommand } from "../../../src/core/schedule/commands/fire-due-schedules/fire-due-schedules.command.ts";
-import { FireDueSchedulesUseCase } from "../../../src/core/schedule/commands/fire-due-schedules/fire-due-schedules.use-case.ts";
+import { FireDueScheduleCommand } from "../../../src/core/schedule/commands/fire-due-schedule/fire-due-schedule.command.ts";
+import { FireDueScheduleUseCase } from "../../../src/core/schedule/commands/fire-due-schedule/fire-due-schedule.use-case.ts";
 import type { Schedule } from "../../../src/core/schedule/domain/model/schedule.ts";
 import type { ScheduleRepository } from "../../../src/core/schedule/ports/out/schedule.repository.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { aMessage } from "../fakes/a-message.ts";
-import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeScheduleRepository } from "../fakes/fake-schedule.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
@@ -57,19 +56,18 @@ function setup(broken?: string) {
     },
   });
   let threads = 0;
-  const clock = new FakeClock();
-  const useCase = new FireDueSchedulesUseCase(
+  const useCase = new FireDueScheduleUseCase(
     schedules,
     agents,
     { shortId: () => `s${++threads}` },
     send,
     unitOfWork,
     events,
-    clock,
   );
-  const fire = (list: Schedule[], now: Date | undefined = new Date(NOW)) =>
-    useCase.execute(new FireDueSchedulesCommand(list, now));
-  return { useCase, fire, stored, queue, events, clock, log, boom };
+  /** One call per schedule, as `main` does. */
+  const fire = (list: Schedule[], now = new Date(NOW)) =>
+    list.map((s) => useCase.execute(new FireDueScheduleCommand(s, now)));
+  return { fire, stored, queue, events, log, boom };
 }
 
 const thrownBy = (work: () => unknown): unknown => {
@@ -84,7 +82,7 @@ const thrownBy = (work: () => unknown): unknown => {
 it("starts the clock of a schedule seen for the first time without firing", () => {
   const s = setup();
 
-  expect(s.fire([hourly("report")])).toStrictEqual({ fired: 0, skipped: [] });
+  expect(s.fire([hourly("report")])).toStrictEqual(["not-due"]);
   expect(s.stored.lastFired("report")).toBe(NOW);
   expect(s.queue.messages).toEqual([]);
   expect(s.events.emitted).toEqual([]);
@@ -94,7 +92,7 @@ it("writes nothing for a schedule that is not yet due", () => {
   const s = setup();
   s.stored.setFired("report", HALF_AN_HOUR_AGO);
 
-  expect(s.fire([hourly("report")])).toStrictEqual({ fired: 0, skipped: [] });
+  expect(s.fire([hourly("report")])).toStrictEqual(["not-due"]);
   expect(s.stored.lastFired("report")).toBe(HALF_AN_HOUR_AGO);
   expect(s.queue.messages).toEqual([]);
   expect(s.events.emitted).toEqual([]);
@@ -115,7 +113,7 @@ it("fires a due schedule as a tell from the schedule in a new thread", () => {
     createdAt: aMessage().createdAt,
   };
 
-  expect(s.fire([hourly("report")])).toStrictEqual({ fired: 1, skipped: [] });
+  expect(s.fire([hourly("report")])).toStrictEqual(["fired"]);
   expect(s.queue.messages).toEqual([
     { ...message, status: "queued", attempts: 0 },
   ]);
@@ -128,63 +126,24 @@ it("gives each firing its own thread", () => {
   s.stored.setFired("a", TWO_HOURS_AGO);
   s.stored.setFired("b", TWO_HOURS_AGO);
 
-  expect(s.fire([hourly("a"), hourly("b")]).fired).toBe(2);
+  expect(s.fire([hourly("a"), hourly("b")])).toStrictEqual(["fired", "fired"]);
   expect(s.queue.messages.map((m) => m.thread)).toEqual(["t-s1", "t-s2"]);
-});
-
-it("uses the clock's time when the command has none", () => {
-  const s = setup();
-  s.clock.time = Date.parse(NOW);
-  s.stored.setFired("report", TWO_HOURS_AGO);
-
-  const out = s.useCase.execute(
-    new FireDueSchedulesCommand([hourly("report"), hourly("new")]),
-  );
-
-  expect(out).toStrictEqual({ fired: 1, skipped: [] });
-  expect(s.stored.lastFired("report")).toBe(NOW);
-  expect(s.stored.lastFired("new")).toBe(NOW);
 });
 
 it("skips a due schedule for an unknown agent and moves its clock on", () => {
   const s = setup();
   s.stored.setFired("report", TWO_HOURS_AGO);
 
-  expect(s.fire([hourly("report", "ghost")])).toStrictEqual({
-    fired: 0,
-    skipped: [{ name: "report", agent: "ghost" }],
-  });
+  expect(s.fire([hourly("report", "ghost")])).toStrictEqual(["skipped"]);
   expect(s.stored.lastFired("report")).toBe(NOW);
   expect(s.queue.messages).toEqual([]);
   expect(s.events.emitted).toEqual([]);
 });
 
-it("lists the skipped schedules in the schedules' order", () => {
-  const s = setup();
-  for (const name of ["z", "ok", "a"]) s.stored.setFired(name, TWO_HOURS_AGO);
-
-  const out = s.fire([
-    hourly("z", "ghost"),
-    hourly("ok"),
-    hourly("a", "phantom"),
-  ]);
-
-  expect(out).toStrictEqual({
-    fired: 1,
-    skipped: [
-      { name: "z", agent: "ghost" },
-      { name: "a", agent: "phantom" },
-    ],
-  });
-});
-
 it("does not report an unknown agent on a schedule seen for the first time", () => {
   const s = setup();
 
-  expect(s.fire([hourly("report", "ghost")])).toStrictEqual({
-    fired: 0,
-    skipped: [],
-  });
+  expect(s.fire([hourly("report", "ghost")])).toStrictEqual(["not-due"]);
   expect(s.stored.lastFired("report")).toBe(NOW);
 });
 

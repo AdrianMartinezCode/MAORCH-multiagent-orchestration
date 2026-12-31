@@ -11,12 +11,8 @@ export type Schedule = {
   at?: { hour: number; minute: number };
 };
 
-/** What one pass over the schedules did. */
-export type FiredSchedules = {
-  fired: number;
-  /** Due, but for an agent that does not exist; their clocks moved on. */
-  skipped: { name: string; agent: AgentId }[];
-};
+/** What became of one schedule: `skipped` is due, but for an unknown agent. */
+export type Firing = "fired" | "skipped" | "not-due";
 
 const MINUTE = 60_000;
 const UNIT_MS = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE };
