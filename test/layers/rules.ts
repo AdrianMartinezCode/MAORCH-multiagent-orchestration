@@ -619,12 +619,15 @@ function requiredExport(
   return typed.includes(suffix) ? [pascal(name), type] : undefined;
 }
 
-/** The technologies an out port may not name: one per out adapter folder. */
+/**
+ * The technologies an out port may not name: one per out adapter folder.
+ * `memory` is also what the memory feature stores, so a port may say it.
+ */
 function technologies(files: Record<string, string>): string[] {
   const folders = Object.keys(files).flatMap(
     (file) => /^src\/adapters\/out\/([^/]+)\//.exec(file)?.[1] ?? [],
   );
-  return [...new Set([...folders, "prolog"])];
+  return [...new Set([...folders, "prolog"])].filter((t) => t !== "memory");
 }
 
 /** Whether a run of words in `name` spells `tech` (`OpenAi`, `SQLite`). */

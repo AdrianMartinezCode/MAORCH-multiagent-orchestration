@@ -739,6 +739,10 @@ it("a port in ports/out names no technology", () => {
       "export interface ModelGateway {}\nexport type OpenAiOptions = string;",
     [prolog]: "export interface PrologGateway {}",
     [OUT]: "export interface TaskRepository {}",
+    // `memory` is the feature's name too.
+    "src/adapters/out/memory/a.ts": "",
+    "src/features/memory/ports/out/memory-change.repository.ts":
+      "export interface MemoryChangeRepository {}",
     // An adapter may name its technology.
     "src/adapters/out/sqlite/sqlite-task.repository.ts":
       "export class SqliteTaskRepository {}",

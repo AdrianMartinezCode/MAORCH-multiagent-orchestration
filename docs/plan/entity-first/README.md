@@ -44,6 +44,7 @@ The live server runs from the main checkout, which is not updated until the last
 ## Changes to the standards
 
 - E0: a feature's `index.ts` is its module and may build its own use cases; `contract` and `sdk` may not import `ports/out`, so shared row types live in `domain/model/`; domain services keep a suffix.
+- E1: an out port may not name a technology, checked against the folders of `adapters/out/`; `memory` is excepted, since the feature has that name. The port that reads the human's Claude Code notes is named after the notes, not after Claude (E8).
 
 ## Found on the way
 
