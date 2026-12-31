@@ -18,7 +18,9 @@ import type { TaskChange } from "../task/domain/model/task-change.ts";
 import {
   callerBody,
   hasInbox,
+  resumedBody,
   taskBody,
+  timedOutTwice,
 } from "../task/domain/model/task-notice.ts";
 import type { TaskState } from "../task/domain/model/task-state.ts";
 import {
@@ -28,7 +30,7 @@ import {
   emitCancelled,
   endThread,
 } from "./dismiss.ts";
-import { resumedBody, timedOutTwice, timeoutCount } from "./task-timeout.ts";
+import { timeoutCount } from "./task-timeout.ts";
 
 /** What the task operations read and write: the queue, tasks, and what waits on the human. */
 export type TaskOpsStore = Pick<

@@ -17,6 +17,14 @@ export const taskBody = (task: Task) =>
     task.workspace ? `Workspace: ${task.workspace}\n\n` : ""
   }${task.input}`;
 
+/** What an agent caller reads after the first timeout. */
+export const resumedBody = (task: Task, error: string): string =>
+  `Task ${task.id} (${task.agent}) timed out (${error}) and was resumed once. Nothing to do; it fails if it times out again.`;
+
+/** The error a task fails with after its second timeout. */
+export const timedOutTwice = (error: string): string =>
+  `timed out twice: ${error}`;
+
 /** What the caller reads when the task asks or ends. */
 export function callerBody(task: Task, question?: string): string {
   const head = `Task ${task.id} (${task.agent})`;

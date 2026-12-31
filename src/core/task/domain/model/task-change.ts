@@ -1,5 +1,15 @@
+// Until E3 and E5 move what waits on the human, the type stays with dismiss.ts.
+import type { CancelledThread } from "../../../app/dismiss.ts";
 import type { Caller } from "../../../domain/caller.ts";
-import type { AgentId, TeamId } from "../../../domain/types.ts";
+import type { AgentId, Envelope, TeamId } from "../../../domain/types.ts";
+
+export type { CancelledThread };
+
+/** What applying changes queued and cancelled, to announce after the commit. */
+export type TaskChangeResult = {
+  queued: Envelope[];
+  cancelled: CancelledThread[];
+};
 
 /** A task change a turn asked for, applied only when the turn commits. */
 export type TaskChange =

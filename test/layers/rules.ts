@@ -120,7 +120,30 @@ export type AppPair = readonly [from: string, to: string];
  * import. Add one only while a slice needs it; the test fails on a pair no
  * import uses.
  */
-export const LEGACY_APP_IMPORTS: readonly AppPair[] = [];
+export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
+  // What ends a thread and what it dismissed stay in core/app/dismiss.ts until
+  // E3 (approvals) and E5 (questions) move them; those epics remove these.
+  [
+    "src/core/task/domain/model/task-change.ts",
+    "src/core/app/dismiss.ts", // the CancelledThread type only
+  ],
+  [
+    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/fail-task/fail-task.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
 const BRIDGE = new Set([

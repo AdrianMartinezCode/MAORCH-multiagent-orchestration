@@ -35,11 +35,3 @@ export function resumeNote(
 /** The note first, then the prompt. */
 export const withNote = (note: string | undefined, prompt: string): string =>
   note === undefined ? prompt : `${note}\n\n${prompt}`;
-
-/** What an agent caller reads after the first timeout. */
-export const resumedBody = (task: Task, error: string): string =>
-  `Task ${task.id} (${task.agent}) timed out (${error}) and was resumed once. Nothing to do; it fails if it times out again.`;
-
-/** The error a task fails with after its second timeout. */
-export const timedOutTwice = (error: string): string =>
-  `timed out twice: ${error}`;
