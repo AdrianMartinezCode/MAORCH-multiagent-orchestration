@@ -33,10 +33,10 @@ The live server runs from the main checkout, which is not updated until the last
 | E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | on `main` (PR 273) |
 | E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | on `main` (PR 274, [plan](e2-task.md)) |
 | E3 | Approval and question | Spec: [e3-approval-question.md](e3-approval-question.md). `core/approval`, `core/question`, both features merged in | on `main` (PR 275) |
-| E4 | Agent, team, plugin ids | Spec: [e4-agent-plugin.md](e4-agent-plugin.md). `core/agent`, `core/plugin`, `Definitions` split | done |
-| E5 | Message, schedule, subscription | Spec: [e5-message-schedule-subscription.md](e5-message-schedule-subscription.md). `core/message`, `core/schedule`, `core/subscription`, `core/external-caller` | |
-| E6 | Gate | `core/gate`, `ActionPolicy` | |
-| E7 | Turn and engine | `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | |
+| E4 | Agent, team, plugin ids | Spec: [e4-agent-plugin.md](e4-agent-plugin.md). `core/agent`, `core/plugin`, `Definitions` split | on `main` (PR 276) |
+| E5 | Message, schedule, subscription | Spec: [e5-message-schedule-subscription.md](e5-message-schedule-subscription.md). `core/message`, `core/schedule`, `core/subscription`, `core/external-caller` | built, checked and reviewed |
+| E6 | Gate | Spec: [e6-gate.md](e6-gate.md). `core/gate`, `ActionPolicy` | |
+| E7 | Turn and engine | Spec: [e7-turn-engine.md](e7-turn-engine.md). `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | |
 | E8 | Small features | `memory`, `feedback`, `plans`, `workflows`, `plugins` | |
 | E9 | Evals | `features/evals` | |
 | E10 | Close | Readers, `main` modules, the legacy list and `core/{domain,app}`, `ports/` gone, docs, a full audit, the page checked in a browser | |
@@ -50,6 +50,7 @@ The live server runs from the main checkout, which is not updated until the last
 
 - E3, from its review: a factory may build a value; two entities that need each other; a route's own wording for a refusal lives in the error mapper.
 - E4: an out port may return another out port of its entity (a repository of readers). From its review: the layer test refuses a repository, reader or gateway of `adapters/out` anywhere but in `main` and `adapters/out`.
+- E5: a command that waits may carry a `signal`, as a query does. A repository, queue or reader of another entity may wait on the layer test's list while its owner has no use case for it, never in a domain.
 
 ## Found on the way
 
@@ -59,5 +60,7 @@ The live server runs from the main checkout, which is not updated until the last
 - Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - Since E3, deciding or answering something that another process decided at the same moment is a 409, no longer a 500: the check and the write are in one transaction.
 - Since E4, `pnpm cli memory` and `memory import` print the warning about an unreadable `data/plugins.json` on stderr, as the other commands do: they list agents with the same query. Their output and exit code are the same.
+- Since E5, `POST /api/messages` answers 500 to an unexpected failure, such as a database error. It answered 400 to any error.
+- `report_behaviour` tells an outside session that the verdict "reaches you as a notice", but `human` asks for the investigation, and a session is only told about its own task trees: the notice never comes. Not changed; the tool still subscribes the session (`SubscribeCommand.unchecked`).
 - A feature's files and the feature registry import each other, so a test that loads one feature file first gets a registry with holes. Every entry point of the program loads them in a good order. E8 should make the features not reach the registry.
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.

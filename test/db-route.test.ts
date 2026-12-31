@@ -8,6 +8,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const AUTH = { authorization: "Bearer t" };
 let root: string;
@@ -27,7 +28,7 @@ beforeEach(() => {
     ...prolog(root),
   });
   for (let i = 1; i <= 5; i++) {
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",

@@ -3,6 +3,9 @@ import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
+import { SendMessageCommand } from "../../../src/core/message/commands/send-message/send-message.command.ts";
+import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
+import { CheckThreadBusyUseCase } from "../../../src/core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -18,7 +21,6 @@ import { SettleTaskRunUseCase } from "../../../src/core/task/commands/settle-tas
 import { StartTaskRunUseCase } from "../../../src/core/task/commands/start-task-run/start-task-run.use-case.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
-import type { StoredMessage } from "../../../src/ports/store/queue.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
@@ -28,6 +30,7 @@ import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
+import { sendMessageInto } from "../fakes/send-message-into.ts";
 
 export function setup() {
   const tasks = new InMemoryTaskRepository();
@@ -41,7 +44,8 @@ export function setup() {
   const clock = new FakeClock();
   const moveTask = new MoveTaskUseCase(tasks, clock);
 
-  const notify = new NotifyTaskCallerUseCase(queue);
+  const send = sendMessageInto(queue);
+  const notify = new NotifyTaskCallerUseCase(send);
   const dismissWaits = new DismissThreadWaitsUseCase(
     new DismissApprovalsUseCase(approvals, clock),
     new DismissQuestionsUseCase(questions, clock),
@@ -67,14 +71,16 @@ export function setup() {
 
   /** A message in the task's thread, already in the queue. */
   const message = (id: string, more: Partial<StoredMessage> = {}) => {
-    const { id: messageId } = queue.enqueue({
-      thread: Task.threadOf(id),
-      from: "boss",
-      to: "worker",
-      kind: "task",
-      body: "go",
-      hops: 0,
-    });
+    const { id: messageId } = send.execute(
+      new SendMessageCommand({
+        thread: Task.threadOf(id),
+        from: "boss",
+        to: "worker",
+        kind: "task",
+        body: "go",
+        hops: 0,
+      }),
+    );
     const stored = queue.get(messageId);
     if (!stored) throw new Error(`no message ${messageId}`);
     return Object.assign(stored, more);
@@ -99,6 +105,7 @@ export function setup() {
       tasks,
       moveTask,
       queue,
+      send,
       endThread,
       cancelSubtasks,
       notify,
@@ -108,7 +115,7 @@ export function setup() {
     settle: new SettleTaskRunUseCase(
       tasks,
       moveTask,
-      queue,
+      new CheckThreadBusyUseCase(queue),
       new ListPendingApprovalsUseCase(approvals),
       new ListPendingQuestionsUseCase(questions),
       holds,
@@ -119,7 +126,7 @@ export function setup() {
     failRun: new FailTaskRunUseCase(
       tasks,
       queue,
-      queue,
+      new CheckThreadBusyUseCase(queue),
       unitOfWork,
       events,
       fail,

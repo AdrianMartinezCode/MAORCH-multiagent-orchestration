@@ -20,6 +20,7 @@ import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
 import {
@@ -145,7 +146,7 @@ describe("dismissal on cancel", () => {
     tree();
     const own = pendingApproval(h.store, "task:t_a", "one");
     const deep = pendingApproval(h.store, "task:t_b", "two");
-    const m = h.store.enqueue({
+    const m = enqueue(h.store, {
       thread: "task:t_a",
       from: "external:term",
       to: "agent-t_a",

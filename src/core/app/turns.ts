@@ -1,8 +1,8 @@
 import type { Ids } from "../../ports/ids.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
-import type { Envelope } from "../domain/message.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { ToolCall } from "../domain/tool.ts";
+import type { Message } from "../message/domain/model/message.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { Outgoing } from "./act.ts";
@@ -23,7 +23,7 @@ export type HookCall = {
 export type OpenTurn = {
   token: string;
   agent: AgentFolderReader;
-  message: Envelope;
+  message: Message;
   /** The worktree the turn runs in; edits must stay inside it. */
   workdir: string;
   /** Allowed agentbus sends, held until the runner commits the turn. */

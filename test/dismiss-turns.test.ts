@@ -17,6 +17,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
@@ -44,7 +45,7 @@ const answered = () =>
 
 /** A really claimed message in `task:t_a`, for `commitTurn` to complete. */
 function claim(to: string) {
-  h.store.enqueue({
+  enqueue(h.store, {
     thread: "task:t_a",
     from: "agent-t_p",
     to,

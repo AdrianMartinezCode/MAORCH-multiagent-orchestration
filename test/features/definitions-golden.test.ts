@@ -30,8 +30,8 @@ import { listWorkflows } from "../../src/adapters/out/definitions/workflow-listi
 import { loadWorkflow } from "../../src/adapters/out/definitions/workflows.ts";
 import { buildContext, systemMessage } from "../../src/core/app/context.ts";
 import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
-import type { Envelope } from "../../src/core/domain/message.ts";
 import { renderRouter } from "../../src/core/domain/workflows/router.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { systemClock } from "../clock.ts";
 import { golden, Masker } from "./golden.ts";
 
@@ -86,7 +86,7 @@ function loaded(agent: Agent) {
 const loadAll = () =>
   loadAgents(agentsDir, memoryRoot).map((a) => [a.id, loaded(a)] as const);
 
-const trigger: Envelope = {
+const trigger: Message = {
   id: "m-trigger",
   thread: "thread-1",
   from: "human",

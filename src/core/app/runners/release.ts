@@ -1,6 +1,6 @@
 import type { TurnResult } from "../../../ports/runner.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
-import type { Envelope } from "../../domain/message.ts";
+import type { Message } from "../../message/domain/model/message.ts";
+import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 
 /**
  * What a runner reports for a turn that did not commit: cancelled when the
@@ -9,7 +9,7 @@ import type { Envelope } from "../../domain/message.ts";
  */
 export function releaseOrCancelled(
   store: Pick<MessageQueue, "get" | "release">,
-  message: Envelope,
+  message: Message,
   error: string,
   opts: { timedOut?: boolean } = {},
 ): TurnResult {

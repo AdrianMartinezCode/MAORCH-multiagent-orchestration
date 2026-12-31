@@ -5,23 +5,24 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callExternalTool } from "../../../../src/adapters/in/mcp/external.ts";
+import type { ExternalDeps } from "../../../../src/adapters/in/mcp/subscription/subscription.tools.ts";
 import { gitWorkspace } from "../../../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
 import { RefusedError } from "../../../../src/core/shared/refused.error.ts";
-import type { FeatureDeps } from "../../../../src/features/feature-deps.ts";
 import type { Workspace } from "../../../../src/ports/workspace.ts";
 import { systemClock } from "../../../clock.ts";
 import { Harness } from "../../../harness.ts";
 import { prolog } from "../../../prolog.ts";
 import { fsProject, type TestProject } from "../../../support/agents.ts";
+import { addExternal } from "../../../support/externals.ts";
 import { moveTask, seedTask } from "../../../support/seed-task.ts";
 import { withTasks } from "../../../support/tasks.ts";
 
 type Args = Record<string, unknown>;
 
 let h: Harness;
-let deps: FeatureDeps;
+let deps: ExternalDeps;
 let project: TestProject;
 /** The folders `create_task` asked the workspace port for. */
 let folders: (string | undefined)[];
@@ -40,7 +41,7 @@ beforeEach(() => {
       ),
     );
   }
-  h.store.externals.add("term");
+  addExternal(h.store.externals, "term");
   folders = [];
   // Records what was asked for; every task gets the agent's default folder.
   const workspace: Workspace = {

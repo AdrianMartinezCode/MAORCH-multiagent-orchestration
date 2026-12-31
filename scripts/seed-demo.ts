@@ -12,11 +12,14 @@ import { join } from "node:path";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemClock } from "../src/adapters/out/system/clock.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
+import { SendMessageCommand } from "../src/core/message/commands/send-message/send-message.command.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import { externalCallerModule } from "../src/main/external-caller.module.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
 import { questionModule } from "../src/main/question.module.ts";
@@ -73,21 +76,23 @@ function human(
   body: string,
   thread: string,
   team?: string,
-): Envelope {
-  return store.enqueue({
-    thread,
-    from: "human",
-    to,
-    kind: "tell",
-    body,
-    hops: 0,
-    ...(team && { team }),
-  });
+): Message {
+  return message.sendMessage.execute(
+    new SendMessageCommand({
+      thread,
+      from: "human",
+      to,
+      kind: "tell",
+      body,
+      hops: 0,
+      ...(team && { team }),
+    }),
+  );
 }
 
 /** Claims `msg` and commits a turn for it, like a runner would. */
 function turn(
-  msg: Envelope,
+  msg: Message,
   output: string,
   opts: {
     sends?: { to: AgentId; body: string }[];
@@ -95,7 +100,7 @@ function turn(
     metrics?: TurnMetrics;
     question?: { question: string; options: string[]; id: string };
   } = {},
-): Envelope[] {
+): Message[] {
   const claimed = store.claimNext(msg.to);
   if (claimed?.id !== msg.id) throw new Error(`expected to claim ${msg.id}`);
   const sends = opts.sends ?? [];
@@ -184,10 +189,25 @@ function turn(
 
 // No listeners while seeding: the commits' events reach nobody.
 const events = new EventBus();
-const message = messageModule({ store, events, clock: systemClock });
+const message = messageModule({
+  store,
+  events,
+  clock: systemClock,
+  ids: systemIds,
+});
 const tasks = {
   ...taskLifecycleModule({ store, events, clock: systemClock, message }),
-  ...questionModule({ store, events, clock: systemClock, message }),
+  ...questionModule({
+    store,
+    events,
+    clock: systemClock,
+    message,
+    externalCallers: externalCallerModule({
+      store,
+      clock: systemClock,
+      ids: systemIds,
+    }),
+  }),
 };
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.

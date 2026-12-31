@@ -16,6 +16,7 @@ import type { OpenTurn } from "../../../core/app/turns.ts";
 import { stepDecision } from "../../../core/domain/gate.ts";
 import type { ToolCall } from "../../../core/domain/tool.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FeatureStore } from "../../../features/feature-deps.ts";
@@ -24,10 +25,9 @@ import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 
 export type AgentbusDeps = {
-  store: FeatureStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  store: FeatureStore & Pick<ThreadReader, "threadTurns" | "threadTainted">;
   tasks: TaskReads & {
     applyTaskChanges: ApplyTaskChangesPort;
     announceEndedThreads: AnnounceEndedThreadsPort;

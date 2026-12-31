@@ -4,16 +4,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { desktopEntry } from "../src/adapters/in/cli/commands.ts";
+import { desktopEntry } from "../src/adapters/in/cli/external-caller/add-external-caller.cli.ts";
 import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
 import { externalTools } from "../src/adapters/in/mcp/external.ts";
-import { NOTICE_TOOLS } from "../src/adapters/in/mcp/external-notices.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
+import { NOTICE_TOOLS } from "../src/adapters/in/mcp/subscription/subscription.tools.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 
 const BASE = "http://127.0.0.1:7777";
 let h: Harness;
@@ -72,7 +73,7 @@ describe("stdio bridge (ADR 0072)", () => {
   });
 
   it("lists the external task tools and forwards calls as the caller", async () => {
-    const { token } = h.store.externals.add("desk");
+    const { token } = addExternal(h.store.externals, "desk");
     const client = await bridged(token);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(
@@ -104,7 +105,7 @@ describe("stdio bridge (ADR 0072)", () => {
   });
 
   it("forwards give_feedback and list_feedback, which the task tools did not cover (ADR 0141)", async () => {
-    const { token } = h.store.externals.add("desk");
+    const { token } = addExternal(h.store.externals, "desk");
     const client = await bridged(token);
     const created = JSON.parse(
       body(
@@ -136,7 +137,7 @@ describe("stdio bridge (ADR 0072)", () => {
   });
 
   it("sends its Claude session, so the session follows what it creates (ADR 0118)", async () => {
-    const { token } = h.store.externals.add("desk");
+    const { token } = addExternal(h.store.externals, "desk");
     const client = await bridged(token, undefined, "sess-1");
     expect(client.getInstructions()).toMatch(/session sess-1/);
     const created = JSON.parse(

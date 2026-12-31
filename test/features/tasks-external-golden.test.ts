@@ -3,6 +3,7 @@
 // feature (phase 8b). GOLDEN_RECORD=1 rewrites
 // test/features/tasks-external-golden.json (then run pnpm format); otherwise
 // any difference fails.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -15,6 +16,7 @@ import type { GateResult } from "../../src/core/domain/gate.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import { systemClock } from "../clock.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { moveTask } from "../support/seed-task.ts";
 import { golden } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
@@ -97,15 +99,15 @@ async function call(
 
 /** An outside caller `term` and a client for it. */
 async function term(hono: Hono, session?: string) {
-  const token = w.store.externals.add("term").token;
+  const token = addExternal(w.store.externals, "term").token;
   return mcp(hono, token, session);
 }
 
 describe("outside task tools golden (before phase 8b)", () => {
   it("1. tool lists over HTTP and the stdio bridge", async () => {
     const hono = app();
-    const plain = w.store.externals.add("plain").token;
-    const granted = w.store.externals.add("granted", {
+    const plain = addExternal(w.store.externals, "plain").token;
+    const granted = addExternal(w.store.externals, "granted", {
       canApprove: true,
     }).token;
     check(

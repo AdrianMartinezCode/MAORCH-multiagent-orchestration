@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
-import { SUBAGENT_TOOLS } from "../../../core/app/queries/subagents.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
+import { SUBAGENT_TOOLS } from "../../../core/turn/domain/model/subagent.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
 
 export class SqliteSteps implements StepStore {

@@ -1,6 +1,6 @@
 import type { AgentRunner, TurnResult } from "../../ports/runner.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
-import type { Envelope } from "../domain/message.ts";
+import type { Message } from "../message/domain/model/message.ts";
 import { runTurn, type TurnDeps } from "./runners/native.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
 import { whenFree } from "./when-free.ts";
@@ -10,7 +10,7 @@ export class NativeRunner implements AgentRunner {
   constructor(private readonly deps: TurnDeps) {}
 
   async deliver(
-    message: Envelope,
+    message: Message,
     agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {

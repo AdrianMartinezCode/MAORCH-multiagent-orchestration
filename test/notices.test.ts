@@ -7,10 +7,20 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   sessionFrom,
   waitNoticesCommand,
-} from "../src/adapters/in/cli/notices-command.ts";
-import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
-import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
+} from "../src/adapters/in/cli/subscription/notices-command.ts";
+import { hookEntry } from "../src/adapters/in/cli/subscription/notices-hook.ts";
+import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
+import { systemClock } from "./clock.ts";
+import { Harness, text } from "./harness.ts";
+import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { seedQuestion } from "./support/seed-question.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import {
   deliverNotices,
   parseTarget,
@@ -18,16 +28,7 @@ import {
   subscribe,
   waitingNow,
   waitNotices,
-} from "../src/core/app/notices.ts";
-import type { Subscriber } from "../src/ports/store/subscription.ts";
-import { systemClock } from "./clock.ts";
-import { Harness, text } from "./harness.ts";
-import { prolog } from "./prolog.ts";
-import { fsProject, projectDeps } from "./support/agents.ts";
-import { createApp } from "./support/app.ts";
-import { requestApproval } from "./support/seed-approval.ts";
-import { seedQuestion } from "./support/seed-question.ts";
-import { moveTask, seedTask } from "./support/seed-task.ts";
+} from "./support/subscriptions.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
@@ -60,7 +61,7 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 

@@ -21,6 +21,7 @@ import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 const PORT = 7777;
@@ -59,7 +60,7 @@ beforeEach(() => {
     turns,
     ...prolog(join(root, "agents")),
   });
-  store.enqueue({
+  enqueue(store, {
     thread: "t1",
     from: "planner",
     to: "coder",

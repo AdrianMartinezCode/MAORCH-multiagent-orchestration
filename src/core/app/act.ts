@@ -4,13 +4,11 @@ import type { EventPublisher } from "../../ports/events.ts";
 import type { Gate, ThreadContext } from "../../ports/gate.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { AuditEntry } from "../../ports/store/audit.ts";
-import type { MessageQueue } from "../../ports/store/queue.ts";
 import type {
   FeatureRepositories,
   Repositories,
   Transactional,
 } from "../../ports/store/store.ts";
-import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { AgentTool } from "../agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
 import type { CheckAgentExistsPort } from "../agent/ports/in/check-agent-exists.port.ts";
@@ -33,9 +31,11 @@ import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-reject
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
 import type { GateResult } from "../domain/gate.ts";
-import type { Envelope } from "../domain/message.ts";
 import type { ToolCall } from "../domain/tool.ts";
+import type { Message } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
 import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { ListPluginsPort } from "../plugin/ports/in/list-plugins.port.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
@@ -61,7 +61,7 @@ export type ActStore = Pick<
 > &
   Transactional &
   Pick<Repositories, "approvals" | "questions" | "tasks"> &
-  Pick<ThreadQueries, "threadMessages"> &
+  Pick<ThreadReader, "threadMessages"> &
   FeatureRepositories;
 
 /** What entry points and tool calls ask of the approvals (ADR 0206). */
@@ -117,7 +117,7 @@ export type EntityDeps = {
 };
 
 /** A message a turn wants to send; enqueued only when the turn commits. */
-export type Outgoing = Omit<Envelope, "id" | "createdAt">;
+export type Outgoing = Omit<Message, "id" | "createdAt">;
 
 /**
  * What the plugin tools of an agent with `manages_plugins` need to reach the
@@ -150,7 +150,7 @@ export type TaskReads = {
 };
 
 export type ActContext = {
-  trigger: Envelope;
+  trigger: Message;
   spec: AgentSpec;
   agent: AgentFolderReader;
   gate: Gate;

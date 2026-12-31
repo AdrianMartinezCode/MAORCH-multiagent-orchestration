@@ -1,9 +1,12 @@
 // Characterization of the two MCP endpoints: what each agent and outside
 // caller is offered, and what a call with bad arguments answers.
+
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { loadAllAgents } from "../../src/adapters/out/definitions/agents.ts";
+import { addExternal } from "../support/externals.ts";
+import { enqueue } from "../support/messages.ts";
 import { snapshot } from "./snapshot.ts";
 import type { Opened, World } from "./world.ts";
 
@@ -52,7 +55,7 @@ function internal(world: World, o: Opened, agentId: string): Call {
     o.memoryRoot,
   ).find((a) => a.id === agentId);
   if (!agent) throw new Error(`no agent ${agentId}`);
-  const message = o.store.enqueue({
+  const message = enqueue(o.store, {
     thread: "t-contract",
     from: "human",
     to: agentId,
@@ -66,7 +69,11 @@ function internal(world: World, o: Opened, agentId: string): Call {
 
 /** The outside endpoint, as a new external caller. */
 function outside(o: Opened, name: keyof typeof CALLERS): Call {
-  const { token } = o.store.externals.add(`contract-${name}`, CALLERS[name]);
+  const { token } = addExternal(
+    o.store.externals,
+    `contract-${name}`,
+    CALLERS[name],
+  );
   return client(o, "/mcp/external", token);
 }
 

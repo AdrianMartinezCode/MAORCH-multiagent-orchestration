@@ -15,6 +15,7 @@ import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
@@ -22,7 +23,7 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
     new ReadTaskFeedQuery(caller, cursor),
   );
 
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
@@ -40,12 +41,12 @@ afterEach(() => h.cleanup());
 const TIMEOUT = "claude timed out after 900000 ms";
 
 /** The runner's resume note, read from the module the feature adds. */
-async function noteFor(message: Envelope) {
+async function noteFor(message: Message) {
   const { resumeNote } = await import("../src/core/app/task-timeout.ts");
   return resumeNote(h.store, message);
 }
 
-type Step = (message: Envelope) => TurnResult;
+type Step = (message: Message) => TurnResult;
 
 /** What a runner reports when its own turn timer stopped the turn. */
 const timesOut: Step = (m) =>
@@ -79,7 +80,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
   const agents = new Map(
     ids.map((id) => [id, new Agent({ dir: h.writeAgent(id, []) })]),
   );
-  const delivered: Envelope[] = [];
+  const delivered: Message[] = [];
   const notes: (string | undefined)[] = [];
   const native: AgentRunner = {
     deliver: async (message) => {
@@ -113,7 +114,7 @@ function startTask(by: Caller = "human") {
     input: "Draft the intro.",
     ...(by === "lead" && { replyThread: "t1" }),
   });
-  const message = h.store.enqueue({
+  const message = enqueue(h.store, {
     thread: task.thread,
     from: by,
     to: "writer",
@@ -201,7 +202,7 @@ describe("a timed-out turn is resumed once", () => {
   it("a second timeout fails the task even while its thread has other work, and ends the subtasks", async () => {
     const { dispatcher } = setup([timesOut]);
     const { task } = startTask("lead");
-    const other = h.store.enqueue({
+    const other = enqueue(h.store, {
       thread: task.thread,
       from: "lead",
       to: "writer",
@@ -288,7 +289,7 @@ describe("a timed-out turn is resumed once", () => {
         (m) => (m.kind === "task" ? (mine[own++] as Step)(m) : finishes(m)),
       ]);
       const { task } = startTask("lead");
-      h.store.enqueue({
+      enqueue(h.store, {
         thread: task.thread,
         from: "lead",
         to: "writer",

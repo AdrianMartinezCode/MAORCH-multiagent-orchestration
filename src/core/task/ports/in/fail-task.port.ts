@@ -1,5 +1,5 @@
-import type { Envelope } from "../../../domain/message.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { UseCase } from "../../../shared/use-case.ts";
 import type { FailTaskCommand } from "../../commands/fail-task/fail-task.command.ts";
 
@@ -10,5 +10,5 @@ import type { FailTaskCommand } from "../../commands/fail-task/fail-task.command
 export interface FailTaskPort
   extends UseCase<
     FailTaskCommand,
-    { notice: Envelope | null; ended: EndedThread[] }
+    { notice: Message | null; ended: EndedThread[] }
   > {}

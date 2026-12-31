@@ -10,6 +10,7 @@ import { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 import { CheckApprovalGrantUseCase } from "../../../src/core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
+import { FindExternalCallerUseCase } from "../../../src/core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import type { EndedThread } from "../../../src/core/message/domain/model/ended-thread.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
@@ -22,6 +23,7 @@ import { FakeClock } from "../fakes/fake-clock.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
+import { sendMessageInto } from "../fakes/send-message-into.ts";
 
 const ended: EndedThread & { why: string } = {
   thread: "chat",
@@ -75,14 +77,16 @@ function setup(over: Partial<Approval> = {}) {
   const announced: EndedThread[][] = [];
   const granted = new Set(["x"]);
   const grantAsked: Caller[] = [];
-  const checkGrant = new CheckApprovalGrantUseCase({
-    get: (name) => ({
-      name,
-      canApprove: granted.has(name),
-      trustsAnswers: false,
-      createdAt: "2026-01-01T00:00:00.000Z",
+  const checkGrant = new CheckApprovalGrantUseCase(
+    new FindExternalCallerUseCase({
+      get: (name) => ({
+        name,
+        canApprove: granted.has(name),
+        trustsAnswers: false,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      }),
     }),
-  });
+  );
   // The caller's trees hold every task but t_other.
   const listApprovals = new ListApprovalsUseCase(
     { execute: () => approvals.pending() },
@@ -101,6 +105,7 @@ function setup(over: Partial<Approval> = {}) {
   const useCase = new DecideApprovalUseCase(
     approvals,
     messages,
+    sendMessageInto(messages),
     unitOfWork,
     {
       execute: ({ thread }) => {

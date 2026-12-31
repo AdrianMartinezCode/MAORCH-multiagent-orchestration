@@ -1,4 +1,5 @@
 // Cancelling a task stops the tasks below it (ADR 0090).
+
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
@@ -10,6 +11,7 @@ import { ListTasksQuery } from "../src/core/task/queries/list-tasks/list-tasks.q
 import { ListTasksUseCase } from "../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { applyChanges, taskPorts } from "./support/tasks.ts";
 
@@ -29,7 +31,7 @@ function task(id: string, agent: string, by: Caller, parent?: string) {
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
   moveTask(h.store.tasks, id, "working");
-  const m = h.store.enqueue({
+  const m = enqueue(h.store, {
     thread: t.thread,
     from: by,
     to: agent,

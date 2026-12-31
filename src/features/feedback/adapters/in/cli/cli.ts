@@ -4,8 +4,8 @@ import {
   type CommandContext,
   UsageError,
 } from "../../../../../adapters/in/cli/commands.ts";
-import { claimsFrom } from "../../../../../adapters/in/cli/transcript-claims.ts";
-import { humanMessages } from "../../../../../adapters/in/cli/transcript-reactions.ts";
+import { claimsFrom } from "../../../../../adapters/in/cli/subscription/transcript-claims.ts";
+import { humanMessages } from "../../../../../adapters/in/cli/subscription/transcript-reactions.ts";
 import { SqliteTaskRepository } from "../../../../../adapters/out/sqlite/sqlite-task.repository.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import {

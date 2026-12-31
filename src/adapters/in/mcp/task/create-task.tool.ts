@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { subscribe } from "../../../../core/app/notices.ts";
 import type { Caller } from "../../../../core/domain/caller.ts";
 import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
-import { CreateTaskCommand } from "../../../../core/task/commands/create-task/create-task.command.ts";
+import { CreateFollowedTaskCommand } from "../../../../core/subscription/commands/create-followed-task/create-followed-task.command.ts";
 import { WaitForTaskQuery } from "../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
-import type { FeatureTasks } from "../../../../features/feature-deps.ts";
+import type {
+  FeatureSubscriptions,
+  FeatureTasks,
+} from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, text, toolSchema } from "../tool-schema.ts";
 import { waitSeconds } from "./task.args.ts";
@@ -31,19 +33,24 @@ export const createTaskTool = {
   inputSchema: toolSchema(schema),
   async call(
     deps: {
-      tasks: Pick<FeatureTasks, "createTask" | "waitForTask">;
-      store: Parameters<typeof subscribe>[0];
+      tasks: Pick<FeatureTasks, "waitForTask">;
+      subscriptions: Pick<FeatureSubscriptions, "createFollowedTask">;
     },
     caller: Caller,
     args: Record<string, unknown>,
     session: string,
   ) {
     const { agent, input, workspace, wait_seconds } = parseArgs(schema, args);
-    const task = await deps.tasks.createTask.execute(
-      new CreateTaskCommand(caller, agent, input, "external", workspace),
-    );
     // The session that asked hears what its task needs (ADR 0118).
-    subscribe(deps.store, { caller, session }, `task:${task.id}`);
+    const task = await deps.subscriptions.createFollowedTask.execute(
+      new CreateFollowedTaskCommand(
+        { caller, session },
+        agent,
+        input,
+        "external",
+        workspace,
+      ),
+    );
     return taskResponse(
       wait_seconds
         ? await deps.tasks.waitForTask.execute(

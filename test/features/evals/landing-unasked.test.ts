@@ -17,6 +17,7 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
 import { dismissApprovals } from "../../support/seed-approval.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
@@ -97,7 +98,7 @@ const propose = (files: string[] = [CASE], branch = BRANCH) =>
 const twice = () => [[propose()], [text("done")], [propose()], [text("done")]];
 
 const tell = (from: "human" | "source:ci" = "human", to = "eval-lead") =>
-  store.enqueue({
+  enqueue(store, {
     thread: "t1",
     from,
     to,

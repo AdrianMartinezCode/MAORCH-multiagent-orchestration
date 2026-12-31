@@ -8,10 +8,11 @@ import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
+import { enqueue as put } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -84,7 +85,7 @@ function start(
     parallel?: number;
     rule?: string;
     brokenAgent?: boolean;
-    deliver?: (message: Envelope) => Promise<TurnResult>;
+    deliver?: (message: Message) => Promise<TurnResult>;
   } = {},
 ) {
   const gate: Gate = async () =>
@@ -128,7 +129,7 @@ function start(
 }
 
 const enqueue = (to: string, body: string, thread = `thread-${body}`) =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  put(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 function enqueueTask(to: string, body: string) {
   const task = seedTask(store.tasks, {
@@ -149,7 +150,7 @@ async function until(what: string, condition: () => boolean) {
 }
 
 /** A turn the runner ends as failed, which the dispatcher then settles. */
-const failTurn = (message: Envelope): TurnResult => {
+const failTurn = (message: Message): TurnResult => {
   store.fail(message.id, "boom");
   return { status: "failed", error: "boom" };
 };

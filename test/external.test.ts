@@ -11,6 +11,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
@@ -47,7 +48,7 @@ function setup(writer: FakeScript = [[text("The answer.")]]) {
     port: PORT,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
   return out;
 }
 
@@ -77,11 +78,13 @@ async function call(
 
 describe("outside callers (ADR 0066)", () => {
   it("stores only a token hash; removing a caller revokes it", () => {
-    const { token: t } = h.store.externals.add("desk");
+    const { token: t } = addExternal(h.store.externals, "desk");
     expect(h.store.externals.byToken(t)?.name).toBe("desk");
     expect(h.store.externals.byToken("nope")).toBeNull();
-    expect(() => h.store.externals.add("desk")).toThrow(/exists/);
-    expect(() => h.store.externals.add("Bad Name")).toThrow(/bad name/);
+    expect(() => addExternal(h.store.externals, "desk")).toThrow(/exists/);
+    expect(() => addExternal(h.store.externals, "Bad Name")).toThrow(
+      /bad name/,
+    );
     expect(h.store.externals.remove("desk")).toBe(true);
     expect(h.store.externals.byToken(t)).toBeNull();
   });
@@ -340,7 +343,7 @@ describe("outside callers (ADR 0066)", () => {
   it("refuses a reply to a task below another caller's (ADR 0090)", async () => {
     setup();
     waitingBelow();
-    const other = await connect(h.store.externals.add("other").token);
+    const other = await connect(addExternal(h.store.externals, "other").token);
     expect(
       await call(other, "reply_task", { task_id: "t_3", message: "Casual." }),
     ).toBe("error: denied by manages_tasks");
@@ -355,7 +358,7 @@ describe("outside callers (ADR 0066)", () => {
       agent: "writer",
       input: "Draft it.",
     })) as { task_id: string };
-    const other = await connect(h.store.externals.add("other").token);
+    const other = await connect(addExternal(h.store.externals, "other").token);
     expect(await call(other, "get_task", { task_id: id })).toBe(
       `error: no task ${id} of yours`,
     );

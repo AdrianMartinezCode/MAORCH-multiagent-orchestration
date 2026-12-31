@@ -1,6 +1,6 @@
 // What the turns of a task's thread leave behind: whether the thread still has
 // work, and what a stopped run leads to.
-import type { MessageStatus } from "../../../domain/message.ts";
+import type { MessageStatus } from "../../../message/domain/model/message.ts";
 
 /** Whether the thread still has work queued or running. */
 export function threadBusy(

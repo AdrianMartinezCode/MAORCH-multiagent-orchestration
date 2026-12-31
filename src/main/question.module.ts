@@ -17,6 +17,7 @@ import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pendi
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
+import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
 
 export type QuestionModule = {
@@ -33,19 +34,23 @@ export function questionModule({
   events,
   clock,
   message,
+  externalCallers,
 }: {
   store: Store;
   events: EventPublisher;
   clock: Clock;
+  /** From `externalCallerModule`, over the same store. */
+  externalCallers: Pick<ExternalCallerModule, "find">;
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
 }): QuestionModule {
-  const { questions, externals } = store;
+  const { questions } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const answerQuestion = new AnswerQuestionUseCase(
     unitOfWork,
     questions,
     store,
+    message.sendMessage,
     message.dismissStaleWaits,
     message.announceEndedThreads,
     clock,
@@ -64,7 +69,7 @@ export function questionModule({
         clock,
         events,
       ),
-      new CheckAnswerTrustUseCase(externals),
+      new CheckAnswerTrustUseCase(externalCallers.find),
       confirmAnswer,
     ),
     listPendingQuestions: new ListPendingQuestionsUseCase(questions),

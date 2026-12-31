@@ -16,6 +16,7 @@ import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
@@ -88,7 +89,7 @@ const run = (body: string) =>
   );
 
 const toBot = (body: string, thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to: "bot",

@@ -1,11 +1,13 @@
 import type { Clock } from "../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { Caller } from "../../../domain/caller.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
@@ -27,7 +29,8 @@ import type { DecideApprovalCommand } from "./decide-approval.command.ts";
 export class DecideApprovalUseCase implements DecideApprovalPort {
   constructor(
     private readonly approvals: Pick<ApprovalRepository, "get" | "save">,
-    private readonly messages: Pick<MessageQueue, "get" | "enqueue">,
+    private readonly messages: Pick<MessageQueue, "get">,
+    private readonly sendMessage: SendMessagePort,
     private readonly unitOfWork: UnitOfWork,
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
@@ -91,16 +94,18 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     const body = approve
       ? `Approved${who}: ${what}. Retry it now.`
       : `Rejected${who}: ${what}${reason ? `: ${reason}` : ""}. Do not retry it.`;
-    const message = this.messages.enqueue({
-      thread: approval.thread,
-      from: caller,
-      to: approval.agent,
-      kind: "reply",
-      replyTo: approval.messageId,
-      cause: approval.messageId,
-      body,
-      hops: trigger?.hops ?? 0,
-    });
+    const message = this.sendMessage.execute(
+      new SendMessageCommand({
+        thread: approval.thread,
+        from: caller,
+        to: approval.agent,
+        kind: "reply",
+        replyTo: approval.messageId,
+        cause: approval.messageId,
+        body,
+        hops: trigger?.hops ?? 0,
+      }),
+    );
     return { approval, message };
   }
 }

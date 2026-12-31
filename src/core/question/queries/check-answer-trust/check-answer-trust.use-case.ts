@@ -1,14 +1,18 @@
-import type { ExternalStore } from "../../../../ports/store/external.ts";
+import type { FindExternalCallerPort } from "../../../external-caller/ports/in/find-external-caller.port.ts";
+import { FindExternalCallerQuery } from "../../../external-caller/queries/find-external-caller/find-external-caller.query.ts";
 import { externalName } from "../../../shared/external-name.ts";
 import type { CheckAnswerTrustPort } from "../../ports/in/check-answer-trust.port.ts";
 import type { CheckAnswerTrustQuery } from "./check-answer-trust.query.ts";
 
 export class CheckAnswerTrustUseCase implements CheckAnswerTrustPort {
-  constructor(private readonly externals: Pick<ExternalStore, "get">) {}
+  constructor(private readonly findExternalCaller: FindExternalCallerPort) {}
 
   execute({ caller }: CheckAnswerTrustQuery): boolean {
     const name = externalName(caller);
     if (name === null) return false;
-    return this.externals.get(name)?.trustsAnswers === true;
+    const found = this.findExternalCaller.execute(
+      new FindExternalCallerQuery(name),
+    );
+    return found?.trustsAnswers === true;
   }
 }

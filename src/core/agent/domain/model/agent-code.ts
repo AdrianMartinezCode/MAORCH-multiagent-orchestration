@@ -3,8 +3,8 @@
 // `src/sdk/agent.ts`; core reads them from here (core never imports the sdk).
 // Loading the file is `adapters/out/definitions/agent-code.ts`.
 
-import type { Envelope } from "../../../domain/message.ts";
 import type { TurnStatus } from "../../../domain/turn.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { AgentId } from "./agent-id.ts";
 import type { AgentSpec, CodeToolDef } from "./agent-spec.ts";
 
@@ -44,10 +44,10 @@ export type TurnReport = {
 
 /** What `run` gets for a `runner: code` turn (ADR 0084). */
 export type CodeTurn = TurnInfo & {
-  message: Envelope;
+  message: Message;
   spec: AgentSpec;
   /** Earlier messages in the thread, oldest first, as native turns see them. */
-  history: Envelope[];
+  history: Message[];
   /** Aborted when the human cancels the thread. */
   signal?: AbortSignal;
   /** Runs a built-in or code tool through the gate; returns its text. */
@@ -81,7 +81,7 @@ export type LoadedAgent = {
 };
 
 /** The hook fields of a turn's message. */
-export const turnInfo = (spec: AgentSpec, message: Envelope): TurnInfo => ({
+export const turnInfo = (spec: AgentSpec, message: Message): TurnInfo => ({
   agent: spec.id,
   thread: message.thread,
   messageId: message.id,
@@ -106,7 +106,7 @@ export function toolDefs(tools: Map<string, AgentTool>): CodeToolDef[] {
 export async function contextText(
   code: AgentCode,
   spec: AgentSpec,
-  message: Envelope,
+  message: Message,
 ): Promise<string> {
   if (!code.context) return "";
   const text = await code.context(turnInfo(spec, message));

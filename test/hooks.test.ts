@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MAX_HOOK_BYTES } from "../src/adapters/in/http/hooks-route.ts";
+import { MAX_HOOK_BYTES } from "../src/adapters/in/http/message/post-webhook-message.route.ts";
 import { claudePrompt } from "../src/adapters/out/claude/args.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -11,7 +11,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { buildContext } from "../src/core/app/context.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -124,7 +124,7 @@ describe("POST /hooks/:name", () => {
 });
 
 describe("event messages in context", () => {
-  const event: Envelope = {
+  const event: Message = {
     id: "m1",
     thread: "t1",
     from: "source:ci",

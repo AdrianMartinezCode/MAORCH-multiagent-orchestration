@@ -19,6 +19,7 @@ import type { ChangeTasksPort } from "../core/task/ports/in/change-tasks.port.ts
 import type { CheckTaskActionPort } from "../core/task/ports/in/check-task-action.port.ts";
 import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
 import type { FindDelegationFactsPort } from "../core/task/ports/in/find-delegation-facts.port.ts";
+import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-cursor.port.ts";
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.ts";
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
@@ -33,6 +34,7 @@ import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.t
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { FindDelegationFactsUseCase } from "../core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
+import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import { GetTaskPageUseCase } from "../core/task/queries/get-task-page/get-task-page.use-case.ts";
 import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
@@ -72,6 +74,7 @@ export type TaskModule = TaskLifecycleModule & {
   watchTask: WatchTaskPort;
   waitForTask: WaitForTaskPort;
   readTaskFeed: ReadTaskFeedPort;
+  getLatestCursor: GetLatestCursorPort;
 };
 
 export function taskModule({
@@ -173,5 +176,6 @@ export function taskModule({
     watchTask: new WatchTaskUseCase(getTask, tasks, clock, pollMs),
     waitForTask: new WaitForTaskUseCase(getTask, clock, pollMs),
     readTaskFeed: new ReadTaskFeedUseCase(tasks),
+    getLatestCursor: new GetLatestCursorUseCase(tasks),
   };
 }

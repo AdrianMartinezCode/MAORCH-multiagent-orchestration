@@ -11,15 +11,15 @@ import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
-import type { Envelope } from "../../../core/domain/message.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
+import type { Message } from "../../../core/message/domain/model/message.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { SessionRepo } from "../../../ports/store/session.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
 import { sampleProcess } from "../headless/sample.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
@@ -42,7 +42,7 @@ export type ClaudeStore = CommitStore &
   ActStore &
   SessionRepo &
   Pick<MessageQueue, "release" | "history"> &
-  Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  Pick<ThreadReader, "threadTurns" | "threadTainted">;
 
 export type ClaudeRunnerDeps = {
   store: ClaudeStore;
@@ -78,7 +78,7 @@ export class ClaudeCodeRunner implements AgentRunner {
   constructor(private readonly deps: ClaudeRunnerDeps) {}
 
   async deliver(
-    message: Envelope,
+    message: Message,
     agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
@@ -216,7 +216,7 @@ export class ClaudeCodeRunner implements AgentRunner {
   }
 
   private release(
-    message: Envelope,
+    message: Message,
     error: string,
     timedOut?: boolean,
   ): Promise<TurnResult> {

@@ -8,23 +8,29 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { Caller } from "../../../core/domain/caller.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
+import type { Subscriber } from "../../../core/subscription/domain/model/subscription.ts";
 import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 import type { ExternalTool } from "../../../features/types.ts";
-import type { Subscriber } from "../../../ports/store/subscription.ts";
+import { noticeInstructions } from "./subscription/notice-instructions.ts";
 import {
-  callNoticeTool,
-  isNoticeTool,
+  type ExternalDeps,
   NOTICE_TOOLS,
-  noticeInstructions,
-  withNotices,
-} from "./external-notices.ts";
+} from "./subscription/subscription.tools.ts";
+import { withNotices } from "./subscription/with-notices.ts";
 
-const def = ({ name, description, inputSchema }: ExternalTool) => ({
+const def = ({
+  name,
+  description,
+  inputSchema,
+}: Pick<ExternalTool, "name" | "description" | "inputSchema">) => ({
   name,
   description,
   inputSchema,
 });
+
+/** The notice tools' definitions, in list order (ADR 0118). */
+export const noticeTools = () => NOTICE_TOOLS.map(def);
 
 const featureTools = (): ExternalTool[] =>
   registry.externalParts.flatMap((p) => p.tools);
@@ -56,7 +62,7 @@ export const grantedToolDefs = () =>
  * result carries the session's unseen notices (ADR 0118).
  */
 export async function callExternalTool(
-  deps: FeatureDeps,
+  deps: ExternalDeps,
   caller: Caller,
   name: string,
   args: Record<string, unknown>,
@@ -64,9 +70,10 @@ export async function callExternalTool(
   session = "",
 ): Promise<unknown> {
   const who: Subscriber = { caller, session };
-  if (isNoticeTool(name)) return callNoticeTool(deps, who, name, args);
+  const notice = NOTICE_TOOLS.find((t) => t.name === name);
+  if (notice) return notice.call(deps, caller, args, session);
   return withNotices(
-    deps.store,
+    deps.subscriptions.deliverNotices,
     who,
     await callFeatureTool(deps, who, name, args, signal),
   );
@@ -86,7 +93,7 @@ async function callFeatureTool(
 }
 
 function externalServer(
-  deps: FeatureDeps,
+  deps: ExternalDeps,
   caller: Caller,
   session: string,
 ): Server {
@@ -100,7 +107,7 @@ function externalServer(
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
       ...externalTools(),
-      ...NOTICE_TOOLS,
+      ...noticeTools(),
       ...grantedTools(deps, caller),
     ].map((t) => ({ ...t })),
   }));
@@ -133,7 +140,7 @@ function externalServer(
 export async function handleExternal(
   req: Request,
   caller: Caller,
-  deps: FeatureDeps,
+  deps: ExternalDeps,
   session = "",
 ): Promise<Response> {
   const server = externalServer(deps, caller, session);

@@ -1,5 +1,5 @@
+import type { StoredMessage } from "../../core/message/domain/model/message.ts";
 import type { AuditEntry } from "./audit.ts";
-import type { StoredMessage } from "./queue.ts";
 import type { TurnRecord } from "./turn.ts";
 
 export type LogRow =

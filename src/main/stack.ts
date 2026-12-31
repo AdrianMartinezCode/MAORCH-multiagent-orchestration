@@ -37,7 +37,6 @@ import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
-import { fireDueSchedules } from "../core/app/schedules.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { modeFor } from "../core/domain/gate-traces.ts";
@@ -58,10 +57,13 @@ import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
+import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
-import { messageModule } from "./message.module.ts";
+import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
+import { scheduleModule } from "./schedule.module.ts";
+import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -147,7 +149,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const message = messageModule({ store, events, clock });
+  const message = messageModule({ store, events, clock, ids });
+  const externalCallers = externalCallerModule({ store, clock, ids });
   const lifecycle = taskLifecycleModule({ store, events, clock, message });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
@@ -239,7 +242,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       events,
     }),
-    ...questionModule({ store, events, clock, message }),
+    ...questionModule({ store, events, clock, message, externalCallers }),
   };
   const approvals = approvalModule({
     store,
@@ -247,12 +250,32 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     ids,
     message,
+    externalCallers,
+  });
+  const subscriptions = subscriptionModule({
+    store,
+    clock,
+    checkAgentExists: entities.agents.exists,
+    createTask: tasks.createTask,
+    getLatestCursor: tasks.getLatestCursor,
+    listTasks: tasks.listTasks,
+    listPendingApprovals: approvals.listPending,
+    listPendingQuestions: tasks.listPendingQuestions,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
   const app = createApp({
     store,
+    messages: messageEntries({
+      message,
+      store,
+      ...entities,
+      events,
+      ids,
+    }),
     tasks,
+    subscriptions,
+    authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
     worktreesDir,
     token,
@@ -368,6 +391,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       store,
       tasks,
       approvals,
+      subscriptions,
+      authenticateExternalCaller: externalCallers.authenticate,
       gate,
       ...entities,
       workspace,
@@ -405,14 +430,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
         warn,
       })
     : async () => {};
+  const schedules = scheduleModule({
+    store,
+    events,
+    clock,
+    ids,
+    checkAgentExists: entities.agents.exists,
+    sendMessage: message.sendMessage,
+    warn,
+  });
   return {
     dispatcher,
-    fireSchedules: (now) =>
-      fireDueSchedules(
-        { store, ...entities, events, warn, clock, ids },
-        sources.schedules,
-        now,
-      ),
+    fireSchedules: (now) => schedules.fire(sources.schedules, now),
     port,
     token,
     close: async () => {

@@ -5,17 +5,16 @@ import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   cancel,
-  external,
-  log,
-  send,
   UsageError,
   worktreesPlan,
   worktreesPrune,
   worktreesReport,
 } from "../adapters/in/cli/commands.ts";
+import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate-command.ts";
+import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
-import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
+import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
@@ -35,8 +34,12 @@ import {
 } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
+import {
+  type ExternalCallerModule,
+  externalCallerModule,
+} from "./external-caller.module.ts";
 import { gateModule } from "./gate.module.ts";
-import { messageModule } from "./message.module.ts";
+import { messageEntries, messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
@@ -46,6 +49,7 @@ import {
   systemClock,
   systemIds,
 } from "./run.ts";
+import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -225,12 +229,23 @@ export async function main(
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
-  const message = messageModule({ store, events, clock: systemClock });
+  const message = messageModule({
+    store,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+  });
+  const externalCallers = externalCallerModule({
+    store,
+    clock: systemClock,
+    ids: systemIds,
+  });
   const question = questionModule({
     store,
     events,
     clock: systemClock,
     message,
+    externalCallers,
   });
   const tasks = {
     ...taskLifecycleModule({
@@ -247,6 +262,7 @@ export async function main(
     clock: systemClock,
     ids: systemIds,
     message,
+    externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
   const ctx: CommandContext = {
@@ -269,7 +285,22 @@ export async function main(
         if (!agent || body === undefined || rest.length > 2) {
           throw new UsageError('send needs <agent> "<body>"');
         }
-        send(ctx, systemIds, agent, body, values.thread);
+        const { postHumanMessage } = messageEntries({
+          message,
+          store,
+          ...entities,
+          events,
+          ids: systemIds,
+        });
+        send(
+          postHumanMessage,
+          {
+            to: agent,
+            body,
+            ...(values.thread !== undefined && { thread: values.thread }),
+          },
+          io.out,
+        );
         break;
       }
       case "run":
@@ -336,10 +367,14 @@ export async function main(
         );
         break;
       case "log":
-        log(ctx, {
-          ...(values.thread !== undefined && { thread: values.thread }),
-          ...(values.limit !== undefined && { limit: toLimit(values.limit) }),
-        });
+        log(
+          store,
+          {
+            ...(values.thread !== undefined && { thread: values.thread }),
+            ...(values.limit !== undefined && { limit: toLimit(values.limit) }),
+          },
+          io.out,
+        );
         break;
       case "cancel": {
         const [thread] = rest;
@@ -357,7 +392,7 @@ export async function main(
           );
         }
         external(
-          ctx,
+          { externalCallers, out: io.out },
           action,
           name,
           toPort(values.port),
@@ -379,7 +414,7 @@ export async function main(
             err: io.err,
             taskDeps: () =>
               taskDeps(
-                { store, tasks, approvals, entities },
+                { store, tasks, approvals, externalCallers, entities },
                 values.db,
                 values.worktrees,
               ),
@@ -482,9 +517,11 @@ async function taskDeps(
     store,
     tasks,
     approvals,
+    externalCallers,
     entities,
   }: Pick<CommandContext, "store"> & {
     approvals: FeatureDeps["approvals"];
+    externalCallers: ExternalCallerModule;
     tasks: TaskLifecycleModule & QuestionModule;
     entities: ReturnType<typeof entitiesOf>;
   },
@@ -502,25 +539,37 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
+  // No listeners here, as above.
+  const taskUseCases = taskModule({
+    lifecycle: tasks,
+    store,
+    ...gateModule({ gate, store }),
+    listAgents: entities.agents.list,
+    resolveTaskTarget: entities.agents.resolveTaskTarget,
+    findAgent: entities.agents.find,
+    projectRoot: entities.projectRoot,
+    workspace: gitWorkspace,
+    clock: systemClock,
+    ids: systemIds,
+    events: new EventBus(),
+  });
   return {
     store,
     approvals,
+    subscriptions: subscriptionModule({
+      store,
+      clock: systemClock,
+      checkAgentExists: entities.agents.exists,
+      createTask: taskUseCases.createTask,
+      getLatestCursor: taskUseCases.getLatestCursor,
+      listTasks: taskUseCases.listTasks,
+      listPendingApprovals: approvals.listPending,
+      listPendingQuestions: tasks.listPendingQuestions,
+    }),
+    authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
-    // No listeners here, as above.
     tasks: {
-      ...taskModule({
-        lifecycle: tasks,
-        store,
-        ...gateModule({ gate, store }),
-        listAgents: entities.agents.list,
-        resolveTaskTarget: entities.agents.resolveTaskTarget,
-        findAgent: entities.agents.find,
-        projectRoot: entities.projectRoot,
-        workspace: gitWorkspace,
-        clock: systemClock,
-        ids: systemIds,
-        events: new EventBus(),
-      }),
+      ...taskUseCases,
       answerQuestion: tasks.answerQuestion,
       confirmAnswer: tasks.confirmAnswer,
       relayAnswer: tasks.relayAnswer,

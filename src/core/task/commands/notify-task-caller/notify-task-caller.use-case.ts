@@ -1,5 +1,6 @@
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/message.ts";
+import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
+import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
 import { callerBody, hasInbox } from "../../domain/model/task-notice.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
@@ -9,18 +10,20 @@ import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
  * `body` replaces the usual text (the first-timeout notice, ADR 0116).
  */
 export class NotifyTaskCallerUseCase implements NotifyTaskCallerPort {
-  constructor(private readonly queue: Pick<MessageQueue, "enqueue">) {}
+  constructor(private readonly sendMessage: SendMessagePort) {}
 
-  execute({ task, question, body }: NotifyTaskCallerCommand): Envelope | null {
+  execute({ task, question, body }: NotifyTaskCallerCommand): Message | null {
     if (!hasInbox(task.requestedBy)) return null;
-    return this.queue.enqueue({
-      thread: task.replyThread ?? task.thread,
-      from: task.agent,
-      to: task.requestedBy,
-      kind: "reply",
-      ...(task.cause && { replyTo: task.cause, cause: task.cause }),
-      body: body ?? callerBody(task, question),
-      hops: 0,
-    });
+    return this.sendMessage.execute(
+      new SendMessageCommand({
+        thread: task.replyThread ?? task.thread,
+        from: task.agent,
+        to: task.requestedBy,
+        kind: "reply",
+        ...(task.cause && { replyTo: task.cause, cause: task.cause }),
+        body: body ?? callerBody(task, question),
+        hops: 0,
+      }),
+    );
   }
 }

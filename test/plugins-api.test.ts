@@ -2,6 +2,7 @@
 // read only; no HTTP route or agentbus tool trusts a plugin, so `trust` is
 // reachable from the CLI alone; a registry write emits `plugins_changed`; and
 // a sandbox's own data folder sees none of the main server's plugins.
+
 import {
   mkdirSync,
   readdirSync,
@@ -29,6 +30,7 @@ import { Harness } from "./harness.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 
 const TOKEN = "page-token";
 const BASE = "http://127.0.0.1:7777";
@@ -208,7 +210,7 @@ describe("trust is reachable from the CLI alone", () => {
 
   it("tools/list on /mcp/external has the six plugin tools and no trust tool", async () => {
     const app = appWith(dataFile("plugins.json"));
-    const token = h.store.externals.add("term").token;
+    const token = addExternal(h.store.externals, "term").token;
     const res = await app.request(`${BASE}/mcp/external`, {
       method: "POST",
       headers: {

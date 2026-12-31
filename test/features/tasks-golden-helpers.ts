@@ -28,7 +28,7 @@ import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Envelope } from "../../src/core/domain/message.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import { StartTaskRunCommand } from "../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
@@ -45,6 +45,7 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
+import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
@@ -220,7 +221,7 @@ export class TasksWorld {
   }
 
   /** A claimed trigger for `agent` in `thread`, started as the dispatcher starts it. */
-  private trigger(agent: string, thread: string): Envelope {
+  private trigger(agent: string, thread: string): Message {
     // What an earlier turn left queued for the agent has run.
     for (
       let m = this.store.claimNext(agent);
@@ -229,7 +230,7 @@ export class TasksWorld {
     ) {
       this.store.complete(m.id);
     }
-    this.store.enqueue({
+    enqueue(this.store, {
       thread,
       from: "human",
       to: agent,
@@ -237,7 +238,7 @@ export class TasksWorld {
       body: "go",
       hops: 0,
     });
-    const msg = this.store.claimNext(agent) as Envelope;
+    const msg = this.store.claimNext(agent) as Message;
     taskPorts(this.store).startTaskRun.execute(new StartTaskRunCommand(msg));
     return msg;
   }
@@ -263,7 +264,7 @@ export class TasksWorld {
   }
 
   private finish(
-    trigger: Envelope,
+    trigger: Message,
     agent: string,
     commit: boolean,
     held: {

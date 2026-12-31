@@ -2,6 +2,7 @@
 // src/features/feedback/ (feature modules phase 2). GOLDEN_RECORD=1 rewrites
 // test/features/feedback-golden.json (then run pnpm lint --write to format
 // it); otherwise any difference fails.
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -9,11 +10,10 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { noticeInstructions } from "../../src/adapters/in/mcp/external-notices.ts";
+import { noticeInstructions } from "../../src/adapters/in/mcp/subscription/notice-instructions.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { agentFacts } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { pendingNotices, subscribe } from "../../src/core/app/notices.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { registry } from "../../src/features/registry.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
@@ -21,6 +21,8 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { pendingNotices, subscribe } from "../support/subscriptions.ts";
 import { golden, Masker, sameNames } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -59,7 +61,7 @@ beforeEach(() => {
     port: 7777,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 

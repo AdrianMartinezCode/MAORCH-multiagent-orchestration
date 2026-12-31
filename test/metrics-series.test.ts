@@ -1,5 +1,6 @@
 // GET /api/metrics with &bucket= (series, failures, budgets) and
 // GET /api/metrics/turns (redesign step 12; ADR 0115 addendum).
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,9 +8,9 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { Attempt } from "../src/core/domain/turn.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import type {
   MetricsResult,
   MetricsTurnRow,
@@ -17,6 +18,7 @@ import type {
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
@@ -33,8 +35,8 @@ afterEach(() => {
 
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
-const tell = (thread: string, to: string): Envelope =>
-  store.enqueue({
+const tell = (thread: string, to: string): Message =>
+  enqueue(store, {
     thread,
     from: "human",
     to,
@@ -44,7 +46,7 @@ const tell = (thread: string, to: string): Envelope =>
   });
 
 const turn = (
-  msg: Envelope,
+  msg: Message,
   metrics: Partial<TurnMetrics> = {},
   attempts?: Attempt[],
 ) => {
@@ -72,7 +74,7 @@ const turn = (
   ]);
 };
 
-const die = (msg: Envelope, reason = "boom") => {
+const die = (msg: Message, reason = "boom") => {
   store.claimNext(msg.to);
   store.fail(msg.id, reason);
 };

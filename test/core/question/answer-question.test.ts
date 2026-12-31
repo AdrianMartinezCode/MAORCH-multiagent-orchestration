@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { AnnounceEndedThreadsCommand } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../src/core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../src/core/message/ports/in/dismiss-stale-waits.port.ts";
+import type { MessageQueue } from "../../../src/core/message/ports/out/message.queue.ts";
 import {
   AnswerQuestionCommand,
   type AnswerRelay,
@@ -14,7 +15,6 @@ import { QuestionTaskEndedError } from "../../../src/core/question/domain/errors
 import type { Question } from "../../../src/core/question/domain/model/question.ts";
 import type { QuestionRepository } from "../../../src/core/question/ports/out/question.repository.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
-import type { MessageQueue } from "../../../src/ports/store/queue.ts";
 import { resolveQuestion } from "../../support/seed-question.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { aQuestion } from "../fakes/a-question.ts";
@@ -23,6 +23,7 @@ import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
 import { refusal } from "../fakes/refusal.ts";
+import { sendMessageInto } from "../fakes/send-message-into.ts";
 
 const AT = "2030-01-01T00:00:00.000Z";
 
@@ -65,9 +66,9 @@ function setup(
   };
   const messages: Pick<MessageQueue, "get" | "enqueue"> = {
     get: (id) => queue.get(id),
-    enqueue: (msg) => {
+    enqueue: (message) => {
       note("enqueue");
-      return queue.enqueue(msg);
+      queue.enqueue(message);
     },
   };
   const dismissStale: DismissStaleWaitsPort = {
@@ -90,6 +91,7 @@ function setup(
     unitOfWork,
     questions,
     messages,
+    sendMessageInto(queue, messages),
     dismissStale,
     announce,
     clock,

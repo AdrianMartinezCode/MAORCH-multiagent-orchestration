@@ -12,9 +12,10 @@ import {
   shownState,
 } from "../../../../core/domain/events.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
+import type { CountQueuedMessagesPort } from "../../../../core/message/ports/in/count-queued-messages.port.ts";
+import { CountQueuedMessagesQuery } from "../../../../core/message/queries/count-queued-messages/count-queued-messages.query.ts";
 import type { ListPendingQuestionsPort } from "../../../../core/question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { Reaches } from "../../../out/swipl/reach.ts";
 import {
   type AgentResponse,
@@ -23,7 +24,7 @@ import {
 } from "./agent.response.ts";
 
 export type ListAgentsRouteDeps = {
-  store: Pick<MessageQueue, "queuedCounts">;
+  countQueuedMessages: CountQueuedMessagesPort;
   listListings: ListAgentListingsPort;
   workflows: Pick<EntityDeps["workflows"], "workflows" | "workflow">;
   listPendingApprovals: ListPendingApprovalsPort;
@@ -38,7 +39,9 @@ export type ListAgentsRouteDeps = {
 /** `GET /api/agents`: core's agents, then each loaded plugin's (ADR 0154). */
 export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
   app.get("/api/agents", (c) => {
-    const queued = deps.store.queuedCounts();
+    const queued = deps.countQueuedMessages.execute(
+      new CountQueuedMessagesQuery(),
+    );
     const reaches = deps.reaches();
     const handsTasks = deps.handsTasks?.() ?? {};
     const pending: Record<string, number> = {};

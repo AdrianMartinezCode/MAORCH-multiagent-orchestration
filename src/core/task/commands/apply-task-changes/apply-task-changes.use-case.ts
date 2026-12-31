@@ -1,9 +1,14 @@
 import type { Clock } from "../../../../ports/clock.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/message.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
+import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type {
+  Message,
+  NewMessage,
+} from "../../../message/domain/model/message.ts";
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
+import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { TaskChangeResult } from "../../domain/model/task-change.ts";
 import { callerBody, taskBody } from "../../domain/model/task-notice.ts";
@@ -25,7 +30,8 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   constructor(
     private readonly tasks: Pick<TaskRepository, "get" | "add" | "append">,
     private readonly moveTask: MoveTaskPort,
-    private readonly queue: Pick<MessageQueue, "enqueue" | "cancelThread">,
+    private readonly queue: Pick<MessageQueue, "cancelThread">,
+    private readonly sendMessage: SendMessagePort,
     private readonly endThread: EndThreadPort,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
@@ -33,9 +39,9 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   ) {}
 
   execute({ changes }: ApplyTaskChangesCommand): TaskChangeResult {
-    const queued: Envelope[] = [];
+    const queued: Message[] = [];
     const cancelled: EndedThread[] = [];
-    const push = (m: Envelope | null) => {
+    const push = (m: Message | null) => {
       if (m) queued.push(m);
     };
     const notify = (task: Task, question?: string, body?: string) =>
@@ -65,7 +71,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         this.tasks.add(task);
         this.tasks.append(task.id, "task.state", { state: task.state });
         push(
-          this.queue.enqueue({
+          this.send({
             thread: task.thread,
             from: op.requestedBy,
             to: op.agent,
@@ -129,7 +135,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
             ...(op.via && { via: op.via }),
           });
           push(
-            this.queue.enqueue({
+            this.send({
               thread: task.thread,
               from: op.from,
               to: task.agent,
@@ -174,6 +180,10 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
       notify(task);
     }
     return { queued, cancelled };
+  }
+
+  private send(message: NewMessage): Message {
+    return this.sendMessage.execute(new SendMessageCommand(message));
   }
 
   private move(...args: ConstructorParameters<typeof MoveTaskCommand>) {

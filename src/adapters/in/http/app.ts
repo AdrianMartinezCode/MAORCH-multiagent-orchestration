@@ -6,8 +6,6 @@ import type {
 } from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
-import { isSessionId } from "../../../core/app/notices.ts";
-import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import {
   type AgentRun,
@@ -15,11 +13,18 @@ import {
   stateAfter,
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
-import type { Webhook } from "../../../core/domain/sources.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
+import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
+import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
+import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
   FeatureStore,
+  FeatureSubscriptions,
 } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -29,9 +34,7 @@ import type { AgentDetailsQueries } from "../../../ports/store/agent-activity.ts
 import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
@@ -39,26 +42,33 @@ import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
 import type { Reaches } from "../../out/swipl/reach.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
+import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
 import { agentRoutes } from "./agent/agent.routes.ts";
 import { antigravityGateHook } from "./antigravity-gate-route.ts";
-import { bearer, localAccess } from "./auth.ts";
+import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
-import { externalRoutes } from "./external-route.ts";
 import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
 import { gateHook } from "./gate-route.ts";
-import { hookRoutes } from "./hooks-route.ts";
+import {
+  postMessageRoute,
+  postWebhookMessageRoute,
+  type ThreadPorts,
+  threadRoutes,
+} from "./message/message.routes.ts";
 import { metricsRoutes } from "./metrics-route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
-import { threadRoutes } from "./threads-route.ts";
+import {
+  type SubscriptionRoutePorts,
+  subscriptionRoutes,
+} from "./subscription/subscription.routes.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
 export type AppStore = FeatureStore &
-  Pick<MessageQueue, "queuedCounts"> &
   Pick<Repositories, "steps"> &
-  ThreadQueries &
+  ThreadReader &
   MetricsQueries &
   AgentDetailsQueries &
   DbBrowser &
@@ -67,6 +77,12 @@ export type AppStore = FeatureStore &
 
 export type AppDeps = {
   store: AppStore;
+  /** What the entry points ask about messages and threads, built in `main/`. */
+  messages: ThreadPorts & {
+    postHumanMessage: PostHumanMessagePort;
+    postWebhookMessage: PostWebhookMessagePort;
+    countQueuedMessages: CountQueuedMessagesPort;
+  };
   /** The features' task ports, and the reads the tools of an agentbus turn use. */
   tasks: FeatureDeps["tasks"] & TaskReads;
   agentsDir: string;
@@ -80,6 +96,10 @@ export type AppDeps = {
   gate: Gate;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
+  /** Checks an outside caller's token, for its own routes (ADR 0066). */
+  authenticateExternalCaller: AuthenticateExternalCallerPort;
+  /** What outside sessions follow and are told (ADR 0118). */
+  subscriptions: FeatureSubscriptions & NoticePorts & SubscriptionRoutePorts;
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
@@ -132,9 +152,6 @@ const TURN_PATHS = [
   "/external/reactions",
 ];
 
-const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
-
 /** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
 export function createApp(deps: AppDeps): Hono {
   const { store, agentsDir, memoryRoot } = deps;
@@ -183,6 +200,7 @@ export function createApp(deps: AppDeps): Hono {
 
   agentRoutes(app, {
     store,
+    countQueuedMessages: deps.messages.countQueuedMessages,
     agents: deps.agents,
     workflows: deps.workflows,
     listPendingApprovals: deps.approvals.listPending,
@@ -227,41 +245,7 @@ export function createApp(deps: AppDeps): Hono {
     );
   });
 
-  app.post("/api/messages", async (c) => {
-    const input = (await c.req.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-    const { to, body, thread } = input ?? {};
-    if (
-      typeof to !== "string" ||
-      typeof body !== "string" ||
-      (thread !== undefined && typeof thread !== "string")
-    ) {
-      return c.json(
-        {
-          error:
-            'expected JSON { "to": string, "body": string, "thread"?: string }',
-        },
-        400,
-      );
-    }
-    try {
-      const msg = postFromHuman(
-        store,
-        entities,
-        { to, body, thread },
-        deps.ids,
-      );
-      events.emit({ type: "message_queued", message: msg });
-      return c.json({ id: msg.id, thread: msg.thread }, 201);
-    } catch (e) {
-      return c.json(
-        { error: errorMessage(e) },
-        e instanceof UnknownAgentError ? 404 : 400,
-      );
-    }
-  });
+  postMessageRoute(app, deps.messages.postHumanMessage);
 
   app.get("/api/events", (c) => liveEvents(c, events));
 
@@ -283,17 +267,16 @@ export function createApp(deps: AppDeps): Hono {
       ),
     );
   });
-  threadRoutes(app, { store, workflows: deps.workflows });
+  threadRoutes(app, deps.messages, [store, deps.workflows]);
   metricsRoutes(app, { store, agents: deps.agents });
   gateApiRoutes(app, {
     store,
     ...(deps.explainer && { explainer: deps.explainer }),
   });
-  externalRoutes(app, {
-    store,
+  subscriptionRoutes(app, {
+    authenticateExternalCaller: deps.authenticateExternalCaller,
+    subscriptions: deps.subscriptions,
     tasks: deps.tasks,
-    ...entities,
-    clock: deps.clock,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
   });
   // Each feature's routes, with the task service's deps (ADR 0128); the
@@ -305,6 +288,8 @@ export function createApp(deps: AppDeps): Hono {
         store,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        subscriptions: deps.subscriptions,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
         ...entities,
         workspace,
@@ -324,10 +309,8 @@ export function createApp(deps: AppDeps): Hono {
     );
   }
   dbRoutes(app, { store });
-  hookRoutes(app, {
-    store,
-    agents: deps.agents,
-    events,
+  postWebhookMessageRoute(app, {
+    postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),
   });
@@ -370,7 +353,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.all("/mcp/external", async (c) => {
-    const external = store.externals.byToken(bearer(c));
+    const external = externalCaller(c, deps.authenticateExternalCaller);
     if (!external) return c.json({ error: "missing or bad token" }, 401);
     // The Claude session behind the call, so notices reach only it (ADR 0118).
     const session = c.req.header("x-agentbus-session") ?? "";
@@ -384,6 +367,8 @@ export function createApp(deps: AppDeps): Hono {
         store,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        subscriptions: deps.subscriptions,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
         ...entities,
         workspace,

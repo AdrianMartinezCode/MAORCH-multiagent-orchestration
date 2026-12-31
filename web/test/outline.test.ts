@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { threadGraph } from "../../src/core/app/queries/graph.ts";
-import type { Envelope } from "../../src/core/domain/message.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
+import { threadGraph } from "../../src/core/message/domain/model/thread-graph.ts";
 import { initialState, type UiState } from "../src/model.ts";
 import { flowOutline, type OutlineRow } from "../src/outline.ts";
 import {
@@ -14,7 +14,7 @@ import type { StoredMessage, ThreadGraph } from "../src/wire.ts";
 
 let n = 0;
 /** A message in t1; `cause` is the message whose turn sent it. */
-const m = (from: string, to: string, cause?: Envelope): Envelope => {
+const m = (from: string, to: string, cause?: Message): Message => {
   n += 1;
   return {
     id: `m${n}`,
@@ -29,7 +29,7 @@ const m = (from: string, to: string, cause?: Envelope): Envelope => {
   };
 };
 
-const graphOf = (messages: Envelope[]): ThreadGraph => {
+const graphOf = (messages: Message[]): ThreadGraph => {
   const g = threadGraph("t1", messages);
   if (!g) throw new Error("no graph");
   return { ...g, subagents: [] };
@@ -129,7 +129,7 @@ describe("flowOutline (ADR 0060)", () => {
 });
 
 const stored = (
-  e: Envelope,
+  e: Message,
   extra: Partial<StoredMessage> = {},
 ): StoredMessage => ({ ...e, status: "done", attempts: 1, ...extra });
 

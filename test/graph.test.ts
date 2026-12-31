@@ -5,15 +5,16 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { threadGraph } from "../src/core/app/queries/graph.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import { threadGraph } from "../src/core/message/domain/model/thread-graph.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 let n = 0;
 /** A message in t1; `cause` is the message whose turn sent it. */
-const m = (from: string, to: string, cause?: Envelope): Envelope => {
+const m = (from: string, to: string, cause?: Message): Message => {
   n += 1;
   return {
     id: `m${n}`,
@@ -29,7 +30,7 @@ const m = (from: string, to: string, cause?: Envelope): Envelope => {
 };
 
 /** human → planner → coder → researcher, with replies back down the chain. */
-function chain(): Envelope[] {
+function chain(): Message[] {
   n = 0;
   const h = m("human", "planner");
   const pc = m("planner", "coder", h);
@@ -155,10 +156,10 @@ describe("thread API", () => {
     for (const msg of chain()) {
       const cause = msg.cause ? ids.get(msg.cause) : undefined;
       const { id, createdAt: _, ...rest } = msg;
-      const saved = store.enqueue({ ...rest, ...(cause && { cause }) });
+      const saved = enqueue(store, { ...rest, ...(cause && { cause }) });
       ids.set(id, saved.id);
     }
-    store.enqueue({
+    enqueue(store, {
       thread: "t2",
       from: "source:ci",
       to: "coder",
@@ -396,14 +397,14 @@ describe("thread API", () => {
 
   it("returns one conversation's messages, both directions, in order", async () => {
     const res = await get("/api/threads/t1/messages?a=researcher&b=coder");
-    const msgs = (await res.json()) as Envelope[];
+    const msgs = (await res.json()) as Message[];
     expect(msgs.map((x) => `${x.from}>${x.to}`)).toEqual([
       "coder>researcher",
       "researcher>coder",
     ]);
     const all = (await (
       await get("/api/threads/t1/messages")
-    ).json()) as Envelope[];
+    ).json()) as Message[];
     expect(all).toHaveLength(5);
     expect((await get("/api/threads/t1/messages?a=coder")).status).toBe(400);
     expect((await get("/api/threads/nope/messages")).status).toBe(404);

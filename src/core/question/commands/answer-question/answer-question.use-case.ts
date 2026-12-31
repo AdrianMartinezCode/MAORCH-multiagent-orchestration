@@ -3,12 +3,14 @@
 
 import type { Clock } from "../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/message.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { QuestionAnsweredError } from "../../domain/errors/question-answered.error.ts";
 import { QuestionNotFoundError } from "../../domain/errors/question-not-found.error.ts";
@@ -25,7 +27,8 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
   constructor(
     private readonly unitOfWork: UnitOfWork,
     private readonly questions: Pick<QuestionRepository, "get" | "save">,
-    private readonly messages: Pick<MessageQueue, "get" | "enqueue">,
+    private readonly messages: Pick<MessageQueue, "get">,
+    private readonly sendMessage: SendMessagePort,
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
@@ -34,7 +37,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
 
   execute({ id, answer, relay }: AnswerQuestionCommand): {
     question: Question;
-    message: Envelope;
+    message: Message;
   } {
     // `save` checks nothing: the question is read, checked and saved in here.
     const out = this.unitOfWork.run(() => {
@@ -79,18 +82,20 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     question: Question,
     line: string,
     relay: AnswerRelay | undefined,
-  ): Envelope {
+  ): Message {
     const trigger = this.messages.get(question.messageId);
-    return this.messages.enqueue({
-      thread: question.thread,
-      from: "human",
-      to: question.agent,
-      kind: "reply",
-      replyTo: question.messageId,
-      cause: question.messageId,
-      body: `Answer to your question ${question.id} ("${firstLine(question.question)}"): ${line}${relay ? ` (relayed by ${relay.by}, ${relay.how === "trusted" ? "trusted by the human setting" : "confirmed by the human"})` : ""}`,
-      hops: trigger?.hops ?? 0,
-    });
+    return this.sendMessage.execute(
+      new SendMessageCommand({
+        thread: question.thread,
+        from: "human",
+        to: question.agent,
+        kind: "reply",
+        replyTo: question.messageId,
+        cause: question.messageId,
+        body: `Answer to your question ${question.id} ("${firstLine(question.question)}"): ${line}${relay ? ` (relayed by ${relay.by}, ${relay.how === "trusted" ? "trusted by the human setting" : "confirmed by the human"})` : ""}`,
+        hops: trigger?.hops ?? 0,
+      }),
+    );
   }
 }
 

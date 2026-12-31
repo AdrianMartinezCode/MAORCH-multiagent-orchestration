@@ -11,7 +11,7 @@ import {
 } from "../src/adapters/out/antigravity/args.ts";
 import { claudePrompt } from "../src/adapters/out/claude/args.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 
 const SPEC: AgentSpec = {
   id: "coder",
@@ -26,7 +26,7 @@ const SPEC: AgentSpec = {
   featureContext: "",
   dir: "/agents/coder",
 };
-const MESSAGE: Envelope = {
+const MESSAGE: Message = {
   id: "m1",
   thread: "t1",
   from: "planner",

@@ -9,7 +9,7 @@ import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
-import type { Envelope } from "../../../core/domain/message.ts";
+import type { Message } from "../../../core/message/domain/model/message.ts";
 import { withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
@@ -86,7 +86,7 @@ export class AntigravityRunner implements AgentRunner {
   constructor(private readonly deps: AntigravityRunnerDeps) {}
 
   async deliver(
-    message: Envelope,
+    message: Message,
     agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
@@ -266,7 +266,7 @@ export class AntigravityRunner implements AgentRunner {
   }
 
   /** For good: a retry would meet the same, or repeat what was not allowed. */
-  private async fail(message: Envelope, error: string): Promise<TurnResult> {
+  private async fail(message: Message, error: string): Promise<TurnResult> {
     // Cancelled while running (ADR 0058) stays cancelled.
     if (this.deps.store.get(message.id)?.status !== "claimed") {
       return this.release(message, error);
@@ -278,7 +278,7 @@ export class AntigravityRunner implements AgentRunner {
   }
 
   private release(
-    message: Envelope,
+    message: Message,
     error: string,
     timedOut?: boolean,
   ): Promise<TurnResult> {

@@ -1,5 +1,5 @@
-import type { Envelope } from "../../../domain/message.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { UseCase } from "../../../shared/use-case.ts";
 import type { SettleTaskRunCommand } from "../../commands/settle-task-run/settle-task-run.command.ts";
 
@@ -7,5 +7,5 @@ import type { SettleTaskRunCommand } from "../../commands/settle-task-run/settle
 export interface SettleTaskRunPort
   extends UseCase<
     SettleTaskRunCommand,
-    { notice: Envelope | null; ended: EndedThread[] }
+    { notice: Message | null; ended: EndedThread[] }
   > {}

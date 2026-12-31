@@ -23,6 +23,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
 import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
@@ -371,7 +372,7 @@ describe("another repository's name in the thread", () => {
   /** A finished chat thread named after another known repository. */
   function namedThread() {
     knownOther();
-    store.enqueue({
+    enqueue(store, {
       thread: "zebraproj-notes",
       from: "human",
       to: "res",
@@ -545,7 +546,7 @@ describe("applySweep push and pull request", () => {
     const item = unpushed();
     const { gh, created } = fakeGh();
     const planned = await plan(gh);
-    store.enqueue({
+    enqueue(store, {
       thread: `task:${item.id}`,
       from: "human",
       to: "res",

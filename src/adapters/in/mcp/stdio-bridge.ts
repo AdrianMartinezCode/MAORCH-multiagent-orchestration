@@ -11,8 +11,8 @@ import {
   type CallToolResult,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { externalTools, grantedToolDefs } from "./external.ts";
-import { NOTICE_TOOLS, noticeInstructions } from "./external-notices.ts";
+import { externalTools, grantedToolDefs, noticeTools } from "./external.ts";
+import { noticeInstructions } from "./subscription/notice-instructions.ts";
 
 export type BridgeOptions = {
   /** The server's base URL, e.g. `http://127.0.0.1:7777`. */
@@ -87,7 +87,7 @@ export async function runStdioBridge(
   );
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     // Static, so it works with the server down; the server refuses ungranted callers.
-    tools: [...externalTools(), ...NOTICE_TOOLS, ...grantedToolDefs()],
+    tools: [...externalTools(), ...noticeTools(), ...grantedToolDefs()],
   }));
   server.setRequestHandler(CallToolRequestSchema, (req) =>
     forward(opts, req.params.name, req.params.arguments ?? {}),

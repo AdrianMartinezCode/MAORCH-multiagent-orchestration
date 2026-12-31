@@ -12,6 +12,7 @@ import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const PAGE_TOKEN = "page-token";
 const PORT = 7777;
@@ -49,7 +50,7 @@ beforeEach(() => {
     turns,
     ...prolog(join(root, "agents")),
   });
-  const message = store.enqueue({
+  const message = enqueue(store, {
     thread: "t1",
     from: "planner",
     to: "coder",
@@ -145,7 +146,7 @@ describe("POST /gate", () => {
 
   /** Makes `hook` speak for a turn a message from `from` started, in thread t2. */
   const turnFrom = (from: string, kind: "tell" | "event") => {
-    const message = store.enqueue({
+    const message = enqueue(store, {
       thread: "t2",
       from,
       to: "coder",

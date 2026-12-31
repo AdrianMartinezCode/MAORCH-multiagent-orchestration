@@ -1,5 +1,6 @@
 // runner: antigravity-cli: its frontmatter, the folder it works in, and the
 // stub the stack registers until the real runner exists.
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -20,6 +21,7 @@ import { startStack } from "../src/main/stack.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
 
 const AGY = "runner: antigravity-cli\nmodel: gemini-3-pro\n";
 
@@ -171,7 +173,7 @@ describe("runner: antigravity-cli", () => {
           home: join(root, "home"),
         },
       });
-      const trigger = store.enqueue({
+      const trigger = enqueue(store, {
         thread: "t1",
         from: "human",
         to: "agy",

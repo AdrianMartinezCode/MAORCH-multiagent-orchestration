@@ -1,6 +1,7 @@
 // run_eval, get_eval_run and list_eval_runs on /mcp/external (ADR 0162 §6). An
 // outside caller starts runs only when the human granted it what it already
 // grants for approvals (`pnpm cli external grant <name>`, ADR 0093).
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import type { RunRecord } from "../../../src/features/evals/domain/run-view.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { registry } from "../../../src/features/registry.ts";
+import { addExternal, grantExternal } from "../../support/externals.ts";
 import { approvalApi } from "../../support/tasks.ts";
 
 let root: string;
@@ -94,7 +96,7 @@ afterEach(() => {
 
 describe("run_eval", () => {
   it("starts a run for a granted caller and returns its id at once", async () => {
-    store.externals.add("term", { canApprove: true });
+    addExternal(store.externals, "term", { canApprove: true });
     const out = await call("external:term", "run_eval", {
       target: "builder",
       suite: "capability",
@@ -110,7 +112,7 @@ describe("run_eval", () => {
   });
 
   it("refuses a caller the human did not grant, and starts nothing", async () => {
-    store.externals.add("term");
+    addExternal(store.externals, "term");
     await expect(
       call("external:term", "run_eval", { target: "builder" }),
     ).rejects.toThrow(/pnpm cli external grant term/);
@@ -121,9 +123,9 @@ describe("run_eval", () => {
   });
 
   it("follows the grant on each call", async () => {
-    store.externals.add("term", { canApprove: true });
+    addExternal(store.externals, "term", { canApprove: true });
     await call("external:term", "run_eval", { target: "builder" });
-    store.externals.setCanApprove("term", false);
+    grantExternal(store, "term", false);
     await expect(
       call("external:term", "run_eval", { target: "builder" }),
     ).rejects.toThrow(/may not start/);
@@ -131,8 +133,8 @@ describe("run_eval", () => {
   });
 
   it("is offered only to granted callers", () => {
-    store.externals.add("term");
-    store.externals.add("boss", { canApprove: true });
+    addExternal(store.externals, "term");
+    addExternal(store.externals, "boss", { canApprove: true });
     const offered = (caller: string) =>
       tool("run_eval").offered?.(deps(), caller) ?? true;
     expect(offered("external:term")).toBe(false);
@@ -140,7 +142,7 @@ describe("run_eval", () => {
   });
 
   it("never lets an outside caller choose the budget or the held-out suite", async () => {
-    store.externals.add("term", { canApprove: true });
+    addExternal(store.externals, "term", { canApprove: true });
     expect(tool("run_eval").inputSchema).toMatchObject({
       properties: { suite: { enum: ["regression", "capability"] } },
     });
@@ -161,7 +163,7 @@ describe("run_eval", () => {
   });
 
   it("tells why a run did not start", async () => {
-    store.externals.add("term", { canApprove: true });
+    addExternal(store.externals, "term", { canApprove: true });
     await expect(
       call("external:term", "run_eval", { target: "nobody" }),
     ).rejects.toThrow("no regression cases for nobody");
@@ -176,7 +178,7 @@ describe("run_eval", () => {
 
 describe("judge_sample", () => {
   it("starts the sample for a granted caller and answers at once", async () => {
-    store.externals.add("term", { canApprove: true });
+    addExternal(store.externals, "term", { canApprove: true });
     const out = await call("external:term", "judge_sample", {
       target: "scout",
       since: "2026-12-01",
@@ -188,7 +190,7 @@ describe("judge_sample", () => {
   });
 
   it("refuses a caller the human did not grant, and judges nothing", async () => {
-    store.externals.add("term");
+    addExternal(store.externals, "term");
     await expect(call("external:term", "judge_sample", {})).rejects.toThrow(
       /pnpm cli external grant term/,
     );
@@ -196,8 +198,8 @@ describe("judge_sample", () => {
   });
 
   it("is offered only to granted callers, and refuses a bad since", async () => {
-    store.externals.add("term");
-    store.externals.add("boss", { canApprove: true });
+    addExternal(store.externals, "term");
+    addExternal(store.externals, "boss", { canApprove: true });
     const offered = (caller: string) =>
       tool("judge_sample").offered?.(deps(), caller) ?? true;
     expect(offered("external:term")).toBe(false);
@@ -220,7 +222,7 @@ describe("judge_sample", () => {
 
 describe("get_eval_run and list_eval_runs", () => {
   it("read runs for any outside caller, and are offered to all", async () => {
-    store.externals.add("term");
+    addExternal(store.externals, "term");
     expect(tool("get_eval_run").offered).toBeUndefined();
     expect(tool("list_eval_runs").offered).toBeUndefined();
     expect(

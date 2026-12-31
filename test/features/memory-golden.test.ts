@@ -18,7 +18,7 @@ import { systemMessage } from "../../src/core/app/context.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { GateResult } from "../../src/core/domain/gate.ts";
-import type { Envelope } from "../../src/core/domain/message.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
 import { writeTopic } from "../../src/features/memory/app/files.ts";
 import { projectKey } from "../../src/features/memory/app/names.ts";
@@ -266,7 +266,7 @@ describe("memory golden (before feature modules phase 3)", () => {
         return result;
       },
     });
-    const open = (trigger: Envelope) =>
+    const open = (trigger: Message) =>
       turns.open({ agent: lead(), message: trigger, workdir: w.root });
     const connect = async (token: string) => {
       const transport = new StreamableHTTPClientTransport(

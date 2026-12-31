@@ -1,6 +1,7 @@
 // POST /gate/antigravity: agy's PreToolUse hook, mapped to Claude Code's tool
 // names and decided by the same rules as POST /gate. Anything unknown,
 // malformed or failing is a deny. agy says "auto_approve" for allow.
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -24,6 +25,7 @@ import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const PAGE_TOKEN = "page-token";
 const PORT = 7777;
@@ -83,7 +85,7 @@ beforeEach(() => {
   const open = (to: string, dir: string) =>
     turns.open({
       agent: new Agent({ dir }),
-      message: store.enqueue({
+      message: enqueue(store, {
         thread: "t1",
         from: "planner",
         to,

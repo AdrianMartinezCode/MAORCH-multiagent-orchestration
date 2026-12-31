@@ -14,7 +14,7 @@ import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval
 import type { Action } from "../../domain/action.ts";
 import type { GateResult } from "../../domain/gate.ts";
 import { auditDetail } from "../../domain/gate.ts";
-import type { Envelope } from "../../domain/message.ts";
+import type { Message } from "../../message/domain/model/message.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
 import { runCapabilityTool } from "../capability-tool.ts";
@@ -169,7 +169,7 @@ export type ApprovalContext = BaseContext & {
     settle: SettleApprovalPort;
     store: Pick<Repositories, "tasks">;
   };
-  trigger: Envelope;
+  trigger: Message;
 };
 
 /** Record an `ask` or use a grant (ADR 0037). */

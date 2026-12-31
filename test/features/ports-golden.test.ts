@@ -5,6 +5,7 @@
 // generated ids are masked, so the file must stay the same after every step of
 // the phase. GOLDEN_RECORD=1 rewrites test/features/ports-golden.json (then
 // run pnpm format); otherwise any difference fails.
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -17,6 +18,7 @@ import type { LogRow } from "../../src/ports/store/log.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text, toolCall } from "../harness.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { recordToolCalls } from "../support/tasks.ts";
 import { golden, Masker } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
@@ -131,7 +133,7 @@ describe("ports golden (before phase 5)", () => {
       ...world.rules,
       gate: world.gate,
     });
-    const token = world.store.externals.add("term").token;
+    const token = addExternal(world.store.externals, "term").token;
     const client = new Client({ name: "ports-golden", version: "0" });
     await client.connect(
       new StreamableHTTPClientTransport(

@@ -12,6 +12,7 @@ import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { dismissApprovals } from "./support/seed-approval.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { decideApproval, taskPorts } from "./support/tasks.ts";
@@ -154,7 +155,7 @@ describe("two tasks that ask for the same action (ADR 0191)", () => {
         requestedBy: "human",
         input: "work",
       });
-      h.store.enqueue({
+      enqueue(h.store, {
         thread,
         from: "human",
         to: "planner",
@@ -245,7 +246,7 @@ describe("approvals through POST /gate", () => {
         granted: (a, k) => h.store.approvals.grantFor(a, k) !== null,
       }),
     });
-    const message = h.store.enqueue({
+    const message = enqueue(h.store, {
       thread: "t9",
       from: "planner",
       to: "coder",

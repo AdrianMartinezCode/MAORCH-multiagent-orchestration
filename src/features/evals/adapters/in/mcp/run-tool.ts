@@ -3,6 +3,7 @@
 // context has no task service, which the evals service needs; so the feature's
 // `onStart` stores a starter built from the server's deps in the holder below.
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import { SendMessageCommand } from "../../../../../core/message/commands/send-message/send-message.command.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
@@ -84,14 +85,16 @@ export function tellStarter(
     }
     const { thread, agent: to } = wait;
     return [
-      store.enqueue({
-        thread,
-        from,
-        to,
-        kind: "reply",
-        body: message,
-        hops: 0,
-      }),
+      deps.tasks.sendMessage.execute(
+        new SendMessageCommand({
+          thread,
+          from,
+          to,
+          kind: "reply",
+          body: message,
+          hops: 0,
+        }),
+      ),
     ];
   });
   for (const m of queued)

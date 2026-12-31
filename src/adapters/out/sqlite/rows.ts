@@ -1,9 +1,12 @@
 import type { GateDecision } from "../../../core/domain/gate.ts";
-import type { Envelope, MessageStatus } from "../../../core/domain/message.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
 import type { ToolCall } from "../../../core/domain/tool.ts";
+import type {
+  Message,
+  MessageStatus,
+  StoredMessage,
+} from "../../../core/message/domain/model/message.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { StoredMessage } from "../../../ports/store/queue.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 
 // SQLite row shapes and their mapping to domain types.
@@ -13,7 +16,7 @@ export type MessageRow = {
   thread: string;
   from_agent: string;
   to_agent: string;
-  kind: Envelope["kind"];
+  kind: Message["kind"];
   reply_to: string | null;
   cause: string | null;
   team: string | null;
@@ -44,8 +47,8 @@ export type TurnRow = {
   metrics_json?: string | null;
 };
 
-export function toEnvelope(row: MessageRow): Envelope {
-  const env: Envelope = {
+export function toMessage(row: MessageRow): Message {
+  return {
     id: row.id,
     thread: row.thread,
     from: row.from_agent,
@@ -54,23 +57,22 @@ export function toEnvelope(row: MessageRow): Envelope {
     body: row.body,
     hops: row.hops,
     createdAt: row.created_at,
+    ...(row.reply_to !== null && { replyTo: row.reply_to }),
+    ...(row.cause !== null && { cause: row.cause }),
+    ...(row.team !== null && { team: row.team }),
   };
-  if (row.reply_to !== null) env.replyTo = row.reply_to;
-  if (row.cause !== null) env.cause = row.cause;
-  if (row.team !== null) env.team = row.team;
-  return env;
 }
 
 export function toStored(row: MessageRow): StoredMessage {
-  const msg: StoredMessage = {
-    ...toEnvelope(row),
+  return {
+    ...toMessage(row),
     status: row.status,
     attempts: row.attempts,
+    ...(row.last_error !== null && { lastError: row.last_error }),
+    ...(row.attempt_errors && {
+      attemptErrors: JSON.parse(row.attempt_errors) as string[],
+    }),
   };
-  if (row.last_error !== null) msg.lastError = row.last_error;
-  if (row.attempt_errors)
-    msg.attemptErrors = JSON.parse(row.attempt_errors) as string[];
-  return msg;
 }
 
 export function toAuditEntry(row: AuditRow): AuditEntry {

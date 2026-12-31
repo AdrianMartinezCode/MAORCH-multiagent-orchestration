@@ -33,6 +33,7 @@ import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { taskApi, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
@@ -145,7 +146,7 @@ function setup(
 }
 
 const task = (body = "fix it", thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "planner",
     to: "coder",

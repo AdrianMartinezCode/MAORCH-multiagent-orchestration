@@ -26,8 +26,14 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
-import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
+import {
+  approvalApi,
+  subscriptionsApi,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -106,7 +112,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
 }
 
 const tell = (thread: string, to: string, body = "Go on.") =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  enqueue(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 /** The audit decisions of one action, in order. */
 const decisions = (action: string) =>
@@ -275,6 +281,10 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
     ({
       store,
       tasks: taskPorts(store),
+      subscriptions: subscriptionsApi(
+        store,
+        projectDeps(fsProject(AGENTS)).agents.exists,
+      ),
       ...projectDeps(fsProject(AGENTS)),
       clock: systemClock,
       ids: systemIds,

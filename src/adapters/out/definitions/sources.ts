@@ -2,13 +2,13 @@
 // agent's `agents/<id>/events.json` (ADR 0085). The rules are in the domain.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { qualify } from "../../../core/plugin/domain/model/plugin-id.ts";
+import type { PluginRoots } from "../../../core/plugin/domain/model/plugin-root.ts";
 import {
   EVENT_NAME,
   parseSources,
   type Sources,
-} from "../../../core/domain/sources.ts";
-import { qualify } from "../../../core/plugin/domain/model/plugin-id.ts";
-import type { PluginRoots } from "../../../core/plugin/domain/model/plugin-root.ts";
+} from "../../../core/schedule/domain/model/event-sources.ts";
 import { trustOf } from "./plugin-checks.ts";
 import { loadPlugins } from "./plugins.ts";
 

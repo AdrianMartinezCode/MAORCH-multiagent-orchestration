@@ -6,18 +6,18 @@ export type {
   NameKind,
 } from "../core/app/models/catalog.ts";
 export type {
-  GraphEdge,
-  GraphNode,
-  Subconversation,
-  ThreadGraph,
-} from "../core/app/queries/graph.ts";
-export type { InstanceMetrics } from "../core/app/queries/instance-metrics.ts";
-export type {
   LiveEvent,
   LiveEventBody,
   LiveTurn,
 } from "../core/domain/events.ts";
 export type { TurnMetrics } from "../core/domain/metrics.ts";
+export type {
+  GraphEdge,
+  GraphNode,
+  Subconversation,
+  ThreadGraph,
+} from "../core/message/domain/model/thread-graph.ts";
+export type { InstanceMetrics } from "../core/turn/domain/model/instance-metrics.ts";
 
 import type { MemoryView } from "../features/memory/app/view.ts";
 
@@ -34,10 +34,6 @@ import type { AgentDetails as CoreAgentDetails } from "./views.ts";
 /** `GET /api/agents/:id` with the views features add to it (ADR 0132). */
 export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 
-export type {
-  SubagentRun,
-  SubagentUse,
-} from "../core/app/queries/subagents.ts";
 // The verification-loop kind's view (ADR 0119).
 export type {
   Finding,
@@ -49,17 +45,25 @@ export type {
 } from "../core/app/queries/verification-loop-runs.ts";
 export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
-export type { Envelope } from "../core/domain/message.ts";
 export type { TurnStep } from "../core/domain/steps.ts";
 export type { Attempt } from "../core/domain/turn.ts";
 export type {
   LoopFile,
   LoopSettings,
 } from "../core/domain/workflows/kinds/verification-loop.ts";
+export type {
+  Message as Envelope,
+  StoredMessage,
+} from "../core/message/domain/model/message.ts";
+export type { ThreadSummary } from "../core/message/domain/model/thread.ts";
 export type { Question } from "../core/question/domain/model/question.ts";
 export type { Task } from "../core/task/domain/model/task.ts";
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
 export type { TaskState } from "../core/task/domain/model/task-state.ts";
+export type {
+  SubagentRun,
+  SubagentUse,
+} from "../core/turn/domain/model/subagent.ts";
 // The adaptive kind's plan view (ADR 0120).
 export type {
   AdaptiveKindView,
@@ -81,8 +85,6 @@ export type {
   MetricsTurnRow,
   SeriesPoint,
 } from "../ports/store/metrics.ts";
-export type { StoredMessage } from "../ports/store/queue.ts";
-export type { ThreadSummary } from "../ports/store/thread.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/app/list.ts";
 

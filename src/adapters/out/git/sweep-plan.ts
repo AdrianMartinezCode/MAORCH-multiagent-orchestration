@@ -24,10 +24,10 @@ import {
   scanPublished,
   tipOutcome,
 } from "../../../core/domain/worktree-sweep.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
   commitTimes,
@@ -53,7 +53,7 @@ export type Action = Outcome["action"];
 
 /** What the plan reads from the database. */
 export type SweepStore = Pick<Repositories, "tasks"> &
-  Pick<ThreadQueries, "threadMessages">;
+  Pick<ThreadReader, "threadMessages">;
 
 /** One commit of an item and what may happen to it. */
 export type SweepTip = {

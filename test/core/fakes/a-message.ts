@@ -1,4 +1,4 @@
-import type { StoredMessage } from "../../../src/ports/store/queue.ts";
+import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 
 /** A queued message from `boss` to `worker`. */
 export function aMessage(over: Partial<StoredMessage> = {}): StoredMessage {

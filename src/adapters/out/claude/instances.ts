@@ -3,10 +3,10 @@ import { join, relative } from "node:path";
 import type { InstanceInfo } from "../../../contract/views.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { git, instanceWorktrees } from "../git/worktree.ts";
 
 /** `data/worktrees` next to the agents folder, as the runner uses it. */
@@ -54,7 +54,7 @@ function headAndStatus(path: string): { head: string | null; dirty: boolean } {
 
 /** Every instance worktree, with what it holds and whether its thread has work. */
 export function listInstances(deps: {
-  store: Pick<Repositories, "tasks"> & Pick<ThreadQueries, "threadMessages">;
+  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">;
   /** Core's agents and each plugin's (ADR 0154). */
   specs: readonly AgentSpec[];
   worktreesDir: string;

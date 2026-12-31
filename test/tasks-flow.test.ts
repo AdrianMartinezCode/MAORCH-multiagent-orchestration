@@ -9,6 +9,7 @@ import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/
 import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { Harness, lastToolResult, send, text, toolCall } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { recordToolCalls, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion } from "./waits.ts";
@@ -85,7 +86,7 @@ describe("task cost", () => {
       parentTaskId: parent.id,
     });
     moveTask(h.store.tasks, child.id, "working");
-    const message = h.store.enqueue({
+    const message = enqueue(h.store, {
       thread: child.thread,
       from: "planner",
       to: "writer",
@@ -252,7 +253,7 @@ describe("tasks between agents (ADR 0065)", () => {
       question: "Reply approve.",
     });
     // The child's completion notice wakes the parent's agent in its thread.
-    const notice = h.store.enqueue({
+    const notice = enqueue(h.store, {
       thread: "task:t_parent",
       from: "planner",
       to: "writer",
@@ -416,7 +417,7 @@ describe("tasks between agents (ADR 0065)", () => {
     await runner.runOnce();
     const id = taskId();
     // What reply_task queues for a working task while its turn is yet to run.
-    h.store.enqueue({
+    enqueue(h.store, {
       thread: `task:${id}`,
       from: "planner",
       to: "writer",

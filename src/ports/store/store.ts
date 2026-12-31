@@ -9,22 +9,22 @@
 // repositories. `Store` is all of them, for the composition root and tests.
 
 import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
+import type { ExternalCallerRepository } from "../../core/external-caller/ports/out/external-caller.repository.ts";
+import type { MessageQueue } from "../../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
 import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
+import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
+import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { AgentDetailsQueries } from "./agent-activity.ts";
 import type { AuditLog } from "./audit.ts";
 import type { DbBrowser } from "./browse.ts";
-import type { ExternalStore } from "./external.ts";
 import type { GateQueries } from "./gate.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
-import type { MessageQueue } from "./queue.ts";
-import type { ScheduleStore } from "./schedule.ts";
 import type { SessionRepo } from "./session.ts";
 import type { GateTraceSettings, GateTraces } from "./settings.ts";
 import type { StepStore } from "./step.ts";
-import type { SubscriptionStore } from "./subscription.ts";
-import type { ThreadQueries } from "./thread.ts";
 import type { TurnRepo } from "./turn.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
@@ -40,15 +40,15 @@ export interface Repositories {
   /** Questions agents ask the human (ADR 0055). */
   readonly questions: QuestionRepository;
   /** Last firing per schedule (ADR 0038). */
-  readonly schedules: ScheduleStore;
+  readonly schedules: ScheduleRepository;
   /** Steps of committed turns (ADR 0045). */
   readonly steps: StepStore;
   /** Tasks and their stored event log (ADR 0064). */
   readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
-  readonly externals: ExternalStore;
+  readonly externals: ExternalCallerRepository;
   /** What outside sessions follow (ADR 0118). */
-  readonly subscriptions: SubscriptionStore;
+  readonly subscriptions: SubscriptionRepository;
   /** Which decisions keep a trace (ADR 0153). */
   readonly traceSettings: GateTraceSettings;
   /** The kept traces (ADR 0153). */
@@ -71,7 +71,7 @@ export interface Store
     AuditLog,
     TurnRepo,
     Transactional,
-    ThreadQueries,
+    ThreadReader,
     MetricsQueries,
     AgentDetailsQueries,
     DbBrowser,
