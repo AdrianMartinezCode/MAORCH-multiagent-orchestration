@@ -50,8 +50,7 @@ export function actingWorkspace(
   thread: string,
   spec: Pick<AgentSpec, "workspace">,
 ): string | undefined {
-  const id = Task.idOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   if (!task) return undefined;
   return task.workspace ?? spec.workspace;
 }
@@ -98,8 +97,7 @@ export function overBudget(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): boolean {
-  const id = Task.idOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   return task?.budgetUsd !== undefined && task.costUsd >= task.budgetUsd;
 }
 

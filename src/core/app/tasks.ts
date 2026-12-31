@@ -79,8 +79,7 @@ export type TaskOpsStore = Pick<
 
 /** The task a message belongs to, if its thread is a task's. */
 export function taskOf(store: TaskOpsStore, message: Envelope): Task | null {
-  const id = Task.idOf(message.thread);
-  return id ? store.tasks.get(id) : null;
+  return store.tasks.ofThread(message.thread);
 }
 
 /** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */
@@ -103,8 +102,7 @@ export function taskActionError(
   thread?: string,
 ): string | null {
   if (action.kind === "update_task") {
-    const id = thread === undefined ? null : Task.idOf(thread);
-    const task = id ? store.tasks.get(id) : null;
+    const task = thread === undefined ? null : store.tasks.ofThread(thread);
     if (!task || task.agent !== actor) {
       return "update_task works only on a task you are doing, from its thread";
     }

@@ -18,7 +18,7 @@ import {
   scanPublished,
   tipOutcome,
 } from "../../../core/domain/worktree-sweep.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
@@ -322,8 +322,7 @@ export function holds(store: SweepStore, now: number) {
 
   /** Why nothing of the item may be pushed or removed, or null. */
   return (name: InstanceName, lastWrite: number): string | null => {
-    const id = Task.idOf(name.thread);
-    const task = id ? store.tasks.get(id) : null;
+    const task = store.tasks.ofThread(name.thread);
     const tree = task ? treeOf(task) : [];
     const evals = tree.find((t) => t.requestedBy.startsWith(EVAL_CALLER));
     if (evals) return `its task tree was started by ${evals.requestedBy}`;

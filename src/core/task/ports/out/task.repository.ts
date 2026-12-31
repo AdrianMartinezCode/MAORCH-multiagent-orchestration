@@ -12,6 +12,8 @@ export interface TaskRepository {
   /** A new `submitted` task; its `task.state` event is `seq` 1. */
   create(t: NewTask): Task;
   get(id: string): Task | null;
+  /** The task whose thread this is; null for any other thread. */
+  ofThread(thread: string): Task | null;
   /** Newest first. */
   /**
    * Newest first. `allUnfinished` returns every task not in a final state,
@@ -31,6 +33,12 @@ export interface TaskRepository {
     state: TaskState,
     opts?: { result?: string; error?: string; question?: string },
   ): Task;
+  /** `setState`, but null when the task is gone or the move is not allowed. */
+  move(
+    id: string,
+    state: TaskState,
+    opts?: { result?: string; error?: string; question?: string },
+  ): Task | null;
   addCost(id: string, usd: number): void;
   /** Appends one event with the task's next `seq`. */
   append(

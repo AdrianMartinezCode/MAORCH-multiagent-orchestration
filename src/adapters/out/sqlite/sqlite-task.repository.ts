@@ -73,8 +73,7 @@ const toEvent = (r: EventRow): TaskEvent => ({
 
 /** Guards against a corrupt parent loop when walking the chain. */
 const MAX_CHAIN = 64;
-
-export class SqliteTasks implements TaskRepository {
+export class SqliteTaskRepository implements TaskRepository {
   constructor(private readonly db: Database.Database) {}
 
   create(t: NewTask): Task {
@@ -115,6 +114,25 @@ export class SqliteTasks implements TaskRepository {
       | TaskRow
       | undefined;
     return row ? toTask(row) : null;
+  }
+
+  ofThread(thread: string): Task | null {
+    const id = Task.idOf(thread);
+    return id ? this.get(id) : null;
+  }
+
+  move(
+    id: string,
+    state: TaskState,
+    opts: { result?: string; error?: string; question?: string } = {},
+  ): Task | null {
+    return this.db
+      .transaction(() => {
+        const task = this.get(id);
+        if (!task || !Task.canMove(task.state, state)) return null;
+        return this.setState(id, state, opts);
+      })
+      .immediate();
   }
 
   list(

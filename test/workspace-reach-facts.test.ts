@@ -29,6 +29,8 @@ const store = (...tasks: Task[]) =>
   ({
     tasks: {
       get: (id: string) => tasks.find((t) => t.id === id) ?? null,
+      ofThread: (thread: string) =>
+        tasks.find((t) => `task:${t.id}` === thread) ?? null,
       chain: (id: string) => tasks.filter((t) => t.id === id),
       openCount: () => 0,
       children: () => [],

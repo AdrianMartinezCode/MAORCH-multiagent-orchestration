@@ -355,10 +355,7 @@ export function waitingNow(store: NoticeStore, who: Subscriber): string[] {
       );
     }
   }
-  const taskOf = (thread: string) => {
-    const id = Task.idOf(thread);
-    return id ? store.tasks.get(id) : null;
-  };
+  const taskOf = (thread: string) => store.tasks.ofThread(thread);
   for (const a of store.approvals.pending()) {
     if (covered(taskOf(a.thread))) {
       out.push(`approval ${a.id} (${a.agent}): ${clip(summarize(a), 120)}`);

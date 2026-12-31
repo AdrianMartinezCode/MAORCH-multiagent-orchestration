@@ -67,9 +67,9 @@ import {
   saveSession,
   saveSessionTotals,
 } from "./sessions.ts";
+import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteSteps } from "./steps.ts";
 import { SqliteSubscriptions } from "./subscriptions.ts";
-import { SqliteTasks } from "./tasks.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -92,7 +92,7 @@ export function openReadOnlyStore(path: string) {
   if (!existsSync(path)) throw new Error(`no database at ${path}`);
   const db = new Database(path, { readonly: true, fileMustExist: true });
   return {
-    tasks: new SqliteTasks(db),
+    tasks: new SqliteTaskRepository(db),
     threadMessages: (thread: string) => threadMessages(db, thread),
     close: () => void db.close(),
   };
@@ -130,7 +130,7 @@ export class SqliteStore implements Store {
     this.questions = new SqliteQuestions(this.db);
     this.schedules = new SqliteSchedules(this.db);
     this.steps = new SqliteSteps(this.db);
-    this.tasks = new SqliteTasks(this.db);
+    this.tasks = new SqliteTaskRepository(this.db);
     this.externals = new SqliteExternals(this.db);
     this.subscriptions = new SqliteSubscriptions(this.db);
     for (const s of adapterRegistry.stores)

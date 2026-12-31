@@ -53,7 +53,7 @@ describe("task state machine", () => {
   });
 });
 
-describe("SqliteTasks", () => {
+describe("SqliteTaskRepository", () => {
   it("creates a submitted task in its own thread with seq 1", () => {
     const t = newTask({ budgetUsd: 3 });
     expect(t).toMatchObject({
@@ -166,5 +166,74 @@ describe("SqliteTasks", () => {
     store = new SqliteStore(path);
     expect(store.tasks.get(a.id)?.costUsd).toBe(0.75);
     expect(store.tasks.events(a.id)).toHaveLength(1);
+  });
+});
+
+describe("SqliteTaskRepository.ofThread", () => {
+  it("returns the task of a task thread", () => {
+    const t = newTask();
+    newTask();
+    expect(store.tasks.ofThread(`task:${t.id}`)).toEqual(t);
+  });
+
+  it("returns null for an unknown task and for a non-task thread", () => {
+    newTask();
+    expect(store.tasks.ofThread("task:t_missing")).toBeNull();
+    expect(store.tasks.ofThread("thread-7")).toBeNull();
+  });
+});
+
+describe("SqliteTaskRepository.move", () => {
+  it("makes an allowed move, storing opts and recording a task.state event", () => {
+    const a = newTask();
+    const b = newTask();
+    store.tasks.move(a.id, "working");
+    store.tasks.move(a.id, "input-required", { question: "which X?" });
+    store.tasks.move(a.id, "working");
+    const done = store.tasks.move(a.id, "completed", { result: "report.md" });
+    const failed = store.tasks.move(b.id, "failed", { error: "boom" });
+    expect(done).toMatchObject({ state: "completed", result: "report.md" });
+    expect(done).toEqual(store.tasks.get(a.id));
+    expect(failed).toMatchObject({ state: "failed", error: "boom" });
+    expect(store.tasks.events(a.id).slice(2)).toMatchObject([
+      {
+        seq: 3,
+        type: "task.state",
+        data: {
+          state: "input-required",
+          from: "working",
+          question: "which X?",
+        },
+      },
+      { seq: 4, data: { state: "working", from: "input-required" } },
+      {
+        seq: 5,
+        type: "task.state",
+        data: { state: "completed", from: "working", result: "report.md" },
+      },
+    ]);
+  });
+
+  it("returns null for a refused move, and changes nothing", () => {
+    const fresh = newTask();
+    const done = newTask();
+    store.tasks.setState(done.id, "working");
+    store.tasks.setState(done.id, "completed", { result: "ok" });
+    const snapshot = () =>
+      [fresh.id, done.id].map((id) => ({
+        task: store.tasks.get(id),
+        events: store.tasks.events(id),
+      }));
+    const before = snapshot();
+    expect(
+      store.tasks.move(fresh.id, "completed", { result: "no" }),
+    ).toBeNull();
+    expect(store.tasks.move(done.id, "working", { error: "no" })).toBeNull();
+    expect(snapshot()).toEqual(before);
+  });
+
+  it("returns null for an unknown id without throwing or writing", () => {
+    expect(store.tasks.move("t_missing", "working")).toBeNull();
+    expect(store.tasks.events("t_missing")).toEqual([]);
   });
 });

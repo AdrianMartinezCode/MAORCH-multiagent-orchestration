@@ -51,8 +51,8 @@ function contextOf(id: string, workspace: string | undefined): string {
   if (!agent) throw new Error(`no agent ${id}`);
   const store = {
     tasks: {
-      get: (taskId: string) => ({
-        id: taskId,
+      ofThread: (thread: string) => ({
+        id: thread.slice("task:".length),
         agent: id,
         ...(workspace && { workspace }),
       }),
