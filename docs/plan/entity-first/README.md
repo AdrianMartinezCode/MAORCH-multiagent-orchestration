@@ -35,7 +35,7 @@ The live server runs from the main checkout, which is not updated until the last
 | E3 | Approval and question | Spec: [e3-approval-question.md](e3-approval-question.md). `core/approval`, `core/question`, both features merged in | on `main` (PR 275) |
 | E4 | Agent, team, plugin ids | Spec: [e4-agent-plugin.md](e4-agent-plugin.md). `core/agent`, `core/plugin`, `Definitions` split | on `main` (PR 276) |
 | E5 | Message, schedule, subscription | Spec: [e5-message-schedule-subscription.md](e5-message-schedule-subscription.md). `core/message`, `core/schedule`, `core/subscription`, `core/external-caller` | on `main` (PR 278) |
-| E6 | Gate | Spec: [e6-gate.md](e6-gate.md). `core/gate`, `ActionPolicy` | |
+| E6 | Gate | Spec: [e6-gate.md](e6-gate.md). `core/gate`, `ActionPolicy` | built, reviewed |
 | E7 | Turn and engine | Spec: [e7-turn-engine.md](e7-turn-engine.md). `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | |
 | E8 | Small features | `memory`, `feedback`, `plans`, `workflows`, `plugins` | |
 | E9 | Evals | `features/evals` | |
@@ -51,11 +51,13 @@ The live server runs from the main checkout, which is not updated until the last
 - E3, from its review: a factory may build a value; two entities that need each other; a route's own wording for a refusal lives in the error mapper.
 - E4: an out port may return another out port of its entity (a repository of readers). From its review: the layer test refuses a repository, reader or gateway of `adapters/out` anywhere but in `main` and `adapters/out`.
 - E5: a command that waits may carry a `signal`, as a query does. A repository, queue or reader of another entity may wait on the layer test's list while its owner has no use case for it, never in a domain.
+- E6: an entity may keep its own shape of an error answer in `<entity>-error.response.ts`, which the one error mapper (or the CLI's one `catch`) asks. A caller outside a turn asks `authorize-action`, not the tool-call chain.
 
 ## Found on the way
 
 - The contract golden can only show a change where time passes the same way: each generated id moves its clock by one second, so generating one id more or fewer shifts times. If only times shift, count the ids before re-recording.
-- `accepts_tasks_from` is decided twice: by `list-agents` for the listing and by `rules/features/tasks.pl` for the decision. They differ for a caller such as `evals:label`. E6 (gate) makes it one.
+- `accepts_tasks_from` is decided twice: by `list-agents` for the listing and by `rules/features/tasks.pl` for the decision. Since E6 one test holds both to one table (`test/core/gate/accepts-tasks.test.ts`); they differ on purpose for `evals:*` callers and the human.
+- Since E6, `PUT /api/settings/gate-traces` answers 500 to an unexpected failure. It answered 400 to any error.
 - `cancel-task.route.ts` reads the repository until `cancelThread` is a use case (E7); it is the one entry point on the layer test's list.
 - Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - Since E3, deciding or answering something that another process decided at the same moment is a 409, no longer a 500: the check and the write are in one transaction.

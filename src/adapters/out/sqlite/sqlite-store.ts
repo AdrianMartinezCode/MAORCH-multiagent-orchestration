@@ -5,7 +5,6 @@ import type { ApprovalRepository } from "../../../core/approval/ports/out/approv
 import type { TurnStep } from "../../../core/domain/steps.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
-import type { DecisionFilter } from "../../../core/gate/domain/model/decision-record.ts";
 import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { TraceSettingsRepository } from "../../../core/gate/ports/out/trace-settings.repository.ts";
 import type {
