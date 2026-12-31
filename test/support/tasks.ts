@@ -18,6 +18,7 @@ import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
+import { externalCallerModule } from "../../src/main/external-caller.module.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import { messageModule } from "../../src/main/message.module.ts";
 import {
@@ -41,9 +42,14 @@ export const taskPorts = (
   clock: Clock = systemClock,
 ): TaskLifecycleModule & QuestionModule => {
   const message = messageModule({ store, events, clock });
+  const externalCallers = externalCallerModule({
+    store,
+    clock,
+    ids: systemIds,
+  });
   return {
     ...taskLifecycleModule({ store, events, clock, message }),
-    ...questionModule({ store, events, clock, message }),
+    ...questionModule({ store, events, clock, message, externalCallers }),
   };
 };
 
@@ -113,6 +119,7 @@ export const approvalApi = ({
     clock,
     ids,
     message: messageModule({ store: all, events, clock }),
+    externalCallers: externalCallerModule({ store: all, clock, ids }),
   });
 };
 

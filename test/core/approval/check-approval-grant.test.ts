@@ -3,6 +3,7 @@ import { CheckApprovalGrantQuery } from "../../../src/core/approval/queries/chec
 import { CheckApprovalGrantUseCase } from "../../../src/core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import type { ExternalCaller } from "../../../src/core/external-caller/domain/model/external-caller.ts";
+import { FindExternalCallerUseCase } from "../../../src/core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 
 const external = (name: string, canApprove: boolean): ExternalCaller => ({
   name,
@@ -18,9 +19,11 @@ function setup() {
     // A record under the person's name must not make "human" granted.
     ["human", external("human", true)],
   ]);
-  const useCase = new CheckApprovalGrantUseCase({
-    get: (name) => records.get(name) ?? null,
-  });
+  const useCase = new CheckApprovalGrantUseCase(
+    new FindExternalCallerUseCase({
+      get: (name) => records.get(name) ?? null,
+    }),
+  );
   const check = (caller: Caller) =>
     useCase.execute(new CheckApprovalGrantQuery(caller));
   return { records, check };

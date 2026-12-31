@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import type { ExternalCaller } from "../../../src/core/external-caller/domain/model/external-caller.ts";
 import type { ExternalCallerRepository } from "../../../src/core/external-caller/ports/out/external-caller.repository.ts";
+import { FindExternalCallerUseCase } from "../../../src/core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import { CheckAnswerTrustQuery } from "../../../src/core/question/queries/check-answer-trust/check-answer-trust.query.ts";
 import { CheckAnswerTrustUseCase } from "../../../src/core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
 
@@ -21,7 +22,9 @@ function setup() {
   const externals: Pick<ExternalCallerRepository, "get"> = {
     get: (name) => stored.get(name) ?? null,
   };
-  const useCase = new CheckAnswerTrustUseCase(externals);
+  const useCase = new CheckAnswerTrustUseCase(
+    new FindExternalCallerUseCase(externals),
+  );
   const trusts = (caller: Caller) =>
     useCase.execute(new CheckAnswerTrustQuery(caller));
   return { stored, trusts };

@@ -35,6 +35,7 @@ import {
 } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
+import { externalCallerModule } from "./external-caller.module.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
@@ -226,11 +227,17 @@ export async function main(
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
   const message = messageModule({ store, events, clock: systemClock });
+  const externalCallers = externalCallerModule({
+    store,
+    clock: systemClock,
+    ids: systemIds,
+  });
   const question = questionModule({
     store,
     events,
     clock: systemClock,
     message,
+    externalCallers,
   });
   const tasks = {
     ...taskLifecycleModule({
@@ -247,6 +254,7 @@ export async function main(
     clock: systemClock,
     ids: systemIds,
     message,
+    externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
   const ctx: CommandContext = {

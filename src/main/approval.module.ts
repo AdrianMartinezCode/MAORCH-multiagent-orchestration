@@ -17,6 +17,7 @@ import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Ids } from "../ports/ids.ts";
 import type { Store } from "../ports/store/store.ts";
+import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
 
 export function approvalModule({
@@ -25,23 +26,23 @@ export function approvalModule({
   clock,
   ids,
   message,
+  externalCallers,
 }: {
-  store: Pick<
-    Store,
-    "approvals" | "externals" | "get" | "enqueue" | "transaction"
-  >;
+  store: Pick<Store, "approvals" | "get" | "enqueue" | "transaction">;
+  /** From `externalCallerModule`, over the same store. */
+  externalCallers: Pick<ExternalCallerModule, "find">;
   events: EventPublisher;
   clock: Clock;
   ids: Ids;
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
 }): ApprovalUseCases {
-  const { approvals, externals } = store;
+  const { approvals } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const actionKeys = new SwiplActionKeyFactory();
   const request = new RequestApprovalUseCase(approvals, ids, clock);
   const listPending = new ListPendingApprovalsUseCase(approvals);
-  const checkGrant = new CheckApprovalGrantUseCase(externals);
+  const checkGrant = new CheckApprovalGrantUseCase(externalCallers.find);
   const list = new ListApprovalsUseCase(
     listPending,
     message.checkThreadVisible,
