@@ -31,6 +31,7 @@ export const PLUGINS_CLI: CliCommand[] = [
         file: registryFileFor(ctx.db),
         serverRoot: ctx.definitions.root.serverRoot,
         store: ctx.store,
+        tasks: ctx.tasks,
       });
       const [action, ...rest] = args;
       const one = (what: string): string => {

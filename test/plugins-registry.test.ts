@@ -32,6 +32,7 @@ import { validate } from "../src/features/plugins/app/validate.ts";
 import { PluginError } from "../src/features/plugins/domain/plugin.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -55,7 +56,7 @@ beforeEach(() => {
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot: h.root,
     coreAgents: () => [],
-    tasks: { store: h.store },
+    tasks: { store: h.store, ...taskPorts(h.store) },
   };
 });
 afterEach(() => {
@@ -497,7 +498,8 @@ describe("unregister", () => {
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
-    unregister({ ...deps, tasks: { store: h.store, events } }, "audio", {
+    const tasks = { store: h.store, events, ...taskPorts(h.store, events) };
+    unregister({ ...deps, tasks }, "audio", {
       force: true,
     });
     expect(

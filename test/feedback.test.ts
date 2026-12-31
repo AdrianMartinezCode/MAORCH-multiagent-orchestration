@@ -19,6 +19,7 @@ import { Harness, text, toolCall } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 
@@ -526,6 +527,7 @@ describe("feedback confirm (ADR 0172)", () => {
     await FEEDBACK_CLI.run(
       {
         store: h.store,
+        tasks: taskPorts(h.store),
         agentsDir,
         definitions,
         out: (l) => out.push(l),
@@ -535,6 +537,7 @@ describe("feedback confirm (ADR 0172)", () => {
         taskDeps: async () => ({
           clock: systemClock,
           store: h.store,
+          tasks: taskPorts(h.store),
           definitions,
           ...hostPorts,
           ...prolog(agentsDir),

@@ -95,7 +95,10 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
-    cancelThread({ store: h.store, cancels, events }, "task:t_a");
+    cancelThread(
+      { store: h.store, tasks: taskPorts(h.store, events), cancels, events },
+      "task:t_a",
+    );
     expect(state("t_a")).toBe("canceled");
     expect(state("t_aa")).toBe("canceled");
     expect(state("t_root")).toBe("working");

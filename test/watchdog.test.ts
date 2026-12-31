@@ -631,6 +631,7 @@ describe("work that is not stuck is left alone", () => {
     cancelThread(
       {
         store: h.store,
+        tasks: taskPorts(h.store),
         cancels: new CancelRegistry(systemClock),
         events: new EventBus(),
       },

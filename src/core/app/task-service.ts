@@ -28,12 +28,15 @@ import type {
   TeamRole,
 } from "../domain/types.ts";
 import { RefusedError } from "../shared/refused.error.ts";
+import { ApplyTaskChangesCommand } from "../task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../task/domain/model/task.ts";
 import { newTaskBudget } from "../task/domain/model/task-budget.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import { MILESTONES, type TaskEvent } from "../task/domain/model/task-event.ts";
 import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
 import { clampWait } from "../task/domain/model/task-wait.ts";
+import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
+import type { CancelThreadTaskPort } from "../task/ports/in/cancel-thread-task.port.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
@@ -41,7 +44,7 @@ import type { ChainState, EffectSink } from "./chain/types.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { listTasks as listTaskLines } from "./queries/task-views.ts";
 import { taskFacts, withTaskWorkspace } from "./task-guards.ts";
-import { applyTaskOps, taskActionError } from "./tasks.ts";
+import { taskActionError } from "./tasks.ts";
 
 /**
  * What task actions, and the feature routes and tools built on them, use: the
@@ -63,6 +66,11 @@ export type ServiceStore = Pick<
 
 export type TaskServiceDeps = {
   store: ServiceStore;
+  /** The task's use cases that change a task from outside a turn (ADR 0206). */
+  tasks: {
+    applyTaskChanges: ApplyTaskChangesPort;
+    cancelThreadTask: CancelThreadTaskPort;
+  };
   gate: Gate;
   definitions: Definitions;
   /** Normalises the folder a new task names (ADR 0073). */
@@ -135,7 +143,7 @@ function throwOnDeny(state: ChainState<TaskContext>): void {
 /** Applies ops in one transaction and announces what they queued and cancelled. */
 function apply(deps: TaskServiceDeps, ops: TaskChange[]): void {
   const { queued, cancelled } = deps.store.transaction(() =>
-    applyTaskOps(deps.store, ops),
+    deps.tasks.applyTaskChanges.execute(new ApplyTaskChangesCommand(ops)),
   );
   emitCancelled(deps, cancelled);
   for (const message of queued) {

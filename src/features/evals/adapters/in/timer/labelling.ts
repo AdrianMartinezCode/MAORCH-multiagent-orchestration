@@ -6,8 +6,8 @@
 import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
 import { emitCancelled } from "../../../../../core/app/dismiss.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
-import { applyTaskOps } from "../../../../../core/app/tasks.ts";
 import type { AgentSpec } from "../../../../../core/domain/types.ts";
+import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import {
   buildItem,
@@ -38,7 +38,14 @@ const NO_WORKSPACE = "/dev/null/no-repo";
 
 export type LabellingHubDeps = Pick<
   TaskServiceDeps,
-  "store" | "definitions" | "ids" | "events" | "clock" | "workspace" | "cancels"
+  | "store"
+  | "tasks"
+  | "definitions"
+  | "ids"
+  | "events"
+  | "clock"
+  | "workspace"
+  | "cancels"
 >;
 
 /** What the view and the dispatcher read, from a server's task service. */
@@ -126,17 +133,19 @@ export function labellingHubFor(deps: LabellingHubDeps) {
             endedAt: null,
           });
         }
-        return applyTaskOps(store, [
-          {
-            op: "create",
-            id,
-            agent: start.agent,
-            input: `Label item ${start.taskId}:${start.rubric}.`,
-            requestedBy: start.caller,
-            budgetUsd: budgetOf(spec, start.taskUsd),
-            workspace,
-          },
-        ]);
+        return deps.tasks.applyTaskChanges.execute(
+          new ApplyTaskChangesCommand([
+            {
+              op: "create",
+              id,
+              agent: start.agent,
+              input: `Label item ${start.taskId}:${start.rubric}.`,
+              requestedBy: start.caller,
+              budgetUsd: budgetOf(spec, start.taskUsd),
+              workspace,
+            },
+          ]),
+        );
       });
       for (const message of queued) {
         deps.events?.emit({ type: "message_queued", message });
@@ -198,14 +207,16 @@ const isRetry = (jobs: LabelJob[], job: LabelJob): boolean =>
  */
 function cancelAsking(deps: LabellingHubDeps, taskId: string): void {
   const { cancelled } = deps.store.transaction(() =>
-    applyTaskOps(deps.store, [
-      {
-        op: "cancel",
-        taskId,
-        by: LABEL_CALLER,
-        reason: "the labelling task asked a question",
-      },
-    ]),
+    deps.tasks.applyTaskChanges.execute(
+      new ApplyTaskChangesCommand([
+        {
+          op: "cancel",
+          taskId,
+          by: LABEL_CALLER,
+          reason: "the labelling task asked a question",
+        },
+      ]),
+    ),
   );
   emitCancelled(deps, cancelled);
 }

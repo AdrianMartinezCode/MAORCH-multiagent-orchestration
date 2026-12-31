@@ -29,6 +29,7 @@ import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
 import { Masker } from "../features/golden.ts";
 import { createApp } from "../support/app.ts";
+import { taskPorts } from "../support/tasks.ts";
 
 export const TOKEN = "test-token";
 export const PORT = 7777;
@@ -325,6 +326,7 @@ export async function buildWorld(): Promise<World> {
         file: pluginsFile,
         serverRoot: root,
         store: current,
+        tasks: taskPorts(current),
         clock: systemClock,
       }),
     );

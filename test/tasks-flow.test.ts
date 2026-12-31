@@ -588,7 +588,10 @@ describe("tasks between agents (ADR 0065)", () => {
     });
     h.fromHuman("planner", "plan");
     await runner.runOnce();
-    cancelThread({ store: h.store }, `task:${taskId()}`);
+    cancelThread(
+      { store: h.store, tasks: taskPorts(h.store) },
+      `task:${taskId()}`,
+    );
     await runner.runUntilIdle();
     expect(h.store.tasks.get(taskId())?.state).toBe("canceled");
     expect(h.store.threadMessages("t1").at(-1)?.body).toContain(

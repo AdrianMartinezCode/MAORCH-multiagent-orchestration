@@ -20,6 +20,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -207,6 +208,7 @@ describe("CLI grant", () => {
     const lines: string[] = [];
     const ctx = {
       store: h.store,
+      tasks: taskPorts(h.store),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),
@@ -229,6 +231,7 @@ describe("CLI grant", () => {
     const lines: string[] = [];
     const ctx = {
       store: h.store,
+      tasks: taskPorts(h.store),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),

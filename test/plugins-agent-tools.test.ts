@@ -16,6 +16,7 @@ import { wireFeatures } from "../src/main/features.ts";
 import { ALLOW, World } from "./chain/world.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const SIX = [
   "land_plugin",
@@ -65,6 +66,7 @@ function onb(workspace?: string, id = "t_onb00001") {
     file: join(world.root, "plugins.json"),
     serverRoot: world.root,
     store: world.store,
+    tasks: taskPorts(world.store),
     clock: made.ctx.clock,
   };
   made.ctx.task = { id, ...(workspace && { workspace }) };

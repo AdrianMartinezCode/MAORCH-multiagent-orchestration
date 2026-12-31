@@ -41,6 +41,7 @@ beforeEach(() => {
   let n = 0;
   setReportDeps({
     store,
+    tasks: taskPorts(store),
     definitions: fsDefinitions(AGENTS),
     ids: { taskId: () => `t_inv${++n}` },
     events: { emit: (e: unknown) => void events.push(e) },
@@ -264,6 +265,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
   const deps = () =>
     ({
       store,
+      tasks: taskPorts(store),
       definitions: fsDefinitions(AGENTS),
       clock: systemClock,
       ids: systemIds,
@@ -393,6 +395,7 @@ describe("the automatic trigger: the daily signal check", () => {
   const deps = (now: number) =>
     ({
       store,
+      tasks: taskPorts(store),
       definitions: fsDefinitions(AGENTS),
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },

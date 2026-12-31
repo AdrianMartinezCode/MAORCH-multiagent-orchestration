@@ -797,7 +797,7 @@ describe("AntigravityRunner with a fake agy", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    cancelThread({ store, cancels }, "t1");
+    cancelThread({ store, tasks: taskPorts(store), cancels }, "t1");
     await run;
     expect(outcomes[0]).toMatchObject({
       status: "cancelled",
@@ -851,6 +851,7 @@ describe("AntigravityRunner on agy errors", () => {
         clock: systemClock,
         ids: systemIds,
         store,
+        tasks: taskPorts(store),
         definitions: fsDefinitions(agents),
         workspace: hostPorts.workspace,
         ...prolog(agents),

@@ -18,6 +18,7 @@ import type {
   ToolCall,
 } from "../domain/types.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
+import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { ApprovalPorts, SettleDeps } from "./approvals.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
@@ -43,6 +44,7 @@ export type PluginsEnv = {
   file: string;
   serverRoot: string;
   store: TaskOpsStore;
+  tasks: { applyTaskChanges: ApplyTaskChangesPort };
   clock: Clock;
   events?: EventPublisher;
   cancels?: CancelRegistry;

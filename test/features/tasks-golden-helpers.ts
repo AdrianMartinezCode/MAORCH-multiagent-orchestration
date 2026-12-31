@@ -422,10 +422,12 @@ export class TasksWorld {
 
   /** Task-service deps with the recording gate and audit (ADR 0066). */
   serviceDeps(): TaskServiceDeps {
+    const store = this.auditedStore();
     return {
       clock: systemClock,
       ids: systemIds,
-      store: this.auditedStore(),
+      store,
+      tasks: taskPorts(store),
       gate: this.gate,
       workspace: hostPorts.workspace,
       definitions: fsDefinitions(this.agentsDir),

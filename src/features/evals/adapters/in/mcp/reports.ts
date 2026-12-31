@@ -5,7 +5,7 @@
 // turn's context has no task service of its own.
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
-import { applyTaskOps } from "../../../../../core/app/tasks.ts";
+import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { judgesEvals } from "../../../app/field.ts";
@@ -53,7 +53,10 @@ export function investigationInput(report: ReportRecord): string {
  * server applies itself.
  */
 export function reportHubFor(
-  deps: Pick<TaskServiceDeps, "store" | "definitions" | "ids" | "events">,
+  deps: Pick<
+    TaskServiceDeps,
+    "store" | "tasks" | "definitions" | "ids" | "events"
+  >,
 ): ReportHub {
   return {
     startInvestigation(report) {
@@ -61,19 +64,21 @@ export function reportHubFor(
       if (!spec) return { error: `no agent ${INVESTIGATOR} to investigate` };
       const id = deps.ids.taskId();
       const { queued } = deps.store.transaction(() =>
-        applyTaskOps(deps.store, [
-          {
-            op: "create",
-            id,
-            agent: INVESTIGATOR,
-            input: investigationInput(report),
-            requestedBy: "human",
-            budgetUsd: Math.min(
-              INVESTIGATION_BUDGET_USD,
-              spec.maxBudgetUsd ?? INVESTIGATION_BUDGET_USD,
-            ),
-          },
-        ]),
+        deps.tasks.applyTaskChanges.execute(
+          new ApplyTaskChangesCommand([
+            {
+              op: "create",
+              id,
+              agent: INVESTIGATOR,
+              input: investigationInput(report),
+              requestedBy: "human",
+              budgetUsd: Math.min(
+                INVESTIGATION_BUDGET_USD,
+                spec.maxBudgetUsd ?? INVESTIGATION_BUDGET_USD,
+              ),
+            },
+          ]),
+        ),
       );
       for (const m of queued) {
         deps.events?.emit({ type: "message_queued", message: m });
@@ -119,7 +124,7 @@ export function knownTarget(
 export function reportDepsFor(
   deps: Pick<
     TaskServiceDeps,
-    "store" | "definitions" | "ids" | "events" | "clock"
+    "store" | "tasks" | "definitions" | "ids" | "events" | "clock"
   >,
 ): ReportDeps {
   return {

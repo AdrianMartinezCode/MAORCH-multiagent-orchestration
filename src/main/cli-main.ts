@@ -18,6 +18,7 @@ import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
 import { teams } from "../adapters/in/cli/teams-command.ts";
 import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
 import {
   openReadOnlyStore,
@@ -42,6 +43,7 @@ import {
   systemClock,
   systemIds,
 } from "./run.ts";
+import { taskModule } from "./task.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -214,8 +216,11 @@ export async function main(
     return 2;
   }
   const store = new SqliteStore(values.db, limits);
+  // No listeners here: a command's events reach nobody.
+  const tasks = taskModule({ store, events: new EventBus() });
   const ctx: CommandContext = {
     store,
+    tasks,
     db: values.db,
     agentsDir: values.agents,
     definitions: definitionsOf(values.agents, values.db, io),
@@ -337,8 +342,7 @@ export async function main(
             // --fact is the gate command's, a list; features read single flags.
             flags: { ...values, fact: undefined },
             err: io.err,
-            taskDeps: () =>
-              taskDeps(store, values.agents, values.db, values.worktrees),
+            taskDeps: () => taskDeps(ctx, values.db, values.worktrees),
           },
           rest,
         );
@@ -429,8 +433,11 @@ function definitionsOf(agentsDir: string, db: string, io: MainIO) {
  * that starts tasks. The tasks run in a `serve` on the same database.
  */
 async function taskDeps(
-  store: SqliteStore,
-  agentsDir: string,
+  {
+    store,
+    tasks,
+    agentsDir,
+  }: Pick<CommandContext, "store" | "tasks" | "agentsDir">,
   db: string,
   worktreesDir?: string,
 ): Promise<TaskServiceDeps> {
@@ -445,6 +452,7 @@ async function taskDeps(
   });
   return {
     store,
+    tasks,
     gate,
     definitions: fsDefinitions(agentsDir, plugins),
     workspace: gitWorkspace,

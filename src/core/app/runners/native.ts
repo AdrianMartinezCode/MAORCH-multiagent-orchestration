@@ -37,7 +37,11 @@ import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
-import { pluginsEnv, taskOfThread } from "../plugins-env.ts";
+import {
+  type PluginsEnvSource,
+  pluginsEnv,
+  taskOfThread,
+} from "../plugins-env.ts";
 import { threadContext } from "../thread-context.ts";
 import { agentToolSpecs } from "../tools.ts";
 import { whenFree } from "../when-free.ts";
@@ -128,7 +132,8 @@ export async function callTool(
     | "clock"
     | "pluginsFile"
     | "cancels"
-  >,
+  > &
+    Pick<PluginsEnvSource, "tasks">,
 ): Promise<string> {
   const { trigger, spec, agent, tools, thread, capabilities } = scope;
   const plugins = pluginsEnv(deps);

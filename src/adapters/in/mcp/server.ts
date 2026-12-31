@@ -17,6 +17,7 @@ import type { LoadedAgent } from "../../../core/domain/agent.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { stepDecision } from "../../../core/domain/gate.ts";
 import type { ToolCall } from "../../../core/domain/types.ts";
+import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -28,6 +29,7 @@ import type { Workspace } from "../../../ports/workspace.ts";
 
 export type AgentbusDeps = {
   store: ServiceStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  tasks: { applyTaskChanges: ApplyTaskChangesPort };
   gate: Gate;
   actionKey: ActionKey;
   events: EventPublisher;

@@ -7,6 +7,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import type * as RunModule from "../src/main/run.ts";
 import { startStack } from "../src/main/stack.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 vi.mock("../src/main/run.ts", async (importActual) => ({
   ...(await importActual<typeof RunModule>()),
@@ -75,6 +76,7 @@ describe("--memory", () => {
       await run(
         {
           store,
+          tasks: taskPorts(store),
           db,
           agentsDir: root,
           definitions: fsDefinitions(root),

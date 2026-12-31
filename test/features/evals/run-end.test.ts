@@ -104,6 +104,7 @@ describe("the run starter's end message", () => {
     const events: unknown[] = [];
     const deps = {
       store,
+      tasks: taskPorts(store),
       events: { emit: (e: unknown) => void events.push(e) },
     } as unknown as TaskServiceDeps;
     const fake =

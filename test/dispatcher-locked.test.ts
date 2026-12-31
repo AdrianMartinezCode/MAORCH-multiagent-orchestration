@@ -229,7 +229,7 @@ describe("dispatcher with a locked database", () => {
     const result = start();
     await until("the start-run write waits", () => hits > 0);
 
-    cancelThread({ store }, message.thread);
+    cancelThread({ store, tasks: taskPorts(store) }, message.thread);
     unlock();
     await result;
 
@@ -244,7 +244,7 @@ describe("dispatcher with a locked database", () => {
     const result = start({ brokenAgent: true });
     await until("the release write waits", () => hits > 0);
 
-    cancelThread({ store }, message.thread);
+    cancelThread({ store, tasks: taskPorts(store) }, message.thread);
     unlock();
 
     await expect(result).resolves.toMatchObject({ stopped: "idle" });
@@ -268,7 +268,10 @@ describe("dispatcher with a locked database", () => {
           tried = true;
           // A CLI cancel right after the read: it must wait for our lock.
           try {
-            cancelThread({ store: other }, message.thread);
+            cancelThread(
+              { store: other, tasks: taskPorts(other) },
+              message.thread,
+            );
           } catch (err) {
             if (!isBusy(err)) throw err;
           }
@@ -293,7 +296,7 @@ describe("dispatcher with a locked database", () => {
     const result = start({ rule: "rules_error/0" });
     await until("the unclaim write waits", () => hits > 0);
 
-    cancelThread({ store }, message.thread);
+    cancelThread({ store, tasks: taskPorts(store) }, message.thread);
     unlock();
 
     await expect(result).resolves.toMatchObject({ stopped: "paused" });

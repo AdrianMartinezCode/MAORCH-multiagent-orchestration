@@ -25,6 +25,7 @@ import type {
 } from "../../../src/features/evals/domain/scorecard.ts";
 import { wilson } from "../../../src/features/evals/domain/stats.ts";
 import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
+import { taskPorts } from "../../support/tasks.ts";
 
 // Saturday of the week of Monday 2026-12-14; the last full week is 2026-12-07.
 const NOW = Date.parse("2026-12-19T10:00:00.000Z");
@@ -361,6 +362,7 @@ describe("reportSignals: dedupe and the daily cap", () => {
   const deps = () =>
     ({
       store,
+      tasks: taskPorts(store),
       definitions: fsDefinitions(AGENTS),
       ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
       events: { emit: () => {} },

@@ -21,6 +21,7 @@ import type { Definitions } from "../../../src/ports/definitions.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { taskPorts } from "../../support/tasks.ts";
 
 const repo = resolve(".");
 const FIXTURE = join(repo, "test", "fixtures", "plugins", "audio");
@@ -123,6 +124,7 @@ describe("evalsService", () => {
         clock: systemClock,
         ids: systemIds,
         store,
+        tasks: taskPorts(store),
         definitions: fsDefinitions(agentsDir, [pluginRoot()]),
         workspace: hostPorts.workspace,
         ...prolog(agentsDir),
