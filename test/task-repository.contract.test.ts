@@ -401,19 +401,17 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       expect(ids(tasks.children(root.id))).toEqual([first.id, second.id]);
     });
 
-    it("counts open tasks per caller and running tasks per agent", () => {
+    it("counts open tasks per caller", () => {
       const a = newTask({ requestedBy: "planner" });
       const b = newTask({ requestedBy: "planner" });
       newTask({ requestedBy: "human" });
       expect(tasks.openCount("planner")).toBe(2);
-      expect(tasks.runningCount("researcher")).toBe(0);
       tasks.setState(a.id, "working");
       tasks.setState(b.id, "working");
       tasks.setState(b.id, "input-required");
-      expect(tasks.runningCount("researcher")).toBe(2);
+      expect(tasks.openCount("planner")).toBe(2);
       tasks.setState(a.id, "completed", { result: "ok" });
       expect(tasks.openCount("planner")).toBe(1);
-      expect(tasks.runningCount("researcher")).toBe(1);
     });
 
     it("adds cost, lists newest first, and filters by caller", () => {
@@ -487,7 +485,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
   });
 
   describe("unknown ids", () => {
-    it("reads nothing for an unknown id, caller or agent", () => {
+    it("reads nothing for an unknown id or caller", () => {
       newTask();
       expect(tasks.get("t_missing")).toBeNull();
       expect(tasks.ofThread("task:t_missing")).toBeNull();
@@ -497,7 +495,6 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       expect(tasks.chain("t_missing")).toEqual([]);
       expect(tasks.children("t_missing")).toEqual([]);
       expect(tasks.openCount("external:nobody")).toBe(0);
-      expect(tasks.runningCount("nobody")).toBe(0);
       expect(tasks.list({ requestedBy: "external:nobody" })).toEqual([]);
     });
 

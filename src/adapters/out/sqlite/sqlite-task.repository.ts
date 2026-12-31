@@ -2,7 +2,6 @@
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { Caller } from "../../../core/domain/caller.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
 import { type NewTask, Task } from "../../../core/task/domain/model/task.ts";
 import type {
   TaskEvent,
@@ -122,6 +121,8 @@ export class SqliteTaskRepository implements TaskRepository {
       .run(toRow(task));
   }
 
+  // create, move and setState only seed tests now: the use cases call add and
+  // save (ADR 0206). A script replaces those calls, then the three go.
   create(t: NewTask): Task {
     const id = t.id ?? newTaskId();
     const at = now();
@@ -167,6 +168,7 @@ export class SqliteTaskRepository implements TaskRepository {
     return id ? this.get(id) : null;
   }
 
+  // Only seeds tests, as `create` above.
   move(
     id: string,
     state: TaskState,
@@ -210,6 +212,7 @@ export class SqliteTaskRepository implements TaskRepository {
     return rows.map(toTask);
   }
 
+  // Only seeds tests, as `create` above.
   setState(
     id: string,
     state: TaskState,
@@ -295,16 +298,14 @@ export class SqliteTaskRepository implements TaskRepository {
   }
 
   openCount(requestedBy: Caller): number {
-    return this.countWhere("requested_by = ?", requestedBy, FINAL_STATES, true);
-  }
-
-  runningCount(agent: AgentId): number {
-    return this.countWhere(
-      "agent = ?",
-      agent,
-      ["working", "input-required"],
-      false,
-    );
+    const marks = FINAL_STATES.map(() => "?").join(", ");
+    const row = this.db
+      .prepare(
+        `SELECT count(*) AS n FROM tasks
+         WHERE requested_by = ? AND state NOT IN (${marks})`,
+      )
+      .get(requestedBy, ...FINAL_STATES) as { n: number };
+    return row.n;
   }
 
   chain(id: string): Task[] {
@@ -355,21 +356,5 @@ export class SqliteTaskRepository implements TaskRepository {
         .prepare("SELECT coalesce(max(rowid), 0) AS n FROM task_events")
         .get() as { n: number }
     ).n;
-  }
-
-  private countWhere(
-    where: string,
-    value: string,
-    states: readonly TaskState[],
-    exclude: boolean,
-  ): number {
-    const marks = states.map(() => "?").join(", ");
-    const row = this.db
-      .prepare(
-        `SELECT count(*) AS n FROM tasks
-         WHERE ${where} AND state ${exclude ? "NOT IN" : "IN"} (${marks})`,
-      )
-      .get(value, ...states) as { n: number };
-    return row.n;
   }
 }
