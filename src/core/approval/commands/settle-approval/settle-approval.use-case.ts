@@ -20,7 +20,7 @@ export class SettleApprovalUseCase implements SettleApprovalPort {
     private readonly unitOfWork: UnitOfWork,
     private readonly requestApproval: RequestApprovalPort,
     private readonly actionKeys: ActionKeyFactory,
-    private readonly events: EventPublisher,
+    private readonly events: Pick<EventPublisher, "emit">,
   ) {}
 
   execute(command: SettleApprovalCommand): Settled {

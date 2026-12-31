@@ -70,7 +70,7 @@ export class CancelRegistry {
   }
 
   /** Aborts the running turns among `messageIds`; returns how many there were. */
-  abort(messageIds: string[], reason = CANCELLED): number {
+  abort(messageIds: readonly string[], reason = CANCELLED): number {
     let n = 0;
     for (const id of messageIds) {
       const c = this.running.get(id);
@@ -118,5 +118,5 @@ export function cancelThread(
     (n, c) => n + c.approvals.length + c.questions.length,
     0,
   );
-  return { messageIds: own.ids, stopped, dismissed };
+  return { messageIds: [...own.ids], stopped, dismissed };
 }

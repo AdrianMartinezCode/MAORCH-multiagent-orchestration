@@ -28,7 +28,7 @@ import { bearer } from "./auth.ts";
 
 export type HookDeps = {
   store: AuditLog &
-    Pick<Repositories, "tasks" | "approvals" | "questions"> &
+    Pick<Repositories, "tasks"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
   gate: Gate;
   approvals: Pick<ApprovalUseCases, "settle">;

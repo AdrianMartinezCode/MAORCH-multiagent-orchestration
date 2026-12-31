@@ -18,13 +18,17 @@ import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts"
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
+import type { CheckThreadVisiblePort } from "../core/task/ports/in/check-thread-visible.port.ts";
 import { CheckThreadEndedUseCase } from "../core/task/queries/check-thread-ended/check-thread-ended.use-case.ts";
+import { CheckThreadVisibleUseCase } from "../core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
+import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type MessageModule = {
   checkThreadEnded: CheckThreadEndedPort;
+  checkThreadVisible: CheckThreadVisiblePort;
   dismissThreadWaits: DismissThreadWaitsPort;
   endThread: EndThreadPort;
   dismissStaleWaits: DismissStaleWaitsPort;
@@ -53,6 +57,10 @@ export function messageModule({
   );
   return {
     checkThreadEnded,
+    checkThreadVisible: new CheckThreadVisibleUseCase(
+      checkThreadEnded,
+      new GetTaskUseCase(tasks),
+    ),
     dismissThreadWaits,
     endThread: new EndThreadUseCase(store, dismissThreadWaits),
     dismissStaleWaits,

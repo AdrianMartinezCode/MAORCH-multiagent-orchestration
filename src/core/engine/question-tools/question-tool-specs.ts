@@ -1,5 +1,4 @@
-/** Most options an `ask_human` question may offer. */
-export const MAX_OPTIONS = 6;
+import { MAX_OPTIONS } from "../../question/domain/model/question.ts";
 
 /** `ask_human` as the model sees it (ADR 0055). */
 export const ASK_HUMAN_SPEC = {

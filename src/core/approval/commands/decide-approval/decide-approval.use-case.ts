@@ -32,7 +32,7 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: EventPublisher,
+    private readonly events: Pick<EventPublisher, "emit">,
     private readonly checkApprovalGrant: CheckApprovalGrantPort,
     private readonly listApprovals: ListApprovalsPort,
   ) {}

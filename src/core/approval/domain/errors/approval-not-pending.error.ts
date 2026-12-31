@@ -5,7 +5,7 @@ export class ApprovalNotPendingError extends DomainError {
   readonly kind = "conflict";
 
   constructor(
-    id: string,
+    readonly id: string,
     readonly status: ApprovalStatus,
   ) {
     super(`approval ${id} is ${status}, not pending`);

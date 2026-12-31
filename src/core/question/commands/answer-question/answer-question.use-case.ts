@@ -10,8 +10,9 @@ import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stal
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
-import { QuestionClosedError } from "../../domain/errors/question-closed.error.ts";
+import { QuestionAnsweredError } from "../../domain/errors/question-answered.error.ts";
 import { QuestionNotFoundError } from "../../domain/errors/question-not-found.error.ts";
+import { QuestionTaskEndedError } from "../../domain/errors/question-task-ended.error.ts";
 import { Question } from "../../domain/model/question.ts";
 import type { AnswerQuestionPort } from "../../ports/in/answer-question.port.ts";
 import type { QuestionRepository } from "../../ports/out/question.repository.ts";
@@ -28,7 +29,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: EventPublisher,
+    private readonly events: Pick<EventPublisher, "emit">,
   ) {}
 
   execute({ id, answer, relay }: AnswerQuestionCommand): {
@@ -39,7 +40,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     const out = this.unitOfWork.run(() => {
       const current = this.questions.get(id);
       if (!current) throw new QuestionNotFoundError(id);
-      if (current.status !== "pending") throw alreadyAnswered(id);
+      Question.checkPending(current);
       const line = Question.answerText(
         current,
         typeof answer === "string"
@@ -57,7 +58,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
         relay?.how === "trusted" ? "relayed" : "human",
         new Date(this.clock.now()).toISOString(),
       );
-      if (!question) throw alreadyAnswered(id);
+      if (!question) throw new QuestionAnsweredError(id);
       this.questions.save(question);
       return { question, message: this.wake(question, line, relay) };
     });
@@ -65,9 +66,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
       this.announceEndedThreads.execute(
         new AnnounceEndedThreadsCommand([out.stale]),
       );
-      throw new QuestionClosedError(
-        `question ${id} belongs to an ended task (${out.stale.why}); dismissed`,
-      );
+      throw new QuestionTaskEndedError(id, out.stale.why);
     }
     const { question, message } = out;
     this.events.emit({ type: "question_answered", question });
@@ -94,9 +93,6 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     });
   }
 }
-
-const alreadyAnswered = (id: string) =>
-  new QuestionClosedError(`question ${id} is already answered`);
 
 const firstLine = (s: string) => {
   const line = s.trim().split("\n", 1)[0] ?? "";

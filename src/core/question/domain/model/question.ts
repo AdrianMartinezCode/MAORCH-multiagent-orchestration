@@ -1,6 +1,10 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type { AgentId } from "../../../domain/types.ts";
 import { InvalidAnswerError } from "../errors/invalid-answer.error.ts";
+import { InvalidQuestionError } from "../errors/invalid-question.error.ts";
+import { ProposalChangedError } from "../errors/proposal-changed.error.ts";
+import { QuestionAnsweredError } from "../errors/question-answered.error.ts";
+import { QuestionNotProposedError } from "../errors/question-not-proposed.error.ts";
 
 export type Question = {
   /** Short id the human types: `pnpm cli answer <id> "<text>"`. */
@@ -29,7 +33,7 @@ export type Question = {
    * the row after the answer as the record.
    */
   readonly proposal?: Readonly<{
-    choices?: string[];
+    choices?: readonly string[];
     text?: string;
     /** The one line the page shows: what `Question.answerText` makes of the choices and text. */
     answer: string;
@@ -47,16 +51,34 @@ export type NewQuestion = Pick<
 /** What the human picked and typed to answer a question. */
 export type QuestionAnswer = {
   /** Options chosen; each must be one the agent offered. */
-  choices?: string[];
+  readonly choices?: readonly string[];
   /** Free text: the whole answer, or added to the choices ("Other…"). */
-  text?: string;
+  readonly text?: string;
 };
 
 /** A proposal as it is made; `propose` gives it its time. */
 export type NewProposal = Omit<NonNullable<Question["proposal"]>, "at">;
 
+/** How many choices a question may offer. */
+export const MAX_OPTIONS = 6;
+
 export const Question = {
+  /** Whether there is something to ask. */
+  hasText: (question: string): boolean => question.trim() !== "",
+  /** At most `MAX_OPTIONS`, all different once trimmed. */
+  validOptions: (options: readonly string[]): boolean =>
+    options.length <= MAX_OPTIONS &&
+    new Set(options.map((o) => o.trim())).size === options.length,
+  /** Makes every new question, so its rules are checked in one place. */
   create(fields: NewQuestion, at: string): Question {
+    if (!Question.hasText(fields.question)) {
+      throw new InvalidQuestionError("a question needs some text");
+    }
+    if (!Question.validOptions(fields.options)) {
+      throw new InvalidQuestionError(
+        `a question takes up to ${MAX_OPTIONS} different options`,
+      );
+    }
     return { ...fields, status: "pending", createdAt: at };
   },
   /** The answer as one line of text; throws when it does not fit the question. */
@@ -82,6 +104,26 @@ export const Question = {
     return question.options.includes(text.trim())
       ? { choices: [text.trim()] }
       : { text };
+  },
+  /** Throws unless the question still waits for its answer. */
+  checkPending(question: Question): void {
+    if (question.status !== "pending") {
+      throw new QuestionAnsweredError(question.id);
+    }
+  },
+  /**
+   * The proposal the human saw, made at `proposedAt`; throws unless the
+   * question still waits with that one.
+   */
+  confirmable(
+    question: Question,
+    proposedAt: string,
+  ): NonNullable<Question["proposal"]> {
+    Question.checkPending(question);
+    const { id, proposal } = question;
+    if (!proposal) throw new QuestionNotProposedError(id);
+    if (proposal.at !== proposedAt) throw new ProposalChangedError(id);
+    return proposal;
   },
   /** The question answered, or null when it is not pending. */
   answer(

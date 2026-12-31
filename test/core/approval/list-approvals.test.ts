@@ -5,6 +5,7 @@ import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
+import { CheckThreadVisibleUseCase } from "../../../src/core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anApproval } from "../fakes/an-approval.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
@@ -27,17 +28,20 @@ function setup() {
   const failure: { error?: Error } = {};
   const useCase = new ListApprovalsUseCase(
     new ListPendingApprovalsUseCase(approvals),
-    {
-      execute: ({ thread }) =>
-        thread === Task.threadOf("t_2") ? "task failed" : null,
-    },
-    {
-      execute: ({ id }) => {
-        if (failure.error) throw failure.error;
-        if (id === "t_3") throw new TaskNotFoundError(id);
-        return { task: aTask({ id }), events: [] };
+    new CheckThreadVisibleUseCase(
+      {
+        execute: ({ thread }) =>
+          thread === Task.threadOf("t_2") ? "task failed" : null,
       },
-    },
+      {
+        execute: ({ id }) => {
+          if (failure.error) throw failure.error;
+          if (id === "t_3") throw new TaskNotFoundError(id);
+          return { task: aTask({ id }), events: [] };
+        },
+      },
+    ),
+    { execute: () => true },
   );
   const list = (caller: Caller) =>
     useCase.execute(new ListApprovalsQuery(caller)).map((a) => a.id);

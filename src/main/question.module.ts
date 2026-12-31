@@ -14,7 +14,6 @@ import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pe
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
 import { CheckAnswerTrustUseCase } from "../core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
-import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
@@ -41,7 +40,7 @@ export function questionModule({
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
 }): QuestionModule {
-  const { questions, tasks, externals } = store;
+  const { questions, externals } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const answerQuestion = new AnswerQuestionUseCase(
     unitOfWork,
@@ -61,8 +60,7 @@ export function questionModule({
       new ProposeAnswerUseCase(
         unitOfWork,
         questions,
-        message.checkThreadEnded,
-        new GetTaskUseCase(tasks),
+        message.checkThreadVisible,
         clock,
         events,
       ),

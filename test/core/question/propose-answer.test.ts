@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { ProposeAnswerCommand } from "../../../src/core/question/commands/propose-answer/propose-answer.command.ts";
 import { ProposeAnswerUseCase } from "../../../src/core/question/commands/propose-answer/propose-answer.use-case.ts";
 import { InvalidAnswerError } from "../../../src/core/question/domain/errors/invalid-answer.error.ts";
-import { QuestionNotFoundError } from "../../../src/core/question/domain/errors/question-not-found.error.ts";
+import { PendingQuestionNotFoundError } from "../../../src/core/question/domain/errors/pending-question-not-found.error.ts";
 import type {
   Question,
   QuestionAnswer,
@@ -13,6 +13,7 @@ import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { CheckThreadEndedPort } from "../../../src/core/task/ports/in/check-thread-ended.port.ts";
 import type { GetTaskPort } from "../../../src/core/task/ports/in/get-task.port.ts";
+import { CheckThreadVisibleUseCase } from "../../../src/core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { aQuestion } from "../fakes/a-question.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
@@ -77,8 +78,7 @@ function setup(
   const useCase = new ProposeAnswerUseCase(
     unitOfWork,
     questions,
-    checkThreadEnded,
-    getTask,
+    new CheckThreadVisibleUseCase(checkThreadEnded, getTask),
     clock,
     events,
   );
@@ -123,7 +123,7 @@ it("reads and saves inside one unit of work, then emits question_proposed", () =
 });
 
 const refused = [
-  QuestionNotFoundError,
+  PendingQuestionNotFoundError,
   "no pending question q1 of yours",
 ] as const;
 
@@ -144,7 +144,7 @@ it.each([
 
 it("refuses an unknown question as not the caller's", () => {
   expect(refusal(() => setup().propose({ text: "x" }, "nope"))).toEqual([
-    QuestionNotFoundError,
+    PendingQuestionNotFoundError,
     "no pending question nope of yours",
   ]);
 });
