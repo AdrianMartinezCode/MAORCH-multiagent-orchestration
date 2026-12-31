@@ -342,7 +342,8 @@ const SECRETS: readonly [string, RegExp][] = [
   ["a chat webhook or bot token", startingWord(/\d/, /\d{8,10}:AA[\w-]{33}/)],
   [
     "a cloud storage key",
-    /aws_secret_access_key["']?\s*[:=]\s*["']?(?:\$\{\w+:?[-=])?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
+    // `:-`, `:=`, `-` and `=` give a value too, and so does a shell default.
+    /aws_secret_access_key["']?\s*(?::?[-=]|:)\s*["']?(?:\$\{\w+:?[-=])?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=(?:\$\{\w+:?[-=])?[A-Za-z0-9+/]{86}==/i,
   ],
   [
     "a signed token (JWT)",
@@ -355,7 +356,7 @@ const SECRETS: readonly [string, RegExp][] = [
 // An environment file is `.env`, `.env.<name>` or `<name>.env`; an example is
 // not one.
 const SECRET_FILE =
-  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.env|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|(?:[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.)?(?:credentials\.json|secrets\.(?:json|ya?ml)))$/i;
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.env|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|(?:[^/]*(?<!(?<![a-z])(?:example|sample|template|dist))\.)?(?:credentials\.json|secrets\.(?:json|ya?ml)))$/i;
 
 const wholeName = (name: string) =>
   startingWord(

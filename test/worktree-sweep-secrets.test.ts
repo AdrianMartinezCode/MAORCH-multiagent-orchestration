@@ -80,6 +80,7 @@ describe("a secret in an added line", () => {
       "the sk_live_ prefix",
       "const hf_model = 1",
       "aws_secret_access_key = process.env.KEY",
+      "AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}",
       "https://hooks.slack.com/services/...",
     ]);
     expect(scanOutgoing([harmless], open)).toBeNull();
@@ -95,6 +96,11 @@ const pg = "postgres:/" + "/app:";
 const follows = (prefix: string, value: string) => ({
   value,
   line: prefix + value,
+});
+
+const wrapped = (before: string, value: string, after = "}") => ({
+  value,
+  line: before + value + after,
 });
 
 const stops = (_name: string, { value, line }: ReturnType<typeof follows>) => {
@@ -157,6 +163,26 @@ describe("a secret behind a written escape or a shell default", () => {
           "AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:=" + base64(40) + "}",
       },
     ],
+    [
+      "an AWS secret key as a ${K:-} default under another name",
+      wrapped("S3_SECRET: ${AWS_SECRET_ACCESS_KEY:-", base64(40)),
+    ],
+    [
+      "an AWS secret key assigned by : ${K:=}",
+      wrapped(': "${AWS_SECRET_ACCESS_KEY:=', base64(40), '}"'),
+    ],
+    [
+      "an AWS secret key as a bare ${K-} default",
+      wrapped(': "${AWS_SECRET_ACCESS_KEY-', base64(40), '}"'),
+    ],
+    [
+      "an AWS secret key assigned by : ${K=}",
+      wrapped(': "${AWS_SECRET_ACCESS_KEY=', base64(40), '}"'),
+    ],
+    [
+      "an Azure account key as a ${K:-} default",
+      wrapped("AccountKey=${AZ_KEY:-", base64(86), "==}"),
+    ],
   ])("stops %s without quoting it", stops);
 
   it("stops another repository's name after a written \\n", () => {
@@ -199,6 +225,10 @@ describe("a password in a URL", () => {
         value: hex(40),
         line: "https:/" + "/" + hex(40) + ":@github.com/o/r.git",
       },
+    ],
+    [
+      "a 20-character token as the user",
+      wrapped("https:/" + "/", alnum(20), "@github.com/o/r.git"),
     ],
     [
       "a URL glued after a word",
@@ -245,6 +275,10 @@ describe("a password in a URL", () => {
     ["an ssh user", "ssh:/" + "/git" + "@host/x"],
     ["an scp address", "git" + "@github.com:o/r.git"],
     ["a user name", "https:/" + "/john.smith" + "@host/x"],
+    [
+      "a 19-character user",
+      "https:/" + "/" + alnum(19) + "@github.com/o/r.git",
+    ],
     [
       "the x-access-token user",
       "https:/" + "/x-access-token" + "@github.com/o/r",
@@ -326,6 +360,9 @@ describe("a secret file by name", () => {
     "deploy/app-prod.env",
     "config/prod.secrets.yaml",
     "gcp.credentials.json",
+    "config/.credentials.json",
+    ".secrets.yaml",
+    ".secrets.json",
   ])("stops %s without quoting it", (path) => {
     const reason = scanPath(path);
     expect(reason).toEqual(expect.any(String));
@@ -344,6 +381,8 @@ describe("a secret file by name", () => {
     "sample.credentials.json",
     "template.secrets.json",
     "dist.secrets.yml",
+    "example.credentials.json",
+    "config/.example.secrets.yaml",
   ])("lets %s through", (path) => {
     expect(scanPath(path)).toBeNull();
   });
