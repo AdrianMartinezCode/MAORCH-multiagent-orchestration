@@ -126,10 +126,11 @@ describe("gate trace", () => {
     const id = await audited("all", true);
     const { out } = await cli("gate", "trace", String(id), "--json");
     const store = new SqliteStore(db);
-    const traceId = store.decisions.find(id)?.traceId as number;
-    const stored = store.gateTraces.read(traceId) as string;
+    const traceId = store.decisions.find(id)?.traceId ?? null;
+    const stored = traceId === null ? null : store.gateTraces.read(traceId);
     store.close();
-    expect(out).toBe(JSON.stringify(JSON.parse(stored), null, 2));
+    expect(stored).not.toBeNull();
+    expect(out).toBe(JSON.stringify(JSON.parse(String(stored)), null, 2));
   });
 
   it("words a missing decision and a trace that was not kept", async () => {

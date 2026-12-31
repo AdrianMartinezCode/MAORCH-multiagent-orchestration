@@ -55,10 +55,10 @@ const request = (method: string, path: string, body?: string, a = app) =>
     ...(body !== undefined && { body }),
   });
 
-const answer = async (res: Response) => ({
-  status: res.status,
-  body: (await res.json()) as unknown,
-});
+const answer = async (res: Response) => {
+  const body: unknown = await res.json();
+  return { status: res.status, body };
+};
 
 const NOT_JSON = "{nope";
 
