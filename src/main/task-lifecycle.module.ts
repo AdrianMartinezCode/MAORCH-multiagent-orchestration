@@ -28,8 +28,10 @@ import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
+import type { MessageModule } from "./message.module.ts";
 
-export type TaskLifecycleModule = {
+/** With the ports of a thread's end, which its callers need beside these. */
+export type TaskLifecycleModule = MessageModule & {
   applyTaskChanges: ApplyTaskChangesPort;
   cancelSubtasks: CancelSubtasksPort;
   cancelThreadTask: CancelThreadTaskPort;
@@ -46,10 +48,13 @@ export function taskLifecycleModule({
   store,
   events,
   clock,
+  message,
 }: {
   store: Store;
   events: EventPublisher;
   clock: Clock;
+  /** From `messageModule`, over the same store and bus. */
+  message: MessageModule;
 }): TaskLifecycleModule {
   const { tasks, approvals, questions } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
@@ -72,6 +77,7 @@ export function taskLifecycleModule({
     notifyTaskCaller,
   );
   return {
+    ...message,
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
