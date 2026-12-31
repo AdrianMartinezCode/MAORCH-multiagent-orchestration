@@ -1,13 +1,10 @@
-// Shared types for iteration 1. Types only, no logic.
-// Shapes follow docs/architecture.md; later iterations extend them rather than rename.
-
-import type { AgentId, TeamId } from "../agent/domain/model/agent-id.ts";
+import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
 
 /**
  * A message on the bus. Kept close to A2A shapes (ADR 0003).
  * Only "tell" is used in iteration 1; the full union is kept for later kinds.
  */
-export type Envelope = {
+export type Message = {
   id: string;
   thread: string;
   from: AgentId | "human";
@@ -24,3 +21,15 @@ export type Envelope = {
 };
 
 export type MessageStatus = "queued" | "claimed" | "done" | "failed";
+
+/** A message as stored, with its delivery state. */
+export type StoredMessage = Message & {
+  status: MessageStatus;
+  attempts: number;
+  lastError?: string;
+  /** The error of each released attempt, oldest first (ADR 0113). */
+  attemptErrors?: string[];
+};
+
+/** A queued or claimed message with when its state last changed (ADR 0117). */
+export type ActiveMessage = StoredMessage & { updatedAt: string };

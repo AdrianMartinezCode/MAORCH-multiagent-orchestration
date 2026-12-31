@@ -18,7 +18,7 @@ import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
-import type { Envelope } from "../../../core/domain/message.ts";
+import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -230,7 +230,7 @@ export class ClaudeSdkRunner implements AgentRunner {
   constructor(private readonly deps: SdkRunnerDeps) {}
 
   async deliver(
-    message: Envelope,
+    message: Message,
     agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {

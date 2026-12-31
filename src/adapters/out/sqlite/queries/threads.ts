@@ -8,7 +8,7 @@ import type {
   ThreadStats,
   ThreadSummary,
   ThreadTurnMetrics,
-} from "../../../../ports/store/thread.ts";
+} from "../../../../core/message/domain/model/thread.ts";
 import { threadStats } from "./thread-stats.ts";
 
 /** True when the thread holds a message from an outside source (ADR 0039). */

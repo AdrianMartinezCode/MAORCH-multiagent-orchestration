@@ -1,9 +1,9 @@
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { ThreadQueries } from "../../../../ports/store/thread.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../../message/ports/out/thread.reader.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
 import { stoppedRun, threadBusy } from "../../domain/model/task-run.ts";
@@ -26,7 +26,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       "ofThread" | "eventsOfType" | "append" | "get"
     >,
     private readonly queue: Pick<MessageQueue, "maxAttempts" | "get" | "fail">,
-    private readonly threads: Pick<ThreadQueries, "threadMessages">,
+    private readonly threads: Pick<ThreadReader, "threadMessages">,
     private readonly unitOfWork: UnitOfWork,
     private readonly events: EventPublisher,
     private readonly failTask: FailTaskPort,

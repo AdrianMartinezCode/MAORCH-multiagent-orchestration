@@ -18,7 +18,7 @@ import {
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { GateResult } from "../../src/core/domain/gate.ts";
-import type { Envelope } from "../../src/core/domain/message.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
@@ -63,7 +63,7 @@ export class World {
   readonly agentsDir = join(this.root, "agents");
   readonly memoryRoot = join(this.root, "data", "memory");
   readonly store = new SqliteStore(join(this.root, "agents.db"));
-  readonly triggers: Envelope[] = [];
+  readonly triggers: Message[] = [];
   feedback!: Feedback;
 
   constructor() {
@@ -149,7 +149,7 @@ export class World {
   }
 
   /** A message to `agent` in `thread`, as the turn's trigger. */
-  trigger(thread = "t1", agent = "lead"): Envelope {
+  trigger(thread = "t1", agent = "lead"): Message {
     const msg = this.store.enqueue({
       thread,
       from: "human",
@@ -165,7 +165,7 @@ export class World {
   /** A fresh context for one call; the gate answers `result` and records its input. */
   context(
     result: GateResult,
-    opts: { thread?: string; agent?: string; trigger?: Envelope } = {},
+    opts: { thread?: string; agent?: string; trigger?: Message } = {},
   ): {
     ctx: ActContext;
     project: TestProject;
@@ -215,7 +215,7 @@ export class World {
     name: string,
     args: Record<string, unknown>,
     result: GateResult = ALLOW,
-    opts: { thread?: string; agent?: string; trigger?: Envelope } = {},
+    opts: { thread?: string; agent?: string; trigger?: Message } = {},
   ): Promise<Call> {
     const { ctx, gateInputs, audit } = this.context(result, opts);
     const outcome = await runTool({ id: "c1", name, args }, ctx);

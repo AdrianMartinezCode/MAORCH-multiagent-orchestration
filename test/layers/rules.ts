@@ -960,10 +960,19 @@ const LISTABLE_KINDS = [
 const oldName = (kind: string, file: string, detail: string) =>
   `${kind}: ${file} -> ${detail}`;
 
+/**
+ * Whether an import may wait for a later slice: only of an entity's out port,
+ * which a move of that entity's folder exposes, and never from a domain.
+ */
+const importMayWait = (file: string, target: string): boolean =>
+  /^src\/core\/[^/]+\/ports\/out\//.test(target) && !file.includes("/domain/");
+
 /** The violation line `entry` of `file` allows; none for another kind. */
 function allowedLine(file: string, entry: string): string | undefined {
   const [, kind, detail] = /^([^:]+): (.+)$/.exec(entry) ?? [];
-  return kind && detail && LISTABLE_KINDS.includes(kind)
+  if (!kind || !detail) return undefined;
+  return LISTABLE_KINDS.includes(kind) ||
+    (kind === "import" && importMayWait(file, detail))
     ? oldName(kind, file, detail)
     : undefined;
 }

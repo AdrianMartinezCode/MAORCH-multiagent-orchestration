@@ -4,7 +4,7 @@
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../../../core/app/context.ts";
-import type { Envelope } from "../../../core/domain/message.ts";
+import type { Message } from "../../../core/message/domain/model/message.ts";
 import { claudePrompt, TOKEN_ENV } from "../claude/args.ts";
 
 /**
@@ -93,7 +93,7 @@ export function antigravitySystemPrompt(
  * leave them out when the conversation already has them.
  */
 export function antigravityPrompt(
-  message: Envelope,
+  message: Message,
   instructions?: {
     /** From `antigravitySystemPrompt`. */
     system: string;

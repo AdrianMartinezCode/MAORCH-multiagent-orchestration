@@ -2,7 +2,7 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { promptFileSections } from "../../../core/agent/domain/model/prompt-files.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import { incoming, systemMessage } from "../../../core/app/context.ts";
-import type { Envelope } from "../../../core/domain/message.ts";
+import type { Message } from "../../../core/message/domain/model/message.ts";
 import { isMemoryless, isToolless } from "../../../features/context.ts";
 import {
   capabilityPrompt,
@@ -148,7 +148,7 @@ export function claudeSystemPrompt(spec: AgentSpec, workdir: string): string {
  * this turn goes before the message, not in the system prompt (ADR 0084).
  */
 export function claudePrompt(
-  message: Envelope,
+  message: Message,
   updated?: string,
   context = "",
 ): string {

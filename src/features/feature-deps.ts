@@ -7,6 +7,8 @@ import type { CancelRegistry } from "../core/app/cancel.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../core/message/ports/out/thread.reader.ts";
 import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
@@ -32,13 +34,11 @@ import type { EventPublisher } from "../ports/events.ts";
 import type { Gate } from "../ports/gate.ts";
 import type { Ids } from "../ports/ids.ts";
 import type { AuditLog } from "../ports/store/audit.ts";
-import type { MessageQueue } from "../ports/store/queue.ts";
 import type {
   FeatureRepositories,
   Repositories,
   Transactional,
 } from "../ports/store/store.ts";
-import type { ThreadQueries } from "../ports/store/thread.ts";
 import type { Workspace } from "../ports/workspace.ts";
 
 /** The use cases of tasks and of a thread's end that features and entry points call (ADR 0206). */
@@ -80,7 +80,7 @@ export type FeatureStore = Pick<
 > &
   Transactional &
   AuditLog &
-  Pick<ThreadQueries, "threadMessages"> &
+  Pick<ThreadReader, "threadMessages"> &
   Pick<
     Repositories,
     "tasks" | "approvals" | "questions" | "subscriptions" | "externals"

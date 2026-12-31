@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CheckApprovalGrantQuery } from "../../../src/core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
 import { CheckApprovalGrantUseCase } from "../../../src/core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
-import type { External } from "../../../src/ports/store/external.ts";
+import type { ExternalCaller } from "../../../src/core/external-caller/domain/model/external-caller.ts";
 
-const external = (name: string, canApprove: boolean): External => ({
+const external = (name: string, canApprove: boolean): ExternalCaller => ({
   name,
   canApprove,
   trustsAnswers: false,

@@ -2,10 +2,10 @@ import type { Context, Hono } from "hono";
 import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import type { AgentUseCases } from "../../../core/app/act.ts";
 import { newThread } from "../../../core/app/post.ts";
-import type { Webhook } from "../../../core/domain/sources.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Ids } from "../../../ports/ids.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
 import { bearer } from "./auth.ts";
 
 /** Webhook bodies above this many bytes are refused. */

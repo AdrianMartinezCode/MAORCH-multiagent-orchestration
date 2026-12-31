@@ -3,6 +3,7 @@ import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
+import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -18,7 +19,6 @@ import { SettleTaskRunUseCase } from "../../../src/core/task/commands/settle-tas
 import { StartTaskRunUseCase } from "../../../src/core/task/commands/start-task-run/start-task-run.use-case.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
-import type { StoredMessage } from "../../../src/ports/store/queue.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";

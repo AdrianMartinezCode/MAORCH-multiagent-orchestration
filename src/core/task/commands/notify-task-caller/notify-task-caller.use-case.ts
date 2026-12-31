@@ -1,5 +1,5 @@
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/message.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import { callerBody, hasInbox } from "../../domain/model/task-notice.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
@@ -11,7 +11,7 @@ import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
 export class NotifyTaskCallerUseCase implements NotifyTaskCallerPort {
   constructor(private readonly queue: Pick<MessageQueue, "enqueue">) {}
 
-  execute({ task, question, body }: NotifyTaskCallerCommand): Envelope | null {
+  execute({ task, question, body }: NotifyTaskCallerCommand): Message | null {
     if (!hasInbox(task.requestedBy)) return null;
     return this.queue.enqueue({
       thread: task.replyThread ?? task.thread,

@@ -3,10 +3,10 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { Ids } from "../../ports/ids.ts";
-import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import type { Schedule } from "../domain/sources.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
+import type { Schedule } from "../schedule/domain/model/event-sources.ts";
 import type { AgentUseCases } from "./act.ts";
 import { newThread } from "./post.ts";
 

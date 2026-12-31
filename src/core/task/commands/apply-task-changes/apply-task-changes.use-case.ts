@@ -1,9 +1,9 @@
 import type { Clock } from "../../../../ports/clock.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/message.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { TaskChangeResult } from "../../domain/model/task-change.ts";
 import { callerBody, taskBody } from "../../domain/model/task-notice.ts";
@@ -33,9 +33,9 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   ) {}
 
   execute({ changes }: ApplyTaskChangesCommand): TaskChangeResult {
-    const queued: Envelope[] = [];
+    const queued: Message[] = [];
     const cancelled: EndedThread[] = [];
-    const push = (m: Envelope | null) => {
+    const push = (m: Message | null) => {
       if (m) queued.push(m);
     };
     const notify = (task: Task, question?: string, body?: string) =>

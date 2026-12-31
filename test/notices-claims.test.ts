@@ -12,7 +12,7 @@ import {
 } from "../src/adapters/in/cli/transcript-claims.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { claimSubscriptions, subscribe } from "../src/core/app/notices.ts";
-import type { Subscriber } from "../src/ports/store/subscription.ts";
+import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";

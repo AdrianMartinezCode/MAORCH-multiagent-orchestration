@@ -1,15 +1,15 @@
 import type { EventPublisher } from "../../ports/events.ts";
 import type { AuditEntry, AuditLog } from "../../ports/store/audit.ts";
-import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Store } from "../../ports/store/store.ts";
 import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
-import type { Envelope } from "../domain/message.ts";
 import type { TurnMetrics } from "../domain/metrics.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { ToolCall } from "../domain/tool.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import type { Message } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import { AskQuestionsCommand } from "../question/commands/ask-questions/ask-questions.command.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { AskQuestionsPort } from "../question/ports/in/ask-questions.port.ts";
@@ -21,7 +21,7 @@ import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts
 import type { Outgoing } from "./act.ts";
 
 export type TurnCommit = {
-  trigger: Envelope;
+  trigger: Message;
   agent: AgentId;
   output: string;
   toolCalls: ToolCall[];
@@ -65,7 +65,7 @@ export function commitTurn(
   turn: TurnCommit,
   tasks: CommitTasks,
   events?: EventPublisher,
-): Envelope[] {
+): Message[] {
   const queued = store.transaction(() => {
     for (const entry of turn.audit ?? []) store.audit(entry);
     // Every message a turn sends was caused by the message it delivered (ADR 0043).

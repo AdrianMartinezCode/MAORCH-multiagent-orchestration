@@ -1,7 +1,8 @@
 // Named outside callers `external:<name>` with lasting tokens (ADR 0066).
 import { createHash, randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
-import type { External, ExternalStore } from "../../../ports/store/external.ts";
+import type { ExternalCaller } from "../../../core/external-caller/domain/model/external-caller.ts";
+import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import { now } from "./rows.ts";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -19,7 +20,7 @@ type Row = {
   trust_answers: number;
 };
 
-const toExternal = (r: Row): External => ({
+const toExternal = (r: Row): ExternalCaller => ({
   name: r.name,
   createdAt: r.created_at,
   canApprove: r.can_approve === 1,
@@ -27,13 +28,15 @@ const toExternal = (r: Row): External => ({
   ...(r.last_seen_at !== null && { lastSeenAt: r.last_seen_at }),
 });
 
-export class SqliteExternals implements ExternalStore {
+export class SqliteExternalCallerRepository
+  implements ExternalCallerRepository
+{
   constructor(private readonly db: Database.Database) {}
 
   add(
     name: string,
     opts: { canApprove?: boolean } = {},
-  ): { external: External; token: string } {
+  ): { external: ExternalCaller; token: string } {
     if (!isExternalName(name)) {
       throw new Error(
         `bad name '${name}': lowercase letters, digits and -, up to 32`,
@@ -52,10 +55,10 @@ export class SqliteExternals implements ExternalStore {
       }
       throw e;
     }
-    return { external: this.get(name) as External, token };
+    return { external: this.get(name) as ExternalCaller, token };
   }
 
-  get(name: string): External | null {
+  get(name: string): ExternalCaller | null {
     const row = this.db
       .prepare("SELECT * FROM externals WHERE name = ?")
       .get(name) as Row | undefined;
@@ -78,7 +81,7 @@ export class SqliteExternals implements ExternalStore {
     );
   }
 
-  list(): External[] {
+  list(): ExternalCaller[] {
     return (
       this.db.prepare("SELECT * FROM externals ORDER BY name").all() as Row[]
     ).map(toExternal);
@@ -91,7 +94,7 @@ export class SqliteExternals implements ExternalStore {
     );
   }
 
-  byToken(token: string | undefined): External | null {
+  byToken(token: string | undefined): ExternalCaller | null {
     if (!token) return null;
     // A lookup by hash: comparing digests leaks nothing useful about the token.
     const row = this.db

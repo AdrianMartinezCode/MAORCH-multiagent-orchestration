@@ -1,7 +1,7 @@
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { EndedThread } from "../../domain/model/ended-thread.ts";
 import type { DismissThreadWaitsPort } from "../../ports/in/dismiss-thread-waits.port.ts";
 import type { EndThreadPort } from "../../ports/in/end-thread.port.ts";
+import type { MessageQueue } from "../../ports/out/message.queue.ts";
 import { DismissThreadWaitsCommand } from "../dismiss-thread-waits/dismiss-thread-waits.command.ts";
 import type { EndThreadCommand } from "./end-thread.command.ts";
 

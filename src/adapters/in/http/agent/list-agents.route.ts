@@ -12,9 +12,9 @@ import {
   shownState,
 } from "../../../../core/domain/events.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
+import type { MessageQueue } from "../../../../core/message/ports/out/message.queue.ts";
 import type { ListPendingQuestionsPort } from "../../../../core/question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { Reaches } from "../../../out/swipl/reach.ts";
 import {
   type AgentResponse,

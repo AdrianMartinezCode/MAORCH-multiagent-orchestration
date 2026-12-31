@@ -3,12 +3,12 @@
 
 import type { Clock } from "../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/message.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { QuestionAnsweredError } from "../../domain/errors/question-answered.error.ts";
 import { QuestionNotFoundError } from "../../domain/errors/question-not-found.error.ts";
@@ -34,7 +34,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
 
   execute({ id, answer, relay }: AnswerQuestionCommand): {
     question: Question;
-    message: Envelope;
+    message: Message;
   } {
     // `save` checks nothing: the question is read, checked and saved in here.
     const out = this.unitOfWork.run(() => {
@@ -79,7 +79,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     question: Question,
     line: string,
     relay: AnswerRelay | undefined,
-  ): Envelope {
+  ): Message {
     const trigger = this.messages.get(question.messageId);
     return this.messages.enqueue({
       thread: question.thread,

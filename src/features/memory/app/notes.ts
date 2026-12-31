@@ -4,9 +4,9 @@
 import { join } from "node:path";
 import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Transactional } from "../../../ports/store/store.ts";
 import type { MemoryChangeRepos } from "../ports/changes.ts";
 import {

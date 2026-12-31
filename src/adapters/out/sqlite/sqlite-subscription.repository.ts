@@ -5,13 +5,13 @@ import type {
   SubscriberState,
   Subscription,
   SubscriptionLevel,
-  SubscriptionStore,
-} from "../../../ports/store/subscription.ts";
+} from "../../../core/subscription/domain/model/subscription.ts";
+import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
 import { now } from "./rows.ts";
 
 type Row = { target: string; level: SubscriptionLevel; created_at: string };
 
-export class SqliteSubscriptions implements SubscriptionStore {
+export class SqliteSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly db: Database.Database) {}
 
   subscribe(

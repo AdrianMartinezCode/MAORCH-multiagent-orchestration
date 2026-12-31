@@ -1,7 +1,7 @@
-import type { Envelope } from "../../../domain/message.ts";
 import { DismissThreadWaitsCommand } from "../../../message/commands/dismiss-thread-waits/dismiss-thread-waits.command.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { DismissThreadWaitsPort } from "../../../message/ports/in/dismiss-thread-waits.port.ts";
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
@@ -31,7 +31,7 @@ export class FailTaskUseCase implements FailTaskPort {
   ) {}
 
   execute({ task, error, keepMessages }: FailTaskCommand): {
-    notice: Envelope | null;
+    notice: Message | null;
     ended: EndedThread[];
   } {
     const failed = this.moveTask.execute(

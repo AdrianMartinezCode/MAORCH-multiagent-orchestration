@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { AnnounceEndedThreadsCommand } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../src/core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../src/core/message/ports/in/dismiss-stale-waits.port.ts";
+import type { MessageQueue } from "../../../src/core/message/ports/out/message.queue.ts";
 import {
   AnswerQuestionCommand,
   type AnswerRelay,
@@ -14,7 +15,6 @@ import { QuestionTaskEndedError } from "../../../src/core/question/domain/errors
 import type { Question } from "../../../src/core/question/domain/model/question.ts";
 import type { QuestionRepository } from "../../../src/core/question/ports/out/question.repository.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
-import type { MessageQueue } from "../../../src/ports/store/queue.ts";
 import { resolveQuestion } from "../../support/seed-question.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { aQuestion } from "../fakes/a-question.ts";

@@ -1,9 +1,12 @@
 import type { GateDecision } from "../../../core/domain/gate.ts";
-import type { Envelope, MessageStatus } from "../../../core/domain/message.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
 import type { ToolCall } from "../../../core/domain/tool.ts";
+import type {
+  Message,
+  MessageStatus,
+  StoredMessage,
+} from "../../../core/message/domain/model/message.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { StoredMessage } from "../../../ports/store/queue.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 
 // SQLite row shapes and their mapping to domain types.
@@ -13,7 +16,7 @@ export type MessageRow = {
   thread: string;
   from_agent: string;
   to_agent: string;
-  kind: Envelope["kind"];
+  kind: Message["kind"];
   reply_to: string | null;
   cause: string | null;
   team: string | null;
@@ -44,8 +47,8 @@ export type TurnRow = {
   metrics_json?: string | null;
 };
 
-export function toEnvelope(row: MessageRow): Envelope {
-  const env: Envelope = {
+export function toEnvelope(row: MessageRow): Message {
+  const env: Message = {
     id: row.id,
     thread: row.thread,
     from: row.from_agent,

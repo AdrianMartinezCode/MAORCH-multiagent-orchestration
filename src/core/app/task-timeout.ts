@@ -2,7 +2,7 @@
 // (ADR 0116). The note the runners give the resumed turn.
 
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Envelope } from "../domain/message.ts";
+import type { Message } from "../message/domain/model/message.ts";
 import { Task } from "../task/domain/model/task.ts";
 
 /** Told to the agent on the one resumed turn after a timeout. */
@@ -16,7 +16,7 @@ export const RESUME_NOTE =
  */
 export function resumeNote(
   store: Pick<Repositories, "tasks">,
-  message: Envelope,
+  message: Message,
 ): string | undefined {
   const id = Task.idOf(message.thread);
   if (!id) return undefined;

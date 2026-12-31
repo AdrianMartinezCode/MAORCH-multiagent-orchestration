@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -29,7 +29,7 @@ const summary = (thread: string) => {
   return found;
 };
 
-const tell = (thread: string, to: string, from = "human"): Envelope =>
+const tell = (thread: string, to: string, from = "human"): Message =>
   store.enqueue({ thread, from, to, kind: "tell", body: "Hi", hops: 0 });
 
 /** Claims the one queued message to `to` and completes it. */
@@ -40,7 +40,7 @@ const finish = (to: string) => {
   return claimed;
 };
 
-const turn = (msg: Envelope, agent: string, costUsd?: number) =>
+const turn = (msg: Message, agent: string, costUsd?: number) =>
   store.saveTurn({
     messageId: msg.id,
     agent,
@@ -55,7 +55,7 @@ const turn = (msg: Envelope, agent: string, costUsd?: number) =>
     },
   });
 
-const ask = (msg: Envelope, id: string) =>
+const ask = (msg: Message, id: string) =>
   seedQuestion(store.questions, {
     id,
     agent: msg.to,
@@ -66,7 +66,7 @@ const ask = (msg: Envelope, id: string) =>
     multiple: false,
   });
 
-const approval = (msg: Envelope, key: string) =>
+const approval = (msg: Message, key: string) =>
   requestApproval(store.approvals, {
     agent: msg.to,
     thread: msg.thread,

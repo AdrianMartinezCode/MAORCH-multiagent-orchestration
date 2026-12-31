@@ -5,17 +5,17 @@
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import type {
-  Subscriber,
-  SubscriberState,
-  Subscription,
-  SubscriptionLevel,
-} from "../../ports/store/subscription.ts";
 import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { Approval } from "../approval/domain/model/approval.ts";
 import type { Caller } from "../domain/caller.ts";
 import { DomainError } from "../shared/domain.error.ts";
 import { RefusedError } from "../shared/refused.error.ts";
+import type {
+  Subscriber,
+  SubscriberState,
+  Subscription,
+  SubscriptionLevel,
+} from "../subscription/domain/model/subscription.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
 import { milestoneLine } from "../task/domain/model/task-milestone.ts";

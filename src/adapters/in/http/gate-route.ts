@@ -18,18 +18,18 @@ import {
 } from "../../../core/app/turns.ts";
 import type { GateResult } from "../../../core/domain/gate.ts";
 import { describeDecision, stepDecision } from "../../../core/domain/gate.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { registry } from "../../../features/registry.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { AuditLog } from "../../../ports/store/audit.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { bearer } from "./auth.ts";
 
 export type HookDeps = {
   store: AuditLog &
     Pick<Repositories, "tasks"> &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
   gate: Gate;
   approvals: Pick<ApprovalUseCases, "settle">;
   events?: EventPublisher;

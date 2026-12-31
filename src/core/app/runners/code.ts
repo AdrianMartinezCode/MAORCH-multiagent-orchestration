@@ -8,11 +8,11 @@ import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
-import type { Envelope } from "../../domain/message.ts";
+import type { Message } from "../../message/domain/model/message.ts";
+import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import type {
   ActStore,
   ApprovalUseCases,
@@ -31,7 +31,7 @@ export type CodeRunnerDeps = {
   store: CommitStore &
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads;
   gate: Gate;
@@ -48,7 +48,7 @@ export class CodeRunner implements AgentRunner {
   constructor(private readonly deps: CodeRunnerDeps) {}
 
   async deliver(
-    message: Envelope,
+    message: Message,
     agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {

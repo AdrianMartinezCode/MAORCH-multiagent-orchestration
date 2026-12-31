@@ -14,9 +14,9 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemClock } from "../src/adapters/out/system/clock.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
 import { questionModule } from "../src/main/question.module.ts";
@@ -73,7 +73,7 @@ function human(
   body: string,
   thread: string,
   team?: string,
-): Envelope {
+): Message {
   return store.enqueue({
     thread,
     from: "human",
@@ -87,7 +87,7 @@ function human(
 
 /** Claims `msg` and commits a turn for it, like a runner would. */
 function turn(
-  msg: Envelope,
+  msg: Message,
   output: string,
   opts: {
     sends?: { to: AgentId; body: string }[];
@@ -95,7 +95,7 @@ function turn(
     metrics?: TurnMetrics;
     question?: { question: string; options: string[]; id: string };
   } = {},
-): Envelope[] {
+): Message[] {
   const claimed = store.claimNext(msg.to);
   if (claimed?.id !== msg.id) throw new Error(`expected to claim ${msg.id}`);
   const sends = opts.sends ?? [];

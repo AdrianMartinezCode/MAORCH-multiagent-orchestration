@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { fireDueSchedules, nextDue } from "../src/core/app/schedules.ts";
-import type { Schedule } from "../src/core/domain/sources.ts";
+import type { Schedule } from "../src/core/schedule/domain/model/event-sources.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 

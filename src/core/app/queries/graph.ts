@@ -1,4 +1,4 @@
-import type { Envelope } from "../../domain/message.ts";
+import type { Message } from "../../message/domain/model/message.ts";
 import type { SubagentUse } from "./subagents.ts";
 
 // The subconversation graph of one thread (ADR 0040, 0043), derived on read.
@@ -56,7 +56,7 @@ const kindOf = (id: string): GraphNode["kind"] =>
   id === "human" ? "human" : isSource(id) ? "source" : "agent";
 
 /** The id of the conversation a message belongs to: a pair key, or its outside sender. */
-const conversationOf = (m: Envelope) =>
+const conversationOf = (m: Message) =>
   isOutside(m.from) ? m.from : pairKey(m.from, m.to);
 
 export const pairKey = (a: string, b: string) => [a, b].sort().join("~");
@@ -69,7 +69,7 @@ export const pairKey = (a: string, b: string) => [a, b].sort().join("~");
  */
 export function threadGraph(
   thread: string,
-  messages: Envelope[],
+  messages: Message[],
 ): ThreadGraph | null {
   const first = messages[0];
   if (!first) return null;
@@ -82,7 +82,7 @@ export function threadGraph(
     if (!nodes.has(id)) nodes.set(id, { id, kind: kindOf(id) });
   };
 
-  const causeOf = (m: Envelope, index: number): Envelope | undefined => {
+  const causeOf = (m: Message, index: number): Message | undefined => {
     if (m.cause) return byId.get(m.cause);
     for (let i = index - 1; i >= 0; i--) {
       const earlier = messages[i];
@@ -135,7 +135,7 @@ export function threadGraph(
 }
 
 /** The messages of one conversation: between two agents, or from an outside sender to an agent. */
-export function conversationMessages<T extends Envelope>(
+export function conversationMessages<T extends Message>(
   messages: T[],
   a: string,
   b: string,

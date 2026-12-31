@@ -3,8 +3,8 @@
 // reported and skipped; the rest still load. The files are read in
 // adapters/out/definitions/sources.ts.
 
-import type { AgentId } from "../agent/domain/model/agent-id.ts";
-import { qualified } from "../plugin/domain/model/plugin-id.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
+import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
 
 export type Webhook = { name: string; to: AgentId; secret: string };
 

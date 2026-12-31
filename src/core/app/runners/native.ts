@@ -5,8 +5,6 @@ import type { Gate, ThreadContext } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { ModelAdapter } from "../../../ports/model.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import {
   type AgentTool,
   contextText,
@@ -18,7 +16,6 @@ import type {
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
 import { stepDecision } from "../../domain/gate.ts";
-import type { Envelope } from "../../domain/message.ts";
 import { MetricsTracker } from "../../domain/metrics.ts";
 import type { TurnStep } from "../../domain/steps.ts";
 import type { ToolCall } from "../../domain/tool.ts";
@@ -29,6 +26,9 @@ import type {
   TurnEvent,
   Usage,
 } from "../../domain/turn.ts";
+import type { Message } from "../../message/domain/model/message.ts";
+import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
@@ -62,7 +62,7 @@ export type TurnDeps = {
   store: CommitStore &
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads & { chargeTask: ChargeTaskPort };
   gate: Gate;
@@ -105,7 +105,7 @@ export const newEffects = (): Effects => ({
 
 /** What a turn's tool calls act for: the trigger, the agent, its code tools. */
 export type ToolScope = {
-  trigger: Envelope;
+  trigger: Message;
   spec: AgentSpec;
   agent: AgentFolderReader;
   tools: Map<string, AgentTool>;
@@ -234,7 +234,7 @@ async function collect(events: AsyncIterable<TurnEvent>): Promise<Reply> {
  * Returns the turn's final text.
  */
 export async function runTurn(
-  trigger: Envelope,
+  trigger: Message,
   agent: AgentFolderReader,
   deps: TurnDeps,
   /** Aborted when the human cancels the thread (ADR 0058): no more rounds. */

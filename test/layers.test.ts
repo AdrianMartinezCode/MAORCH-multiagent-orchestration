@@ -457,6 +457,17 @@ it("a listed import, external or call does not hide the violation", () => {
   );
 });
 
+it("an import of another entity's out port can wait, except from a domain", () => {
+  const port = "src/core/message/ports/out/message.queue.ts";
+  const useCase = `${TASK}/commands/a/a.use-case.ts`;
+  const domain = `${TASK}/domain/model/a.ts`;
+  const line = (file: string) => `import: ${file} -> ${port}`;
+  const listed = (file: string) =>
+    applyOldNames([line(file)], { [file]: [`import: ${port}`] });
+  expect(listed(useCase)).toEqual([]);
+  expect(listed(domain)).toContain(line(domain));
+});
+
 it("pruning old names keeps only the entries that still match", () => {
   const listed = {
     [STORE]: ["banned: store", "banned: manager"],

@@ -1,8 +1,8 @@
-import type { ThreadQueries } from "../../../../ports/store/thread.ts";
 import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import type { Envelope } from "../../../domain/message.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
+import type { ThreadReader } from "../../../message/ports/out/thread.reader.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { Task } from "../../domain/model/task.ts";
@@ -34,7 +34,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
       "ofThread" | "append" | "get" | "children"
     >,
     private readonly moveTask: MoveTaskPort,
-    private readonly threads: Pick<ThreadQueries, "threadMessages">,
+    private readonly threads: Pick<ThreadReader, "threadMessages">,
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly listPendingQuestions: ListPendingQuestionsPort,
     private readonly holds: TaskHoldReader,
@@ -44,7 +44,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
   ) {}
 
   execute({ trigger, agent, output, costUsd }: SettleTaskRunCommand): {
-    notice: Envelope | null;
+    notice: Message | null;
     ended: EndedThread[];
   } {
     const nothing = { notice: null, ended: [] };

@@ -1,10 +1,10 @@
 import type { AgentId } from "../../../src/core/agent/domain/model/agent-id.ts";
-import type { Envelope } from "../../../src/core/domain/message.ts";
 import type {
-  MessageQueue,
+  Message,
   StoredMessage,
-} from "../../../src/ports/store/queue.ts";
-import type { ThreadQueries } from "../../../src/ports/store/thread.ts";
+} from "../../../src/core/message/domain/model/message.ts";
+import type { MessageQueue } from "../../../src/core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../../src/core/message/ports/out/thread.reader.ts";
 import { aMessage } from "./a-message.ts";
 
 /** The queue and the thread's messages; `get` returns the stored row itself. */
@@ -14,12 +14,12 @@ export class InMemoryMessageQueue
       MessageQueue,
       "maxAttempts" | "enqueue" | "get" | "fail" | "cancelThread"
     >,
-    Pick<ThreadQueries, "threadMessages">
+    Pick<ThreadReader, "threadMessages">
 {
   readonly maxAttempts = 3;
   readonly messages: StoredMessage[] = [];
 
-  enqueue(msg: Omit<Envelope, "id" | "createdAt">): Envelope {
+  enqueue(msg: Omit<Message, "id" | "createdAt">): Message {
     const stored = aMessage({ ...msg, id: `m${this.messages.length}` });
     this.messages.push(stored);
     return { ...stored };

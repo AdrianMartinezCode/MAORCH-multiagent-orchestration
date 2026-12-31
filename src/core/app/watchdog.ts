@@ -4,10 +4,11 @@
 
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import type { ActiveMessage, MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import type { ActiveMessage } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import { FailTaskCommand } from "../task/commands/fail-task/fail-task.command.ts";
 import { NotifyTaskCallerCommand } from "../task/commands/notify-task-caller/notify-task-caller.command.ts";
 import type { Task } from "../task/domain/model/task.ts";

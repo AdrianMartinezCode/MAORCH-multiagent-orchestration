@@ -1,26 +1,19 @@
 // The message queue (ADR 0002, ADR 0010): what moves agents' messages from
 // `enqueue` to done, failed or cancelled.
 
-import type { AgentId } from "../../core/agent/domain/model/agent-id.ts";
-import type { Envelope, MessageStatus } from "../../core/domain/message.ts";
-
-/** A message as stored, with its delivery state. */
-export type StoredMessage = Envelope & {
-  status: MessageStatus;
-  attempts: number;
-  lastError?: string;
-  /** The error of each released attempt, oldest first (ADR 0113). */
-  attemptErrors?: string[];
-};
-
-/** A queued or claimed message with when its state last changed (ADR 0117). */
-export type ActiveMessage = StoredMessage & { updatedAt: string };
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
+import type {
+  ActiveMessage,
+  Message,
+  MessageStatus,
+  StoredMessage,
+} from "../../domain/model/message.ts";
 
 export interface MessageQueue {
   /** Deliveries a message gets before it is failed. */
   readonly maxAttempts: number;
   /** Writes a new queued message and returns it with its id. Durable once this returns. */
-  enqueue(msg: Omit<Envelope, "id" | "createdAt">): Envelope;
+  enqueue(msg: Omit<Message, "id" | "createdAt">): Message;
   /**
    * Claims the oldest queued message whose instance is free (ADR 0049): no
    * other message to the same agent is claimed, or, for an agent listed in
@@ -36,7 +29,7 @@ export interface MessageQueue {
       /** Agents whose messages stay queued. */
       except?: readonly AgentId[];
     },
-  ): Envelope | null;
+  ): Message | null;
   /**
    * Queued messages that used every attempt, oldest first: the next `claimNext`
    * fails them, so their tasks are settled before it.
@@ -56,7 +49,7 @@ export interface MessageQueue {
   queuedCounts(): Record<AgentId, number>;
   get(id: string): StoredMessage | null;
   /** Last `limit` messages in `thread` sent or received by `agent`, oldest first. */
-  history(agent: AgentId, thread: string, limit: number): Envelope[];
+  history(agent: AgentId, thread: string, limit: number): Message[];
   /** Queued or claimed messages last changed before `iso`, oldest first (ADR 0117). */
   activeBefore(iso: string): ActiveMessage[];
   /**

@@ -1,10 +1,10 @@
 import type { Ids } from "../../ports/ids.ts";
-import type { MessageQueue } from "../../ports/store/queue.ts";
 import { UnknownTeamError } from "../agent/domain/errors/unknown-team.error.ts";
 import type { Target } from "../agent/domain/model/team-address.ts";
 import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { ResolveAddressQuery } from "../agent/queries/resolve-address/resolve-address.query.ts";
-import type { Envelope } from "../domain/message.ts";
+import type { Message } from "../message/domain/model/message.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import type { AgentUseCases } from "./act.ts";
 
 export class UnknownAgentError extends Error {}
@@ -40,7 +40,7 @@ export function postFromHuman(
   deps: PostDeps,
   msg: { to: string; body: string; thread?: string | undefined },
   ids: Ids,
-): Envelope {
+): Message {
   const { agent, team } = addressee(deps, msg.to);
   if (!deps.agents.exists.execute(new CheckAgentExistsQuery(agent))) {
     throw new UnknownAgentError(

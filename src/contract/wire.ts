@@ -49,13 +49,17 @@ export type {
 } from "../core/app/queries/verification-loop-runs.ts";
 export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
-export type { Envelope } from "../core/domain/message.ts";
 export type { TurnStep } from "../core/domain/steps.ts";
 export type { Attempt } from "../core/domain/turn.ts";
 export type {
   LoopFile,
   LoopSettings,
 } from "../core/domain/workflows/kinds/verification-loop.ts";
+export type {
+  Message as Envelope,
+  StoredMessage,
+} from "../core/message/domain/model/message.ts";
+export type { ThreadSummary } from "../core/message/domain/model/thread.ts";
 export type { Question } from "../core/question/domain/model/question.ts";
 export type { Task } from "../core/task/domain/model/task.ts";
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
@@ -81,8 +85,6 @@ export type {
   MetricsTurnRow,
   SeriesPoint,
 } from "../ports/store/metrics.ts";
-export type { StoredMessage } from "../ports/store/queue.ts";
-export type { ThreadSummary } from "../ports/store/thread.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/app/list.ts";
 

@@ -7,16 +7,16 @@ import type {
   TurnResult,
 } from "../../ports/runner.ts";
 import type { AuditLog } from "../../ports/store/audit.ts";
-import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
 import { turnInfo } from "../agent/domain/model/agent-code.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import { auditDetail, describeDecision } from "../domain/gate.ts";
-import type { Envelope } from "../domain/message.ts";
+import type { Message } from "../message/domain/model/message.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
 import { StartTaskRunCommand } from "../task/commands/start-task-run/start-task-run.command.ts";
 import { overBudget } from "../task/domain/model/task-budget.ts";
@@ -41,7 +41,7 @@ export type DispatcherDeps = {
     > &
     Pick<Repositories, "tasks"> &
     AuditLog &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** The task use cases a turn calls when it starts and when it does not commit. */
   tasks: { startTaskRun: StartTaskRunPort; failTaskRun: FailTaskRunPort };
   /** Looked up on every claim, so an agent folder added while running is found. */
@@ -237,7 +237,7 @@ export class Dispatcher {
   }
 
   /** The oldest queued message whose instance is free (ADR 0049). */
-  private claim(): Envelope | null {
+  private claim(): Message | null {
     // A server stop cut off their last attempt, so no turn's end settled their
     // tasks; `claimNext` fails the ones outside a task.
     for (const m of this.deps.store.exhausted()) {
@@ -253,7 +253,7 @@ export class Dispatcher {
     });
   }
 
-  private async dispatch(message: Envelope): Promise<TurnOutcome | "paused"> {
+  private async dispatch(message: Message): Promise<TurnOutcome | "paused"> {
     const { store, tasks, agents, runners, events, gate } = this.deps;
     const agent = agents(message.to);
     if (!agent) {
@@ -359,7 +359,7 @@ export class Dispatcher {
   }
 
   private async finished(
-    message: Envelope,
+    message: Message,
     result: TurnResult,
   ): Promise<TurnOutcome> {
     const { status, output, error } = result;
@@ -396,7 +396,7 @@ export class Dispatcher {
  */
 async function afterTurn(
   agent: AgentFolderReader,
-  message: Envelope,
+  message: Message,
   result: TurnResult,
 ): Promise<void> {
   let loaded: LoadedAgent;

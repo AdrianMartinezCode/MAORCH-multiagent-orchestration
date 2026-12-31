@@ -3,15 +3,26 @@ import { existsSync } from "node:fs";
 import Database from "better-sqlite3";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
-import type { Envelope, MessageStatus } from "../../../core/domain/message.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
+import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
+import type {
+  ActiveMessage,
+  Message,
+  MessageStatus,
+  StoredMessage,
+} from "../../../core/message/domain/model/message.ts";
+import type {
+  ThreadSummary,
+  ThreadTurnMetrics,
+} from "../../../core/message/domain/model/thread.ts";
 import type { QuestionRepository } from "../../../core/question/ports/out/question.repository.ts";
+import type { ScheduleRepository } from "../../../core/schedule/ports/out/schedule.repository.ts";
+import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
-import type { ExternalStore } from "../../../ports/store/external.ts";
 import type { GateDecisionFilter } from "../../../ports/store/gate.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
 import type {
@@ -20,23 +31,12 @@ import type {
   MetricsTurnRow,
   MetricsTurnsQuery,
 } from "../../../ports/store/metrics.ts";
-import type {
-  ActiveMessage,
-  StoredMessage,
-} from "../../../ports/store/queue.ts";
-import type { ScheduleStore } from "../../../ports/store/schedule.ts";
 import type { Session, SessionTotals } from "../../../ports/store/session.ts";
 import type { GateTraceSettings } from "../../../ports/store/settings.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
-import type { SubscriptionStore } from "../../../ports/store/subscription.ts";
-import type {
-  ThreadSummary,
-  ThreadTurnMetrics,
-} from "../../../ports/store/thread.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { SqliteExternals } from "./externals.ts";
 import { SqliteGateQueries } from "./gate-queries.ts";
 import {
   SqliteGateTraceSettings,
@@ -54,7 +54,6 @@ import {
   threadTurns,
 } from "./queries/threads.ts";
 import { type MessageRow, now, toEnvelope, toStored } from "./rows.ts";
-import { SqliteSchedules } from "./schedules.ts";
 import { openDatabase } from "./schema.ts";
 import {
   clearSession,
@@ -63,10 +62,12 @@ import {
   saveSessionTotals,
 } from "./sessions.ts";
 import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
+import { SqliteExternalCallerRepository } from "./sqlite-external-caller.repository.ts";
 import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
+import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
+import { SqliteSubscriptionRepository } from "./sqlite-subscription.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteSteps } from "./steps.ts";
-import { SqliteSubscriptions } from "./subscriptions.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -106,11 +107,11 @@ export class SqliteStore implements Store {
   readonly maxAttempts: number;
   readonly approvals: ApprovalRepository;
   readonly questions: QuestionRepository;
-  readonly schedules: ScheduleStore;
+  readonly schedules: ScheduleRepository;
   readonly steps: StepStore;
   readonly tasks: TaskRepository;
-  readonly externals: ExternalStore;
-  readonly subscriptions: SubscriptionStore;
+  readonly externals: ExternalCallerRepository;
+  readonly subscriptions: SubscriptionRepository;
   readonly traceSettings: GateTraceSettings;
   readonly gateTraces: SqliteGateTraces;
   /** Rules versions already stored, so the files of each are written once. */
@@ -125,11 +126,11 @@ export class SqliteStore implements Store {
     this.gateQueries = new SqliteGateQueries(this.db);
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
-    this.schedules = new SqliteSchedules(this.db);
+    this.schedules = new SqliteScheduleRepository(this.db);
     this.steps = new SqliteSteps(this.db);
     this.tasks = new SqliteTaskRepository(this.db);
-    this.externals = new SqliteExternals(this.db);
-    this.subscriptions = new SqliteSubscriptions(this.db);
+    this.externals = new SqliteExternalCallerRepository(this.db);
+    this.subscriptions = new SqliteSubscriptionRepository(this.db);
     for (const s of adapterRegistry.stores)
       Object.assign(this, s.build(this.db));
   }
@@ -167,8 +168,8 @@ export class SqliteStore implements Store {
     return turnSteps(this.db, this.steps, agent, messageId);
   }
 
-  enqueue(msg: Omit<Envelope, "id" | "createdAt">): Envelope {
-    const env: Envelope = { ...msg, id: randomUUID(), createdAt: now() };
+  enqueue(msg: Omit<Message, "id" | "createdAt">): Message {
+    const env: Message = { ...msg, id: randomUUID(), createdAt: now() };
     this.db
       .prepare(
         `INSERT INTO messages (id, thread, from_agent, to_agent, kind, reply_to, cause, team, body, hops,
@@ -191,7 +192,7 @@ export class SqliteStore implements Store {
       taskLimits?: Readonly<Record<AgentId, number>>;
       except?: readonly AgentId[];
     } = {},
-  ): Envelope | null {
+  ): Message | null {
     return this.transaction(() => {
       const at = now();
       // Messages that already used every attempt are failed instead of claimed again.
@@ -331,7 +332,7 @@ export class SqliteStore implements Store {
     return row ? toStored(row) : null;
   }
 
-  history(agent: AgentId, thread: string, limit: number): Envelope[] {
+  history(agent: AgentId, thread: string, limit: number): Message[] {
     const rows = this.db
       .prepare(
         `SELECT * FROM messages

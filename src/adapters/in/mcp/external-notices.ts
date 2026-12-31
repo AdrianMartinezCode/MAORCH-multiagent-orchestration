@@ -11,12 +11,12 @@ import {
   waitingNow,
 } from "../../../core/app/notices.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
-import type { FeatureDeps } from "../../../features/feature-deps.ts";
-import { registry } from "../../../features/registry.ts";
 import type {
   Subscriber,
   SubscriptionLevel,
-} from "../../../ports/store/subscription.ts";
+} from "../../../core/subscription/domain/model/subscription.ts";
+import type { FeatureDeps } from "../../../features/feature-deps.ts";
+import { registry } from "../../../features/registry.ts";
 
 const target = {
   type: "string",

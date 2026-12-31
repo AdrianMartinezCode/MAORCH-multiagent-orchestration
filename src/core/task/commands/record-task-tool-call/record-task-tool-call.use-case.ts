@@ -1,4 +1,4 @@
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import type { RecordTaskToolCallPort } from "../../ports/in/record-task-tool-call.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import type { RecordTaskToolCallCommand } from "./record-task-tool-call.command.ts";

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import {
   requestApproval,
   resolveApproval,
@@ -23,8 +23,8 @@ let store: SqliteStore;
 const tell = (
   to: string,
   body: string,
-  extra: Partial<Envelope> = {},
-): Omit<Envelope, "id" | "createdAt"> => ({
+  extra: Partial<Message> = {},
+): Omit<Message, "id" | "createdAt"> => ({
   thread: "t1",
   from: "human",
   to,

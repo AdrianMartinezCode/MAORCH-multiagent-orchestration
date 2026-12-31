@@ -1,5 +1,5 @@
-import type { Envelope } from "../../../domain/message.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 
 export class StartTaskRunCommand {
-  constructor(readonly message: Envelope) {}
+  constructor(readonly message: Message) {}
 }

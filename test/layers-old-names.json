@@ -1,14 +1,58 @@
 {
-  "src/adapters/in/http/app.ts": ["banned: store"],
+  "src/adapters/in/http/agent/list-agents.route.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/adapters/in/http/app.ts": [
+    "banned: store",
+    "import: src/core/message/ports/out/message.queue.ts",
+    "import: src/core/message/ports/out/thread.reader.ts"
+  ],
   "src/adapters/in/http/gate-api-route.ts": ["banned: store"],
+  "src/adapters/in/http/gate-route.ts": [
+    "import: src/core/message/ports/out/thread.reader.ts"
+  ],
+  "src/adapters/in/http/hooks-route.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
   "src/adapters/in/http/task/cancel-task.route.ts": [
     "store: src/ports/store/store.ts"
+  ],
+  "src/adapters/in/http/threads-route.ts": [
+    "import: src/core/message/ports/out/thread.reader.ts"
+  ],
+  "src/adapters/in/mcp/server.ts": [
+    "import: src/core/message/ports/out/thread.reader.ts"
   ],
   "src/adapters/out/claude/runner.ts": ["banned: store"],
   "src/adapters/out/git/sweep-plan.ts": ["banned: store"],
   "src/adapters/out/sqlite/gate-store.ts": ["banned: store"],
   "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
   "src/adapters/out/system/clock.ts": ["naming: Clock"],
+  "src/core/approval/commands/decide-approval/decide-approval.use-case.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/core/question/commands/answer-question/answer-question.use-case.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/core/question/queries/check-answer-trust/check-answer-trust.use-case.ts": [
+    "import: src/core/external-caller/ports/out/external-caller.repository.ts"
+  ],
+  "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts": [
+    "import: src/core/message/ports/out/message.queue.ts",
+    "import: src/core/message/ports/out/thread.reader.ts"
+  ],
+  "src/core/task/commands/notify-task-caller/notify-task-caller.use-case.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts": [
+    "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts": [
+    "import: src/core/message/ports/out/thread.reader.ts"
+  ],
   "src/features/evals/adapters/in/mcp/run-tool.ts": ["banned: starter"],
   "src/features/evals/adapters/out/system/service.ts": ["banned: service"],
   "src/features/feedback/adapters/in/cli/cli.ts": [

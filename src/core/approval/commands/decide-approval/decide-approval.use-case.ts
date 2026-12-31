@@ -1,11 +1,11 @@
 import type { Clock } from "../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { Caller } from "../../../domain/caller.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";

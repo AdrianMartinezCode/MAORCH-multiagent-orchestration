@@ -7,9 +7,9 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { Attempt } from "../src/core/domain/turn.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import type {
   MetricsResult,
   MetricsTurnRow,
@@ -33,7 +33,7 @@ afterEach(() => {
 
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
-const tell = (thread: string, to: string): Envelope =>
+const tell = (thread: string, to: string): Message =>
   store.enqueue({
     thread,
     from: "human",
@@ -44,7 +44,7 @@ const tell = (thread: string, to: string): Envelope =>
   });
 
 const turn = (
-  msg: Envelope,
+  msg: Message,
   metrics: Partial<TurnMetrics> = {},
   attempts?: Attempt[],
 ) => {
@@ -72,7 +72,7 @@ const turn = (
   ]);
 };
 
-const die = (msg: Envelope, reason = "boom") => {
+const die = (msg: Message, reason = "boom") => {
   store.claimNext(msg.to);
   store.fail(msg.id, reason);
 };

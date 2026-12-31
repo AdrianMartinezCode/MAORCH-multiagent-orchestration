@@ -11,7 +11,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { buildContext } from "../src/core/app/context.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -124,7 +124,7 @@ describe("POST /hooks/:name", () => {
 });
 
 describe("event messages in context", () => {
-  const event: Envelope = {
+  const event: Message = {
     id: "m1",
     thread: "t1",
     from: "source:ci",

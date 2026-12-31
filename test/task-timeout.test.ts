@@ -22,7 +22,7 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
     new ReadTaskFeedQuery(caller, cursor),
   );
 
-import type { Envelope } from "../src/core/domain/message.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
@@ -40,12 +40,12 @@ afterEach(() => h.cleanup());
 const TIMEOUT = "claude timed out after 900000 ms";
 
 /** The runner's resume note, read from the module the feature adds. */
-async function noteFor(message: Envelope) {
+async function noteFor(message: Message) {
   const { resumeNote } = await import("../src/core/app/task-timeout.ts");
   return resumeNote(h.store, message);
 }
 
-type Step = (message: Envelope) => TurnResult;
+type Step = (message: Message) => TurnResult;
 
 /** What a runner reports when its own turn timer stopped the turn. */
 const timesOut: Step = (m) =>
@@ -79,7 +79,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
   const agents = new Map(
     ids.map((id) => [id, new Agent({ dir: h.writeAgent(id, []) })]),
   );
-  const delivered: Envelope[] = [];
+  const delivered: Message[] = [];
   const notes: (string | undefined)[] = [];
   const native: AgentRunner = {
     deliver: async (message) => {

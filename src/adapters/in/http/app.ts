@@ -15,7 +15,9 @@ import {
   stateAfter,
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
-import type { Webhook } from "../../../core/domain/sources.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -29,9 +31,7 @@ import type { AgentDetailsQueries } from "../../../ports/store/agent-activity.ts
 import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
@@ -58,7 +58,7 @@ import { webRoutes } from "./web.ts";
 export type AppStore = FeatureStore &
   Pick<MessageQueue, "queuedCounts"> &
   Pick<Repositories, "steps"> &
-  ThreadQueries &
+  ThreadReader &
   MetricsQueries &
   AgentDetailsQueries &
   DbBrowser &

@@ -8,10 +8,10 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { Caller } from "../../../core/domain/caller.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
+import type { Subscriber } from "../../../core/subscription/domain/model/subscription.ts";
 import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 import type { ExternalTool } from "../../../features/types.ts";
-import type { Subscriber } from "../../../ports/store/subscription.ts";
 import {
   callNoticeTool,
   isNoticeTool,

@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
-import type { ScheduleStore } from "../../../ports/store/schedule.ts";
+import type { ScheduleRepository } from "../../../core/schedule/ports/out/schedule.repository.ts";
 
-export class SqliteSchedules implements ScheduleStore {
+export class SqliteScheduleRepository implements ScheduleRepository {
   constructor(private readonly db: Database.Database) {}
 
   lastFired(name: string): string | null {

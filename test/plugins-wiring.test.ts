@@ -21,7 +21,7 @@ import {
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { splitEventName } from "../src/core/domain/sources.ts";
+import { splitEventName } from "../src/core/schedule/domain/model/event-sources.ts";
 import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";

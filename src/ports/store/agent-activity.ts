@@ -1,8 +1,8 @@
 import type { AgentId } from "../../core/agent/domain/model/agent-id.ts";
 import type { TurnMetrics } from "../../core/domain/metrics.ts";
 import type { TurnStep } from "../../core/domain/steps.ts";
+import type { StoredMessage } from "../../core/message/domain/model/message.ts";
 import type { AuditEntry } from "./audit.ts";
-import type { StoredMessage } from "./queue.ts";
 
 export type SessionInfo = {
   thread: string;

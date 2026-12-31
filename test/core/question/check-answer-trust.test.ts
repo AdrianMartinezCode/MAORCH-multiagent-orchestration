@@ -1,13 +1,11 @@
 import { expect, it } from "vitest";
 import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { ExternalCaller } from "../../../src/core/external-caller/domain/model/external-caller.ts";
+import type { ExternalCallerRepository } from "../../../src/core/external-caller/ports/out/external-caller.repository.ts";
 import { CheckAnswerTrustQuery } from "../../../src/core/question/queries/check-answer-trust/check-answer-trust.query.ts";
 import { CheckAnswerTrustUseCase } from "../../../src/core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
-import type {
-  External,
-  ExternalStore,
-} from "../../../src/ports/store/external.ts";
 
-const external = (name: string, trustsAnswers: boolean): External => ({
+const external = (name: string, trustsAnswers: boolean): ExternalCaller => ({
   name,
   createdAt: "2026-01-01T00:00:00.000Z",
   canApprove: true,
@@ -15,12 +13,12 @@ const external = (name: string, trustsAnswers: boolean): External => ({
 });
 
 function setup() {
-  const stored = new Map<string, External>([
+  const stored = new Map<string, ExternalCaller>([
     ["term", external("term", true)],
     ["other", external("other", false)],
     ["worker", external("worker", true)],
   ]);
-  const externals: Pick<ExternalStore, "get"> = {
+  const externals: Pick<ExternalCallerRepository, "get"> = {
     get: (name) => stored.get(name) ?? null,
   };
   const useCase = new CheckAnswerTrustUseCase(externals);

@@ -1,4 +1,4 @@
-import type { Envelope } from "../../../domain/message.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 import type { UseCase } from "../../../shared/use-case.ts";
 import type { AnswerQuestionCommand } from "../../commands/answer-question/answer-question.command.ts";
 import type { Question } from "../../domain/model/question.ts";
@@ -11,5 +11,5 @@ import type { Question } from "../../domain/model/question.ts";
 export interface AnswerQuestionPort
   extends UseCase<
     AnswerQuestionCommand,
-    { question: Question; message: Envelope }
+    { question: Question; message: Message }
   > {}
