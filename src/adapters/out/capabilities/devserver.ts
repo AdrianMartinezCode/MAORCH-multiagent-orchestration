@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type {
   Capability,
   OptionProblem,
-} from "../../../core/agent/ports/out/capability.gateway.ts";
+} from "../../../core/agent/domain/model/capability.ts";
 
 export type DevCommand = {
   /** The program and its arguments, split on spaces; `{port}` is replaced. No shell. */

@@ -6,10 +6,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type {
-  CapabilityHost,
-  StdioServer,
-} from "../../../core/agent/ports/out/capability.gateway.ts";
+import type { StdioServer } from "../../../core/agent/domain/model/capability.ts";
+import type { CapabilityGateway } from "../../../core/agent/ports/out/capability.gateway.ts";
 import type { ToolSpec } from "../../../core/domain/tool.ts";
 import { capabilityPrompt, capabilityServers } from "./registry.ts";
 
@@ -157,10 +155,10 @@ export class CapabilitySession {
   }
 }
 
-/** The `CapabilityHost` port: servers as child processes, or what `connect` starts (tests). */
+/** The `CapabilityGateway` port: servers as child processes, or what `connect` starts (tests). */
 export function capabilityHost(
   connect: CapabilityConnector = stdioConnector,
-): CapabilityHost {
+): CapabilityGateway {
   return {
     open: (spec) => CapabilitySession.open(spec, connect),
     prompt: capabilityPrompt,

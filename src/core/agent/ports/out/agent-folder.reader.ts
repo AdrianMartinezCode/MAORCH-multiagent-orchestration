@@ -1,17 +1,12 @@
-import type { AgentCode, AgentTool } from "../../domain/model/agent-code.ts";
-import type { AgentId } from "../../domain/model/agent-id.ts";
+import type { LoadedAgent } from "../../domain/model/agent-code.ts";
+import type { AgentFolder } from "../../domain/model/agent-folder.ts";
 import type { AgentSpec } from "../../domain/model/agent-spec.ts";
 
 /**
- * An agent is a folder. Nothing is cached: `load()` reads the files every time,
- * so edits apply on the next turn without a watcher or a restart. The
- * definitions adapter implements it (adapters/out/definitions/agents.ts).
+ * Reads one agent's folder. Nothing is cached: `load()` reads the files every
+ * time, so edits apply on the next turn without a watcher or a restart.
  */
-export interface Agent {
-  readonly id: AgentId;
-  readonly dir: string;
-  /** Where agents' notes live (ADR 0125). */
-  readonly memoryRoot: string;
+export interface AgentFolderReader extends AgentFolder {
   /**
    * The plugin agents a core agent's turn in `workspace` may see (ADR 0164),
    * or null; unset when the agent has no plugin registry to ask.
@@ -27,10 +22,3 @@ export interface Agent {
    */
   loadWithCode(): Promise<LoadedAgent>;
 }
-
-/** A spec with its code tools, and the tools to run. */
-export type LoadedAgent = {
-  spec: AgentSpec;
-  tools: Map<string, AgentTool>;
-  code: AgentCode;
-};

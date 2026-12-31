@@ -11,7 +11,7 @@ import {
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
-import type { Agent } from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
@@ -231,7 +231,7 @@ export class ClaudeSdkRunner implements AgentRunner {
 
   async deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     let turn: OpenTurn | undefined;

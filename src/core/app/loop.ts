@@ -1,5 +1,5 @@
 import type { AgentRunner, TurnResult } from "../../ports/runner.ts";
-import type { Agent } from "../agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import type { Envelope } from "../domain/message.ts";
 import { runTurn, type TurnDeps } from "./runners/native.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
@@ -11,7 +11,7 @@ export class NativeRunner implements AgentRunner {
 
   async deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     try {

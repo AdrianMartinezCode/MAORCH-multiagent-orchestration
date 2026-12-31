@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import type {
   Capability,
   OptionProblem,
-} from "../../../core/agent/ports/out/capability.gateway.ts";
+} from "../../../core/agent/domain/model/capability.ts";
 
 export type BrowserOptions = {
   /** Origins the browser may request; all when empty. Not a security boundary (Playwright's words). */

@@ -5,7 +5,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { LoadedAgent } from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
 import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import { runTool, type TaskReads } from "../../../core/app/act.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";

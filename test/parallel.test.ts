@@ -9,7 +9,7 @@ import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Agent } from "../src/core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
@@ -70,7 +70,7 @@ function dispatcher(events?: EventPublisher) {
     tasks: taskPorts(store, events),
     agents: (id) => loadAgents(dir).find((a) => a.id === id),
     instantiated: () =>
-      loadAgents(dir).flatMap((a: Agent) =>
+      loadAgents(dir).flatMap((a: AgentFolderReader) =>
         a.load().kind === "instantiated" ? [a.id] : [],
       ),
     runners: {

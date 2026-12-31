@@ -2,14 +2,16 @@
 // helpers every runner shares: options parsing, MCP server configs, prompt
 // lines, the gate's view of a capability tool call and its static facts.
 import { join } from "node:path";
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type {
+  AgentSpec,
+  CapabilityUse,
+} from "../../../core/agent/domain/model/agent-spec.ts";
 import type {
   Capability,
   CapabilityContext,
-  CapabilityUse,
   OptionProblem,
   StdioServer,
-} from "../../../core/agent/ports/out/capability.gateway.ts";
+} from "../../../core/agent/domain/model/capability.ts";
 import { pluginRootOfAgent } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { browser } from "./browser.ts";
 import { devserver } from "./devserver.ts";

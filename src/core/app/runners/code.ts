@@ -12,7 +12,7 @@ import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
-import type { Agent } from "../../agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type { Envelope } from "../../domain/message.ts";
 import type { ActStore, ApprovalUseCases, TaskReads } from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
@@ -46,7 +46,7 @@ export class CodeRunner implements AgentRunner {
 
   async deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     const { store, events, clock } = this.deps;

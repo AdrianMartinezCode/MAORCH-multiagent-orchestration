@@ -1,4 +1,4 @@
-import type { Agent } from "../core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../core/agent/ports/out/agent-folder.reader.ts";
 import type { Envelope } from "../core/domain/message.ts";
 import type { TurnStatus } from "../core/domain/turn.ts";
 
@@ -31,7 +31,7 @@ export interface AgentRunner {
   /** `signal` aborts when the human cancels the thread (ADR 0058). */
   deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult>;
 }

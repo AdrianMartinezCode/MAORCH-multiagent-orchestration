@@ -100,7 +100,7 @@ const isEmptyList = (v: unknown): boolean => Array.isArray(v) && v.length === 0;
 /** A workflow name as written in `workflows:`, or `<plugin>.<name>`. */
 const WORKFLOW_REF = qualified("[a-z0-9-]+");
 
-/** `teams/` sits next to `agents/`, like `projectPath`'s root (src/agent.ts). */
+/** `teams/` sits next to `agents/`. */
 export function teamsDirFor(agentsDir: string): string {
   return join(corePluginRoot(agentsDir).definitionsDir, "teams");
 }

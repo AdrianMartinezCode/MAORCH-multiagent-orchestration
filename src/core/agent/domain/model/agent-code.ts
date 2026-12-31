@@ -73,6 +73,13 @@ export type AgentCode = {
   run?: NonNullable<AgentDefinition["run"]>;
 };
 
+/** A spec with its code tools, and the tools to run. */
+export type LoadedAgent = {
+  spec: AgentSpec;
+  tools: Map<string, AgentTool>;
+  code: AgentCode;
+};
+
 /** The hook fields of a turn's message. */
 export const turnInfo = (spec: AgentSpec, message: Envelope): TurnInfo => ({
   agent: spec.id,

@@ -13,9 +13,9 @@ import {
   contextText,
 } from "../../agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
-import type { Agent } from "../../agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type {
-  CapabilityHost,
+  CapabilityGateway,
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
 import { stepDecision } from "../../domain/gate.ts";
@@ -74,7 +74,7 @@ export type TurnDeps = {
   /** Optional live events for a UI; the turn works the same without them. */
   events?: EventPublisher;
   /** Starts capability servers and writes their prompt (ADR 0100). */
-  capabilities: CapabilityHost;
+  capabilities: CapabilityGateway;
   /** Normalises the folder a `create_task` names (ADR 0073). */
   /** Teams for `team:<id>` addresses, read fresh each call (ADR 0096). */
   definitions: Definitions;
@@ -110,7 +110,7 @@ export const newEffects = (): Effects => ({
 export type ToolScope = {
   trigger: Envelope;
   spec: AgentSpec;
-  agent: Agent;
+  agent: AgentFolderReader;
   tools: Map<string, AgentTool>;
   thread: ThreadContext;
   /** The turn's capability servers, for native turns (ADR 0100). */
@@ -234,7 +234,7 @@ async function collect(events: AsyncIterable<TurnEvent>): Promise<Reply> {
  */
 export async function runTurn(
   trigger: Envelope,
-  agent: Agent,
+  agent: AgentFolderReader,
   deps: TurnDeps,
   /** Aborted when the human cancels the thread (ADR 0058): no more rounds. */
   signal?: AbortSignal,

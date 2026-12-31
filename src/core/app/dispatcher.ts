@@ -10,13 +10,11 @@ import type { AuditLog } from "../../ports/store/audit.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
+import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
 import { turnInfo } from "../agent/domain/model/agent-code.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
-import type {
-  Agent,
-  LoadedAgent,
-} from "../agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import { auditDetail, describeDecision } from "../domain/gate.ts";
 import type { Envelope } from "../domain/message.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
@@ -47,7 +45,7 @@ export type DispatcherDeps = {
   /** The task use cases a turn calls when it starts and when it does not commit. */
   tasks: { startTaskRun: StartTaskRunPort; failTaskRun: FailTaskRunPort };
   /** Looked up on every claim, so an agent folder added while running is found. */
-  agents: (id: AgentId) => Agent | undefined;
+  agents: (id: AgentId) => AgentFolderReader | undefined;
   /** Agents with `kind: instantiated`, read on every claim (ADR 0049). Default: none. */
   instantiated?: () => AgentId[];
   /** Agent → `max_concurrent_tasks`, read on every claim (ADR 0067). Default: none. */
@@ -264,7 +262,7 @@ export class Dispatcher {
       return this.finished(message, { status: "failed", error });
     }
 
-    let spec: ReturnType<Agent["load"]>;
+    let spec: ReturnType<AgentFolderReader["load"]>;
     try {
       spec = agent.load();
     } catch (err) {
@@ -397,7 +395,7 @@ export class Dispatcher {
  * does not run (the turn already reported why).
  */
 async function afterTurn(
-  agent: Agent,
+  agent: AgentFolderReader,
   message: Envelope,
   result: TurnResult,
 ): Promise<void> {

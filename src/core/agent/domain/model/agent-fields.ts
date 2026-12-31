@@ -1,5 +1,5 @@
 // The `agent.md` frontmatter fields, declared once (ADR 0081). Each field
-// reads its key into an `AgentConfig`; runner kinds (runners.ts) say which
+// reads its key into an `AgentConfig`; runner kinds (runner-kind.ts) say which
 // fields they read beyond the common ones.
 
 import { qualified } from "../../../plugin/domain/model/plugin-id.ts";

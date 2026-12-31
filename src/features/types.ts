@@ -1,7 +1,7 @@
+import type { AgentFolder } from "../core/agent/domain/model/agent-folder.ts";
 import type { TeamId } from "../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { FieldSpec } from "../core/agent/domain/model/field-spec.ts";
-import type { Agent } from "../core/agent/ports/out/agent-folder.reader.ts";
 import type {
   BaseContext,
   ChainContext,
@@ -131,7 +131,7 @@ export type Feature = {
   /** A whole section of the agent's context, heading included, or "" (ADR 0132). */
   context?: (spec: AgentSpec, turn: TurnContext) => string;
   /** Keys `GET /api/agents/:id` shows for an agent, like `ExternalPart.taskView`. */
-  agentView?: (agent: Agent) => Record<string, unknown>;
+  agentView?: (agent: AgentFolder) => Record<string, unknown>;
   tools?: FeatureTool[];
   /**
    * Agents this feature says get no tools and no feature context at all: a

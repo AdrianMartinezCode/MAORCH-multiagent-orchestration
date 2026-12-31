@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
 import { toolDefs } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
@@ -7,10 +8,7 @@ import {
   RUNNER_KINDS,
   worksInFolder,
 } from "../../../core/agent/domain/model/runner-kind.ts";
-import type {
-  Agent,
-  LoadedAgent,
-} from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import {
   checkAgentConfig,
   parseAgentConfig,
@@ -100,7 +98,7 @@ function checkPluginWorkspaces(
 }
 
 /** An agent read from its folder. */
-export class FsAgent implements Agent {
+export class FsAgent implements AgentFolderReader {
   readonly id: AgentId;
   readonly dir: string;
   readonly memoryRoot: string;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { Agent } from "../src/core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";
@@ -105,7 +105,7 @@ function start(
           return { id, runner: "native" };
         },
         loadWithCode: () => Promise.reject(new Error("no code")),
-      }) as unknown as Agent,
+      }) as unknown as AgentFolderReader,
     runners: {
       native: {
         deliver: async (message) => {

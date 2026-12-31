@@ -6,7 +6,7 @@ import type {
   RunnerName,
 } from "./agent-spec.ts";
 
-/** The `agent.md` frontmatter keys in use (fields in `agent-config/`). Keys no runner kind reads are ignored. */
+/** The `agent.md` frontmatter keys in use (fields in `agent-fields.ts`). Keys no runner kind reads are ignored. */
 export type AgentConfig = {
   name?: string;
   /** One line on what the agent does, shown to orchestrators (ADR 0066). */

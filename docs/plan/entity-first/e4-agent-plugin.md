@@ -18,12 +18,12 @@ Same method as [E2](e2-task.md) and [E3](e3-approval-question.md). No behaviour 
 | `domain/model/agent-folder.ts`: `AgentFolder` (`id`, `dir`, `memoryRoot`), what a feature's `agentView` receives | part of `Agent` |
 | `domain/model/agent-listing.ts`: `AgentListing`, an `AgentFolder` with `plugin?` and either `spec` or `error` | what `/api/agents` builds by hand |
 | `domain/model/{agent-config,agent-fields,field-spec,runner-kind}.ts` | `domain/agent-config/*`, `app/agent-config.ts` |
-| `domain/model/{agent-code,skill,prompt-files}.ts` | `domain/{agent-code,skills,prompt-files}.ts` |
+| `domain/model/{agent-code,skill,prompt-files,capability}.ts` | `domain/{agent-code,skills,prompt-files}.ts`, `ports/capabilities.ts` |
 | `domain/model/{team,team-address,team-entry,team-context}.ts` | `domain/{team,address}.ts`, `app/queries/team-list.ts`, `app/team-context.ts` |
 | `ports/out/agent.repository.ts`: `has(id)`, `find(id)`, `all(workspace?)`, `folders()` | `Definitions`, `loadAgents` + `pluginAgents` |
 | `ports/out/agent-folder.reader.ts` | `domain/agent.ts` |
 | `ports/out/team.repository.ts`: `dir`, `all()` | `Definitions` |
-| `ports/out/capability.gateway.ts`: `CapabilityGateway` and its types | `ports/capabilities.ts` (`CapabilityHost`) |
+| `ports/out/capability.gateway.ts`: `CapabilityGateway`, `CapabilitySession` | `ports/capabilities.ts` (`CapabilityHost`) |
 
 - `parseAgentConfig` imports the feature registry today. It gets the features' fields as an argument, so it is a rule of the domain; the adapter passes `registry.fields`.
 - `has` is true for an agent whose file is broken, `find` is null for it. Both stay.

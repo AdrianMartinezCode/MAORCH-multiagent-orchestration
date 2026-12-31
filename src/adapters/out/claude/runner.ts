@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
-import type { Agent } from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ActStore } from "../../../core/app/act.ts";
 import {
   type CommitStore,
@@ -79,7 +79,7 @@ export class ClaudeCodeRunner implements AgentRunner {
 
   async deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     let turn: OpenTurn | undefined;

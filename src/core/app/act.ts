@@ -14,7 +14,7 @@ import type {
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { AgentTool } from "../agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
-import type { Agent } from "../agent/ports/out/agent-folder.reader.ts";
+import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import type { CapabilitySession } from "../agent/ports/out/capability.gateway.ts";
 import type { CheckApprovalGrantPort } from "../approval/ports/in/check-approval-grant.port.ts";
 import type { DecideApprovalPort } from "../approval/ports/in/decide-approval.port.ts";
@@ -105,7 +105,7 @@ export type TaskReads = {
 export type ActContext = {
   trigger: Envelope;
   spec: AgentSpec;
-  agent: Agent;
+  agent: AgentFolderReader;
   gate: Gate;
   /** Teams, for `team:<id>` addresses (ADR 0096); agents and workflows for the feature tools. */
   definitions: Definitions;
