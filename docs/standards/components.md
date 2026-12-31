@@ -16,7 +16,7 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **Log** | Appending facts that are never changed | State that changes | `AuditLog` |
 | **UnitOfWork** | Making several writes commit together or not at all ([Fowler](https://martinfowler.com/eaaCatalog/unitOfWork.html)) | Waiting on anything | `UnitOfWork` |
 | **Clock**, **Generator** | Time, timers; fresh ids and secrets | | `Clock`, `IdGenerator` |
-| **Factory** | Building a port when the choice is made at run time | Plain wiring (that is `main`) | `ModelGatewayFactory` |
+| **Factory** | Building a port when the choice is made at run time, or a value that only an adapter can build | Plain wiring (that is `main`) | `ModelGatewayFactory`, `ActionKeyFactory` |
 
 **Repository, queue or publisher?** Keep it and find it again: repository. Someone must do it once: queue. Something happened and whoever cares may listen: publisher.
 

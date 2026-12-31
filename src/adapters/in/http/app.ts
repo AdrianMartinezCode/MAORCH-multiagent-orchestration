@@ -84,7 +84,7 @@ export type AppDeps = {
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
   turns?: TurnRegistry;
   gate: Gate;
-  /** The key a grant matches; `main/` takes it from the Prolog adapter. */
+  /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
   /** Times the task and notice waits. */
   clock: Clock;

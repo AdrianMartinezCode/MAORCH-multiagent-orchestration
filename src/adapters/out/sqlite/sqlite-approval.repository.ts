@@ -103,8 +103,6 @@ export class SqliteApprovalRepository implements ApprovalRepository {
     );
   }
 
-  // The old methods, until the callers and the test seeds are switched (E3).
-
   get(id: string): Approval | null {
     return this.one("SELECT * FROM approvals WHERE id = ?", id);
   }
