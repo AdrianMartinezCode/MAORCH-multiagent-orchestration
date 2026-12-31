@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RequestApprovalUseCase } from "../../../src/core/approval/commands/request-approval/request-approval.use-case.ts";
 import { SettleApprovalCommand } from "../../../src/core/approval/commands/settle-approval/settle-approval.command.ts";
 import { SettleApprovalUseCase } from "../../../src/core/approval/commands/settle-approval/settle-approval.use-case.ts";
+import type { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 import {
   describeDecision,
   type GateResult,
@@ -15,11 +16,25 @@ import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.reposito
 import { RecordingEvents } from "../fakes/recording-events.ts";
 
 function setup() {
-  const approvals = new InMemoryApprovalRepository();
+  let inside = false;
+  const outside: string[] = [];
+  class WatchedApprovals extends InMemoryApprovalRepository {
+    override grantFor(agent: string, key: string) {
+      if (!inside) outside.push("grantFor");
+      return super.grantFor(agent, key);
+    }
+    override save(approval: Approval) {
+      if (!inside) outside.push("save");
+      super.save(approval);
+    }
+  }
+  const approvals = new WatchedApprovals();
   const log: string[] = [];
   const unitOfWork: UnitOfWork = {
     run(work) {
+      inside = true;
       const value = work();
+      inside = false;
       log.push("committed");
       return value;
     },
@@ -44,7 +59,7 @@ function setup() {
         { id: "m7", thread: "chat" },
       ),
     );
-  return { approvals, events, log, settle };
+  return { approvals, events, log, outside, settle };
 }
 
 const approved: GateResult = { decision: "allow", rule: APPROVED_RULE };
@@ -63,6 +78,17 @@ describe("SettleApprovalUseCase", () => {
     });
     expect(approvals.get("a1")?.status).toBe("used");
     expect(events.emitted).toEqual([]);
+  });
+
+  it("reads and spends the grant inside the unit of work", () => {
+    const { approvals, log, outside, settle } = setup();
+    approvals.add(anApproval({ status: "approved" }));
+
+    settle(approved);
+
+    // `save` checks nothing, so two processes could spend it twice otherwise.
+    expect(outside).toEqual([]);
+    expect(log).toEqual(["committed"]);
   });
 
   it("turns approved/0 without a grant back into a request", () => {
