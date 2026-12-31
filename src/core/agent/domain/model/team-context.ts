@@ -1,6 +1,6 @@
 // The team block of an agent's instructions (ADR 0096): the lead sees its team,
-// charter and members; a member sees one line. Built by `Agent.load()` from the
-// folders on every turn, so an edit to `team.md` applies on the next turn.
+// charter and members; a member sees one line. Built from the folders each time a
+// spec is loaded, so an edit to `team.md` applies on the next turn.
 
 import type { AgentId } from "./agent-id.ts";
 import type { Team } from "./team.ts";

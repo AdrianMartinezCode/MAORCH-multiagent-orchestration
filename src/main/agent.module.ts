@@ -1,5 +1,6 @@
 // The agents' use cases, built by hand over their repositories (ADR 0206).
 
+import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
 import type { AgentRepository } from "../core/agent/ports/out/agent.repository.ts";
 import type { TeamRepository } from "../core/agent/ports/out/team.repository.ts";
 import { CheckAgentExistsUseCase } from "../core/agent/queries/check-agent-exists/check-agent-exists.use-case.ts";
@@ -14,13 +15,18 @@ import { ResolveAddressUseCase } from "../core/agent/queries/resolve-address/res
 import { ResolveTaskTargetUseCase } from "../core/agent/queries/resolve-task-target/resolve-task-target.use-case.ts";
 import type { AgentUseCases } from "../core/app/act.ts";
 
+/** What the entry points get, and `resolveTaskTarget` for the task module. */
+export type AgentModule = AgentUseCases & {
+  resolveTaskTarget: ResolveTaskTargetPort;
+};
+
 export function agentModule({
   agents,
   teams,
 }: {
   agents: AgentRepository;
   teams: TeamRepository;
-}): AgentUseCases {
+}): AgentModule {
   const resolveAddress = new ResolveAddressUseCase(teams);
   return {
     find: new FindAgentUseCase(agents),

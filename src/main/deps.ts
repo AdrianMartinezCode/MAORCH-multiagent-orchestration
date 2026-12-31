@@ -30,7 +30,7 @@ import {
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
 import type { Gate } from "../ports/gate.ts";
-import { agentModule } from "./agent.module.ts";
+import { type AgentModule, agentModule } from "./agent.module.ts";
 import { pluginModule } from "./plugin.module.ts";
 
 /**
@@ -41,7 +41,7 @@ export function entityDeps(
   agentsDir: string,
   pluginRoots: PluginRoots,
   memoryDir?: string,
-): EntityDeps {
+): EntityDeps & { agents: AgentModule } {
   return {
     agents: agentModule({
       agents: new FsAgentRepository(agentsDir, pluginRoots, memoryDir),

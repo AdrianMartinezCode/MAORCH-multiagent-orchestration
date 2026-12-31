@@ -1,14 +1,7 @@
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
-import { FsAgentRepository } from "../../../../../adapters/out/definitions/fs-agent.repository.ts";
-import { FsPluginRepository } from "../../../../../adapters/out/definitions/fs-plugin.repository.ts";
-import { FsTeamRepository } from "../../../../../adapters/out/definitions/fs-team.repository.ts";
-import { corePluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
+import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import {
-  registeredRoots,
-  registryFileFor,
-} from "../../../../plugins/adapters/out/fs/wiring.ts";
 import { labellingView, MAX_LABELLING_LIMIT } from "../../../app/labelling.ts";
 import {
   calibrationRows,
@@ -47,7 +40,7 @@ import {
 } from "../../../domain/labelling.ts";
 import type { ReportStatus } from "../../../ports/store.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
-import { scorecardsInput } from "../../out/fs/scorecards.ts";
+import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { evalsService, loadAllCases } from "../../out/system/service.ts";
 import { reportDepsFor } from "../mcp/reports.ts";
 import { labelItem, labellingDepsFor } from "../timer/labelling.ts";
@@ -137,15 +130,6 @@ export const EVALS_CLI: CliCommand = {
 
 type Ctx = Parameters<CliCommand["run"]>[0];
 
-/** Core and the registry's plugins too, so a plugin agent has a scorecard and its cases are read (E6). */
-const pluginRootsOf = (ctx: Ctx) =>
-  ctx.db === ":memory:"
-    ? []
-    : registeredRoots(
-        registryFileFor(ctx.db),
-        corePluginRoot(ctx.agentsDir).serverRoot,
-      );
-
 function scorecard(ctx: Ctx, args: string[]): number {
   const [target, ...extra] = args;
   if (extra.length > 0) {
@@ -157,13 +141,8 @@ function scorecard(ctx: Ctx, args: string[]): number {
   }
   let view: ReturnType<typeof scorecardsView>;
   try {
-    const roots = pluginRootsOf(ctx);
-    const sources = {
-      agentsDir: ctx.agentsDir,
-      specs: new FsAgentRepository(ctx.agentsDir, roots).all(),
-      teams: new FsTeamRepository(ctx.agentsDir, roots).all().teams,
-    };
-    view = scorecardsView(scorecardsInput(sources, ctx.store.evals), {
+    const input = scorecardsInput(scorecardSources(ctx), ctx.store.evals);
+    view = scorecardsView(input, {
       ...(target && { target }),
       since: parseSince(since, Date.now()),
     });
@@ -268,13 +247,15 @@ function self(ctx: Ctx, args: string[]): number {
     if (e instanceof ScorecardsError) throw new UsageError(e.message);
     throw e;
   }
-  const plugins = new FsPluginRepository(pluginRootsOf(ctx));
   const measures = readSelfMeasures(
     {
       store: ctx.store.evals,
+      // The registry's plugins too, so their cases are read (E6).
       cases: () =>
-        loadAllCases(corePluginRoot(ctx.agentsDir), plugins.all().plugins)
-          .cases,
+        loadAllCases(
+          ctx.projectRoot,
+          ctx.listPlugins.execute(new ListPluginsQuery()).plugins,
+        ).cases,
     },
     since === null ? {} : { since },
   );

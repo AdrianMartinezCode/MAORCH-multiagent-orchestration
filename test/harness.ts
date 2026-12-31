@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type CapabilityConnector,
-  capabilityHost,
+  McpCapabilityGateway,
 } from "../src/adapters/out/capabilities/session.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import {
@@ -112,7 +112,9 @@ export class Harness {
       ...hostPorts,
       ...projectDeps(project),
       approvals: approvalApi({ store, events: opts.events }),
-      ...(opts.connect && { capabilities: capabilityHost(opts.connect) }),
+      ...(opts.connect && {
+        capabilities: new McpCapabilityGateway(opts.connect),
+      }),
       tasks: taskApi({
         store,
         gate,

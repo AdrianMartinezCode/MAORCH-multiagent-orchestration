@@ -75,7 +75,6 @@ export type TurnDeps = {
   events?: EventPublisher;
   /** Starts capability servers and writes their prompt (ADR 0100). */
   capabilities: CapabilityGateway;
-  /** Normalises the folder a `create_task` names (ADR 0073). */
   /** Fresh ids for what a tool call creates, such as a task. */
   ids: Ids;
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
