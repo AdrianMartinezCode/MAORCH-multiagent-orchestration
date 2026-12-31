@@ -2,6 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
 import { toolDefs } from "../../../core/agent/domain/model/agent-code.ts";
+import {
+  checkAgentConfig,
+  parseAgentConfig,
+} from "../../../core/agent/domain/model/agent-config.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import {
@@ -9,10 +13,6 @@ import {
   worksInFolder,
 } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import {
-  checkAgentConfig,
-  parseAgentConfig,
-} from "../../../core/app/agent-config.ts";
 import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import {
   type PluginScope,
@@ -27,6 +27,7 @@ import {
 } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { featureContext } from "../../../features/context.ts";
+import { registry } from "../../../features/registry.ts";
 import { parseCapabilities } from "../capabilities/registry.ts";
 import { projectPath, realPath } from "../git/workspace.ts";
 import { loadAgentCode } from "./agent-code.ts";
@@ -151,7 +152,12 @@ export class FsAgent implements AgentFolderReader {
       throw new AgentConfigError(file, null, "not found");
     }
     const { data, body } = splitFrontmatter(readFileSync(file, "utf8"), file);
-    const config = parseAgentConfig(data, file, parseCapabilities);
+    const config = parseAgentConfig(
+      data,
+      file,
+      parseCapabilities,
+      registry.fields,
+    );
     if (this.modelOverride) config.model = this.modelOverride;
     const root = this.pluginRoot ?? pluginRootOfAgent(this.dir);
     const scope = this.scope;
