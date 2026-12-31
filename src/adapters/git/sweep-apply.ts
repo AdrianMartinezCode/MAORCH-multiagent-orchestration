@@ -245,10 +245,7 @@ async function recheckLocal(
       return { keep: "the folder now belongs to another repository" };
     }
     status = await readWorktree(entry.path);
-    if (
-      status.head !== item.head?.sha ||
-      status.branch !== item.head?.branch
-    ) {
+    if (status.head !== item.head?.sha || status.branch !== item.head?.branch) {
       return { keep: "HEAD moved since the plan" };
     }
   }

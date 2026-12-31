@@ -24,7 +24,7 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **A first sweep removes at most 10 per repository**, later ones 100. "First" means the report holds no line yet for that repository.
 
-**Removals are marked, repaired and one at a time.** While a folder is removed, a marker `.removing-<folder>.json` in the worktrees folder makes every turn, in any process, refuse it. A marker of a dead process makes the next sweep, or the next turn for that folder, repair the `.git` file and restore missing tracked files, writing over none. A sweep takes a SQLite lock, `agentbus-sweep.lock` in the repository's git dir, before it changes that repository; another sweep keeps every item it would push or remove there.
+**Removals are marked, repaired and one at a time.** While a folder is removed, a marker `.removing-<folder>.json` in the worktrees folder makes every turn, in any process, refuse it. It holds the writer's pid and start time (boot id and start ticks), so that a reused pid does not look alive; the reader's own pid counts as dead for a folder it is not removing. A marker of a dead process makes the next sweep, or the next turn for that folder, repair the `.git` file and restore missing tracked files, writing over none. A sweep takes a SQLite lock, `agentbus-sweep.lock` in the repository's git dir, before it changes that repository; another sweep keeps every item it would push or remove there.
 
 ## What each deletion loses and proves
 
@@ -81,7 +81,7 @@ Removals cut short:
 
 - A server stopped during a removal (systemd signals git too) can leave the folder half deleted. What is missing is tracked, rebuildable or moved aside, and the branch is not yet deleted. Rebuildable files are not restored and the item gets no report line. When git had already deleted the folder or dropped its record, moved files stay in `data/worktree-files/`; with the record left, the sweep keeps the missing folder.
 - A tracked file deleted on purpose and not committed is recreated if a marker is left over.
-- A marker whose process id was reused keeps the folder refused.
+- Where `/proc` does not give a start time, a marker whose process id was reused keeps the folder refused.
 - The running git is found by its command line in Linux `/proc` only; elsewhere a repair can run while it still deletes.
 
 Limits and locks:

@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { AgentId } from "../../core/domain/types.ts";
 import { threadOfPart } from "../../core/domain/worktree-sweep.ts";
 
@@ -71,7 +71,14 @@ export type Move = readonly [from: string, at: string];
  * A removal under way, in a file next to the folder: other processes see it,
  * and one left by a killed process says what to restore.
  */
-type Removal = { pid: number; repo: string; path: string; moves?: Move[] };
+type Removal = {
+  pid: number;
+  /** From `startOf`: tells the writer from a later process with its pid. */
+  started?: string | null;
+  repo: string;
+  path: string;
+  moves?: Move[];
+};
 
 const MARKER = /^\.removing-.*\.json$/;
 const markerPath = (worktreesDir: string, folder: string) =>
@@ -89,7 +96,8 @@ export function markRemoving(
   const marker = at && markerPath(dirname(at.path), folder);
   const moving = (moves: Move[]) => {
     if (!at || !marker) return;
-    const removal: Removal = { pid: process.pid, ...at, moves };
+    const pid = process.pid;
+    const removal: Removal = { pid, started: startOf(pid), ...at, moves };
     // Renamed into place, so that no one reads half of it.
     writeFileSync(`${marker}.tmp`, JSON.stringify(removal));
     renameSync(`${marker}.tmp`, marker);
@@ -150,6 +158,30 @@ function alive(pid: number): boolean {
   }
 }
 
+/** When process `pid` started, or null where Linux `/proc` does not tell. */
+function startOf(pid: number): string | null {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    // The name, in brackets, may hold anything; 19 fields after it is the
+    // start, in ticks since the boot.
+    const ticks = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+    const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8");
+    return `${boot.trim()}:${ticks}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the process that wrote the marker still runs. */
+function writerRuns({ pid, started, path }: Removal): boolean {
+  // This process's own pid, also a reused one: `removing` knows.
+  if (pid === process.pid) return removing.has(basename(path));
+  if (!alive(pid)) return false;
+  const now = started ? startOf(pid) : null;
+  // When it cannot be told, the writer counts as running.
+  return now === null || now === started;
+}
+
 /** Makes a worktree whole again after its removal was killed. */
 function restore({ repo, path, moves = [] }: Removal): void {
   if (!existsSync(path)) return;
@@ -191,7 +223,7 @@ function settleRemoval(marker: string): boolean {
     // Not one of ours to act on.
   }
   if (removal) {
-    if (alive(removal.pid) || beingDeleted(removal.path)) return false;
+    if (writerRuns(removal) || beingDeleted(removal.path)) return false;
     restore(removal);
   }
   rmSync(marker, { force: true });
