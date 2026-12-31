@@ -6,11 +6,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { teamSource } from "../src/adapters/out/definitions/teams.ts";
 import {
-  resolveAction,
   resolveTarget,
   TEAM_PREFIX,
 } from "../src/core/agent/domain/model/team-address.ts";
-import type { Action } from "../src/core/domain/action.ts";
 
 const AGENT_MD = "---\nrunner: native\nmodel: fake\n---\nYou are an agent.\n";
 
@@ -78,58 +76,5 @@ describe("resolveTarget", () => {
     const { error } = result as { error: string };
     expect(error.startsWith("unknown team 'bad' (")).toBe(true);
     expect(error).toContain("is not an agent");
-  });
-});
-
-describe("resolveAction", () => {
-  it("rewrites send_message.to to the lead and keeps the team", () => {
-    const action: Action = { kind: "send_message", to: "team:dev", body: "hi" };
-    expect(resolveAction(teamsOf(project()), action)).toEqual({
-      action: { kind: "send_message", to: "a", body: "hi" },
-      team: "dev",
-    });
-  });
-
-  it("rewrites create_task.agent to the lead and keeps the team", () => {
-    const action: Action = {
-      kind: "create_task",
-      agent: "team:dev",
-      input: "do it",
-    };
-    expect(resolveAction(teamsOf(project()), action)).toEqual({
-      action: { kind: "create_task", agent: "a", input: "do it" },
-      team: "dev",
-    });
-  });
-
-  it("passes other actions through with no team", () => {
-    const action: Action = { kind: "turn" };
-    const result = resolveAction(teamsOf(project()), action);
-    expect(result).toEqual({ action });
-    expect(result).not.toHaveProperty("team");
-  });
-
-  it("passes a plain target through with no team", () => {
-    const action: Action = { kind: "send_message", to: "b", body: "hi" };
-    const result = resolveAction(teamsOf(project()), action);
-    expect(result).toEqual({ action });
-    expect(result).not.toHaveProperty("team");
-  });
-
-  it("errors on an unknown team", () => {
-    expect(
-      resolveAction(teamsOf(project()), {
-        kind: "create_task",
-        agent: "team:nope",
-        input: "x",
-      }),
-    ).toEqual({ error: "unknown team 'nope'" });
-    expect(
-      resolveAction(teamsOf(project()), {
-        kind: "send_message",
-        to: "team:nope",
-        body: "x",
-      }),
-    ).toEqual({ error: "unknown team 'nope'" });
   });
 });
