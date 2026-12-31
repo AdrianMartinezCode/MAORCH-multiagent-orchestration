@@ -1,21 +1,25 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { GetTaskQuery } from "../../../src/core/task/queries/get-task/get-task.query.ts";
 import { GetTaskUseCase } from "../../../src/core/task/queries/get-task/get-task.use-case.ts";
-import { aTaskEvent } from "../fakes/a-task-event.ts";
-import { setup } from "./setup.ts";
+import { aTask } from "../fakes/a-task.ts";
+import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
+
+/** Counts how often the events were read. */
+class CountedTasks extends InMemoryTaskRepository {
+  reads = 0;
+
+  override events(...args: Parameters<InMemoryTaskRepository["events"]>) {
+    this.reads += 1;
+    return super.events(...args);
+  }
+}
 
 describe("GetTaskUseCase", () => {
   const make = () => {
-    const s = setup();
-    s.task("t_1");
-    const events = vi.fn(() =>
-      Array.from({ length: 25 }, (_, seq) => aTaskEvent({ seq })),
-    );
-    const useCase = new GetTaskUseCase({
-      chain: (id) => s.tasks.chain(id),
-      events,
-    });
-    return { useCase, events };
+    const tasks = new CountedTasks();
+    tasks.seed(aTask({ id: "t_1", requestedBy: "boss" }));
+    for (let n = 1; n <= 25; n++) tasks.append("t_1", "message", { n });
+    return { useCase: new GetTaskUseCase(tasks), tasks };
   };
 
   it("returns the task with its last 20 events", () => {
@@ -23,13 +27,14 @@ describe("GetTaskUseCase", () => {
     const got = useCase.execute(new GetTaskQuery("boss", "t_1"));
     expect(got.task.id).toBe("t_1");
     expect(got.events).toHaveLength(20);
-    expect(got.events[0]?.seq).toBe(5);
+    expect(got.events[0]?.seq).toBe(6);
   });
 
   it("reads no events when recent is 0", () => {
-    const { useCase, events } = make();
-    useCase.execute(new GetTaskQuery("boss", "t_1", 0));
-    expect(events).not.toHaveBeenCalled();
+    const { useCase, tasks } = make();
+    const got = useCase.execute(new GetTaskQuery("boss", "t_1", 0));
+    expect(got.events).toEqual([]);
+    expect(tasks.reads).toBe(0);
   });
 
   it("hides a task the caller did not ask for", () => {

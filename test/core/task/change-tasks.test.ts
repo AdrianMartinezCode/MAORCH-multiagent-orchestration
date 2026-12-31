@@ -10,7 +10,9 @@ describe("ChangeTasksUseCase", () => {
   it("applies in the unit of work, then aborts and announces cancelled before queued", async () => {
     const calls: unknown[] = [];
     const cancels = new CancelRegistry(new FakeClock());
-    cancels.abort = (ids) => calls.push(ids);
+    cancels
+      .start("m0")
+      .addEventListener("abort", () => calls.push("m0 aborted"));
     const useCase = new ChangeTasksUseCase(
       {
         run: <T>(work: () => T) => {
@@ -39,7 +41,7 @@ describe("ChangeTasksUseCase", () => {
       "begin",
       "apply",
       "commit",
-      ["m0"],
+      "m0 aborted",
       "thread_cancelled",
       "message_queued",
     ]);
