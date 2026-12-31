@@ -5,7 +5,7 @@ import { setup } from "./fakes.ts";
 it("stores a tool call made in a task's thread as tool.called", () => {
   const s = setup();
   s.task("a");
-  const call = { id: "c1", name: "read", input: {} } as any;
+  const call = { id: "c1", name: "read", args: {} };
   s.record.execute(
     new RecordTaskToolCallCommand(s.message("a").id, "worker", call),
   );
