@@ -2,11 +2,13 @@
 // cases (ADR 0206), the stores and the ports they call.
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
+import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
 } from "../core/engine/entity-use-cases.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
+import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
 import type { AuthenticateExternalCallerPort } from "../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
@@ -61,6 +63,9 @@ export type FeatureTasks = {
   createTask: CreateTaskPort;
   replyTask: ReplyTaskPort;
   cancelTask: CancelTaskPort;
+  /** A thread's end by the human (ADR 0058), and a task's. */
+  cancelThread: CancelThreadPort;
+  stopTask: StopTaskPort;
   getTask: GetTaskPort;
   listTasks: ListTasksPort;
   listSubtasks: ListSubtasksPort;

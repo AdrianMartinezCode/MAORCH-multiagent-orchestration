@@ -1,5 +1,4 @@
 [
-  "src/core/app/cancel.ts",
   "src/core/app/context.ts",
   "src/core/app/dispatcher.ts",
   "src/core/app/loop.ts",

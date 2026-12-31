@@ -57,7 +57,7 @@ import { loadableRoots } from "../features/plugins/app/roots.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
-import { engineModule } from "./engine.module.ts";
+import { cancellingModule, engineModule } from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import {
@@ -246,6 +246,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       events,
     }),
     ...questionModule({ store, events, clock, message, externalCallers }),
+    ...cancellingModule({ ...lifecycle, store, cancels }),
   };
   const approvals = approvalModule({
     store,

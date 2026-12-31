@@ -46,8 +46,7 @@
 //   (test/core/<entity>/<use-case>.test.ts).
 // - A moved adapter keeps its old names until its entity's epic renames them:
 //   test/layers-old-names.json lists them per file, with any other violation
-//   waiting for a later epic, and only shrinks. cancel-task.route.ts imports
-//   the store until E7.
+//   waiting for a later epic, and only shrinks.
 import { posix } from "node:path";
 import { findSpecifiers, maskComments } from "../../scripts/lib/specifiers.ts";
 
