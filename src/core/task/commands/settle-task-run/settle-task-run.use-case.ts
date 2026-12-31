@@ -4,6 +4,7 @@ import type { ThreadQueries } from "../../../../ports/store/thread.ts";
 import type { Envelope } from "../../../domain/types.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
+import { threadBusy } from "../../domain/model/task-run.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
@@ -53,7 +54,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
     const current = this.tasks.get(task.id) as Task;
     if (current.state !== "working") return nothing;
     if (
-      this.busy(task.thread) ||
+      threadBusy(this.threads.threadMessages(task.thread)) ||
       this.waitsOnHuman(task.thread) ||
       this.waitsOnSubtask(current) ||
       this.holds.isHeld(current)
@@ -73,13 +74,6 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
       new NotifyTaskCallerCommand(done),
     );
     return { notice, ended: [] };
-  }
-
-  /** Whether the thread still has work queued or running. */
-  private busy(thread: string): boolean {
-    return this.threads
-      .threadMessages(thread)
-      .some((m) => m.status === "queued" || m.status === "claimed");
   }
 
   /** Whether something in the thread waits on the human: a question or an approval. */

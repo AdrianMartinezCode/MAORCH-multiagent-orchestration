@@ -47,6 +47,15 @@ export function askedQuestion(
 }
 
 /**
+ * Whether the task still asks the question of the state event `seq`, so an
+ * answer to it is in time: it is the last state event, and it waits for input.
+ */
+export function stillAsks(events: readonly TaskEvent[], seq: number): boolean {
+  const last = events.findLast((e) => e.type === "task.state");
+  return last?.seq === seq && last.data.state === "input-required";
+}
+
+/**
  * What a task recorded about plugins (ADR 0161): the checkouts an approved
  * `land_plugin` landed and the plugins `register_plugin` added, from its
  * `plugin.landed` and `plugin.registered` events. Empty lists are left out.

@@ -14,15 +14,21 @@ export function budgetLeft(
   return parent.budgetUsd - parent.costUsd - held;
 }
 
-/** A new task's budget: the smaller of the target's cap and what the parent has left. */
+/**
+ * A new task's budget: the smallest of the target's cap, what the parent has
+ * left and the limit the caller asked for.
+ */
 export function newTaskBudget(
   cap: number | undefined,
   facts: { budgetLeft?: number },
+  asked?: number,
 ): number | undefined {
   const limits = [cap, facts.budgetLeft].filter(
     (n): n is number => n !== undefined,
   );
-  return limits.length > 0 ? Math.max(0, Math.min(...limits)) : undefined;
+  const capped =
+    limits.length > 0 ? Math.max(0, Math.min(...limits)) : undefined;
+  return asked === undefined ? capped : Math.min(capped ?? asked, asked);
 }
 
 /** Whether the task a message belongs to has spent its budget. */

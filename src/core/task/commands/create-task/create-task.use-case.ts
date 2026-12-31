@@ -54,14 +54,11 @@ export class CreateTaskUseCase implements CreateTaskPort {
       new AuthorizeActionCommand(caller, action, origin, facts, team),
     );
     const id = this.ids.taskId();
-    const capped = newTaskBudget(
+    const budgetUsd = newTaskBudget(
       this.definitions.spec(agent)?.maxBudgetUsd,
       facts,
+      command.budgetUsd,
     );
-    const budgetUsd =
-      command.budgetUsd === undefined
-        ? capped
-        : Math.min(capped ?? command.budgetUsd, command.budgetUsd);
     this.changeTasks.execute(
       new ChangeTasksCommand([
         {
