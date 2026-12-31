@@ -478,6 +478,10 @@ const BANNED_WORDS = [
 const DECLARATION =
   /^export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(class|interface|type|enum|function|const)\s+([A-Za-z_$][\w$]*)/gm;
 
+/** An exported class, an anonymous default one included. */
+const EXPORTED_CLASS =
+  /^export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?class\b/m;
+
 const kebab = (name: string) =>
   name.replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
 const pascal = (name: string) =>
@@ -614,7 +618,14 @@ function namingViolations(
   const out: string[] = [];
 
   const needs = folderNeeds(file, place, name, suffix);
-  if (needs) {
+  // A class there is a building block, so its file says which kind.
+  const kindless =
+    !suffix &&
+    ["commands", "queries", "engine"].includes(place.layer) &&
+    EXPORTED_CLASS.test(maskComments(source));
+  if (kindless) {
+    out.push(`suffix: ${file} -> none`);
+  } else if (needs) {
     out.push(`folder: ${file} -> ${needs}`);
   } else if (suffix && !suffixFits(suffix, place)) {
     out.push(`suffix: ${file} -> ${suffix}`);

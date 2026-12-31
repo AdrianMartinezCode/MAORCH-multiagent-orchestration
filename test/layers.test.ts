@@ -681,3 +681,19 @@ it("pruning keeps only the listed files that are still legacy", () => {
   const listed = ["src/ports/a.ts", "src/core/domain/gone.ts", MODEL];
   expect(pruneLegacy(files, listed)).toEqual(["src/ports/a.ts"]);
 });
+
+it("a class in commands, queries or engine needs a kind suffix", () => {
+  expectNames("suffix", [
+    [`${UC}/create-task.ts`, "class CreateTask {}", "none"],
+    ["src/core/engine/dispatcher.ts", "class Dispatcher {}", "none"],
+    [
+      `${TASK}/queries/find-task/find-task.ts`,
+      "default abstract class {}",
+      "none",
+    ],
+    [`${DEMO}/commands/run-demo/run-demo.ts`, "class RunDemo {}", "none"],
+    [`${UC}/a.ts`, "function run() {}", ""],
+    ["src/core/engine/b.ts", "type B = string", ""],
+    [`${TASK}/queries/find-task/c.ts`, "const c = 1", ""],
+  ]);
+});
