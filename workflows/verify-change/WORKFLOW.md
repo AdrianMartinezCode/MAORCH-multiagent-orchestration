@@ -10,4 +10,6 @@ You run this workflow as the lead, for a change whose acceptance criteria are al
 
 Fill `criteria.md` from the request before the first iteration and pass the same criteria to every task, unchanged, in every iteration. Pass your task's `Workspace:` path as `workspace`. The builder has not seen this conversation and the verifiers never see the builder's report beyond the branch name.
 
+For a risky change, `review.md` is two `reviewer` tasks in each iteration, and it passes only when both say pass: see Reviews in team `dev`'s charter.
+
 End with `finish.md`.
