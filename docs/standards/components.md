@@ -6,7 +6,7 @@ Every class or port is one of these. The kind is the last word of its name. If n
 
 | Kind | Responsible for | Not for | Examples |
 | --- | --- | --- | --- |
-| **Repository** | Storing and finding one entity, like a collection: `add`, `find`, `save` ([Fowler](https://martinfowler.com/eaaCatalog/repository.html)) | Business decisions, other entities, sending anything | `TaskRepository` |
+| **Repository** | Storing and finding one entity with what belongs to it (a task and its events), like a collection: `add`, `get`, `save`, and the reads and counts the use cases need ([Fowler](https://martinfowler.com/eaaCatalog/repository.html)) | Business decisions, other entities, sending anything | `TaskRepository` |
 | **Reader** | Answering a read that crosses entities or is shaped for a screen | Writing | `ThreadReader`, `MetricsReader` |
 | **Queue** | Work waiting for one consumer: enqueue, claim, complete, retry | Telling many listeners | `MessageQueue` |
 | **Publisher** | Announcing that something happened, to any number of listeners. The sender expects nothing back | Asking for work to be done, durable work | `EventPublisher` |
@@ -41,6 +41,8 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **Response** | The output contract, when it differs from the entity | `TaskResponse` |
 | **Mapper** | Translating between two shapes, when it takes more than a line or two | `SqliteTaskMapper` |
 | Implementation of a port | Technology + the port's name | `SqliteTaskRepository`, `PrologActionPolicy` |
+
+An implementation of a port is always in `adapters/out/`, never in `main`, also when what it asks is the feature registry (`adapters/out/registry/`).
 
 ## Names we do not use
 

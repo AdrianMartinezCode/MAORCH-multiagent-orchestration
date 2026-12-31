@@ -46,7 +46,11 @@ The live server runs from the main checkout, which is not updated until the last
 - E0: a feature's `index.ts` is its module and may build its own use cases; `contract` and `sdk` may not import `ports/out`, so shared row types live in `domain/model/`; domain services keep a suffix.
 - E1: an out port may not name a technology, checked against the folders of `adapters/out/`; `memory` is excepted, since the feature has that name. The port that reads the human's Claude Code notes is named after the notes, not after Claude (E8).
 
+- E2, from the pilot's review: commands inside a larger transaction; what is a step and what is a rule; changes of state in the domain (`Task.move`), not in the repository; queries return entities and a `Response` shapes them; entry points know in ports only; the tools of a turn; narrow dependencies; fakes of in ports.
+
 ## Found on the way
 
 - The contract golden can only show a change where time passes the same way: each generated id moves its clock by one second, so generating one id more or fewer shifts times. If only times shift, count the ids before re-recording.
+- `accepts_tasks_from` is decided twice: by `list-agents` for the listing and by `rules/features/tasks.pl` for the decision. They differ for a caller such as `evals:label`. E6 (gate) makes it one.
+- Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.
