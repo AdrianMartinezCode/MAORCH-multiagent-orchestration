@@ -8,31 +8,8 @@ import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check
 import { SendMessageCommand } from "../message/commands/send-message/send-message.command.ts";
 import { Thread } from "../message/domain/model/thread.ts";
 import type { SendMessagePort } from "../message/ports/in/send-message.port.ts";
-import type { Schedule } from "../schedule/domain/model/event-sources.ts";
+import { Schedule } from "../schedule/domain/model/schedule.ts";
 import type { AgentUseCases } from "./act.ts";
-
-const MINUTE = 60_000;
-const UNIT_MS = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE };
-
-/**
- * The first time after `last` the schedule is due. Interval schedules are due
- * one period after `last`. Day schedules with `at` are due at the first local
- * HH:MM after `last`, plus `n - 1` days.
- */
-export function nextDue(schedule: Schedule, last: Date): Date {
-  const { every, at } = schedule;
-  if (!at) return new Date(last.getTime() + every.n * UNIT_MS[every.unit]);
-  const next = new Date(last);
-  // The hour is set again on each day: one the clock change skips moves it.
-  const addDays = (days: number) => {
-    next.setDate(next.getDate() + days);
-    next.setHours(at.hour, at.minute, 0, 0);
-  };
-  addDays(0);
-  if (next <= last) addDays(1);
-  addDays(every.n - 1);
-  return next;
-}
 
 export type FireDeps = {
   store: Transactional & Pick<Repositories, "schedules">;
@@ -63,7 +40,7 @@ export function fireDueSchedules(
       store.schedules.setFired(schedule.name, now.toISOString());
       continue;
     }
-    if (now < nextDue(schedule, new Date(last))) continue;
+    if (now < Schedule.nextDue(schedule, new Date(last))) continue;
     const known = new CheckAgentExistsQuery(schedule.to);
     if (!deps.agents.exists.execute(known)) {
       deps.warn(

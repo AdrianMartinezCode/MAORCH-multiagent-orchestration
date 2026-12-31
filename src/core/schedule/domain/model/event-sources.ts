@@ -5,17 +5,9 @@
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
+import type { Schedule } from "./schedule.ts";
 
 export type Webhook = { name: string; to: AgentId; secret: string };
-
-export type Schedule = {
-  name: string;
-  to: AgentId;
-  body: string;
-  every: { n: number; unit: "m" | "h" | "d" };
-  /** Local `HH:MM`, only for day schedules. */
-  at?: { hour: number; minute: number };
-};
 
 export type Sources = {
   webhooks: Map<string, Webhook>;
