@@ -12,10 +12,10 @@ Beyond the six the standards name, the code has these: `turn`, `model`, `schedul
 | `approval` | `approval` | `store/approval` | `approvals` | `approvals/*` |
 | `question` | `question` | `store/question` | | `questions/*` |
 | `message` | `message`, `address` (resolving a target goes to `agent`) | `store/queue`, `store/thread` | `post`, `queries/graph` | |
-| `agent` | `agent`, `agent-code`, `agent-spec`, `agent-config/*`, `team`, `skills`, `prompt-files` | `definitions`, `store/agent-activity`, `capabilities` | `agent-config`, `queries/team-list` | |
-| `plugin` | `plugin-*` | | `plugins-env` | |
+| `agent` | `agent`, `agent-code`, `agent-spec`, `agent-config/*`, `team`, `skills`, `prompt-files` | `definitions`, `capabilities` | `agent-config`, `queries/team-list` | |
+| `plugin` | `plugin-*` | | | |
 | `gate` | `gate`, `gate-traces`, `action`, `rule-assignments` | `gate`, `store/gate`, `store/audit`, `store/settings` | | |
-| `turn` | `turn`, `steps`, `tool`, `metrics`, `events` | `runner`, `store/turn`, `store/step`, `store/session` | `queries/subagents`, `queries/instance-metrics` | |
+| `turn` | `turn`, `steps`, `tool`, `metrics`, `events` | `runner`, `store/agent-activity`, `store/turn`, `store/step`, `store/session` | `queries/subagents`, `queries/instance-metrics` | |
 | `model` | `models/*` | `model`, `models` | `models/*` | |
 | `schedule` | `sources` | `store/schedule` | `schedules` | |
 | `subscription` | | `store/subscription`, `store/external` | `notices` | |
