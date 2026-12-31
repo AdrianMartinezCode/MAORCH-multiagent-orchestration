@@ -100,10 +100,20 @@ describe("gate explain", () => {
       "tool('Bash',bash('ls'",
     );
     expect(bad.code).toBe(1);
-    expect(bad.err).toMatch(/syntax at column \d+/);
+    expect(bad.err).toMatchInlineSnapshot(
+      `"error: syntax at column 22: operator_expected"`,
+    );
     const nobody = await cli("gate", "explain", "nobody", STATUS);
     expect(nobody.code).toBe(1);
-    expect(nobody.err).toContain("no agent 'nobody'");
+    expect(nobody.err).toBe("error: no agent 'nobody'");
+  });
+
+  it("words a term that is not an action", async () => {
+    const bad = await cli("gate", "explain", "builder", "halt");
+    expect(bad.code).toBe(1);
+    expect(bad.err).toMatchInlineSnapshot(
+      `"error: action: 'halt' is not an action term"`,
+    );
   });
 
   it("needs an agent and a term", async () => {
