@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
-import { setup } from "./fakes.ts";
+import { aQuestion } from "../fakes/a-question.ts";
+import { anApproval } from "../fakes/an-approval.ts";
+import { setup } from "./setup.ts";
 
 const run = (
   arrange: (s: ReturnType<typeof setup>) => void,
@@ -13,7 +15,7 @@ const run = (
   const out = s.settle.execute(
     new SettleTaskRunCommand(trigger, agent, " answer "),
   );
-  return { s, out, state: s.tasks.get("a").state };
+  return { s, out, state: s.tasks.get("a")?.state };
 };
 
 it("completes a quiet thread with its agent's output", () => {
@@ -26,12 +28,12 @@ it("completes a quiet thread with its agent's output", () => {
 });
 
 it("leaves a held task working", () => {
-  expect(run((s) => s.held.add("a")).state).toBe("working");
+  expect(run((s) => s.holds.held.add("a")).state).toBe("working");
 });
 
 it("leaves a task with a pending question working", () => {
   const { state } = run((s) =>
-    s.waits.questions.push({ thread: "task:a", status: "pending" }),
+    s.questions.items.push(aQuestion({ thread: "task:a" })),
   );
   expect(state).toBe("working");
 });
@@ -43,11 +45,17 @@ it("leaves a task with an open subtask working", () => {
 
 it("fails a thread another agent's turn ended, dismissing waits only", () => {
   const { s, out, state } = run(
-    (s) => s.waits.approvals.push({ thread: "task:a", status: "approved" }),
+    (s) =>
+      s.approvals.items.push(
+        anApproval({ thread: "task:a", status: "approved" }),
+      ),
     "helper",
   );
   expect(state).toBe("failed");
-  expect(s.waits.approvals[0].status).toBe("dismissed");
+  expect(s.approvals.items[0]).toMatchObject({
+    status: "rejected",
+    decidedBy: "cancel",
+  });
   expect(out.ended.map((e) => e.ids)).toEqual([[]]);
-  expect(s.messages[0].status).toBe("done");
+  expect(s.queue.messages[0]?.status).toBe("done");
 });

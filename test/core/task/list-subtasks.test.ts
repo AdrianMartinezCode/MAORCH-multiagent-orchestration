@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ListSubtasksQuery } from "../../../src/core/task/queries/list-subtasks/list-subtasks.query.ts";
 import { ListSubtasksUseCase } from "../../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
-import { setup } from "./fakes.ts";
+import { setup } from "./setup.ts";
 
 describe("ListSubtasksUseCase", () => {
   it("lists the tasks a task created", () => {

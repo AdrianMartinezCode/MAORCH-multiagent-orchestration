@@ -2,22 +2,30 @@ import { describe, expect, it } from "vitest";
 import { CancelTaskCommand } from "../../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CancelTaskUseCase } from "../../../src/core/task/commands/cancel-task/cancel-task.use-case.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
+import type { TaskChange } from "../../../src/core/task/domain/model/task-change.ts";
+import { aTask } from "../fakes/a-task.ts";
+import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
 
 function setup(deny = false, reason: string | null = null) {
-  const changes: any[] = [];
-  const task = { id: "t_1", requestedBy: "boss" };
+  const changes: TaskChange[] = [];
+  const tasks = new InMemoryTaskRepository();
+  const task = tasks.seed(aTask({ id: "t_1" }));
   const useCase = new CancelTaskUseCase(
-    { execute: () => reason } as any,
+    { execute: () => reason },
     {
       execute: async () => {
         if (deny) throw new Error("denied");
       },
-    } as any,
-    { execute: (c: any) => changes.push(...c.changes) } as any,
-    { get: () => task, chain: () => [task] } as any,
+    },
+    {
+      execute: (c) => {
+        changes.push(...c.changes);
+      },
+    },
+    tasks,
   );
   const run = async () =>
-    useCase.execute(new CancelTaskCommand("boss" as any, "t_1", "http"));
+    useCase.execute(new CancelTaskCommand("boss", "t_1", "http"));
   return { run, changes, task };
 }
 

@@ -3,24 +3,25 @@ import { newEffectSink } from "../../../src/core/app/chain/run.ts";
 import { AuthorizeActionCommand } from "../../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
 import { AuthorizeActionUseCase } from "../../../src/core/gate/commands/authorize-action/authorize-action.use-case.ts";
 import { ActionDeniedError } from "../../../src/core/gate/domain/errors/action-denied.error.ts";
+import { RecordingAuditLog } from "../fakes/recording-audit.log.ts";
 
 function setup(decision: "allow" | "deny") {
-  const rows: unknown[] = [];
+  const auditLog = new RecordingAuditLog();
   const effects = newEffectSink();
   const useCase = new AuthorizeActionUseCase(
-    (async () => ({ decision, rule: "r", reason: "because" })) as any,
-    { audit: (row: unknown) => rows.push(row) } as any,
+    async () => ({ decision, rule: "r", reason: "because" }),
+    auditLog,
     effects,
   );
   const run = () =>
     useCase.execute(
       new AuthorizeActionCommand(
-        "boss" as any,
-        { kind: "cancel_task", taskId: "t_1" } as any,
+        "boss",
+        { kind: "cancel_task", taskId: "t_1" },
         "http",
       ),
     );
-  return { run, rows, effects };
+  return { run, rows: auditLog.rows, effects };
 }
 
 describe("AuthorizeActionUseCase", () => {
@@ -35,10 +36,10 @@ describe("AuthorizeActionUseCase", () => {
     const s = setup("deny");
     const error = await s.run().then(
       () => null,
-      (e) => e,
+      (e: Error) => e,
     );
     expect(error).toBeInstanceOf(ActionDeniedError);
-    expect(error.message).toBe("denied by r");
+    expect(error?.message).toBe("denied by r");
     expect(s.rows).toMatchObject([
       { agent: "boss", decision: "deny", rule: "r" },
     ]);

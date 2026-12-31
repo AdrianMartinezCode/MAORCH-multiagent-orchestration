@@ -1,31 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { WatchTaskQuery } from "../../../src/core/task/queries/watch-task/watch-task.query.ts";
 import { WatchTaskUseCase } from "../../../src/core/task/queries/watch-task/watch-task.use-case.ts";
-import { setup } from "./fakes.ts";
+import { aTask } from "../fakes/a-task.ts";
+import { aTaskEvent } from "../fakes/a-task-event.ts";
+import { FakeClock } from "../fakes/fake-clock.ts";
+import { setup } from "./setup.ts";
 
 describe("WatchTaskUseCase", () => {
   it("waits until the deadline and moves the cursor past skipped events", async () => {
     const s = setup();
     s.task("t_1");
-    let time = 0;
+    const clock = new FakeClock();
     const useCase = new WatchTaskUseCase(
-      { execute: () => ({}) } as any,
+      { execute: () => ({ task: aTask(), events: [] }) },
       {
-        ...s.tasks,
-        events: (_: string, after: number) =>
-          after < 7 ? [{ seq: 7, type: "skipped" }] : [],
+        get: (id) => s.tasks.get(id),
+        // `tool.called` is no milestone, so the watcher skips it.
+        events: (_, after = 0) =>
+          after < 7 ? [aTaskEvent({ seq: 7, type: "tool.called" })] : [],
       },
-      {
-        now: () => time,
-        sleep: async (ms: number) => {
-          time += ms;
-        },
-      },
+      clock,
     );
-    const got = await useCase.execute(
-      new WatchTaskQuery("boss" as any, "t_1", 0, 1),
-    );
+    const got = await useCase.execute(new WatchTaskQuery("boss", "t_1", 0, 1));
     expect(got).toMatchObject({ events: [], cursor: 7 });
-    expect(time).toBe(1000);
+    expect(clock.time).toBe(1000);
   });
 });

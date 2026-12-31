@@ -2,52 +2,57 @@ import { describe, expect, it } from "vitest";
 import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import { CreateTaskUseCase } from "../../../src/core/task/commands/create-task/create-task.use-case.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
+import type { TaskChange } from "../../../src/core/task/domain/model/task-change.ts";
+import { aTask } from "../fakes/a-task.ts";
+import { anAgentSpec } from "../fakes/an-agent-spec.ts";
+import { FakeDefinitions } from "../fakes/fake-definitions.ts";
+import { FakeIds } from "../fakes/fake-ids.ts";
 
 function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
   const calls: string[] = [];
-  const changes: any[] = [];
-  const port = (name: string, result: () => unknown) => ({
-    execute: (_: unknown) => {
-      calls.push(name);
-      return result();
-    },
-  });
+  const changes: TaskChange[] = [];
   const useCase = new CreateTaskUseCase(
-    port("resolve", () => ({ agent: "worker" })) as any,
-    port("check", () => over.reason ?? null) as any,
-    { spec: () => ({ maxBudgetUsd: 5 }), root: { repoDir: "/r" } } as any,
+    {
+      execute: () => {
+        calls.push("resolve");
+        return { agent: "worker" };
+      },
+    },
+    {
+      execute: () => {
+        calls.push("check");
+        return over.reason ?? null;
+      },
+    },
+    new FakeDefinitions([anAgentSpec({ maxBudgetUsd: 5 })]),
     {
       taskWorkspace: () =>
         over.error ? { error: over.error } : { workspace: "/w" },
-    } as any,
-    port("facts", () => ({ budgetLeft: 3 })) as any,
-    port("authorize", () =>
-      over.deny ? Promise.reject(new Error("denied")) : Promise.resolve(),
-    ) as any,
+    },
     {
-      taskId: () => {
-        calls.push("id");
-        return "t_1";
+      execute: () => {
+        calls.push("facts");
+        return { budgetLeft: 3 };
       },
-    } as any,
+    },
     {
-      execute: (c: any) => {
+      execute: async () => {
+        calls.push("authorize");
+        if (over.deny) throw new Error("denied");
+      },
+    },
+    new FakeIds(() => calls.push("id")),
+    {
+      execute: (c) => {
         calls.push("change");
         changes.push(...c.changes);
       },
-    } as any,
-    { get: (id: string) => ({ id }) } as any,
+    },
+    { get: (id) => aTask({ id }) },
   );
   const run = async (input = "do it", budget?: number) =>
     useCase.execute(
-      new CreateTaskCommand(
-        "boss" as any,
-        "worker",
-        input,
-        "http",
-        undefined,
-        budget,
-      ),
+      new CreateTaskCommand("boss", "worker", input, "http", undefined, budget),
     );
   return { run, calls, changes };
 }
@@ -55,7 +60,7 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
 describe("CreateTaskUseCase", () => {
   it("creates the task with the smallest budget and returns it", async () => {
     const s = setup();
-    expect(await s.run()).toEqual({ id: "t_1" });
+    expect(await s.run()).toEqual(aTask({ id: "t_1" }));
     expect(s.changes).toMatchObject([
       {
         op: "create",
@@ -90,7 +95,7 @@ describe("CreateTaskUseCase", () => {
   it("takes a command budget below the other caps", async () => {
     const s = setup();
     await s.run("do it", 1);
-    expect(s.changes[0].budgetUsd).toBe(1);
+    expect(s.changes[0]).toMatchObject({ budgetUsd: 1 });
   });
 
   it("refuses blank input before anything else", async () => {

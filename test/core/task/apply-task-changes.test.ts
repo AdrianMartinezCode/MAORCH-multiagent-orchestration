@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
-import { setup } from "./fakes.ts";
+import { setup } from "./setup.ts";
 
 it("ends failed tasks after all changes, with the notice last", () => {
   const s = setup();
@@ -20,9 +20,9 @@ it("ends failed tasks after all changes, with the notice last", () => {
     ]),
   );
   expect(out.queued.map((m) => m.to)).toEqual(["helper", "boss"]);
-  expect(s.tasks.get("b").state).toBe("canceled");
+  expect(s.tasks.get("b")?.state).toBe("canceled");
   expect(out.cancelled.map((c) => c.thread)).toEqual(["task:b"]);
-  expect(s.queue.get(out.queued[1]?.id).status).toBe("queued");
+  expect(s.queue.get(out.queued[1]?.id ?? "")?.status).toBe("queued");
 });
 
 it("cancels only its own agent's queued messages on completion and says so", () => {
@@ -35,7 +35,8 @@ it("cancels only its own agent's queued messages on completion and says so", () 
       { op: "update", taskId: "a", state: "completed", message: "done" },
     ]),
   );
-  expect(own.status).toBe("cancelled");
+  // The queue marks a cancelled message `failed`, with why.
+  expect(own).toMatchObject({ status: "failed", lastError: "task completed" });
   expect(other.status).toBe("queued");
   expect(out.cancelled).toEqual([
     { thread: "task:a", ids: [own.id], approvals: [], questions: [] },
@@ -53,6 +54,6 @@ it("does not tell a caller who cancels from the reply thread", () => {
       { op: "cancel", taskId: "a", by: "boss", thread: "chat" },
     ]),
   );
-  expect(s.tasks.get("a").state).toBe("canceled");
+  expect(s.tasks.get("a")?.state).toBe("canceled");
   expect(out.queued).toEqual([]);
 });
