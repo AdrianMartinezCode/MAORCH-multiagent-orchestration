@@ -873,9 +873,43 @@
   },
   "GET /api/gate/rules/:entity :: builder": {
     "body": {
-      "error": "not_found"
+      "clauseCount": "number",
+      "clauses": [
+        {
+          "hasCut": "boolean",
+          "ref": "object",
+          "text": "string"
+        }
+      ],
+      "facts": [
+        {
+          "facts": "array",
+          "pred": "string",
+          "usedBy": "array"
+        }
+      ],
+      "files": [
+        {
+          "hash": "string",
+          "path": "string"
+        }
+      ],
+      "id": "string",
+      "kind": "string",
+      "label": "string",
+      "restricts": [
+        {
+          "decision": "string",
+          "form": "string",
+          "name": "string",
+          "ref": "object",
+          "strength": "string",
+          "text": "string",
+          "via": "string"
+        }
+      ]
     },
-    "status": 404
+    "status": 200
   },
   "GET /api/gate/rules/:entity :: unknown id": {
     "body": {
@@ -885,9 +919,24 @@
   },
   "GET /api/gate/rules/affected :: by predicate": {
     "body": {
-      "error": "not_found"
+      "agents": [
+        {
+          "changed7d": "object",
+          "id": "string",
+          "through": "string"
+        }
+      ],
+      "clause": {
+        "file": "string",
+        "index": "number",
+        "line": "number",
+        "origin": "string",
+        "pred": "string"
+      },
+      "rule": "string",
+      "text": "string"
     },
-    "status": 404
+    "status": 200
   },
   "GET /api/gate/rules/affected :: by rule": {
     "body": {
@@ -1636,9 +1685,106 @@
   },
   "GET /api/metrics :: one thread by day": {
     "body": {
-      "error": "bucket must be one of 30m, 1h, 1d"
+      "budgets": [],
+      "failures": [],
+      "rows": [
+        {
+          "agents": 3,
+          "attempts": 3,
+          "context": {
+            "used": 16800,
+            "window": 1000000
+          },
+          "costUsd": 0.27,
+          "cpuSeconds": 9.4,
+          "durationMs": {
+            "p50": 3000,
+            "p95": 21000
+          },
+          "failedTurns": 0,
+          "fallbacks": 0,
+          "key": "t-demo-plan",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 131500,
+            "in": 13150,
+            "out": 3288
+          },
+          "turns": 6
+        }
+      ],
+      "series": [
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0.27,
+          "failed": 0,
+          "turns": 6
+        },
+        {
+          "at": "<time>",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        }
+      ],
+      "summary": {
+        "agents": 3,
+        "attempts": 3,
+        "costUsd": 0.27,
+        "cpuSeconds": 9.4,
+        "durationMs": {
+          "p50": 3000,
+          "p95": 21000
+        },
+        "failedTurns": 0,
+        "fallbacks": 0,
+        "peakRssBytes": 230000000,
+        "tokens": {
+          "cached": 131500,
+          "in": 13150,
+          "out": 3288
+        },
+        "turns": 6
+      }
     },
-    "status": 400
+    "status": 200
   },
   "GET /api/metrics/turns :: bad limit": {
     "body": {

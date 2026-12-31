@@ -325,7 +325,7 @@ const reads: Case[] = [
   get(
     "/api/metrics",
     "one thread by day",
-    "/api/metrics?by=thread&scope=thread:t-demo-plan&since=7d&bucket=day",
+    "/api/metrics?by=thread&scope=thread:t-demo-plan&since=7d&bucket=1d",
   ),
   get("/api/metrics", "bad by", "/api/metrics?by=x"),
   get("/api/metrics", "bad scope", "/api/metrics?scope=x"),
@@ -369,7 +369,7 @@ const reads: Case[] = [
   get(
     "/api/gate/rules/affected",
     "by predicate",
-    "/api/gate/rules/affected?pred=bash_allowed",
+    "/api/gate/rules/affected?pred=bash_allowed/2",
     { view: (b) => shape(b) },
   ),
   get(
@@ -384,7 +384,7 @@ const reads: Case[] = [
     "unknown rule",
     "/api/gate/rules/affected?rule=no_such_rule",
   ),
-  get("/api/gate/rules/:entity", "builder", "/api/gate/rules/builder", {
+  get("/api/gate/rules/:entity", "builder", "/api/gate/rules/agent:builder", {
     view: (b) => shape(b),
   }),
   get("/api/gate/rules/:entity", "unknown id", "/api/gate/rules/nobody"),
@@ -843,6 +843,33 @@ const writes: Case[] = [
   }),
 ];
 
+// --- Which may be refused. ---
+
+/** A case name that says it is a refusal. */
+const REFUSAL_NAME = /\[wrong-shape\]|^(unknown|bad|refused) |^no token$/;
+/** The other cases meant to be refused; each must be. */
+const REFUSED = new Set([
+  "GET /api/agents/:id/turns/:messageId/steps :: another agent's turn",
+  "GET /api/gate/decisions/:id/trace :: not recorded",
+  "GET /api/gate/rules/affected :: neither",
+  "GET /api/memory/claude :: no path",
+  "GET /api/tasks/:id/plan :: no plan",
+  "GET /api/threads/:id/messages :: only a",
+  "GET /api/threads/:id/subagents :: no type",
+  "POST /api/approvals/:id :: already decided",
+  "POST /api/gate/decisions/:id/reevaluate :: no action stored",
+  "POST /api/memory/changes/:id/confirm :: already rejected",
+  "POST /api/memory/changes/:id/reject :: already rejected",
+  "POST /api/questions/:id :: already answered",
+  "POST /api/questions/:id :: not an option",
+  "POST /api/questions/:id/confirm :: a swapped proposal",
+  "POST /api/questions/:id/confirm :: no proposal",
+  "POST /api/tasks :: blank input",
+  "POST /api/tasks/:id/feedback :: an unfinished task",
+  "POST /api/tasks/:id/reply :: a finished task",
+  "POST /api/tasks/:id/reply :: stale question",
+]);
+
 // --- Running them. ---
 
 const key = (c: Case) => `${c.route} :: ${c.name}`;
@@ -935,10 +962,20 @@ describe("http", () => {
     const check = golden(file);
     for (const c of [...cases].sort(byKey)) {
       it(key(c), async () => {
-        check(key(c), await answer1(c));
+        const got = await answer1(c);
+        check(key(c), got);
+        const { status } = got as { status: number };
+        // Else a mistake of the case itself would be recorded as the contract.
+        if (REFUSED.has(key(c))) expect(status).toBeGreaterThanOrEqual(400);
+        else if (!REFUSAL_NAME.test(c.name)) expect(status).toBeLessThan(400);
       });
     }
   }
+
+  it("names no refusal that is not a case", () => {
+    const asked = new Set([...reads, ...writes].map(key));
+    expect([...REFUSED].filter((k) => !asked.has(k))).toEqual([]);
+  });
 
   // An open stream: what it sends once a message is queued.
   it(EVENTS, async () => {
