@@ -83,10 +83,9 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
   }
 
   private ended(target: string): boolean {
-    if (!target.startsWith("task:")) return false;
-    const [task] = this.findTaskChain.execute(
-      new FindTaskChainQuery(target.slice("task:".length)),
-    );
+    const id = Subscription.taskIdOf(target);
+    if (id === null) return false;
+    const [task] = this.findTaskChain.execute(new FindTaskChainQuery(id));
     return task !== undefined && Task.isFinal(task.state);
   }
 }
