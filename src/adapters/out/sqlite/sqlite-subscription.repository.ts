@@ -7,7 +7,6 @@ import type {
   SubscriptionLevel,
 } from "../../../core/subscription/domain/model/subscription.ts";
 import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
-import { now } from "./rows.ts";
 
 type Row = { target: string; level: SubscriptionLevel; created_at: string };
 
@@ -16,24 +15,22 @@ export class SqliteSubscriptionRepository implements SubscriptionRepository {
 
   subscribe(
     who: Subscriber,
-    target: string,
-    level: SubscriptionLevel,
+    { target, level, createdAt }: Subscription,
     cursor: number,
   ): Subscription {
-    const at = now();
     this.db
       .prepare(
         `INSERT INTO subscribers (caller, session, task_cursor, created_at)
          VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
       )
-      .run(who.caller, who.session, cursor, at);
+      .run(who.caller, who.session, cursor, createdAt);
     this.db
       .prepare(
         `INSERT INTO subscriptions (caller, session, target, level, created_at)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (caller, session, target) DO UPDATE SET level = excluded.level`,
       )
-      .run(who.caller, who.session, target, level, at);
+      .run(who.caller, who.session, target, level, createdAt);
     return this.list(who).find((s) => s.target === target) as Subscription;
   }
 

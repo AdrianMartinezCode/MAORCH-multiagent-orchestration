@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TrustAnswersCommand } from "../../../src/core/external-caller/commands/trust-answers/trust-answers.command.ts";
 import { TrustAnswersUseCase } from "../../../src/core/external-caller/commands/trust-answers/trust-answers.use-case.ts";
+import { ExternalCallerNotFoundError } from "../../../src/core/external-caller/domain/errors/external-caller-not-found.error.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
 import { InMemoryExternalCallerRepository } from "../fakes/in-memory-external-caller.repository.ts";
 
@@ -25,17 +26,18 @@ describe("TrustAnswersUseCase", () => {
   it("gives and takes back the trust, leaving the grant alone", () => {
     const { repo, trust } = setup();
 
-    expect(trust("term", true)).toBe(true);
+    trust("term", true);
     expect(repo.get("term")?.trustsAnswers).toBe(true);
     expect(repo.get("term")?.canApprove).toBe(false);
-    expect(trust("term", false)).toBe(true);
+    trust("term", false);
     expect(repo.get("term")?.trustsAnswers).toBe(false);
   });
 
-  it("is false when there is no such caller", () => {
+  it("throws not found when there is no such caller", () => {
     const { repo, trust } = setup();
 
-    expect(trust("nope", true)).toBe(false);
+    expect(() => trust("nope", true)).toThrow(ExternalCallerNotFoundError);
+    expect(() => trust("nope", true)).toThrow("no external:nope");
     expect(repo.get("nope")).toBeNull();
   });
 });

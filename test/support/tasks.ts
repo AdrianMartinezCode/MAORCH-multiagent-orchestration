@@ -8,13 +8,17 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../src/core/app/act.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
+import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
+import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
+import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
+import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
@@ -29,7 +33,10 @@ import {
   type QuestionModule,
   questionModule,
 } from "../../src/main/question.module.ts";
-import { subscriptionModule } from "../../src/main/subscription.module.ts";
+import {
+  type SubscriptionModule,
+  subscriptionModule,
+} from "../../src/main/subscription.module.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -127,6 +134,14 @@ export const subscriptionsApi = (
     clock,
     checkAgentExists,
     createTask,
+    getLatestCursor: new GetLatestCursorUseCase(whole(store).tasks),
+    listTasks: new ListTasksUseCase(whole(store).tasks),
+    listPendingApprovals: new ListPendingApprovalsUseCase(
+      whole(store).approvals,
+    ),
+    listPendingQuestions: new ListPendingQuestionsUseCase(
+      whole(store).questions,
+    ),
   });
 
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
@@ -228,7 +243,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   EntityDeps & {
     tasks: TaskModule & QuestionModule;
     approvals: ApprovalUseCases;
-    subscriptions: FeatureDeps["subscriptions"];
+    subscriptions: SubscriptionModule;
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
   } => {
   const tasks = taskApi(deps);

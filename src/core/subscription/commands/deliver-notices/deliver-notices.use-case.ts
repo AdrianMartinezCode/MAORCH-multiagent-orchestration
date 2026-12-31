@@ -2,7 +2,10 @@ import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { FindTaskChainPort } from "../../../task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../task/queries/find-task-chain/find-task-chain.query.ts";
-import type { Subscriber } from "../../domain/model/subscription.ts";
+import {
+  type Subscriber,
+  Subscription,
+} from "../../domain/model/subscription.ts";
 import type { DeliverNoticesPort } from "../../ports/in/deliver-notices.port.ts";
 import type { FindPendingNoticesPort } from "../../ports/in/find-pending-notices.port.ts";
 import type { SubscriptionRepository } from "../../ports/out/subscription.repository.ts";
@@ -35,10 +38,9 @@ export class DeliverNoticesUseCase implements DeliverNoticesPort {
 
   private dropEnded(who: Subscriber): void {
     for (const { target } of this.subscriptions.list(who)) {
-      if (!target.startsWith("task:")) continue;
-      const [task] = this.findTaskChain.execute(
-        new FindTaskChainQuery(target.slice("task:".length)),
-      );
+      const id = Subscription.taskIdOf(target);
+      if (id === null) continue;
+      const [task] = this.findTaskChain.execute(new FindTaskChainQuery(id));
       if (!task || Task.isFinal(task.state)) {
         this.subscriptions.unsubscribe(who, target);
       }

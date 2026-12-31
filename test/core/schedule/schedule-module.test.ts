@@ -118,7 +118,7 @@ it("reads the clock once for all schedules when no time is given", () => {
   const s = setup();
   s.schedules.setFired("a", TWO_HOURS_AGO);
 
-  s.module.fire([hourly("a"), hourly("b")]);
+  expect(s.module.fire([hourly("a"), hourly("b")])).toBe(1);
 
   expect(s.clock.reads).toBe(1);
   expect(s.schedules.lastFired("a")).toBe(START);

@@ -42,6 +42,7 @@ import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
 import type { Reaches } from "../../out/swipl/reach.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
+import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
 import { agentRoutes } from "./agent/agent.routes.ts";
 import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, externalCaller, localAccess } from "./auth.ts";
@@ -58,7 +59,10 @@ import {
 import { metricsRoutes } from "./metrics-route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
-import { subscriptionRoutes } from "./subscription/subscription.routes.ts";
+import {
+  type SubscriptionRoutePorts,
+  subscriptionRoutes,
+} from "./subscription/subscription.routes.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
@@ -95,7 +99,7 @@ export type AppDeps = {
   /** Checks an outside caller's token, for its own routes (ADR 0066). */
   authenticateExternalCaller: AuthenticateExternalCallerPort;
   /** What outside sessions follow and are told (ADR 0118). */
-  subscriptions: FeatureSubscriptions;
+  subscriptions: FeatureSubscriptions & NoticePorts & SubscriptionRoutePorts;
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */

@@ -3,20 +3,16 @@
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 
 export type Schedule = {
-  name: string;
-  to: AgentId;
-  body: string;
-  every: { n: number; unit: "m" | "h" | "d" };
+  readonly name: string;
+  readonly to: AgentId;
+  readonly body: string;
+  readonly every: { readonly n: number; readonly unit: "m" | "h" | "d" };
   /** Local `HH:MM`, only for day schedules. */
-  at?: { hour: number; minute: number };
+  readonly at?: { readonly hour: number; readonly minute: number };
 };
 
-/** What one pass over the schedules did. */
-export type FiredSchedules = {
-  fired: number;
-  /** Due, but for an agent that does not exist; their clocks moved on. */
-  skipped: { name: string; agent: AgentId }[];
-};
+/** What became of one schedule: `skipped` is due, but for an unknown agent. */
+export type Firing = "fired" | "skipped" | "not-due";
 
 const MINUTE = 60_000;
 const UNIT_MS = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE };

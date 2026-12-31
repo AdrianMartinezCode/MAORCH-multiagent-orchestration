@@ -1,4 +1,5 @@
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
+import { ExternalCallerNotFoundError } from "../../domain/errors/external-caller-not-found.error.ts";
 import { ExternalCaller } from "../../domain/model/external-caller.ts";
 import type { GrantApprovalsPort } from "../../ports/in/grant-approvals.port.ts";
 import type { ExternalCallerRepository } from "../../ports/out/external-caller.repository.ts";
@@ -10,12 +11,11 @@ export class GrantApprovalsUseCase implements GrantApprovalsPort {
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  execute({ name, on }: GrantApprovalsCommand): boolean {
-    return this.unitOfWork.run(() => {
+  execute({ name, on }: GrantApprovalsCommand): void {
+    this.unitOfWork.run(() => {
       const caller = this.externals.get(name);
-      if (!caller) return false;
+      if (!caller) throw new ExternalCallerNotFoundError(name);
       this.externals.save(ExternalCaller.withGrant(caller, on));
-      return true;
     });
   }
 }

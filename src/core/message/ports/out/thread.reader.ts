@@ -5,8 +5,6 @@ import type {
   ThreadTurnMetrics,
 } from "../../domain/model/thread.ts";
 
-// What a thread's list row shows beyond its messages: cost, budget, who is
-// working, what waits on the human and whether it failed (ui redesign, step 3).
 export interface ThreadReader {
   /** Number of committed turns triggered by messages in `thread`. */
   threadTurns(thread: string): number;

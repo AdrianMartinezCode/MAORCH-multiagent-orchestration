@@ -3,6 +3,7 @@ import { AuthenticateExternalCallerCommand } from "../../../src/core/external-ca
 import { AuthenticateExternalCallerUseCase } from "../../../src/core/external-caller/commands/authenticate-external-caller/authenticate-external-caller.use-case.ts";
 import { GrantApprovalsCommand } from "../../../src/core/external-caller/commands/grant-approvals/grant-approvals.command.ts";
 import { GrantApprovalsUseCase } from "../../../src/core/external-caller/commands/grant-approvals/grant-approvals.use-case.ts";
+import { ExternalCallerNotFoundError } from "../../../src/core/external-caller/domain/errors/external-caller-not-found.error.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
 import { InMemoryExternalCallerRepository } from "../fakes/in-memory-external-caller.repository.ts";
@@ -28,16 +29,20 @@ describe("GrantApprovalsUseCase", () => {
   it("gives and takes back the grant", () => {
     const { repo, grant } = setup();
 
-    expect(grant("term", true)).toBe(true);
+    grant("term", true);
     expect(repo.get("term")?.canApprove).toBe(true);
-    expect(grant("term", false)).toBe(true);
+    grant("term", false);
     expect(repo.get("term")?.canApprove).toBe(false);
   });
 
-  it("is false when there is no such caller", () => {
+  it("throws not found when there is no such caller", () => {
     const { repo, grant } = setup();
 
-    expect(grant("nope", true)).toBe(false);
+    expect(() => grant("nope", true)).toThrow(ExternalCallerNotFoundError);
+    expect(new ExternalCallerNotFoundError("nope")).toMatchObject({
+      message: "no external:nope",
+      kind: "not_found",
+    });
     expect(repo.get("nope")).toBeNull();
   });
 

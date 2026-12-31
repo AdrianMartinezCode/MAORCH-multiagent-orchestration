@@ -3,13 +3,13 @@
 import { InvalidExternalNameError } from "../errors/invalid-external-name.error.ts";
 
 export type ExternalCaller = {
-  name: string;
-  createdAt: string;
-  lastSeenAt?: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly lastSeenAt?: string;
   /** Whether it may decide approvals in its task trees (ADR 0093). */
-  canApprove: boolean;
+  readonly canApprove: boolean;
   /** Whether its relayed answers to questions apply at once, without the page's Confirm (ADR 0146). */
-  trustsAnswers: boolean;
+  readonly trustsAnswers: boolean;
 };
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;

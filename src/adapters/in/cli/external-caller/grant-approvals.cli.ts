@@ -10,9 +10,7 @@ export function setGrant(
   on: boolean,
   out: (line: string) => void,
 ): void {
-  if (!grantApprovals.execute(new GrantApprovalsCommand(name, on))) {
-    throw new Error(`no external:${name}`);
-  }
+  grantApprovals.execute(new GrantApprovalsCommand(name, on));
   out(
     on
       ? `external:${name} can now approve and reject actions in its own tasks`

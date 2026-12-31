@@ -43,7 +43,7 @@ export type ThreadGraph = {
   nodes: GraphNode[];
   subconversations: Subconversation[];
   edges: GraphEdge[];
-  /** Claude subagents the thread's turns used (ADR 0048); filled by the route. */
+  /** Claude subagents the thread's turns used (ADR 0048); filled by `get-thread-graph`. */
   subagents: SubagentUse[];
 };
 

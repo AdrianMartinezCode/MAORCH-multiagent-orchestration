@@ -2,7 +2,6 @@ import type {
   Subscriber,
   SubscriberState,
   Subscription,
-  SubscriptionLevel,
 } from "../../../src/core/subscription/domain/model/subscription.ts";
 import type { SubscriptionRepository } from "../../../src/core/subscription/ports/out/subscription.repository.ts";
 
@@ -16,8 +15,7 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
 
   subscribe(
     who: Subscriber,
-    target: string,
-    level: SubscriptionLevel,
+    subscription: Subscription,
     cursor: number,
   ): Subscription {
     const key = keyOf(who);
@@ -26,13 +24,14 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
     }
     const subs = this.rows.get(key) ?? [];
     this.rows.set(key, subs);
-    let sub = subs.find((s) => s.target === target);
-    if (sub) sub.level = level;
-    else {
-      sub = { target, level, createdAt: new Date().toISOString() };
-      subs.push(sub);
-    }
-    return { ...sub };
+    const at = subs.findIndex((s) => s.target === subscription.target);
+    const known = subs[at];
+    const stored = known
+      ? { ...known, level: subscription.level }
+      : { ...subscription };
+    if (known) subs[at] = stored;
+    else subs.push(stored);
+    return { ...stored };
   }
 
   unsubscribe(who: Subscriber, target: string): boolean {

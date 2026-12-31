@@ -4,18 +4,18 @@ import type {
   Subscriber,
   SubscriberState,
   Subscription,
-  SubscriptionLevel,
 } from "../../domain/model/subscription.ts";
 
 export interface SubscriptionRepository {
   /**
-   * Adds or updates a subscription. A new subscriber starts at `cursor`
-   * (the store's latest task event), so it hears only what comes next.
+   * Adds the subscription and returns it as stored. One for a target already
+   * followed takes the new level and keeps its first `createdAt`. A new
+   * subscriber starts at `cursor` (the store's latest task event), so it hears
+   * only what comes next.
    */
   subscribe(
     who: Subscriber,
-    target: string,
-    level: SubscriptionLevel,
+    subscription: Subscription,
     cursor: number,
   ): Subscription;
   /** Whether there was such a subscription. */

@@ -1,3 +1,4 @@
+import type { Clock } from "../../../../ports/clock.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import type { GetLatestCursorPort } from "../../../task/ports/in/get-latest-cursor.port.ts";
 import { GetLatestCursorQuery } from "../../../task/queries/get-latest-cursor/get-latest-cursor.query.ts";
@@ -17,16 +18,22 @@ export class SubscribeUseCase implements SubscribePort {
     private readonly checkTarget: CheckTargetPort,
     private readonly getLatestCursor: GetLatestCursorPort,
     private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ who, target, level, unchecked }: SubscribeCommand): Followed {
     return this.unitOfWork.run(() =>
       this.subscriptions.subscribe(
         who,
-        unchecked
-          ? Subscription.normalizeTarget(target)
-          : this.checkTarget.execute(new CheckTargetQuery(who.caller, target)),
-        level,
+        Subscription.create({
+          target: unchecked
+            ? Subscription.normalizeTarget(target)
+            : this.checkTarget.execute(
+                new CheckTargetQuery(who.caller, target),
+              ),
+          level,
+          at: new Date(this.clock.now()).toISOString(),
+        }),
         this.getLatestCursor.execute(new GetLatestCursorQuery()),
       ),
     );

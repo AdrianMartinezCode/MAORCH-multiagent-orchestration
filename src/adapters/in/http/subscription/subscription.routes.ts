@@ -12,14 +12,17 @@ import { claimSubscriptionsRoute } from "./claim-subscriptions.route.ts";
 import { streamMilestonesRoute } from "./stream-milestones.route.ts";
 import { waitForNoticesRoute } from "./wait-for-notices.route.ts";
 
+/** What these routes ask of what a session follows. */
+export type SubscriptionRoutePorts = {
+  waitForNotices: WaitForNoticesPort;
+  claim: ClaimSubscriptionsPort;
+};
+
 export function subscriptionRoutes(
   app: Hono,
   deps: {
     authenticateExternalCaller: AuthenticateExternalCallerPort;
-    subscriptions: {
-      waitForNotices: WaitForNoticesPort;
-      claim: ClaimSubscriptionsPort;
-    };
+    subscriptions: SubscriptionRoutePorts;
     tasks: {
       readTaskFeed: ReadTaskFeedPort;
       getLatestCursor: GetLatestCursorPort;

@@ -5,19 +5,19 @@ import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
  * Only "tell" is used in iteration 1; the full union is kept for later kinds.
  */
 export type Message = {
-  id: string;
-  thread: string;
-  from: AgentId | "human";
-  to: AgentId; // topics (`topic:${string}`) are deferred
-  kind: "tell" | "ask" | "reply" | "event" | "task";
-  replyTo?: string;
+  readonly id: string;
+  readonly thread: string;
+  readonly from: AgentId | "human";
+  readonly to: AgentId; // topics (`topic:${string}`) are deferred
+  readonly kind: "tell" | "ask" | "reply" | "event" | "task";
+  readonly replyTo?: string;
   /** The message whose turn sent this one; absent for the human and outside events (ADR 0043). */
-  cause?: string;
+  readonly cause?: string;
   /** The `team:<id>` it was addressed to; `to` is that team's lead (ADR 0096). */
-  team?: TeamId;
-  body: string; // markdown
-  hops: number;
-  createdAt: string; // ISO 8601
+  readonly team?: TeamId;
+  readonly body: string; // markdown
+  readonly hops: number;
+  readonly createdAt: string; // ISO 8601
 };
 
 /** What a sender gives of a new message. */
@@ -34,12 +34,12 @@ export type MessageStatus = "queued" | "claimed" | "done" | "failed";
 
 /** A message as stored, with its delivery state. */
 export type StoredMessage = Message & {
-  status: MessageStatus;
-  attempts: number;
-  lastError?: string;
+  readonly status: MessageStatus;
+  readonly attempts: number;
+  readonly lastError?: string;
   /** The error of each released attempt, oldest first (ADR 0113). */
-  attemptErrors?: string[];
+  readonly attemptErrors?: string[];
 };
 
 /** A queued or claimed message with when its state last changed (ADR 0117). */
-export type ActiveMessage = StoredMessage & { updatedAt: string };
+export type ActiveMessage = StoredMessage & { readonly updatedAt: string };
