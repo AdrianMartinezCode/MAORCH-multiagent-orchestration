@@ -38,6 +38,7 @@ import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Ids } from "../ports/ids.ts";
 import type { Store } from "../ports/store/store.ts";
+import { type ThreadModule, threadModule } from "./thread.module.ts";
 
 export type MessageModule = {
   checkThreadEnded: CheckThreadEndedPort;
@@ -53,8 +54,8 @@ export type MessageModule = {
   checkThreadBusy: CheckThreadBusyPort;
 };
 
-/** What the entry points ask about messages. */
-export type MessageEntries = {
+/** What the entry points ask about messages and their threads. */
+export type MessageEntries = ThreadModule & {
   postHumanMessage: PostHumanMessagePort;
   postWebhookMessage: PostWebhookMessagePort;
   countQueuedMessages: CountQueuedMessagesPort;
@@ -71,7 +72,8 @@ export function messageEntries({
 }: {
   message: Pick<MessageModule, "sendMessage">;
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    Pick<MessageQueue, "queuedCounts">;
+    Pick<MessageQueue, "queuedCounts"> &
+    Parameters<typeof threadModule>[0];
   agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
   agentsDir: string;
   events: EventPublisher;
@@ -79,6 +81,7 @@ export function messageEntries({
 }): MessageEntries {
   const unitOfWork = new SqliteUnitOfWork(store);
   return {
+    ...threadModule(store),
     postHumanMessage: new PostHumanMessageUseCase(
       agents.resolveAddress,
       agents.exists,

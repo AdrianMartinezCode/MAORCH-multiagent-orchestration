@@ -1,9 +1,9 @@
 import type { Context, Hono } from "hono";
-import { PostWebhookMessageCommand } from "../../../core/message/commands/post-webhook-message/post-webhook-message.command.ts";
-import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
-import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
-import type { Ids } from "../../../ports/ids.ts";
-import { bearer } from "./auth.ts";
+import { PostWebhookMessageCommand } from "../../../../core/message/commands/post-webhook-message/post-webhook-message.command.ts";
+import type { PostWebhookMessagePort } from "../../../../core/message/ports/in/post-webhook-message.port.ts";
+import type { Webhook } from "../../../../core/schedule/domain/model/event-sources.ts";
+import type { Ids } from "../../../../ports/ids.ts";
+import { bearer } from "../auth.ts";
 
 /** Webhook bodies above this many bytes are refused. */
 export const MAX_HOOK_BYTES = 64 * 1024;
@@ -14,7 +14,7 @@ export const MAX_HOOK_BYTES = 64 * 1024;
  * message from `source:<name>` in a new thread. An unknown source and a wrong
  * secret get the same 401, so names cannot be probed.
  */
-export function hookRoutes(
+export function postWebhookMessageRoute(
   app: Hono,
   deps: {
     postWebhookMessage: PostWebhookMessagePort;

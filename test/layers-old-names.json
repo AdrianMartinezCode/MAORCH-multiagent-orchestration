@@ -10,9 +10,6 @@
   "src/adapters/in/http/task/cancel-task.route.ts": [
     "store: src/ports/store/store.ts"
   ],
-  "src/adapters/in/http/threads-route.ts": [
-    "import: src/core/message/ports/out/thread.reader.ts"
-  ],
   "src/adapters/in/mcp/server.ts": [
     "import: src/core/message/ports/out/thread.reader.ts"
   ],
