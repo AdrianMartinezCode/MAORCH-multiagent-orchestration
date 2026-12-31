@@ -9,8 +9,12 @@ import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { decideApproval } from "../src/core/app/approvals.ts";
 import type { TaskServiceDeps } from "../src/core/app/task-service.ts";
+import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
+
+const reads = () => new GetTaskUseCase(h.store.tasks);
+
 import { setNoteReviewer } from "../src/features/feedback/app/review-step.ts";
 import { giveFeedback } from "../src/features/feedback/app/service.ts";
 import { readTopic } from "../src/features/memory/app/files.ts";
@@ -343,7 +347,7 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
   it("stores a noted rating with the lesson and the quote, and never starts a triage", async () => {
     const { id } = await finished();
     const before = h.store.tasks.list().length;
-    const f = recordReaction(h.store, CALLER, {
+    const f = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating: "bad",
       lesson: "keep the changelog short",
@@ -376,9 +380,9 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
   it("writes nothing when the task already has an explicit rating, from any giver", async () => {
     const { client, id } = await finished();
     await call(client, "give_feedback", { task_id: id, rating: "good" });
-    expect(recordReaction(h.store, CALLER, { taskId: id, rating: "bad" })).toBe(
-      null,
-    );
+    expect(
+      recordReaction(h.store, reads(), CALLER, { taskId: id, rating: "bad" }),
+    ).toBe(null);
     h.store.feedback.upsert({
       taskId: id,
       agent: "writer",
@@ -404,20 +408,20 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
       categories: [],
       status: "noted",
     });
-    expect(recordReaction(h.store, CALLER, { taskId: id, rating: "bad" })).toBe(
-      null,
-    );
+    expect(
+      recordReaction(h.store, reads(), CALLER, { taskId: id, rating: "bad" }),
+    ).toBe(null);
     expect(h.store.feedback.list({ taskId: id })).toHaveLength(1);
   });
 
   it("keeps one row for a task read twice, and an explicit rating by the same caller replaces it", async () => {
     const { client, id } = await finished();
-    const first = recordReaction(h.store, CALLER, {
+    const first = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating: "mixed",
       quote: QUOTE,
     });
-    const second = recordReaction(h.store, CALLER, {
+    const second = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating: "good",
       lesson: "keep the changelog short",
@@ -434,9 +438,9 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
     expect(only).toMatchObject({ source: "user", rating: "good" });
     expect(only).not.toHaveProperty("quote");
     // A reaction after the explicit rating does not take it back.
-    expect(recordReaction(h.store, CALLER, { taskId: id, rating: "bad" })).toBe(
-      null,
-    );
+    expect(
+      recordReaction(h.store, reads(), CALLER, { taskId: id, rating: "bad" }),
+    ).toBe(null);
   });
 
   it("only rates a finished task the caller may read", async () => {
@@ -447,14 +451,14 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
       input: "Draft the outro.",
     })) as { task_id: string };
     expect(
-      recordReaction(h.store, CALLER, {
+      recordReaction(h.store, reads(), CALLER, {
         taskId: created.task_id,
         rating: "bad",
       }),
     ).toBe(null);
     await runner.runOnce();
     expect(() =>
-      recordReaction(h.store, "external:other", {
+      recordReaction(h.store, reads(), "external:other", {
         taskId: created.task_id,
         rating: "bad",
       }),
@@ -514,7 +518,7 @@ describe("feedback confirm (ADR 0172)", () => {
     const client = await connect();
     const { id, run } = await finishedTask(client, runner);
     await run();
-    const row = recordReaction(h.store, CALLER, {
+    const row = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating,
       lesson: "keep the changelog short",

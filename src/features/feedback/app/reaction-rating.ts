@@ -2,9 +2,10 @@
 // stored as a plain note: it never starts a triage, and it never overwrites a
 // rating anyone gave on purpose. Reading the reaction is not done here.
 
-import { readableTask } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
+import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type {
   Repositories,
   Transactional,
@@ -34,10 +35,13 @@ const clip = (s: string | undefined) => {
  */
 export function recordReaction(
   store: FeedbackRepos & Pick<Repositories, "tasks"> & Transactional,
+  getTask: GetTaskPort,
   caller: Caller,
   reaction: Reaction,
 ): Feedback | null {
-  const task = readableTask(store, caller, reaction.taskId);
+  const { task } = getTask.execute(
+    new GetTaskQuery(caller, reaction.taskId, 0),
+  );
   if (!Task.isFinal(task.state)) return null;
   return store.transaction(() => {
     const given = store.feedback.list({ taskId: task.id, limit: 1000 });

@@ -5,9 +5,10 @@
 // background.
 
 import { isSessionId } from "../../../core/app/notices.ts";
-import { readableTask } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
+import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type {
   Repositories,
@@ -55,6 +56,7 @@ export type ReactionDeps = {
     ReactionRepos &
     Pick<Repositories, "tasks"> &
     Transactional;
+  tasks: { getTask: GetTaskPort };
   reader: ReactionReader;
   clock: Clock;
   /** One line to stderr by default. */
@@ -156,7 +158,9 @@ function candidatesFor(
   const tasks: Task[] = [];
   for (const id of new Set(ids)) {
     try {
-      tasks.push(readableTask(deps.store, caller, id));
+      tasks.push(
+        deps.tasks.getTask.execute(new GetTaskQuery(caller, id, 0)).task,
+      );
     } catch {
       // Not readable by the caller, or gone.
     }
@@ -177,7 +181,7 @@ function record(
 ): ReadOutcome {
   if (!reading) return "unread";
   if (reading.rating === "none" || !reading.task) return "none";
-  const kept = recordReaction(deps.store, caller, {
+  const kept = recordReaction(deps.store, deps.tasks.getTask, caller, {
     taskId: reading.task,
     rating: reading.rating,
     ...(reading.lesson && { lesson: reading.lesson }),

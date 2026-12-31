@@ -5,6 +5,7 @@ import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
 import { setReactionReader } from "../../src/features/feedback/adapters/in/http/route.ts";
 import {
   parseReactionsBody,
@@ -133,6 +134,7 @@ function deps(reader: ReactionReader) {
     log,
     deps: {
       store: h.store,
+      tasks: { getTask: new GetTaskUseCase(h.store.tasks) },
       reader,
       clock: testClock(() => NOW),
       log: (line: string) => log.push(line),

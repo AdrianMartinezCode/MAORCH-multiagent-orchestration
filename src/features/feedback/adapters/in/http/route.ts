@@ -75,7 +75,12 @@ export function feedbackRoutes(app: Hono, deps: TaskServiceDeps): void {
       );
     } else {
       void readReactions(
-        { store: deps.store, reader: read, clock: deps.clock },
+        {
+          store: deps.store,
+          tasks: deps.tasks,
+          reader: read,
+          clock: deps.clock,
+        },
         caller,
         body,
       );

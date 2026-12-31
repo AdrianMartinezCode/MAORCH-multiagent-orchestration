@@ -3,16 +3,14 @@
 // something (not a plain good rating) becomes a triage task for the agent
 // with handles_feedback, in the giver's own task tree, so the giver follows it.
 
-import {
-  createTask,
-  readableTask,
-  type TaskServiceDeps,
-} from "../../../core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { CreateTaskCommand } from "../../../core/task/commands/create-task/create-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   Repositories,
@@ -91,7 +89,9 @@ export function feedbackAgent(
 
 /** The task, if `caller` may rate it: its own tree, or any task for the human. */
 function ratedTask(deps: TaskServiceDeps, caller: Caller, id: string): Task {
-  if (caller !== "human") return readableTask(deps.store, caller, id);
+  if (caller !== "human") {
+    return deps.tasks.getTask.execute(new GetTaskQuery(caller, id, 0)).task;
+  }
   const task = deps.store.tasks.get(id);
   if (!task) throw new RefusedError(`no task ${id}`, "not_found");
   return task;
@@ -182,10 +182,9 @@ export async function giveFeedback(
     };
   }
   try {
-    const triage = await createTask(deps, caller, {
-      agent: curator,
-      input: triageInput(fb, task),
-    });
+    const triage = await deps.tasks.createTask.execute(
+      new CreateTaskCommand(caller, curator, triageInput(fb, task), "external"),
+    );
     const f = store.feedback.setTriage(fb.id, triage.id, "triaging");
     return {
       feedback: feedbackView(store, f),
