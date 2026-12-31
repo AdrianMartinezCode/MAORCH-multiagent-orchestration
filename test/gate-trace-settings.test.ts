@@ -20,7 +20,7 @@ const bash = (command: string): Action => ({
   input: { command },
 });
 
-describe("parseTraceSettings", () => {
+describe("TraceSettings.parse", () => {
   it("accepts a default and per-agent modes", () => {
     expect(
       TraceSettings.parse({ default: "all", agents: { builder: "off" } }),
