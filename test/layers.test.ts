@@ -697,3 +697,20 @@ it("a class in commands, queries or engine needs a kind suffix", () => {
     [`${TASK}/queries/find-task/c.ts`, "const c = 1", ""],
   ]);
 });
+
+it("a feature's index imports only the features in its dependsOn", () => {
+  expectImports([
+    [
+      `${DEMO}/index.ts`,
+      'export const f = { dependsOn: ["other"] };',
+      [`${DEMO}/app/a.ts`, `${OTHER}/app/a.ts`],
+      [
+        `${THIRD}/app/a.ts`,
+        `${THIRD}/adapters/out/sqlite/a.ts`,
+        `${THIRD}/domain/model/a.ts`,
+        `${THIRD}/index.ts`,
+      ],
+    ],
+    ["src/features/list.ts", "", [`${DEMO}/index.ts`, `${THIRD}/index.ts`], []],
+  ]);
+});

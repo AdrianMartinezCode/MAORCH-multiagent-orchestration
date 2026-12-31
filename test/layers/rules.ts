@@ -417,6 +417,17 @@ function mayImport(
       to.feature === from.feature;
     if (!module) return false;
   }
+  // A feature's module reaches only its own files and its dependsOn's; the
+  // feature list, which has no feature, reaches every module.
+  if (
+    from.layer === "feature-index" &&
+    from.feature !== undefined &&
+    to.feature !== undefined &&
+    to.feature !== from.feature &&
+    !deps.includes(to.feature)
+  ) {
+    return false;
+  }
   // An entry point goes through an in port, never to a migrated out port.
   if (
     from.layer === "adapters" &&
