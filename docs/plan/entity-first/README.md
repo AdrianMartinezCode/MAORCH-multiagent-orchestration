@@ -34,7 +34,7 @@ The live server runs from the main checkout, which is not updated until the last
 | E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | on `main` (PR 274, [plan](e2-task.md)) |
 | E3 | Approval and question | Spec: [e3-approval-question.md](e3-approval-question.md). `core/approval`, `core/question`, both features merged in | on `main` (PR 275) |
 | E4 | Agent, team, plugin ids | Spec: [e4-agent-plugin.md](e4-agent-plugin.md). `core/agent`, `core/plugin`, `Definitions` split | |
-| E5 | Message, schedule, subscription | `core/message`, `core/schedule`, `core/subscription` | |
+| E5 | Message, schedule, subscription | Spec: [e5-message-schedule-subscription.md](e5-message-schedule-subscription.md). `core/message`, `core/schedule`, `core/subscription`, `core/external-caller` | |
 | E6 | Gate | `core/gate`, `ActionPolicy` | |
 | E7 | Turn and engine | `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | |
 | E8 | Small features | `memory`, `feedback`, `plans`, `workflows`, `plugins` | |

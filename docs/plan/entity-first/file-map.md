@@ -18,7 +18,8 @@ Beyond the six the standards name, the code has these: `turn`, `model`, `schedul
 | `turn` | `turn`, `steps`, `tool`, `metrics`, `events` | `runner`, `store/agent-activity`, `store/turn`, `store/step`, `store/session` | `queries/subagents`, `queries/instance-metrics` | |
 | `model` | `models/*` | `model`, `models` | `models/*` | |
 | `schedule` | `sources` | `store/schedule` | `schedules` | |
-| `subscription` | | `store/subscription`, `store/external` | `notices` | |
+| `subscription` | | `store/subscription` | `notices` | |
+| `external-caller` | | `store/external` | | |
 | `metrics` | | `store/metrics`, `store/metrics-facts`, `store/browse`, `store/log` | `queries/metrics-series` | |
 | `worktree` | `worktree-sweep` | `workspace` | | |
 
