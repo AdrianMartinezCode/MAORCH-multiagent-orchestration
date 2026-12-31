@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import Database from "better-sqlite3";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
@@ -168,8 +167,7 @@ export class SqliteStore implements Store {
     return turnSteps(this.db, this.steps, agent, messageId);
   }
 
-  enqueue(msg: Omit<Message, "id" | "createdAt">): Message {
-    const env: Message = { ...msg, id: randomUUID(), createdAt: now() };
+  enqueue(message: Message): void {
     this.db
       .prepare(
         `INSERT INTO messages (id, thread, from_agent, to_agent, kind, reply_to, cause, team, body, hops,
@@ -177,12 +175,11 @@ export class SqliteStore implements Store {
          VALUES (@id, @thread, @from, @to, @kind, @replyTo, @cause, @team, @body, @hops, 'queued', @createdAt, @createdAt)`,
       )
       .run({
-        ...env,
-        replyTo: env.replyTo ?? null,
-        cause: env.cause ?? null,
-        team: env.team ?? null,
+        ...message,
+        replyTo: message.replyTo ?? null,
+        cause: message.cause ?? null,
+        team: message.team ?? null,
       });
-    return env;
   }
 
   claimNext(

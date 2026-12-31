@@ -12,8 +12,8 @@ import type {
 export interface MessageQueue {
   /** Deliveries a message gets before it is failed. */
   readonly maxAttempts: number;
-  /** Writes a new queued message and returns it with its id. Durable once this returns. */
-  enqueue(msg: Omit<Message, "id" | "createdAt">): Message;
+  /** Stores `message` as given, queued. Durable once this returns. */
+  enqueue(message: Message): void;
   /**
    * Claims the oldest queued message whose instance is free (ADR 0049): no
    * other message to the same agent is claimed, or, for an agent listed in

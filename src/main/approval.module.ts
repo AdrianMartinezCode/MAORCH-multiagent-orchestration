@@ -26,10 +26,7 @@ export function approvalModule({
   ids,
   message,
 }: {
-  store: Pick<
-    Store,
-    "approvals" | "externals" | "get" | "enqueue" | "transaction"
-  >;
+  store: Pick<Store, "approvals" | "externals" | "get" | "transaction">;
   events: EventPublisher;
   clock: Clock;
   ids: Ids;
@@ -60,6 +57,7 @@ export function approvalModule({
     decide: new DecideApprovalUseCase(
       approvals,
       store,
+      message.sendMessage,
       unitOfWork,
       message.dismissStaleWaits,
       message.announceEndedThreads,

@@ -3,6 +3,7 @@ import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
+import { SendMessageCommand } from "../../../src/core/message/commands/send-message/send-message.command.ts";
 import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
@@ -28,6 +29,7 @@ import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
+import { sendMessageInto } from "../fakes/send-message-into.ts";
 
 export function setup() {
   const tasks = new InMemoryTaskRepository();
@@ -41,7 +43,8 @@ export function setup() {
   const clock = new FakeClock();
   const moveTask = new MoveTaskUseCase(tasks, clock);
 
-  const notify = new NotifyTaskCallerUseCase(queue);
+  const send = sendMessageInto(queue);
+  const notify = new NotifyTaskCallerUseCase(send);
   const dismissWaits = new DismissThreadWaitsUseCase(
     new DismissApprovalsUseCase(approvals, clock),
     new DismissQuestionsUseCase(questions, clock),
@@ -67,14 +70,16 @@ export function setup() {
 
   /** A message in the task's thread, already in the queue. */
   const message = (id: string, more: Partial<StoredMessage> = {}) => {
-    const { id: messageId } = queue.enqueue({
-      thread: Task.threadOf(id),
-      from: "boss",
-      to: "worker",
-      kind: "task",
-      body: "go",
-      hops: 0,
-    });
+    const { id: messageId } = send.execute(
+      new SendMessageCommand({
+        thread: Task.threadOf(id),
+        from: "boss",
+        to: "worker",
+        kind: "task",
+        body: "go",
+        hops: 0,
+      }),
+    );
     const stored = queue.get(messageId);
     if (!stored) throw new Error(`no message ${messageId}`);
     return Object.assign(stored, more);
@@ -99,6 +104,7 @@ export function setup() {
       tasks,
       moveTask,
       queue,
+      send,
       endThread,
       cancelSubtasks,
       notify,

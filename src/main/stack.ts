@@ -60,7 +60,7 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
-import { messageModule } from "./message.module.ts";
+import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
@@ -147,7 +147,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const message = messageModule({ store, events, clock });
+  const message = messageModule({ store, events, clock, ids });
   const lifecycle = taskLifecycleModule({ store, events, clock, message });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
@@ -252,6 +252,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
   const app = createApp({
     store,
+    messages: messageEntries({
+      message,
+      store,
+      ...entities,
+      events,
+      ids,
+    }),
     tasks,
     ...entities,
     worktreesDir,
@@ -409,7 +416,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     dispatcher,
     fireSchedules: (now) =>
       fireDueSchedules(
-        { store, ...entities, events, warn, clock, ids },
+        {
+          store,
+          ...entities,
+          events,
+          warn,
+          clock,
+          ids,
+          sendMessage: message.sendMessage,
+        },
         sources.schedules,
         now,
       ),

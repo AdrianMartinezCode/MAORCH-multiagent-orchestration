@@ -3,6 +3,11 @@
 
 import type { TurnMetrics } from "../../../domain/metrics.ts";
 
+export const Thread = {
+  /** The id of a new thread, from a fresh short id. */
+  idFrom: (shortId: string) => `t-${shortId}`,
+};
+
 export type ThreadStats = {
   /** Turn costs, or the thread's task cost when that is larger; omitted at 0. */
   costUsd?: number;

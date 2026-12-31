@@ -19,7 +19,11 @@ import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
-import { messageModule } from "../../src/main/message.module.ts";
+import {
+  type MessageEntries,
+  messageEntries,
+  messageModule,
+} from "../../src/main/message.module.ts";
 import {
   type QuestionModule,
   questionModule,
@@ -40,7 +44,7 @@ export const taskPorts = (
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
 ): TaskLifecycleModule & QuestionModule => {
-  const message = messageModule({ store, events, clock });
+  const message = messageModule({ store, events, clock, ids: systemIds });
   return {
     ...taskLifecycleModule({ store, events, clock, message }),
     ...questionModule({ store, events, clock, message }),
@@ -112,7 +116,34 @@ export const approvalApi = ({
     events,
     clock,
     ids,
-    message: messageModule({ store: all, events, clock }),
+    message: messageModule({ store: all, events, clock, ids }),
+  });
+};
+
+/** What the app's entry points ask about messages, as `main` wires it. */
+export const messageApi = ({
+  store,
+  events,
+  clock,
+  ids,
+  agents,
+  agentsDir,
+}: {
+  store: FeatureDeps["store"];
+  events: EventPublisher;
+  clock: Clock;
+  ids: Ids;
+  agents: EntityDeps["agents"];
+  agentsDir: string;
+}): MessageEntries => {
+  const all = whole(store);
+  return messageEntries({
+    message: messageModule({ store: all, events, clock, ids }),
+    store: all,
+    agents,
+    agentsDir,
+    events,
+    ids,
   });
 };
 
@@ -136,12 +167,18 @@ export const decideApproval = (
   by: Caller = "human",
 ) => {
   const all = whole(store);
-  const ended =
-    tasks ?? messageModule({ store: all, events, clock: systemClock });
+  const message = messageModule({
+    store: all,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+  });
+  const ended = tasks ?? message;
   const { checkGrant, list } = approvalApi({ store, events });
   return new DecideApprovalUseCase(
     all.approvals,
     all,
+    message.sendMessage,
     new SqliteUnitOfWork(all),
     ended.dismissStaleWaits,
     ended.announceEndedThreads,

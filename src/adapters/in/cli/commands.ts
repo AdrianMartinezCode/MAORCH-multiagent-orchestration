@@ -2,15 +2,15 @@ import { rmSync } from "node:fs";
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
-import { postFromHuman } from "../../../core/app/post.ts";
+import { PostHumanMessageCommand } from "../../../core/message/commands/post-human-message/post-human-message.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../../../core/message/ports/in/end-thread.port.ts";
+import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-question.port.ts";
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
-import type { Ids } from "../../../ports/ids.ts";
 import type { Store } from "../../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../../out/claude/instances.ts";
 import type { SweepEntry } from "../../out/git/sweep-apply.ts";
@@ -53,12 +53,14 @@ export class UsageError extends Error {}
 /** Enqueues a message from the human and prints its id and thread. */
 export function send(
   ctx: CommandContext,
-  ids: Ids,
+  postHumanMessage: PostHumanMessagePort,
   agent: string,
   body: string,
   thread?: string,
 ): void {
-  const msg = postFromHuman(ctx.store, ctx, { to: agent, body, thread }, ids);
+  const msg = postHumanMessage.execute(
+    new PostHumanMessageCommand(agent, body, thread),
+  );
   ctx.out(`${msg.id}  thread ${msg.thread}`);
 }
 

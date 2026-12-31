@@ -2,14 +2,15 @@
 // (ADR 0096). A call that names no team reads none.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
+import { systemClock } from "../../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../../src/core/app/act.ts";
-import {
-  postFromHuman,
-  UnknownAgentError,
-} from "../../../src/core/app/post.ts";
+import { PostHumanMessageCommand } from "../../../src/core/message/commands/post-human-message/post-human-message.command.ts";
+import { UnknownRecipientError } from "../../../src/core/message/domain/errors/unknown-recipient.error.ts";
 import { ALLOW, World } from "../../chain/world.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { messageApi } from "../../support/tasks.ts";
 
 let world: World;
 beforeEach(() => {
@@ -20,10 +21,16 @@ afterEach(() => world.cleanup());
 /** A human post over the world's folders, and the team reads it will make. */
 function human() {
   const project = fsProject(world.agentsDir);
-  const deps = projectDeps(project);
+  const { postHumanMessage } = messageApi({
+    store: world.store,
+    events: new EventBus(),
+    clock: systemClock,
+    ids: systemIds,
+    ...projectDeps(project),
+  });
   const reads = vi.spyOn(project.teams, "all");
   const post = (to: string) =>
-    postFromHuman(world.store, deps, { to, body: "hi" }, systemIds);
+    postHumanMessage.execute(new PostHumanMessageCommand(to, "hi"));
   return { post, reads };
 }
 
@@ -35,7 +42,7 @@ async function toolCall(name: string, args: Record<string, unknown>) {
   return { outcome, ctx, reads };
 }
 
-describe("postFromHuman reads the teams", () => {
+describe("a human post reads the teams", () => {
   it("not at all for a plain agent id", () => {
     const { post, reads } = human();
     expect(post("writer")).toMatchObject({ to: "writer" });
@@ -48,9 +55,9 @@ describe("postFromHuman reads the teams", () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
-  it("and throws UnknownAgentError for an unknown team", () => {
+  it("and throws UnknownRecipientError for an unknown team", () => {
     const { post } = human();
-    expect(() => post("team:nope")).toThrow(UnknownAgentError);
+    expect(() => post("team:nope")).toThrow(UnknownRecipientError);
     expect(() => post("team:nope")).toThrow("unknown team 'nope'");
   });
 });

@@ -1,10 +1,7 @@
 import type { Context, Hono } from "hono";
-import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import type { AgentUseCases } from "../../../core/app/act.ts";
-import { newThread } from "../../../core/app/post.ts";
-import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import { PostWebhookMessageCommand } from "../../../core/message/commands/post-webhook-message/post-webhook-message.command.ts";
+import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import { bearer } from "./auth.ts";
 
@@ -20,10 +17,8 @@ export const MAX_HOOK_BYTES = 64 * 1024;
 export function hookRoutes(
   app: Hono,
   deps: {
-    store: Pick<MessageQueue, "enqueue">;
-    agents: Pick<AgentUseCases, "exists">;
-    events: EventPublisher;
-    ids: Ids;
+    postWebhookMessage: PostWebhookMessagePort;
+    ids: Pick<Ids, "sameToken">;
     webhooks: Map<string, Webhook>;
   },
 ): void {
@@ -36,18 +31,13 @@ export function hookRoutes(
     if (declared > MAX_HOOK_BYTES) return tooLarge(c);
     const bytes = await c.req.arrayBuffer();
     if (bytes.byteLength > MAX_HOOK_BYTES) return tooLarge(c);
-    if (!deps.agents.exists.execute(new CheckAgentExistsQuery(hook.to))) {
-      return c.json({ error: `unknown agent '${hook.to}'` }, 404);
-    }
-    const message = deps.store.enqueue({
-      thread: newThread(deps.ids),
-      from: `source:${hook.name}`,
-      to: hook.to,
-      kind: "event",
-      body: new TextDecoder().decode(bytes),
-      hops: 0,
-    });
-    deps.events.emit({ type: "message_queued", message });
+    const message = deps.postWebhookMessage.execute(
+      new PostWebhookMessageCommand(
+        hook.name,
+        hook.to,
+        new TextDecoder().decode(bytes),
+      ),
+    );
     return c.json({ id: message.id, thread: message.thread }, 202);
   });
 }

@@ -3,6 +3,7 @@
 // lifecycle module takes them, so this one is built first.
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import type { AgentUseCases } from "../core/app/act.ts";
 import { DismissApprovalsUseCase } from "../core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
 import { ListOpenApprovalsUseCase } from "../core/approval/queries/list-open-approvals/list-open-approvals.use-case.ts";
 import { AnnounceEndedThreadsUseCase } from "../core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
@@ -10,11 +11,20 @@ import { DismissAllStaleWaitsUseCase } from "../core/message/commands/dismiss-al
 import { DismissStaleWaitsUseCase } from "../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../core/message/commands/end-thread/end-thread.use-case.ts";
+import { PostHumanMessageUseCase } from "../core/message/commands/post-human-message/post-human-message.use-case.ts";
+import { PostWebhookMessageUseCase } from "../core/message/commands/post-webhook-message/post-webhook-message.use-case.ts";
+import { SendMessageUseCase } from "../core/message/commands/send-message/send-message.use-case.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { CountQueuedMessagesPort } from "../core/message/ports/in/count-queued-messages.port.ts";
 import type { DismissAllStaleWaitsPort } from "../core/message/ports/in/dismiss-all-stale-waits.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { DismissThreadWaitsPort } from "../core/message/ports/in/dismiss-thread-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
+import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
+import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
+import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
@@ -24,6 +34,7 @@ import { CheckThreadVisibleUseCase } from "../core/task/queries/check-thread-vis
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
+import type { Ids } from "../ports/ids.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type MessageModule = {
@@ -34,16 +45,66 @@ export type MessageModule = {
   dismissStaleWaits: DismissStaleWaitsPort;
   dismissAllStaleWaits: DismissAllStaleWaitsPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
+  /** What every sender asks; it runs inside the sender's transaction. */
+  sendMessage: SendMessagePort;
 };
+
+/** What the entry points ask about messages. */
+export type MessageEntries = {
+  postHumanMessage: PostHumanMessagePort;
+  postWebhookMessage: PostWebhookMessagePort;
+  countQueuedMessages: CountQueuedMessagesPort;
+};
+
+/** Built apart from `messageModule`, which exists before the agents do. */
+export function messageEntries({
+  message,
+  store,
+  agents,
+  agentsDir,
+  events,
+  ids,
+}: {
+  message: Pick<MessageModule, "sendMessage">;
+  store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
+    Pick<MessageQueue, "queuedCounts">;
+  agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
+  agentsDir: string;
+  events: EventPublisher;
+  ids: Ids;
+}): MessageEntries {
+  const unitOfWork = new SqliteUnitOfWork(store);
+  return {
+    postHumanMessage: new PostHumanMessageUseCase(
+      agents.resolveAddress,
+      agents.exists,
+      agentsDir,
+      ids,
+      message.sendMessage,
+      unitOfWork,
+      events,
+    ),
+    postWebhookMessage: new PostWebhookMessageUseCase(
+      agents.exists,
+      ids,
+      message.sendMessage,
+      unitOfWork,
+      events,
+    ),
+    countQueuedMessages: new CountQueuedMessagesUseCase(store),
+  };
+}
 
 export function messageModule({
   store,
   events,
   clock,
+  ids,
 }: {
   store: Store;
   events: EventPublisher;
   clock: Clock;
+  ids: Ids;
 }): MessageModule {
   const { tasks, approvals, questions } = store;
   const checkThreadEnded = new CheckThreadEndedUseCase(tasks);
@@ -71,5 +132,6 @@ export function messageModule({
       dismissStaleWaits,
     ),
     announceEndedThreads: new AnnounceEndedThreadsUseCase(events),
+    sendMessage: new SendMessageUseCase(store, ids, clock),
   };
 }
