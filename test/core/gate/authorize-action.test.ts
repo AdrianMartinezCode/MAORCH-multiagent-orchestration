@@ -18,11 +18,10 @@ function setup(decision: "allow" | "deny") {
   );
   const run = () =>
     useCase.execute(
-      new AuthorizeActionCommand(
-        "boss",
-        { kind: "cancel_task", taskId: "t_1" },
-        "http",
-      ),
+      new AuthorizeActionCommand("boss", {
+        kind: "cancel_task",
+        taskId: "t_1",
+      }),
     );
   return { run, rows: auditLog.rows, effects };
 }

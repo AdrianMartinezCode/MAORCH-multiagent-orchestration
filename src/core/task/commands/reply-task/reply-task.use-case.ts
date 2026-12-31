@@ -25,7 +25,6 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
     caller,
     taskId,
     message,
-    origin,
     asked,
   }: ReplyTaskCommand): Promise<Task> {
     const action: Action = { kind: "reply_task", taskId, message };
@@ -34,7 +33,7 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
     // Its own task or one below it; the gate decides on another's (ADR 0114).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(
-      new AuthorizeActionCommand(caller, action, origin, { relation }),
+      new AuthorizeActionCommand(caller, action, { relation }),
     );
     // Again: the authorization awaits, and the question may have closed.
     this.checkAsked(taskId, asked);

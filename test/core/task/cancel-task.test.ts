@@ -28,8 +28,7 @@ function setup(deny = false, reason: string | null = null) {
     },
     tasks,
   );
-  const run = async () =>
-    useCase.execute(new CancelTaskCommand("boss", "t_1", "http"));
+  const run = async () => useCase.execute(new CancelTaskCommand("boss", "t_1"));
   return { run, changes, task };
 }
 

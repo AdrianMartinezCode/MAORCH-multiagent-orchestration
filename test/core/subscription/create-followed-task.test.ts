@@ -19,13 +19,7 @@ class StubCreateTask implements CreateTaskPort {
   }
 }
 
-const command = new CreateFollowedTaskCommand(
-  who,
-  "worker",
-  "do it",
-  "http",
-  "repo",
-);
+const command = new CreateFollowedTaskCommand(who, "worker", "do it", "repo");
 
 /** A world whose create-task stores the task `t_1` and returns it. */
 function creating() {
@@ -40,7 +34,7 @@ describe("CreateFollowedTask", () => {
     const { w, createTask, useCase } = creating();
     const task = await useCase.execute(command);
     expect(createTask.commands).toEqual([
-      new CreateTaskCommand(who.caller, "worker", "do it", "http", "repo"),
+      new CreateTaskCommand(who.caller, "worker", "do it", "repo"),
     ]);
     // The repository hands out copies, so this compares by value.
     expect(task).toEqual(w.tasks.get("t_1"));

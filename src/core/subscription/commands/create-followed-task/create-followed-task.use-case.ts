@@ -17,11 +17,10 @@ export class CreateFollowedTaskUseCase implements CreateFollowedTaskPort {
     who,
     agent,
     input,
-    via,
     workspace,
   }: CreateFollowedTaskCommand): Promise<Task> {
     const task = await this.createTask.execute(
-      new CreateTaskCommand(who.caller, agent, input, via, workspace),
+      new CreateTaskCommand(who.caller, agent, input, workspace),
     );
     this.subscribe.execute(new SubscribeCommand(who, `task:${task.id}`));
     return task;

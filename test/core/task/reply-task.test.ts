@@ -49,7 +49,7 @@ function setup(
     { get: () => task, events: () => events, chain: () => [task] },
   );
   const run = async (asked?: number) =>
-    useCase.execute(new ReplyTaskCommand("boss", "t_1", "yes", "http", asked));
+    useCase.execute(new ReplyTaskCommand("boss", "t_1", "yes", asked));
   return { run, changes, authorized };
 }
 

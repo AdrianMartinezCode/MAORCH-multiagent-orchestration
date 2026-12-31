@@ -28,6 +28,6 @@ export class ReplyTaskRequest {
 
   toCommand(caller: Caller, taskId: string): ReplyTaskCommand {
     const { message, asked } = this.data;
-    return new ReplyTaskCommand(caller, taskId, message, "http", asked);
+    return new ReplyTaskCommand(caller, taskId, message, asked);
   }
 }

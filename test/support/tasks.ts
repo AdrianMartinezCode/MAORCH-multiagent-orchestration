@@ -288,26 +288,20 @@ export const createTask = (
   caller: Caller,
   req: { agent: string; input: string },
 ) =>
-  tasks.createTask.execute(
-    new CreateTaskCommand(caller, req.agent, req.input, "external"),
-  );
+  tasks.createTask.execute(new CreateTaskCommand(caller, req.agent, req.input));
 
 export const replyTask = (
   { tasks }: Outside,
   caller: Caller,
   taskId: string,
   message: string,
-) =>
-  tasks.replyTask.execute(
-    new ReplyTaskCommand(caller, taskId, message, "external"),
-  );
+) => tasks.replyTask.execute(new ReplyTaskCommand(caller, taskId, message));
 
 export const cancelTask = (
   { tasks }: Outside,
   caller: Caller,
   taskId: string,
-) =>
-  tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId, "external"));
+) => tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId));
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
 export const recordToolCalls = (store: Store, events: EventPublisher) => {
