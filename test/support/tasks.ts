@@ -13,6 +13,7 @@ import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
+import { messageModule } from "../../src/main/message.module.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -26,7 +27,13 @@ export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
-): TaskLifecycleModule => taskLifecycleModule({ store, events, clock });
+): TaskLifecycleModule =>
+  taskLifecycleModule({
+    store,
+    events,
+    clock,
+    message: messageModule({ store, events, clock }),
+  });
 
 /** Every task use case over `deps`, as `main` wires them. */
 export const taskApi = ({

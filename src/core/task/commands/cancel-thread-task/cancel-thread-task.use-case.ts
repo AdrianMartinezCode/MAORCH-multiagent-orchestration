@@ -1,7 +1,7 @@
 import type { EventPublisher } from "../../../../ports/events.ts";
+import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../domain/model/task.ts";
-import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
 import type { CancelThreadTaskPort } from "../../ports/in/cancel-thread-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
@@ -25,7 +25,7 @@ export class CancelThreadTaskUseCase implements CancelThreadTaskPort {
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
   ) {}
 
-  execute({ thread }: CancelThreadTaskCommand): CancelledThread[] {
+  execute({ thread }: CancelThreadTaskCommand): EndedThread[] {
     const id = Task.idOf(thread);
     if (!id) return [];
     const { notice, subtasks } = this.unitOfWork.run(() => {

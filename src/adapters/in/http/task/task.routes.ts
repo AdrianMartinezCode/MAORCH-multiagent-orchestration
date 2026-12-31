@@ -25,7 +25,7 @@ export function taskRoutes(app: Hono, deps: FeatureDeps): void {
     store.tasks,
     {
       store,
-      tasks: { cancelThreadTask: tasks.cancelThreadTask },
+      tasks,
       ...(events && { events }),
       ...(cancels && { cancels }),
     },

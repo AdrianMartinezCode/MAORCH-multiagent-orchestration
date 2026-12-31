@@ -46,7 +46,7 @@ export function answer(ctx: CommandContext, id: string, text: string): void {
   const q = ctx.store.questions.get(id);
   if (!q) throw new Error(`no question ${id}`);
   const { question } = answerQuestion(
-    { store: ctx.store },
+    { store: ctx.store, tasks: ctx.tasks },
     id,
     fromText(q, text),
   );

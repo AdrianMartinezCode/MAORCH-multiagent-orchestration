@@ -21,6 +21,7 @@ import type {
   GateResult,
   ToolCall,
 } from "../domain/types.ts";
+import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
@@ -57,7 +58,10 @@ export type PluginsEnv = {
   serverRoot: string;
   /** What `plugins remove` reads and commits in (ADR 0154). */
   store: Transactional & Pick<Repositories, "tasks">;
-  tasks: { applyTaskChanges: ApplyTaskChangesPort };
+  tasks: {
+    applyTaskChanges: ApplyTaskChangesPort;
+    announceEndedThreads: AnnounceEndedThreadsPort;
+  };
   clock: Clock;
   events?: EventPublisher;
   cancels?: CancelRegistry;

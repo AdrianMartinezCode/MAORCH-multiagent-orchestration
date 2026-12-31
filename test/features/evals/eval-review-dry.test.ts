@@ -413,7 +413,7 @@ describe("propose_change checks what the branch holds before it asks", () => {
     await runner.runOnce();
     const first = store.approvals.pending()[0]?.id as string;
 
-    decideApproval({ store }, first, true);
+    decideApproval({ store, tasks: taskPorts(store) }, first, true);
     repo.onBranch(BRANCH, { [TESTS_FIRST]: `${GOOD_CASE}Changed since.\n` });
     await runner.runOnce(); // the lead makes the same call
 
@@ -462,7 +462,11 @@ describe("a dry eval-review turn of eval-lead", () => {
     expect(store.tasks.list().map((t) => t.id)).toEqual(["t_dry00001"]);
     expect(sums()).toEqual({ tasks: { c: 0 }, runs: { c: 0 } });
 
-    decideApproval({ store }, pending[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      pending[0]?.id as string,
+      true,
+    );
     await runner.runOnce(); // the lead calls propose_change again
 
     const proposals = store.evals.listProposals();

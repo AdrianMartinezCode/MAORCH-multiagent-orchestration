@@ -1,6 +1,9 @@
 import { rmSync } from "node:fs";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
+import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
+import type { EndThreadPort } from "../../../core/message/ports/in/end-thread.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
@@ -22,6 +25,9 @@ export type CommandContext = {
   tasks: {
     applyTaskChanges: ApplyTaskChangesPort;
     cancelThreadTask: CancelThreadTaskPort;
+    endThread: EndThreadPort;
+    dismissStaleWaits: DismissStaleWaitsPort;
+    announceEndedThreads: AnnounceEndedThreadsPort;
   };
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;

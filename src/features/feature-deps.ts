@@ -3,9 +3,13 @@
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type { CancelRegistry } from "../core/app/cancel.ts";
+import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
+import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelTaskPort } from "../core/task/ports/in/cancel-task.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
+import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
 import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.ts";
@@ -33,8 +37,12 @@ import type {
 import type { ThreadQueries } from "../ports/store/thread.ts";
 import type { Workspace } from "../ports/workspace.ts";
 
-/** The task's use cases that features and entry points call (ADR 0206). */
+/** The use cases of tasks and of a thread's end that features and entry points call (ADR 0206). */
 export type FeatureTasks = {
+  endThread: EndThreadPort;
+  dismissStaleWaits: DismissStaleWaitsPort;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+  checkThreadEnded: CheckThreadEndedPort;
   applyTaskChanges: ApplyTaskChangesPort;
   cancelThreadTask: CancelThreadTaskPort;
   createTask: CreateTaskPort;

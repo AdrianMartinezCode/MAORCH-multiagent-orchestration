@@ -10,7 +10,10 @@ import type { Approval } from "../approval/domain/model/approval.ts";
 import type { Caller } from "../domain/caller.ts";
 import { describeDecision } from "../domain/gate.ts";
 import type { Envelope, GateResult } from "../domain/types.ts";
-import { dismissIfStale, emitDismissed } from "./dismiss.ts";
+import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { DismissStaleWaitsCommand } from "../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../message/ports/in/dismiss-stale-waits.port.ts";
 
 export const APPROVED_RULE = "approved/0";
 
@@ -23,6 +26,14 @@ export type ApprovalPorts = Pick<MessageQueue, "get" | "enqueue"> &
   Pick<Repositories, "approvals" | "questions" | "tasks">;
 
 export type ApprovalDeps = { store: ApprovalPorts; events?: EventPublisher };
+
+/** Deciding also dismisses what an ended task left waiting (ADR 0093). */
+export type DecideDeps = ApprovalDeps & {
+  tasks: {
+    dismissStaleWaits: DismissStaleWaitsPort;
+    announceEndedThreads: AnnounceEndedThreadsPort;
+  };
+};
 
 /**
  * What a grant matches (ADR 0037): the agent and the action list. It is built
@@ -103,7 +114,7 @@ export function summarize({ action, args }: Audited): string {
  * pending, or belongs to an ended task (it is dismissed then).
  */
 export function decideApproval(
-  deps: ApprovalDeps,
+  deps: DecideDeps,
   id: string,
   approve: boolean,
   reason?: string,
@@ -114,7 +125,9 @@ export function decideApproval(
     const waiting = store.approvals.get(id);
     const stale =
       waiting?.status === "pending"
-        ? dismissIfStale(store, waiting.thread)
+        ? deps.tasks.dismissStaleWaits.execute(
+            new DismissStaleWaitsCommand(waiting.thread),
+          )
         : null;
     // Returned, not thrown, so the dismissal commits.
     if (stale) return { stale };
@@ -138,7 +151,9 @@ export function decideApproval(
     return { approval, message };
   });
   if ("stale" in out) {
-    emitDismissed(deps.events, out.stale);
+    deps.tasks.announceEndedThreads.execute(
+      new AnnounceEndedThreadsCommand([out.stale]),
+    );
     throw new Error(staleApproval(id, out.stale.why));
   }
   const { approval, message } = out;

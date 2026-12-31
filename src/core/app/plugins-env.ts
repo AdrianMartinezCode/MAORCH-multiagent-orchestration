@@ -4,7 +4,6 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { PluginsEnv, TaskContext } from "./act.ts";
 import type { CancelRegistry } from "./cancel.ts";
 
@@ -13,7 +12,8 @@ export type PluginsEnvSource = {
   pluginsFile?: string | undefined;
   definitions: Definitions;
   store: PluginsEnv["store"];
-  tasks: { applyTaskChanges: ApplyTaskChangesPort };
+  tasks: PluginsEnv["tasks"];
+  /** The server's clock. */
   clock: Clock;
   events?: EventPublisher | undefined;
   cancels?: CancelRegistry | undefined;

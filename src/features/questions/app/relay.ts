@@ -4,26 +4,34 @@
 // of `answerQuestion`: the page's route calls it, and `relayAnswer` for a
 // trusted caller.
 
-import { staleThread } from "../../../core/app/dismiss.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { Question } from "../../../core/question/domain/model/question.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import type { CheckThreadEndedPort } from "../../../core/task/ports/in/check-thread-ended.port.ts";
 import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
+import { CheckThreadEndedQuery } from "../../../core/task/queries/check-thread-ended/check-thread-ended.query.ts";
 import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import {
   AnswerError,
   type AnswerPorts,
+  type AnswerTasks,
   answerQuestion,
   answerText,
   type QuestionAnswer,
 } from "./answer.ts";
 
-/** What proposing reads and writes: the questions, and the tasks that say whose they are. */
-export type ProposePorts = Pick<Repositories, "questions" | "tasks">;
+/** What proposing reads and writes. */
+export type ProposePorts = Pick<Repositories, "questions">;
+
+/** The tasks that say whose a question is, and whether its thread ended. */
+export type ProposeTasks = {
+  getTask: GetTaskPort;
+  checkThreadEnded: CheckThreadEndedPort;
+};
 
 /**
  * Stores `answer` as `caller`'s proposal on a question of a live task in its
@@ -33,7 +41,7 @@ export type ProposePorts = Pick<Repositories, "questions" | "tasks">;
 export function proposeAnswer(
   deps: {
     store: ProposePorts;
-    tasks: { getTask: GetTaskPort };
+    tasks: ProposeTasks;
     events?: EventPublisher;
   },
   caller: Caller,
@@ -50,7 +58,7 @@ export function proposeAnswer(
   const taskId = Task.idOf(q.thread);
   if (
     !taskId ||
-    staleThread(store, q.thread) ||
+    deps.tasks.checkThreadEnded.execute(new CheckThreadEndedQuery(q.thread)) ||
     !inTreeOf(deps.tasks.getTask, caller, taskId)
   ) {
     throw refused;
@@ -91,7 +99,7 @@ export function trustsAnswers(
 export function relayAnswer(
   deps: {
     store: ProposePorts & AnswerPorts & Pick<Repositories, "externals">;
-    tasks: { getTask: GetTaskPort };
+    tasks: ProposeTasks & AnswerTasks;
     events?: EventPublisher;
   },
   caller: Caller,
@@ -114,7 +122,7 @@ export function relayAnswer(
  * confirming it in code (ADR 0146).
  */
 export function confirmProposal(
-  deps: { store: AnswerPorts; events?: EventPublisher },
+  deps: { store: AnswerPorts; tasks: AnswerTasks; events?: EventPublisher },
   id: string,
   proposedAt: string,
   how: "confirmed" | "trusted" = "confirmed",

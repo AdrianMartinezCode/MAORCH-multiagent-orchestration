@@ -44,7 +44,10 @@ const call = (caller: Caller, name: string, args = {}) =>
   callApprovalTool(
     {
       store: h.store,
-      tasks: { getTask: new GetTaskUseCase(h.store.tasks) },
+      tasks: {
+        ...taskPorts(h.store, bus),
+        getTask: new GetTaskUseCase(h.store.tasks),
+      },
       events: bus,
     },
     caller,

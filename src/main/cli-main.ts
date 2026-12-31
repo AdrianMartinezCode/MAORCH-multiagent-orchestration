@@ -37,6 +37,7 @@ import {
 import { agentModule } from "./agent.module.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
+import { messageModule } from "./message.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -223,10 +224,13 @@ export async function main(
   }
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
+  const events = new EventBus();
+  const message = messageModule({ store, events, clock: systemClock });
   const tasks = taskLifecycleModule({
     store,
-    events: new EventBus(),
+    events,
     clock: systemClock,
+    message,
   });
   const ctx: CommandContext = {
     store,

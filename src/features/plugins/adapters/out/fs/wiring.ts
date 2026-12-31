@@ -48,7 +48,10 @@ export function pluginsDeps(opts: {
   file: string;
   serverRoot: string;
   store: PluginsDeps["tasks"]["store"];
-  tasks: { applyTaskChanges: ApplyTaskChangesPort };
+  tasks: Pick<
+    PluginsDeps["tasks"],
+    "applyTaskChanges" | "announceEndedThreads"
+  >;
   clock?: Clock;
   /** Set where the server's event bus is; the CLI has none and the server polls the file instead. */
   events?: EventPublisher;
@@ -64,6 +67,7 @@ export function pluginsDeps(opts: {
     tasks: {
       store: opts.store,
       applyTaskChanges: opts.tasks.applyTaskChanges,
+      announceEndedThreads: opts.tasks.announceEndedThreads,
       ...(opts.events && { events: opts.events }),
       ...(opts.cancels && { cancels: opts.cancels }),
     },

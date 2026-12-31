@@ -3,16 +3,18 @@
 
 import {
   type ApprovalPorts,
+  type DecideDeps,
   decideApproval,
   summarize,
 } from "../../../../../core/app/approvals.ts";
-import { staleThread } from "../../../../../core/app/dismiss.ts";
 import type { Approval } from "../../../../../core/approval/domain/model/approval.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { CheckThreadEndedPort } from "../../../../../core/task/ports/in/check-thread-ended.port.ts";
 import type { GetTaskPort } from "../../../../../core/task/ports/in/get-task.port.ts";
+import { CheckThreadEndedQuery } from "../../../../../core/task/queries/check-thread-ended/check-thread-ended.query.ts";
 import { GetTaskQuery } from "../../../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
@@ -71,13 +73,15 @@ const shown = (a: Approval, taskId: string) => ({
 
 /** Pending approvals of live tasks in the caller's trees, oldest first. */
 export function approvalsOf(
-  store: Pick<Repositories, "approvals" | "tasks">,
-  getTask: GetTaskPort,
+  store: Pick<Repositories, "approvals">,
+  tasks: { getTask: GetTaskPort; checkThreadEnded: CheckThreadEndedPort },
   caller: Caller,
 ) {
   return store.approvals.pending().flatMap((a) => {
     const id = Task.idOf(a.thread);
-    return id && !staleThread(store, a.thread) && inTreeOf(getTask, caller, id)
+    return id &&
+      !tasks.checkThreadEnded.execute(new CheckThreadEndedQuery(a.thread)) &&
+      inTreeOf(tasks.getTask, caller, id)
       ? [shown(a, id)]
       : [];
   });
@@ -85,8 +89,11 @@ export function approvalsOf(
 
 export function callApprovalTool(
   deps: {
-    store: ApprovalPorts & Pick<Repositories, "externals" | "tasks">;
-    tasks: { getTask: GetTaskPort };
+    store: ApprovalPorts & Pick<Repositories, "externals">;
+    tasks: DecideDeps["tasks"] & {
+      getTask: GetTaskPort;
+      checkThreadEnded: CheckThreadEndedPort;
+    };
     events?: EventPublisher;
   },
   caller: Caller,
@@ -95,7 +102,7 @@ export function callApprovalTool(
 ): unknown {
   requireGrant(deps.store, caller);
   if (name === "list_approvals") {
-    return { approvals: approvalsOf(deps.store, deps.tasks.getTask, caller) };
+    return { approvals: approvalsOf(deps.store, deps.tasks, caller) };
   }
   if (name !== "decide_approval") {
     throw new RefusedError(`unknown tool '${name}'`, "invalid");
@@ -111,7 +118,7 @@ export function callApprovalTool(
       "invalid",
     );
   }
-  const mine = approvalsOf(deps.store, deps.tasks.getTask, caller);
+  const mine = approvalsOf(deps.store, deps.tasks, caller);
   if (!mine.some((a) => a.id === id)) {
     throw new RefusedError(`no pending approval ${id} of yours`, "not_found");
   }

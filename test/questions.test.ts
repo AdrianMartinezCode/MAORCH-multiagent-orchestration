@@ -26,7 +26,7 @@ import {
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskApi } from "./support/tasks.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -161,7 +161,7 @@ describe("answering", () => {
     const seen: string[] = [];
     events.subscribe((e) => seen.push(e.type));
     const { message } = answerQuestion(
-      { store: h.store, events },
+      { store: h.store, tasks: taskPorts(h.store, events), events },
       question.id,
       {
         choices: ["Approve"],
@@ -181,7 +181,11 @@ describe("answering", () => {
     });
     expect(seen).toEqual(["question_answered", "message_queued"]);
     expect(() =>
-      answerQuestion({ store: h.store }, question.id, { text: "again" }),
+      answerQuestion(
+        { store: h.store, tasks: taskPorts(h.store) },
+        question.id,
+        { text: "again" },
+      ),
     ).toThrow(expect.objectContaining({ status: 409 }));
   });
 
@@ -194,7 +198,7 @@ describe("answering", () => {
     const id = question.id;
     const fail = (a: Parameters<typeof answerQuestion>[2]) => {
       try {
-        answerQuestion({ store: h.store }, id, a);
+        answerQuestion({ store: h.store, tasks: taskPorts(h.store) }, id, a);
       } catch (e) {
         return e instanceof AnswerError ? e.status : e;
       }
@@ -202,10 +206,11 @@ describe("answering", () => {
     expect(fail({ choices: ["z"] })).toBe(400);
     expect(fail({})).toBe(400);
     expect(fail({ text: "  " })).toBe(400);
-    const { question: done } = answerQuestion({ store: h.store }, id, {
-      choices: ["a", "c"],
-      text: "and quickly",
-    });
+    const { question: done } = answerQuestion(
+      { store: h.store, tasks: taskPorts(h.store) },
+      id,
+      { choices: ["a", "c"], text: "and quickly" },
+    );
     expect(done.answer).toBe("a, c — and quickly");
   });
 
@@ -215,7 +220,11 @@ describe("answering", () => {
       options: ["a", "b"],
     });
     expect(() =>
-      answerQuestion({ store: h.store }, question.id, { choices: ["a", "b"] }),
+      answerQuestion(
+        { store: h.store, tasks: taskPorts(h.store) },
+        question.id,
+        { choices: ["a", "b"] },
+      ),
     ).toThrow(/takes one option/);
   });
 });

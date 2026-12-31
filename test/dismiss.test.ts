@@ -10,8 +10,8 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { decideApproval } from "../src/core/app/approvals.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
-import { dismissStale } from "../src/core/app/dismiss.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import { CancelTaskCommand } from "../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { answerQuestion } from "../src/features/questions/app/answer.ts";
@@ -167,16 +167,17 @@ describe("stale waits of ended tasks", () => {
     ended();
     const a = pendingApproval(h.store, "task:t_old");
     const q = pendingQuestion(h.store, "task:t_old");
-    expect(() => decideApproval({ store: h.store }, a.id, true)).toThrow(
+    const deps = { store: h.store, tasks: taskPorts(h.store) };
+    expect(() => decideApproval(deps, a.id, true)).toThrow(
       `approval ${a.id} belongs to an ended task (task t_old is canceled); dismissed`,
     );
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
       decidedBy: "cancel",
     });
-    expect(() =>
-      answerQuestion({ store: h.store }, q.id, { text: "x" }),
-    ).toThrow(/ended task|already answered/);
+    expect(() => answerQuestion(deps, q.id, { text: "x" })).toThrow(
+      /ended task|already answered/,
+    );
     expect(h.store.questions.get(q.id)?.answeredBy).toBe("cancel");
     expect(h.store.threadMessages("task:t_old")).toEqual([]);
   });
@@ -216,7 +217,11 @@ describe("stale waits of ended tasks", () => {
     expect(types()).toContain("question_answered");
   });
 
-  it("dismissStale sweeps ended tasks only", () => {
+  it("dismiss-all-stale-waits sweeps ended tasks only", () => {
+    const sweep = () =>
+      taskPorts(h.store).dismissAllStaleWaits.execute(
+        new DismissAllStaleWaitsCommand(),
+      );
     ended();
     waitingTask(h.store, "t_live", "human");
     const old = pendingApproval(h.store, "task:t_old", "one");
@@ -224,13 +229,13 @@ describe("stale waits of ended tasks", () => {
     h.store.approvals.decide(granted.id, true);
     const live = pendingApproval(h.store, "task:t_live", "three");
     pendingQuestion(h.store, "task:t_old");
-    const swept = dismissStale(h.store);
+    const swept = sweep();
     expect(swept.approvals.map((a) => a.id).sort()).toEqual(
       [old.id, granted.id].sort(),
     );
     expect(swept.questions).toHaveLength(1);
     expect(approval(live.id)?.status).toBe("pending");
-    expect(dismissStale(h.store).approvals).toEqual([]);
+    expect(sweep().approvals).toEqual([]);
   });
 });
 

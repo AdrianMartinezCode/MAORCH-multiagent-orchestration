@@ -1,9 +1,9 @@
 import type { ThreadQueries } from "../../../../ports/store/thread.ts";
 import type { ApprovalRepository } from "../../../approval/ports/out/approval.repository.ts";
 import type { Envelope } from "../../../domain/types.ts";
+import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { QuestionRepository } from "../../../question/ports/out/question.repository.ts";
 import { Task } from "../../domain/model/task.ts";
-import type { CancelledThread } from "../../domain/model/task-change.ts";
 import { threadBusy } from "../../domain/model/task-run.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
@@ -43,7 +43,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
 
   execute({ trigger, agent, output, costUsd }: SettleTaskRunCommand): {
     notice: Envelope | null;
-    ended: CancelledThread[];
+    ended: EndedThread[];
   } {
     const nothing = { notice: null, ended: [] };
     const task = this.tasks.ofThread(trigger.thread);

@@ -28,6 +28,7 @@ import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
+import { taskPorts } from "../support/tasks.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -124,7 +125,7 @@ function task(
 function decide(id: string, approve: boolean, reason?: string) {
   events.length = 0;
   const { approval, message } = decideApproval(
-    { store: w.store, events: bus },
+    { store: w.store, tasks: taskPorts(w.store, bus), events: bus },
     id,
     approve,
     reason,
