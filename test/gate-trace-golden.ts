@@ -4,8 +4,8 @@
 // plain answer is dropped by the gate, so having one is the proof.
 //
 // The agents are dealt over PARTS files (test/gate-trace-golden-<n>.test.ts):
-// vitest runs files in parallel but one file's tests in turn. There are more
-// parts than a machine's workers, so a free worker takes the next one.
+// vitest runs files in parallel but one file's tests in turn. With more parts
+// than vitest has workers, a free worker takes the next one.
 // test/gate-trace-golden.test.ts checks that no agent or file is left out.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
