@@ -4,6 +4,19 @@ import type { ClauseRef, D, FactGroup, Strength } from "./gate-trace.ts";
 
 export type RulesVersion = { hash: string; files: Record<string, string> };
 
+/** The paths that differ between two versions' files, sorted; none when the old files were not kept. */
+export function changedRulesFiles(
+  before: RulesVersion["files"] | null,
+  after: RulesVersion["files"],
+): string[] {
+  if (!before) return [];
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((path) => before[path] !== after[path])
+    .sort();
+}
+
+export type RuleList = { version: RulesVersion; entities: EntitySummary[] };
+
 export type EntitySummary = {
   id: string;
   kind: "core" | "feature" | "lib" | "team" | "agent";
