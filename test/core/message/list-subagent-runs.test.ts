@@ -29,7 +29,7 @@ const listing = () => {
   const threads = new InMemoryThreadReader();
   threads.messages.push(aMessage({ id: "m1", to: "worker" }));
   return new ListSubagentRunsUseCase(threads, {
-    subagentSteps: (id) => (id === "m1" ? explore : []),
+    execute: ({ messageId }) => (messageId === "m1" ? explore : []),
   });
 };
 

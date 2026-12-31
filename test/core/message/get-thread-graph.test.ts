@@ -28,7 +28,7 @@ const graphing = () => {
   const threads = new InMemoryThreadReader();
   threads.messages.push(...messages);
   return new GetThreadGraphUseCase(threads, {
-    subagentSteps: (id) => (id === "m2" ? explore : []),
+    execute: ({ messageId }) => (messageId === "m2" ? explore : []),
   });
 };
 
