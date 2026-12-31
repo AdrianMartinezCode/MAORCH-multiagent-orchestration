@@ -24,6 +24,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -85,6 +86,7 @@ const deps = () => ({
   clock: systemClock,
   ids: systemIds,
   store,
+  tasks: taskPorts(store),
   definitions: fsDefinitions(agentsDir),
   workspace: hostPorts.workspace,
   ...prolog(agentsDir),

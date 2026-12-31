@@ -1,6 +1,8 @@
 import { rmSync } from "node:fs";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
+import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
+import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { Store } from "../../../ports/store/store.ts";
@@ -16,6 +18,11 @@ import { hookEntry } from "./notices-hook.ts";
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
   store: Store;
+  /** The task's use cases a command needs; `serve`'s stack builds its own. */
+  tasks: {
+    applyTaskChanges: ApplyTaskChangesPort;
+    cancelThreadTask: CancelThreadTaskPort;
+  };
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;
   agentsDir: string;

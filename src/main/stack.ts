@@ -221,6 +221,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
   const app = createApp({
     store,
+    tasks,
     agentsDir,
     worktreesDir,
     token,
@@ -333,6 +334,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   for (const { run } of adapterRegistry.starts) {
     run({
       store,
+      tasks,
       gate,
       definitions,
       workspace,

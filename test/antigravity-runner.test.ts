@@ -850,6 +850,7 @@ describe("AntigravityRunner on agy errors", () => {
         clock: systemClock,
         ids: systemIds,
         store,
+        tasks: taskPorts(store),
         definitions: fsDefinitions(agents),
         workspace: hostPorts.workspace,
         ...prolog(agents),

@@ -20,6 +20,7 @@ import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -55,6 +56,7 @@ describe("dismissal on cancel", () => {
         ids: systemIds,
         clock: systemClock,
         store: h.store,
+        tasks: taskPorts(h.store, bus),
         definitions: fsDefinitions(agentsDir),
         workspace: hostPorts.workspace,
         events: bus,
@@ -102,6 +104,7 @@ describe("dismissal on cancel", () => {
     const lines: string[] = [];
     const ctx = {
       store: h.store,
+      tasks: taskPorts(h.store),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),

@@ -34,6 +34,8 @@ import type { TaskChange } from "../task/domain/model/task-change.ts";
 import { MILESTONES, type TaskEvent } from "../task/domain/model/task-event.ts";
 import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
 import { clampWait } from "../task/domain/model/task-wait.ts";
+import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
+import type { CancelThreadTaskPort } from "../task/ports/in/cancel-thread-task.port.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
@@ -63,6 +65,11 @@ export type ServiceStore = Pick<
 
 export type TaskServiceDeps = {
   store: ServiceStore;
+  /** The task's use cases that change a task from outside a turn (ADR 0206). */
+  tasks: {
+    applyTaskChanges: ApplyTaskChangesPort;
+    cancelThreadTask: CancelThreadTaskPort;
+  };
   gate: Gate;
   definitions: Definitions;
   /** Normalises the folder a new task names (ADR 0073). */

@@ -4,7 +4,10 @@ import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
 import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
-import type { ServiceStore } from "../../../core/app/task-service.ts";
+import type {
+  ServiceStore,
+  TaskServiceDeps,
+} from "../../../core/app/task-service.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import {
   type AgentRun,
@@ -68,6 +71,7 @@ export type AppStore = ServiceStore &
 
 export type AppDeps = {
   store: AppStore;
+  tasks: TaskServiceDeps["tasks"];
   agentsDir: string;
   token: string;
   port: number;
@@ -366,6 +370,7 @@ export function createApp(deps: AppDeps): Hono {
       app,
       {
         store,
+        tasks: deps.tasks,
         gate,
         definitions,
         workspace,
@@ -416,6 +421,7 @@ export function createApp(deps: AppDeps): Hono {
     }
     return handleAgentbus(c.req.raw, turn, {
       store,
+      tasks: deps.tasks,
       gate,
       actionKey: deps.actionKey,
       events,
@@ -443,6 +449,7 @@ export function createApp(deps: AppDeps): Hono {
       `external:${external.name}`,
       {
         store,
+        tasks: deps.tasks,
         gate,
         definitions,
         workspace,
