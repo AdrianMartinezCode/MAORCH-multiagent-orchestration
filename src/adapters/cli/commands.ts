@@ -230,6 +230,15 @@ export async function worktreesPlan(
   list(null);
   const totals = Object.entries(plan.totals).map(([a, n]) => `${a} ${n}`);
   ctx.out(`totals: ${totals.join(", ")}`);
+  printUnread(ctx.out, plan.unreadProcesses);
+}
+
+/** Says how much the check of folders in use could not see. */
+function printUnread(out: (line: string) => void, unread: number): void {
+  if (unread === 0) return;
+  out(
+    `${unread} processes of other users could not be inspected: only their mounts and command lines were checked`,
+  );
 }
 
 /** One line per thing a sweep did, then how many of each. */
@@ -261,13 +270,14 @@ export async function worktreesPrune(
   dataDir: string,
   opts: { worktreesDir?: string } = {},
 ): Promise<void> {
-  const { entries } = await runSweep({
+  const { entries, unreadProcesses } = await runSweep({
     store: ctx.store,
     definitions: ctx.definitions,
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     dataDir,
   });
   printSweep(ctx.out, entries);
+  printUnread(ctx.out, unreadProcesses);
 }
 
 /**

@@ -104,6 +104,8 @@ export type SweepReport = {
   sweep: string;
   entries: SweepEntry[];
   totals: Record<SweepAction, number>;
+  /** As the plan's: the processes of other users that could not be inspected. */
+  unreadProcesses: number;
 };
 
 type Result = Omit<SweepEntry, "sweep" | "at" | "repo" | "folder">;
@@ -659,6 +661,7 @@ export async function applySweep(
     sweep: time(),
     entries: [],
     totals: { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 },
+    unreadProcesses: plan.unreadProcesses,
   };
   // Nothing is changed when what was done cannot be written down.
   await mkdir(dirname(deps.reportPath), { recursive: true });

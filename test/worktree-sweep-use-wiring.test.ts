@@ -180,6 +180,7 @@ const sleeperIn = (dir: string, ...args: string[]): ProcessScan => ({
       files: [],
       args: ["sleep", ...args],
       named: [],
+      mounts: [],
     },
   ],
   blind: [],

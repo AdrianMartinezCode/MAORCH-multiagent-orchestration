@@ -79,6 +79,7 @@ Pass the server's `--db` and `--worktrees` to these commands if it has its own. 
 **A folder in use is kept.** The folder also stays when:
 
 - a running program is in it, has one of its files open, or names its path on its command line (a shell you left there counts);
+- a running container or other process has it, or a folder in it, mounted;
 - anything in it changed in the last 24 hours (`node_modules`, `.venv` and tool caches are not looked at);
 - the sweep cannot tell, for example because a program of yours does not let itself be inspected, or the system has no `/proc`;
 - a merge, cherry-pick, revert, rebase or bisect is unfinished, or it has refs of its own (`refs/worktree/`);
@@ -101,7 +102,7 @@ It creates the branch again, never over an existing one, lists the other commits
 - **Ignored files that count as rebuildable** go with the folder: `node_modules`, `.venv`, tool caches, and `build/`, `dist/` or `coverage/`, also a file you edited there by hand more than a day ago. A `.env` or a git repository inside `node_modules`, `.venv` or a tool cache goes too.
 - **A worktree folder you moved, or on a drive that is not mounted,** still has git's record of it removed. A moved copy keeps its files but is no longer a worktree, and commits that only its reflog held are not saved.
 - **What you do in the folder while it is being removed:** a new ignored file is deleted, and a commit on a detached HEAD is left for `git fsck` to find.
-- **Use the sweep cannot see:** Windows programs reaching the folder through `\\wsl$`, a watcher with no file open, containers or bind mounts on another path, and other users' programs that do not name the folder on their command line.
+- **Use the sweep cannot see:** Windows programs reaching the folder through `\\wsl$`, a watcher with no file open, containers that mount a folder above the worktree or run in another virtual machine, and programs of other users or root that neither mount the folder nor name it on their command line. `pnpm cli worktrees` says how many processes of other users it could not inspect.
 - **After 30 days** a saved commit can be collected by git. A badly wrong system clock shortens that time.
 
 **Limits.**

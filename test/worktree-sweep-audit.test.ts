@@ -500,6 +500,23 @@ describe("restoreSaved", () => {
   );
 });
 
+describe("processes of other users", () => {
+  it("counts those not inspected in the plan and the report", async () => {
+    merged();
+    const unread = async (): Promise<ProcessScan> => ({
+      processes: [],
+      blind: [],
+      unread: 2,
+    });
+    const { planned, report } = await planAndApply({
+      planScan: unread,
+      readProcesses: unread,
+    });
+    expect(planned.unreadProcesses).toBe(2);
+    expect(report.unreadProcesses).toBe(2);
+  });
+});
+
 describe("expireSaved keeps a ref it cannot trust the date of", () => {
   const SAVED = Date.parse("2020-01-01T00:00:00Z");
   const commitAt = (date: string) =>

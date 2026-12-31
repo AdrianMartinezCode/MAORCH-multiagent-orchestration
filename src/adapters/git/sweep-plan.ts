@@ -107,6 +107,8 @@ export type SweepPlan = {
   knownRepos: string[];
   /** Every agent's id; they tell which loose branches are agentbus's. */
   agents: AgentId[];
+  /** Processes of other users the check of folders in use could not inspect. */
+  unreadProcesses: number;
 };
 
 export type SweepDeps = {
@@ -944,9 +946,11 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     totals: { remove: 0, "open-pr": 0, "push-pr": 0, wait: 0, keep: 0 },
     knownRepos,
     agents,
+    unreadProcesses: 0,
   };
   // One reading for the whole plan; every removal reads again.
   const processes = await (deps.readProcesses ?? readProcesses)();
+  if (!("unknown" in processes)) plan.unreadProcesses = processes.unread ?? 0;
   for (const commonDir of knownRepos) {
     deps.signal?.throwIfAborted();
     try {

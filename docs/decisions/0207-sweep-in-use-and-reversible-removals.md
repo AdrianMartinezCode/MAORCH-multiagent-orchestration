@@ -12,6 +12,8 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **In use means keep.** A folder stays when a live process has its working directory, an open or mapped file, or a path on its command line inside it (Linux `/proc`), or when a file or folder in it has a modification or change time in the last 24 hours. git's own files, `node_modules`, `.venv` and tool caches are not looked at for the 24 hours. Whatever cannot be told keeps the folder: a platform with no `/proc`, an unreadable folder, or a process of this user that cannot be inspected. The exceptions are `systemd`, `(sd-pam)`, `ssh-agent`, `gpg-agent`, `fusermount`, `fusermount3` and zombies, without which one ssh agent would keep every folder.
 
+**Mounts count too.** A container shows its own paths, and another user's process cannot be inspected, but every process's `/proc/<pid>/mountinfo` can be read. A folder stays when a mount there has its root in the folder, on the folder's filesystem (found through the sweep's own mount table), or its mount point in it. A mount of a folder above it does not count, as every process has `/`. The plan and the report say how many processes of other users could not be inspected.
+
 **Also kept:** an unfinished merge, cherry-pick, revert, rebase or bisect; refs under `refs/worktree/` or `refs/rewritten/`; a branch a rebase or bisect in any worktree works on; a `.env` file or a repository of its own under `build/`, `dist/` or `coverage/`.
 
 **A write starts the grace period again.** The last write of the branch or folder (folder, reflog and ref file times, commit times) counts for every item, also one whose task the database knows, so that a restored branch is not deleted at the next sweep.
@@ -59,8 +61,9 @@ With the folder:
 
 Use the in-use check does not see:
 
-- Processes of other users and of root are seen only by their command line.
-- What `/proc` does not show: Windows programs reaching the folder through `\\wsl$`, watchers with no file open, sockets, containers or bind mounts on another path.
+- Processes of other users and of root are seen only by their mounts and command line: a `sudo` server started with relative paths is not seen.
+- A container that mounts a folder above the worktree (the repository, the home folder) and works in it, one with no running process, and one in another virtual machine (Docker Desktop).
+- What `/proc` does not show: Windows programs reaching the folder through `\\wsl$`, watchers with no file open, sockets.
 - Command-line paths it cannot resolve: a chain of `cd` in a script, a bare symlink name, a symlinked path with spaces.
 - A branch that a `rebase --update-refs` elsewhere will update later (only the rebased branch is read); its tip is saved.
 

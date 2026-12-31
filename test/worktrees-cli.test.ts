@@ -24,12 +24,15 @@ import { gitRepo } from "./git.ts";
 // `pnpm cli worktrees [--prune|--report]` and `serve --sweep-worktrees`
 // (docs/plan/worktree-sweep/spec.md).
 
+/** Processes of other users the mocked scan could not inspect. */
+const scan = vi.hoisted(() => ({ unread: 0 }));
+
 // `main` runs in this process: its sweeps must not read the real `/proc`.
 vi.mock("../src/adapters/git/sweep-in-use.ts", async (importActual) => ({
   ...(await importActual<
     typeof import("../src/adapters/git/sweep-in-use.ts")
   >()),
-  readProcesses: async () => ({ processes: [], blind: [] }),
+  readProcesses: async () => ({ processes: [], blind: [], ...scan }),
 }));
 
 let root: string;
@@ -90,6 +93,7 @@ beforeEach(() => {
   process.env.PATH = `${bin}:${path}`;
 });
 afterEach(() => {
+  scan.unread = 0;
   vi.useRealTimers();
   process.env.PATH = path;
   rmSync(root, { recursive: true, force: true });
@@ -114,6 +118,25 @@ describe("worktrees", () => {
     const { code, out } = await cli("worktrees");
     expect(code).toBe(0);
     for (const folder of FOLDERS) expect(out).toContainEqual(line(folder));
+  });
+
+  const UNREAD = "processes of other users could not be inspected";
+
+  it.each<[string, string[]]>([
+    ["the plan", []],
+    ["--prune", ["--prune"]],
+  ])(
+    "says with %s how many processes could not be inspected",
+    async (_name, flags) => {
+      scan.unread = 3;
+      const { out } = await cli("worktrees", ...flags);
+      expect(out).toContainEqual(expect.stringContaining(`3 ${UNREAD}`));
+    },
+  );
+
+  it("says nothing of uninspected processes when there is none", async () => {
+    const { out } = await cli("worktrees");
+    expect(out.join("\n")).not.toContain(UNREAD);
   });
 
   it("counts each action in a totals line", async () => {

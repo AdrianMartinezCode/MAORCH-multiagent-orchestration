@@ -31,7 +31,22 @@ type Fake = {
   fds?: string[];
   maps?: string[];
   args?: string[];
+  /** Mounts besides the `/` every process has. */
+  mounts?: Mount[];
 };
+
+/** One line of a mountinfo table; paths are escaped as the kernel writes them. */
+type Mount = { dev?: string; root: string; point: string };
+
+const SLASH: Mount = { root: "/", point: "/" };
+
+const mountinfo = (mounts: Mount[]) =>
+  mounts
+    .map(
+      ({ dev = "8:1", root, point }, n) =>
+        `${20 + n} 1 ${dev} ${root} ${point} rw - ext4 /dev/sda1 rw\n`,
+    )
+    .join("");
 
 let root: string;
 let proc: string;
@@ -64,7 +79,17 @@ function fake(pid: number, spec: Fake = {}) {
     join(dir, "cmdline"),
     (spec.args ?? ["node"]).map((arg) => `${arg}\0`).join(""),
   );
+  writeFileSync(
+    join(dir, "mountinfo"),
+    mountinfo([SLASH, ...(spec.mounts ?? [])]),
+  );
   return dir;
+}
+
+/** The sweep's own mount table. */
+function ownMounts(...more: Mount[]) {
+  mkdirSync(join(proc, "self"), { recursive: true });
+  writeFileSync(join(proc, "self", "mountinfo"), mountinfo([SLASH, ...more]));
 }
 
 function lockFds(pid: number) {
@@ -77,7 +102,7 @@ const scan = () => readProcesses({ proc, uid: ME });
 const use = async (dir = wt) => useOf(await scan(), dir);
 
 function expectUse(reason: string | null, pid: number, name = "node") {
-  expect(reason).toMatch(/in use/);
+  expect(reason).toMatch(/in use by/);
   expect(reason).toContain(name);
   expect(reason).toContain(String(pid));
 }
@@ -91,6 +116,7 @@ beforeEach(() => {
     mkdirSync(dir, { recursive: true });
   }
   writeFileSync(join(wt, "sub", "file"), "x");
+  ownMounts();
   locked = [];
 });
 
@@ -150,7 +176,6 @@ describe("useOf: how a process uses a folder", () => {
 
   it("ignores the entries of proc that are not pids", async () => {
     fake(4242);
-    mkdirSync(join(proc, "self"));
     symlinkSync(wt, join(proc, "self", "cwd"));
     writeFileSync(join(proc, "meminfo"), "MemTotal: 1 kB\n");
 
@@ -306,6 +331,19 @@ describe("useOf: processes that cannot be inspected", () => {
     },
   );
 
+  it.skipIf(asRoot)(
+    "counts the unreadable processes of other users as unread",
+    async () => {
+      fake(1, { uid: 0 });
+      fake(2, { uid: 33 });
+      fake(3, { uid: 0 });
+      fake(4, { name: "ssh-agent" });
+      for (const pid of [1, 2, 4]) lockFds(pid);
+
+      expect(await scan()).toHaveProperty("unread", 2);
+    },
+  );
+
   it.skipIf(asRoot)("cannot tell when a maps file is unreadable", async () => {
     const maps = join(fake(4242), "maps");
     chmodSync(maps, 0o000);
@@ -338,6 +376,84 @@ describe("useOf: processes that cannot be inspected", () => {
 
     expect(seen).toHaveProperty("unknown");
     expect(await useOf(seen, wt)).toMatch(/cannot tell/);
+  });
+});
+
+describe("useOf: mounts of the folder", () => {
+  it.skipIf(asRoot)(
+    "says in use when another user's unreadable process mounts the folder",
+    async () => {
+      fake(4242, {
+        uid: 0,
+        name: "postgres",
+        mounts: [{ root: wt, point: "/app" }],
+      });
+      lockFds(4242);
+
+      expectUse(await use(), 4242, "postgres");
+    },
+  );
+
+  it("says in use when a process mounts a folder below it", async () => {
+    fake(4242, { mounts: [{ root: join(wt, "sub"), point: "/app" }] });
+
+    expectUse(await use(), 4242);
+  });
+
+  it("says null for the same path mounted from another device", async () => {
+    fake(4242, { mounts: [{ dev: "8:9", root: wt, point: "/app" }] });
+
+    expect(await use()).toBeNull();
+  });
+
+  it.each<[string, () => string]>([
+    ["a parent of the folder", () => root],
+    ["the root of the filesystem", () => "/"],
+  ])("says null when a process mounts %s", async (_name, mounted) => {
+    fake(4242, { mounts: [{ root: mounted(), point: "/app" }] });
+
+    expect(await use()).toBeNull();
+  });
+
+  it("finds a mount of a folder on a separate filesystem", async () => {
+    ownMounts({ dev: "8:2", root: "/", point: root });
+    fake(4242, { mounts: [{ dev: "8:2", root: "/wt", point: "/app" }] });
+
+    expectUse(await use(), 4242);
+  });
+
+  it("reads an escaped space in a mount's root", async () => {
+    const spaced = join(root, "my wt");
+    mkdirSync(spaced);
+    fake(4242, {
+      mounts: [{ root: spaced.replaceAll(" ", "\\040"), point: "/app" }],
+    });
+
+    expectUse(await use(spaced), 4242);
+  });
+
+  it("matches a mount's root that the kernel marks as deleted", async () => {
+    fake(4242, { mounts: [{ root: `${wt}//deleted`, point: "/app" }] });
+
+    expectUse(await use(), 4242);
+  });
+
+  it.each<[string, () => string]>([
+    ["is the folder", () => wt],
+    ["is inside the folder", () => join(wt, "sub")],
+  ])("says in use when a mount point %s", async (_name, point) => {
+    fake(4242, {
+      mounts: [{ dev: "8:9", root: "/volume", point: point() }],
+    });
+
+    expectUse(await use(), 4242);
+  });
+
+  it("cannot tell without the sweep's own mount table", async () => {
+    rmSync(join(proc, "self"), { recursive: true });
+    fake(4242);
+
+    expect(await use()).toMatch(/cannot tell/);
   });
 });
 

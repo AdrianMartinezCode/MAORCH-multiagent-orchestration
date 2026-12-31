@@ -4,4 +4,5 @@ import type { ProcessScan } from "../src/adapters/git/sweep-in-use.ts";
 export const noProcesses = async (): Promise<ProcessScan> => ({
   processes: [],
   blind: [],
+  unread: 0,
 });

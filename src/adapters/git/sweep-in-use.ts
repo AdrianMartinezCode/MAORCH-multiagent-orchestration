@@ -1,8 +1,18 @@
 // Which live processes use a folder, for the worktree sweep: working directory,
-// open and mapped files, and paths named on the command line (Linux `/proc`).
-// It only reads. Whatever cannot be told keeps the folder.
+// open and mapped files, mounts, and paths named on the command line (Linux
+// `/proc`). It only reads. Whatever cannot be told keeps the folder.
 import { readdir, readFile, readlink, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
+
+/** One line of a `mountinfo` table. */
+type Mount = {
+  /** The filesystem, as `major:minor`. */
+  dev: string;
+  /** The path inside that filesystem which is mounted. */
+  root: string;
+  /** Where it is mounted, as the process sees it. */
+  point: string;
+};
 
 export type ProcessSeen = {
   pid: number;
@@ -15,6 +25,8 @@ export type ProcessSeen = {
   args: string[];
   /** The paths the command line names, made absolute, symlinks resolved. */
   named: string[];
+  /** Its mount table, which every user may read: a container shows in it. */
+  mounts: Mount[];
 };
 
 type Process = { pid: number; program: string };
@@ -25,6 +37,10 @@ export type ProcessScan =
       processes: ProcessSeen[];
       /** This user's processes that could not be inspected. */
       blind: Process[];
+      /** How many processes of other users could not be inspected. */
+      unread?: number;
+      /** The sweep's own mounts, to place a folder on its filesystem. */
+      mounts?: Mount[];
     }
   | { unknown: string };
 
@@ -123,16 +139,41 @@ async function namedPaths(
   return named;
 }
 
+/** The kernel writes a space, tab, newline or backslash of a path as `\ooo`. */
+const unescaped = (path: string) =>
+  path.replace(/\\([0-7]{3})/g, (_, code) =>
+    String.fromCharCode(Number.parseInt(code, 8)),
+  );
+
+const parseMounts = (table: string): Mount[] =>
+  table.split("\n").flatMap((line) => {
+    const [, , dev, root, point] = line.split(" ");
+    if (!dev || !root || !point) return [];
+    // A removed folder's root ends in `//deleted`.
+    const inFilesystem = unescaped(root).replace(/\/\/deleted$/, "");
+    return [{ dev, root: inFilesystem, point: unescaped(point) }];
+  });
+
+/** A process's mounts; none when it has gone. */
+const mountsOf = async (dir: string): Promise<Mount[]> =>
+  parseMounts(
+    await readFile(join(dir, "mountinfo"), "utf8").catch((error) => {
+      // A process that is exiting has no mounts left to list: `EINVAL`.
+      if (gone(error) || codeOf(error) === "EINVAL") return "";
+      throw error;
+    }),
+  );
+
 /**
- * One process; null when it is gone or a zombie, which holds nothing. `blind`
- * when this user's process refuses to be inspected.
+ * One process; null when it is gone or a zombie, which holds nothing. `refused`
+ * when it does not let all of itself be read.
  */
 async function readProcess(
   proc: string,
   pid: number,
   uid: number | undefined,
   resolved: Map<string, Promise<string>>,
-): Promise<{ seen: ProcessSeen; blind: boolean } | null> {
+): Promise<{ seen: ProcessSeen; own: boolean; refused: boolean } | null> {
   const dir = join(proc, String(pid));
   const status = await unlessGone(readFile(join(dir, "status"), "utf8"), null);
   if (status === null || /^State:\s*[ZX]/m.test(status)) return null;
@@ -160,9 +201,11 @@ async function readProcess(
   const cmdline = await unlessGone(readFile(join(dir, "cmdline"), "utf8"), "");
   const args = cmdline.split("\0").filter((arg) => arg !== "");
   const named = await namedPaths(args, cwd, resolved);
+  const mounts = await inspect(mountsOf(dir), []);
   return {
-    seen: { pid, program, cwd, files, args, named },
-    blind: refused && own && !UNINSPECTABLE_HELPERS.has(program),
+    seen: { pid, program, cwd, files, args, named, mounts },
+    own,
+    refused,
   };
 }
 
@@ -181,6 +224,10 @@ export async function readProcesses({
       .filter((name) => /^\d+$/.test(name))
       .map(Number);
     if (pids.length === 0) return { unknown: `${root} lists no process` };
+    const mounts = parseMounts(
+      await readFile(join(root, "self", "mountinfo"), "utf8"),
+    );
+    let unread = 0;
     const wanted = pids.filter((pid) => !exclude?.has(pid));
     const resolved = new Map<string, Promise<string>>();
     const processes: ProcessSeen[] = [];
@@ -195,10 +242,14 @@ export async function readProcesses({
         if (!found) continue;
         processes.push(found.seen);
         const { pid, program } = found.seen;
-        if (found.blind) blind.push({ pid, program });
+        if (!found.refused) continue;
+        if (!found.own) unread++;
+        else if (!UNINSPECTABLE_HELPERS.has(program)) {
+          blind.push({ pid, program });
+        }
       }
     }
-    return { processes, blind };
+    return { processes, blind, unread, mounts };
   } catch (error) {
     return { unknown: `${root} could not be read: ${message(error)}` };
   }
@@ -210,6 +261,28 @@ function mentions(arg: string, dir: string): boolean {
     if (AFTER_PATH.test(arg.slice(at + dir.length))) return true;
   }
   return false;
+}
+
+/** Whether `path` is `dir` or below it. */
+const within = (path: string, dir: string) =>
+  path === dir || path.startsWith(dir === "/" ? "/" : `${dir}/`);
+
+/**
+ * The filesystem a path is on and its path inside it, from the longest mount
+ * point above it; of two at one point, the later one covers the other.
+ */
+function onFilesystem(mounts: readonly Mount[], path: string) {
+  let best: Mount | undefined;
+  for (const mount of mounts) {
+    if (!within(path, mount.point)) continue;
+    if (!best || mount.point.length >= best.point.length) best = mount;
+  }
+  return (
+    best && {
+      dev: best.dev,
+      path: join(best.root, relative(best.point, path)),
+    }
+  );
 }
 
 /** Why the folder `dir` must stay, or null when no process is seen to use it. */
@@ -235,11 +308,17 @@ export async function whyInUse(
       const bare = file.replace(DELETED, "");
       return bare === form || file.startsWith(`${form}/`);
     });
+  const at = scan.mounts && onFilesystem(scan.mounts, real);
+  if (scan.mounts && !at) return cannotTell("its filesystem is not listed");
+  // A mount of a folder above it is not counted: every process has `/`.
+  const mounted = ({ dev, root, point }: Mount) =>
+    inside(point) || (dev === at?.dev && within(root, at.path));
   const user = scan.processes.find(
-    ({ cwd, files, args, named }) =>
+    ({ cwd, files, args, named, mounts }) =>
       (cwd !== null && inside(cwd)) ||
       files.some(inside) ||
       named.some(inside) ||
+      mounts.some(mounted) ||
       // A path with spaces, which the split into words breaks up.
       args.some((arg) => forms.some((form) => mentions(arg, form))),
   );
