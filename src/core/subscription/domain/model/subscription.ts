@@ -10,8 +10,6 @@ export type Subscriber = { caller: Caller; session: string };
 
 export type SubscriptionLevel = "actionable" | "all";
 
-export const LEVELS: readonly SubscriptionLevel[] = ["actionable", "all"];
-
 export type Subscription = {
   /** `task:<id>`, `agent:<id>` or `thread:<id>`. */
   readonly target: string;
