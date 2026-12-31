@@ -49,6 +49,7 @@ The sweep takes each instance worktree (`<agent>@<thread>`, a task's included), 
 | `pnpm cli worktrees` | Dry run: each item, what would happen to it (`remove`, `open-pr`, `push-pr`, `wait`, `keep`), why, and totals. It never fetches and does not write the database, so it may answer `a fetch is needed`. `--json` prints the whole plan. |
 | `pnpm cli worktrees --prune` | One sweep now. Refused while a server holds the database. |
 | `pnpm cli worktrees --report` | The last sweep that wrote lines. |
+| `pnpm cli worktrees --restore <name>` | Puts back a branch a sweep removed, see [Getting a branch back](#getting-a-branch-back). |
 
 Pass the server's `--db` and `--worktrees` to these commands if it has its own. Beside the database, a sweep appends what it did, with the deleted shas, to `worktree-sweeps.jsonl`, and moves the untracked or ignored `runs/` and `data/browser/` (screenshots of e2e runs) of a worktree it removes to `worktree-files/<folder>/`, which is never trimmed.
 
@@ -75,14 +76,43 @@ Pass the server's `--db` and `--worktrees` to these commands if it has its own. 
 
 **Kept worktrees.** The folder and branch stay, though their commits can still get a pull request, when the task timed out or stalled, the worktree is locked, it has uncommitted changes or untracked files outside `runs/` and `data/browser/`, or ignored files other than rebuildable ones (`node_modules`, `dist`, `build`, `coverage`, `.venv`, tool caches, and anything below `__pycache__`, `.pytest_cache`, `.mypy_cache` or `.ruff_cache`) and `data/browser/`. Anything else under `data/` keeps the folder. Also kept: a shallow clone, a repo with no `origin`, and anything a `git` or `gh` error leaves in doubt. Without a working `gh`, only commits on the default branch, or landed there, can go and nothing is pushed. A static agent's worktree is only listed, and eval trial worktrees are only counted. A commit is removed only when it, or what it changed, is on the remote, and no item is pushed and removed in the same sweep.
 
+**A folder in use is kept.** The folder also stays when:
+
+- a running program is in it, has one of its files open, or names its path on its command line (a shell you left there counts);
+- anything in it changed in the last 24 hours (`node_modules`, `.venv` and tool caches are not looked at);
+- the sweep cannot tell, for example because a program of yours does not let itself be inspected, or the system has no `/proc`;
+- a merge, cherry-pick, revert, rebase or bisect is unfinished, or it has refs of its own (`refs/worktree/`);
+- an ignored `build/`, `dist/` or `coverage/` holds a `.env` file or a git repository.
+
+The reason names the program (`in use by bash (pid 123)`). Close it, or wait, and a later sweep takes the folder. See [ADR 0207](../decisions/0207-sweep-in-use-and-reversible-removals.md).
+
+#### Getting a branch back
+
+Before a sweep deletes a branch or a detached HEAD, it saves the commits, including those only the reflog held, for 30 days under `refs/agentbus/swept/`. To restore one, give the branch name, the worktree's folder name or the saved ref:
+
+```sh
+pnpm cli worktrees --restore agent/builder@task@t_1234
+```
+
+It creates the branch again, never over an existing one, lists the other commits saved under that name, and prints the `git worktree add` command for the folder. It does not bring back files that were only in the folder. A restored branch can be swept again, for a finished task even by the next hourly sweep: to keep the commits, put a branch of your own on them (`git branch keep/mine agent/...`), which a sweep never deletes.
+
+#### What can still be lost
+
+- **Ignored files that count as rebuildable** go with the folder: `node_modules`, `.venv`, tool caches, and `build/`, `dist/` or `coverage/`, also a file you edited there by hand more than a day ago. A `.env` or a git repository inside `node_modules`, `.venv` or a tool cache goes too.
+- **A worktree folder you moved, or on a drive that is not mounted,** still has git's record of it removed. A moved copy keeps its files but is no longer a worktree, and commits that only its reflog held are not saved.
+- **What you do in the folder while it is being removed:** a new ignored file is deleted, and a commit on a detached HEAD is left for `git fsck` to find.
+- **Use the sweep cannot see:** Windows programs reaching the folder through `\\wsl$`, a watcher with no file open, containers or bind mounts on another path, and other users' programs that do not name the folder on their command line.
+- **After 30 days** a saved commit can be collected by git. A badly wrong system clock shortens that time.
+
 **Limits.**
 
-- At most 5 sweep pull requests open per repo, and 100 removals per repo in one sweep; the rest wait. A slot is free again once a pull request is merged or closed.
+- At most 5 sweep pull requests open per repo. A slot is free again once a pull request is merged or closed.
+- A repository's first sweep removes at most 10 items, so that you can check the report before the rest go; later sweeps remove at most 100. The rest wait. "First" means `worktree-sweeps.jsonl` has no line for the repository yet, so a first sweep that only kept items counts.
 - A commit that was tried and got no pull request is marked `noPr` in the report and remembered in `worktree-no-pr.json` beside the database. Commits not yet tried get slots first, then the longest-ago failure.
-- One `git worktree remove` has 10 minutes. If it is killed, the sweep restores the worktree's `.git` file and missing tracked files and reports the item kept, cut short; ignored files may be gone. A folder it cannot restore is reported `half removed` with its path. A server or machine that dies during a removal is not repaired.
-- The lock is per database. A server on another database that shares the worktrees folder does not stop `--prune`.
+- One `git worktree remove` has 10 minutes. If it is killed, the sweep restores the worktree's `.git` file and missing tracked files and reports the item kept, cut short; ignored files may be gone. A folder it cannot restore is reported `half removed` with its path. If the server or machine dies during a removal, the next sweep, or the agent's next turn there, restores the tracked files; rebuildable ones stay missing. A tracked file you deleted on purpose and did not commit can come back with them.
+- Only one sweep at a time changes a repository (`agentbus-sweep.lock` in its git dir); a second one keeps what it would have pushed or removed there. `--prune` is refused only by a server on the same database.
 - `worktree-sweeps.jsonl` gets a line for every item on every sweep and is never trimmed.
-- Commits an agent dropped with a reset are only in the worktree's reflog and go with the worktree.
+- `git push --mirror` run by hand would also push the saved refs.
 
 ## Frontmatter
 

@@ -1,0 +1,90 @@
+# 0207. The sweep keeps a worktree in use and can undo a removal
+
+Status: accepted (2026-12-31)
+
+Extends [0203](0203-worktree-and-branch-sweep.md), [0204](0204-sweep-scan-fewer-false-alarms.md) and [0205](0205-sweep-gaps-before-switching-on.md). It replaces one consequence of 0205: a server that dies during a removal is now repaired.
+
+## Context
+
+Before `serve --sweep-worktrees` is switched on, the sweep must not remove a worktree someone is working in, and a wrong removal must be cheap to undo. The database alone does not show that: a person, or a process left running, can use a folder that no task holds.
+
+## Decision
+
+**In use means keep.** A folder stays when a live process has its working directory, an open or mapped file, or a path on its command line inside it (Linux `/proc`), or when a file or folder in it has a modification or change time in the last 24 hours. git's own files, `node_modules`, `.venv` and tool caches are not looked at for the 24 hours. Whatever cannot be told keeps the folder: a platform with no `/proc`, an unreadable folder, or a process of this user that cannot be inspected. The exceptions are `systemd`, `(sd-pam)`, `ssh-agent`, `gpg-agent`, `fusermount`, `fusermount3` and zombies, without which one ssh agent would keep every folder.
+
+**Also kept:** an unfinished merge, cherry-pick, revert, rebase or bisect; refs under `refs/worktree/` or `refs/rewritten/`; a branch a rebase or bisect in any worktree works on; a `.env` file or a repository of its own under `build/`, `dist/` or `coverage/`.
+
+**Deleted commits are saved for 30 days.** Before a branch or a detached HEAD goes, its commit, and the commits only its reflog or the worktree's HEAD reflog holds, are written under `refs/agentbus/swept/<date>/<name>/<sha>` and read back. Nothing is deleted when that fails. `worktrees --restore <name>` (a branch, a folder or a saved ref) puts the branch back, only where there is none. A sweep deletes a ref older than 30 days only when it is the sweep's own: its own tag on a commit, a name that matches the tag's date, name and sha, and unchanged since it was read.
+
+**A first sweep removes at most 10 per repository**, later ones 100. "First" means the report holds no line yet for that repository.
+
+**Removals are marked, repaired and one at a time.** While a folder is removed, a marker `.removing-<folder>.json` in the worktrees folder makes every turn, in any process, refuse it. A marker of a dead process makes the next sweep, or the next turn for that folder, repair the `.git` file and restore missing tracked files, writing over none. A sweep takes a SQLite lock, `agentbus-sweep.lock` in the repository's git dir, before it changes that repository; another sweep keeps every item it would push or remove there.
+
+## What each deletion loses and proves
+
+**The worktree folder** (`git worktree remove`, no `--force`). Deletes its files, the rebuildable ignored ones too, and the worktree's git dir: index, HEAD, reflog, `config.worktree` and other per-worktree state. Proved in this order:
+
+1. A live read of `origin`, with the objects fetched, shows every tip on the default branch, landed there, or on the remote and in a pull request **in any state**: open and closed ones count, not only merged ones.
+2. The saved refs are written and read back.
+3. The removal marker is set.
+4. No file changed in the last 24 hours.
+5. git still lists the worktree, with the same HEAD and branch.
+6. Its status shows no change, untracked or non-rebuildable ignored file, and no lock.
+7. No rebase or bisect works on the branch, and no process uses the folder.
+8. The database shows no hold (the last read). git itself then refuses changed or untracked files, locks and submodules.
+
+**The branch ref** (`git update-ref -d` with the expected sha), and its reflog. Proved: tip and reflog commits saved, checked out in no other worktree, no hold, sha unchanged. A loose branch with no folder skips the in-use and recent-change checks, as no folder is removed and its commit is saved.
+
+**Saved refs** after 30 days, as above.
+
+**Moved files.** `runs/` and `data/browser/` are renamed into `data/worktree-files/`, never over an entry already there, and moved back when the removal fails and the folder is still whole.
+
+## Consequences: what can still be lost or missed
+
+Between reading the status and git's removal (process scan, database read, file moves):
+
+- A new ignored file is deleted.
+- A new commit on a detached HEAD becomes unreachable; `git fsck` finds it until git prunes it.
+- A process started after the scan is not seen.
+- A checkout of the branch between the last read and its deletion leaves that worktree on an unborn branch; `--restore` brings the branch back.
+
+With the folder:
+
+- A file edited by hand in an ignored `build/`, `dist/` or `coverage/`, other than `.env`, more than 24 hours ago is deleted.
+- A `.env` or a repository in `node_modules`, `.venv` or a tool cache is deleted.
+- **A folder that is missing** (moved, or on a drive not mounted) still has git's record removed, and its status is not read. A moved copy keeps its files and loses its index. Commits only its HEAD reflog holds are not saved, and an unfinished merge and `refs/worktree/` refs are not seen.
+- A reflog commit that a tag or a stale remote-tracking ref also holds is not saved.
+
+Use the in-use check does not see:
+
+- Processes of other users and of root are seen only by their command line.
+- What `/proc` does not show: Windows programs reaching the folder through `\\wsl$`, watchers with no file open, sockets, containers or bind mounts on another path.
+- Command-line paths it cannot resolve: a chain of `cd` in a script, a bare symlink name, a symlinked path with spaces.
+- A branch that a `rebase --update-refs` elsewhere will update later (only the rebased branch is read); its tip is saved.
+
+Saved refs:
+
+- A clock jumped forward more than 30 days, or more than 30 days behind when saving, expires a ref early. A forged tag in the sweep's full form counts as the sweep's.
+- After 30 days git may collect the original commits of squash and rebase merges.
+- `git push --mirror` by hand would push the saved refs.
+- Refs expire only in repositories a sweep still knows; elsewhere they stay.
+- They are written before the last checks, so an item kept after all can leave refs that no report line names.
+- `--restore` brings back the branch only, not the folder's files. The 3 days of grace of an item whose task the database knows count from the task, not from the restore, so a restored branch with no worktree can be swept again at the next sweep.
+
+Removals cut short:
+
+- A server stopped during a removal (systemd signals git too) can leave the folder half deleted. What is missing is tracked or rebuildable, the branch is not yet deleted, and moved files stay in `data/worktree-files/`. Rebuildable files are not restored and the item gets no report line.
+- A tracked file deleted on purpose and not committed is recreated if a marker is left over.
+- A marker whose process id was reused keeps the folder refused. If only the server is killed, git may still be deleting while a repair runs.
+- Moving files back can write over a file that something other than an agent recreated at the same path.
+
+Limits and locks:
+
+- A first sweep that only kept items already ends the limit of 10, as does one stopped after its first line for the repository. Failed removals do not count against a limit.
+- Older code ignores the lock and the marker, and SQLite locks may fail on network filesystems. A person's shell ignores the marker.
+
+## Alternatives considered
+
+- Trust the database alone: it knows nothing of a person or of a process left running.
+- Ignore processes that cannot be inspected: any of them could be using the folder.
+- Keep deleted commits for ever, or as branches: the first only grows, the second brings them back into the sweep and into every branch list.
