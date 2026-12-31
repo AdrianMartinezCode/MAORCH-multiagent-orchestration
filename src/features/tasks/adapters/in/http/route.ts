@@ -11,12 +11,10 @@ import {
 } from "../../../../../adapters/in/http/sse.ts";
 import { cancelThread } from "../../../../../core/app/cancel.ts";
 import { RunReader } from "../../../../../core/app/queries/workflow-runs.ts";
-import {
-  createTask,
-  replyTask,
-  type TaskServiceDeps,
-} from "../../../../../core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { CreateTaskCommand } from "../../../../../core/task/commands/create-task/create-task.command.ts";
+import { ReplyTaskCommand } from "../../../../../core/task/commands/reply-task/reply-task.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 
 async function body(c: Context): Promise<Record<string, unknown>> {
@@ -33,8 +31,6 @@ function fail(c: Context, e: unknown) {
 
 export function taskRoutes(app: Hono, deps: TaskServiceDeps): void {
   const { store } = deps;
-  // The human's calls come in over the HTTP API (ADR 0128).
-  const http: TaskServiceDeps = { ...deps, path: "http" };
   const pollMs = deps.pollMs ?? TASK_POLL_MS;
   // `workflow` and `step` are derived on the way out, never stored (ADR 0115).
   const reader = () => new RunReader(store, deps.definitions);
@@ -83,8 +79,16 @@ export function taskRoutes(app: Hono, deps: TaskServiceDeps): void {
       );
     }
     try {
-      const req = { agent, input, ...(workspace && { workspace }) };
-      const task = await createTask(http, "human", req);
+      // The human's calls come in over the HTTP API (ADR 0128).
+      const task = await deps.tasks.createTask.execute(
+        new CreateTaskCommand(
+          "human",
+          agent,
+          input,
+          "http",
+          workspace || undefined,
+        ),
+      );
       return c.json(reader().annotate(task), 201);
     } catch (e) {
       return fail(c, e);
@@ -102,7 +106,9 @@ export function taskRoutes(app: Hono, deps: TaskServiceDeps): void {
     try {
       const id = c.req.param("id");
       const seq = asked as number | undefined;
-      const task = await replyTask(http, "human", id, message, seq);
+      const task = await deps.tasks.replyTask.execute(
+        new ReplyTaskCommand("human", id, message, "http", seq),
+      );
       return c.json(reader().annotate(task));
     } catch (e) {
       return fail(c, e);
