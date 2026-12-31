@@ -26,8 +26,7 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
     },
     new FakeDefinitions([anAgentSpec({ maxBudgetUsd: 5 })]),
     {
-      taskWorkspace: () =>
-        over.error ? { error: over.error } : { workspace: "/w" },
+      execute: () => (over.error ? { error: over.error } : { workspace: "/w" }),
     },
     {
       execute: () => {
