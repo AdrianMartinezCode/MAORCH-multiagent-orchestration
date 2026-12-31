@@ -30,11 +30,10 @@ import {
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
 import type { Clock } from "../../src/ports/clock.ts";
-import type { Definitions } from "../../src/ports/definitions.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Ids } from "../../src/ports/ids.ts";
 import type { Store } from "../../src/ports/store/store.ts";
-import { agentApi, definitionsRepositories } from "./agents.ts";
+import { projectDeps, type TestProject } from "./agents.ts";
 
 export const taskPorts = (
   store: Store,
@@ -53,6 +52,7 @@ export const taskApi = ({
   events = new EventBus(),
   gate,
   effects,
+  project,
   ...deps
 }: Omit<
   Parameters<typeof taskModule>[0],
@@ -66,12 +66,12 @@ export const taskApi = ({
   | "projectRoot"
 > &
   Omit<Parameters<typeof gateModule>[0], "store"> & {
-    definitions: Definitions;
+    project: TestProject;
     store: FeatureDeps["store"];
     events?: EventPublisher | undefined;
   }): TaskModule & QuestionModule => {
   const lifecycle = taskPorts(whole(deps.store), events, deps.clock);
-  const agents = agentModule(definitionsRepositories(deps.definitions));
+  const agents = agentModule(project);
   return {
     ...taskModule({
       ...deps,
@@ -79,7 +79,7 @@ export const taskApi = ({
       listAgents: agents.list,
       resolveTaskTarget: agents.resolveTaskTarget,
       findAgent: agents.find,
-      projectRoot: deps.definitions.root,
+      projectRoot: project.root,
       events,
       lifecycle,
     }),
@@ -160,7 +160,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     tasks: TaskModule & QuestionModule;
     approvals: ApprovalUseCases;
   } => ({
-  ...agentApi(deps.definitions),
+  ...projectDeps(deps.project),
   ...deps,
   tasks: taskApi(deps),
   approvals: approvalApi(deps),

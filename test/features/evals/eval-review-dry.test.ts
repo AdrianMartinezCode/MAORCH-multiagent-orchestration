@@ -3,12 +3,12 @@
 // model, so nothing is spent. The lead reads, records, concludes and makes one
 // propose_change call of two items; the gate asks once, nothing is written
 // until the human's grant, and the replay records both proposals and their tasks.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
@@ -23,7 +23,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { agentApi } from "../../support/agents.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import {
   approvalApi,
@@ -145,7 +145,7 @@ function setup(script = SCRIPT) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const definitions = fsDefinitions(AGENTS);
+  const project = fsProject(AGENTS);
   const native = new NativeRunner({
     clock: systemClock,
     store,
@@ -156,17 +156,13 @@ function setup(script = SCRIPT) {
     tasks: taskApi({
       store,
       gate,
-      definitions,
+      project,
       clock: systemClock,
       ...hostPorts,
     }),
-    definitions: {
-      ...definitions,
-      root: { ...definitions.root, definitionsDir: repo.dir },
-    },
-    ...agentApi({
-      ...definitions,
-      root: { ...definitions.root, definitionsDir: repo.dir },
+    ...projectDeps({
+      ...project,
+      root: { ...project.root, definitionsDir: repo.dir },
     }),
   });
   const agent = new Agent({

@@ -1,5 +1,6 @@
 // The runner's real ports over the task service and the Prolog gate (ADR 0162 §4):
 // a trial task as `evals:<run>`, its worktree, and a case's command through eval_check.
+
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -11,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import {
@@ -22,6 +22,7 @@ import { systemClock } from "../../clock.ts";
 import { gitRepo } from "../../git.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject } from "../../support/agents.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import { withTasks } from "../../support/tasks.ts";
 
@@ -68,7 +69,7 @@ const deps = () =>
     clock: systemClock,
     ids: systemIds,
     store,
-    definitions: fsDefinitions(agentsDir),
+    project: fsProject(agentsDir),
     workspace: hostPorts.workspace,
     ...prolog(agentsDir),
   });

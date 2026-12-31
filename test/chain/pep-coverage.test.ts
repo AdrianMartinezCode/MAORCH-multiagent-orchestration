@@ -2,6 +2,7 @@
 // native path (`runTool`) and through the real agentbus MCP handler, then code
 // and capability tools, the task API and the hook, with a gate that denies and
 // one that allows. Static: effect writes only in allow-listed files.
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -9,7 +10,6 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterAll, expect, it } from "vitest";
 import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
-import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
@@ -27,7 +27,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
-import { agentApi } from "../support/agents.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
 import { approvalApi, taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
@@ -127,13 +127,13 @@ async function viaAgentbus(
     message: world.trigger(thread),
     workdir: world.root,
   });
-  const definitions = fsDefinitions(world.agentsDir);
+  const project = fsProject(world.agentsDir);
   const deps = {
     store: world.store,
     tasks: taskApi({
       store: world.store,
       gate,
-      definitions,
+      project,
       clock: systemClock,
       ...hostPorts,
     }),
@@ -141,8 +141,7 @@ async function viaAgentbus(
     events: new EventBus(),
     approvals: approvalApi({ store: world.store }),
     workspace: hostPorts.workspace,
-    definitions,
-    ...agentApi(definitions),
+    ...projectDeps(project),
     ids: hostPorts.ids,
     clock: systemClock,
   };
@@ -245,11 +244,11 @@ it.each(
     ),
   ),
 )("%s %s: a denying gate leaves no effect", async (path, name) => {
-  const { deps } = world.taskDeps(DENY);
+  const { deps, project } = world.taskDeps(DENY);
   const effects = newEffectSink();
   const before = allTasks();
   await expect(
-    taskCalls[name](taskApi({ ...deps, effects }), path),
+    taskCalls[name](taskApi({ ...deps, project, effects }), path),
   ).rejects.toMatchObject({ kind: "denied" });
   expect(effects.effects).toEqual([]);
   expect(allTasks()).toEqual(before);
@@ -259,9 +258,9 @@ it.each([
   ["external", "createTask", "create_task"],
   ["http", "replyTask", "reply_task"],
 ] as const)("%s %s: an allow records one effect", async (path, name, kind) => {
-  const { deps } = world.taskDeps(ALLOW);
+  const { deps, project } = world.taskDeps(ALLOW);
   const effects = newEffectSink();
-  await taskCalls[name](taskApi({ ...deps, effects }), path);
+  await taskCalls[name](taskApi({ ...deps, project, effects }), path);
   expect(effects.effects).toEqual([{ kind }]);
 });
 

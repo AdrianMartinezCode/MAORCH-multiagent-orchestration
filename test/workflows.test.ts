@@ -1,10 +1,10 @@
 // Workflows (ADR 0108): folders of markdown of any shape, a router built from
 // frontmatter on every read, attached to agents and teams by name.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import {
@@ -21,7 +21,7 @@ import { readWorkflow } from "../src/features/workflows/app/tool.ts";
 import { main } from "../src/main/cli-main.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "workflows");
 let root: string;
@@ -417,7 +417,7 @@ describe("gate", () => {
           })
         ).decision;
       const tool = (workflow: string) =>
-        readWorkflow(agentApi(fsDefinitions(agents)), spec, {
+        readWorkflow(projectDeps(fsProject(agents)), spec, {
           kind: "read_workflow",
           workflow,
         });
@@ -456,15 +456,15 @@ describe("an agents folder not named agents (--agents ./crew)", () => {
       "---\nname: Team dev\ndescription: Does things\nlead: lead\nmembers: []\nworkflows: [flow]\n---\nCharter.\n",
     );
     wf("workflows", "flow");
-    const defs = fsDefinitions(join(root, "crew"));
-    const spec = defs.spec("lead");
+    const defs = fsProject(join(root, "crew"));
+    const spec = defs.agents.find("lead");
     expect(spec?.team).toBe("dev");
     expect(spec?.teamRole).toBe("lead");
     expect(spec?.workflows?.map((w) => w.name)).toEqual(["flow"]);
     // Added after the load, as in the sub-workflow tests above.
     md("workflows/flow/a.md", "name: a\ndescription: d\nagent: lead");
     expect(
-      readWorkflow(agentApi(defs), spec as AgentSpec, {
+      readWorkflow(projectDeps(defs), spec as AgentSpec, {
         kind: "read_workflow",
         workflow: "flow",
       }),

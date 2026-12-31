@@ -2,15 +2,16 @@
 // from the same plugin, or from a task whose workspace is inside that plugin's
 // repo. Two throwaway plugins, `audio` and `text`, both accepting tasks from
 // anyone, so only the reach rule answers.
+
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { Action } from "../src/core/domain/action.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
 const CORE = join(import.meta.dirname, "..");
@@ -41,11 +42,11 @@ function plugin(id: string, agents: string[]): PluginRoot & { repo: string } {
 
 const AUDIO = plugin("audio", ["mixer", "helper"]);
 const TEXT = plugin("text", ["x"]);
-const defs = fsDefinitions(AGENTS, [AUDIO, TEXT]);
+const defs = fsProject(AGENTS, [AUDIO, TEXT]);
 const { gate } = prolog(AGENTS, { plugins: [AUDIO, TEXT] });
 
 const spec = (id: string) => {
-  const found = defs.spec(id);
+  const found = defs.agents.find(id);
   if (!found) throw new Error(`no agent ${id}`);
   return found;
 };

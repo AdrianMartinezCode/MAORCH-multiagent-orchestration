@@ -1,12 +1,12 @@
 // Adaptive workflows (ADR 0120): the plan tools offered to agents that read an
 // adaptive workflow, the gate rule `adaptive_workflow/2`, running the tools on
 // a run's task, and the plan in the workflows and tasks routes.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -19,7 +19,7 @@ import {
 import type { FeatureAction } from "../src/features/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
@@ -98,7 +98,7 @@ const call = (
   if ("error" in parsed) return `error: ${parsed.error}`;
   return runPlanTool(parsed.action as unknown as PlanAction, {
     store,
-    ...agentApi(fsDefinitions(agentsDir)),
+    ...projectDeps(fsProject(agentsDir)),
     spec: spec(who),
     thread,
   });

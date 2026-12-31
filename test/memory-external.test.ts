@@ -1,12 +1,12 @@
 // Outside sessions list and read any agent's notes and propose an edit or a
 // delete of one note; the note changes only when the human confirms that one
 // change (ADR 0169).
+
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -23,7 +23,7 @@ import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 
 let h: Harness;
@@ -91,7 +91,7 @@ const page = (path: string, init: RequestInit = {}, bearer = "page-token") =>
 const ctx = () => ({
   store: h.store,
   memoryRoot,
-  ...agentApi(fsDefinitions(join(h.root, "agents"))),
+  ...projectDeps(fsProject(join(h.root, "agents"))),
 });
 
 // ---- notes on disk ----

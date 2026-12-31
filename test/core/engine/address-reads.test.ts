@@ -1,7 +1,7 @@
 // Teams are read only to resolve a `team:<id>` address, and then once
 // (ADR 0096). A call that names no team reads none.
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../../src/core/app/act.ts";
 import {
@@ -9,7 +9,7 @@ import {
   UnknownAgentError,
 } from "../../../src/core/app/post.ts";
 import { ALLOW, World } from "../../chain/world.ts";
-import { definitionDeps } from "../../support/agents.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
 
 let world: World;
 beforeEach(() => {
@@ -19,9 +19,9 @@ afterEach(() => world.cleanup());
 
 /** A human post over the world's folders, and the team reads it will make. */
 function human() {
-  const definitions = fsDefinitions(world.agentsDir);
-  const deps = definitionDeps(definitions);
-  const reads = vi.spyOn(definitions, "teams");
+  const project = fsProject(world.agentsDir);
+  const deps = projectDeps(project);
+  const reads = vi.spyOn(project.teams, "all");
   const post = (to: string) =>
     postFromHuman(world.store, deps, { to, body: "hi" }, systemIds);
   return { post, reads };
@@ -29,8 +29,8 @@ function human() {
 
 /** One tool call of `lead`, with the team reads made during it. */
 async function toolCall(name: string, args: Record<string, unknown>) {
-  const { ctx } = world.context(ALLOW);
-  const reads = vi.spyOn(ctx.definitions, "teams");
+  const { ctx, project } = world.context(ALLOW);
+  const reads = vi.spyOn(project.teams, "all");
   const outcome = await runTool({ id: "c1", name, args }, ctx);
   return { outcome, ctx, reads };
 }

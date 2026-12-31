@@ -2,15 +2,16 @@
 // E1b): `shared:<plugin>.<name>` is the plugin's shared skill, `shared:<name>`
 // is always core's, a plugin never overrides a core skill; a plugin agent
 // works in the plugin's repo and only inside the manifest's workspaces.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import { skillPlugins } from "../src/core/agent/domain/model/skill.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -148,8 +149,8 @@ describe("a plugin's shared skills", () => {
     const root = plugin("scoped-audio", {
       "agents/mixer/agent.md": agentMd("skills: [shared:video.eq]\n"),
     });
-    const ids = fsDefinitions(agentsDir, [root])
-      .specs()
+    const ids = fsProject(agentsDir, [root])
+      .agents.all()
       .map((s) => s.id)
       .sort();
     expect(ids).toEqual(["audio.reviewer", "base"]);
@@ -213,8 +214,8 @@ describe("a plugin agent's workspaces", () => {
     const root = plugin("ws-scoped-audio", {
       "agents/mixer/agent.md": agentMd("workspace: ../elsewhere\n"),
     });
-    const ids = fsDefinitions(agentsDir, [root])
-      .specs()
+    const ids = fsProject(agentsDir, [root])
+      .agents.all()
       .map((s) => s.id)
       .sort();
     expect(ids).toEqual(["audio.reviewer", "base"]);

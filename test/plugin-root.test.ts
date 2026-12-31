@@ -1,6 +1,7 @@
 // The root of a plugin (core today): where its definitions, its git repo and
 // its server's own files are. One pure module builds it from an agents dir, so
 // no other file derives a root with `dirname(agentsDir)` (ADR 0154).
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -11,11 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   corePluginRoot,
   pluginRootOfAgent,
 } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const only = (root: string) => ({
@@ -48,10 +49,10 @@ it("pluginRootOfAgent gives the root of the agents dir the agent folder is in", 
   );
 });
 
-it("fsDefinitions carries the core plugin root of its agents dir", () => {
+it("fsProject carries the core plugin root of its agents dir", () => {
   const agentsDir = join(tmp, "agents");
   mkdirSync(agentsDir);
-  expect(fsDefinitions(agentsDir).root).toEqual(only(tmp));
+  expect(fsProject(agentsDir).root).toEqual(only(tmp));
 });
 
 it("only plugin-root.ts derives a root with dirname of an agents or agent dir", () => {

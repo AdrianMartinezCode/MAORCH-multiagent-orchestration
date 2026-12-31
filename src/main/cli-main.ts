@@ -16,7 +16,6 @@ import {
 import { gate } from "../adapters/in/cli/gate-command.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
-import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
@@ -254,7 +253,7 @@ export async function main(
     tasks,
     approvals,
     db: values.db,
-    ...definitionsOf(values.agents, values.db, io, values.memory),
+    ...entitiesOf(values.agents, values.db, io, values.memory),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -427,7 +426,7 @@ async function worktreesCommand(
     store = openReadOnlyStore(values.db);
     const ctx = {
       store,
-      ...definitionsOf(values.agents, values.db, io, values.memory),
+      ...entitiesOf(values.agents, values.db, io, values.memory),
       out: io.out,
     };
     const dir = values.worktrees !== undefined && {
@@ -446,12 +445,12 @@ async function worktreesCommand(
 }
 
 /**
- * The definitions of `agentsDir` and the registry's plugins too, read when a
+ * The agents, teams and workflows of `agentsDir` and the registry's plugins too, read when a
  * command asks, so `send audio.mixer` works as it does on the server (ADR 0154).
  * An unreadable registry loads no plugins and warns once, so core still works,
  * as on the server.
  */
-function definitionsOf(
+function entitiesOf(
   agentsDir: string,
   db: string,
   io: MainIO,
@@ -471,10 +470,7 @@ function definitionsOf(
       return [];
     }
   };
-  return {
-    definitions: fsDefinitions(agentsDir, roots),
-    ...entityDeps(agentsDir, roots, memoryDir),
-  };
+  return entityDeps(agentsDir, roots, memoryDir);
 }
 
 /**
@@ -504,7 +500,6 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
-  const definitions = fsDefinitions(agentsDir, plugins);
   const entities = entityDeps(agentsDir, plugins, memoryDir);
   return {
     store,
@@ -531,7 +526,6 @@ async function taskDeps(
       listPendingQuestions: tasks.listPendingQuestions,
     },
     gate,
-    definitions,
     workspace: gitWorkspace,
     clock: systemClock,
     ids: systemIds,

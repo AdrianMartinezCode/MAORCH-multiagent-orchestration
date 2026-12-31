@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
@@ -24,6 +23,7 @@ import {
   markRemoving,
 } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The apply step of the worktree and branch sweep, removal only
@@ -142,7 +142,7 @@ const now = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh = fakeGh().gh) =>
   planSweep({
     store,
-    specs: fsDefinitions(agents).specs,
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,

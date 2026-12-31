@@ -128,7 +128,7 @@ export function reportSignals(
         signal: signal.key,
       },
     );
-    // A target the definitions no longer know, or a task that went away, is skipped.
+    // A target no agent or team has any more, or a task that went away, is skipped.
     if ("report" in opened) made.push(opened.report);
   }
   return made;

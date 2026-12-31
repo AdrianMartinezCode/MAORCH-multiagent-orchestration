@@ -1,10 +1,10 @@
 // runner: code, the agent's own run(turn) from agent.ts (ADR 0084).
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -15,7 +15,7 @@ import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
@@ -50,13 +50,12 @@ beforeEach(() => {
         store,
         gate,
         approvals: approvalApi({ store, events: bus }),
-        definitions: fsDefinitions(agentsDir),
-        ...agentApi(fsDefinitions(agentsDir)),
+        ...projectDeps(fsProject(agentsDir)),
         events: bus,
         tasks: taskApi({
           store,
           gate,
-          definitions: fsDefinitions(agentsDir),
+          project: fsProject(agentsDir),
           clock: systemClock,
           events: bus,
           ...hostPorts,

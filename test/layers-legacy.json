@@ -162,7 +162,6 @@
   "src/features/plugins/ports/source.ts",
   "src/features/workflows/app/tool.ts",
   "src/ports/clock.ts",
-  "src/ports/definitions.ts",
   "src/ports/events.ts",
   "src/ports/gate.ts",
   "src/ports/ids.ts",

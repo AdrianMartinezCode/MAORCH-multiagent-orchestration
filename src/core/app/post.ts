@@ -1,4 +1,3 @@
-import type { Definitions } from "../../ports/definitions.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import { UnknownTeamError } from "../agent/domain/errors/unknown-team.error.ts";
@@ -15,7 +14,6 @@ export const newThread = (ids: Ids) => `t-${ids.shortId()}`;
 
 /** What posting a message asks of the agents. */
 export type PostDeps = {
-  definitions: Definitions;
   agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
   /** The `agents/` folder, named in the error. */
   agentsDir: string;

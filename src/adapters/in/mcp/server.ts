@@ -20,7 +20,6 @@ import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
@@ -36,7 +35,6 @@ export type AgentbusDeps = {
   gate: Gate;
   approvals: ApprovalUseCases;
   events: EventPublisher;
-  definitions: Definitions;
   ids: Ids;
   clock: Clock;
   /** For the plugin tools (ADR 0160). */
@@ -95,7 +93,6 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       spec,
       agent: turn.agent,
       gate: deps.gate,
-      definitions: deps.definitions,
       agents: deps.agents,
       listPlugins: deps.listPlugins,
       workflows: deps.workflows,

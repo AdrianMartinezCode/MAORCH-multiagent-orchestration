@@ -22,7 +22,6 @@ import type {
   FeatureStore,
 } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
@@ -34,7 +33,6 @@ import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
-import { fsDefinitions } from "../../out/definitions/definitions.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
@@ -88,8 +86,6 @@ export type AppDeps = {
   ids: Ids;
   /** Normalises the folder a new task names; git on this machine by default. */
   workspace?: Workspace;
-  /** The definition files; `main/` builds it, tests may leave it out for one on `agentsDir`. */
-  definitions?: Definitions;
   /** Which agents each agent can reach, from `reachable/2`. */
   reaches: Reaches;
   /** Which agents each agent may hand a task to, from `hands_task/2` (ADR 0104); none by default. */
@@ -142,7 +138,6 @@ const errorMessage = (e: unknown) =>
 /** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
 export function createApp(deps: AppDeps): Hono {
   const { store, agentsDir, memoryRoot } = deps;
-  const definitions = deps.definitions ?? fsDefinitions(agentsDir);
   const entities: EntityDeps = {
     agents: deps.agents,
     listPlugins: deps.listPlugins,
@@ -254,7 +249,7 @@ export function createApp(deps: AppDeps): Hono {
     try {
       const msg = postFromHuman(
         store,
-        { definitions, ...entities },
+        entities,
         { to, body, thread },
         deps.ids,
       );
@@ -288,7 +283,7 @@ export function createApp(deps: AppDeps): Hono {
       ),
     );
   });
-  threadRoutes(app, { store, definitions });
+  threadRoutes(app, { store, workflows: deps.workflows });
   metricsRoutes(app, { store, agents: deps.agents });
   gateApiRoutes(app, {
     store,
@@ -297,7 +292,6 @@ export function createApp(deps: AppDeps): Hono {
   externalRoutes(app, {
     store,
     tasks: deps.tasks,
-    definitions,
     ...entities,
     clock: deps.clock,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
@@ -312,7 +306,6 @@ export function createApp(deps: AppDeps): Hono {
         tasks: deps.tasks,
         approvals: deps.approvals,
         gate,
-        definitions,
         ...entities,
         workspace,
         clock: deps.clock,
@@ -366,7 +359,6 @@ export function createApp(deps: AppDeps): Hono {
       gate,
       approvals: deps.approvals,
       events,
-      definitions,
       ...entities,
       ids: deps.ids,
       clock: deps.clock,
@@ -393,7 +385,6 @@ export function createApp(deps: AppDeps): Hono {
         tasks: deps.tasks,
         approvals: deps.approvals,
         gate,
-        definitions,
         ...entities,
         workspace,
         clock: deps.clock,

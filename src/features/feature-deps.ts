@@ -28,7 +28,6 @@ import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import type { Clock } from "../ports/clock.ts";
-import type { Definitions } from "../ports/definitions.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Gate } from "../ports/gate.ts";
 import type { Ids } from "../ports/ids.ts";
@@ -95,7 +94,6 @@ export type FeatureDeps = {
   /** The approval's use cases (ADR 0206). */
   approvals: ApprovalUseCases;
   gate: Gate;
-  definitions: Definitions;
   /** Normalises the folder a new task names (ADR 0073). */
   workspace: Workspace;
   clock: Clock;

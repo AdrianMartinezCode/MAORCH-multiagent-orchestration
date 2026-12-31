@@ -27,7 +27,7 @@ export class ScorecardsError extends Error {
   }
 }
 
-/** What the scorecards are built from: the definitions, the profiles, the facts and the versions. */
+/** What the scorecards are built from: the agents and teams, the profiles, the facts and the versions. */
 export type ScorecardsInput = {
   specs: AgentSpec[];
   teams: Team[];

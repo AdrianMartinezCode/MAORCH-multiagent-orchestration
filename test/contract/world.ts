@@ -3,6 +3,7 @@
 // under a fixed date, and the app built as `startStack` builds it, without a
 // server. Nothing reads the repo's agents/, teams/, workflows/ or data/, no
 // model is called and nothing is spawned by the fakes.
+
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
@@ -10,7 +11,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { vi } from "vitest";
-import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
@@ -28,6 +28,7 @@ import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
 import { Masker } from "../features/golden.ts";
+import { fsProject } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { taskPorts } from "../support/tasks.ts";
 
@@ -273,7 +274,7 @@ export type Opened = {
   app: Hono;
   store: SqliteStore;
   events: EventBus;
-  definitions: ReturnType<typeof fsDefinitions>;
+  project: ReturnType<typeof fsProject>;
   memoryRoot: string;
   /** The turns whose tokens `/mcp` accepts. */
   turns: TurnRegistry;
@@ -332,7 +333,7 @@ export async function buildWorld(): Promise<World> {
         clock: systemClock,
       }),
     );
-  const definitions = fsDefinitions(agentsDir, pluginRoots);
+  const project = fsProject(agentsDir, pluginRoots);
   const prologOpts = {
     engine,
     rulesDir: RULES,
@@ -378,7 +379,7 @@ export async function buildWorld(): Promise<World> {
             : { workspace: requested };
         },
       },
-      definitions,
+      project,
       ...prolog,
       ...over,
       rulesDir: RULES,
@@ -398,7 +399,7 @@ export async function buildWorld(): Promise<World> {
       app,
       store,
       events,
-      definitions,
+      project,
       memoryRoot,
       turns,
       request: async (path, init = {}) =>

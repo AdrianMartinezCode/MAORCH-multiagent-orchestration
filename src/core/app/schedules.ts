@@ -1,7 +1,6 @@
 // Schedules (ADR 0038): when a schedule is due, and firing it as a message.
 
 import type { Clock } from "../../ports/clock.ts";
-import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
@@ -38,7 +37,6 @@ export type FireDeps = {
   store: Pick<MessageQueue, "enqueue"> &
     Transactional &
     Pick<Repositories, "schedules">;
-  definitions: Definitions;
   agents: Pick<AgentUseCases, "exists">;
   events?: EventPublisher;
   warn: (line: string) => void;

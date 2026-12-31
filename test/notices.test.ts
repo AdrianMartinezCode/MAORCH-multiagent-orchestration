@@ -10,7 +10,6 @@ import {
 } from "../src/adapters/in/cli/notices-command.ts";
 import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
 import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   deliverNotices,
@@ -24,7 +23,7 @@ import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
-import { definitionDeps } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { seedQuestion } from "./support/seed-question.ts";
@@ -121,7 +120,7 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(() =>
       parseTarget(
         h.store,
-        definitionDeps(fsDefinitions(agentsDir)),
+        projectDeps(fsProject(agentsDir)),
         A.caller,
         "task:t_theirs",
       ),
@@ -129,7 +128,7 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(() =>
       parseTarget(
         h.store,
-        definitionDeps(fsDefinitions(agentsDir)),
+        projectDeps(fsProject(agentsDir)),
         A.caller,
         "agent:nope",
       ),
@@ -137,7 +136,7 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(() =>
       parseTarget(
         h.store,
-        definitionDeps(fsDefinitions(agentsDir)),
+        projectDeps(fsProject(agentsDir)),
         A.caller,
         "thread:main",
       ),
@@ -145,7 +144,7 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(
       parseTarget(
         h.store,
-        definitionDeps(fsDefinitions(agentsDir)),
+        projectDeps(fsProject(agentsDir)),
         A.caller,
         "thread:task:t_mine",
       ),
@@ -156,7 +155,7 @@ describe("session subscriptions (ADR 0118)", () => {
       A,
       parseTarget(
         h.store,
-        definitionDeps(fsDefinitions(agentsDir)),
+        projectDeps(fsProject(agentsDir)),
         A.caller,
         "agent:writer",
       ),

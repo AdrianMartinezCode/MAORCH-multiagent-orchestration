@@ -18,7 +18,6 @@ import { teamContext } from "../../../core/agent/domain/model/team-context.ts";
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import { agentDirOf, agentNamesFor } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
@@ -89,10 +88,11 @@ export function loadTeams(
   return load;
 }
 
-/** The teams of the project that owns `agentsDir`, as `Definitions` declares them. */
-export function teamSource(
-  agentsDir: string,
-): Pick<Definitions, "teamsDir" | "teams"> {
+/** The teams of the project that owns `agentsDir`, and the folder they are in. */
+export function teamSource(agentsDir: string): {
+  teamsDir: string;
+  teams(): TeamLoad;
+} {
   return {
     teamsDir: teamsDirFor(agentsDir),
     teams: () => loadTeams(agentsDir),

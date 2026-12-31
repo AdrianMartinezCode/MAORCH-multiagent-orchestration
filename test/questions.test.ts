@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
@@ -24,7 +23,7 @@ import {
 } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
@@ -123,20 +122,19 @@ describe("a native agent asks", () => {
     h.writeAgent("planner", []);
     const trigger = h.fromHuman("planner", "go");
     const gate = prolog(join(h.root, "agents")).gate;
-    const definitions = fsDefinitions(join(h.root, "agents"));
+    const project = fsProject(join(h.root, "agents"));
     const clock = systemClock;
     const deps = {
       clock,
       store: crashOnNextCommit(h.store),
       gate,
       ...hostPorts,
-      definitions,
-      ...agentApi(definitions),
+      ...projectDeps(project),
       approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
         store: h.store,
         gate,
-        definitions,
+        project,
         clock,
         ...hostPorts,
       }),

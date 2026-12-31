@@ -5,7 +5,6 @@ import {
   type CapabilityConnector,
   capabilityHost,
 } from "../src/adapters/out/capabilities/session.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import {
   FakeModel,
@@ -24,7 +23,7 @@ import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 export const { text, toolCall } = FakeModel;
@@ -99,7 +98,7 @@ export class Harness {
       granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
     }).gate;
     const gate = opts.gate ? opts.gate(real) : real;
-    const definitions = fsDefinitions(join(this.root, "agents"));
+    const project = fsProject(join(this.root, "agents"));
     const native = new NativeRunner({
       clock: systemClock,
       store,
@@ -111,14 +110,13 @@ export class Harness {
       },
       ...(opts.events && { events: opts.events }),
       ...hostPorts,
-      definitions,
-      ...agentApi(definitions),
+      ...projectDeps(project),
       approvals: approvalApi({ store, events: opts.events }),
       ...(opts.connect && { capabilities: capabilityHost(opts.connect) }),
       tasks: taskApi({
         store,
         gate,
-        definitions,
+        project,
         clock: systemClock,
         events: opts.events,
         ...hostPorts,

@@ -47,7 +47,7 @@ Requirements:
 | `main`, `src/cli.ts` | everything | everything |
 | `web/src` | `src/contract/` only | |
 
-Domain and app read no clock (`Clock`), make no ids (`Ids`), read no environment (`main` passes values in) and touch no disk (`Definitions`, `Workspace`, the store ports). Outside `src/features/`, only `main` and `contract` reach a feature's own files.
+Domain and app read no clock (`Clock`), make no ids (`Ids`), read no environment (`main` passes values in) and touch no disk (the repositories of agents, teams, plugins and workflows, `Workspace`, the store ports). Outside `src/features/`, only `main` and `contract` reach a feature's own files.
 
 ## Tool-call chain and feature registry
 

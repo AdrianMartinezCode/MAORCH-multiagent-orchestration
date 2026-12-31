@@ -11,7 +11,6 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
@@ -22,6 +21,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
@@ -143,7 +143,7 @@ const now = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh) =>
   planSweep({
     store,
-    specs: fsDefinitions(agents).specs,
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,

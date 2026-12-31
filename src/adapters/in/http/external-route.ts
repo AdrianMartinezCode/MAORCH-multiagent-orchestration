@@ -14,7 +14,6 @@ import {
 import type { ReadTaskFeedPort } from "../../../core/task/ports/in/read-task-feed.port.ts";
 import { ReadTaskFeedQuery } from "../../../core/task/queries/read-task-feed/read-task-feed.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { bearer } from "./auth.ts";
 import { pause, TASK_POLL_MS } from "./sse.ts";
@@ -31,7 +30,6 @@ export function externalRoutes(
   deps: {
     store: NoticeStore & Pick<Repositories, "externals" | "tasks">;
     tasks: { readTaskFeed: ReadTaskFeedPort };
-    definitions: Definitions;
     clock: Clock;
     pollMs?: number;
   } & EntityDeps,

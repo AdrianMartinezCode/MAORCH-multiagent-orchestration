@@ -19,7 +19,6 @@ import {
   loadAllAgents,
   loadAllSpecs,
 } from "../adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
 import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
@@ -165,8 +164,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     warn,
   });
-  const definitions = fsDefinitions(agentsDir, pluginRoots);
-  // Beside `definitions` until its readers switch to these (ADR 0206).
   const entities = entityDeps(agentsDir, pluginRoots, opts.memoryDir);
   const workspace = gitWorkspace;
   const capabilities = capabilityHost();
@@ -187,7 +184,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const cancels = new CancelRegistry(clock);
   cancels.follow(events);
   const token = ids.token();
-  const { serverRoot } = definitions.root;
+  const { serverRoot } = entities.projectRoot;
   // config/events.json, then each agent's own events.json (ADR 0085), then
   // those of the plugins whose code is trusted and current (ADR 0154).
   const sources = addPluginSources(
@@ -271,7 +268,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     ids,
     workspace,
-    definitions,
     gate,
     approvals,
     reaches,
@@ -294,7 +290,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     tasks,
     gate,
     approvals,
-    definitions,
     ...entities,
     ids,
     capabilities,
@@ -334,7 +329,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       approvals,
       ids,
       clock,
-      definitions,
       ...entities,
       events,
       cancels,
@@ -376,7 +370,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       tasks,
       approvals,
       gate,
-      definitions,
       ...entities,
       workspace,
       clock,
@@ -418,7 +411,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     dispatcher,
     fireSchedules: (now) =>
       fireDueSchedules(
-        { store, definitions, ...entities, events, warn, clock, ids },
+        { store, ...entities, events, warn, clock, ids },
         sources.schedules,
         now,
       ),

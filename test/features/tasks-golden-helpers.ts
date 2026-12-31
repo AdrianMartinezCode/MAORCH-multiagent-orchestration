@@ -18,7 +18,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { loadSpecs } from "../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
@@ -44,7 +43,7 @@ import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
-import { agentApi } from "../support/agents.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
@@ -300,19 +299,18 @@ export class TasksWorld {
     const trigger = this.trigger(agent, thread);
     const a = this.loadAgent(agent);
     const audit: AuditEntry[] = [];
-    const definitions = fsDefinitions(this.agentsDir);
+    const project = fsProject(this.agentsDir);
     const ctx: ActContext = {
       trigger,
       spec: a.load(),
       agent: a,
       gate: this.gate,
       thread: threadContext(this.store, trigger),
-      definitions,
-      ...agentApi(definitions),
+      ...projectDeps(project),
       tasks: taskApi({
         store: this.store,
         gate: this.gate,
-        definitions,
+        project,
         clock: systemClock,
         ...hostPorts,
       }),
@@ -442,7 +440,7 @@ export class TasksWorld {
       store,
       gate: this.gate,
       workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
+      project: fsProject(this.agentsDir),
     });
   }
 

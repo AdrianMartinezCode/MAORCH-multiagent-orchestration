@@ -4,7 +4,6 @@
 
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";
-import type { Definitions } from "../../ports/definitions.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type {
   Subscriber,
@@ -90,9 +89,8 @@ function actionable(e: TaskEvent): boolean {
   return e.type === "run.stalled" && e.data.resumed !== true;
 }
 
-/** What checking a target reads of the definitions. */
+/** What checking a target reads of the agents. */
 export type NoticeDeps = {
-  definitions: Definitions;
   agents: Pick<AgentUseCases, "exists">;
 };
 

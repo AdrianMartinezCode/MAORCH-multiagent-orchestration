@@ -1,6 +1,5 @@
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";
-import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { Gate, ThreadContext } from "../../ports/gate.ts";
 import type { Ids } from "../../ports/ids.ts";
@@ -97,10 +96,7 @@ export type AgentUseCases = {
   resolveTaskTarget: ResolveTaskTargetPort;
 };
 
-/**
- * What stands beside `definitions` until its readers switch to it (ADR 0206):
- * the queries, the workflows and the project's folders.
- */
+/** What every entry point and turn gets of the project: its agents, teams, plugins, workflows and folders. */
 export type EntityDeps = {
   agents: AgentUseCases;
   listPlugins: ListPluginsPort;
@@ -148,8 +144,6 @@ export type ActContext = {
   spec: AgentSpec;
   agent: AgentFolderReader;
   gate: Gate;
-  /** Teams, for `team:<id>` addresses (ADR 0096); agents and workflows for the feature tools. */
-  definitions: Definitions;
   /** Fresh ids for what the call creates, such as a task (ADR 0142). */
   ids: Ids;
   /** The time, for what the call records (ADR 0142). */

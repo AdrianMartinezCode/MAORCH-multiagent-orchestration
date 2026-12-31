@@ -4,7 +4,6 @@
 // the turn in one transaction.
 
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
@@ -39,7 +38,6 @@ export type CodeRunnerDeps = {
   approvals: ApprovalUseCases;
   ids: Ids;
   clock: Clock;
-  definitions: Definitions;
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;

@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { models as modelsCommand } from "../src/adapters/in/cli/models-command.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ModelCatalog } from "../src/core/app/models/catalog.ts";
 import { ChainModel } from "../src/core/app/models/chain.ts";
@@ -13,7 +12,7 @@ import type { TurnEvent } from "../src/core/domain/turn.ts";
 import type { ModelAdapter } from "../src/ports/model.ts";
 import type { ModelFactory, ModelSpec } from "../src/ports/models.ts";
 import { systemClock } from "./clock.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 
 /** The `models` command asks nothing about approvals. */
 const unused = (): never => {
@@ -223,8 +222,7 @@ describe("pnpm cli models", () => {
           store: undefined as never,
           tasks: undefined as never,
           approvals: noApprovals,
-          definitions: fsDefinitions(join(root, "agents")),
-          ...agentApi(fsDefinitions(join(root, "agents"))),
+          ...projectDeps(fsProject(join(root, "agents"))),
           out: (l) => lines.push(l),
         },
         systemClock,
@@ -277,8 +275,7 @@ describe("pnpm cli models", () => {
           store: undefined as never,
           tasks: undefined as never,
           approvals: noApprovals,
-          definitions: fsDefinitions(join(root, "agents")),
-          ...agentApi(fsDefinitions(join(root, "agents"))),
+          ...projectDeps(fsProject(join(root, "agents"))),
           out: (l) => lines.push(l),
         },
         systemClock,

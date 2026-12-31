@@ -10,7 +10,6 @@ import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { Store } from "../../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../../out/claude/instances.ts";
@@ -40,8 +39,6 @@ export type CommandContext = {
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;
   agentsDir: string;
-  /** The definition files; `main/` builds it on `agentsDir`. */
-  definitions: Definitions;
   out: (line: string) => void;
   /**
    * Maintenance only `serve` asks for. `start` calls it once it holds the

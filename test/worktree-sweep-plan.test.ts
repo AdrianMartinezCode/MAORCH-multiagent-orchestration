@@ -10,7 +10,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import {
   planSweep,
@@ -20,6 +19,7 @@ import {
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
@@ -147,7 +147,7 @@ function unpushed(extra: Partial<NewTask> = {}) {
 const plan = (days = 30, gh: Gh = fakeGh()) =>
   planSweep({
     store,
-    specs: fsDefinitions(agents).specs,
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: false,

@@ -1,5 +1,5 @@
 // The use cases of a task's lifecycle, built by hand over one store and event
-// bus (ADR 0206). The server needs them before the gate and the definitions
+// bus (ADR 0206). The server needs them before the gate and the agents
 // exist; `task.module.ts` builds the rest over them.
 
 import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";

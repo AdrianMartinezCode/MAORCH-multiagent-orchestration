@@ -3,11 +3,11 @@
 // over a temp database; the evals lead closes the report with close_report and
 // the verdict reaches the builder's thread. The hub is the real one over the
 // store, so the investigation is a real task.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
@@ -25,7 +25,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { agentApi, definitionDeps } from "../../support/agents.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -44,7 +44,7 @@ beforeEach(() => {
   setReportDeps({
     store,
     tasks: taskPorts(store),
-    ...definitionDeps(fsDefinitions(AGENTS)),
+    ...projectDeps(fsProject(AGENTS)),
     ids: { taskId: () => `t_inv${++n}` },
     events: { emit: (e: unknown) => void events.push(e) },
   } as unknown as FeatureDeps);
@@ -83,12 +83,11 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     tasks: taskApi({
       store,
       gate,
-      definitions: fsDefinitions(AGENTS),
+      project: fsProject(AGENTS),
       clock: systemClock,
       ...hostPorts,
     }),
-    definitions: fsDefinitions(AGENTS),
-    ...agentApi(fsDefinitions(AGENTS)),
+    ...projectDeps(fsProject(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),
@@ -245,7 +244,7 @@ describe("the agent trigger: report_behaviour", () => {
   });
 
   it("is denied by the gate to an eval-judge and to an eval caller, with no row", async () => {
-    const real = fsDefinitions(AGENTS).spec("eval-judge");
+    const real = fsProject(AGENTS).agents.find("eval-judge");
     expect(real).toMatchObject({ judgesEvals: true });
     // The tool is not offered to a judge, so the gate is asked directly.
     const gate = prolog(AGENTS).gate;
@@ -276,7 +275,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
     ({
       store,
       tasks: taskPorts(store),
-      ...definitionDeps(fsDefinitions(AGENTS)),
+      ...projectDeps(fsProject(AGENTS)),
       clock: systemClock,
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
@@ -406,7 +405,7 @@ describe("the automatic trigger: the daily signal check", () => {
     ({
       store,
       tasks: taskPorts(store),
-      ...definitionDeps(fsDefinitions(AGENTS)),
+      ...projectDeps(fsProject(AGENTS)),
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },
@@ -504,7 +503,7 @@ describe("closing a report through close_report", () => {
 
   it("is denied to a designer", async () => {
     const gate = prolog(AGENTS).gate;
-    const spec = fsDefinitions(AGENTS).spec("eval-designer");
+    const spec = fsProject(AGENTS).agents.find("eval-designer");
     const decision = await gate({
       agent: "eval-designer",
       action: { kind: "close_report", reportId: "rp_1" } as never,

@@ -1,11 +1,12 @@
 // The audio fixture plugin as committed (ADR 0154, step E1b): its exact layout,
 // and the ids it loads as. The other plugin tests copy it and change a file;
 // this one reads the folder itself, so a change to the fixture shows here.
+
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -17,7 +18,7 @@ const ROOT: PluginRoot = {
 };
 
 /** Core's real agents, teams and workflows, with the fixture beside them. */
-const defs = fsDefinitions(join(repo, "agents"), [ROOT]);
+const defs = fsProject(join(repo, "agents"), [ROOT]);
 
 const files = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -58,28 +59,28 @@ describe("the audio fixture plugin's layout", () => {
 describe("the audio fixture plugin's ids", () => {
   it("loads its agents as audio.mixer and audio.reviewer", () => {
     expect(
-      defs
-        .specs()
+      defs.agents
+        .all()
         .map((s) => s.id)
         .filter((id) => id.startsWith("audio."))
         .sort(),
     ).toEqual(["audio.mixer", "audio.reviewer"]);
-    expect(defs.spec("audio.mixer")?.plugin).toBe("audio");
-    expect(defs.spec("audio.reviewer")?.plugin).toBe("audio");
+    expect(defs.agents.find("audio.mixer")?.plugin).toBe("audio");
+    expect(defs.agents.find("audio.reviewer")?.plugin).toBe("audio");
   });
 
   it("loads its team as team audio.dev with lead audio.mixer", () => {
-    const { teams, errors } = defs.teams();
+    const { teams, errors } = defs.teams.all();
     expect(errors).toEqual([]);
     const audio = teams.filter((t) => t.id.startsWith("audio."));
     expect(audio.map((t) => t.id)).toEqual(["audio.dev"]);
     expect(audio[0]?.lead).toBe("audio.mixer");
     expect(audio[0]?.members).toEqual(["audio.mixer", "audio.reviewer"]);
-    expect(defs.spec("audio.mixer")?.team).toBe("audio.dev");
+    expect(defs.agents.find("audio.mixer")?.team).toBe("audio.dev");
   });
 
   it("loads its workflow folder change as audio.change, attached by team:audio.dev", () => {
-    const { workflows, errors } = defs.workflows();
+    const { workflows, errors } = defs.workflows.workflows();
     expect(errors).toEqual([]);
     const audio = workflows.filter((w) => w.name.startsWith("audio."));
     expect(audio.map((w) => w.name)).toEqual(["audio.change"]);
@@ -87,7 +88,7 @@ describe("the audio fixture plugin's ids", () => {
   });
 
   it("loads its shared skill folder eq as audio.eq, listed as shared:audio.eq", () => {
-    expect(defs.spec("audio.mixer")?.skills).toEqual([
+    expect(defs.agents.find("audio.mixer")?.skills).toEqual([
       expect.objectContaining({
         name: "shared:audio.eq",
         shared: true,
@@ -97,7 +98,7 @@ describe("the audio fixture plugin's ids", () => {
   });
 
   it("has one plugin, audio, and no load error", () => {
-    const { plugins, errors } = defs.plugins();
+    const { plugins, errors } = defs.plugins.all();
     expect(errors).toEqual([]);
     expect(plugins.map((p) => p.manifest.id)).toEqual(["audio"]);
   });

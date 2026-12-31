@@ -1,11 +1,11 @@
 // The evals service over the real stack (ADR 0162 §6, §9): case files of core and
 // of each plugin, with the plugin's id on its agents, and the service a server
 // builds from its task service deps.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import {
@@ -23,6 +23,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject } from "../../support/agents.ts";
 import { withTasks } from "../../support/tasks.ts";
 
 const repo = resolve(".");
@@ -64,20 +65,17 @@ function pluginRoot(): PluginRoot {
 const agentsDir = resolve("agents");
 
 describe("case sources", () => {
-  const definitions = fsDefinitions(agentsDir, [pluginRoot()]);
+  const project = fsProject(agentsDir, [pluginRoot()]);
 
   it("name core's folders, then each loaded plugin with its id", () => {
-    const sources = caseSources(
-      definitions.root,
-      definitions.plugins().plugins,
-    );
+    const sources = caseSources(project.root, project.plugins.all().plugins);
     expect(sources[0]).toEqual({ definitionsDir: repo });
     expect(sources.slice(1).map((s) => s.plugin)).toEqual(["audio"]);
   });
 
   it("find the plugin agent's case as <plugin>.<name>, and core's as they are", () => {
     const { cases, errors } = loadCases(
-      caseSources(definitions.root, definitions.plugins().plugins),
+      caseSources(project.root, project.plugins.all().plugins),
     );
     expect(errors).toEqual([]);
     const targets = new Set(cases.map((c) => c.target));
@@ -131,7 +129,7 @@ describe("evalsService", () => {
           clock: systemClock,
           ids: systemIds,
           store,
-          definitions: fsDefinitions(agentsDir, [pluginRoot()]),
+          project: fsProject(agentsDir, [pluginRoot()]),
           workspace: hostPorts.workspace,
           ...prolog(agentsDir),
         }),

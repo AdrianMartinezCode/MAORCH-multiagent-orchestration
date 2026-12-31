@@ -4,7 +4,6 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cancel } from "../src/adapters/in/cli/commands.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -19,7 +18,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
-import { agentApi } from "./support/agents.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
@@ -63,7 +62,7 @@ describe("dismissal on cancel", () => {
       ids: systemIds,
       clock: systemClock,
       store: h.store,
-      definitions: fsDefinitions(agentsDir),
+      project: fsProject(agentsDir),
       workspace: hostPorts.workspace,
       events: bus,
       ...prolog(agentsDir),
@@ -117,8 +116,7 @@ describe("dismissal on cancel", () => {
       store: h.store,
       tasks: taskPorts(h.store),
       approvals: approvalApi({ store: h.store }),
-      definitions: fsDefinitions(join(h.root, "agents")),
-      ...agentApi(fsDefinitions(join(h.root, "agents"))),
+      ...projectDeps(fsProject(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
     cancel(ctx, "chat-1");

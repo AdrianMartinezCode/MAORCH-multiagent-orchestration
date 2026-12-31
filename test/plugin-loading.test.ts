@@ -1,14 +1,15 @@
 // Definitions and the gate over a core project plus plugin roots (ADR 0154,
 // step E1b). A temp core project keeps the repo's own agents out of the way.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -33,56 +34,58 @@ function coreProject(name: string): string {
   return agentsDir;
 }
 
-describe("fsDefinitions with plugin roots", () => {
-  const defs = fsDefinitions(coreProject("specs"), [ROOT]);
+describe("the project repositories with plugin roots", () => {
+  const defs = fsProject(coreProject("specs"), [ROOT]);
 
   it("lists the core agents bare and the plugin's agents as <plugin>.<name>", () => {
     expect(
-      defs
-        .specs()
+      defs.agents
+        .all()
         .map((s) => s.id)
         .sort(),
     ).toEqual(["audio.mixer", "audio.reviewer", "base"]);
   });
 
   it("finds a plugin agent with spec and hasAgent", () => {
-    expect(defs.hasAgent("audio.mixer")).toBe(true);
-    expect(defs.hasAgent("base")).toBe(true);
-    expect(defs.hasAgent("nobody")).toBe(false);
-    expect(defs.spec("audio.mixer")?.id).toBe("audio.mixer");
-    expect(defs.spec("base")?.id).toBe("base");
-    expect(defs.spec("nobody")).toBeNull();
+    expect(defs.agents.has("audio.mixer")).toBe(true);
+    expect(defs.agents.has("base")).toBe(true);
+    expect(defs.agents.has("nobody")).toBe(false);
+    expect(defs.agents.find("audio.mixer")?.id).toBe("audio.mixer");
+    expect(defs.agents.find("base")?.id).toBe("base");
+    expect(defs.agents.find("nobody")).toBeNull();
   });
 
   it("keeps a plugin agent's folder under the plugin", () => {
-    expect(defs.spec("audio.mixer")?.dir).toBe(join(DEFS, "agents", "mixer"));
+    expect(defs.agents.find("audio.mixer")?.dir).toBe(
+      join(DEFS, "agents", "mixer"),
+    );
   });
 
   it("resolves a plugin agent's workspace against the plugin's repoDir", () => {
-    expect(defs.spec("audio.mixer")?.workspace).toBe(resolve(FIXTURE));
-    expect(defs.spec("base")?.workspace).not.toBe(resolve(FIXTURE));
+    expect(defs.agents.find("audio.mixer")?.workspace).toBe(resolve(FIXTURE));
+    expect(defs.agents.find("base")?.workspace).not.toBe(resolve(FIXTURE));
   });
 
   it("gives a plugin agent the plugin's shared skill", () => {
-    expect(defs.spec("audio.mixer")?.skills).toEqual([
+    expect(defs.agents.find("audio.mixer")?.skills).toEqual([
       expect.objectContaining({ name: "shared:audio.eq", shared: true }),
     ]);
   });
 
   it("includes the plugin's teams", () => {
-    const { teams, errors } = defs.teams();
+    const { teams, errors } = defs.teams.all();
     expect(errors).toEqual([]);
     expect(teams.map((t) => t.lead)).toEqual(["audio.mixer"]);
     expect(teams[0]?.members).toContain("audio.reviewer");
   });
 
   it("includes the plugin's workflows", () => {
-    const { workflows } = defs.workflows();
+    const { workflows } = defs.workflows.workflows();
     expect(workflows.map((w) => w.name)).toContain("audio.change");
   });
 
   it("lists the loaded plugins and their errors with plugins()", () => {
-    const { plugins, errors } = defs.plugins();
+    const { plugins, errors } = defs.plugins.all();
     expect(errors).toEqual([]);
     expect(plugins.map((p) => p.manifest.id)).toEqual(["audio"]);
     expect(plugins[0]?.root).toEqual(ROOT);
@@ -90,21 +93,21 @@ describe("fsDefinitions with plugin roots", () => {
   });
 });
 
-describe("fsDefinitions with no plugin roots", () => {
+describe("the project repositories with no plugin roots", () => {
   it("gives the same specs as loadSpecs and no plugins", () => {
     const agentsDir = join(repo, "agents");
-    const defs = fsDefinitions(agentsDir);
-    expect(defs.specs().map((s) => s.id)).toEqual(
+    const defs = fsProject(agentsDir);
+    expect(defs.agents.all().map((s) => s.id)).toEqual(
       loadSpecs(agentsDir).map((s) => s.id),
     );
-    expect(defs.plugins()).toEqual({ plugins: [], errors: [] });
+    expect(defs.plugins.all()).toEqual({ plugins: [], errors: [] });
   });
 
   it("lists only the core agents of a temp project", () => {
-    const defs = fsDefinitions(coreProject("plain"));
-    expect(defs.specs().map((s) => s.id)).toEqual(["base"]);
-    expect(defs.hasAgent("mixer")).toBe(false);
-    expect(defs.plugins()).toEqual({ plugins: [], errors: [] });
+    const defs = fsProject(coreProject("plain"));
+    expect(defs.agents.all().map((s) => s.id)).toEqual(["base"]);
+    expect(defs.agents.has("mixer")).toBe(false);
+    expect(defs.plugins.all()).toEqual({ plugins: [], errors: [] });
   });
 });
 
@@ -123,7 +126,7 @@ describe("the gate over plugin roots", () => {
 
   it("decides a plugin agent's message by its can_message", async () => {
     // Callers hand the gate the acting agent's spec, as the runners do.
-    const spec = fsDefinitions(agentsDir, [ROOT]).spec("audio.mixer");
+    const spec = fsProject(agentsDir, [ROOT]).agents.find("audio.mixer");
     expect(spec).not.toBeNull();
     const result = await deps.gate({
       agent: "audio.mixer",

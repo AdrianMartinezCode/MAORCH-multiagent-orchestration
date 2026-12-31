@@ -1,4 +1,5 @@
 // A task names the repo its Claude agent works in (ADR 0073).
+
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -12,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
 import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
@@ -22,6 +22,7 @@ import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agen
 import type { Caller } from "../src/core/domain/caller.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TaskModule } from "../src/main/task.module.ts";
+import { fsProject } from "./support/agents.ts";
 
 type Deps = { tasks: TaskModule };
 const createTask = (
@@ -109,7 +110,7 @@ const deps = () =>
     clock: systemClock,
     ids: systemIds,
     store,
-    definitions: fsDefinitions(agentsDir),
+    project: fsProject(agentsDir),
     workspace: hostPorts.workspace,
     ...prolog(agentsDir),
   });
@@ -234,7 +235,7 @@ describe("where the task's turn runs", () => {
     // Cleanup looks at the task's repo.
     const instances = listInstances({
       store,
-      specs: fsDefinitions(agentsDir).specs(),
+      specs: fsProject(agentsDir).agents.all(),
       worktreesDir,
     });
     expect(instances).toMatchObject([

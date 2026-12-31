@@ -48,15 +48,11 @@ function rowOf(w: WorkflowEntry, listing: WorkflowListing): RowFields {
  */
 export function workflowsRoutes(
   app: Hono,
-  deps: Pick<FeatureDeps, "definitions" | "workflows" | "agentsDir" | "store">,
+  deps: Pick<FeatureDeps, "workflows" | "agentsDir" | "store">,
 ): void {
   app.get("/api/workflows", (c) => {
     const listing = deps.workflows.workflows();
-    const counts = new RunReader(
-      deps.store,
-      deps.definitions,
-      listing,
-    ).counts();
+    const counts = new RunReader(deps.store, deps.workflows, listing).counts();
     const view: WorkflowListingView = {
       workflows: listing.workflows.map((w) => ({
         ...rowOf(w, listing),
@@ -80,9 +76,7 @@ export function workflowsRoutes(
       steps: [],
       runs: [],
     };
-    detail.runs = new RunReader(deps.store, deps.definitions, listing).runs(
-      name,
-    );
+    detail.runs = new RunReader(deps.store, deps.workflows, listing).runs(name);
     // A broken folder keeps its errors and has no body or steps to show.
     if (detail.errors.length === 0) {
       const wf = deps.workflows.workflow(entry.dir);

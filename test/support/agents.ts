@@ -1,66 +1,52 @@
-// What `main` builds over the fs repositories, built over a test's
-// `Definitions`. Every call reaches `definitions` when it is made, so a test
-// that replaces or spies on one of its methods is still heard.
+// What `main` builds for a project folder, for tests: its repositories, which a
+// test can replace or spy on, and the use cases over them.
 
-import {
-  loadAgents,
-  pluginAgents,
-} from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentRepository } from "../../src/adapters/out/definitions/fs-agent.repository.ts";
+import { FsPluginRepository } from "../../src/adapters/out/definitions/fs-plugin.repository.ts";
+import { FsTeamRepository } from "../../src/adapters/out/definitions/fs-team.repository.ts";
+import { FsWorkflowRepository } from "../../src/adapters/out/definitions/fs-workflow.repository.ts";
 import type { AgentRepository } from "../../src/core/agent/ports/out/agent.repository.ts";
 import type { TeamRepository } from "../../src/core/agent/ports/out/team.repository.ts";
 import type { EntityDeps } from "../../src/core/app/act.ts";
+import {
+  corePluginRoot,
+  type PluginRoot,
+  type PluginRoots,
+} from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type { PluginRepository } from "../../src/core/plugin/ports/out/plugin.repository.ts";
+import type { WorkflowRepository } from "../../src/core/workflow/ports/out/workflow.repository.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { pluginModule } from "../../src/main/plugin.module.ts";
-import type { Definitions } from "../../src/ports/definitions.ts";
 
-export const definitionsRepositories = (
-  definitions: Definitions,
-  memoryRoot?: string,
-): {
+/** A project folder: its repositories and where it is. */
+export type TestProject = {
   agents: AgentRepository;
   teams: TeamRepository;
   plugins: PluginRepository;
-} => ({
-  agents: {
-    has: (id) => definitions.hasAgent(id),
-    find: (id) => definitions.spec(id),
-    all: (workspace) => definitions.specs(workspace),
-    folders: () => [
-      ...loadAgents(definitions.agentsDir, memoryRoot),
-      ...pluginAgents(
-        definitions.plugins().plugins,
-        definitions.agentsDir,
-        memoryRoot,
-      ),
-    ],
-  },
-  teams: {
-    get dir() {
-      return definitions.teamsDir;
-    },
-    all: () => definitions.teams(),
-  },
-  plugins: { all: () => definitions.plugins() },
-});
-
-/** `definitions` with what stands beside it, as `post` and the notices take them. */
-export const definitionDeps = (definitions: Definitions) => ({
-  definitions,
-  ...agentApi(definitions),
-});
-
-/** The fields that stand beside `definitions` in the server's deps (ADR 0206). */
-export const agentApi = (
-  definitions: Definitions,
-  memoryRoot?: string,
-): EntityDeps => {
-  const repositories = definitionsRepositories(definitions, memoryRoot);
-  return {
-    agents: agentModule(repositories),
-    ...pluginModule(repositories),
-    workflows: definitions,
-    projectRoot: definitions.root,
-    agentsDir: definitions.agentsDir,
-  };
+  workflows: WorkflowRepository;
+  root: PluginRoot;
+  agentsDir: string;
 };
+
+/** The project of `agentsDir` and of every root in `pluginRoots`, read from disk. */
+export const fsProject = (
+  agentsDir: string,
+  pluginRoots: PluginRoots = [],
+  memoryDir?: string,
+): TestProject => ({
+  agents: new FsAgentRepository(agentsDir, pluginRoots, memoryDir),
+  teams: new FsTeamRepository(agentsDir, pluginRoots),
+  plugins: new FsPluginRepository(pluginRoots),
+  workflows: new FsWorkflowRepository(agentsDir, pluginRoots),
+  root: corePluginRoot(agentsDir),
+  agentsDir,
+});
+
+/** The fields of the server's deps that come from the project (ADR 0206). */
+export const projectDeps = (project: TestProject): EntityDeps => ({
+  agents: agentModule(project),
+  ...pluginModule(project),
+  workflows: project.workflows,
+  projectRoot: project.root,
+  agentsDir: project.agentsDir,
+});

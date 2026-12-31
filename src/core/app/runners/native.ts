@@ -1,6 +1,5 @@
 import { withTurnContext } from "../../../features/context.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate, ThreadContext } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
@@ -77,8 +76,6 @@ export type TurnDeps = {
   /** Starts capability servers and writes their prompt (ADR 0100). */
   capabilities: CapabilityGateway;
   /** Normalises the folder a `create_task` names (ADR 0073). */
-  /** Teams for `team:<id>` addresses, read fresh each call (ADR 0096). */
-  definitions: Definitions;
   /** Fresh ids for what a tool call creates, such as a task. */
   ids: Ids;
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
@@ -133,7 +130,6 @@ export async function callTool(
     | "gate"
     | "approvals"
     | "events"
-    | "definitions"
     | keyof EntityDeps
     | "ids"
     | "clock"
@@ -151,7 +147,6 @@ export async function callTool(
       spec,
       agent,
       gate: deps.gate,
-      definitions: deps.definitions,
       agents: deps.agents,
       listPlugins: deps.listPlugins,
       workflows: deps.workflows,

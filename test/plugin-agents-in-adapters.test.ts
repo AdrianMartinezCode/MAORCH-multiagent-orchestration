@@ -1,14 +1,14 @@
-// Adapters that read a plugin's agents through the `Definitions` port, not the
+// Adapters that read a plugin's agents through the agent repository, not the
 // core `agents/` folder alone (ADR 0154): the metrics rows, an agent's details,
 // the worktree instances and the CLI's `send`. Plugin agents are
 // `<plugin>.<name>`; the fixture is `test/fixtures/plugins/audio`.
+
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -20,6 +20,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { seedTask } from "./support/seed-task.ts";
 
@@ -85,7 +86,7 @@ function appWith(plugin: PluginRoot) {
     agentsDir,
     token: "test-token",
     port: 7777,
-    definitions: fsDefinitions(agentsDir, [plugin]),
+    project: fsProject(agentsDir, [plugin]),
     ...prolog(agentsDir),
   });
   return async <T>(path: string): Promise<T> =>
@@ -173,7 +174,7 @@ describe("listInstances of a plugin agent's worktrees", () => {
     const agentsDir = coreAgents();
     return listInstances({
       store,
-      specs: fsDefinitions(agentsDir, [plugin]).specs(),
+      specs: fsProject(agentsDir, [plugin]).agents.all(),
       worktreesDir: worktreesDir(),
     });
   };
