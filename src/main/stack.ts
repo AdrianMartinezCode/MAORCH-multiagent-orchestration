@@ -214,11 +214,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       `dismissed ${stale.approvals.length} stale approval(s), ${stale.questions.length} question(s)`,
     );
   }
-  const catalog =
-    opts.catalog ??
-    (opts.models
-      ? undefined
-      : modelCatalogOf(opts.modelsConfig, clock, opts.env));
+  let { catalog, models } = opts;
+  if (!models) {
+    catalog ??= modelCatalogOf(opts.modelsConfig, clock, opts.env);
+    models = catalog;
+  }
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
   const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
@@ -321,7 +321,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
-    models: opts.models ?? (catalog as CatalogModelGatewayFactory),
+    models,
     clock,
     events,
     cancels,
