@@ -70,7 +70,7 @@ The first three run inside the caller's transaction and emit nothing, except `di
 
 3 and 4 run in parallel: 3 owns everything about approvals, 4 everything about questions, and neither touches the three task use cases that read both.
 
-The feedback review approves its own request without waking the agent, so it does not go through `decide-approval`: `commands/grant-approval` (a new request, already approved by a caller, with a reason) runs inside its transaction.
+The feedback review approves its own request without waking the agent, so it does not go through `decide-approval`: `commands/grant-approval` (the pending request of the same agent, key and thread, or a new one, approved at once by a caller with a reason; it announces nothing) runs inside its transaction.
 
 ## What a reviewer compares by hand
 
