@@ -1,7 +1,7 @@
-import type { AgentId, TeamId } from "../core/agent/domain/model/agent-id.ts";
-import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
-import type { Action, FeatureAction } from "../core/domain/action.ts";
-import type { GateResult } from "../core/domain/gate.ts";
+import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
+import type { Action, FeatureAction } from "../../domain/model/action.ts";
+import type { GateResult } from "../../domain/model/gate-result.ts";
 
 export type GateInput = {
   agent: AgentId | "human";

@@ -8,8 +8,8 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
-import type { GateResult } from "../src/core/domain/gate.ts";
-import { auditDetail } from "../src/core/domain/gate.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
+import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { enqueue } from "./support/messages.ts";
 import { taskPorts } from "./support/tasks.ts";
 

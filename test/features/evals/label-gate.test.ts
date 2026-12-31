@@ -7,7 +7,7 @@ import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.
 import * as field from "../../../src/features/evals/app/field.ts";
 import { evals } from "../../../src/features/evals/index.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
-import type { GateInput } from "../../../src/ports/gate.ts";
+import type { GateInput } from "../../../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "../../prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "..", "..", "agents");

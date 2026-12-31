@@ -8,11 +8,11 @@ import {
   DEFAULT_TRACE_SETTINGS,
   parseTraceSettings,
   type TraceSettings,
-} from "../../../core/domain/gate-traces.ts";
+} from "../../../core/gate/domain/model/trace-settings.ts";
 import type {
   GateTraceSettings,
   GateTraces,
-} from "../../../ports/store/settings.ts";
+} from "../../../core/gate/ports/out/gate-trace.repository.ts";
 import { now } from "./rows.ts";
 
 export const DEFAULT_TRACE_MAX_BYTES = 200 * 1024 * 1024;

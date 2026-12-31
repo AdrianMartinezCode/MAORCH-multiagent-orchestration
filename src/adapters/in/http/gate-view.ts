@@ -2,11 +2,11 @@
 // the filter of the decisions list, checked.
 
 import type { Decision } from "../../../contract/gate.ts";
-import type { GateDecision, GateLayer } from "../../../core/domain/gate.ts";
+import type { GateDecision, GateLayer } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
   GateDecisionFilter,
   GateDecisionRow,
-} from "../../../ports/store/gate.ts";
+} from "../../../core/gate/ports/out/decision.reader.ts";
 
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;

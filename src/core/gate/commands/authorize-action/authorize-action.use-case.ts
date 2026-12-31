@@ -1,10 +1,10 @@
 import { registry } from "../../../../features/registry.ts";
-import type { Gate } from "../../../../ports/gate.ts";
-import type { AuditLog } from "../../../../ports/store/audit.ts";
+import type { Gate } from "../../ports/out/action.policy.ts";
+import type { AuditLog } from "../../ports/out/audit.log.ts";
 import { newEffectSink, runChain } from "../../../app/chain/run.ts";
 import { type TaskContext, taskSteps } from "../../../app/chain/task-steps.ts";
 import type { ChainState, EffectSink } from "../../../app/chain/types.ts";
-import { describeDecision } from "../../../domain/gate.ts";
+import { describeDecision } from "../../domain/model/gate-result.ts";
 import { ActionDeniedError } from "../../domain/errors/action-denied.error.ts";
 import type { AuthorizeActionPort } from "../../ports/in/authorize-action.port.ts";
 import type { AuthorizeActionCommand } from "./authorize-action.command.ts";

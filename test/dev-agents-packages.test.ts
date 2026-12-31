@@ -16,11 +16,11 @@ import {
   addAgentSources,
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { landingInput } from "../src/features/evals/app/proposals.ts";
 import { LANDING_TESTS } from "../src/features/evals/domain/landing-tests.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");

@@ -7,13 +7,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
-import { describeDecision } from "../../../../../core/domain/gate.ts";
+import { describeDecision } from "../../../../../core/gate/domain/model/gate-result.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { CancelTaskCommand } from "../../../../../core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../../../../core/task/commands/create-task/create-task.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import { WaitForTaskQuery } from "../../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
-import type { Gate } from "../../../../../ports/gate.ts";
+import type { Gate } from "../../../../../core/gate/ports/out/action.policy.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
 import type {

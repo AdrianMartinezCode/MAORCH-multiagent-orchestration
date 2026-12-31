@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import { isFeatureAction, registry } from "../../../features/registry.ts";
-import type { GateInput } from "../../../ports/gate.ts";
+import type { GateInput } from "../../../core/gate/ports/out/action.policy.ts";
 import { capabilityFacts, capabilityTool } from "../capabilities/registry.ts";
 import { realPath, workspaceRoots } from "../git/workspace.ts";
 import type { Fact, PlValue } from "./engine.ts";

@@ -5,7 +5,7 @@
 
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../ports/gate.ts";
+import type { Gate } from "../../gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";

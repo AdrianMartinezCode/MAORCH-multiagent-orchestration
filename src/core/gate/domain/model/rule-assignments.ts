@@ -4,7 +4,7 @@
 // catalogue type, written as quoted Prolog terms, never by pasting YAML text:
 // the text is consulted, so a pasted value could append a loosening `rule/4` or
 // a `:-` directive. Pure: the adapter reads the files.
-import { AgentConfigError } from "../shared/agent-config.error.ts";
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 
 export type ParamType = "name" | "agents" | "paths";
 export type Strength = "default" | "firm" | "invariant";

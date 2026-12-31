@@ -9,7 +9,7 @@ import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { Gate } from "../src/core/gate/ports/out/action.policy.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
 import { enqueue as put } from "./support/messages.ts";

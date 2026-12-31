@@ -16,7 +16,7 @@ import { systemMessage } from "../../src/core/app/context.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { withTurnContext } from "../../src/features/context.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
+import type { GateInput } from "../../src/core/gate/ports/out/action.policy.ts";
 import { ALLOW, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";

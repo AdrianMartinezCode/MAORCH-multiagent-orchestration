@@ -17,7 +17,7 @@ import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
 import type { ChatMessage } from "../src/core/domain/turn.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { Gate } from "../src/core/gate/ports/out/action.policy.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";

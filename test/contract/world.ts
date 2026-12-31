@@ -22,7 +22,7 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { CancelRegistry } from "../../src/core/app/cancel.ts";
 import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import { modeFor } from "../../src/core/domain/gate-traces.ts";
+import { modeFor } from "../../src/core/gate/domain/model/trace-settings.ts";
 import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
@@ -188,7 +188,7 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
     "../../src/adapters/out/swipl/gate.ts"
   );
   const { PrologRules } = await import("../../src/adapters/out/swipl/rules.ts");
-  const { auditDetail } = await import("../../src/core/domain/gate.ts");
+  const { auditDetail } = await import("../../src/core/gate/domain/model/gate-result.ts");
   const { teamsDirFor } = await import(
     "../../src/core/agent/domain/model/team.ts"
   );

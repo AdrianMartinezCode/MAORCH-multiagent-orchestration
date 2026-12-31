@@ -7,8 +7,8 @@ import type { Trace, TraceSettingsView } from "../../../contract/gate.ts";
 import {
   modeFor,
   parseTraceSettings,
-} from "../../../core/domain/gate-traces.ts";
-import type { GateQueries } from "../../../ports/store/gate.ts";
+} from "../../../core/gate/domain/model/trace-settings.ts";
+import type { GateQueries } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import {
   ActionInputError,

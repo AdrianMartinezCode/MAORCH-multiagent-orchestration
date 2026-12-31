@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { Gate } from "../src/core/gate/ports/out/action.policy.ts";
 import { Harness, lastToolResult, send, text } from "./harness.ts";
 
 let h: Harness;

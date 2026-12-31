@@ -17,13 +17,13 @@ import {
 } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { GateResult } from "../../src/core/domain/gate.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
-import type { Gate, GateInput } from "../../src/ports/gate.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
+import type { Gate, GateInput } from "../../src/core/gate/ports/out/action.policy.ts";
+import type { AuditEntry } from "../../src/core/gate/ports/out/audit.log.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";

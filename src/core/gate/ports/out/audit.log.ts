@@ -1,5 +1,5 @@
-import type { AgentId } from "../../core/agent/domain/model/agent-id.ts";
-import type { GateDecision, GateDetail } from "../../core/domain/gate.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
+import type { GateDecision, GateDetail } from "../../domain/model/gate-result.ts";
 
 /**
  * One gate decision, written by the loop for every action it checks. The

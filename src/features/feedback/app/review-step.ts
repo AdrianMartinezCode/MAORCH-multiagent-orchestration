@@ -14,7 +14,7 @@ import type {
 import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
 import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import type { GateInput } from "../../../ports/gate.ts";
+import type { GateInput } from "../../../core/gate/ports/out/action.policy.ts";
 import {
   listTopics,
   matchingNotes,

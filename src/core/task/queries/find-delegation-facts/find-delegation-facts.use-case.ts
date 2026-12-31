@@ -1,6 +1,6 @@
 // What the delegation guards (ADR 0067) need from the tasks, computed before
 // a decision: the parent chain, open tasks and budget left. Prolog decides.
-import type { TaskFacts } from "../../../../ports/gate.ts";
+import type { TaskFacts } from "../../../gate/ports/out/action.policy.ts";
 import { Task } from "../../domain/model/task.ts";
 import { budgetLeft } from "../../domain/model/task-budget.ts";
 import type { FindDelegationFactsPort } from "../../ports/in/find-delegation-facts.port.ts";

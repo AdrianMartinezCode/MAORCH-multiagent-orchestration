@@ -71,7 +71,7 @@ export type {
   PlanView,
 } from "../features/plans/app/plan-view.ts";
 export type { PluginView } from "../features/plugins/app/list.ts";
-export type { AuditEntry } from "../ports/store/audit.ts";
+export type { AuditEntry } from "../core/gate/ports/out/audit.log.ts";
 export type { DbTable, TablePage } from "../ports/store/browse.ts";
 export type { LogRow } from "../ports/store/log.ts";
 export type {

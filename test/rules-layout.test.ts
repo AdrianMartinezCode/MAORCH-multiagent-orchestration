@@ -15,7 +15,7 @@ import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
 import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 
 const RULES_DIR = join(import.meta.dirname, "..", "rules");
 

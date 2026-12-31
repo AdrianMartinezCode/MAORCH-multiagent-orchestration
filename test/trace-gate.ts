@@ -10,8 +10,8 @@ import {
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import type { Trace, TraceNode } from "../src/contract/gate.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
-import type { GateResult } from "../src/core/domain/gate.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
+import type { Gate } from "../src/core/gate/ports/out/action.policy.ts";
 import { engine, RULES_DIR, rulesWithFirst } from "./prolog.ts";
 
 /** A gate that traces every decision (or as `mode` says), returning `detail`. */

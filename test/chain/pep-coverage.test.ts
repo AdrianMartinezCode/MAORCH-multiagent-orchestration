@@ -23,7 +23,7 @@ import { CreateTaskCommand } from "../../src/core/task/commands/create-task/crea
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
-import type { Gate, GateInput } from "../../src/ports/gate.ts";
+import type { Gate, GateInput } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";

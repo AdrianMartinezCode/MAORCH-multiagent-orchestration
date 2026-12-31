@@ -6,7 +6,7 @@ import {
   type GateResult,
   type StepDecision,
   stepDecision,
-} from "../src/core/domain/gate.ts";
+} from "../src/core/gate/domain/model/gate-result.ts";
 import { Harness, send, text } from "./harness.ts";
 
 const BIG: GateResult = {

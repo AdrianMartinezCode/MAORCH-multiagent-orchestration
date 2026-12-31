@@ -1,5 +1,5 @@
 import type { EventPublisher } from "../../ports/events.ts";
-import type { AuditEntry, AuditLog } from "../../ports/store/audit.ts";
+import type { AuditEntry, AuditLog } from "../gate/ports/out/audit.log.ts";
 import type { Store } from "../../ports/store/store.ts";
 import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";

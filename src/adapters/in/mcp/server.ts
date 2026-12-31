@@ -13,7 +13,7 @@ import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
 import { agentToolSpecs } from "../../../core/app/tools.ts";
 import type { OpenTurn } from "../../../core/app/turns.ts";
-import { stepDecision } from "../../../core/domain/gate.ts";
+import { stepDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type { ToolCall } from "../../../core/domain/tool.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
@@ -22,9 +22,9 @@ import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-tas
 import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../ports/gate.ts";
+import type { Gate } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
-import type { AuditEntry } from "../../../ports/store/audit.ts";
+import type { AuditEntry } from "../../../core/gate/ports/out/audit.log.ts";
 
 export type AgentbusDeps = {
   store: FeatureStore & Pick<ThreadReader, "threadTurns" | "threadTainted">;

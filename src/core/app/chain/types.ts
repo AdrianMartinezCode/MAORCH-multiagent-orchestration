@@ -1,8 +1,8 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import type { Gate, GateInput } from "../../../ports/gate.ts";
-import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { Action } from "../../domain/action.ts";
-import type { GateResult } from "../../domain/gate.ts";
+import type { Gate, GateInput } from "../../gate/ports/out/action.policy.ts";
+import type { AuditEntry } from "../../gate/ports/out/audit.log.ts";
+import type { Action } from "../../gate/domain/model/action.ts";
+import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import type { ToolCall } from "../../domain/tool.ts";
 import type { ActContext, ToolOutcome } from "../act.ts";
 

@@ -7,7 +7,7 @@ import { splitFrontmatter } from "../src/adapters/out/definitions/frontmatter.ts
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");

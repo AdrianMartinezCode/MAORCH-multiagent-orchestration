@@ -8,7 +8,7 @@ import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
 import { profileErrors } from "../../../src/features/evals/app/profiles.ts";
-import type { GateInput } from "../../../src/ports/gate.ts";
+import type { GateInput } from "../../../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "../../prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");

@@ -3,12 +3,12 @@
 // many decisions a rule changed.
 
 import type Database from "better-sqlite3";
-import type { GateDecision, GateLayer } from "../../../core/domain/gate.ts";
+import type { GateDecision, GateLayer } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
   GateDecisionFilter,
   GateDecisionRow,
   GateQueries,
-} from "../../../ports/store/gate.ts";
+} from "../../../core/gate/ports/out/decision.reader.ts";
 
 type Row = {
   seq: number;

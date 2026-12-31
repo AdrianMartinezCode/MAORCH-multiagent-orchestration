@@ -1,4 +1,4 @@
-import type { GateDecision, GateLayer } from "../../core/domain/gate.ts";
+import type { GateDecision, GateLayer } from "../../domain/model/gate-result.ts";
 
 /** One audited gate decision as stored; older rows lack the detail columns. */
 export type GateDecisionRow = {

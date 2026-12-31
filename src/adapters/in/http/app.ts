@@ -28,7 +28,7 @@ import type {
 } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../ports/gate.ts";
+import type { Gate } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentDetailsQueries } from "../../../ports/store/agent-activity.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";

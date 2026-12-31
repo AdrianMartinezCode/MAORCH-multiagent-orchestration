@@ -1,6 +1,6 @@
-import type { TaskFacts } from "../../../../ports/gate.ts";
+import type { TaskFacts } from "../../ports/out/action.policy.ts";
 import type { TeamId } from "../../../agent/domain/model/agent-id.ts";
-import type { Action } from "../../../domain/action.ts";
+import type { Action } from "../../domain/model/action.ts";
 import type { Caller } from "../../../domain/caller.ts";
 
 /** Where the call comes in: the external MCP API or the HTTP API (ADR 0128). */

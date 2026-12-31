@@ -1,19 +1,19 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import type { Gate } from "../../ports/gate.ts";
+import type { Gate } from "../gate/ports/out/action.policy.ts";
 import type {
   AgentRunner,
   TurnOutcome,
   TurnResult,
 } from "../../ports/runner.ts";
-import type { AuditLog } from "../../ports/store/audit.ts";
+import type { AuditLog } from "../gate/ports/out/audit.log.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
 import { turnInfo } from "../agent/domain/model/agent-code.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
-import { auditDetail, describeDecision } from "../domain/gate.ts";
+import { auditDetail, describeDecision } from "../gate/domain/model/gate-result.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../message/ports/out/thread.reader.ts";

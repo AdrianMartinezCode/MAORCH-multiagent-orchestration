@@ -2,7 +2,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { GateResult } from "../src/core/domain/gate.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, send, text } from "./harness.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";

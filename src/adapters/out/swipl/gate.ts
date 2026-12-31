@@ -4,14 +4,14 @@
 // the same synchronous block, and compares the two (rules/core/trace.pl).
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { GateResult } from "../../../core/domain/gate.ts";
+import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
 import {
   type GateDetail,
   type GateLayer,
   layerOf,
-} from "../../../core/domain/gate.ts";
-import { type Mode, shouldTrace } from "../../../core/domain/gate-traces.ts";
-import type { Gate, GateInput } from "../../../ports/gate.ts";
+} from "../../../core/gate/domain/model/gate-result.ts";
+import { type Mode, shouldTrace } from "../../../core/gate/domain/model/trace-settings.ts";
+import type { Gate, GateInput } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Fact } from "./engine.ts";
 import { factText } from "./fact-text.ts";
 import { actionKey, actionTerm, contextFacts, specFactsOf } from "./facts.ts";

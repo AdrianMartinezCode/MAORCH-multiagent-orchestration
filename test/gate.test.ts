@@ -5,7 +5,7 @@ import {
   describeDecision,
   loosenedRule,
   ruleName,
-} from "../src/core/domain/gate.ts";
+} from "../src/core/gate/domain/model/gate-result.ts";
 import { CASE_AGENTS, GATE_CASES } from "./gate.cases.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 

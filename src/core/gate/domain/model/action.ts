@@ -1,4 +1,4 @@
-import type { AgentId } from "../agent/domain/model/agent-id.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 
 /** Something an agent wants to do; every action goes through the gate. */
 export type Action =

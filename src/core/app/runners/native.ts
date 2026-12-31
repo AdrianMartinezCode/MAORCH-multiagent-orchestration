@@ -1,10 +1,10 @@
 import { withTurnContext } from "../../../features/context.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate, ThreadContext } from "../../../ports/gate.ts";
+import type { Gate, ThreadContext } from "../../gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { ModelAdapter } from "../../../ports/model.ts";
-import type { AuditEntry } from "../../../ports/store/audit.ts";
+import type { AuditEntry } from "../../gate/ports/out/audit.log.ts";
 import {
   type AgentTool,
   contextText,
@@ -15,7 +15,7 @@ import type {
   CapabilityGateway,
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
-import { stepDecision } from "../../domain/gate.ts";
+import { stepDecision } from "../../gate/domain/model/gate-result.ts";
 import { MetricsTracker } from "../../domain/metrics.ts";
 import type { TurnStep } from "../../domain/steps.ts";
 import type { ToolCall } from "../../domain/tool.ts";

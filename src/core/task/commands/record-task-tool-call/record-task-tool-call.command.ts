@@ -1,5 +1,5 @@
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
-import type { StepDecision } from "../../../domain/gate.ts";
+import type { StepDecision } from "../../../gate/domain/model/gate-result.ts";
 import type { ToolCall } from "../../../domain/tool.ts";
 
 export class RecordTaskToolCallCommand {

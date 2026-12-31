@@ -1,6 +1,6 @@
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
-import type { GateInput } from "../../../ports/gate.ts";
+import type { GateInput } from "../../gate/ports/out/action.policy.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
 import {
@@ -11,9 +11,9 @@ import {
 import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import { SettleApprovalCommand } from "../../approval/commands/settle-approval/settle-approval.command.ts";
 import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
-import type { Action } from "../../domain/action.ts";
-import type { GateResult } from "../../domain/gate.ts";
-import { auditDetail } from "../../domain/gate.ts";
+import type { Action } from "../../gate/domain/model/action.ts";
+import type { GateResult } from "../../gate/domain/model/gate-result.ts";
+import { auditDetail } from "../../gate/domain/model/gate-result.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";

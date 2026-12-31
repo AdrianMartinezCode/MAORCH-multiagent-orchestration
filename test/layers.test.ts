@@ -337,7 +337,7 @@ it("new-layout files import only what their layer may", () => {
 function expectNoPorts(domain: string) {
   const file = `${domain}/model/x.ts`;
   const typed = `${domain}/model/y.ts`;
-  const gate = "src/ports/gate.ts";
+  const gate = "src/core/gate/ports/out/action.policy.ts";
   const rel = posix.relative(posix.dirname(typed), gate);
   const files = {
     [file]: importing(file, [gate, IN, OUT]),

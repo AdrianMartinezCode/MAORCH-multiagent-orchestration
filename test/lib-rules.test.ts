@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import type { Action } from "../src/core/domain/action.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { engine, prolog, RULES_DIR } from "./prolog.ts";
 
 let root: string;

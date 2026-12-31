@@ -1,6 +1,6 @@
 // A fact as Prolog `writeq` text, so it pastes into swipl (the page shows the
 // facts a decision ran with).
-import type { Fact, PlValue } from "../../../core/domain/gate.ts";
+import type { Fact, PlValue } from "../../../core/gate/domain/model/gate-result.ts";
 
 const PLAIN_ATOM = /^[a-z][A-Za-z0-9_]*$/;
 

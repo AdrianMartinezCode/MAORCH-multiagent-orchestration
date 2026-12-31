@@ -17,7 +17,7 @@ import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
+import type { TraceLimits } from "../adapters/out/sqlite/sqlite-gate-trace.repository.ts";
 import {
   openReadOnlyStore,
   SqliteStore,

@@ -10,7 +10,7 @@ import type {
   Strength,
   TraceNode,
 } from "../../../contract/gate.ts";
-import { loosenedRule } from "../../../core/domain/gate.ts";
+import { loosenedRule } from "../../../core/gate/domain/model/gate-result.ts";
 import { clauseRefOf } from "./trace.ts";
 
 /** Where the clauses of rules written as `rules:` entries (ADR 0154) really came from. */

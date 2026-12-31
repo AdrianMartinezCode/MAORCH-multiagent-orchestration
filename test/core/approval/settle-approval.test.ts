@@ -6,7 +6,7 @@ import type { Approval } from "../../../src/core/approval/domain/model/approval.
 import {
   describeDecision,
   type GateResult,
-} from "../../../src/core/domain/gate.ts";
+} from "../../../src/core/gate/domain/model/gate-result.ts";
 import { APPROVED_RULE } from "../../../src/core/gate/domain/model/approved-rule.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { anApproval } from "../fakes/an-approval.ts";

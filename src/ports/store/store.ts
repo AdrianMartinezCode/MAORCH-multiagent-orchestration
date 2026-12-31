@@ -17,13 +17,13 @@ import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { AgentDetailsQueries } from "./agent-activity.ts";
-import type { AuditLog } from "./audit.ts";
+import type { AuditLog } from "../../core/gate/ports/out/audit.log.ts";
 import type { DbBrowser } from "./browse.ts";
-import type { GateQueries } from "./gate.ts";
+import type { GateQueries } from "../../core/gate/ports/out/decision.reader.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
 import type { SessionRepo } from "./session.ts";
-import type { GateTraceSettings, GateTraces } from "./settings.ts";
+import type { GateTraceSettings, GateTraces } from "../../core/gate/ports/out/gate-trace.repository.ts";
 import type { StepStore } from "./step.ts";
 import type { TurnRepo } from "./turn.ts";
 

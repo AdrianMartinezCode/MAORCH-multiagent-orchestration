@@ -7,7 +7,7 @@ import type {
   Trace,
   TraceNode,
 } from "../../../contract/gate.ts";
-import type { Fact, PlValue } from "../../../core/domain/gate.ts";
+import type { Fact, PlValue } from "../../../core/gate/domain/model/gate-result.ts";
 import type { PrologEngine } from "./engine.ts";
 import { factText } from "./fact-text.ts";
 import { buildTree, errorSite, type RawTrace } from "./trace.ts";

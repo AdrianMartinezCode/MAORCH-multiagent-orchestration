@@ -1,4 +1,4 @@
-import type { TraceSettings } from "../../core/domain/gate-traces.ts";
+import type { TraceSettings } from "../../domain/model/trace-settings.ts";
 
 /** The setting that says which decisions keep a trace (ADR 0153). */
 export interface GateTraceSettings {

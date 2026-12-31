@@ -36,9 +36,9 @@ import type { TaskChange as QueuedChange } from "../../src/core/task/domain/mode
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
-import type { Gate } from "../../src/ports/gate.ts";
+import type { Gate } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { AgentRunner } from "../../src/ports/runner.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
+import type { AuditEntry } from "../../src/core/gate/ports/out/audit.log.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";

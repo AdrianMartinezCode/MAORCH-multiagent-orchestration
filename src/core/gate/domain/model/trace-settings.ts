@@ -1,6 +1,6 @@
 // Which gate decisions keep a trace (ADR 0153): a mode per agent over a default.
 
-import type { GateDecision } from "./gate.ts";
+import type { GateDecision } from "./gate-result.ts";
 
 /** No trace, a trace of every decision that is not an allow, or of all. */
 export type Mode = "off" | "non_allow" | "all";

@@ -21,7 +21,7 @@ import type {
   PluginRoot,
   PluginRoots,
 } from "../src/core/plugin/domain/model/plugin-root.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
 import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";

@@ -20,9 +20,9 @@ import type { SubscriptionRepository } from "../../../core/subscription/ports/ou
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
-import type { AuditEntry } from "../../../ports/store/audit.ts";
+import type { AuditEntry } from "../../../core/gate/ports/out/audit.log.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
-import type { GateDecisionFilter } from "../../../ports/store/gate.ts";
+import type { GateDecisionFilter } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
 import type {
   MetricsQuery,
@@ -31,17 +31,17 @@ import type {
   MetricsTurnsQuery,
 } from "../../../ports/store/metrics.ts";
 import type { Session, SessionTotals } from "../../../ports/store/session.ts";
-import type { GateTraceSettings } from "../../../ports/store/settings.ts";
+import type { GateTraceSettings } from "../../../core/gate/ports/out/gate-trace.repository.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { SqliteGateQueries } from "./gate-queries.ts";
+import { SqliteGateQueries } from "./sqlite-decision.reader.ts";
 import {
   SqliteGateTraceSettings,
   SqliteGateTraces,
   type TraceLimits,
-} from "./gate-store.ts";
+} from "./sqlite-gate-trace.repository.ts";
 import { agentActivity, turnSteps } from "./queries/agent-details.ts";
 import { readTable, tableCounts } from "./queries/browse.ts";
 import { readLog } from "./queries/log.ts";

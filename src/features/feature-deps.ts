@@ -36,9 +36,9 @@ import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.t
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
-import type { Gate } from "../ports/gate.ts";
+import type { Gate } from "../core/gate/ports/out/action.policy.ts";
 import type { Ids } from "../ports/ids.ts";
-import type { AuditLog } from "../ports/store/audit.ts";
+import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type {
   FeatureRepositories,
   Repositories,

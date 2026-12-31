@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { auditDetail } from "../src/core/domain/gate.ts";
+import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../src/main/cli-main.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
 
