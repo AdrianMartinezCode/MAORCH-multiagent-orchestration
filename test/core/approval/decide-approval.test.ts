@@ -22,6 +22,7 @@ import { FakeClock } from "../fakes/fake-clock.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
+import { sendMessageInto } from "../fakes/send-message-into.ts";
 
 const ended: EndedThread & { why: string } = {
   thread: "chat",
@@ -101,6 +102,7 @@ function setup(over: Partial<Approval> = {}) {
   const useCase = new DecideApprovalUseCase(
     approvals,
     messages,
+    sendMessageInto(messages),
     unitOfWork,
     {
       execute: ({ thread }) => {

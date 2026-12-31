@@ -5,10 +5,11 @@ import type { EventPublisher } from "../../ports/events.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import type { MessageQueue } from "../message/ports/out/message.queue.ts";
+import { SendMessageCommand } from "../message/commands/send-message/send-message.command.ts";
+import { Thread } from "../message/domain/model/thread.ts";
+import type { SendMessagePort } from "../message/ports/in/send-message.port.ts";
 import type { Schedule } from "../schedule/domain/model/event-sources.ts";
 import type { AgentUseCases } from "./act.ts";
-import { newThread } from "./post.ts";
 
 const MINUTE = 60_000;
 const UNIT_MS = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE };
@@ -34,9 +35,8 @@ export function nextDue(schedule: Schedule, last: Date): Date {
 }
 
 export type FireDeps = {
-  store: Pick<MessageQueue, "enqueue"> &
-    Transactional &
-    Pick<Repositories, "schedules">;
+  store: Transactional & Pick<Repositories, "schedules">;
+  sendMessage: SendMessagePort;
   agents: Pick<AgentUseCases, "exists">;
   events?: EventPublisher;
   warn: (line: string) => void;
@@ -74,14 +74,16 @@ export function fireDueSchedules(
     }
     const message = store.transaction(() => {
       store.schedules.setFired(schedule.name, now.toISOString());
-      return store.enqueue({
-        thread: newThread(deps.ids),
-        from: `schedule:${schedule.name}`,
-        to: schedule.to,
-        kind: "tell",
-        body: schedule.body,
-        hops: 0,
-      });
+      return deps.sendMessage.execute(
+        new SendMessageCommand({
+          thread: Thread.idFrom(deps.ids.shortId()),
+          from: `schedule:${schedule.name}`,
+          to: schedule.to,
+          kind: "tell",
+          body: schedule.body,
+          hops: 0,
+        }),
+      );
     });
     deps.events?.emit({ type: "message_queued", message });
     fired++;

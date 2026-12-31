@@ -7,6 +7,7 @@ import type { CancelRegistry } from "../core/app/cancel.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../core/message/ports/out/thread.reader.ts";
 import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
@@ -47,6 +48,7 @@ export type FeatureTasks = {
   dismissStaleWaits: DismissStaleWaitsPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
   checkThreadEnded: CheckThreadEndedPort;
+  sendMessage: SendMessagePort;
   applyTaskChanges: ApplyTaskChangesPort;
   cancelThreadTask: CancelThreadTaskPort;
   createTask: CreateTaskPort;

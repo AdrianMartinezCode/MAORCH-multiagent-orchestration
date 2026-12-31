@@ -25,10 +25,7 @@ export type NewMessage = Omit<Message, "id" | "createdAt">;
 
 export const Message = {
   /** Makes every new message. The id and the time are passed in. */
-  create(
-    message: NewMessage,
-    { id, at }: { id: string; at: string },
-  ): Message {
+  create(message: NewMessage, { id, at }: { id: string; at: string }): Message {
     return { ...message, id, createdAt: at };
   },
 };

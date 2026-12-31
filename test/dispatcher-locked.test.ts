@@ -12,6 +12,7 @@ import type { Message } from "../src/core/message/domain/model/message.ts";
 import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
+import { enqueue as put } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -128,7 +129,7 @@ function start(
 }
 
 const enqueue = (to: string, body: string, thread = `thread-${body}`) =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  put(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 function enqueueTask(to: string, body: string) {
   const task = seedTask(store.tasks, {

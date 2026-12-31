@@ -7,7 +7,6 @@ import type {
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
-import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import {
   type AgentRun,
@@ -15,6 +14,9 @@ import {
   stateAfter,
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
+import { PostHumanMessageCommand } from "../../../core/message/commands/post-human-message/post-human-message.command.ts";
+import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
+import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
@@ -67,6 +69,11 @@ export type AppStore = FeatureStore &
 
 export type AppDeps = {
   store: AppStore;
+  /** What the entry points ask about messages, built in `main/`. */
+  messages: {
+    postHumanMessage: PostHumanMessagePort;
+    postWebhookMessage: PostWebhookMessagePort;
+  };
   /** The features' task ports, and the reads the tools of an agentbus turn use. */
   tasks: FeatureDeps["tasks"] & TaskReads;
   agentsDir: string;
@@ -131,9 +138,6 @@ const TURN_PATHS = [
   "/external/subscriptions",
   "/external/reactions",
 ];
-
-const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
 
 /** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
 export function createApp(deps: AppDeps): Hono {
@@ -246,21 +250,10 @@ export function createApp(deps: AppDeps): Hono {
         400,
       );
     }
-    try {
-      const msg = postFromHuman(
-        store,
-        entities,
-        { to, body, thread },
-        deps.ids,
-      );
-      events.emit({ type: "message_queued", message: msg });
-      return c.json({ id: msg.id, thread: msg.thread }, 201);
-    } catch (e) {
-      return c.json(
-        { error: errorMessage(e) },
-        e instanceof UnknownAgentError ? 404 : 400,
-      );
-    }
+    const msg = deps.messages.postHumanMessage.execute(
+      new PostHumanMessageCommand(to, body, thread),
+    );
+    return c.json({ id: msg.id, thread: msg.thread }, 201);
   });
 
   app.get("/api/events", (c) => liveEvents(c, events));
@@ -325,9 +318,7 @@ export function createApp(deps: AppDeps): Hono {
   }
   dbRoutes(app, { store });
   hookRoutes(app, {
-    store,
-    agents: deps.agents,
-    events,
+    postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),
   });

@@ -46,6 +46,7 @@ export function questionModule({
     unitOfWork,
     questions,
     store,
+    message.sendMessage,
     message.dismissStaleWaits,
     message.announceEndedThreads,
     clock,

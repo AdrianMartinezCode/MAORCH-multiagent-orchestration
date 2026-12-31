@@ -12,10 +12,12 @@ import { join } from "node:path";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemClock } from "../src/adapters/out/system/clock.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
+import { SendMessageCommand } from "../src/core/message/commands/send-message/send-message.command.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
@@ -74,15 +76,17 @@ function human(
   thread: string,
   team?: string,
 ): Message {
-  return store.enqueue({
-    thread,
-    from: "human",
-    to,
-    kind: "tell",
-    body,
-    hops: 0,
-    ...(team && { team }),
-  });
+  return message.sendMessage.execute(
+    new SendMessageCommand({
+      thread,
+      from: "human",
+      to,
+      kind: "tell",
+      body,
+      hops: 0,
+      ...(team && { team }),
+    }),
+  );
 }
 
 /** Claims `msg` and commits a turn for it, like a runner would. */
@@ -184,7 +188,12 @@ function turn(
 
 // No listeners while seeding: the commits' events reach nobody.
 const events = new EventBus();
-const message = messageModule({ store, events, clock: systemClock });
+const message = messageModule({
+  store,
+  events,
+  clock: systemClock,
+  ids: systemIds,
+});
 const tasks = {
   ...taskLifecycleModule({ store, events, clock: systemClock, message }),
   ...questionModule({ store, events, clock: systemClock, message }),

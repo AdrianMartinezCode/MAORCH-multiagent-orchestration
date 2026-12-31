@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { fireDueSchedules, nextDue } from "../src/core/app/schedules.ts";
+import { SendMessageUseCase } from "../src/core/message/commands/send-message/send-message.use-case.ts";
 import type { Schedule } from "../src/core/schedule/domain/model/event-sources.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
@@ -51,6 +52,7 @@ const fire = (schedules: Schedule[], now: Date) =>
       ids: systemIds,
       clock: systemClock,
       store,
+      sendMessage: new SendMessageUseCase(store, systemIds, systemClock),
       ...projectDeps(fsProject(join(root, "agents"))),
       warn: (l) => warnings.push(l),
     },

@@ -11,9 +11,6 @@
   "src/adapters/in/http/gate-route.ts": [
     "import: src/core/message/ports/out/thread.reader.ts"
   ],
-  "src/adapters/in/http/hooks-route.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
   "src/adapters/in/http/task/cancel-task.route.ts": [
     "store: src/ports/store/store.ts"
   ],
@@ -43,9 +40,6 @@
   "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts": [
     "import: src/core/message/ports/out/message.queue.ts",
     "import: src/core/message/ports/out/thread.reader.ts"
-  ],
-  "src/core/task/commands/notify-task-caller/notify-task-caller.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
   ],
   "src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts": [
     "import: src/core/message/ports/out/message.queue.ts"

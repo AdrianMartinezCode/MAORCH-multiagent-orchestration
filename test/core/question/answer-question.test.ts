@@ -23,6 +23,7 @@ import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
 import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
 import { refusal } from "../fakes/refusal.ts";
+import { sendMessageInto } from "../fakes/send-message-into.ts";
 
 const AT = "2030-01-01T00:00:00.000Z";
 
@@ -65,9 +66,9 @@ function setup(
   };
   const messages: Pick<MessageQueue, "get" | "enqueue"> = {
     get: (id) => queue.get(id),
-    enqueue: (msg) => {
+    enqueue: (message) => {
       note("enqueue");
-      return queue.enqueue(msg);
+      queue.enqueue(message);
     },
   };
   const dismissStale: DismissStaleWaitsPort = {
@@ -90,6 +91,7 @@ function setup(
     unitOfWork,
     questions,
     messages,
+    sendMessageInto(queue, messages),
     dismissStale,
     announce,
     clock,

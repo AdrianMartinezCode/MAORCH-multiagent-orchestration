@@ -36,7 +36,7 @@ import {
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
-import { messageModule } from "./message.module.ts";
+import { messageEntries, messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
@@ -225,7 +225,12 @@ export async function main(
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
-  const message = messageModule({ store, events, clock: systemClock });
+  const message = messageModule({
+    store,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+  });
   const question = questionModule({
     store,
     events,
@@ -269,7 +274,14 @@ export async function main(
         if (!agent || body === undefined || rest.length > 2) {
           throw new UsageError('send needs <agent> "<body>"');
         }
-        send(ctx, systemIds, agent, body, values.thread);
+        const { postHumanMessage } = messageEntries({
+          message,
+          store,
+          ...entities,
+          events,
+          ids: systemIds,
+        });
+        send(ctx, postHumanMessage, agent, body, values.thread);
         break;
       }
       case "run":

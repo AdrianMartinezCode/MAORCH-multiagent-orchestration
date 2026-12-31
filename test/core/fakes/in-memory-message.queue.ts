@@ -19,10 +19,8 @@ export class InMemoryMessageQueue
   readonly maxAttempts = 3;
   readonly messages: StoredMessage[] = [];
 
-  enqueue(msg: Omit<Message, "id" | "createdAt">): Message {
-    const stored = aMessage({ ...msg, id: `m${this.messages.length}` });
-    this.messages.push(stored);
-    return { ...stored };
+  enqueue(message: Message): void {
+    this.messages.push(aMessage(message));
   }
 
   get(id: string): StoredMessage | null {
