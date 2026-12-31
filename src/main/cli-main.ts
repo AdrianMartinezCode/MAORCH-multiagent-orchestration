@@ -14,7 +14,7 @@ import { external } from "../adapters/in/cli/external-caller/external-caller.com
 import { gate } from "../adapters/in/cli/gate-command.ts";
 import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
-import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
+import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
@@ -539,6 +539,20 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
+  // No listeners here, as above.
+  const taskUseCases = taskModule({
+    lifecycle: tasks,
+    store,
+    ...gateModule({ gate, store }),
+    listAgents: entities.agents.list,
+    resolveTaskTarget: entities.agents.resolveTaskTarget,
+    findAgent: entities.agents.find,
+    projectRoot: entities.projectRoot,
+    workspace: gitWorkspace,
+    clock: systemClock,
+    ids: systemIds,
+    events: new EventBus(),
+  });
   return {
     store,
     approvals,
@@ -546,24 +560,12 @@ async function taskDeps(
       store,
       clock: systemClock,
       checkAgentExists: entities.agents.exists,
+      createTask: taskUseCases.createTask,
     }),
     authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
-    // No listeners here, as above.
     tasks: {
-      ...taskModule({
-        lifecycle: tasks,
-        store,
-        ...gateModule({ gate, store }),
-        listAgents: entities.agents.list,
-        resolveTaskTarget: entities.agents.resolveTaskTarget,
-        findAgent: entities.agents.find,
-        projectRoot: entities.projectRoot,
-        workspace: gitWorkspace,
-        clock: systemClock,
-        ids: systemIds,
-        events: new EventBus(),
-      }),
+      ...taskUseCases,
       answerQuestion: tasks.answerQuestion,
       confirmAnswer: tasks.confirmAnswer,
       relayAnswer: tasks.relayAnswer,

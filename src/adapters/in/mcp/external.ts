@@ -12,19 +12,18 @@ import type { Subscriber } from "../../../core/subscription/domain/model/subscri
 import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 import type { ExternalTool } from "../../../features/types.ts";
-import {
-  callNoticeTool,
-  isNoticeTool,
-  NOTICE_TOOLS,
-  noticeInstructions,
-  withNotices,
-} from "./external-notices.ts";
+import { noticeInstructions } from "./subscription/notice-instructions.ts";
+import { NOTICE_TOOLS } from "./subscription/subscription.tools.ts";
+import { withNotices } from "./subscription/with-notices.ts";
 
 const def = ({ name, description, inputSchema }: ExternalTool) => ({
   name,
   description,
   inputSchema,
 });
+
+/** The notice tools' definitions, in list order (ADR 0118). */
+export const noticeTools = () => NOTICE_TOOLS.map(def);
 
 const featureTools = (): ExternalTool[] =>
   registry.externalParts.flatMap((p) => p.tools);
@@ -64,7 +63,8 @@ export async function callExternalTool(
   session = "",
 ): Promise<unknown> {
   const who: Subscriber = { caller, session };
-  if (isNoticeTool(name)) return callNoticeTool(deps, who, name, args);
+  const notice = NOTICE_TOOLS.find((t) => t.name === name);
+  if (notice) return notice.call(deps, caller, args, session);
   return withNotices(
     deps.subscriptions.deliverNotices,
     who,
@@ -100,7 +100,7 @@ function externalServer(
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
       ...externalTools(),
-      ...NOTICE_TOOLS,
+      ...noticeTools(),
       ...grantedTools(deps, caller),
     ].map((t) => ({ ...t })),
   }));

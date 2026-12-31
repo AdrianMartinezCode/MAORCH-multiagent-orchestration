@@ -47,7 +47,6 @@ import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
-import { externalRoutes } from "./external-route.ts";
 import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
 import { gateHook } from "./gate-route.ts";
 import {
@@ -59,6 +58,7 @@ import {
 import { metricsRoutes } from "./metrics-route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
+import { subscriptionRoutes } from "./subscription/subscription.routes.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
@@ -269,7 +269,7 @@ export function createApp(deps: AppDeps): Hono {
     store,
     ...(deps.explainer && { explainer: deps.explainer }),
   });
-  externalRoutes(app, {
+  subscriptionRoutes(app, {
     authenticateExternalCaller: deps.authenticateExternalCaller,
     subscriptions: deps.subscriptions,
     tasks: deps.tasks,

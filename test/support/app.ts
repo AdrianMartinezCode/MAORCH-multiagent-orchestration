@@ -37,6 +37,19 @@ export function createApp({
   const events = deps.events ?? new EventBus();
   const project = given ?? fsProject(deps.agentsDir, [], deps.memoryRoot);
   const entities = { ...projectDeps(project), ...deps };
+  const tasks =
+    deps.tasks ??
+    taskApi({
+      store: deps.store,
+      events,
+      gate: deps.gate,
+      project,
+      workspace: deps.workspace ?? gitWorkspace,
+      clock: deps.clock,
+      ids: deps.ids,
+      ...(deps.cancels && { cancels: deps.cancels }),
+      ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
+    });
   return app({
     ...entities,
     events,
@@ -50,7 +63,12 @@ export function createApp({
       }),
     subscriptions:
       deps.subscriptions ??
-      subscriptionsApi(deps.store, entities.agents.exists, deps.clock),
+      subscriptionsApi(
+        deps.store,
+        entities.agents.exists,
+        deps.clock,
+        tasks.createTask,
+      ),
     authenticateExternalCaller:
       deps.authenticateExternalCaller ??
       externalCallerApi(deps.store, deps.clock, deps.ids).authenticate,
@@ -62,18 +80,6 @@ export function createApp({
         clock: deps.clock,
         ids: deps.ids,
       }),
-    tasks:
-      deps.tasks ??
-      taskApi({
-        store: deps.store,
-        events,
-        gate: deps.gate,
-        project,
-        workspace: deps.workspace ?? gitWorkspace,
-        clock: deps.clock,
-        ids: deps.ids,
-        ...(deps.cancels && { cancels: deps.cancels }),
-        ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
-      }),
+    tasks,
   });
 }
