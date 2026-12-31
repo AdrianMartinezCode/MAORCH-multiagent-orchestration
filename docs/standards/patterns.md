@@ -121,6 +121,8 @@ export const Task = {
 };
 ```
 
+The companion object holds the rules that need one entity and nothing else (`Task.isFinal`). A rule over several loaded things, such as a task and its children, is a plain exported function in a file named after its subject (`task-budget.ts`: `budgetLeft(parent, children)`). Neither ever receives a repository: the caller reads first and passes the data.
+
 ## Validation: two places, two questions
 
 | Where | Question | With |
