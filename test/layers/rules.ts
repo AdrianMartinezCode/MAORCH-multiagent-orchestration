@@ -131,58 +131,8 @@ export type AppPair = readonly [from: string, to: string];
  * import uses.
  */
 export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
-  // What ends a thread and what it dismissed stay in core/app/dismiss.ts until
-  // E3 (approvals) and E5 (questions) move them; those epics remove these.
-  [
-    "src/core/task/domain/model/task-change.ts",
-    "src/core/app/dismiss.ts", // the CancelledThread type only
-  ],
-  [
-    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/fail-task/fail-task.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
-    "src/core/app/dismiss.ts", // emitCancelled
-  ],
-  // Tasks read and dismiss what waits on the human through its repositories;
-  // E3's slices 2 to 4 give them in ports and remove these.
-  [
-    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
-    "src/core/approval/ports/out/approval.repository.ts",
-  ],
-  [
-    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
-    "src/core/question/ports/out/question.repository.ts",
-  ],
-  [
-    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
-    "src/core/approval/ports/out/approval.repository.ts",
-  ],
-  [
-    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
-    "src/core/question/ports/out/question.repository.ts",
-  ],
-  [
-    "src/core/task/commands/fail-task/fail-task.use-case.ts",
-    "src/core/approval/ports/out/approval.repository.ts",
-  ],
-  [
-    "src/core/task/commands/fail-task/fail-task.use-case.ts",
-    "src/core/question/ports/out/question.repository.ts",
-  ],
+  // Tasks read what waits on the human through its repositories; E3's slices 3
+  // and 4 give them in ports and remove these.
   [
     "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts",
     "src/core/approval/ports/out/approval.repository.ts",
@@ -206,11 +156,6 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
   [
     "src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts",
     "src/core/question/ports/out/question.repository.ts",
-  ],
-  // The running turns stay in core/app/cancel.ts until E7 (engine) moves them.
-  [
-    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
-    "src/core/app/cancel.ts", // the CancelRegistry type only
   ],
   // The turn's task tools run on today's chain and read its context; E6
   // removes these two.

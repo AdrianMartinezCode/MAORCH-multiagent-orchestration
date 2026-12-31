@@ -1,6 +1,6 @@
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { CancelRegistry } from "../../../app/cancel.ts";
-import { emitCancelled } from "../../../app/dismiss.ts";
+import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import type { ApplyTaskChangesPort } from "../../ports/in/apply-task-changes.port.ts";
 import type { ChangeTasksPort } from "../../ports/in/change-tasks.port.ts";
@@ -13,20 +13,15 @@ export class ChangeTasksUseCase implements ChangeTasksPort {
     private readonly unitOfWork: UnitOfWork,
     private readonly applyTaskChanges: ApplyTaskChangesPort,
     private readonly events: EventPublisher,
-    /** Running turns, so a cancel stops them (ADR 0058). */
-    private readonly cancels?: CancelRegistry,
+    private readonly announceEndedThreads: AnnounceEndedThreadsPort,
   ) {}
 
   execute({ changes }: ChangeTasksCommand): void {
     const { queued, cancelled } = this.unitOfWork.run(() =>
       this.applyTaskChanges.execute(new ApplyTaskChangesCommand(changes)),
     );
-    emitCancelled(
-      {
-        events: this.events,
-        ...(this.cancels && { cancels: this.cancels }),
-      },
-      cancelled,
+    this.announceEndedThreads.execute(
+      new AnnounceEndedThreadsCommand(cancelled),
     );
     for (const message of queued) {
       this.events.emit({ type: "message_queued", message });

@@ -60,19 +60,13 @@ export function taskLifecycleModule({
   const unitOfWork = new SqliteUnitOfWork(store);
   const moveTask = new MoveTaskUseCase(tasks, clock);
   const notifyTaskCaller = new NotifyTaskCallerUseCase(store);
-  const cancelSubtasks = new CancelSubtasksUseCase(
-    tasks,
-    moveTask,
-    store,
-    approvals,
-    questions,
-  );
+  const { endThread, dismissThreadWaits, announceEndedThreads } = message;
+  const cancelSubtasks = new CancelSubtasksUseCase(tasks, moveTask, endThread);
   const chargeTask = new ChargeTaskUseCase(tasks, unitOfWork);
   const failTask = new FailTaskUseCase(
     moveTask,
-    store,
-    approvals,
-    questions,
+    endThread,
+    dismissThreadWaits,
     cancelSubtasks,
     notifyTaskCaller,
   );
@@ -82,8 +76,7 @@ export function taskLifecycleModule({
       tasks,
       moveTask,
       store,
-      approvals,
-      questions,
+      endThread,
       cancelSubtasks,
       notifyTaskCaller,
       clock,
@@ -106,6 +99,7 @@ export function taskLifecycleModule({
       events,
       failTask,
       notifyTaskCaller,
+      announceEndedThreads,
     ),
     notifyTaskCaller,
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),

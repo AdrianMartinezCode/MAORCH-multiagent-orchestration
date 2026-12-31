@@ -234,7 +234,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     ids,
     events,
-    cancels,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
