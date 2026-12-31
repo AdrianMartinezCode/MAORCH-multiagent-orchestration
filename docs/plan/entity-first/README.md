@@ -49,6 +49,7 @@ The live server runs from the main checkout, which is not updated until the last
 - E2, from the pilot's review: commands inside a larger transaction; what is a step and what is a rule; changes of state in the domain (`Task.move`), not in the repository; queries return entities and a `Response` shapes them; entry points know in ports only; the tools of a turn; narrow dependencies; fakes of in ports.
 
 - E3, from its review: a factory may build a value; two entities that need each other; a route's own wording for a refusal lives in the error mapper.
+- E4: an out port may return another out port of its entity (a repository of readers).
 
 ## Found on the way
 
