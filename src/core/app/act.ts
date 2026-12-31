@@ -72,7 +72,6 @@ export type ActStore = Pick<
   Pick<ThreadReader, "threadMessages"> &
   FeatureRepositories;
 
-/** What entry points and tool calls ask of the approvals (ADR 0206). */
 /** What a turn's end writes to, until the runners move to `engine` (E7). */
 export type CommitStore = Pick<MessageQueue, "complete"> & AuditLog & Store;
 
@@ -90,6 +89,7 @@ export type CommitTasks = {
   releaseTurn: ReleaseTurnPort;
 };
 
+/** What entry points and tool calls ask of the approvals (ADR 0206). */
 export type ApprovalUseCases = {
   settle: SettleApprovalPort;
   decide: DecideApprovalPort;
