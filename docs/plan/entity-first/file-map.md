@@ -28,7 +28,9 @@ Beyond the six the standards name, the code has these: `turn`, `model`, `schedul
 
 ## Engine
 
-`dispatcher`, `loop`, `runners/*`, `turns`, `commit`, `watchdog`, `task-timeout`, `cancel`, `dismiss`, `when-free`, `act`, `tools`, `code-tool`, `capability-tool`, `context`, `team-context`, `thread-context`, `chain/*`, and what is left of `tasks` (applying task changes inside a turn's commit, settling tasks after a run).
+`dispatcher`, `loop`, `runners/*`, `turns`, `commit`, `watchdog`, `task-timeout`, `cancel`, `when-free`, `act`, `tools`, `code-tool`, `capability-tool`, `context`, `team-context`, `thread-context`, `chain/*`, and what is left of `tasks` (applying task changes inside a turn's commit, settling tasks after a run).
+
+`dismiss` goes to `core/message` (E3): entities need it, and they may not import the engine.
 
 ## Workflows
 
