@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
-import type { TurnEvent, TurnRequest } from "../src/core/model/domain/model/model-call.ts";
+import type {
+  ModelEvent,
+  ModelRequest,
+} from "../src/core/model/domain/model/model-call.ts";
 
-const request = (content: string): TurnRequest => ({
+const request = (content: string): ModelRequest => ({
   model: "default",
   messages: [{ role: "user", content }],
   tools: [],
 });
 
-async function collect(it: AsyncIterable<TurnEvent>): Promise<TurnEvent[]> {
-  const out: TurnEvent[] = [];
+async function collect(it: AsyncIterable<ModelEvent>): Promise<ModelEvent[]> {
+  const out: ModelEvent[] = [];
   for await (const e of it) out.push(e);
   return out;
 }

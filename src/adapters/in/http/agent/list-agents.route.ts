@@ -6,11 +6,6 @@ import type { EntityDeps } from "../../../../core/app/act.ts";
 import type { ModelCatalog } from "../../../../core/app/models/catalog.ts";
 import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import {
-  type AgentRun,
-  runState,
-  shownState,
-} from "../../../../core/shared/live-event.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
 import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
@@ -18,6 +13,11 @@ import type { CountQueuedMessagesPort } from "../../../../core/message/ports/in/
 import { CountQueuedMessagesQuery } from "../../../../core/message/queries/count-queued-messages/count-queued-messages.query.ts";
 import type { ListPendingQuestionsPort } from "../../../../core/question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
+import {
+  type AgentRun,
+  runState,
+  shownState,
+} from "../../../../core/turn/domain/model/live-turn.ts";
 import {
   type AgentResponse,
   agentResponse,

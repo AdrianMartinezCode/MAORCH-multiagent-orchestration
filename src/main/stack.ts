@@ -42,19 +42,20 @@ import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
+import type { ModelGateway } from "../core/model/ports/out/model.gateway.ts";
 import {
   corePluginRoot,
   type PluginRoot,
 } from "../core/plugin/domain/model/plugin-root.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
+import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../features/plugins/app/roots.ts";
-import type { Clock } from "../core/shared/clock.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
-import type { ModelAdapter } from "../core/model/ports/out/model.gateway.ts";
-import type { AgentRunner, TurnOutcome } from "../core/turn/ports/out/agent.runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
@@ -99,7 +100,7 @@ export type StackOptions = {
   noAuth?: boolean;
   onTurn?: (outcome: TurnOutcome) => void;
   /** Model lookup for native agents; defaults to the catalog. */
-  models?: (alias: string) => ModelAdapter;
+  models?: (alias: string) => ModelGateway;
   /** Models, chains and routers (ADR 0062); defaults to `modelsConfig` unless `models` is given. */
   catalog?: ModelCatalog;
   /** Defaults to `config/models.json`. */
@@ -128,7 +129,7 @@ export type StackOptions = {
   /** Time and timers for the engine; defaults to the system clock. */
   clock?: Clock;
   /** Ids and tokens for the engine; defaults to the system ones. */
-  ids?: Ids;
+  ids?: IdGenerator;
 };
 
 export type Stack = {

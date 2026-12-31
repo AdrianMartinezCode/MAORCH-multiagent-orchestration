@@ -16,7 +16,7 @@ import type { TrustAnswersPort } from "../core/external-caller/ports/in/trust-an
 import { FindExternalCallerUseCase } from "../core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import { ListExternalCallersUseCase } from "../core/external-caller/queries/list-external-callers/list-external-callers.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type ExternalCallerModule = {
@@ -37,7 +37,7 @@ export function externalCallerModule({
 }: {
   store: Pick<Store, "externals" | "transaction">;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
 }): ExternalCallerModule {
   const { externals } = store;
   const unitOfWork = new SqliteUnitOfWork(store);

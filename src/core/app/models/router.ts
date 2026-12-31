@@ -1,10 +1,13 @@
-import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
-import type { RouterEntry, RuleWhen } from "../../model/domain/model/models-config.ts";
 import type {
+  ModelEvent,
+  ModelRequest,
   RouteContext,
-  TurnEvent,
-  TurnRequest,
 } from "../../model/domain/model/model-call.ts";
+import type {
+  RouterEntry,
+  RuleWhen,
+} from "../../model/domain/model/models-config.ts";
+import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
 import { estimateTokens } from "./chain.ts";
 
 // A task router (ADR 0062): the first rule whose conditions all hold picks the
@@ -32,7 +35,7 @@ export function ruleMatches(
 /** The rule and target for a call. */
 export function pickRoute(
   router: RouterEntry,
-  req: TurnRequest,
+  req: ModelRequest,
 ): { rule: string; target: string } {
   const tokens = estimateTokens(req);
   for (const rule of router.rules) {
@@ -43,15 +46,15 @@ export function pickRoute(
   return { rule: "default", target: router.default };
 }
 
-export class RouterModel implements ModelAdapter {
+export class RouterModel implements ModelGateway {
   constructor(
     readonly id: string,
     private readonly router: RouterEntry,
     /** Resolves a target (model, chain or inline chain) to its adapter. */
-    private readonly resolve: (target: string) => ModelAdapter,
+    private readonly resolve: (target: string) => ModelGateway,
   ) {}
 
-  async *complete(req: TurnRequest): AsyncIterable<TurnEvent> {
+  async *complete(req: ModelRequest): AsyncIterable<ModelEvent> {
     const { rule, target } = pickRoute(this.router, req);
     yield { type: "route", router: this.id, rule, target };
     yield* this.resolve(target).complete(req);

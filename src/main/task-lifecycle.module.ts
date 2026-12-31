@@ -6,6 +6,8 @@ import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-h
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
 import { CancelSubtasksUseCase } from "../core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
 import { CancelThreadTaskUseCase } from "../core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
@@ -27,8 +29,6 @@ import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-cal
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
-import type { Clock } from "../core/shared/clock.ts";
-import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
 

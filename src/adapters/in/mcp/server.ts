@@ -13,18 +13,18 @@ import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
 import { agentToolSpecs } from "../../../core/app/tools.ts";
 import type { OpenTurn } from "../../../core/app/turns.ts";
-import type { ToolCall } from "../../../core/turn/domain/model/tool-call.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import { stepDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
-import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
-import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import type { Ids } from "../../../core/shared/id.generator.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
+import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
+import type { ToolCall } from "../../../core/turn/domain/model/tool-call.ts";
+import type { FeatureStore } from "../../../features/feature-deps.ts";
 
 export type AgentbusDeps = {
   store: FeatureStore & Pick<ThreadReader, "threadTurns" | "threadTainted">;
@@ -35,7 +35,7 @@ export type AgentbusDeps = {
   gate: ActionPolicy;
   approvals: ApprovalUseCases;
   events: EventPublisher;
-  ids: Ids;
+  ids: IdGenerator;
   clock: Clock;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
@@ -125,7 +125,7 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       result: content,
       ...(decision && { decision: stepDecision(decision) }),
     });
-    deps.events.emit({
+    deps.events.publish({
       type: "tool_result",
       agent: spec.id,
       messageId: turn.message.id,

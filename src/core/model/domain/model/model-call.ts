@@ -1,8 +1,8 @@
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
-import type { ToolCall, ToolSpec } from "../../../turn/domain/model/tool-call.ts";
-
-/** `cancelled`: the human stopped the thread while the turn ran (ADR 0058). */
-export type TurnStatus = "done" | "released" | "failed" | "cancelled";
+import type {
+  ToolCall,
+  ToolSpec,
+} from "../../../turn/domain/model/tool-call.ts";
 
 export type ChatMessage =
   | {
@@ -22,7 +22,7 @@ export type RouteContext = {
   body: string;
 };
 
-export type TurnRequest = {
+export type ModelRequest = {
   model: string;
   messages: ChatMessage[];
   tools: ToolSpec[];
@@ -52,7 +52,7 @@ export type Attempt = {
   error?: string;
 };
 
-export type TurnEvent =
+export type ModelEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; call: ToolCall }
   /** A router's choice for this call (ADR 0062). */

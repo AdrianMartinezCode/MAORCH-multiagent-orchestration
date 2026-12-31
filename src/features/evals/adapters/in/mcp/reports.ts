@@ -82,7 +82,7 @@ export function reportHubFor(
         ),
       );
       for (const m of queued) {
-        deps.events?.emit({ type: "message_queued", message: m });
+        deps.events?.publish({ type: "message_queued", message: m });
       }
       return { taskId: id };
     },

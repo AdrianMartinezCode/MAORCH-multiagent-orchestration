@@ -2,7 +2,7 @@ import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
 import type { ModelsConfig } from "../core/model/domain/model/models-config.ts";
-import type { ModelAdapter } from "../core/model/ports/out/model.gateway.ts";
+import type { ModelGateway } from "../core/model/ports/out/model.gateway.ts";
 
 /**
  * The adapter for one name: a model, chain, router or inline chain (ADR 0062).
@@ -13,7 +13,7 @@ export function createModel(
   name: string,
   config: ModelsConfig,
   env: NodeJS.ProcessEnv = process.env,
-): ModelAdapter {
+): ModelGateway {
   return new ModelCatalog(config, systemClock, env, openaiModelFactory).get(
     name,
   );

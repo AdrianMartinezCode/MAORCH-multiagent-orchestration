@@ -29,14 +29,14 @@ import { CheckThreadBusyUseCase } from "../core/message/queries/check-thread-bus
 import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
 import type { CheckThreadVisiblePort } from "../core/task/ports/in/check-thread-visible.port.ts";
 import { CheckThreadEndedUseCase } from "../core/task/queries/check-thread-ended/check-thread-ended.use-case.ts";
 import { CheckThreadVisibleUseCase } from "../core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
-import type { Clock } from "../core/shared/clock.ts";
-import type { EventPublisher } from "../core/shared/event.publisher.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import { type ThreadModule, threadModule } from "./thread.module.ts";
 
@@ -77,7 +77,7 @@ export function messageEntries({
   agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
   agentsDir: string;
   events: EventPublisher;
-  ids: Ids;
+  ids: IdGenerator;
 }): MessageEntries {
   const unitOfWork = new SqliteUnitOfWork(store);
   return {
@@ -111,7 +111,7 @@ export function messageModule({
   store: Store;
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
 }): MessageModule {
   const { tasks, approvals, questions } = store;
   const checkThreadEnded = new CheckThreadEndedUseCase(tasks);

@@ -1,15 +1,18 @@
-import type { TurnEvent, TurnRequest } from "../../../core/model/domain/model/model-call.ts";
-import type { ModelAdapter } from "../../../core/model/ports/out/model.gateway.ts";
+import type {
+  ModelEvent,
+  ModelRequest,
+} from "../../../core/model/domain/model/model-call.ts";
+import type { ModelGateway } from "../../../core/model/ports/out/model.gateway.ts";
 
 /** Events for one model call, or a (possibly async) function deciding them from the request. */
 export type FakeScript =
-  | TurnEvent[][]
-  | ((req: TurnRequest, call: number) => TurnEvent[] | Promise<TurnEvent[]>);
+  | ModelEvent[][]
+  | ((req: ModelRequest, call: number) => ModelEvent[] | Promise<ModelEvent[]>);
 
 /** A scripted model for tests: no network, records every request it gets. */
-export class FakeModel implements ModelAdapter {
+export class FakeModel implements ModelGateway {
   readonly id: string;
-  readonly requests: TurnRequest[] = [];
+  readonly requests: ModelRequest[] = [];
   private readonly script: FakeScript;
 
   constructor(script: FakeScript, id = "fake") {
@@ -17,7 +20,7 @@ export class FakeModel implements ModelAdapter {
     this.id = id;
   }
 
-  async *complete(req: TurnRequest): AsyncIterable<TurnEvent> {
+  async *complete(req: ModelRequest): AsyncIterable<ModelEvent> {
     const call = this.requests.length;
     this.requests.push(structuredClone(req));
     const events =
@@ -36,12 +39,12 @@ export class FakeModel implements ModelAdapter {
   }
 
   /** A text reply. */
-  static text(text: string): TurnEvent {
+  static text(text: string): ModelEvent {
     return { type: "text", text };
   }
 
   /** A tool call; ids are unique per FakeModel process run. */
-  static toolCall(name: string, args: Record<string, unknown>): TurnEvent {
+  static toolCall(name: string, args: Record<string, unknown>): ModelEvent {
     nextCallId += 1;
     return {
       type: "tool_call",

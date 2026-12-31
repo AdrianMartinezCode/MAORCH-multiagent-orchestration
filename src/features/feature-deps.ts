@@ -17,6 +17,9 @@ import type { AnswerQuestionPort } from "../core/question/ports/in/answer-questi
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { CreateFollowedTaskPort } from "../core/subscription/ports/in/create-followed-task.port.ts";
 import type { SubscribePort } from "../core/subscription/ports/in/subscribe.port.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
@@ -36,9 +39,6 @@ import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
-import type { Clock } from "../core/shared/clock.ts";
-import type { EventPublisher } from "../core/shared/event.publisher.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -112,7 +112,7 @@ export type FeatureDeps = {
   workspace: Workspace;
   clock: Clock;
   /** Makes the ids of what is created here. */
-  ids: Ids;
+  ids: IdGenerator;
   events?: EventPublisher;
   /** Running turns, so a cancel stops them (ADR 0058). */
   cancels?: CancelRegistry;

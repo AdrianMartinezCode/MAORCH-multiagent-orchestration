@@ -127,14 +127,14 @@ describe("GET /api/agents/:id", () => {
     };
     h.setup({ planner: [] });
     const msg = h.fromHuman("planner", "go");
-    events.emit({ type: "turn_started", agent: "planner", message: msg });
+    events.publish({ type: "turn_started", agent: "planner", message: msg });
     const metrics = {
       inputTokens: 5,
       cachedTokens: 0,
       outputTokens: 1,
       durationMs: 9,
     };
-    events.emit({
+    events.publish({
       type: "turn_metrics",
       agent: "planner",
       messageId: msg.id,
@@ -143,7 +143,7 @@ describe("GET /api/agents/:id", () => {
     expect(await live()).toEqual([
       { messageId: msg.id, agent: "planner", thread: msg.thread, metrics },
     ]);
-    events.emit({
+    events.publish({
       type: "turn_finished",
       agent: "planner",
       messageId: msg.id,

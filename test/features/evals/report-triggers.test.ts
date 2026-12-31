@@ -52,7 +52,7 @@ beforeEach(() => {
     tasks: taskPorts(store),
     ...projectDeps(fsProject(AGENTS)),
     ids: { taskId: () => `t_inv${++n}` },
-    events: { emit: (e: unknown) => void events.push(e) },
+    events: { publish: (e: unknown) => void events.push(e) },
   } as unknown as FeatureDeps);
 });
 afterEach(() => {
@@ -288,7 +288,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       ...projectDeps(fsProject(AGENTS)),
       clock: systemClock,
       ids: systemIds,
-      events: { emit: (e: unknown) => void events.push(e) },
+      events: { publish: (e: unknown) => void events.push(e) },
     }) as unknown as FeatureDeps;
   const call = (
     caller: string,
@@ -417,7 +417,7 @@ describe("the automatic trigger: the daily signal check", () => {
       tasks: taskPorts(store),
       ...projectDeps(fsProject(AGENTS)),
       ids: systemIds,
-      events: { emit: (e: unknown) => void events.push(e) },
+      events: { publish: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },
     }) as unknown as FeatureDeps;
 

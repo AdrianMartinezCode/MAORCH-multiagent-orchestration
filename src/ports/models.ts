@@ -1,4 +1,4 @@
-import type { ModelAdapter } from "../core/model/ports/out/model.gateway.ts";
+import type { ModelGateway } from "../core/model/ports/out/model.gateway.ts";
 
 /** What a factory needs to build one model client; the catalog resolves it from `config/models.json` and the env. */
 export type ModelSpec = {
@@ -19,5 +19,5 @@ export type ModelSpec = {
 
 /** Builds the client for one model, so the catalog never names a vendor library. */
 export interface ModelFactory {
-  create(spec: ModelSpec): ModelAdapter;
+  create(spec: ModelSpec): ModelGateway;
 }

@@ -1,10 +1,10 @@
-import type { Ids } from "../shared/id.generator.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
-import type { TurnStep } from "../turn/domain/model/turn-step.ts";
-import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
+import type { IdGenerator } from "../shared/id.generator.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
+import type { TurnStep } from "../turn/domain/model/turn-step.ts";
 import type { Outgoing } from "./act.ts";
 
 /** Marks a subagent parent not yet known by tool call id: `task:<task id>`. */
@@ -50,7 +50,7 @@ export type OpenTurn = {
 export class TurnRegistry {
   private readonly turns = new Map<string, OpenTurn>();
 
-  constructor(private readonly ids: Ids) {}
+  constructor(private readonly ids: IdGenerator) {}
 
   open(turn: Pick<OpenTurn, "agent" | "message" | "workdir">): OpenTurn {
     const open = {

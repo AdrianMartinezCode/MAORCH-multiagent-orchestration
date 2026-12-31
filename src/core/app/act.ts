@@ -1,7 +1,4 @@
 import { registry } from "../../features/registry.ts";
-import type { Clock } from "../shared/clock.ts";
-import type { EventPublisher } from "../shared/event.publisher.ts";
-import type { Ids } from "../shared/id.generator.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -28,7 +25,6 @@ import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending
 import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-rejected-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
-import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../gate/domain/model/gate-result.ts";
@@ -40,6 +36,9 @@ import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
 import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { ListPluginsPort } from "../plugin/ports/in/list-plugins.port.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
+import type { IdGenerator } from "../shared/id.generator.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";
@@ -47,6 +46,7 @@ import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-f
 import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { WorkflowRepository } from "../workflow/ports/out/workflow.repository.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
@@ -156,7 +156,7 @@ export type ActContext = {
   agent: AgentFolderReader;
   gate: ActionPolicy;
   /** Fresh ids for what the call creates, such as a task (ADR 0142). */
-  ids: Ids;
+  ids: IdGenerator;
   /** The time, for what the call records (ADR 0142). */
   clock: Clock;
   /** The trigger's thread, for the limit rules (ADR 0035). */

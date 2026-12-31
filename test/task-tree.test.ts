@@ -204,7 +204,11 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const events = new EventBus();
     cancels.follow(events);
     const signal = cancels.start("m1");
-    events.emit({ type: "thread_cancelled", thread: "t", messageIds: ["m1"] });
+    events.publish({
+      type: "thread_cancelled",
+      thread: "t",
+      messageIds: ["m1"],
+    });
     expect(signal.aborted).toBe(true);
   });
 

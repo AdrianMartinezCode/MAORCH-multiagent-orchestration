@@ -28,6 +28,6 @@ export function watchRegistryFile(
     const now = mtimeOf(file);
     if (now === seen) return;
     seen = now;
-    events.emit({ type: "plugins_changed" });
+    events.publish({ type: "plugins_changed" });
   });
 }

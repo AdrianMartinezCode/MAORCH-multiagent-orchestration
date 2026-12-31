@@ -4,7 +4,7 @@
 import type { ChatCompletion } from "openai/resources/chat/completions";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { OpenAICompatibleModel } from "../src/adapters/out/openai/openai-model.ts";
-import type { TurnRequest } from "../src/core/model/domain/model/model-call.ts";
+import type { ModelRequest } from "../src/core/model/domain/model/model-call.ts";
 import { Harness } from "./harness.ts";
 import { applyChanges } from "./support/tasks.ts";
 
@@ -26,7 +26,7 @@ const GOOD = JSON.stringify({ to: "planner", body: "hi" });
 async function run(
   replies: { content: string | null; tool_calls?: unknown[] }[],
 ) {
-  const requests: TurnRequest[] = [];
+  const requests: ModelRequest[] = [];
   let calls = 0;
   const model = new OpenAICompatibleModel({
     id: "writer-model",
@@ -65,7 +65,7 @@ async function run(
   return { task: h.store.tasks.get("t_1"), requests };
 }
 
-const toolReplies = (req: TurnRequest | undefined) =>
+const toolReplies = (req: ModelRequest | undefined) =>
   (req?.messages ?? []).filter((m) => m.role === "tool");
 
 it("gives the model the reason and another round after a malformed call", async () => {

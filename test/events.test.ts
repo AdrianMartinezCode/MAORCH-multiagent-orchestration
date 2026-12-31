@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import {
   type AgentRun,
-  type LiveEvent,
   runState,
   stateAfter,
-} from "../src/core/shared/live-event.ts";
+} from "../src/core/turn/domain/model/live-turn.ts";
 import { crashOnNextCommit, Harness, send, text, toolCall } from "./harness.ts";
 
 let h: Harness;
@@ -171,7 +171,7 @@ describe("EventBus", () => {
     const off = b.subscribe((e) => seen.push(e));
     expect(b.size).toBe(1);
     off();
-    b.emit({ type: "model_call", agent: "a", messageId: "m", round: 1 });
+    b.publish({ type: "model_call", agent: "a", messageId: "m", round: 1 });
     expect(seen).toEqual([]);
     expect(b.size).toBe(0);
   });

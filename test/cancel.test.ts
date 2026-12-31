@@ -8,7 +8,8 @@ import {
   CancelRegistry,
   cancelThread,
 } from "../src/core/app/cancel.ts";
-import { type LiveEvent, stateAfter } from "../src/core/shared/live-event.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import { stateAfter } from "../src/core/turn/domain/model/live-turn.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, send, text } from "./harness.ts";

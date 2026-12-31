@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
+import type { EventSubscriber } from "../../../core/shared/event.subscriber.ts";
 import type { LiveEvent } from "../../../core/shared/live-event.ts";
-import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 
 /** Comment line sent while idle so proxies and the browser keep the connection. */
 export const HEARTBEAT_MS = 15_000;
@@ -17,7 +17,7 @@ export const pause = (ms: number, closed: Promise<void>) =>
  * `GET /api/events`: one SSE message per live event (`event: <type>`, `data: <json>`).
  * No replay: a client that reconnects reloads history from `/api/log` (ADR 0017).
  */
-export function liveEvents(c: Context, bus: EventPublisher): Response {
+export function liveEvents(c: Context, bus: EventSubscriber): Response {
   return streamSSE(c, async (stream) => {
     // Registered first: the client may disconnect during the first write.
     const closed = new Promise<void>((resolve) => stream.onAbort(resolve));

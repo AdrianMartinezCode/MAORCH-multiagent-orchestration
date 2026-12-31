@@ -1,10 +1,3 @@
-import type { Clock } from "../shared/clock.ts";
-import type { EventPublisher } from "../shared/event.publisher.ts";
-import type {
-  AgentRunner,
-  TurnOutcome,
-  TurnResult,
-} from "../turn/ports/out/agent.runner.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
 import { turnInfo } from "../agent/domain/model/agent-code.ts";
@@ -20,11 +13,15 @@ import type { AuditLog } from "../gate/ports/out/audit.log.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
 import { StartTaskRunCommand } from "../task/commands/start-task-run/start-task-run.command.ts";
 import { overBudget } from "../task/domain/model/task-budget.ts";
 import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
 import type { StartTaskRunPort } from "../task/ports/in/start-task-run.port.ts";
+import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
+import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
 import { CANCELLED, type CancelRegistry } from "./cancel.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
 import { threadContext } from "./thread-context.ts";
@@ -270,7 +267,7 @@ export class Dispatcher {
       spec = agent.load();
     } catch (err) {
       // A broken agent.md may be fixed before the next attempt.
-      events?.emit({ type: "turn_started", agent: agent.id, message });
+      events?.publish({ type: "turn_started", agent: agent.id, message });
       const error = errorMessage(err);
       // Cancelled, not released, when the human cancelled it during the wait.
       // In one transaction: a CLI cancel cannot come between the check and it.
@@ -319,7 +316,7 @@ export class Dispatcher {
             }),
           )
         : null;
-    events?.emit({ type: "turn_started", agent: agent.id, message });
+    events?.publish({ type: "turn_started", agent: agent.id, message });
     if (check.decision !== "allow") {
       const error = describeDecision(check);
       await this.write("deny turn", () =>
@@ -375,7 +372,7 @@ export class Dispatcher {
         ),
       );
     }
-    this.deps.events?.emit({
+    this.deps.events?.publish({
       type: "turn_finished",
       agent: message.to,
       messageId: message.id,

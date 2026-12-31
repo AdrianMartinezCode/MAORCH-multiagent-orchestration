@@ -5,16 +5,16 @@ import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
-import type { Price } from "../../../core/model/domain/model/models-config.ts";
-import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import type {
   ChatMessage,
+  ModelEvent,
+  ModelRequest,
   Served,
-  TurnEvent,
-  TurnRequest,
   Usage,
 } from "../../../core/model/domain/model/model-call.ts";
-import type { ModelAdapter } from "../../../core/model/ports/out/model.gateway.ts";
+import type { Price } from "../../../core/model/domain/model/models-config.ts";
+import type { ModelGateway } from "../../../core/model/ports/out/model.gateway.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 
 /** The part of the OpenAI client this adapter uses; tests pass a stub. */
 export type ChatClient = {
@@ -47,7 +47,7 @@ export type OpenAICompatibleOptions = {
  * OpenRouter, Ollama or any OpenAI-compatible server (ADR 0013).
  * Non-streaming for now; the AsyncIterable keeps callers ready for streaming.
  */
-export class OpenAICompatibleModel implements ModelAdapter {
+export class OpenAICompatibleModel implements ModelGateway {
   readonly id: string;
   readonly contextWindow?: number;
   private readonly model: string;
@@ -83,7 +83,7 @@ export class OpenAICompatibleModel implements ModelAdapter {
     this.onWarning = opts.onWarning ?? ((m) => console.warn(m));
   }
 
-  async *complete(req: TurnRequest): AsyncIterable<TurnEvent> {
+  async *complete(req: ModelRequest): AsyncIterable<ModelEvent> {
     const params: ChatCompletionCreateParamsNonStreaming = {
       model: this.model,
       messages: req.messages.map(toOpenAIMessage),
@@ -91,7 +91,7 @@ export class OpenAICompatibleModel implements ModelAdapter {
     if (req.tools.length > 0) params.tools = req.tools.map(toOpenAITool);
     const completion = await this.client.chat.completions.create(params);
     const events = fromCompletion(completion, this.onWarning);
-    const done = events.pop() as Extract<TurnEvent, { type: "done" }>;
+    const done = events.pop() as Extract<ModelEvent, { type: "done" }>;
     // OpenRouter reports the call's cost in `usage.cost`; otherwise use the configured price.
     const reported = (completion.usage as { cost?: unknown } | undefined)?.cost;
     const costUsd =
@@ -155,8 +155,8 @@ const RAW_ARGS_SHOWN = 500;
 export function fromCompletion(
   completion: ChatCompletion,
   onWarning: (message: string) => void = () => {},
-): TurnEvent[] {
-  const events: TurnEvent[] = [];
+): ModelEvent[] {
+  const events: ModelEvent[] = [];
   const message = completion.choices[0]?.message;
   if (message?.content) events.push({ type: "text", text: message.content });
 

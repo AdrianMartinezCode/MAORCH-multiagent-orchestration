@@ -23,7 +23,7 @@ import {
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
-import type { TurnOutcome } from "../src/core/turn/ports/out/agent.runner.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";

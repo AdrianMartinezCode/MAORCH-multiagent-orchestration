@@ -2,13 +2,13 @@
 // for too long is resumed once or failed, so it is never left `working`
 // forever (ADR 0117).
 
-import type { Clock } from "../shared/clock.ts";
-import type { EventPublisher } from "../shared/event.publisher.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { ActiveMessage } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskCommand } from "../task/commands/fail-task/fail-task.command.ts";
 import { NotifyTaskCallerCommand } from "../task/commands/notify-task-caller/notify-task-caller.command.ts";
 import type { Task } from "../task/domain/model/task.ts";
@@ -196,7 +196,7 @@ export function actOnStalled(deps: WatchdogDeps, stalled: Stalled[]): void {
       new AnnounceEndedThreadsCommand(outcome.ended),
     );
     if (outcome.notice) {
-      events?.emit({ type: "message_queued", message: outcome.notice });
+      events?.publish({ type: "message_queued", message: outcome.notice });
     }
   }
 }

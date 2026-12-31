@@ -1,5 +1,5 @@
-import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
@@ -39,7 +39,8 @@ export class CancelThreadTaskUseCase implements CancelThreadTaskPort {
         subtasks: this.cancelSubtasks.execute(new CancelSubtasksCommand(id)),
       };
     });
-    if (notice) this.events.emit({ type: "message_queued", message: notice });
+    if (notice)
+      this.events.publish({ type: "message_queued", message: notice });
     return subtasks;
   }
 }

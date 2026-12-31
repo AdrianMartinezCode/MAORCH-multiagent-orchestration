@@ -1,13 +1,14 @@
 // Stopping a thread's flow (ADR 0058): queued messages never run, running
 // turns stop and commit nothing.
 
-import type { Clock } from "../shared/clock.ts";
-import type { EventPublisher } from "../shared/event.publisher.ts";
 import type { Transactional } from "../../ports/store/store.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { EndThreadCommand } from "../message/commands/end-thread/end-thread.command.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { EndThreadPort } from "../message/ports/in/end-thread.port.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
+import type { EventSubscriber } from "../shared/event.subscriber.ts";
 import { CancelThreadTaskCommand } from "../task/commands/cancel-thread-task/cancel-thread-task.command.ts";
 import type { CancelThreadTaskPort } from "../task/ports/in/cancel-thread-task.port.ts";
 
@@ -57,7 +58,7 @@ export class CancelRegistry {
    * model call or tool result is a beat of its turn (ADR 0117). Returns the
    * unsubscribe function.
    */
-  follow(events: EventPublisher): () => void {
+  follow(events: EventSubscriber): () => void {
     return events.subscribe((e) => {
       if (e.type === "thread_cancelled") this.abort(e.messageIds);
       else if (

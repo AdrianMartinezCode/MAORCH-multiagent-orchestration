@@ -1,6 +1,6 @@
-import type { Clock } from "../../shared/clock.ts";
-import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
 import type { ModelFactory } from "../../../ports/models.ts";
+import type { ModelEvent } from "../../model/domain/model/model-call.ts";
+import { Health } from "../../model/domain/model/model-health.ts";
 import {
   type ChainEntry,
   type ModelEntry,
@@ -8,8 +8,8 @@ import {
   type RouterEntry,
   splitInline,
 } from "../../model/domain/model/models-config.ts";
-import { Health } from "../../model/domain/model/model-health.ts";
-import type { TurnEvent } from "../../model/domain/model/model-call.ts";
+import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
+import type { Clock } from "../../shared/clock.ts";
 import { ChainModel, type Member } from "./chain.ts";
 import { RouterModel } from "./router.ts";
 
@@ -36,13 +36,13 @@ export type CatalogView = {
 };
 
 /** Stands in for a model whose key is missing: a chain skips it like a 401. */
-class MissingKey implements ModelAdapter {
+class MissingKey implements ModelGateway {
   constructor(
     readonly id: string,
     private readonly env: string,
   ) {}
   // biome-ignore lint/correctness/useYield: always throws
-  async *complete(): AsyncIterable<TurnEvent> {
+  async *complete(): AsyncIterable<ModelEvent> {
     throw Object.assign(
       new Error(`${this.env} is not set (see .env.example)`),
       {
@@ -57,8 +57,8 @@ class MissingKey implements ModelAdapter {
 
 export class ModelCatalog {
   readonly health: Health;
-  private readonly direct = new Map<string, ModelAdapter>();
-  private readonly composed = new Map<string, ModelAdapter>();
+  private readonly direct = new Map<string, ModelGateway>();
+  private readonly composed = new Map<string, ModelGateway>();
 
   constructor(
     readonly config: ModelsConfig,
@@ -86,7 +86,7 @@ export class ModelCatalog {
   }
 
   /** The adapter for a name; throws on an unknown name, or a fixed model without its key. */
-  get(name: string): ModelAdapter {
+  get(name: string): ModelGateway {
     const kind = this.kind(name);
     if (kind === "model") return this.model(name);
     if (!kind) {
@@ -107,7 +107,7 @@ export class ModelCatalog {
     return adapter;
   }
 
-  private compose(name: string, kind: NameKind): ModelAdapter {
+  private compose(name: string, kind: NameKind): ModelGateway {
     if (kind === "router") {
       const router = this.config.routers[name] as RouterEntry;
       return new RouterModel(name, router, (target) => this.get(target));
@@ -134,7 +134,7 @@ export class ModelCatalog {
   }
 
   /** A fixed model: one client retry, as before chains existed. */
-  private model(name: string): ModelAdapter {
+  private model(name: string): ModelGateway {
     let adapter = this.direct.get(name);
     if (!adapter) {
       const leaf = this.leaf(name, 1);
@@ -153,7 +153,7 @@ export class ModelCatalog {
   }
 
   /** Undefined when the provider needs a key that is not set. */
-  private leaf(name: string, maxRetries: number): ModelAdapter | undefined {
+  private leaf(name: string, maxRetries: number): ModelGateway | undefined {
     const entry = this.config.models[name] as ModelEntry;
     const provider = this.config.providers[entry.provider];
     if (!provider) throw new Error(`model "${name}": unknown provider`);

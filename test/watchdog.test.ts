@@ -16,7 +16,8 @@ import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
-import type { AgentRunner, TurnResult } from "../src/core/turn/ports/out/agent.runner.ts";
+import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
+import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
@@ -248,7 +249,7 @@ describe("the heartbeat of a running turn", () => {
   it("a tool_result within the limit keeps a turn with an old claim alive", () => {
     const r = running();
     r.at(15);
-    r.events.emit(toolResult(r.message.id));
+    r.events.publish(toolResult(r.message.id));
 
     const found = checkStalled(deps({ cancels: r.registry }), later(PAST));
 
@@ -260,7 +261,7 @@ describe("the heartbeat of a running turn", () => {
   it("a model_call also counts as progress", () => {
     const r = running();
     r.at(15);
-    r.events.emit({
+    r.events.publish({
       type: "model_call",
       agent: "writer",
       messageId: r.message.id,
@@ -275,7 +276,7 @@ describe("the heartbeat of a running turn", () => {
   it("turn_metrics alone is not progress: the turn counts as silent", () => {
     const r = running();
     r.at(15);
-    r.events.emit({
+    r.events.publish({
       type: "turn_metrics",
       agent: "writer",
       messageId: r.message.id,

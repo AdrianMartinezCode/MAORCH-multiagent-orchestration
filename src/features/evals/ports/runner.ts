@@ -1,6 +1,6 @@
 // What the suite runner needs from outside (ADR 0162 §2, §4): git, trial
 // workspaces, the task service and commands. Time and ids are the core's
-// `Clock` and `Ids` ports. The runner is app/runner.ts; adapters/ has the real ones.
+// `Clock` and `IdGenerator` ports. The runner is app/runner.ts; adapters/ has the real ones.
 import type { EvalCase, Workspace } from "../domain/case.ts";
 import type { EvalItem } from "../domain/judge.ts";
 import type { Rubric } from "../domain/rubric.ts";

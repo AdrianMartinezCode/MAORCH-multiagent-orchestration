@@ -90,6 +90,7 @@ export const PORT_KINDS: readonly string[] = [
   "Reader",
   "Queue",
   "Publisher",
+  "Subscriber",
   "Gateway",
   "Runner",
   "Policy",

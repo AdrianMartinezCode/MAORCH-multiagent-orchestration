@@ -2,19 +2,15 @@
 // runner reads them from stream-json lines, the SDK runner from query().
 
 import { type OpenTurn, TASK_PREFIX } from "../../../core/app/turns.ts";
-import {
-  MetricsTracker,
-  type TurnMetrics,
-} from "../../../core/turn/domain/model/turn-metrics.ts";
-import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { ChargeTaskCommand } from "../../../core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
-import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import type {
-  SessionRepo,
-  SessionTotals,
-} from "../../../core/turn/ports/out/session.repository.ts";
+import type { SessionTotals } from "../../../core/turn/domain/model/claude-session.ts";
+import { MetricsTracker } from "../../../core/turn/domain/model/metrics-tracker.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import type {
   Repositories,
   Transactional,
@@ -61,7 +57,7 @@ export class TurnStream {
     private readonly turn: OpenTurn,
     private readonly deps: {
       store: Pick<
-        SessionRepo,
+        SessionRepository,
         "getSession" | "saveSession" | "saveSessionTotals"
       > &
         Pick<Repositories, "tasks"> &
@@ -78,7 +74,7 @@ export class TurnStream {
     this.before = deps.store.getSession(turn.agent.id, message.thread)?.totals;
     this.live = throttle(
       () =>
-        deps.events?.emit({
+        deps.events?.publish({
           type: "turn_metrics",
           agent: turn.agent.id,
           messageId: message.id,
@@ -237,7 +233,7 @@ export class TurnStream {
       const round = (this.rounds.get(key) ?? 0) + 1;
       this.rounds.set(key, round);
       const tag = parent ? { parent } : {};
-      events?.emit({
+      events?.publish({
         type: "model_call",
         agent: turn.agent.id,
         messageId: turn.message.id,

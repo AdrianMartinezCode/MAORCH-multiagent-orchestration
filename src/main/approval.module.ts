@@ -15,7 +15,7 @@ import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pendi
 import { ListRejectedApprovalsUseCase } from "../core/approval/queries/list-rejected-approvals/list-rejected-approvals.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
@@ -33,7 +33,7 @@ export function approvalModule({
   externalCallers: Pick<ExternalCallerModule, "find">;
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
 }): ApprovalUseCases {

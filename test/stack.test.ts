@@ -13,8 +13,8 @@ import {
   type FakeScript,
 } from "../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
-import type { TurnOutcome } from "../src/core/turn/ports/out/agent.runner.ts";
 import { gitRepo } from "./git.ts";
 import { lastToolResult } from "./harness.ts";
 import { RULES_DIR } from "./prolog.ts";

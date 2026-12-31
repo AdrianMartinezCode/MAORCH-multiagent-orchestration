@@ -1,5 +1,5 @@
 /** Fresh ids and secrets, and the check on a secret, injected where core makes or compares one (ADR 0142). */
-export type Ids = {
+export interface IdGenerator {
   /** A random UUID (v4, 36 characters). */
   uuid(): string;
   /** A short thread id: the first 8 characters of a UUID. */
@@ -12,4 +12,4 @@ export type Ids = {
   token(): string;
   /** Constant-time comparison of a presented token with the real one. */
   sameToken(given: string | undefined, token: string): boolean;
-};
+}

@@ -2,7 +2,7 @@
 // each judge against them (ADR 0162 §5). The rules are in domain/calibration.ts
 // and domain/judge.ts; the rows are the store's.
 import type { Clock } from "../../../core/shared/clock.ts";
-import type { Ids } from "../../../core/shared/id.generator.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import {
   type CalibrationPair,
   type CalibrationRow,
@@ -45,7 +45,7 @@ export type LabelDeps = {
     EvalsStore,
     "addLabel" | "labels" | "judgedItems" | "taskRating" | "taskExists"
   >;
-  ids: Pick<Ids, "uuid">;
+  ids: Pick<IdGenerator, "uuid">;
   clock: Pick<Clock, "now">;
   /** Whether `evals/rubrics/` has a rubric of this name. */
   hasRubric: (name: string) => boolean;

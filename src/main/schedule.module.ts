@@ -8,7 +8,7 @@ import { FireDueScheduleUseCase } from "../core/schedule/commands/fire-due-sched
 import type { Schedule } from "../core/schedule/domain/model/schedule.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type ScheduleModule = {
@@ -31,7 +31,7 @@ export function scheduleModule({
   store: Pick<Store, "schedules" | "transaction">;
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
   checkAgentExists: CheckAgentExistsPort;
   sendMessage: SendMessagePort;
   warn: (line: string) => void;

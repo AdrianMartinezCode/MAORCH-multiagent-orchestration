@@ -1,6 +1,6 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import { MAX_OPTIONS, Question } from "../../question/domain/model/question.ts";
+import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 
 /** A question to the human with optional choices (ADR 0055). */
 export type AskHuman = {

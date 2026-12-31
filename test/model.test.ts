@@ -12,8 +12,8 @@ import {
   OpenAICompatibleModel,
   toOpenAIMessage,
 } from "../src/adapters/out/openai/openai-model.ts";
+import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 import type { ToolSpec } from "../src/core/turn/domain/model/tool-call.ts";
-import type { TurnEvent } from "../src/core/model/domain/model/model-call.ts";
 import { createModel } from "../src/main/create-model.ts";
 import {
   loadModelsConfig,
@@ -190,8 +190,8 @@ describe("OpenAICompatibleModel", () => {
     return { client, calls };
   }
 
-  async function collect(it: AsyncIterable<TurnEvent>) {
-    const out: TurnEvent[] = [];
+  async function collect(it: AsyncIterable<ModelEvent>) {
+    const out: ModelEvent[] = [];
     for await (const e of it) out.push(e);
     return out;
   }

@@ -1,8 +1,4 @@
 import { withTurnContext } from "../../../features/context.ts";
-import type { Clock } from "../../shared/clock.ts";
-import type { EventPublisher } from "../../shared/event.publisher.ts";
-import type { Ids } from "../../shared/id.generator.ts";
-import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
 import {
   type AgentTool,
   contextText,
@@ -13,16 +9,6 @@ import type {
   CapabilityGateway,
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
-import { MetricsTracker } from "../../turn/domain/model/turn-metrics.ts";
-import type { TurnStep } from "../../turn/domain/model/turn-step.ts";
-import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
-import type {
-  Attempt,
-  ChatMessage,
-  Served,
-  TurnEvent,
-  Usage,
-} from "../../model/domain/model/model-call.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
 import { stepDecision } from "../../gate/domain/model/gate-result.ts";
@@ -30,10 +16,24 @@ import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import type {
+  Attempt,
+  ChatMessage,
+  ModelEvent,
+  Served,
+  Usage,
+} from "../../model/domain/model/model-call.ts";
+import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { IdGenerator } from "../../shared/id.generator.ts";
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
+import { MetricsTracker } from "../../turn/domain/model/metrics-tracker.ts";
+import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
+import type { TurnStep } from "../../turn/domain/model/turn-step.ts";
 import {
   type ActStore,
   type ApprovalUseCases,
@@ -69,7 +69,7 @@ export type TurnDeps = {
   gate: ActionPolicy;
   /** What settles an `ask` or a grant (ADR 0037). */
   approvals: ApprovalUseCases;
-  models: (alias: string) => ModelAdapter;
+  models: (alias: string) => ModelGateway;
   /** Times the turn for its metrics. */
   clock: Clock;
   /** Optional live events for a UI; the turn works the same without them. */
@@ -77,7 +77,7 @@ export type TurnDeps = {
   /** Starts capability servers and writes their prompt (ADR 0100). */
   capabilities: CapabilityGateway;
   /** Fresh ids for what a tool call creates, such as a task. */
-  ids: Ids;
+  ids: IdGenerator;
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
@@ -186,7 +186,7 @@ export async function callTool(
     result: content,
     ...(decision && { decision: stepDecision(decision) }),
   });
-  deps.events?.emit({
+  deps.events?.publish({
     type: "tool_result",
     agent: spec.id,
     messageId: trigger.id,
@@ -204,13 +204,13 @@ type Reply = {
   text: string;
   calls: ToolCall[];
   usage?: Usage;
-  route?: Extract<TurnEvent, { type: "route" }>;
+  route?: Extract<ModelEvent, { type: "route" }>;
   served?: Served;
   attempts?: Attempt[];
   costUsd?: number;
 };
 
-async function collect(events: AsyncIterable<TurnEvent>): Promise<Reply> {
+async function collect(events: AsyncIterable<ModelEvent>): Promise<Reply> {
   const texts: string[] = [];
   const reply: Reply = { text: "", calls: [] };
   for await (const e of events) {
@@ -285,7 +285,7 @@ export async function runTurn(
     model.contextWindow,
   );
   const emitMetrics = () =>
-    deps.events?.emit({
+    deps.events?.publish({
       type: "turn_metrics",
       agent: spec.id,
       messageId: trigger.id,
@@ -305,7 +305,7 @@ export async function runTurn(
   try {
     for (let round = 1; ; round++) {
       signal?.throwIfAborted();
-      deps.events?.emit({
+      deps.events?.publish({
         type: "model_call",
         agent: spec.id,
         messageId: trigger.id,

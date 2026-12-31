@@ -104,7 +104,7 @@ describe("the run starter's end message", () => {
     const deps = {
       store,
       tasks: taskPorts(store),
-      events: { emit: (e: unknown) => void events.push(e) },
+      events: { publish: (e: unknown) => void events.push(e) },
     } as unknown as FeatureDeps;
     const fake =
       (done: Promise<RunReport>): ((d: FeatureDeps) => EvalsService) =>

@@ -10,6 +10,7 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **Reader** | Answering a read that crosses entities or is shaped for a screen | Writing | `ThreadReader`, `MetricsReader` |
 | **Queue** | Work waiting for one consumer: enqueue, claim, complete, retry | Telling many listeners | `MessageQueue` |
 | **Publisher** | Announcing that something happened, to any number of listeners. The sender expects nothing back | Asking for work to be done, durable work | `EventPublisher` |
+| **Subscriber** | Listening to what a publisher announces, for as long as the listener lives | Work that must be done once (queue) | `EventSubscriber` |
 | **Gateway** | Talking to an external system in our words ([Fowler](https://martinfowler.com/articles/gateway-pattern.html)) | Our own database | `ModelGateway`, `WorkspaceGateway` |
 | **Runner** | Executing a whole agent turn and reporting how it ended | One call to a system (that is a Gateway) | `AgentRunner` |
 | **Policy** | Answering "is this allowed?" with a decision and a reason | Acting on the answer | `ActionPolicy` |

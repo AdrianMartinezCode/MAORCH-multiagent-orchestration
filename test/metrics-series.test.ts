@@ -8,9 +8,9 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
-import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
 import type {
   MetricsResult,
   MetricsTurnRow,

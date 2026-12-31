@@ -3,16 +3,17 @@
 // like a native turn's; their sends, questions and task changes commit with
 // the turn in one transaction.
 
-import type { Clock } from "../../shared/clock.ts";
-import type { EventPublisher } from "../../shared/event.publisher.ts";
-import type { Ids } from "../../shared/id.generator.ts";
-import type { AgentRunner, TurnResult } from "../../turn/ports/out/agent.runner.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { IdGenerator } from "../../shared/id.generator.ts";
+import type { TurnResult } from "../../turn/domain/model/turn.ts";
+import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
 import type {
   ActStore,
   ApprovalUseCases,
@@ -36,7 +37,7 @@ export type CodeRunnerDeps = {
   tasks: CommitTasks & TaskReads;
   gate: ActionPolicy;
   approvals: ApprovalUseCases;
-  ids: Ids;
+  ids: IdGenerator;
   clock: Clock;
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */

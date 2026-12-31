@@ -7,12 +7,6 @@ import type {
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
-import {
-  type AgentRun,
-  type LiveTurn,
-  stateAfter,
-  trackLiveTurns,
-} from "../../../core/shared/live-event.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
 import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
@@ -22,17 +16,24 @@ import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-h
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import type { EventSubscriber } from "../../../core/shared/event.subscriber.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
+import {
+  type AgentRun,
+  type LiveTurn,
+  stateAfter,
+  trackLiveTurns,
+} from "../../../core/turn/domain/model/live-turn.ts";
+import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
   FeatureStore,
   FeatureSubscriptions,
 } from "../../../features/feature-deps.ts";
-import type { Clock } from "../../../core/shared/clock.ts";
-import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import type { Ids } from "../../../core/shared/id.generator.ts";
-import type { AgentDetailsQueries } from "../../../core/turn/ports/out/turn.reader.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
@@ -70,7 +71,7 @@ export type AppStore = FeatureStore &
   Pick<Repositories, "steps"> &
   ThreadReader &
   MetricsQueries &
-  AgentDetailsQueries &
+  TurnReader &
   DbBrowser &
   LogQueries;
 
@@ -89,7 +90,7 @@ export type AppDeps = {
   port: number;
   /** The page and the API need no token from local requests (ADR 0083). */
   noAuth?: boolean;
-  events?: EventPublisher;
+  events?: EventPublisher & EventSubscriber;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
   turns?: TurnRegistry;
   gate: ActionPolicy;
@@ -102,7 +103,7 @@ export type AppDeps = {
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
-  ids: Ids;
+  ids: IdGenerator;
   /** Normalises the folder a new task names; git on this machine by default. */
   workspace?: Workspace;
   /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */

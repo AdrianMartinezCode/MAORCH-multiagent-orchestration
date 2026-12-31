@@ -3,8 +3,8 @@
 // `src/sdk/agent.ts`; core reads them from here (core never imports the sdk).
 // Loading the file is `adapters/out/definitions/agent-code.ts`.
 
-import type { TurnStatus } from "../../../model/domain/model/model-call.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
+import type { TurnStatus } from "../../../turn/domain/model/turn.ts";
 import type { AgentId } from "./agent-id.ts";
 import type { AgentSpec, CodeToolDef } from "./agent-spec.ts";
 

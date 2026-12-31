@@ -1,6 +1,7 @@
-import type { AgentRunner, TurnResult } from "../turn/ports/out/agent.runner.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import type { Message } from "../message/domain/model/message.ts";
+import type { TurnResult } from "../turn/domain/model/turn.ts";
+import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
 import { runTurn, type TurnDeps } from "./runners/native.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
 import { whenFree } from "./when-free.ts";

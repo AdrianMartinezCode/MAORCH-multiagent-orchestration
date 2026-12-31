@@ -1,10 +1,10 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
+import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { ActContext, ToolOutcome } from "../act.ts";
 
 /** The fixed stage order of the tool-call chain (ADR 0128, 0129). */

@@ -272,7 +272,7 @@ describe("plugins_changed", () => {
     const app = appWith(dataFile("plugins.json"), bus);
     const res = await app.request(`${BASE}/api/events`, { headers: auth });
     const reader = res.body?.getReader();
-    bus.emit({ type: "plugins_changed" });
+    bus.publish({ type: "plugins_changed" });
     let text = "";
     while (reader && !text.includes("event: plugins_changed")) {
       const chunk = await reader.read();

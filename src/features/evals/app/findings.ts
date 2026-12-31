@@ -3,7 +3,7 @@
 // into an action, then run by a function that takes the store and nothing else
 // of the stack, so a test needs no chain.
 import type { Clock } from "../../../core/shared/clock.ts";
-import type { Ids } from "../../../core/shared/id.generator.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import type { EvalsStore, FindingRecord } from "../ports/store.ts";
 
 const text = (v: unknown): v is string =>
@@ -136,7 +136,7 @@ export function parseConcludeRun(
 export function recordFinding(
   deps: {
     store: Pick<EvalsStore, "addFinding" | "taskExists">;
-    ids: Pick<Ids, "uuid">;
+    ids: Pick<IdGenerator, "uuid">;
     clock: Pick<Clock, "now">;
   },
   by: string,

@@ -11,15 +11,16 @@ import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
-import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
-import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
-import { withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import type { AgentRunner, TurnResult } from "../../../core/turn/ports/out/agent.runner.ts";
-import type { SessionRepo } from "../../../core/turn/ports/out/session.repository.ts";
+import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
+import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
+import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
+import { withTurnContext } from "../../../features/context.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
 import { sampleProcess } from "../headless/sample.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
@@ -40,7 +41,7 @@ const MISSING_SESSION = "No conversation found with session ID";
 /** What the Claude runners read and write: sessions, the turn's commit, task state and the thread's counts. */
 export type ClaudeStore = CommitStore &
   ActStore &
-  SessionRepo &
+  SessionRepository &
   Pick<MessageQueue, "release" | "history"> &
   Pick<ThreadReader, "threadTurns" | "threadTainted">;
 

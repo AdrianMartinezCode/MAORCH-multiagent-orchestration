@@ -3,7 +3,7 @@
 // roll-up row per trial. It runs in the background: `startRun` returns the run id
 // at once. Everything outside is a port (ports/runner.ts).
 import type { Clock } from "../../../core/shared/clock.ts";
-import type { Ids } from "../../../core/shared/id.generator.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import type { EvalCase, Suite } from "../domain/case.ts";
 import {
   type Grade,
@@ -46,7 +46,7 @@ export type RunnerDeps = {
     "createRun" | "finishRun" | "addResult" | "taskCounts" | "cachedVerdict"
   >;
   clock: Pick<Clock, "now">;
-  ids: Pick<Ids, "shortId">;
+  ids: Pick<IdGenerator, "shortId">;
   git: EvalGit;
   workspaces: EvalWorkspaces;
   tasks: EvalTasks;

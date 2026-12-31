@@ -19,7 +19,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
     private readonly questions: Pick<QuestionRepository, "get" | "save">,
     private readonly checkThreadVisible: CheckThreadVisiblePort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute({ caller, id, answer }: ProposeAnswerCommand): {
@@ -56,7 +56,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
       this.questions.save(question);
       return { question, taskId };
     });
-    this.events.emit({ type: "question_proposed", question: out.question });
+    this.events.publish({ type: "question_proposed", question: out.question });
     return out;
   }
 }

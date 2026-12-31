@@ -1,11 +1,11 @@
-import type { EventPublisher } from "../../../shared/event.publisher.ts";
-import type { Ids } from "../../../shared/id.generator.ts";
 import { UnknownTeamError } from "../../../agent/domain/errors/unknown-team.error.ts";
 import type { Target } from "../../../agent/domain/model/team-address.ts";
 import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-exists.port.ts";
 import type { ResolveAddressPort } from "../../../agent/ports/in/resolve-address.port.ts";
 import { CheckAgentExistsQuery } from "../../../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { ResolveAddressQuery } from "../../../agent/queries/resolve-address/resolve-address.query.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
+import type { IdGenerator } from "../../../shared/id.generator.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { EmptyMessageError } from "../../domain/errors/empty-message.error.ts";
 import { UnknownRecipientError } from "../../domain/errors/unknown-recipient.error.ts";
@@ -22,10 +22,10 @@ export class PostHumanMessageUseCase implements PostHumanMessagePort {
     private readonly checkAgentExists: CheckAgentExistsPort,
     /** The `agents/` folder, named in the error. */
     private readonly agentsDir: string,
-    private readonly ids: Pick<Ids, "shortId">,
+    private readonly ids: Pick<IdGenerator, "shortId">,
     private readonly sendMessage: SendMessagePort,
     private readonly unitOfWork: UnitOfWork,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute({ to, body, thread }: PostHumanMessageCommand): Message {
@@ -49,7 +49,7 @@ export class PostHumanMessageUseCase implements PostHumanMessagePort {
         }),
       ),
     );
-    this.events.emit({ type: "message_queued", message });
+    this.events.publish({ type: "message_queued", message });
     return message;
   }
 

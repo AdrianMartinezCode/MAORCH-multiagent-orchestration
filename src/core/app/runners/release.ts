@@ -1,6 +1,6 @@
-import type { TurnResult } from "../../turn/ports/out/agent.runner.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
+import type { TurnResult } from "../../turn/domain/model/turn.ts";
 
 /**
  * What a runner reports for a turn that did not commit: cancelled when the

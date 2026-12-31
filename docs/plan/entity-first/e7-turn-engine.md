@@ -14,7 +14,7 @@ Same method as [E2](e2-task.md) to [E6](e6-gate.md). No behaviour change. The co
 
 ## `core/shared`
 
-`caller.ts`, `all-of.ts`, `live-event.ts` (`LiveEvent`, `LiveEventBody`), `clock.ts`, `id.generator.ts`, `event.publisher.ts`, `event.subscriber.ts`. `Transactional` becomes `UnitOfWork`, which exists already.
+`caller.ts`, `all-of.ts`, `live-event.ts` (`LiveEvent`, `LiveEventBody`), `clock.ts`, `id.generator.ts`, `event.publisher.ts`, `event.subscriber.ts`. `Transactional` goes as its callers move to `UnitOfWork`, which exists already; the last ones are features (E8).
 
 ## `core/turn`
 
@@ -64,7 +64,7 @@ The Claude and Antigravity runners stay in `adapters/out`, behind `AgentRunner`:
 
 | # | Slice | After |
 | --- | --- | --- |
-| 0 | Moves and renames by script: `shared`, `emit` to `publish`, `Ids` to `IdGenerator`, `Transactional` to `UnitOfWork`, the domain files | E6 |
+| 0 | Moves and renames by script: `shared`, `emit` to `publish`, `Ids` to `IdGenerator`, the domain files | E6 |
 | 1 | `core/model` and `adapters/out/models` | 0 |
 | 2 | `core/turn`: repositories, reader, queries and their routes | 0 |
 | 3 | `commit-turn`, `release-turn`, `cancel-thread`, the running and the open turns | 1, 2 |

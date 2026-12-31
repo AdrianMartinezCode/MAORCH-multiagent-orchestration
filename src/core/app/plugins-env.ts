@@ -1,9 +1,10 @@
 // What the plugin tools read from a call's context (ADR 0160): the registry's
 // inputs and the task of the trigger's thread. One builder for the external
 // server, native and code turns and the agentbus endpoint.
+
+import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { EventPublisher } from "../shared/event.publisher.ts";
-import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { PluginsEnv, TaskContext } from "./act.ts";
 
 /** What a server has that the registry's inputs come from. */

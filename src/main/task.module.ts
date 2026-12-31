@@ -10,6 +10,9 @@ import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pendi
 import type { AuthorizeActionPort } from "../core/gate/ports/in/authorize-action.port.ts";
 import type { PluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import { CancelTaskUseCase } from "../core/task/commands/cancel-task/cancel-task.use-case.ts";
 import { ChangeTasksUseCase } from "../core/task/commands/change-tasks/change-tasks.use-case.ts";
 import { CreateTaskUseCase } from "../core/task/commands/create-task/create-task.use-case.ts";
@@ -46,9 +49,6 @@ import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-ta
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
-import type { Clock } from "../core/shared/clock.ts";
-import type { EventPublisher } from "../core/shared/event.publisher.ts";
-import type { Ids } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { Workspace } from "../ports/workspace.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
@@ -105,7 +105,7 @@ export function taskModule({
   /** Normalises the folder a new task names (ADR 0073). */
   workspace: Workspace;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
   events: EventPublisher;
   /** How often a wait looks at the store; 250 ms by default. */
   pollMs?: number;

@@ -58,7 +58,7 @@ export function tellThread(
     ),
   );
   for (const m of queued)
-    deps.events?.emit({ type: "message_queued", message: m });
+    deps.events?.publish({ type: "message_queued", message: m });
 }
 
 /**
@@ -98,7 +98,7 @@ export function tellStarter(
     ];
   });
   for (const m of queued)
-    deps.events?.emit({ type: "message_queued", message: m });
+    deps.events?.publish({ type: "message_queued", message: m });
 }
 
 /**

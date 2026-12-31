@@ -1,12 +1,12 @@
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import {
   type GateResult,
   type StepDecision,
   stepDecision,
 } from "../src/core/gate/domain/model/gate-result.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { Harness, send, text } from "./harness.ts";
 
 const BIG: GateResult = {

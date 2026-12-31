@@ -1,7 +1,7 @@
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
-import type { Caller } from "../../../shared/caller.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
+import type { Caller } from "../../../shared/caller.ts";
 
 /** What applying changes queued and cancelled, to announce after the commit. */
 export type TaskChangeResult = {

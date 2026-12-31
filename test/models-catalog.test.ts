@@ -7,9 +7,9 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { ModelCatalog } from "../src/core/app/models/catalog.ts";
 import { ChainModel } from "../src/core/app/models/chain.ts";
 import { RouterModel } from "../src/core/app/models/router.ts";
+import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
-import type { TurnEvent } from "../src/core/model/domain/model/model-call.ts";
-import type { ModelAdapter } from "../src/core/model/ports/out/model.gateway.ts";
+import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
 import type { ModelFactory, ModelSpec } from "../src/ports/models.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
@@ -47,10 +47,10 @@ const config = parseModelsConfig(
 );
 
 /** A model that always fails with a connection error, standing in for a down server. */
-class DownModel implements ModelAdapter {
+class DownModel implements ModelGateway {
   constructor(readonly id: string) {}
   // biome-ignore lint/correctness/useYield: always throws
-  async *complete(): AsyncIterable<TurnEvent> {
+  async *complete(): AsyncIterable<ModelEvent> {
     throw Object.assign(new Error("Connection error."), { status: 503 });
   }
   cost(): number {
@@ -119,7 +119,7 @@ describe("ModelCatalog", () => {
     expect(() => c.get("g")).toThrow(/GROQ_API_KEY is not set/);
     // The chain tries g (no key: 401, cooled down) then o, which refuses connections.
     const chain = c.get("g > o");
-    const events: TurnEvent[] = [];
+    const events: ModelEvent[] = [];
     await expect(async () => {
       for await (const e of chain.complete({
         model: "x",

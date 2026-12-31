@@ -1,7 +1,7 @@
 import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
 import { promptFileSections } from "../agent/domain/model/prompt-files.ts";
-import type { ChatMessage } from "../model/domain/model/model-call.ts";
 import type { Message } from "../message/domain/model/message.ts";
+import type { ChatMessage } from "../model/domain/model/model-call.ts";
 
 /** How many earlier thread messages go into the context. */
 export const HISTORY_LIMIT = 20;

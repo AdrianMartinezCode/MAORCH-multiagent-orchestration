@@ -1,10 +1,6 @@
-import type { EventPublisher } from "../shared/event.publisher.ts";
 import type { Store } from "../../ports/store/store.ts";
 import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
-import type { TurnMetrics } from "../turn/domain/model/turn-metrics.ts";
-import type { TurnStep } from "../turn/domain/model/turn-step.ts";
-import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
 import type { AuditLog } from "../gate/ports/out/audit.log.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
@@ -16,11 +12,15 @@ import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import { AskQuestionsCommand } from "../question/commands/ask-questions/ask-questions.command.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { AskQuestionsPort } from "../question/ports/in/ask-questions.port.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
 import { ApplyTaskChangesCommand } from "../task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { SettleTaskRunCommand } from "../task/commands/settle-task-run/settle-task-run.command.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
+import type { TurnMetrics } from "../turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../turn/domain/model/turn-step.ts";
 import type { Outgoing } from "./act.ts";
 
 export type TurnCommit = {
@@ -116,13 +116,13 @@ export function commitTurn(
   });
   // Asked before cancelled: a question the same commit dismissed must not come back.
   for (const question of queued.asked) {
-    events?.emit({ type: "question_asked", question });
+    events?.publish({ type: "question_asked", question });
   }
   tasks.announceEndedThreads.execute(
     new AnnounceEndedThreadsCommand(queued.cancelled),
   );
   for (const message of queued.sent) {
-    events?.emit({ type: "message_queued", message });
+    events?.publish({ type: "message_queued", message });
   }
   return queued.sent;
 }

@@ -15,6 +15,6 @@ export class EmittingRegistry implements PluginRegistry {
 
   write(entries: PluginEntry[]): void {
     this.inner.write(entries);
-    this.events.emit({ type: "plugins_changed" });
+    this.events.publish({ type: "plugins_changed" });
   }
 }

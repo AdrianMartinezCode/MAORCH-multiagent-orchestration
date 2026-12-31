@@ -152,7 +152,7 @@ export function labellingHubFor(deps: LabellingHubDeps) {
         );
       });
       for (const message of queued) {
-        deps.events?.emit({ type: "message_queued", message });
+        deps.events?.publish({ type: "message_queued", message });
       }
       return { taskId: id };
     },

@@ -7,12 +7,12 @@ import { isDeepStrictEqual } from "node:util";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,
 } from "../../../core/domain/workflows/adaptive-settings.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";

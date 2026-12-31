@@ -1,6 +1,3 @@
-import type { Clock } from "../../../shared/clock.ts";
-import type { EventPublisher } from "../../../shared/event.publisher.ts";
-import type { Caller } from "../../../shared/caller.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
@@ -8,6 +5,9 @@ import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announc
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import type { Caller } from "../../../shared/caller.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
@@ -35,7 +35,7 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
     private readonly checkApprovalGrant: CheckApprovalGrantPort,
     private readonly listApprovals: ListApprovalsPort,
   ) {}
@@ -50,8 +50,8 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
       throw new ApprovalStaleError(command.id, out.stale.why);
     }
     const { approval, message } = out;
-    this.events.emit({ type: "approval_decided", approval });
-    this.events.emit({ type: "message_queued", message });
+    this.events.publish({ type: "approval_decided", approval });
+    this.events.publish({ type: "message_queued", message });
     return { approval, message };
   }
 

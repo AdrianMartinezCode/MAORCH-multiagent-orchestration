@@ -10,9 +10,13 @@ import type { EffectSink } from "../../src/core/app/chain/types.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import type { Caller } from "../../src/core/shared/caller.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
+import type { Clock } from "../../src/core/shared/clock.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import type { EventSubscriber } from "../../src/core/shared/event.subscriber.ts";
+import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
@@ -44,9 +48,6 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
-import type { Clock } from "../../src/core/shared/clock.ts";
-import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
-import type { Ids } from "../../src/core/shared/id.generator.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
 
@@ -134,7 +135,7 @@ const whole = (store: FeatureDeps["store"]) => store as Store;
 export const externalCallerApi = (
   store: FeatureDeps["store"],
   clock: Clock = systemClock,
-  ids: Ids = systemIds,
+  ids: IdGenerator = systemIds,
 ) => externalCallerModule({ store: whole(store), clock, ids });
 
 /** The subscription's use cases, as `main` wires them. */
@@ -172,7 +173,7 @@ export const approvalApi = ({
   store: FeatureDeps["store"];
   events?: EventPublisher | undefined;
   clock?: Clock;
-  ids?: Ids;
+  ids?: IdGenerator;
 }): ApprovalUseCases => {
   const all = whole(store);
   return approvalModule({
@@ -197,7 +198,7 @@ export const messageApi = ({
   store: FeatureDeps["store"];
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
   agents: EntityDeps["agents"];
   agentsDir: string;
 }): MessageEntries => {
@@ -304,7 +305,10 @@ export const cancelTask = (
 ) => tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId));
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
-export const recordToolCalls = (store: Store, events: EventPublisher) => {
+export const recordToolCalls = (
+  store: Store,
+  events: EventPublisher & EventSubscriber,
+) => {
   const { recordTaskToolCall } = taskPorts(store, events);
   return events.subscribe((e) => {
     if (e.type !== "tool_result") return;

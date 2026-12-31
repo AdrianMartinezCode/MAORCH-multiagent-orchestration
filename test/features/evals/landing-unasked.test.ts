@@ -12,7 +12,7 @@ import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TurnEvent } from "../../../src/core/model/domain/model/model-call.ts";
+import type { ModelEvent } from "../../../src/core/model/domain/model/model-call.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 /** A runtime over `store` whose model answers each request with the next step. */
-function setup(steps: TurnEvent[][], agentId = "eval-lead") {
+function setup(steps: ModelEvent[][], agentId = "eval-lead") {
   const fake = new FakeModel((_req, call) => steps[call] ?? [text("done")]);
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
@@ -400,7 +400,7 @@ describe("a repeated case-only call", () => {
 
 describe("cases the human rejected with their batch", () => {
   /** The human rejects the mixed batch; the model's next call is `next`. */
-  const rejectedThen = async (next: TurnEvent) => {
+  const rejectedThen = async (next: ModelEvent) => {
     storeRun();
     const made = setup([[mixed()], [text("done")], [next]]);
     tell();

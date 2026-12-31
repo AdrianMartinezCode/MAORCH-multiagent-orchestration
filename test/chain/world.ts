@@ -22,9 +22,9 @@ import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
-import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
@@ -270,7 +270,7 @@ export class World {
       workdir: this.root,
     });
     const publisher = {
-      emit: (e: unknown) => events.push(e),
+      publish: (e: unknown) => events.push(e),
     } as unknown as EventPublisher;
     const deps = {
       store: this.auditedStore(audit),

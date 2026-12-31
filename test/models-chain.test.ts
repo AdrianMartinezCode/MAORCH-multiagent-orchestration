@@ -10,13 +10,13 @@ import {
   RouterModel,
   ruleMatches,
 } from "../src/core/app/models/router.ts";
-import { Health } from "../src/core/model/domain/model/model-health.ts";
 import type {
+  ModelEvent,
+  ModelRequest,
   RouteContext,
-  TurnEvent,
-  TurnRequest,
 } from "../src/core/model/domain/model/model-call.ts";
-import type { ModelAdapter } from "../src/core/model/ports/out/model.gateway.ts";
+import { Health } from "../src/core/model/domain/model/model-health.ts";
+import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
 import { systemClock, testClock } from "./clock.ts";
 
 const httpError = (status: number, message = `HTTP ${status}`) =>
@@ -33,21 +33,24 @@ function model(id: string, error?: Error): FakeModel {
   }, id);
 }
 
-const req = (over: Partial<TurnRequest> = {}): TurnRequest => ({
+const req = (over: Partial<ModelRequest> = {}): ModelRequest => ({
   model: "x",
   messages: [{ role: "user", content: "hi" }],
   tools: [],
   ...over,
 });
 
-async function run(m: ModelAdapter, r = req()): Promise<TurnEvent[]> {
-  const out: TurnEvent[] = [];
+async function run(m: ModelGateway, r = req()): Promise<ModelEvent[]> {
+  const out: ModelEvent[] = [];
   for await (const e of m.complete(r)) out.push(e);
   return out;
 }
 
-const done = (events: TurnEvent[]) =>
-  events.find((e) => e.type === "done") as Extract<TurnEvent, { type: "done" }>;
+const done = (events: ModelEvent[]) =>
+  events.find((e) => e.type === "done") as Extract<
+    ModelEvent,
+    { type: "done" }
+  >;
 
 describe("ChainModel", () => {
   it("answers from the first model that works and records every attempt", async () => {
@@ -253,7 +256,7 @@ describe("routers", () => {
   });
 
   it("reports its choice and answers from the target", async () => {
-    const targets: Record<string, ModelAdapter> = {
+    const targets: Record<string, ModelGateway> = {
       coder: model("coder"),
       cheap: model("cheap"),
     };
@@ -263,7 +266,7 @@ describe("routers", () => {
         rules: [{ name: "code", when: { match: "bug" }, use: "coder" }],
         default: "cheap",
       },
-      (t) => targets[t] as ModelAdapter,
+      (t) => targets[t] as ModelGateway,
     );
     const events = await run(router, req({ context: ctx }));
     expect(events[0]).toEqual({

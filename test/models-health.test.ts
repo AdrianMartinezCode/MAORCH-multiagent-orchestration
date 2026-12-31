@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { classify, retryAfterMs } from "../src/core/model/domain/model/model-error.ts";
+import {
+  classify,
+  retryAfterMs,
+} from "../src/core/model/domain/model/model-error.ts";
 import {
   BACKOFF_BASE_MS,
   BACKOFF_MAX_MS,

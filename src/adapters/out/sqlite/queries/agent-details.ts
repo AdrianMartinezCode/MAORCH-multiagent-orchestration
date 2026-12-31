@@ -1,8 +1,8 @@
 import type Database from "better-sqlite3";
 import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
+import type { AgentActivity } from "../../../../core/turn/domain/model/agent-activity.ts";
 import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import type { TurnStep } from "../../../../core/turn/domain/model/turn-step.ts";
-import type { AgentActivity } from "../../../../core/turn/ports/out/turn.reader.ts";
 import type { StepStore } from "../../../../ports/store/step.ts";
 import {
   type AuditRow,

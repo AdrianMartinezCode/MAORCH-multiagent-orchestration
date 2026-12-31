@@ -24,8 +24,8 @@ import {
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../../../core/gate/ports/out/audit.log.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
-import { registry } from "../../../features/registry.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import { registry } from "../../../features/registry.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { bearer } from "./auth.ts";
 
@@ -121,7 +121,7 @@ export async function decideToolUse(
     result: text,
     decision: stepDecision(result),
   });
-  deps.events?.emit({
+  deps.events?.publish({
     type: "tool_result",
     agent: spec.id,
     messageId: turn.message.id,

@@ -1,23 +1,30 @@
-import type { Clock } from "../../shared/clock.ts";
-import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
-import type { Strategy } from "../../model/domain/model/models-config.ts";
+import type {
+  Attempt,
+  ModelEvent,
+  ModelRequest,
+} from "../../model/domain/model/model-call.ts";
 import { classify } from "../../model/domain/model/model-error.ts";
-import type { Health, Unavailable } from "../../model/domain/model/model-health.ts";
-import type { Attempt, TurnEvent, TurnRequest } from "../../model/domain/model/model-call.ts";
+import type {
+  Health,
+  Unavailable,
+} from "../../model/domain/model/model-health.ts";
+import type { Strategy } from "../../model/domain/model/models-config.ts";
+import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
+import type { Clock } from "../../shared/clock.ts";
 
 // A fallback chain (ADR 0062): walk the candidates in order, skip the ones that
 // cannot take the call, classify each failure, record every attempt.
 
 /** A chain member and what the chain knows about it. */
 export type Member = {
-  adapter: ModelAdapter;
+  adapter: ModelGateway;
   /** False: cannot call tools. */
   tools?: boolean;
   context?: number;
 };
 
 /** Characters / 4 over messages and tool schemas: rough, but enough to skip small windows. */
-export function estimateTokens(req: TurnRequest): number {
+export function estimateTokens(req: ModelRequest): number {
   let chars = JSON.stringify(req.tools).length;
   for (const m of req.messages) {
     chars += m.content.length;
@@ -42,9 +49,9 @@ export class ChainError extends Error {
   }
 }
 
-type Done = Extract<TurnEvent, { type: "done" }>;
+type Done = Extract<ModelEvent, { type: "done" }>;
 
-export class ChainModel implements ModelAdapter {
+export class ChainModel implements ModelGateway {
   private calls = 0;
 
   constructor(
@@ -66,7 +73,7 @@ export class ChainModel implements ModelAdapter {
   /** Why a member is skipped for this request, if it is. */
   private skip(
     m: Member,
-    req: TurnRequest,
+    req: ModelRequest,
     tokens: number,
   ): { reason: string; until?: number } | undefined {
     if (m.tools === false && req.tools.length > 0)
@@ -77,7 +84,7 @@ export class ChainModel implements ModelAdapter {
     return u && { reason: u.reason, until: u.until };
   }
 
-  async *complete(req: TurnRequest): AsyncIterable<TurnEvent> {
+  async *complete(req: ModelRequest): AsyncIterable<ModelEvent> {
     const tokens = estimateTokens(req);
     const attempts: Attempt[] = [];
     const skipped: { m: Member; until: number }[] = [];
@@ -146,9 +153,9 @@ export class ChainModel implements ModelAdapter {
 
 /** Buffers a call: a candidate that fails halfway must not have yielded anything. */
 async function collectAll(
-  events: AsyncIterable<TurnEvent>,
-): Promise<TurnEvent[]> {
-  const out: TurnEvent[] = [];
+  events: AsyncIterable<ModelEvent>,
+): Promise<ModelEvent[]> {
+  const out: ModelEvent[] = [];
   for await (const e of events) out.push(e);
   return out;
 }

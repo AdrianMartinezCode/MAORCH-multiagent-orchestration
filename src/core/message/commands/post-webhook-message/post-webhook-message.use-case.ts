@@ -1,7 +1,7 @@
-import type { EventPublisher } from "../../../shared/event.publisher.ts";
-import type { Ids } from "../../../shared/id.generator.ts";
 import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
+import type { IdGenerator } from "../../../shared/id.generator.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { UnknownRecipientError } from "../../domain/errors/unknown-recipient.error.ts";
 import type { Message } from "../../domain/model/message.ts";
@@ -14,10 +14,10 @@ import type { PostWebhookMessageCommand } from "./post-webhook-message.command.t
 export class PostWebhookMessageUseCase implements PostWebhookMessagePort {
   constructor(
     private readonly checkAgentExists: CheckAgentExistsPort,
-    private readonly ids: Pick<Ids, "shortId">,
+    private readonly ids: Pick<IdGenerator, "shortId">,
     private readonly sendMessage: SendMessagePort,
     private readonly unitOfWork: UnitOfWork,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute({ source, to, body }: PostWebhookMessageCommand): Message {
@@ -36,7 +36,7 @@ export class PostWebhookMessageUseCase implements PostWebhookMessagePort {
         }),
       ),
     );
-    this.events.emit({ type: "message_queued", message });
+    this.events.publish({ type: "message_queued", message });
     return message;
   }
 }

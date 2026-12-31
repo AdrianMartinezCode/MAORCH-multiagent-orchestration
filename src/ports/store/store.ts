@@ -4,7 +4,7 @@
 // the data types it names, sit in a file of this folder, one per entity.
 //
 // Code takes only what it uses: a role interface for the flat methods
-// (`MessageQueue`, `SessionRepo`, `AuditLog`, `TurnRepo`, `Transactional`, the
+// (`MessageQueue`, `SessionRepository`, `AuditLog`, `TurnRepo`, `Transactional`, the
 // query ports) and `Pick<Repositories, "tasks" | ...>` for the entity
 // repositories. `Store` is all of them, for the composition root and tests.
 
@@ -20,11 +20,11 @@ import type { QuestionRepository } from "../../core/question/ports/out/question.
 import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
-import type { AgentDetailsQueries } from "../../core/turn/ports/out/turn.reader.ts";
+import type { SessionRepository } from "../../core/turn/ports/out/session.repository.ts";
+import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { DbBrowser } from "./browse.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
-import type { SessionRepo } from "../../core/turn/ports/out/session.repository.ts";
 import type { StepStore } from "./step.ts";
 import type { TurnRepo } from "./turn.ts";
 
@@ -70,13 +70,13 @@ export interface FeatureRepositories {}
 /** Every port at once. Only `main/`, the SQLite adapter, scripts and tests name it. */
 export interface Store
   extends MessageQueue,
-    SessionRepo,
+    SessionRepository,
     AuditLog,
     TurnRepo,
     Transactional,
     ThreadReader,
     MetricsQueries,
-    AgentDetailsQueries,
+    TurnReader,
     DbBrowser,
     LogQueries,
     Repositories,
