@@ -39,7 +39,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     const out = this.unitOfWork.run(() => {
       const current = this.questions.get(id);
       if (!current) throw new QuestionNotFoundError(id);
-      if (current.status !== "pending") throw alreadyAnswered(id);
+      Question.checkPending(current);
       const line = Question.answerText(
         current,
         typeof answer === "string"

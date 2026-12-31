@@ -1,6 +1,7 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type { AgentId } from "../../../domain/types.ts";
 import { InvalidAnswerError } from "../errors/invalid-answer.error.ts";
+import { QuestionClosedError } from "../errors/question-closed.error.ts";
 
 export type Question = {
   /** Short id the human types: `pnpm cli answer <id> "<text>"`. */
@@ -82,6 +83,34 @@ export const Question = {
     return question.options.includes(text.trim())
       ? { choices: [text.trim()] }
       : { text };
+  },
+  /** Throws unless the question still waits for its answer. */
+  checkPending(question: Question): void {
+    if (question.status !== "pending") {
+      throw new QuestionClosedError(
+        `question ${question.id} is already answered`,
+      );
+    }
+  },
+  /**
+   * The proposal the human saw, made at `proposedAt`; throws unless the
+   * question still waits with that one.
+   */
+  confirmable(
+    question: Question,
+    proposedAt: string,
+  ): NonNullable<Question["proposal"]> {
+    Question.checkPending(question);
+    const { id, proposal } = question;
+    if (!proposal) {
+      throw new QuestionClosedError(`question ${id} has no proposal`);
+    }
+    if (proposal.at !== proposedAt) {
+      throw new QuestionClosedError(
+        `the proposal on question ${id} changed; look at it again`,
+      );
+    }
+    return proposal;
   },
   /** The question answered, or null when it is not pending. */
   answer(

@@ -85,6 +85,9 @@ export const Task = {
     MOVES[from].includes(to),
   /** Whether a task in `state` never leaves it. */
   isFinal: (state: TaskState): boolean => FINAL_STATES.includes(state),
+  /** Ended without a result: nothing waiting in its thread is decided any more. */
+  endedBadly: (state: TaskState): boolean =>
+    state === "canceled" || state === "failed",
 };
 
 export type NewTask = Pick<Task, "agent" | "requestedBy" | "input"> &
