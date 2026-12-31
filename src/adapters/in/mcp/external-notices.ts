@@ -87,7 +87,7 @@ export function callNoticeTool(
     if (typeof raw !== "string" || raw.trim() === "") {
       throw new RefusedError("'target' must be a non-empty string", "invalid");
     }
-    return parseTarget(deps.store, deps.definitions, who.caller, raw);
+    return parseTarget(deps.store, deps, who.caller, raw);
   };
   switch (name) {
     case "subscribe": {

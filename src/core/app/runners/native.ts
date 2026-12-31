@@ -37,6 +37,7 @@ import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import {
   type ActStore,
   type ApprovalUseCases,
+  type EntityDeps,
   type Outgoing,
   runTool,
   type TaskReads,
@@ -83,7 +84,7 @@ export type TurnDeps = {
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 /** Everything a turn produces, committed together at the end. */
 export type Effects = {
@@ -133,6 +134,7 @@ export async function callTool(
     | "approvals"
     | "events"
     | "definitions"
+    | keyof EntityDeps
     | "ids"
     | "clock"
     | "pluginsFile"
@@ -150,6 +152,11 @@ export async function callTool(
       agent,
       gate: deps.gate,
       definitions: deps.definitions,
+      agents: deps.agents,
+      listPlugins: deps.listPlugins,
+      workflows: deps.workflows,
+      projectRoot: deps.projectRoot,
+      agentsDir: deps.agentsDir,
       ids: deps.ids,
       clock: deps.clock,
       thread,

@@ -20,6 +20,7 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { agentApi } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { approvalApi, taskApi } from "../support/tasks.ts";
 
@@ -141,6 +142,7 @@ function propose(fb: string, triage: string) {
     }),
     gate,
     definitions,
+    ...agentApi(definitions),
     tasks: taskApi({
       store: h.store,
       gate,

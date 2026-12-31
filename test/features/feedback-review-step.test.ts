@@ -22,6 +22,7 @@ import { gitRepo } from "../git.ts";
 import { Harness, text, toolCall } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { agentApi } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { seedTask } from "../support/seed-task.ts";
 import {
@@ -179,6 +180,7 @@ function propose(
     }),
     gate,
     definitions,
+    ...agentApi(definitions),
     tasks: taskApi({
       store: h.store,
       gate,

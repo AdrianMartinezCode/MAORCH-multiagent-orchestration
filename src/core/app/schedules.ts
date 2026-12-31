@@ -7,6 +7,7 @@ import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { Schedule } from "../domain/sources.ts";
+import type { EntityDeps } from "./act.ts";
 import { newThread } from "./post.ts";
 
 const MINUTE = 60_000;
@@ -41,7 +42,7 @@ export type FireDeps = {
   warn: (line: string) => void;
   clock: Clock;
   ids: Ids;
-};
+} & EntityDeps;
 
 /**
  * Fires every due schedule once, as a `tell` from `schedule:<name>` in a new

@@ -10,6 +10,7 @@ import { systemClock } from "./clock.ts";
 import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { approvalApi, taskApi } from "./support/tasks.ts";
@@ -72,6 +73,7 @@ describe("turn steps", () => {
         clock,
         ...hostPorts,
       }),
+      ...agentApi(definitions),
       models: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
     };
     await expect(

@@ -6,6 +6,7 @@ import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { postFromHuman, UnknownAgentError } from "../src/core/app/post.ts";
+import { definitionDeps } from "./support/agents.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
 
@@ -14,7 +15,7 @@ describe("postFromHuman to a team", () => {
     const store = new SqliteStore(":memory:");
     postFromHuman(
       store,
-      fsDefinitions(AGENTS),
+      definitionDeps(fsDefinitions(AGENTS)),
       { to: "team:ml", body: "train a model" },
       systemIds,
     );
@@ -32,7 +33,7 @@ describe("postFromHuman to a team", () => {
     const post = () =>
       postFromHuman(
         store,
-        fsDefinitions(AGENTS),
+        definitionDeps(fsDefinitions(AGENTS)),
         { to: "team:nope", body: "hi" },
         systemIds,
       );

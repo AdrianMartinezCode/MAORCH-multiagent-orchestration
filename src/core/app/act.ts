@@ -14,6 +14,16 @@ import type {
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { AgentTool } from "../agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
+import type { CheckAgentExistsPort } from "../agent/ports/in/check-agent-exists.port.ts";
+import type { FindAgentPort } from "../agent/ports/in/find-agent.port.ts";
+import type { FindAgentListingPort } from "../agent/ports/in/find-agent-listing.port.ts";
+import type { ListAgentListingsPort } from "../agent/ports/in/list-agent-listings.port.ts";
+import type { ListAgentSpecsPort } from "../agent/ports/in/list-agent-specs.port.ts";
+import type { ListAgentsPort } from "../agent/ports/in/list-agents.port.ts";
+import type { ListTeamsPort } from "../agent/ports/in/list-teams.port.ts";
+import type { LoadTeamsPort } from "../agent/ports/in/load-teams.port.ts";
+import type { ResolveAddressPort } from "../agent/ports/in/resolve-address.port.ts";
+import type { ResolveTaskTargetPort } from "../agent/ports/in/resolve-task-target.port.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import type { CapabilitySession } from "../agent/ports/out/capability.gateway.ts";
 import type { CheckApprovalGrantPort } from "../approval/ports/in/check-approval-grant.port.ts";
@@ -28,6 +38,8 @@ import type { GateResult } from "../domain/gate.ts";
 import type { Envelope } from "../domain/message.ts";
 import type { ToolCall } from "../domain/tool.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
+import type { ListPluginsPort } from "../plugin/ports/in/list-plugins.port.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
@@ -36,6 +48,7 @@ import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-f
 import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
+import type { WorkflowRepository } from "../workflow/ports/out/workflow.repository.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import type { ChainState, EffectSink, ToolPath } from "./chain/types.ts";
@@ -67,6 +80,34 @@ export type ApprovalUseCases = {
   checkGrant: CheckApprovalGrantPort;
   /** What a grant matches, for a caller that compares requests. */
   actionKeys: ActionKeyFactory;
+};
+
+/** What entry points and tool calls ask of the agents and teams (ADR 0206). */
+export type AgentUseCases = {
+  find: FindAgentPort;
+  /** True also for an agent whose file is broken. */
+  exists: CheckAgentExistsPort;
+  listSpecs: ListAgentSpecsPort;
+  listListings: ListAgentListingsPort;
+  findListing: FindAgentListingPort;
+  loadTeams: LoadTeamsPort;
+  listTeams: ListTeamsPort;
+  list: ListAgentsPort;
+  resolveAddress: ResolveAddressPort;
+  resolveTaskTarget: ResolveTaskTargetPort;
+};
+
+/**
+ * What stands beside `definitions` until its readers switch to it (ADR 0206):
+ * the queries, the workflows and the project's folders.
+ */
+export type EntityDeps = {
+  agents: AgentUseCases;
+  listPlugins: ListPluginsPort;
+  workflows: WorkflowRepository;
+  projectRoot: PluginRoot;
+  /** The `agents/` folder. */
+  agentsDir: string;
 };
 
 /** A message a turn wants to send; enqueued only when the turn commits. */
@@ -138,7 +179,7 @@ export type ActContext = {
   plugins?: PluginsEnv;
   /** The task this turn works on, for the plugin tools (ADR 0160). */
   task?: TaskContext;
-};
+} & EntityDeps;
 
 export type ToolOutcome = { content: string; decision?: GateResult };
 

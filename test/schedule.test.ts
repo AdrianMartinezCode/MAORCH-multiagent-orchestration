@@ -8,6 +8,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { fireDueSchedules, nextDue } from "../src/core/app/schedules.ts";
 import type { Schedule } from "../src/core/domain/sources.ts";
 import { systemClock } from "./clock.ts";
+import { agentApi } from "./support/agents.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -52,6 +53,7 @@ const fire = (schedules: Schedule[], now: Date) =>
       clock: systemClock,
       store,
       definitions: fsDefinitions(join(root, "agents")),
+      ...agentApi(fsDefinitions(join(root, "agents"))),
       warn: (l) => warnings.push(l),
     },
     schedules,

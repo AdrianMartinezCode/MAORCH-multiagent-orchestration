@@ -16,6 +16,7 @@ import type { EventPublisher } from "../src/ports/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
@@ -77,6 +78,7 @@ function dispatcher(events?: EventPublisher) {
       native: new NativeRunner({
         ...hostPorts,
         definitions: fsDefinitions(dir),
+        ...agentApi(fsDefinitions(dir)),
         clock: systemClock,
         store,
         gate,

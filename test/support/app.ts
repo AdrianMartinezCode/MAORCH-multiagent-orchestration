@@ -7,16 +7,21 @@ import {
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import type { EntityDeps } from "../../src/core/app/act.ts";
+import { agentApi } from "./agents.ts";
 import { approvalApi, taskApi } from "./tasks.ts";
 
+/** The fields filled in from `definitions` when a test gives none. */
+type Filled = "tasks" | "approvals" | Exclude<keyof EntityDeps, "agentsDir">;
+
 export function createApp(
-  deps: Omit<AppDeps, "tasks" | "approvals"> &
-    Partial<Pick<AppDeps, "tasks" | "approvals">>,
+  deps: Omit<AppDeps, Filled> & Partial<Pick<AppDeps, Filled>>,
 ): ReturnType<typeof app> {
   // One bus for both, or what the use cases announce is lost.
   const events = deps.events ?? new EventBus();
   const definitions = deps.definitions ?? fsDefinitions(deps.agentsDir);
   return app({
+    ...agentApi(definitions, deps.memoryRoot),
     ...deps,
     events,
     definitions,

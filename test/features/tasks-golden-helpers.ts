@@ -44,6 +44,7 @@ import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { agentApi } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
@@ -307,6 +308,7 @@ export class TasksWorld {
       gate: this.gate,
       thread: threadContext(this.store, trigger),
       definitions,
+      ...agentApi(definitions),
       tasks: taskApi({
         store: this.store,
         gate: this.gate,

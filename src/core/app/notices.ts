@@ -19,6 +19,7 @@ import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
 import { milestoneLine } from "../task/domain/model/task-milestone.ts";
+import type { EntityDeps } from "./act.ts";
 
 /** Every notice line starts with this, so a session can tell them apart. */
 export const NOTICE_PREFIX = "[agentbus]";
@@ -88,16 +89,20 @@ function actionable(e: TaskEvent): boolean {
   return e.type === "run.stalled" && e.data.resumed !== true;
 }
 
+/** What checking a target reads of the definitions. */
+export type NoticeDeps = { definitions: Definitions } & EntityDeps;
+
 /**
  * Checks and normalizes a target: `task:<id>` (or a bare `t_…`) the caller
  * may read, `agent:<id>` that exists, or `thread:task:<id>` of such a task.
  */
 export function parseTarget(
   store: NoticeStore,
-  defs: Definitions,
+  deps: NoticeDeps,
   caller: Caller,
   raw: string,
 ): string {
+  const defs = deps.definitions;
   const target = raw.trim().startsWith("t_")
     ? `task:${raw.trim()}`
     : raw.trim();
@@ -167,7 +172,7 @@ export type Claim = {
  */
 export function claimSubscriptions(
   store: NoticeStore,
-  defs: Definitions,
+  deps: NoticeDeps,
   who: Subscriber,
   claim: Claim,
 ): { subscribed: string[]; unsubscribed: string[]; skipped: string[] } {
@@ -184,7 +189,7 @@ export function claimSubscriptions(
     for (const { target: raw, level } of claim.subscribe) {
       let target: string;
       try {
-        target = parseTarget(store, defs, who.caller, raw);
+        target = parseTarget(store, deps, who.caller, raw);
       } catch (e) {
         if (!(e instanceof DomainError)) throw e;
         out.skipped.push(raw);

@@ -26,6 +26,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
+import { agentApi } from "../support/agents.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { approvalApi, taskApi, withTasks } from "../support/tasks.ts";
 
@@ -186,6 +187,7 @@ export class World {
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
       definitions,
+      ...agentApi(definitions),
       tasks: taskApi({
         store: this.store,
         gate,

@@ -19,6 +19,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
@@ -116,8 +117,8 @@ describe("dismissal on cancel", () => {
       store: h.store,
       tasks: taskPorts(h.store),
       approvals: approvalApi({ store: h.store }),
-      agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
+      ...agentApi(fsDefinitions(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
     cancel(ctx, "chat-1");

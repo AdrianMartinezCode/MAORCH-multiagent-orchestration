@@ -17,6 +17,7 @@ import type { TurnEvent } from "../../../src/core/domain/turn.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { agentApi } from "../../support/agents.ts";
 import { dismissApprovals } from "../../support/seed-approval.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
@@ -74,6 +75,10 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
       ...definitions,
       root: { ...definitions.root, definitionsDir: repo.dir },
     },
+    ...agentApi({
+      ...definitions,
+      root: { ...definitions.root, definitionsDir: repo.dir },
+    }),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),

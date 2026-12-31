@@ -19,6 +19,7 @@ import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { spendApproval } from "./support/seed-approval.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
@@ -245,8 +246,8 @@ describe("CLI grant", () => {
       store: h.store,
       tasks: taskPorts(h.store),
       approvals: approvalApi({ store: h.store }),
-      agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
+      ...agentApi(fsDefinitions(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
     external(ctx, "add", "x", 7777, false, true);
@@ -269,8 +270,8 @@ describe("CLI grant", () => {
       store: h.store,
       tasks: taskPorts(h.store),
       approvals: approvalApi({ store: h.store }),
-      agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
+      ...agentApi(fsDefinitions(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
     external(ctx, "add", "x", 7777);

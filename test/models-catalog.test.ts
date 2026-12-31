@@ -13,6 +13,7 @@ import type { TurnEvent } from "../src/core/domain/turn.ts";
 import type { ModelAdapter } from "../src/ports/model.ts";
 import type { ModelFactory, ModelSpec } from "../src/ports/models.ts";
 import { systemClock } from "./clock.ts";
+import { agentApi } from "./support/agents.ts";
 
 /** The `models` command asks nothing about approvals. */
 const unused = (): never => {
@@ -222,8 +223,8 @@ describe("pnpm cli models", () => {
           store: undefined as never,
           tasks: undefined as never,
           approvals: noApprovals,
-          agentsDir: join(root, "agents"),
           definitions: fsDefinitions(join(root, "agents")),
+          ...agentApi(fsDefinitions(join(root, "agents"))),
           out: (l) => lines.push(l),
         },
         systemClock,
@@ -276,8 +277,8 @@ describe("pnpm cli models", () => {
           store: undefined as never,
           tasks: undefined as never,
           approvals: noApprovals,
-          agentsDir: join(root, "agents"),
           definitions: fsDefinitions(join(root, "agents")),
+          ...agentApi(fsDefinitions(join(root, "agents"))),
           out: (l) => lines.push(l),
         },
         systemClock,

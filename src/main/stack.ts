@@ -20,8 +20,6 @@ import {
   loadAllSpecs,
 } from "../adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
-import { FsAgentRepository } from "../adapters/out/definitions/fs-agent.repository.ts";
-import { FsTeamRepository } from "../adapters/out/definitions/fs-team.repository.ts";
 import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
@@ -62,9 +60,8 @@ import type { Ids } from "../ports/ids.ts";
 import type { ModelAdapter } from "../ports/model.ts";
 import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
-import { agentModule } from "./agent.module.ts";
 import { approvalModule } from "./approval.module.ts";
-import { prologDeps } from "./deps.ts";
+import { entityDeps, prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
@@ -168,6 +165,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     warn,
   });
   const definitions = fsDefinitions(agentsDir, pluginRoots);
+  // Beside `definitions` until its readers switch to these (ADR 0206).
+  const entities = entityDeps(agentsDir, pluginRoots, opts.memoryDir);
   const workspace = gitWorkspace;
   const capabilities = capabilityHost();
   const port = opts.port === 0 ? await freePort() : opts.port;
@@ -237,11 +236,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       lifecycle,
       store,
       ...gateModule({ gate, store }),
-      ...agentModule({
-        agents: new FsAgentRepository(agentsDir, pluginRoots, opts.memoryDir),
-        teams: new FsTeamRepository(agentsDir, pluginRoots),
-      }),
-      projectRoot: definitions.root,
+      listAgents: entities.agents.list,
+      resolveTaskTarget: entities.agents.resolveTaskTarget,
+      findAgent: entities.agents.find,
+      projectRoot: entities.projectRoot,
       workspace,
       clock,
       ids,
@@ -261,7 +259,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const app = createApp({
     store,
     tasks,
-    agentsDir,
+    ...entities,
     worktreesDir,
     token,
     port,
@@ -296,6 +294,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     gate,
     approvals,
     definitions,
+    ...entities,
     ids,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
@@ -335,6 +334,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       clock,
       definitions,
+      ...entities,
       events,
       cancels,
       ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
@@ -376,6 +376,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       approvals,
       gate,
       definitions,
+      ...entities,
       workspace,
       clock,
       ids,
@@ -409,7 +410,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     dispatcher,
     fireSchedules: (now) =>
       fireDueSchedules(
-        { store, definitions, events, warn, clock, ids },
+        { store, definitions, ...entities, events, warn, clock, ids },
         sources.schedules,
         now,
       ),

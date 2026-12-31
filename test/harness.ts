@@ -24,6 +24,7 @@ import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 export const { text, toolCall } = FakeModel;
@@ -111,6 +112,7 @@ export class Harness {
       ...(opts.events && { events: opts.events }),
       ...hostPorts,
       definitions,
+      ...agentApi(definitions),
       approvals: approvalApi({ store, events: opts.events }),
       ...(opts.connect && { capabilities: capabilityHost(opts.connect) }),
       tasks: taskApi({
