@@ -147,16 +147,23 @@ const OUTSIDE_TASK_CALLS: Asked[] = [
   newTask("builder", { workspace: "/home/demo/nowhere" }),
 ];
 
-/** `seeded` is a task of the seed's, which none of these callers created. */
-const agentTaskCalls = (seeded: string): Record<string, Asked[]> => ({
+/**
+ * Tasks of the seed's, which none of these callers created: a finished one,
+ * one of a team and one below another, for the fields only they have.
+ */
+type Seeded = { done: string; ofTeam: string; child: string };
+
+const agentTaskCalls = (seeded: Seeded): Record<string, Asked[]> => ({
   "x-manager": [
-    on("get_task", seeded),
+    on("get_task", seeded.done),
     ["list_tasks", () => ({ all: true })],
     on("get_task", NONE),
+    on("get_task", seeded.ofTeam),
+    on("get_task", seeded.child),
   ],
   lead: [
     newTask("researcher"),
-    on("get_task", seeded),
+    on("get_task", seeded.done),
     ["update_task", () => ({ state: "completed", message: "Done." })],
     newTask("nobody"),
   ],
@@ -296,13 +303,20 @@ export function mcpSuite(world: () => World) {
         }
       }
       const first = world().open();
-      const seeded = first.store.tasks
-        .list({ limit: 1000, allUnfinished: true })
-        .find((t) => t.input.startsWith("Compare durable queues"));
+      const tasks = first.store.tasks.list({
+        limit: 1000,
+        allUnfinished: true,
+      });
       first.close();
-      if (!seeded) throw new Error("no seeded task");
+      const done = tasks.find((t) =>
+        t.input.startsWith("Compare durable queues"),
+      );
+      const ofTeam = tasks.find((t) => t.team);
+      const child = tasks.find((t) => t.parentTaskId);
+      if (!done || !ofTeam || !child) throw new Error("no such seeded task");
+      const seeded = { done: done.id, ofTeam: ofTeam.id, child: child.id };
       await ask("approver", asCaller, OUTSIDE_TASK_CALLS);
-      for (const [id, asked] of Object.entries(agentTaskCalls(seeded.id))) {
+      for (const [id, asked] of Object.entries(agentTaskCalls(seeded))) {
         await ask(id, asAgent, asked);
       }
       snapshot("mcp-task-calls", entries);

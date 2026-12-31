@@ -377,5 +377,169 @@
     },
     "isError": true,
     "text": "error: no task t_missing"
+  },
+  "x-manager :: 3 get_task": {
+    "args": {
+      "task_id": "<task0>"
+    },
+    "isError": false,
+    "json": {
+      "agent": "lead",
+      "cost_usd": 0.6,
+      "created_at": "<time>",
+      "events": [
+        {
+          "at": "<time>",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "from": "submitted",
+            "state": "working"
+          },
+          "seq": 2,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "from": "working",
+            "question": "verify-change ran out of iterations (3/3): one blocking finding is open (src/webhooks.ts:91, attempt count never reset). Accept, one more iteration, or stop?",
+            "state": "input-required"
+          },
+          "seq": 3,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "requested_by": "external:term",
+      "state": "input-required",
+      "subtasks": [
+        {
+          "agent": "builder",
+          "cost_usd": 1.2,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task1>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "verifier",
+          "cost_usd": 0.3,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task2>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "reviewer",
+          "cost_usd": 0.6,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task3>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "builder",
+          "cost_usd": 0.5,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task4>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "verifier",
+          "cost_usd": 0.3,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task5>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "reviewer",
+          "cost_usd": 0.5,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task6>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "builder",
+          "cost_usd": 0.6,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task7>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "verifier",
+          "cost_usd": 0.3,
+          "parent_task_id": "<task0>",
+          "requested_by": "lead",
+          "state": "completed",
+          "task_id": "<task8>",
+          "updated_at": "<time>"
+        },
+        {
+          "<more>": 1,
+          "<digest>": "12619cd99cba0049"
+        }
+      ],
+      "task_id": "<task0>",
+      "team": "dev",
+      "updated_at": "<time>"
+    }
+  },
+  "x-manager :: 4 get_task": {
+    "args": {
+      "task_id": "<task0>"
+    },
+    "isError": false,
+    "json": {
+      "agent": "builder",
+      "cost_usd": 0.4,
+      "created_at": "<time>",
+      "events": [
+        {
+          "at": "<time>",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "from": "submitted",
+            "state": "working"
+          },
+          "seq": 2,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "parent_task_id": "<task1>",
+      "requested_by": "lead",
+      "state": "working",
+      "subtasks": [],
+      "task_id": "<task0>",
+      "updated_at": "<time>"
+    }
   }
 }
