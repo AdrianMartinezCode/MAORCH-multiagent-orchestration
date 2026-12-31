@@ -26,7 +26,7 @@ How the server code (`src/`) is laid out, named and written. These files are the
 | --- | --- | --- |
 | Import rules between folders | `test/layers.test.ts` | on, for the new and the old layout |
 | File suffix, class name and folder agree | the same test | on for migrated files |
-| A port's name ends in a known kind | the same test, against the table in `components.md` | on |
+| A port's name ends in a known kind | the same test, against the table in `components.md` | on for migrated files |
 | The rest | review: `CLAUDE.md` sends every session and agent here | on |
 
 ## Changing a standard
