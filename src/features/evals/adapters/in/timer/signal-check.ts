@@ -32,7 +32,7 @@ export const SYSTEM_REPORTER = "system";
 /** The check needs the store and definitions, the clock and what an investigation task is made from. */
 export type SignalCheckDeps = Pick<
   TaskServiceDeps,
-  "store" | "definitions" | "ids" | "events" | "clock"
+  "store" | "tasks" | "definitions" | "ids" | "events" | "clock"
 >;
 
 const NO_VERSIONS: VersionSource = { commits: () => [] };

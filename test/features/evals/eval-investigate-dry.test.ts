@@ -32,6 +32,7 @@ beforeEach(() => {
   store = new SqliteStore(join(dir, "agents.db"));
   setReportDeps({
     store,
+    tasks: taskPorts(store),
     definitions: fsDefinitions(AGENTS),
     ids: { taskId: () => "t_inv1" },
     events: { emit: () => {} },
