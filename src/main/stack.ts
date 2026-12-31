@@ -61,6 +61,7 @@ import type { ModelAdapter } from "../ports/model.ts";
 import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { agentModule } from "./agent.module.ts";
+import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
@@ -219,7 +220,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
           openaiModelFactory,
         ));
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
-  const { gate, actionKey, reaches, handsTasks, explainer } = prologDeps({
+  const { gate, reaches, handsTasks, explainer } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,
     agentsDir,
@@ -239,6 +240,14 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     events,
   });
+  const approvals = approvalModule({
+    store,
+    events,
+    clock,
+    ids,
+    message,
+    tasks,
+  });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
   const app = createApp({
@@ -257,7 +266,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     workspace,
     definitions,
     gate,
-    actionKey,
+    approvals,
     reaches,
     handsTasks,
     explainer,
@@ -277,7 +286,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     store,
     tasks,
     gate,
-    actionKey,
+    approvals,
     definitions,
     ids,
     capabilities,
@@ -314,7 +323,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       store,
       tasks,
       gate,
-      actionKey,
+      approvals,
       ids,
       clock,
       definitions,
@@ -325,7 +334,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     "claude-sdk": new ClaudeSdkRunner({
       ...claudeDeps,
       gate,
-      actionKey,
+      approvals,
       ...(opts.query && { query: opts.query }),
     }),
   };
@@ -356,6 +365,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     run({
       store,
       tasks,
+      approvals,
       gate,
       definitions,
       workspace,

@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
@@ -29,6 +30,8 @@ export type CommandContext = {
     dismissStaleWaits: DismissStaleWaitsPort;
     announceEndedThreads: AnnounceEndedThreadsPort;
   };
+  /** The approval's use cases a command needs. */
+  approvals: Pick<ApprovalUseCases, "list" | "decide">;
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;
   agentsDir: string;

@@ -27,7 +27,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
-import { taskApi } from "../support/tasks.ts";
+import { approvalApi, taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
 const world = new World();
@@ -138,7 +138,7 @@ async function viaAgentbus(
     }),
     gate,
     events: new EventBus(),
-    actionKey: hostPorts.actionKey,
+    approvals: approvalApi({ store: world.store }),
     workspace: hostPorts.workspace,
     definitions,
     ids: hostPorts.ids,

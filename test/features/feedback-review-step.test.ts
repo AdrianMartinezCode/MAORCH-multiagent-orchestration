@@ -10,7 +10,6 @@ import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { decideApproval } from "../../src/core/app/approvals.ts";
 import type { PluginRoot } from "../../src/core/domain/plugin-root.ts";
 import type {
   NoteReview,
@@ -25,7 +24,12 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
 import { seedTask } from "../support/seed-task.ts";
-import { taskApi, taskPorts } from "../support/tasks.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const NOTE = "End every intro with a one-line summary.";
@@ -185,7 +189,7 @@ function propose(
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { store: h.store, actionKey: hostPorts.actionKey },
+    approvals: { ...approvalApi({ store: h.store }), store: h.store },
     audit: (entry) => {
       audited.push(entry);
     },

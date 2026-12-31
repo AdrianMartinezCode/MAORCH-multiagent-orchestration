@@ -14,8 +14,7 @@ import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import type { Agent } from "../../domain/agent.ts";
 import { turnInfo } from "../../domain/agent-code.ts";
 import type { Envelope } from "../../domain/types.ts";
-import type { ActStore, TaskReads } from "../act.ts";
-import type { ActionKey } from "../approvals.ts";
+import type { ActStore, ApprovalUseCases, TaskReads } from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
@@ -32,7 +31,7 @@ export type CodeRunnerDeps = {
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads;
   gate: Gate;
-  actionKey: ActionKey;
+  approvals: ApprovalUseCases;
   ids: Ids;
   clock: Clock;
   definitions: Definitions;

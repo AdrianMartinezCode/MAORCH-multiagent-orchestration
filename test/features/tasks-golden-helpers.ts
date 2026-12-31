@@ -48,7 +48,12 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
-import { taskApi, taskPorts, withTasks } from "../support/tasks.ts";
+import {
+  approvalApi,
+  taskApi,
+  taskPorts,
+  withTasks,
+} from "../support/tasks.ts";
 import { Masker } from "./golden.ts";
 
 export type Args = Record<string, unknown>;
@@ -313,7 +318,7 @@ export class TasksWorld {
       }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { store: this.store, actionKey: hostPorts.actionKey },
+      approvals: { ...approvalApi({ store: this.store }), store: this.store },
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],

@@ -4,8 +4,8 @@ import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-ap
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
-import { anApproval } from "../fakes/an-approval.ts";
 import { aTask } from "../fakes/a-task.ts";
+import { anApproval } from "../fakes/an-approval.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
 
 function setup() {

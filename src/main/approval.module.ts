@@ -1,0 +1,70 @@
+// The approval use cases (ADR 0206), built by hand over one store and event
+// bus. They list and decide over the tasks and the end of a thread, so this
+// module is built after those two.
+
+import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { SwiplActionKeyFactory } from "../adapters/out/swipl/swipl-action-key.factory.ts";
+import type { ApprovalUseCases } from "../core/app/act.ts";
+import { DecideApprovalUseCase } from "../core/approval/commands/decide-approval/decide-approval.use-case.ts";
+import { GrantApprovalUseCase } from "../core/approval/commands/grant-approval/grant-approval.use-case.ts";
+import { RequestApprovalUseCase } from "../core/approval/commands/request-approval/request-approval.use-case.ts";
+import { SettleApprovalUseCase } from "../core/approval/commands/settle-approval/settle-approval.use-case.ts";
+import { CheckApprovalGrantUseCase } from "../core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
+import { ListApprovalsUseCase } from "../core/approval/queries/list-approvals/list-approvals.use-case.ts";
+import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
+import type { Clock } from "../ports/clock.ts";
+import type { EventPublisher } from "../ports/events.ts";
+import type { Ids } from "../ports/ids.ts";
+import type { Store } from "../ports/store/store.ts";
+import type { MessageModule } from "./message.module.ts";
+
+export function approvalModule({
+  store,
+  events,
+  clock,
+  ids,
+  message,
+  tasks,
+}: {
+  store: Pick<
+    Store,
+    "approvals" | "externals" | "get" | "enqueue" | "transaction"
+  >;
+  events: EventPublisher;
+  clock: Clock;
+  ids: Ids;
+  /** From `messageModule`, over the same store and bus. */
+  message: MessageModule;
+  tasks: { getTask: GetTaskPort };
+}): ApprovalUseCases {
+  const { approvals, externals } = store;
+  const unitOfWork = new SqliteUnitOfWork(store);
+  const actionKeys = new SwiplActionKeyFactory();
+  const request = new RequestApprovalUseCase(approvals, ids, clock);
+  return {
+    actionKeys,
+    settle: new SettleApprovalUseCase(
+      approvals,
+      unitOfWork,
+      request,
+      actionKeys,
+      events,
+    ),
+    decide: new DecideApprovalUseCase(
+      approvals,
+      store,
+      unitOfWork,
+      message.dismissStaleWaits,
+      message.announceEndedThreads,
+      clock,
+      events,
+    ),
+    grant: new GrantApprovalUseCase(approvals, request, clock),
+    list: new ListApprovalsUseCase(
+      approvals,
+      message.checkThreadEnded,
+      tasks.getTask,
+    ),
+    checkGrant: new CheckApprovalGrantUseCase(externals),
+  };
+}

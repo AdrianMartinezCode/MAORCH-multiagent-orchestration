@@ -29,7 +29,7 @@ export class SettleApprovalUseCase implements SettleApprovalPort {
     const { current, requested } = this.unitOfWork.run(() => {
       let current: GateResult = result;
       // Another call used it between the gate's answer and now: ask again.
-      if (result.rule === APPROVED_RULE && !this.useGrant(input.agent, key)) {
+      if (result.rule === APPROVED_RULE && !this.spendGrant(input.agent, key)) {
         current = { decision: "ask", rule: APPROVED_RULE };
       }
       if (current.decision !== "ask") return { current, requested: null };
@@ -57,7 +57,8 @@ export class SettleApprovalUseCase implements SettleApprovalPort {
     };
   }
 
-  private useGrant(agent: string, key: string): boolean {
+  /** Uses the grant, if there is one. */
+  private spendGrant(agent: string, key: string): boolean {
     const grant = this.approvals.grantFor(agent, key);
     const used = grant && Approval.use(grant);
     if (!used) return false;

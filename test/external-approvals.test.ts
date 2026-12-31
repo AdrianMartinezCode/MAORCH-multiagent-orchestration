@@ -21,7 +21,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { approvalApi, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -42,14 +42,7 @@ type Listed = { approvals: { id: string; task_id: string; summary: string }[] };
 
 const call = (caller: Caller, name: string, args = {}) =>
   callApprovalTool(
-    {
-      store: h.store,
-      tasks: {
-        ...taskPorts(h.store, bus),
-        getTask: new GetTaskUseCase(h.store.tasks),
-      },
-      events: bus,
-    },
+    { approvals: approvalApi({ store: h.store, events: bus }) },
     caller,
     name,
     args as Record<string, unknown>,
@@ -217,6 +210,7 @@ describe("CLI grant", () => {
     const ctx = {
       store: h.store,
       tasks: taskPorts(h.store),
+      approvals: approvalApi({ store: h.store }),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),
@@ -240,6 +234,7 @@ describe("CLI grant", () => {
     const ctx = {
       store: h.store,
       tasks: taskPorts(h.store),
+      approvals: approvalApi({ store: h.store }),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),

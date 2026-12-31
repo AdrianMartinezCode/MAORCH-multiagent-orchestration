@@ -27,6 +27,7 @@ import {
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
+import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
@@ -35,6 +36,7 @@ import {
   registryFileFor,
 } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { agentModule } from "./agent.module.ts";
+import { approvalModule } from "./approval.module.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
@@ -232,9 +234,18 @@ export async function main(
     clock: systemClock,
     message,
   });
+  const approvals = approvalModule({
+    store,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+    message,
+    tasks: { getTask: new GetTaskUseCase(store.tasks) },
+  });
   const ctx: CommandContext = {
     store,
     tasks,
+    approvals,
     db: values.db,
     agentsDir: values.agents,
     definitions: definitionsOf(values.agents, values.db, io),
@@ -357,7 +368,11 @@ export async function main(
             flags: { ...values, fact: undefined },
             err: io.err,
             taskDeps: () =>
-              taskDeps({ ...ctx, tasks }, values.db, values.worktrees),
+              taskDeps(
+                { ...ctx, tasks, approvals },
+                values.db,
+                values.worktrees,
+              ),
           },
           rest,
         );
@@ -451,8 +466,10 @@ async function taskDeps(
   {
     store,
     tasks,
+    approvals,
     agentsDir,
   }: Pick<CommandContext, "store" | "agentsDir"> & {
+    approvals: FeatureDeps["approvals"];
     tasks: TaskLifecycleModule;
   },
   db: string,
@@ -470,6 +487,7 @@ async function taskDeps(
   const definitions = fsDefinitions(agentsDir, plugins);
   return {
     store,
+    approvals,
     // No listeners here, as above.
     tasks: taskModule({
       lifecycle: tasks,

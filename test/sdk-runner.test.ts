@@ -15,7 +15,6 @@ import {
 } from "../src/adapters/out/claude/sdk-runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { actionKey } from "../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
@@ -25,7 +24,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -129,7 +128,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     store,
     turns: new TurnRegistry(systemIds),
     gate,
-    actionKey,
+    approvals: approvalApi({ store }),
     port: 7777,
     worktreesDir: join(root, "worktrees"),
     query: fn,

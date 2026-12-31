@@ -2,10 +2,9 @@ import {
   type CommandContext,
   UsageError,
 } from "../../../../../adapters/in/cli/commands.ts";
-import {
-  decideApproval,
-  summarize,
-} from "../../../../../core/app/approvals.ts";
+import { DecideApprovalCommand } from "../../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
+import { Approval } from "../../../../../core/approval/domain/model/approval.ts";
+import { ListApprovalsQuery } from "../../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 
 /** `pnpm cli approvals`, `approve <id>` and `reject <id>` (ADR 0037). */
@@ -32,11 +31,11 @@ export const APPROVALS_CLI: CliCommand[] = [
 
 /** Lists pending approvals, oldest first (ADR 0037). */
 function approvals(ctx: CommandContext): void {
-  const pending = ctx.store.approvals.pending();
+  const pending = ctx.approvals.list.execute(new ListApprovalsQuery());
   if (pending.length === 0) ctx.out("no pending approvals");
   for (const a of pending) {
     ctx.out(
-      `${a.id}  ${a.agent}  ${summarize(a)}  (${a.rule}, thread ${a.thread})`,
+      `${a.id}  ${a.agent}  ${Approval.summarize(a)}  (${a.rule}, thread ${a.thread})`,
     );
   }
 }
@@ -53,13 +52,10 @@ function decide(
   // The global --reason option, as before the move (ADR 0134).
   const flag = ctx.flags.reason;
   const reason = typeof flag === "string" ? flag : undefined;
-  const { approval } = decideApproval(
-    { store: ctx.store, tasks: ctx.tasks },
-    id,
-    approve,
-    reason,
+  const { approval } = ctx.approvals.decide.execute(
+    new DecideApprovalCommand("human", id, approve, reason),
   );
   ctx.out(
-    `${approve ? "approved" : "rejected"} ${approval.id}: ${approval.agent} ${summarize(approval)}`,
+    `${approve ? "approved" : "rejected"} ${approval.id}: ${approval.agent} ${Approval.summarize(approval)}`,
   );
 }

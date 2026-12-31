@@ -26,7 +26,7 @@ import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
-import { taskApi, withTasks } from "../support/tasks.ts";
+import { approvalApi, taskApi, withTasks } from "../support/tasks.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
 export const T = {
@@ -194,7 +194,7 @@ export class World {
       }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { store: this.store, actionKey: hostPorts.actionKey },
+      approvals: { ...approvalApi({ store: this.store }), store: this.store },
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],
@@ -253,13 +253,14 @@ export class World {
       message: this.trigger("t1"),
       workdir: this.root,
     });
+    const publisher = {
+      emit: (e: unknown) => events.push(e),
+    } as unknown as EventPublisher;
     const deps = {
       store: this.auditedStore(audit),
       gate,
-      actionKey: hostPorts.actionKey,
-      events: {
-        emit: (e: unknown) => events.push(e),
-      } as unknown as EventPublisher,
+      approvals: approvalApi({ store: this.store, events: publisher }),
+      events: publisher,
     };
     const effects = newEffectSink();
     const reply = await decideToolUse(

@@ -2,7 +2,12 @@
 // the class under test gets, or what the use cases announce is lost.
 
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { ApprovalUseCases } from "../../src/core/app/act.ts";
+import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
+import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -10,8 +15,10 @@ import { CreateTaskCommand } from "../../src/core/task/commands/create-task/crea
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
+import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
+import { approvalModule } from "../../src/main/approval.module.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import { messageModule } from "../../src/main/message.module.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
@@ -21,6 +28,7 @@ import {
 } from "../../src/main/task-lifecycle.module.ts";
 import type { Clock } from "../../src/ports/clock.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
+import type { Ids } from "../../src/ports/ids.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 
 export const taskPorts = (
@@ -59,14 +67,76 @@ export const taskApi = ({
     ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
     ...agentModule({ definitions: deps.definitions }),
     events,
-    // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
-    lifecycle: taskPorts(deps.store as Store, events, deps.clock),
+    lifecycle: taskPorts(whole(deps.store), events, deps.clock),
   });
 
-/** `deps` with the task's use cases built over them, as a `FeatureDeps`. */
+// Tests give the whole SQLite store; `FeatureStore` asks for less of it.
+const whole = (store: FeatureDeps["store"]) => store as Store;
+
+/** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
+export const approvalApi = ({
+  store,
+  events = new EventBus(),
+  clock = systemClock,
+  ids = systemIds,
+}: {
+  store: FeatureDeps["store"];
+  events?: EventPublisher | undefined;
+  clock?: Clock;
+  ids?: Ids;
+}): ApprovalUseCases => {
+  const all = whole(store);
+  return approvalModule({
+    store: all,
+    events,
+    clock,
+    ids,
+    message: messageModule({ store: all, events, clock }),
+    tasks: { getTask: new GetTaskUseCase(all.tasks) },
+  });
+};
+
+/** Decides an approval as an entry point does; `tasks` ends an ended thread. */
+export const decideApproval = (
+  {
+    store,
+    tasks,
+    events = new EventBus(),
+  }: {
+    store: FeatureDeps["store"];
+    tasks?: Pick<
+      FeatureDeps["tasks"],
+      "dismissStaleWaits" | "announceEndedThreads"
+    >;
+    events?: EventPublisher | undefined;
+  },
+  id: string,
+  approve: boolean,
+  reason?: string,
+  by: Caller = "human",
+) => {
+  const all = whole(store);
+  const ended =
+    tasks ?? messageModule({ store: all, events, clock: systemClock });
+  return new DecideApprovalUseCase(
+    all.approvals,
+    all,
+    new SqliteUnitOfWork(all),
+    ended.dismissStaleWaits,
+    ended.announceEndedThreads,
+    systemClock,
+    events,
+  ).execute(new DecideApprovalCommand(by, id, approve, reason));
+};
+
+/** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
-): D & { tasks: TaskModule } => ({ ...deps, tasks: taskApi(deps) });
+): D & { tasks: TaskModule; approvals: ApprovalUseCases } => ({
+  ...deps,
+  tasks: taskApi(deps),
+  approvals: approvalApi(deps),
+});
 
 // The calls of an outside caller, as the goldens write them.
 type Outside = { tasks: FeatureDeps["tasks"] };

@@ -13,7 +13,6 @@ import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { decideApproval } from "../../../src/core/app/approvals.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import {
@@ -25,7 +24,12 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
-import { taskApi, taskPorts } from "../../support/tasks.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -147,6 +151,7 @@ function setup(script = SCRIPT) {
     gate,
     models: () => fake,
     ...hostPorts,
+    approvals: approvalApi({ store }),
     tasks: taskApi({
       store,
       gate,

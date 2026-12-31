@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ActionKey, ApprovalPorts } from "../../../core/app/approvals.ts";
+import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import {
   HOOK_STEPS,
   type HookContext,
@@ -22,15 +22,16 @@ import { registry } from "../../../features/registry.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { AuditLog } from "../../../ports/store/audit.ts";
+import type { Repositories } from "../../../ports/store/store.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { bearer } from "./auth.ts";
 
 export type HookDeps = {
   store: AuditLog &
-    ApprovalPorts &
+    Pick<Repositories, "tasks" | "approvals" | "questions"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
   gate: Gate;
-  actionKey: ActionKey;
+  approvals: Pick<ApprovalUseCases, "settle">;
   events?: EventPublisher;
 };
 
@@ -92,7 +93,7 @@ export async function decideToolUse(
       audit: (entry) => deps.store.audit(entry),
       agentId: spec.id,
       messageId: turn.message.id,
-      approvals: deps,
+      approvals: { settle: deps.approvals.settle, store: deps.store },
       trigger: turn.message,
       gateBase: {
         agent: spec.id,

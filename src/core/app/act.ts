@@ -13,6 +13,12 @@ import type {
   Transactional,
 } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
+import type { CheckApprovalGrantPort } from "../approval/ports/in/check-approval-grant.port.ts";
+import type { DecideApprovalPort } from "../approval/ports/in/decide-approval.port.ts";
+import type { GrantApprovalPort } from "../approval/ports/in/grant-approval.port.ts";
+import type { ListApprovalsPort } from "../approval/ports/in/list-approvals.port.ts";
+import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
+import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
 import type { Agent } from "../domain/agent.ts";
 import type { AgentTool } from "../domain/agent-code.ts";
 import type {
@@ -30,7 +36,6 @@ import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-f
 import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
-import type { ApprovalPorts, SettleDeps } from "./approvals.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import type { ChainState, EffectSink, ToolPath } from "./chain/types.ts";
@@ -39,10 +44,25 @@ import type { ChainState, EffectSink, ToolPath } from "./chain/types.ts";
  * What a tool call reaches through its context: approvals, the task
  * operations, and the repositories features own.
  */
-export type ActStore = ApprovalPorts &
-  Pick<MessageQueue, "maxAttempts" | "fail" | "cancelThread"> &
+export type ActStore = Pick<
+  MessageQueue,
+  "get" | "enqueue" | "maxAttempts" | "fail" | "cancelThread"
+> &
+  Transactional &
+  Pick<Repositories, "approvals" | "questions" | "tasks"> &
   Pick<ThreadQueries, "threadMessages"> &
   FeatureRepositories;
+
+/** What entry points and tool calls ask of the approvals (ADR 0206). */
+export type ApprovalUseCases = {
+  settle: SettleApprovalPort;
+  decide: DecideApprovalPort;
+  grant: GrantApprovalPort;
+  list: ListApprovalsPort;
+  checkGrant: CheckApprovalGrantPort;
+  /** What a grant matches, for a caller that compares requests. */
+  actionKeys: ActionKeyFactory;
+};
 
 /** A message a turn wants to send; enqueued only when the turn commits. */
 export type Outgoing = Omit<Envelope, "id" | "createdAt">;
@@ -91,7 +111,7 @@ export type ActContext = {
   /** The trigger's thread, for the limit rules (ADR 0035). */
   thread: ThreadContext;
   /** Where an `ask` is recorded and a grant used (ADR 0037). */
-  approvals: SettleDeps & { store: ActStore };
+  approvals: ApprovalUseCases & { store: ActStore; events?: EventPublisher };
   /** The task reads the task and feedback tools use. */
   tasks: TaskReads;
   /** Native turns buffer audit rows for the commit; agentbus writes them at once. */

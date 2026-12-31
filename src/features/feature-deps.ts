@@ -2,6 +2,7 @@
 // cases (ADR 0206), the stores and the ports they call.
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
+import type { ApprovalUseCases } from "../core/app/act.ts";
 import type { CancelRegistry } from "../core/app/cancel.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
@@ -83,6 +84,8 @@ export type FeatureDeps = {
   store: FeatureStore;
   /** The task's use cases (ADR 0206). */
   tasks: FeatureTasks;
+  /** The approval's use cases (ADR 0206). */
+  approvals: ApprovalUseCases;
   gate: Gate;
   definitions: Definitions;
   /** Normalises the folder a new task names (ADR 0073). */

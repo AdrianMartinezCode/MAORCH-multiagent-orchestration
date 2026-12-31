@@ -4,8 +4,9 @@
 // `propose_change(LeadsJson, Hash)`. `run_eval` is in run-tool.ts. Parsing and
 // the work itself are in app/findings.ts, app/proposals.ts and
 // app/self-measures.ts; this file wires them to a call.
-import { APPROVED_RULE } from "../../../../../core/app/approvals.ts";
+
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import { APPROVED_RULE } from "../../../../../core/gate/domain/model/approved-rule.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import { newTaskBudget } from "../../../../../core/task/domain/model/task-budget.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";

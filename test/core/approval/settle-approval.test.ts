@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { RequestApprovalUseCase } from "../../../src/core/approval/commands/request-approval/request-approval.use-case.ts";
 import { SettleApprovalCommand } from "../../../src/core/approval/commands/settle-approval/settle-approval.command.ts";
 import { SettleApprovalUseCase } from "../../../src/core/approval/commands/settle-approval/settle-approval.use-case.ts";
-import { describeDecision, type GateResult } from "../../../src/core/domain/gate.ts";
+import {
+  describeDecision,
+  type GateResult,
+} from "../../../src/core/domain/gate.ts";
 import { APPROVED_RULE } from "../../../src/core/gate/domain/model/approved-rule.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { anApproval } from "../fakes/an-approval.ts";

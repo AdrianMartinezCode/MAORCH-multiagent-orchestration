@@ -1,10 +1,9 @@
 import type { Hono } from "hono";
-import {
-  decideApproval,
-  staleApproval,
-} from "../../../../../core/app/approvals.ts";
-import { AnnounceEndedThreadsCommand } from "../../../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
-import { DismissStaleWaitsCommand } from "../../../../../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import { DecideApprovalCommand } from "../../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
+import { ApprovalNotFoundError } from "../../../../../core/approval/domain/errors/approval-not-found.error.ts";
+import { ApprovalNotPendingError } from "../../../../../core/approval/domain/errors/approval-not-pending.error.ts";
+import { ApprovalStaleError } from "../../../../../core/approval/domain/errors/approval-stale.error.ts";
+import { ListApprovalsQuery } from "../../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 /**
@@ -12,7 +11,9 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
  * with `{ approve, reason? }` decides one (ADR 0037).
  */
 export function approvalRoutes(app: Hono, deps: FeatureDeps): void {
-  app.get("/api/approvals", (c) => c.json(deps.store.approvals.pending()));
+  app.get("/api/approvals", (c) =>
+    c.json(deps.approvals.list.execute(new ListApprovalsQuery())),
+  );
 
   app.post("/api/approvals/:id", async (c) => {
     const id = c.req.param("id");
@@ -31,23 +32,23 @@ export function approvalRoutes(app: Hono, deps: FeatureDeps): void {
         400,
       );
     }
-    const current = deps.store.approvals.get(id);
-    if (!current) return c.json({ error: `no approval ${id}` }, 404);
-    if (current.status !== "pending") {
-      return c.json({ error: `approval ${id} is ${current.status}` }, 409);
-    }
-    const stale = deps.store.transaction(() =>
-      deps.tasks.dismissStaleWaits.execute(
-        new DismissStaleWaitsCommand(current.thread),
-      ),
-    );
-    if (stale) {
-      deps.tasks.announceEndedThreads.execute(
-        new AnnounceEndedThreadsCommand([stale]),
+    try {
+      const { approval } = deps.approvals.decide.execute(
+        new DecideApprovalCommand("human", id, approve, reason),
       );
-      return c.json({ error: staleApproval(id, stale.why) }, 409);
+      return c.json(approval);
+    } catch (e) {
+      if (e instanceof ApprovalNotFoundError) {
+        return c.json({ error: e.message }, 404);
+      }
+      // This route words it shorter than the use case does.
+      if (e instanceof ApprovalNotPendingError) {
+        return c.json({ error: `approval ${id} is ${e.status}` }, 409);
+      }
+      if (e instanceof ApprovalStaleError) {
+        return c.json({ error: e.message }, 409);
+      }
+      throw e;
     }
-    const { approval } = decideApproval(deps, id, approve, reason);
-    return c.json(approval);
   });
 }

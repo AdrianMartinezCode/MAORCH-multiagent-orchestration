@@ -1,13 +1,15 @@
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
 import type { GateInput } from "../../../ports/gate.ts";
+import type { Repositories } from "../../../ports/store/store.ts";
+import { SettleApprovalCommand } from "../../approval/commands/settle-approval/settle-approval.command.ts";
+import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
 import { resolveAction } from "../../domain/address.ts";
 import { auditDetail } from "../../domain/gate.ts";
 import type { Action, Envelope, GateResult } from "../../domain/types.ts";
 import { teamsFor } from "../../shared/teams-for.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
-import { type SettleDeps, settle } from "../approvals.ts";
 import { runCapabilityTool } from "../capability-tool.ts";
 import { runCodeTool } from "../code-tool.ts";
 import { toAction } from "../tools.ts";
@@ -146,7 +148,10 @@ export const gate: Interceptor<BaseContext> = {
 
 /** A path whose calls an approval can settle: it has the store and a trigger. */
 export type ApprovalContext = BaseContext & {
-  approvals: SettleDeps;
+  approvals: {
+    settle: SettleApprovalPort;
+    store: Pick<Repositories, "tasks">;
+  };
   trigger: Envelope;
 };
 
@@ -156,11 +161,13 @@ export const approvals: Interceptor<ApprovalContext> = {
   id: "core:approvals",
   core: true,
   async run(state, next) {
-    const settled = settle(
-      state.ctx.approvals,
-      state.input as NonNullable<ChainState["input"]>,
-      state.gateResult as NonNullable<ChainState["gateResult"]>,
-      { ...labelOf(state), trigger: state.ctx.trigger },
+    const settled = state.ctx.approvals.settle.execute(
+      new SettleApprovalCommand(
+        state.input as NonNullable<ChainState["input"]>,
+        state.gateResult as NonNullable<ChainState["gateResult"]>,
+        labelOf(state),
+        state.ctx.trigger,
+      ),
     );
     state.result = settled.result;
     state.text = settled.text;

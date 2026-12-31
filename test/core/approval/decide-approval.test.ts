@@ -78,7 +78,7 @@ function setup(over: Partial<Approval> = {}) {
     {
       execute: (command) => {
         log.push("announced");
-        announced.push(command.ended);
+        announced.push([...command.ended]);
       },
     },
     clock,
@@ -89,8 +89,7 @@ function setup(over: Partial<Approval> = {}) {
     reason?: string,
     caller: Caller = "human",
     id = "a1",
-  ) =>
-    useCase.execute(new DecideApprovalCommand(caller, id, approve, reason));
+  ) => useCase.execute(new DecideApprovalCommand(caller, id, approve, reason));
   return {
     approvals,
     approval,
@@ -149,19 +148,47 @@ describe("DecideApprovalUseCase", () => {
   });
 
   it.each([
-    [true, undefined, "human", `Approved: ${summary} (request a1). Retry it now.`],
-    [false, "no way", "human", `Rejected: ${summary} (request a1): no way. Do not retry it.`],
-    [false, undefined, "human", `Rejected: ${summary} (request a1). Do not retry it.`],
-    [true, undefined, "external:x", `Approved by external:x: ${summary} (request a1). Retry it now.`],
-    [false, undefined, "external:x", `Rejected by external:x: ${summary} (request a1). Do not retry it.`],
-  ] as const)("words the message for approve=%s reason=%s by %s", (approve, reason, caller, body) => {
-    const { decide } = setup();
+    [
+      true,
+      undefined,
+      "human",
+      `Approved: ${summary} (request a1). Retry it now.`,
+    ],
+    [
+      false,
+      "no way",
+      "human",
+      `Rejected: ${summary} (request a1): no way. Do not retry it.`,
+    ],
+    [
+      false,
+      undefined,
+      "human",
+      `Rejected: ${summary} (request a1). Do not retry it.`,
+    ],
+    [
+      true,
+      undefined,
+      "external:x",
+      `Approved by external:x: ${summary} (request a1). Retry it now.`,
+    ],
+    [
+      false,
+      undefined,
+      "external:x",
+      `Rejected by external:x: ${summary} (request a1). Do not retry it.`,
+    ],
+  ] as const)(
+    "words the message for approve=%s reason=%s by %s",
+    (approve, reason, caller, body) => {
+      const { decide } = setup();
 
-    const decided = decide(approve, reason, caller);
+      const decided = decide(approve, reason, caller);
 
-    expect(decided.message.body).toBe(body);
-    expect(decided.approval.status).toBe(approve ? "approved" : "rejected");
-  });
+      expect(decided.message.body).toBe(body);
+      expect(decided.approval.status).toBe(approve ? "approved" : "rejected");
+    },
+  );
 
   it("publishes the decision then the message, after the commit", () => {
     const { events, log, decide } = setup();

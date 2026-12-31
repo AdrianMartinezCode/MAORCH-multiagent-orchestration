@@ -7,7 +7,7 @@ import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { restart } from "../../../src/adapters/out/system/self-update.ts";
 import { run } from "../../../src/main/run.ts";
-import { taskPorts } from "../../support/tasks.ts";
+import { approvalApi, taskPorts } from "../../support/tasks.ts";
 
 let root: string;
 
@@ -35,6 +35,7 @@ describe("server start", () => {
         {
           store,
           tasks: taskPorts(store),
+          approvals: approvalApi({ store }),
           db,
           agentsDir: agents,
           definitions: fsDefinitions(agents),
