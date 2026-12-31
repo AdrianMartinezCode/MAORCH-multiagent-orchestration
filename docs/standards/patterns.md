@@ -154,6 +154,8 @@ export class CreateTaskRequest {
 }
 ```
 
+When clients already know a 400's text, `parse` keeps it: it uses `safeParse` and throws `wrongShape(text)` from `error.mapper.ts`. The contract golden records those texts.
+
 `toCommand` is on the request, not `CreateTaskCommand.from(request)`: the adapter knows the core, never the other way round. `caller` is a parameter because it comes from authentication, never from the body.
 
 MCP tools use the same idea; `z.toJSONSchema()` gives the tool's input schema, so it is not written twice.

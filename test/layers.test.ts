@@ -485,6 +485,7 @@ it("a suffix must be known and sit in its folder", () => {
     ["src/core/shared/a.module.ts", "const aModule = 1", "module"],
     ["src/core/engine/a.error.ts", "class AError", "error"],
     ["src/core/engine/a.route.ts", "", "route"],
+    ["src/core/engine/a.routes.ts", "", "routes"],
     ["src/core/engine/a.use-case.ts", "class AUseCase", "use-case"],
     [
       `${TASK}/queries/create-task/create-task.command.ts`,
@@ -511,6 +512,8 @@ it("a suffix must be known and sit in its folder", () => {
     ["src/adapters/out/sqlite/a.mapper.ts", "", ""],
     ["src/adapters/in/http/a.route.ts", "", ""],
     ["src/adapters/in/http/a.tool.ts", "", ""],
+    ["src/adapters/in/http/a/a.routes.ts", "", ""],
+    ["src/adapters/in/mcp/a/a.tools.ts", "", ""],
     ["src/adapters/in/http/a.cli.ts", "", ""],
     ["src/adapters/in/http/a.request.ts", "class ARequest", ""],
     ["src/adapters/in/http/a.response.ts", "type AResponse = 1", ""],

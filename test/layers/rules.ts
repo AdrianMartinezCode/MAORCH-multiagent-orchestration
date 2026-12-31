@@ -630,7 +630,9 @@ function suffixFits(suffix: string, place: Place): boolean {
     case "request":
     case "response":
     case "route":
+    case "routes":
     case "tool":
+    case "tools":
     case "cli":
       return layer === "adapters" && side === "in";
     case "mapper":

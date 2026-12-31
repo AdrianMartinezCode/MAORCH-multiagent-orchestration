@@ -10,7 +10,7 @@
 // Outside callers' seven task tools on `/mcp/external` and the `/api/tasks`
 // routes are here too (ADR 0138); the notice tools, the `/external/*` routes,
 // `handleExternal` and auth stay core.
-import { taskRoutes } from "../../adapters/in/http/task/task.route.ts";
+import { taskRoutes } from "../../adapters/in/http/task/task.routes.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { TASKS_EXTERNAL } from "./app/external.ts";
 import { TASK_TOOLS } from "./app/tool.ts";

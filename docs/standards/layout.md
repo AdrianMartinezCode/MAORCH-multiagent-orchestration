@@ -63,6 +63,7 @@ Core never names an optional feature; it reaches features through the registry, 
 | `create-task.request.ts` | `CreateTaskRequest` |
 | `task.response.ts` | `TaskResponse` |
 | `create-task.route.ts`, `.tool.ts`, `.cli.ts` | the HTTP, MCP or CLI entry point |
+| `task.routes.ts`, `task.tools.ts` | the list of an entity's entry points, in order |
 | `task.module.ts` in `main/` | `taskModule` |
 
 Files in `domain/model/` have no suffix: `task.ts`, `task-state.ts`. The exception is a domain service, `delegation-limits.domain-service.ts`. `unit-of-work.ts` has none either, because the name is the kind.
