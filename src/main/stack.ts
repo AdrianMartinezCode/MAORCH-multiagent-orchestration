@@ -20,6 +20,8 @@ import {
   loadAllSpecs,
 } from "../adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
+import { FsAgentRepository } from "../adapters/out/definitions/fs-agent.repository.ts";
+import { FsTeamRepository } from "../adapters/out/definitions/fs-team.repository.ts";
 import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
@@ -235,7 +237,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       lifecycle,
       store,
       ...gateModule({ gate, store }),
-      ...agentModule({ definitions }),
+      ...agentModule({
+        agents: new FsAgentRepository(agentsDir, pluginRoots, opts.memoryDir),
+        teams: new FsTeamRepository(agentsDir, pluginRoots),
+      }),
       definitions,
       workspace,
       clock,

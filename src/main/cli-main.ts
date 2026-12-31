@@ -17,6 +17,8 @@ import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
 import { teams } from "../adapters/in/cli/teams-command.ts";
 import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
+import { FsAgentRepository } from "../adapters/out/definitions/fs-agent.repository.ts";
+import { FsTeamRepository } from "../adapters/out/definitions/fs-team.repository.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
@@ -380,6 +382,7 @@ export async function main(
                 { ...ctx, tasks, approvals },
                 values.db,
                 values.worktrees,
+                values.memory,
               ),
           },
           rest,
@@ -482,6 +485,7 @@ async function taskDeps(
   },
   db: string,
   worktreesDir?: string,
+  memoryDir?: string,
 ): Promise<FeatureDeps> {
   const { serverRoot } = corePluginRoot(agentsDir);
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
@@ -502,7 +506,10 @@ async function taskDeps(
         lifecycle: tasks,
         store,
         ...gateModule({ gate, store }),
-        ...agentModule({ definitions }),
+        ...agentModule({
+          agents: new FsAgentRepository(agentsDir, plugins, memoryDir),
+          teams: new FsTeamRepository(agentsDir, plugins),
+        }),
         definitions,
         workspace: gitWorkspace,
         clock: systemClock,

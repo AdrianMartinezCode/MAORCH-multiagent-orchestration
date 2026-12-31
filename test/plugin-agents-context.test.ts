@@ -18,12 +18,13 @@ const listAgents = (
   caller: Caller,
   opts: { workspace?: string } = {},
 ) =>
-  new ListAgentsUseCase(deps.definitions).execute(
-    new ListAgentsQuery(caller, opts.workspace),
-  );
+  new ListAgentsUseCase(
+    definitionsRepositories(deps.definitions).agents,
+  ).execute(new ListAgentsQuery(caller, opts.workspace));
 
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { withTurnContext } from "../src/features/context.ts";
+import { definitionsRepositories } from "./support/agents.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
 const CORE = join(import.meta.dirname, "..");

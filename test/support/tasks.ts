@@ -33,6 +33,7 @@ import type { Clock } from "../../src/ports/clock.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Ids } from "../../src/ports/ids.ts";
 import type { Store } from "../../src/ports/store/store.ts";
+import { definitionsRepositories } from "./agents.ts";
 
 export const taskPorts = (
   store: Store,
@@ -70,7 +71,7 @@ export const taskApi = ({
     ...taskModule({
       ...deps,
       ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
-      ...agentModule({ definitions: deps.definitions }),
+      ...agentModule(definitionsRepositories(deps.definitions)),
       events,
       lifecycle,
     }),
