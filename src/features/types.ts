@@ -1,3 +1,7 @@
+import type { AgentFolder } from "../core/agent/domain/model/agent-folder.ts";
+import type { TeamId } from "../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
+import type { FieldSpec } from "../core/agent/domain/model/field-spec.ts";
 import type {
   BaseContext,
   ChainContext,
@@ -5,17 +9,14 @@ import type {
   Interceptor,
 } from "../core/app/chain/types.ts";
 import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
-import type { Agent } from "../core/domain/agent.ts";
-import type { FieldSpec } from "../core/domain/agent-config/field-spec.ts";
+import type { FeatureAction } from "../core/domain/action.ts";
 import type { Caller } from "../core/domain/caller.ts";
-import type { PlValue, Fact as PrologFact } from "../core/domain/gate.ts";
 import type {
-  AgentSpec,
-  FeatureAction,
   GateResult,
-  TeamId,
-  ToolCall,
-} from "../core/domain/types.ts";
+  PlValue,
+  Fact as PrologFact,
+} from "../core/domain/gate.ts";
+import type { ToolCall } from "../core/domain/tool.ts";
 import type { Task } from "../core/task/domain/model/task.ts";
 import type { GateInput } from "../ports/gate.ts";
 import type { Repositories, Store } from "../ports/store/store.ts";
@@ -130,7 +131,7 @@ export type Feature = {
   /** A whole section of the agent's context, heading included, or "" (ADR 0132). */
   context?: (spec: AgentSpec, turn: TurnContext) => string;
   /** Keys `GET /api/agents/:id` shows for an agent, like `ExternalPart.taskView`. */
-  agentView?: (agent: Agent) => Record<string, unknown>;
+  agentView?: (agent: AgentFolder) => Record<string, unknown>;
   tools?: FeatureTool[];
   /**
    * Agents this feature says get no tools and no feature context at all: a

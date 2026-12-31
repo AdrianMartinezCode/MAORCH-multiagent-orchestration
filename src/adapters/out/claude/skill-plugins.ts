@@ -20,11 +20,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import type { AgentSpec } from "../../../core/domain/agent-spec.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import {
   pluginSharedFolder,
   skillPlugins,
-} from "../../../core/domain/skills.ts";
+} from "../../../core/agent/domain/model/skill.ts";
 
 type Item = { name: string; from: string };
 

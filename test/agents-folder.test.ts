@@ -6,16 +6,16 @@ import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  type FsAgent,
   loadAgents,
   loadAllAgents,
 } from "../src/adapters/out/definitions/agents.ts";
+import type { FsAgentFolderReader } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../src/core/app/context.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -35,7 +35,7 @@ type Subject = {
   /** The id prefix of the agents: empty for core, `<plugin>.` for a plugin. */
   prefix: string;
   plugins: PluginRoot[];
-  agents: FsAgent[];
+  agents: FsAgentFolderReader[];
 };
 
 const subjects: Subject[] = [
@@ -50,7 +50,7 @@ const subjects: Subject[] = [
   },
 ];
 
-function loadable(list: FsAgent[]): AgentSpec[] {
+function loadable(list: FsAgentFolderReader[]): AgentSpec[] {
   return list.flatMap((a) => {
     try {
       return [a.load()];

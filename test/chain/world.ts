@@ -2,12 +2,12 @@
 // interceptor chain, ADR 0128): agents, two teams, an adaptive workflow,
 // seeded tasks and a triaged feedback, with a scripted gate that records
 // every input it sees.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decideToolUse } from "../../src/adapters/in/http/gate-route.ts";
-import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import {
@@ -17,7 +17,8 @@ import {
 } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Envelope, GateResult } from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
+import type { Envelope } from "../../src/core/domain/message.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
@@ -25,6 +26,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
+import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { approvalApi, taskApi, withTasks } from "../support/tasks.ts";
 
@@ -164,7 +166,12 @@ export class World {
   context(
     result: GateResult,
     opts: { thread?: string; agent?: string; trigger?: Envelope } = {},
-  ): { ctx: ActContext; gateInputs: GateInput[]; audit: AuditEntry[] } {
+  ): {
+    ctx: ActContext;
+    project: TestProject;
+    gateInputs: GateInput[];
+    audit: AuditEntry[];
+  } {
     const id = opts.agent ?? "lead";
     const agent = new Agent({
       dir: join(this.agentsDir, id),
@@ -177,18 +184,18 @@ export class World {
       gateInputs.push(input);
       return result;
     };
-    const definitions = fsDefinitions(this.agentsDir);
+    const project = fsProject(this.agentsDir);
     const ctx: ActContext = {
       trigger,
       spec: agent.load(),
       agent,
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
-      definitions,
+      ...projectDeps(project),
       tasks: taskApi({
         store: this.store,
         gate,
-        definitions,
+        project,
         clock: systemClock,
         ...hostPorts,
       }),
@@ -200,7 +207,7 @@ export class World {
       questions: [],
       taskOps: [],
     };
-    return { ctx, gateInputs, audit };
+    return { ctx, project, gateInputs, audit };
   }
 
   /** One `runTool` call with a fresh context. */
@@ -278,15 +285,16 @@ export class World {
     const { gate, gateInputs } = this.scriptedGate(result);
     const audit: AuditEntry[] = [];
     const store = this.auditedStore(audit);
+    const project = fsProject(this.agentsDir);
     const deps: FeatureDeps = withTasks({
       clock: systemClock,
       ids: systemIds,
       store,
       gate,
       workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
+      project,
     });
-    return { deps, gateInputs, audit };
+    return { deps, project, gateInputs, audit };
   }
 
   cleanup() {

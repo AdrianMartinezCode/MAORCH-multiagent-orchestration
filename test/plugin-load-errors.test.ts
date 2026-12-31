@@ -1,6 +1,7 @@
 // The load errors of a plugin (ADR 0154, step E1b): each names file and field,
 // affects only the plugin or entity that has it, and leaves core and the other
 // plugins loading. Code errors leave the plugin's markdown-only agents loading.
+
 import {
   chmodSync,
   cpSync,
@@ -14,10 +15,10 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { capabilityOutputDir } from "../src/adapters/out/capabilities/registry.ts";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -75,8 +76,8 @@ function plugin(
 }
 
 const ids = (agentsDir: string, roots: PluginRoot[]) =>
-  fsDefinitions(agentsDir, roots)
-    .specs()
+  fsProject(agentsDir, roots)
+    .agents.all()
     .map((s) => s.id)
     .sort();
 
@@ -113,7 +114,7 @@ describe("a plugin agent's fields", () => {
   it("refuses a .pl file elsewhere in the plugin and loads only that plugin's nothing", () => {
     const agentsDir = coreProject();
     const broken = plugin({ "shared/x.pl": "rule(a,b,c,d).\n" });
-    const { errors } = fsDefinitions(agentsDir, [broken, other()]).plugins();
+    const { errors } = fsProject(agentsDir, [broken, other()]).plugins.all();
     expect(errors.map((e) => e.message).join("\n")).toMatch(/x\.pl/);
     expect(ids(agentsDir, [broken, other()])).toEqual(["base", ...OTHER]);
   });
@@ -180,13 +181,13 @@ describe("a plugin team's members", () => {
       "teams/dev/team.md":
         "---\nname: Dev\ndescription: d\nlead: mixer\nmembers: [base]\n---\n",
     });
-    const defs = fsDefinitions(agentsDir, [broken, other()]);
-    const { teams, errors } = defs.teams();
+    const defs = fsProject(agentsDir, [broken, other()]);
+    const { teams, errors } = defs.teams.all();
     expect(errors.map((e) => e.message).join("\n")).toMatch(
       /audio.*team\.md.*"members".*base/s,
     );
     expect(teams.map((t) => t.id)).toEqual(["video.dev"]);
-    expect(defs.specs().map((s) => s.id)).toContain("base");
+    expect(defs.agents.all().map((s) => s.id)).toContain("base");
   });
 
   it("refuses a lead that is a core agent", () => {
@@ -195,7 +196,7 @@ describe("a plugin team's members", () => {
       "teams/dev/team.md":
         "---\nname: Dev\ndescription: d\nlead: base\nmembers: [mixer]\n---\n",
     });
-    const { errors } = fsDefinitions(agentsDir, [broken]).teams();
+    const { errors } = fsProject(agentsDir, [broken]).teams.all();
     expect(errors.map((e) => e.message).join("\n")).toMatch(/"lead".*base/s);
   });
 });
@@ -203,7 +204,7 @@ describe("a plugin team's members", () => {
 describe("a plugin agent's output folder", () => {
   it("is under the server's root, not the plugin's repo", () => {
     const root = plugin();
-    const spec = fsDefinitions(coreProject(), [root]).spec("audio.mixer");
+    const spec = fsProject(coreProject(), [root]).agents.find("audio.mixer");
     expect(spec?.serverRoot).toBe(repo);
     expect(capabilityOutputDir(spec as AgentSpec, "browser")).toBe(
       join(repo, "data", "capabilities", "browser", "audio.mixer"),
@@ -434,12 +435,12 @@ describe("a plugin folder that is not a folder", () => {
 
       expect(() => loadAllAgents(agentsDir, roots)).not.toThrow();
       expect(ids(agentsDir, roots)).toEqual(["base", ...OTHER]);
-      const defs = fsDefinitions(agentsDir, roots);
-      expect(() => defs.workflows()).not.toThrow();
-      expect(defs.workflows().workflows.map((w) => w.name)).toContain(
+      const defs = fsProject(agentsDir, roots);
+      expect(() => defs.workflows.workflows()).not.toThrow();
+      expect(defs.workflows.workflows().workflows.map((w) => w.name)).toContain(
         "video.change",
       );
-      const { errors } = defs.plugins();
+      const { errors } = defs.plugins.all();
       expect(errors.map((e) => e.message).join("\n")).toMatch(
         new RegExp(`${name}.*(?:folder|directory)`, "s"),
       );

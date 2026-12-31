@@ -25,7 +25,7 @@ import {
 } from "../../../domain/labelling.ts";
 import type { LabellingSettings, ReportStatus } from "../../../ports/store.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
-import { scorecardsInput } from "../../out/fs/scorecards.ts";
+import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { gitVersionsFor } from "../../out/git/git-versions.ts";
 import { reportDepsFor } from "../mcp/reports.ts";
 import { labellingDepsFor } from "../timer/labelling.ts";
@@ -71,7 +71,7 @@ export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
         ...(bucket !== undefined && { bucket }),
         since,
       };
-      const input = scorecardsInput(deps.definitions, deps.store.evals);
+      const input = scorecardsInput(scorecardSources(deps), deps.store.evals);
       const versions = await gitVersionsFor(
         scorecardTargets(input, query).map((t) => t.dir),
         since ?? undefined,

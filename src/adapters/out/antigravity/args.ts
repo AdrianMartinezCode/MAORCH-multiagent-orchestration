@@ -1,8 +1,10 @@
 // The `agy` command line, stdin, environment and prompts of one turn
 // (docs/plan/antigravity-cli/spec.md, "Design" and "System prompt, budgets,
 // errors").
+
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../../../core/app/context.ts";
-import type { AgentSpec, Envelope } from "../../../core/domain/types.ts";
+import type { Envelope } from "../../../core/domain/message.ts";
 import { claudePrompt, TOKEN_ENV } from "../claude/args.ts";
 
 /**

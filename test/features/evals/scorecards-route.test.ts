@@ -1,16 +1,17 @@
 // GET /api/evals/scorecards (ADR 0162 §2): the real agents and teams of this
 // repo, an empty store, so the numbers are zero and the profiles are what counts.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type { ScorecardsView } from "../../../src/contract/evals.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject } from "../../support/agents.ts";
 import { createApp } from "../../support/app.ts";
 
 const TOKEN = "test-token";
@@ -71,16 +72,16 @@ describe("GET /api/evals/scorecards", () => {
   });
 
   it("without a target gives every agent and every team, sorted", async () => {
-    const defs = fsDefinitions(agentsDir);
+    const defs = fsProject(agentsDir);
     const res = await get("/api/evals/scorecards");
     expect(res.status).toBe(200);
     const view = (await res.json()) as ScorecardsView;
-    const agents = defs
-      .specs()
+    const agents = defs.agents
+      .all()
       .map((s) => s.id)
       .sort();
-    const teams = defs
-      .teams()
+    const teams = defs.teams
+      .all()
       .teams.map((t) => `team:${t.id}`)
       .sort();
     expect(agents.length).toBeGreaterThan(0);

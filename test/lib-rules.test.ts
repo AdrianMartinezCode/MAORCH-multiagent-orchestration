@@ -4,8 +4,8 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { engine, prolog, RULES_DIR } from "./prolog.ts";
 

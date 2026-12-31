@@ -1,6 +1,6 @@
 import type { TurnResult } from "../../../ports/runner.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
-import type { Envelope } from "../../domain/types.ts";
+import type { Envelope } from "../../domain/message.ts";
 
 /**
  * What a runner reports for a turn that did not commit: cancelled when the

@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import type { EntityDeps } from "../../../core/app/act.ts";
 import {
   conversationMessages,
   threadGraph,
@@ -9,7 +10,6 @@ import {
   threadSubagents,
 } from "../../../core/app/queries/subagents.ts";
 import { RunReader } from "../../../core/app/queries/workflow-runs.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -26,7 +26,10 @@ export function threadRoutes(
     store: ThreadQueries &
       Pick<Repositories, "steps" | "tasks"> &
       FeatureRepositories;
-    definitions: Definitions;
+    workflows: Pick<
+      EntityDeps["workflows"],
+      "workflows" | "workflow" | "workflowSteps"
+    >;
   },
 ): void {
   const { store } = deps;
@@ -39,7 +42,7 @@ export function threadRoutes(
     }
     // Workflow and step come from the tasks of each thread (ADR 0115).
     const threads = store.threads(limit);
-    const fields = new RunReader(store, deps.definitions).threadFields(
+    const fields = new RunReader(store, deps.workflows).threadFields(
       threads.map((t) => t.id),
     );
     return c.json(

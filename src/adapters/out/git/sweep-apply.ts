@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { appendFile, mkdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
-import type { AgentId } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import {
   agentbusBranch,
   type InstanceName,

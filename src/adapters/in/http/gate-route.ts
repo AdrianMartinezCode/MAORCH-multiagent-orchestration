@@ -16,8 +16,8 @@ import {
   TASK_PREFIX,
   type TurnRegistry,
 } from "../../../core/app/turns.ts";
+import type { GateResult } from "../../../core/domain/gate.ts";
 import { describeDecision, stepDecision } from "../../../core/domain/gate.ts";
-import type { GateResult } from "../../../core/domain/types.ts";
 import { registry } from "../../../features/registry.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";

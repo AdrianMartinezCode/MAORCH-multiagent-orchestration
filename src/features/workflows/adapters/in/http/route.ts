@@ -48,15 +48,11 @@ function rowOf(w: WorkflowEntry, listing: WorkflowListing): RowFields {
  */
 export function workflowsRoutes(
   app: Hono,
-  deps: Pick<FeatureDeps, "definitions" | "store">,
+  deps: Pick<FeatureDeps, "workflows" | "agentsDir" | "store">,
 ): void {
   app.get("/api/workflows", (c) => {
-    const listing = deps.definitions.workflows();
-    const counts = new RunReader(
-      deps.store,
-      deps.definitions,
-      listing,
-    ).counts();
+    const listing = deps.workflows.workflows();
+    const counts = new RunReader(deps.store, deps.workflows, listing).counts();
     const view: WorkflowListingView = {
       workflows: listing.workflows.map((w) => ({
         ...rowOf(w, listing),
@@ -70,7 +66,7 @@ export function workflowsRoutes(
 
   app.get("/api/workflows/:name", (c) => {
     const name = c.req.param("name");
-    const listing = deps.definitions.workflows();
+    const listing = deps.workflows.workflows();
     const entry = listing.workflows.find((w) => w.name === name);
     if (!entry) return c.json({ error: `no workflow '${name}'` }, 404);
     const detail: WorkflowDetailView = {
@@ -80,16 +76,14 @@ export function workflowsRoutes(
       steps: [],
       runs: [],
     };
-    detail.runs = new RunReader(deps.store, deps.definitions, listing).runs(
-      name,
-    );
+    detail.runs = new RunReader(deps.store, deps.workflows, listing).runs(name);
     // A broken folder keeps its errors and has no body or steps to show.
     if (detail.errors.length === 0) {
-      const wf = deps.definitions.workflow(entry.dir);
+      const wf = deps.workflows.workflow(entry.dir);
       detail.body = wf.body;
-      detail.steps = deps.definitions.workflowSteps(entry.dir);
+      detail.steps = deps.workflows.workflowSteps(entry.dir);
       const extra = kindRuntime(wf.kind)?.view?.(wf, {
-        agentsDir: deps.definitions.agentsDir,
+        agentsDir: deps.agentsDir,
         store: deps.store,
         runs: detail.runs,
       });

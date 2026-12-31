@@ -3,14 +3,15 @@
 // something (not a plain good rating) becomes a triage task for the agent
 // with handles_feedback, in the giver's own task tree, so the giver follows it.
 
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { ListAgentSpecsPort } from "../../../core/agent/ports/in/list-agent-specs.port.ts";
+import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { CreateTaskCommand } from "../../../core/task/commands/create-task/create-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   Repositories,
   Transactional,
@@ -81,10 +82,11 @@ function categoriesOf(v: unknown): FeedbackCategory[] {
 }
 
 /** The agent that triages feedback: the first with handles_feedback, by id. */
-export function feedbackAgent(
-  definitions: Pick<Definitions, "specs">,
-): AgentId | null {
-  return definitions.specs().find(handlesFeedback)?.id ?? null;
+export function feedbackAgent(agents: {
+  listSpecs: ListAgentSpecsPort;
+}): AgentId | null {
+  const specs = agents.listSpecs.execute(new ListAgentSpecsQuery());
+  return specs.find(handlesFeedback)?.id ?? null;
 }
 
 /** The task, if `caller` may rate it: its own tree, or any task for the human. */
@@ -174,7 +176,7 @@ export async function giveFeedback(
         : "Noted; a plain good rating changes nothing. Add a comment if something should change.",
     };
   }
-  const curator = feedbackAgent(deps.definitions);
+  const curator = feedbackAgent(deps.agents);
   if (!curator) {
     return {
       feedback: feedbackView(store, fb),

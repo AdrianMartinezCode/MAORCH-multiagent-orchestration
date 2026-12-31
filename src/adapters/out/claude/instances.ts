@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { InstanceInfo } from "../../../contract/views.ts";
-import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
-import type { AgentId, AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { git, instanceWorktrees } from "../git/worktree.ts";
@@ -56,14 +56,14 @@ function headAndStatus(path: string): { head: string | null; dirty: boolean } {
 export function listInstances(deps: {
   store: Pick<Repositories, "tasks"> & Pick<ThreadQueries, "threadMessages">;
   /** Core's agents and each plugin's (ADR 0154). */
-  definitions: Definitions;
+  specs: readonly AgentSpec[];
   worktreesDir: string;
   /** Only this agent's instances. */
   agent?: AgentId;
 }): InstanceInfo[] {
   // A broken agent.md is left out: its instances show with an unknown workspace.
   const specs = new Map<string, AgentSpec>(
-    deps.definitions.specs().map((spec) => [spec.id, spec]),
+    deps.specs.map((spec) => [spec.id, spec]),
   );
   const all = instanceWorktrees(deps.worktreesDir);
   const chosen = deps.agent ? all.filter((w) => w.agent === deps.agent) : all;

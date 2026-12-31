@@ -4,7 +4,7 @@
 import {
   PLUGIN_ID,
   RESERVED_PLUGIN_IDS,
-} from "../../../core/domain/plugin-manifest.ts";
+} from "../../../core/plugin/domain/model/plugin-manifest.ts";
 import { PluginError } from "./plugin.ts";
 
 /** A file as a path below `.agentbus/` (`/`-separated) and its text. */

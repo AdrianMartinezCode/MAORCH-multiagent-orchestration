@@ -5,22 +5,21 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ApprovalUseCases } from "../../../core/app/act.ts";
+import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
+import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { runTool, type TaskReads } from "../../../core/app/act.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
 import { agentToolSpecs } from "../../../core/app/tools.ts";
 import type { OpenTurn } from "../../../core/app/turns.ts";
-import type { LoadedAgent } from "../../../core/domain/agent.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { stepDecision } from "../../../core/domain/gate.ts";
-import type { ToolCall } from "../../../core/domain/types.ts";
+import type { ToolCall } from "../../../core/domain/tool.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
@@ -36,13 +35,12 @@ export type AgentbusDeps = {
   gate: Gate;
   approvals: ApprovalUseCases;
   events: EventPublisher;
-  definitions: Definitions;
   ids: Ids;
   clock: Clock;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 /**
  * The agent with its code tools (ADR 0082). A broken `agent.ts` leaves only
@@ -95,7 +93,11 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       spec,
       agent: turn.agent,
       gate: deps.gate,
-      definitions: deps.definitions,
+      agents: deps.agents,
+      listPlugins: deps.listPlugins,
+      workflows: deps.workflows,
+      projectRoot: deps.projectRoot,
+      agentsDir: deps.agentsDir,
       ids: deps.ids,
       clock: deps.clock,
       thread: threadContext(deps.store, turn.message),

@@ -10,7 +10,7 @@ import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { noticeInstructions } from "../../src/adapters/in/mcp/external-notices.ts";
-import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { agentFacts } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { pendingNotices, subscribe } from "../../src/core/app/notices.ts";

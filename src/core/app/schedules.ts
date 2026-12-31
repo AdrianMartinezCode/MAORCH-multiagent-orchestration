@@ -1,12 +1,13 @@
 // Schedules (ADR 0038): when a schedule is due, and firing it as a message.
 
 import type { Clock } from "../../ports/clock.ts";
-import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import type { Schedule } from "../domain/sources.ts";
+import type { AgentUseCases } from "./act.ts";
 import { newThread } from "./post.ts";
 
 const MINUTE = 60_000;
@@ -36,7 +37,7 @@ export type FireDeps = {
   store: Pick<MessageQueue, "enqueue"> &
     Transactional &
     Pick<Repositories, "schedules">;
-  definitions: Definitions;
+  agents: Pick<AgentUseCases, "exists">;
   events?: EventPublisher;
   warn: (line: string) => void;
   clock: Clock;
@@ -63,7 +64,8 @@ export function fireDueSchedules(
       continue;
     }
     if (now < nextDue(schedule, new Date(last))) continue;
-    if (!deps.definitions.hasAgent(schedule.to)) {
+    const known = new CheckAgentExistsQuery(schedule.to);
+    if (!deps.agents.exists.execute(known)) {
       deps.warn(
         `schedule ${schedule.name}: unknown agent '${schedule.to}', skipped`,
       );

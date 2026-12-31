@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
@@ -21,6 +20,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import type { Clock } from "../src/ports/clock.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The automatic worktree and branch sweep: one run, the hourly timer and the
@@ -182,7 +182,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
   const { runSweep } = await sweepRun();
   return runSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     dataDir,
     gh,

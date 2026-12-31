@@ -1,13 +1,13 @@
 // Reads the human's shared preferences (`user/USER.md`) and an agent's own
 // voice (`agents/<id>/SOUL.md`) on every load (ADR 0097). The text rules are in
-// core/domain/prompt-files.ts.
+// core/agent/domain/model/prompt-files.ts.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   cutUser,
   promptText,
   USER_FILE,
-} from "../../../core/domain/prompt-files.ts";
+} from "../../../core/agent/domain/model/prompt-files.ts";
 
 function readText(file: string): string {
   return existsSync(file) ? promptText(readFileSync(file, "utf8")) : "";

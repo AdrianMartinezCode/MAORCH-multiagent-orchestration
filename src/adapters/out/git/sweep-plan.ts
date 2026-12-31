@@ -6,7 +6,8 @@ import { existsSync, statSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
-import type { AgentId } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import {
   agentbusBranch,
   fromBugHunt,
@@ -25,7 +26,6 @@ import {
 } from "../../../core/domain/worktree-sweep.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
@@ -109,7 +109,8 @@ export type SweepPlan = {
 
 export type SweepDeps = {
   store: SweepStore;
-  definitions: Definitions;
+  /** Every agent's spec, read again on each call. */
+  specs: () => readonly AgentSpec[];
   worktreesDir: string;
   gh: Gh;
   /** Bring missing objects from `origin`; false for a dry run. */
@@ -886,7 +887,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   }
   const workspaces = new Set(
     [
-      ...deps.definitions.specs().map((spec) => spec.workspace),
+      ...deps.specs().map((spec) => spec.workspace),
       ...deps.store.tasks.list({ limit: ALL }).map((task) => task.workspace),
     ].filter((dir) => dir !== undefined && dir !== null),
   ) as Set<string>;
@@ -902,7 +903,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   const knownRepos = [...repos].sort();
 
   const holdOf = holds(deps.store, now);
-  const agents = deps.definitions.specs().map((spec) => spec.id);
+  const agents = deps.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
     repos: [],
     items: [],

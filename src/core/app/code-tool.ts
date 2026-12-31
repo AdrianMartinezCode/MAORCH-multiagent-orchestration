@@ -2,8 +2,8 @@
 // allowed it as `custom_tool` (ADR 0128). Unlike sends, the effect is not held
 // for the commit, so a retried turn may run it again.
 
-import type { AgentTool } from "../domain/agent-code.ts";
-import type { ToolCall } from "../domain/types.ts";
+import type { AgentTool } from "../agent/domain/model/agent-code.ts";
+import type { ToolCall } from "../domain/tool.ts";
 import type { ActContext } from "./act.ts";
 
 /** The tool's result as text; a throw becomes `error: <message>`. */

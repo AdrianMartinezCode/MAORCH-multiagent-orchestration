@@ -4,8 +4,11 @@
 // adapters/out/definitions/workflows.ts. Every problem is an AgentConfigError naming
 // file and field.
 import { join } from "node:path";
-import { AgentConfigError } from "../agent-config/errors.ts";
-import { type AgentNames, qualified } from "../plugin-ids.ts";
+import {
+  type AgentNames,
+  qualified,
+} from "../../plugin/domain/model/plugin-id.ts";
+import { AgentConfigError } from "../../shared/agent-config.error.ts";
 import {
   DEFAULT_KIND,
   isWorkflowKind,

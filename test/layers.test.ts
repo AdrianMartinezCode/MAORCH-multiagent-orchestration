@@ -266,8 +266,14 @@ it("new-layout files import only what their layer may", () => {
       [
         OUT,
         "export interface TaskRepository {}",
-        [SHARED, G_MODEL, COMMAND],
+        [SHARED, G_MODEL, COMMAND, `${TASK}/ports/out/task.reader.ts`],
         [G_COMMAND, G_OUT, USE_CASE, adapter],
+      ],
+      [
+        IN,
+        "export interface CreateTaskPort extends UseCase<CreateTaskCommand, void> {}",
+        [],
+        [OUT],
       ],
       [
         USE_CASE,
@@ -828,7 +834,7 @@ it("an entry point in an entity folder imports no store", () => {
   const files = {
     [route]: importing(route, [STORE_PORT]),
     [tool]: importing(tool, [STORE_PORT]),
-    [reader]: importing(reader, ["src/ports/definitions.ts"]),
+    [reader]: importing(reader, ["src/ports/clock.ts"]),
     [flat]: importing(flat, [STORE_PORT]),
   };
   expect(findViolations(files)).toEqual([
@@ -845,6 +851,22 @@ it("a store import can be listed as an old name until it is gone", () => {
   expect(applyOldNames(findViolations({ [file]: "" }), listed)).toEqual([
     `old-name-gone: ${file} -> store: ${STORE_PORT}`,
   ]);
+});
+
+it("only main and adapters/out import an adapter's repository", () => {
+  const repository = "src/adapters/out/definitions/fs-agent.repository.ts";
+  const from = (file: string) =>
+    findViolations({ [file]: importing(file, [repository]) }).filter((v) =>
+      v.startsWith("repository:"),
+    );
+  for (const file of [
+    "src/adapters/in/cli/commands.ts",
+    "src/features/evals/adapters/in/cli/cli.ts",
+  ]) {
+    expect(from(file)).toEqual([`repository: ${file} -> ${repository}`]);
+  }
+  expect(from("src/main/agent.module.ts")).toEqual([]);
+  expect(from("src/adapters/out/definitions/agents.ts")).toEqual([]);
 });
 
 it("no mcp file answers a question as the human", () => {

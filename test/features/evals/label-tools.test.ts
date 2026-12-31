@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { labellingView } from "../../../src/features/evals/app/labelling.ts";
 import { blobSha, splitOf } from "../../../src/features/evals/domain/judge.ts";
@@ -135,9 +136,11 @@ function ctx(): ChainContext {
     },
     trigger: { thread: "task:t_label" },
     approvals: { store: { tasks: { get, chain, children }, evals } },
-    definitions: {
-      root: { definitionsDir: repo },
-      spec: (id: string) => ({ id, ...specs[id] }),
+    projectRoot: { definitionsDir: repo },
+    agents: {
+      find: {
+        execute: ({ id }: FindAgentQuery) => ({ id, ...specs[id] }),
+      },
     },
     ids: { uuid: () => `id_${n++}` },
     clock: { now: () => Date.parse(NOW) },

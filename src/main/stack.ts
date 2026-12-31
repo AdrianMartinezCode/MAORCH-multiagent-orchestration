@@ -5,7 +5,7 @@ import {
   AntigravityRunner,
   type AntigravityRunnerDeps,
 } from "../adapters/out/antigravity/runner.ts";
-import { capabilityHost } from "../adapters/out/capabilities/session.ts";
+import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
 import { defaultWorktreesDir } from "../adapters/out/claude/instances.ts";
 import {
   ClaudeCodeRunner,
@@ -15,11 +15,7 @@ import {
   ClaudeSdkRunner,
   type QueryFn,
 } from "../adapters/out/claude/sdk-runner.ts";
-import {
-  loadAllAgents,
-  loadAllSpecs,
-} from "../adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
+import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
 import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
@@ -34,6 +30,8 @@ import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
+import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
+import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import { CancelRegistry } from "../core/app/cancel.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
@@ -43,13 +41,11 @@ import { fireDueSchedules } from "../core/app/schedules.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { modeFor } from "../core/domain/gate-traces.ts";
+import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import {
   corePluginRoot,
   type PluginRoot,
-  type PluginRoots,
-} from "../core/domain/plugin-root.ts";
-import type { RunnerName } from "../core/domain/types.ts";
-import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
+} from "../core/plugin/domain/model/plugin-root.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
@@ -60,9 +56,8 @@ import type { Ids } from "../ports/ids.ts";
 import type { ModelAdapter } from "../ports/model.ts";
 import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
-import { agentModule } from "./agent.module.ts";
 import { approvalModule } from "./approval.module.ts";
-import { prologDeps } from "./deps.ts";
+import { entityDeps, prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
@@ -165,9 +160,9 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     warn,
   });
-  const definitions = fsDefinitions(agentsDir, pluginRoots);
+  const entities = entityDeps(agentsDir, pluginRoots, opts.memoryDir);
   const workspace = gitWorkspace;
-  const capabilities = capabilityHost();
+  const capabilities = new McpCapabilityGateway();
   const port = opts.port === 0 ? await freePort() : opts.port;
   events.subscribe((e) => {
     if (e.type !== "tool_result") return;
@@ -185,7 +180,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const cancels = new CancelRegistry(clock);
   cancels.follow(events);
   const token = ids.token();
-  const { serverRoot } = definitions.root;
+  const { serverRoot } = entities.projectRoot;
   // config/events.json, then each agent's own events.json (ADR 0085), then
   // those of the plugins whose code is trusted and current (ADR 0154).
   const sources = addPluginSources(
@@ -235,8 +230,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       lifecycle,
       store,
       ...gateModule({ gate, store }),
-      ...agentModule({ definitions }),
-      definitions,
+      listAgents: entities.agents.list,
+      resolveTaskTarget: entities.agents.resolveTaskTarget,
+      findAgent: entities.agents.find,
+      projectRoot: entities.projectRoot,
       workspace,
       clock,
       ids,
@@ -256,7 +253,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const app = createApp({
     store,
     tasks,
-    agentsDir,
+    ...entities,
     worktreesDir,
     token,
     port,
@@ -267,7 +264,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     ids,
     workspace,
-    definitions,
     gate,
     approvals,
     reaches,
@@ -290,7 +286,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     tasks,
     gate,
     approvals,
-    definitions,
+    ...entities,
     ids,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
@@ -329,7 +325,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       approvals,
       ids,
       clock,
-      definitions,
+      ...entities,
       events,
       cancels,
       ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
@@ -341,6 +337,9 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ...(opts.query && { query: opts.query }),
     }),
   };
+  // Read on every call, so an edited agent.md applies at the next one.
+  const specs = () =>
+    entities.agents.listSpecs.execute(new ListAgentSpecsQuery());
   const dispatcher = new Dispatcher({
     store,
     tasks,
@@ -349,10 +348,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
         (a) => a.id === id,
       ),
     instantiated: () =>
-      instantiatedAgents(agentsDir, pluginRoots, opts.memoryDir),
+      specs().flatMap((s) => (s.kind === "instantiated" ? [s.id] : [])),
     taskLimits: () =>
       Object.fromEntries(
-        loadAllSpecs(agentsDir, pluginRoots, opts.memoryDir).flatMap((s) =>
+        specs().flatMap((s) =>
           s.maxConcurrentTasks ? [[s.id, s.maxConcurrentTasks]] : [],
         ),
       ),
@@ -370,7 +369,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       tasks,
       approvals,
       gate,
-      definitions,
+      ...entities,
       workspace,
       clock,
       ids,
@@ -395,7 +394,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const stopSweeps = sweep
     ? startSweeps({
         sweep: (signal) =>
-          runSweep({ store, definitions, worktreesDir, ...sweep, signal }),
+          runSweep({
+            store,
+            specs,
+            worktreesDir,
+            ...sweep,
+            signal,
+          }),
         clock,
         warn,
       })
@@ -404,7 +409,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     dispatcher,
     fireSchedules: (now) =>
       fireDueSchedules(
-        { store, definitions, events, warn, clock, ids },
+        { store, ...entities, events, warn, clock, ids },
         sources.schedules,
         now,
       ),
@@ -455,19 +460,4 @@ function registryRoots(opts: {
       return fixed;
     }
   };
-}
-
-/** Agents whose `agent.md` says `kind: instantiated`; a broken one counts as static. */
-function instantiatedAgents(
-  agentsDir: string,
-  pluginRoots: PluginRoots,
-  memoryRoot?: string,
-): string[] {
-  return loadAllAgents(agentsDir, pluginRoots, memoryRoot).flatMap((a) => {
-    try {
-      return a.load().kind === "instantiated" ? [a.id] : [];
-    } catch {
-      return [];
-    }
-  });
 }

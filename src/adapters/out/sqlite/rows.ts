@@ -1,10 +1,7 @@
+import type { GateDecision } from "../../../core/domain/gate.ts";
+import type { Envelope, MessageStatus } from "../../../core/domain/message.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
-import type {
-  Envelope,
-  GateDecision,
-  MessageStatus,
-  ToolCall,
-} from "../../../core/domain/types.ts";
+import type { ToolCall } from "../../../core/domain/tool.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { StoredMessage } from "../../../ports/store/queue.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";

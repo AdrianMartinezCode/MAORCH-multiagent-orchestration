@@ -6,14 +6,14 @@ import type {
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
 import type { Price } from "../../../core/domain/models/config.ts";
+import type { ToolSpec } from "../../../core/domain/tool.ts";
 import type {
   ChatMessage,
   Served,
-  ToolSpec,
   TurnEvent,
   TurnRequest,
   Usage,
-} from "../../../core/domain/types.ts";
+} from "../../../core/domain/turn.ts";
 import type { ModelAdapter } from "../../../ports/model.ts";
 
 /** The part of the OpenAI client this adapter uses; tests pass a stub. */

@@ -1,5 +1,6 @@
+import type { AgentId } from "../../core/agent/domain/model/agent-id.ts";
 import type { TurnMetrics } from "../../core/domain/metrics.ts";
-import type { AgentId, ToolCall } from "../../core/domain/types.ts";
+import type { ToolCall } from "../../core/domain/tool.ts";
 
 export type TurnRecord = {
   messageId: string;

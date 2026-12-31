@@ -1,6 +1,10 @@
 // The gate and reachability over one rules folder and one agents folder.
 
 import { join } from "node:path";
+import { FsAgentRepository } from "../adapters/out/definitions/fs-agent.repository.ts";
+import { FsPluginRepository } from "../adapters/out/definitions/fs-plugin.repository.ts";
+import { FsTeamRepository } from "../adapters/out/definitions/fs-team.repository.ts";
+import { FsWorkflowRepository } from "../adapters/out/definitions/fs-workflow.repository.ts";
 import {
   loadRuleAssignments,
   readCatalogue,
@@ -16,15 +20,39 @@ import {
   type Reaches,
 } from "../adapters/out/swipl/reach.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
+import { teamsDirFor } from "../core/agent/domain/model/team.ts";
+import type { EntityDeps } from "../core/app/act.ts";
 import type { Mode } from "../core/domain/gate-traces.ts";
+import type { Catalogue } from "../core/domain/rule-assignments.ts";
 import {
   corePluginRoot,
   type PluginRoots,
   rootsNow,
-} from "../core/domain/plugin-root.ts";
-import type { Catalogue } from "../core/domain/rule-assignments.ts";
-import { teamsDirFor } from "../core/domain/team.ts";
+} from "../core/plugin/domain/model/plugin-root.ts";
 import type { Gate } from "../ports/gate.ts";
+import { type AgentModule, agentModule } from "./agent.module.ts";
+import { pluginModule } from "./plugin.module.ts";
+
+/**
+ * The queries, workflows and folders of the project of `agentsDir` and of every
+ * plugin root (ADR 0206). `memoryDir` is where listed agents find their notes.
+ */
+export function entityDeps(
+  agentsDir: string,
+  pluginRoots: PluginRoots,
+  memoryDir?: string,
+): EntityDeps & { agents: AgentModule } {
+  return {
+    agents: agentModule({
+      agents: new FsAgentRepository(agentsDir, pluginRoots, memoryDir),
+      teams: new FsTeamRepository(agentsDir, pluginRoots),
+    }),
+    ...pluginModule({ plugins: new FsPluginRepository(pluginRoots) }),
+    workflows: new FsWorkflowRepository(agentsDir, pluginRoots),
+    projectRoot: corePluginRoot(agentsDir),
+    agentsDir,
+  };
+}
 
 export type PrologDeps = {
   gate: Gate;

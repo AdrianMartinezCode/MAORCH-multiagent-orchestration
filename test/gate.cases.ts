@@ -15,11 +15,9 @@ const claudeRecall = () =>
 /** An `ask_human` action as the questions feature makes it (ADR 0133). */
 const question = (a: AskHuman) => a as unknown as FeatureAction;
 
-import type {
-  Action,
-  AgentSpec,
-  GateResult,
-} from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { Action } from "../src/core/domain/action.ts";
+import type { GateResult } from "../src/core/domain/gate.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 
 const spec = (

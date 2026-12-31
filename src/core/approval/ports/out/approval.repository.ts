@@ -1,6 +1,6 @@
 // Approvals (ADR 0037): storing and finding them. The rules are the entity's.
 
-import type { AgentId } from "../../../domain/types.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import type { Approval } from "../../domain/model/approval.ts";
 
 export interface ApprovalRepository {

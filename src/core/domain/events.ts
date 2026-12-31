@@ -1,9 +1,11 @@
+import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { Approval } from "../approval/domain/model/approval.ts";
 import type { Question } from "../question/domain/model/question.ts";
 import type { StepDecision } from "./gate.ts";
+import type { Envelope } from "./message.ts";
 import type { TurnMetrics } from "./metrics.ts";
+import type { ToolCall } from "./tool.ts";
 import type { TurnStatus } from "./turn.ts";
-import type { AgentId, Envelope, ToolCall } from "./types.ts";
 
 /**
  * What the loop is doing right now. Not stored: the store keeps the durable record

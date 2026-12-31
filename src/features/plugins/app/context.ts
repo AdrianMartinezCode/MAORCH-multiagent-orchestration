@@ -1,7 +1,7 @@
 // The `## This workspace's plugin` section of a core agent's context (ADR 0164,
 // 0132): the agents of the plugin whose repo the current task works in. A
 // plugin's own agent, a task outside any plugin's repo, or no task show nothing.
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { actingWorkspace } from "../../../core/task/domain/model/task-workspace.ts";
 import type { TurnContext } from "../../types.ts";
 

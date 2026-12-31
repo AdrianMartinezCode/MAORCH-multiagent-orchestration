@@ -2,14 +2,7 @@
 // attaches it, read fresh on each call (ADR 0108, 0110).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import {
-  folderName,
-  type PluginScope,
-  qualify,
-} from "../../../core/domain/plugin-ids.ts";
-import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
-import { teamRoles } from "../../../core/domain/team.ts";
+import { teamRoles } from "../../../core/agent/domain/model/team.ts";
 import type {
   WorkflowEntry,
   WorkflowListing,
@@ -19,6 +12,13 @@ import {
   type WorkflowOwner,
   workflowsDirOf,
 } from "../../../core/domain/workflows/resolve.ts";
+import {
+  folderName,
+  type PluginScope,
+  qualify,
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { loadAgents } from "./agents.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadTeams } from "./teams.ts";

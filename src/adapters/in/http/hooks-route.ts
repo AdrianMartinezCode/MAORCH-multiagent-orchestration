@@ -1,7 +1,8 @@
 import type { Context, Hono } from "hono";
+import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { AgentUseCases } from "../../../core/app/act.ts";
 import { newThread } from "../../../core/app/post.ts";
 import type { Webhook } from "../../../core/domain/sources.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
@@ -20,7 +21,7 @@ export function hookRoutes(
   app: Hono,
   deps: {
     store: Pick<MessageQueue, "enqueue">;
-    definitions: Definitions;
+    agents: Pick<AgentUseCases, "exists">;
     events: EventPublisher;
     ids: Ids;
     webhooks: Map<string, Webhook>;
@@ -35,7 +36,7 @@ export function hookRoutes(
     if (declared > MAX_HOOK_BYTES) return tooLarge(c);
     const bytes = await c.req.arrayBuffer();
     if (bytes.byteLength > MAX_HOOK_BYTES) return tooLarge(c);
-    if (!deps.definitions.hasAgent(hook.to)) {
+    if (!deps.agents.exists.execute(new CheckAgentExistsQuery(hook.to))) {
       return c.json({ error: `unknown agent '${hook.to}'` }, 404);
     }
     const message = deps.store.enqueue({

@@ -1,9 +1,15 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import type { GateInput } from "../../../ports/gate.ts";
+import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
+import type { TeamId } from "../../agent/domain/model/agent-id.ts";
+import {
+  addressedTo,
+  addressOf,
+  type Target,
+} from "../../agent/domain/model/team-address.ts";
+import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import type { ChainContext } from "../../app/chain/types.ts";
-import { resolveAction } from "../../domain/address.ts";
-import type { TeamId } from "../../domain/types.ts";
-import { teamsFor } from "../../shared/teams-for.ts";
+import type { Action } from "../../domain/action.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { pluginMarks } from "../../task/domain/model/task-event.ts";
 import { taskRelation } from "../../task/domain/model/task-relation.ts";
@@ -24,12 +30,21 @@ export function prepareTask(
 ): { action: FeatureAction; team?: TeamId } | { error: string } {
   const { spec, trigger } = ctx;
   const store = ctx.approvals.store;
-  const defs = ctx.definitions;
-  const asked = asTask(action);
-  const addressed = resolveAction(teamsFor(defs, asked), asked);
-  if ("error" in addressed) return addressed;
-  let ready = addressed.action;
-  const team = addressed.team;
+  let ready: Action = asTask(action);
+  let team: TeamId | undefined;
+  const address = addressOf(ready);
+  if (address !== undefined) {
+    let target: Target;
+    try {
+      const query = new ResolveAddressQuery(address);
+      target = ctx.agents.resolveAddress.execute(query);
+    } catch (e) {
+      if (!(e instanceof UnknownTeamError)) throw e;
+      return { error: e.message };
+    }
+    ready = addressedTo(ready, target);
+    team = target.team;
+  }
   ctx.tasks.checkTaskAction.execute(
     new CheckTaskActionQuery(ready, spec.id, trigger.thread),
   );

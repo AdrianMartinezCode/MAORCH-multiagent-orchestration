@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { listTeamsCli } from "../adapters/in/cli/agent/list-teams.cli.ts";
 import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
@@ -15,8 +16,6 @@ import {
 import { gate } from "../adapters/in/cli/gate-command.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
-import { teams } from "../adapters/in/cli/teams-command.ts";
-import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
@@ -26,7 +25,7 @@ import {
 } from "../adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
-import { corePluginRoot } from "../core/domain/plugin-root.ts";
+import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
@@ -34,9 +33,8 @@ import {
   registeredRoots,
   registryFileFor,
 } from "../features/plugins/adapters/out/fs/wiring.ts";
-import { agentModule } from "./agent.module.ts";
 import { approvalModule } from "./approval.module.ts";
-import { prologDeps, startExplainer } from "./deps.ts";
+import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
@@ -250,13 +248,13 @@ export async function main(
     ids: systemIds,
     message,
   });
+  const entities = entitiesOf(values.agents, values.db, io, values.memory);
   const ctx: CommandContext = {
     store,
     tasks,
     approvals,
     db: values.db,
-    agentsDir: values.agents,
-    definitions: definitionsOf(values.agents, values.db, io),
+    ...entities,
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -312,7 +310,11 @@ export async function main(
         models(ctx, systemClock, values.models);
         break;
       case "teams":
-        teams(ctx, values.json);
+        // Built with no plugin roots: this command shows core's alone.
+        listTeamsCli(
+          { agents: entityDeps(ctx.agentsDir, []).agents, out: ctx.out },
+          values.json,
+        );
         break;
       case "gate":
         await gate(
@@ -377,7 +379,7 @@ export async function main(
             err: io.err,
             taskDeps: () =>
               taskDeps(
-                { ...ctx, tasks, approvals },
+                { store, tasks, approvals, entities },
                 values.db,
                 values.worktrees,
               ),
@@ -424,8 +426,7 @@ async function worktreesCommand(
     store = openReadOnlyStore(values.db);
     const ctx = {
       store,
-      agentsDir: values.agents,
-      definitions: definitionsOf(values.agents, values.db, io),
+      ...entitiesOf(values.agents, values.db, io, values.memory),
       out: io.out,
     };
     const dir = values.worktrees !== undefined && {
@@ -444,14 +445,19 @@ async function worktreesCommand(
 }
 
 /**
- * The definitions of `agentsDir` and the registry's plugins too, read when a
+ * The agents, teams and workflows of `agentsDir` and the registry's plugins too, read when a
  * command asks, so `send audio.mixer` works as it does on the server (ADR 0154).
  * An unreadable registry loads no plugins and warns once, so core still works,
  * as on the server.
  */
-function definitionsOf(agentsDir: string, db: string, io: MainIO) {
+function entitiesOf(
+  agentsDir: string,
+  db: string,
+  io: MainIO,
+  memoryDir?: string,
+) {
   let registryWarning = "";
-  return fsDefinitions(agentsDir, () => {
+  const roots = () => {
     try {
       return registeredRoots(
         registryFileFor(db),
@@ -463,7 +469,8 @@ function definitionsOf(agentsDir: string, db: string, io: MainIO) {
       registryWarning = message;
       return [];
     }
-  });
+  };
+  return entityDeps(agentsDir, roots, memoryDir);
 }
 
 /**
@@ -475,15 +482,18 @@ async function taskDeps(
     store,
     tasks,
     approvals,
-    agentsDir,
-  }: Pick<CommandContext, "store" | "agentsDir"> & {
+    entities,
+  }: Pick<CommandContext, "store"> & {
     approvals: FeatureDeps["approvals"];
     tasks: TaskLifecycleModule & QuestionModule;
+    entities: ReturnType<typeof entitiesOf>;
   },
   db: string,
   worktreesDir?: string,
 ): Promise<FeatureDeps> {
-  const { serverRoot } = corePluginRoot(agentsDir);
+  const { agentsDir } = entities;
+  const { serverRoot } = entities.projectRoot;
+  // Throws on an unreadable registry: no task starts without its plugins' rules.
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
@@ -492,18 +502,20 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
-  const definitions = fsDefinitions(agentsDir, plugins);
   return {
     store,
     approvals,
+    ...entities,
     // No listeners here, as above.
     tasks: {
       ...taskModule({
         lifecycle: tasks,
         store,
         ...gateModule({ gate, store }),
-        ...agentModule({ definitions }),
-        definitions,
+        listAgents: entities.agents.list,
+        resolveTaskTarget: entities.agents.resolveTaskTarget,
+        findAgent: entities.agents.find,
+        projectRoot: entities.projectRoot,
         workspace: gitWorkspace,
         clock: systemClock,
         ids: systemIds,
@@ -515,7 +527,6 @@ async function taskDeps(
       listPendingQuestions: tasks.listPendingQuestions,
     },
     gate,
-    definitions,
     workspace: gitWorkspace,
     clock: systemClock,
     ids: systemIds,

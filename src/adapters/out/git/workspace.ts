@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { worksInFolder } from "../../../core/domain/agent-config/runners.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { worksInFolder } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 
 /** `~/x` from the home folder, an absolute path as is, anything else from `root`. */

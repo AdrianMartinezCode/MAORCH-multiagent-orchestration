@@ -2,7 +2,6 @@
 // nothing is stored (ADR 0115). A task is about a workflow when its input starts
 // `Workflow: <name>`.
 
-import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
@@ -14,6 +13,7 @@ import {
 import type { Workflow } from "../../domain/workflows/workflow.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
+import type { WorkflowRepository } from "../../workflow/ports/out/workflow.repository.ts";
 import {
   type KindRunStep,
   type KindStore,
@@ -50,7 +50,10 @@ export class RunReader {
 
   constructor(
     private readonly store: KindStore & { tasks: TaskRepository },
-    private readonly defs: Definitions,
+    private readonly workflows: Pick<
+      WorkflowRepository,
+      "workflows" | "workflow" | "workflowSteps"
+    >,
     listing?: WorkflowListing,
   ) {
     this.listing = listing;
@@ -60,12 +63,12 @@ export class RunReader {
   stepsOf(name: string): WorkflowStep[] {
     const known = this.stepsByName.get(name);
     if (known) return known;
-    this.listing ??= this.defs.workflows();
+    this.listing ??= this.workflows.workflows();
     const entry = this.listing.workflows.find((w) => w.name === name);
     let steps: WorkflowStep[] = [];
     if (entry) {
       try {
-        steps = this.defs.workflowSteps(entry.dir);
+        steps = this.workflows.workflowSteps(entry.dir);
       } catch {
         // A broken folder has no steps; the page shows its errors.
       }
@@ -77,12 +80,12 @@ export class RunReader {
   /** The loaded workflow `name` (first in listing order); null if missing or broken. */
   private workflowOf(name: string): Workflow | null {
     if (this.wfByName.has(name)) return this.wfByName.get(name) ?? null;
-    this.listing ??= this.defs.workflows();
+    this.listing ??= this.workflows.workflows();
     const entry = this.listing.workflows.find((w) => w.name === name);
     let wf: Workflow | null = null;
     if (entry) {
       try {
-        wf = this.defs.workflow(entry.dir);
+        wf = this.workflows.workflow(entry.dir);
       } catch {
         // A broken folder has no steps.
       }

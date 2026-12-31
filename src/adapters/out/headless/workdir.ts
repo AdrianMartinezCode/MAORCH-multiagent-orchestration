@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import { isToolless } from "../../../features/context.ts";
 import type { Repositories } from "../../../ports/store/store.ts";

@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
-import type { ApprovalUseCases } from "../../../core/app/act.ts";
+import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
@@ -9,7 +10,6 @@ import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { Store } from "../../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../../out/claude/instances.ts";
@@ -39,15 +39,13 @@ export type CommandContext = {
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;
   agentsDir: string;
-  /** The definition files; `main/` builds it on `agentsDir`. */
-  definitions: Definitions;
   out: (line: string) => void;
   /**
    * Maintenance only `serve` asks for. `start` calls it once it holds the
    * database lock, before it recovers claims and before the server listens.
    */
   repair?: () => void;
-};
+} & EntityDeps;
 
 /** A bad command line: the usage text follows the message, exit code 2. */
 export class UsageError extends Error {}
@@ -60,12 +58,7 @@ export function send(
   body: string,
   thread?: string,
 ): void {
-  const msg = postFromHuman(
-    ctx.store,
-    ctx.definitions,
-    { to: agent, body, thread },
-    ids,
-  );
+  const msg = postFromHuman(ctx.store, ctx, { to: agent, body, thread }, ids);
   ctx.out(`${msg.id}  thread ${msg.thread}`);
 }
 
@@ -213,14 +206,14 @@ export function external(
  * (docs/plan/worktree-sweep/spec.md). It does not fetch and changes nothing.
  */
 export async function worktreesPlan(
-  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
     store: SweepStore;
   },
   opts: { worktreesDir?: string; dataDir?: string; json?: boolean } = {},
 ): Promise<void> {
   const plan = await planSweep({
     store: ctx.store,
-    definitions: ctx.definitions,
+    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     gh: ghCli(),
     fetch: false,
@@ -272,7 +265,7 @@ function printSweep(
 
 /** Runs one sweep now: it removes, pushes and opens draft PRs. */
 export async function worktreesPrune(
-  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
     store: SweepStore;
   },
   dataDir: string,
@@ -280,7 +273,7 @@ export async function worktreesPrune(
 ): Promise<void> {
   const { entries } = await runSweep({
     store: ctx.store,
-    definitions: ctx.definitions,
+    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     dataDir,
   });

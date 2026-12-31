@@ -1,33 +1,30 @@
-// The memory overview for the agents folder and the tasks the server knows
+// The memory overview for the server's agents and the tasks it knows
 // (ADR 0151); shared by `GET /api/memory` and `pnpm cli memory --projects`.
 import { resolve } from "node:path";
-import {
-  loadAgents,
-  loadSpecs,
-  pluginAgents,
-} from "../../../../../adapters/out/definitions/agents.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import type { LoadedPlugin } from "../../../../../core/domain/plugin-manifest.ts";
+import type { AgentListing } from "../../../../../core/agent/domain/model/agent-listing.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
 import { knownRepos } from "../../../app/import.ts";
 import { type MemoryOverview, memoryOverview } from "../../../app/overview.ts";
 
 export function loadOverview(
-  agentsDir: string,
+  /** Core and plugin agents: a plugin agent's notes show under its qualified id (ADR 0158). */
+  agents: AgentListing[],
   memoryRoot: string | undefined,
   store: Pick<Repositories, "tasks">,
-  /** Loaded plugins: their agents' notes show under their qualified ids (ADR 0158). */
-  plugins: LoadedPlugin[] = [],
 ): MemoryOverview {
   return memoryOverview({
     root: resolve(memoryRoot ?? defaultMemoryRoot()),
-    agents: [
-      ...loadAgents(agentsDir, memoryRoot),
-      ...pluginAgents(plugins, agentsDir, memoryRoot),
-    ].map((a) => ({
+    agents: agents.map((a) => ({
       id: a.id,
       dir: a.dir,
     })),
-    repos: knownRepos(store, loadSpecs(agentsDir, memoryRoot)),
+    // A plugin agent's workspace names no repo here.
+    repos: knownRepos(
+      store,
+      agents.flatMap((a) =>
+        a.pluginId === undefined && a.spec ? [a.spec] : [],
+      ),
+    ),
   });
 }

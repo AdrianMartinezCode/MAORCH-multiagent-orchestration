@@ -1,6 +1,7 @@
 // The registry feeds the stack (ADR 0154, epic E2): the loadable roots carry the
 // registry's trusted hash, are read on every load, and a plugin's events.json is
 // registered only while its code is trusted and current.
+
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +16,6 @@ import {
   loadAllAgents,
   loadAllSpecs,
 } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   addPluginSources,
   loadSources,
@@ -34,6 +34,7 @@ import { type Stack, startStack } from "../src/main/stack.ts";
 import { testClock } from "./clock.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let serverRoot: string;
@@ -126,20 +127,20 @@ describe("the registry's trusted hash reaches the plugin loaders", () => {
   });
 
   it("a registry change changes what is loaded, with no restart", () => {
-    const defs = fsDefinitions(agentsDir(), roots);
-    expect(defs.hasAgent("audio.reviewer")).toBe(false);
+    const defs = fsProject(agentsDir(), roots);
+    expect(defs.agents.has("audio.reviewer")).toBe(false);
     registered();
-    expect(defs.hasAgent("audio.reviewer")).toBe(true);
-    expect(defs.spec("audio.mixer")).toBeNull();
+    expect(defs.agents.has("audio.reviewer")).toBe(true);
+    expect(defs.agents.find("audio.mixer")).toBeNull();
     trust(deps, "audio");
-    expect(defs.spec("audio.mixer")).not.toBeNull();
+    expect(defs.agents.find("audio.mixer")).not.toBeNull();
     untrust(deps, "audio");
-    expect(defs.spec("audio.mixer")).toBeNull();
+    expect(defs.agents.find("audio.mixer")).toBeNull();
     trust(deps, "audio");
     disable(deps, "audio");
-    expect(defs.hasAgent("audio.reviewer")).toBe(false);
+    expect(defs.agents.has("audio.reviewer")).toBe(false);
     unregister(deps, "audio", {});
-    expect(defs.hasAgent("audio.mixer")).toBe(false);
+    expect(defs.agents.has("audio.mixer")).toBe(false);
   });
 });
 

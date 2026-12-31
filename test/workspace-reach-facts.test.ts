@@ -3,7 +3,7 @@
 // caller acts in.
 import { describe, expect, it } from "vitest";
 import { agentFacts, contextFacts } from "../src/adapters/out/swipl/facts.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
 import { actingWorkspace } from "../src/core/task/domain/model/task-workspace.ts";
 import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";

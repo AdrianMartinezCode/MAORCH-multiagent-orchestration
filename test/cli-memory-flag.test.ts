@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import type * as RunModule from "../src/main/run.ts";
 import { startStack } from "../src/main/stack.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 vi.mock("../src/main/run.ts", async (importActual) => ({
@@ -79,8 +79,7 @@ describe("--memory", () => {
           tasks: taskPorts(store),
           approvals: approvalApi({ store }),
           db,
-          agentsDir: root,
-          definitions: fsDefinitions(root),
+          ...projectDeps(fsProject(root)),
           out: () => {},
         },
         { once: true, memoryDir: "/x/mem" },

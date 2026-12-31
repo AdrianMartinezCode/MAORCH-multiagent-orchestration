@@ -1,8 +1,8 @@
 // Whether a caller may take an action on a task, by the task's own state.
 import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
+import type { Action } from "../../../domain/action.ts";
 import type { Caller } from "../../../domain/caller.ts";
-import type { Action } from "../../../domain/types.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";

@@ -16,9 +16,9 @@ import {
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
 import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";

@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import type { AgentId } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { Session, SessionTotals } from "../../../ports/store/session.ts";
 import { now } from "./rows.ts";
 

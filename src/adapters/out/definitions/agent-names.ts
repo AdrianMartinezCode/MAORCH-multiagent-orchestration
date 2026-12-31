@@ -1,13 +1,13 @@
 // Which agent a name in a definitions file means (ADR 0154): a plugin's own
-// first, then core's. The ids are in core/domain/plugin-ids.ts.
+// first, then core's. The ids are in core/plugin/domain/model/plugin-id.ts.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   type AgentNames,
   localName,
   type PluginScope,
-} from "../../../core/domain/plugin-ids.ts";
-import type { LoadedPlugin } from "../../../core/domain/plugin-manifest.ts";
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 
 const hasAgentFolder = (agentsDir: string, folder: string): boolean =>
   existsSync(join(agentsDir, folder, "agent.md"));

@@ -5,7 +5,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import {
   type Catalogue,
   parseRuleAssignments,
@@ -13,6 +12,7 @@ import {
   type RuleAssignment,
   usesClause,
 } from "../src/core/domain/rule-assignments.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const FILE = "plugins/audio/plugin.md";

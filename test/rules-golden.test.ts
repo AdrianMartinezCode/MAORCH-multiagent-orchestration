@@ -11,20 +11,21 @@
 // so team_member/2 and team_lead/2 exist. The workdir is fixed, so no
 // machine path reaches a decision. Editing an agent's frontmatter or rules,
 // or a team, changes this golden on purpose: re-record it.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type {
   PluginRoot,
   PluginRoots,
-} from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+} from "../src/core/plugin/domain/model/plugin-root.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
 import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
+import { fsProject } from "./support/agents.ts";
 
 // The gate reads every spec on each decision; reading the agents/ folder
 // thousands of times takes minutes, so it is read once here and shared.
@@ -143,7 +144,7 @@ describe("the gate's decisions over the real agents/ and teams/", () => {
 // edit_only (named audio.mixer:own_area) and the plugin-wide no_verify_skip
 // (firm, so it reaches both agents). Each answer is "<decision> <rule>".
 describe("the gate's decisions over the fixture audio plugin's agents", () => {
-  const defs = fsDefinitions(AGENTS, [AUDIO]);
+  const defs = fsProject(AGENTS, [AUDIO]);
   const edit = (rel: string) => (workspace: string) => ({
     action: {
       kind: "tool" as const,
@@ -180,7 +181,7 @@ describe("the gate's decisions over the fixture audio plugin's agents", () => {
   it.each(["audio.mixer", "audio.reviewer"])(
     "%s",
     async (id) => {
-      const spec = defs.spec(id);
+      const spec = defs.agents.find(id);
       if (!spec?.workspace) throw new Error(`no plugin agent ${id}`);
       const answers: Record<string, string> = {};
       for (const [label, make] of PLUGIN_CASES) {

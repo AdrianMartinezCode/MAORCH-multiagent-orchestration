@@ -6,6 +6,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
 import {
   DEFAULT_TRACE_SETTINGS,
@@ -13,7 +14,6 @@ import {
   parseTraceSettings,
   shouldTrace,
 } from "../src/core/domain/gate-traces.ts";
-import type { Action } from "../src/core/domain/types.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 
 const bash = (command: string): Action => ({

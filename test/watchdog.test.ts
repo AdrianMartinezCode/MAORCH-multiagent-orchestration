@@ -1,12 +1,12 @@
 // A task whose message sits unclaimed, or claimed without progress, for longer
 // than the stall limit is resumed once or failed, and its worktree is kept.
 // The database stamps real time, so the checks run at an injected later "now".
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
@@ -21,6 +21,7 @@ import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -746,7 +747,7 @@ describe("the worktree of a task that stalled is kept", () => {
 
     const found = listInstances({
       store: h.store,
-      definitions: fsDefinitions(join(h.root, "agents")),
+      specs: fsProject(join(h.root, "agents")).agents.all(),
       worktreesDir: worktrees,
     }).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error("no instance");

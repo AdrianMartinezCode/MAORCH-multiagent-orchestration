@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
-import { AgentConfigError } from "../../../src/core/domain/agent-config/errors.ts";
-import type { Team } from "../../../src/core/domain/team.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { Team } from "../../../src/core/agent/domain/model/team.ts";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
 import {
   profileOf,

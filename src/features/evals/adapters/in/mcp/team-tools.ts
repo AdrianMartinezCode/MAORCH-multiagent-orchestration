@@ -5,9 +5,12 @@
 // the work itself are in app/findings.ts, app/proposals.ts and
 // app/self-measures.ts; this file wires them to a call.
 
+import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
+import { LoadTeamsQuery } from "../../../../../core/agent/queries/load-teams/load-teams.query.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import { ListRejectedApprovalsQuery } from "../../../../../core/approval/queries/list-rejected-approvals/list-rejected-approvals.query.ts";
 import { APPROVED_RULE } from "../../../../../core/gate/domain/model/approved-rule.ts";
+import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import { newTaskBudget } from "../../../../../core/task/domain/model/task-budget.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
@@ -58,7 +61,7 @@ import {
 } from "../../../app/view.ts";
 import { holdoutTotals } from "../../../domain/run-view.ts";
 import type { ReportStatus } from "../../../ports/store.ts";
-import { scorecardsInput } from "../../out/fs/scorecards.ts";
+import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { fileErrorAt } from "../../out/git/cases-at.ts";
 import { branchChanges } from "../../out/git/eval-git.ts";
 import { loadAllCases } from "../../out/system/service.ts";
@@ -532,7 +535,7 @@ function read(action: EvalRead | ListFindings, ctx: ChainContext): string {
     case "scorecard":
       try {
         return json(
-          scorecardsView(scorecardsInput(ctx.definitions, evals), {
+          scorecardsView(scorecardsInput(scorecardSources(ctx), evals), {
             ...(action.target && { target: action.target }),
             since: since.since ?? null,
           }),
@@ -591,7 +594,14 @@ function read(action: EvalRead | ListFindings, ctx: ChainContext): string {
     case "self":
       return json(
         readSelfMeasures(
-          { store: evals, cases: () => loadAllCases(ctx.definitions).cases },
+          {
+            store: evals,
+            cases: () =>
+              loadAllCases(
+                ctx.projectRoot,
+                ctx.listPlugins.execute(new ListPluginsQuery()).plugins,
+              ).cases,
+          },
           since,
         ),
       );
@@ -658,7 +668,7 @@ function execute(
         },
         (agent) =>
           newTaskBudget(
-            ctx.definitions.spec(agent)?.maxBudgetUsd,
+            ctx.agents.find.execute(new FindAgentQuery(agent))?.maxBudgetUsd,
             state.facts ?? {},
           ),
         approved,
@@ -724,10 +734,11 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
   ...(s.name === "propose_change" && {
     prepare(action: FeatureAction, ctx: ChainContext) {
       const store = ctx.approvals.store.evals;
-      const dir = ctx.definitions.root.definitionsDir;
+      const dir = ctx.projectRoot.definitionsDir;
       const ready = prepareProposeChange(asTeam(action) as ProposeChange, {
-        teams: ctx.definitions.teams().teams,
-        hasAgent: (id) => ctx.definitions.spec(id) !== null,
+        teams: ctx.agents.loadTeams.execute(new LoadTeamsQuery()).teams,
+        hasAgent: (id) =>
+          ctx.agents.find.execute(new FindAgentQuery(id)) !== null,
         runExists: (id) => store.getRun(id) !== null,
         rejected: () =>
           ctx.approvals.listRejected

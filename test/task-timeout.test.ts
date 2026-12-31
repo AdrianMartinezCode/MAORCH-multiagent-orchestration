@@ -1,11 +1,11 @@
 // A Claude turn stopped by the runner's turn timer gets the task one retry; a
 // second timeout fails the task and keeps its worktree.
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
@@ -14,6 +14,7 @@ import type { Caller } from "../src/core/domain/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
@@ -21,7 +22,7 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
     new ReadTaskFeedQuery(caller, cursor),
   );
 
-import type { Envelope } from "../src/core/domain/types.ts";
+import type { Envelope } from "../src/core/domain/message.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
@@ -354,7 +355,7 @@ describe("the worktree of a task that timed out twice is kept", () => {
   const instance = (id: string) => {
     const found = listInstances({
       store: h.store,
-      definitions: fsDefinitions(join(h.root, "agents")),
+      specs: fsProject(join(h.root, "agents")).agents.all(),
       worktreesDir: join(h.root, "data", "worktrees"),
     }).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error(`no instance for ${id}`);

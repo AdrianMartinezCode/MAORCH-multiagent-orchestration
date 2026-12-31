@@ -11,7 +11,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import { systemClock } from "../clock.ts";
 import { createApp } from "../support/app.ts";

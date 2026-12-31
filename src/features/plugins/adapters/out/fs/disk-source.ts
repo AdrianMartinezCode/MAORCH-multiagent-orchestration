@@ -19,9 +19,9 @@ import { readPluginManifest } from "../../../../../adapters/out/definitions/plug
 import { loadPlugins } from "../../../../../adapters/out/definitions/plugins.ts";
 import { loadTeams } from "../../../../../adapters/out/definitions/teams.ts";
 import { listWorkflows } from "../../../../../adapters/out/definitions/workflow-listing.ts";
-import { AgentConfigError } from "../../../../../core/domain/agent-config/errors.ts";
-import { within } from "../../../../../core/domain/plugin-code.ts";
-import type { PluginRoot } from "../../../../../core/domain/plugin-root.ts";
+import { within } from "../../../../../core/plugin/domain/model/plugin-code.ts";
+import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import {
   definitionsDirOf,
   PluginError,

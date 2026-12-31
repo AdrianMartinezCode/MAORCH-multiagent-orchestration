@@ -14,8 +14,8 @@ import {
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { clauseRefOf } from "../src/adapters/out/swipl/trace.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import { teamsDirFor } from "../src/core/domain/team.ts";
+import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");

@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
@@ -20,6 +19,7 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { approvalApi, taskApi } from "../support/tasks.ts";
 
@@ -120,7 +120,7 @@ async function setup() {
 function propose(fb: string, triage: string) {
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
-  const definitions = fsDefinitions(agentsDir, []);
+  const project = fsProject(agentsDir, []);
   const gate = prolog(agentsDir, {
     plugins: [],
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
@@ -134,17 +134,17 @@ function propose(fb: string, triage: string) {
       body: "triage",
       hops: 0,
     }),
-    spec: definitions.spec("curator") as ActContext["spec"],
-    agent: new FsAgent({
+    spec: project.agents.find("curator") as ActContext["spec"],
+    agent: new FsAgentFolderReader({
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
-    definitions,
+    ...projectDeps(project),
     tasks: taskApi({
       store: h.store,
       gate,
-      definitions,
+      project,
       clock: systemClock,
       ...hostPorts,
     }),

@@ -21,10 +21,11 @@ import {
 } from "../src/adapters/out/claude/args.ts";
 import { sdkOptions } from "../src/adapters/out/claude/sdk-runner.ts";
 import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
-import { parseAgentConfig } from "../src/core/app/agent-config.ts";
+import { parseAgentConfig } from "../src/core/agent/domain/model/agent-config.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { StdioServer } from "../src/core/agent/domain/model/capability.ts";
 import type { OpenTurn } from "../src/core/app/turns.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import type { StdioServer } from "../src/ports/capabilities.ts";
+import { registry } from "../src/features/registry.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 
 const fail = (problem: string): never => {
@@ -103,6 +104,7 @@ describe("parseCapabilities", () => {
       { model: "m", capabilities: ["browser"] },
       "agent.md",
       parseCapabilities,
+      registry.fields,
     );
     expect(native.capabilities.map((c) => c.name)).toEqual(["browser"]);
     expect(() =>
@@ -110,6 +112,7 @@ describe("parseCapabilities", () => {
         { runner: "code", capabilities: ["browser"] },
         "agent.md",
         parseCapabilities,
+        registry.fields,
       ),
     ).toThrow(
       /"capabilities" is read by runner native, claude-cli, claude-sdk/,

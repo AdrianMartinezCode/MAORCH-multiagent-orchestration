@@ -5,7 +5,10 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { defaultWorktreesDir } from "../../../../../adapters/out/claude/instances.ts";
-import type { Definitions } from "../../../../../ports/definitions.ts";
+import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
+import type { LoadedPlugin } from "../../../../../core/plugin/domain/model/plugin-manifest.ts";
+import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
+import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { profileOf } from "../../../app/field.ts";
 import { buildItem, isLabeller } from "../../../app/item.ts";
@@ -27,10 +30,13 @@ import { evalCommands, evalTasks } from "./runner-ports.ts";
  * Where case files are read from: core's folders, then each loaded plugin's with
  * its id, so a plugin agent's cases belong to `<plugin>.<name>` (ADR 0154, 0162 §9).
  */
-export function caseSources(definitions: Definitions): CaseSource[] {
+export function caseSources(
+  projectRoot: PluginRoot,
+  plugins: LoadedPlugin[],
+): CaseSource[] {
   return [
-    { definitionsDir: definitions.root.definitionsDir },
-    ...definitions.plugins().plugins.map((p) => ({
+    { definitionsDir: projectRoot.definitionsDir },
+    ...plugins.map((p) => ({
       definitionsDir: p.root.definitionsDir,
       plugin: p.manifest.id,
     })),
@@ -42,9 +48,12 @@ export function caseSources(definitions: Definitions): CaseSource[] {
  * cases of `<serverRoot>/data/evals-holdout/`, which sit outside every checkout
  * (ADR 0167).
  */
-export function loadAllCases(definitions: Definitions): CaseLoad {
-  const repo = loadCases(caseSources(definitions));
-  const held = loadHoldout(join(definitions.root.serverRoot, "data"));
+export function loadAllCases(
+  projectRoot: PluginRoot,
+  plugins: LoadedPlugin[],
+): CaseLoad {
+  const repo = loadCases(caseSources(projectRoot, plugins));
+  const held = loadHoldout(join(projectRoot.serverRoot, "data"));
   return {
     cases: [...repo.cases, ...held.cases],
     errors: [...repo.errors, ...held.errors],
@@ -71,8 +80,8 @@ export function judgeParallel(deps: { parallel?: number }): number {
 }
 
 export function evalsService(deps: FeatureDeps): EvalsService {
-  const { definitions } = deps;
-  const { serverRoot, definitionsDir } = definitions.root;
+  const { projectRoot, agents, listPlugins } = deps;
+  const { serverRoot, definitionsDir } = projectRoot;
   return createEvalsService({
     store: deps.store.evals,
     clock: deps.clock,
@@ -84,28 +93,36 @@ export function evalsService(deps: FeatureDeps): EvalsService {
     ),
     tasks: evalTasks(
       deps,
-      deps.worktreesDir ?? defaultWorktreesDir(definitions.agentsDir),
+      deps.worktreesDir ?? defaultWorktreesDir(deps.agentsDir),
     ),
     commands: evalCommands(deps.gate),
     proc: { pid: process.pid, host: hostname() },
     // Read on each run, so an edited case applies at once.
-    cases: () => loadAllCases(definitions).cases,
+    cases: () =>
+      loadAllCases(
+        projectRoot,
+        listPlugins.execute(new ListPluginsQuery()).plugins,
+      ).cases,
     // The cases of a git ref of this repository, for `run_eval(..., ref)` (ADR 0168 §2).
     casesAt: casesAtOf(definitionsDir),
-    judge: evalJudge(definitions, deps.store),
-    profile: profileLookup(definitions),
-    labeller: (agent) => isLabeller(agent, definitions.spec(agent)),
+    judge: evalJudge(deps),
+    profile: profileLookup(deps),
+    labeller: (agent) =>
+      isLabeller(agent, agents.find.execute(new FindAgentQuery(agent))),
     parallel: judgeParallel(deps),
   });
 }
 
 /** The eval profile of an agent, from `evals/profiles/`; the profile files are read once per service. */
-function profileLookup(definitions: Definitions) {
+function profileLookup({
+  agents,
+  agentsDir,
+}: Pick<FeatureDeps, "agents" | "agentsDir">) {
   let loaded: Profile[] | undefined;
   return (agent: string): Profile | null => {
-    const spec = definitions.spec(agent);
+    const spec = agents.find.execute(new FindAgentQuery(agent));
     if (!spec) return null;
-    loaded ??= loadProfiles(definitions.agentsDir).profiles;
+    loaded ??= loadProfiles(agentsDir).profiles;
     const name = profileOf(spec);
     return loaded.find((p) => p.name === name) ?? null;
   };
@@ -113,14 +130,15 @@ function profileLookup(definitions: Definitions) {
 
 /** The rubrics of `evals/rubrics/` and the model `eval-judge` is set to, both read on each call so an edit applies at once. */
 function evalJudge(
-  definitions: Definitions,
-  store: FeatureDeps["store"],
+  deps: Pick<FeatureDeps, "agents" | "projectRoot" | "store">,
 ): EvalJudge {
-  const dir = definitions.root.definitionsDir;
+  const { agents, store } = deps;
+  const dir = deps.projectRoot.definitionsDir;
   return {
     rubric: (name) => loadRubrics(dir).rubrics.get(name) ?? null,
-    model: () => definitions.spec(JUDGE_TARGET)?.model ?? "unknown",
+    model: () =>
+      agents.find.execute(new FindAgentQuery(JUDGE_TARGET))?.model ?? "unknown",
     item: (taskId, rubric) =>
-      buildItem(itemSource(store, definitions), `${taskId}:${rubric}`),
+      buildItem(itemSource(store, deps), `${taskId}:${rubric}`),
   };
 }

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { AgentId } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import { threadOfPart } from "../../../core/domain/worktree-sweep.ts";
 
 export const git = (cwd: string, args: string[]) =>

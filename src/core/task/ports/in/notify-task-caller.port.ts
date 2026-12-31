@@ -1,4 +1,4 @@
-import type { Envelope } from "../../../domain/types.ts";
+import type { Envelope } from "../../../domain/message.ts";
 import type { UseCase } from "../../../shared/use-case.ts";
 import type { NotifyTaskCallerCommand } from "../../commands/notify-task-caller/notify-task-caller.command.ts";
 

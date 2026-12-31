@@ -9,8 +9,8 @@ import {
 } from "../src/adapters/out/swipl/gate.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import type { Trace, TraceNode } from "../src/contract/gate.ts";
-import { teamsDirFor } from "../src/core/domain/team.ts";
-import type { GateResult } from "../src/core/domain/types.ts";
+import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
+import type { GateResult } from "../src/core/domain/gate.ts";
 import type { Gate } from "../src/ports/gate.ts";
 import { engine, RULES_DIR, rulesWithFirst } from "./prolog.ts";
 

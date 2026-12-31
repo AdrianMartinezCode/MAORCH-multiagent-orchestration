@@ -4,17 +4,21 @@
 // the turn in one transaction.
 
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Agent } from "../../domain/agent.ts";
-import { turnInfo } from "../../domain/agent-code.ts";
-import type { Envelope } from "../../domain/types.ts";
-import type { ActStore, ApprovalUseCases, TaskReads } from "../act.ts";
+import { turnInfo } from "../../agent/domain/model/agent-code.ts";
+import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
+import type { Envelope } from "../../domain/message.ts";
+import type {
+  ActStore,
+  ApprovalUseCases,
+  EntityDeps,
+  TaskReads,
+} from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
@@ -34,19 +38,18 @@ export type CodeRunnerDeps = {
   approvals: ApprovalUseCases;
   ids: Ids;
   clock: Clock;
-  definitions: Definitions;
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 export class CodeRunner implements AgentRunner {
   constructor(private readonly deps: CodeRunnerDeps) {}
 
   async deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     const { store, events, clock } = this.deps;

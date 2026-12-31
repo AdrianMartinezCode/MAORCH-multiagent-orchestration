@@ -4,18 +4,18 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
-import type { Agent } from "../src/core/domain/agent.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
@@ -70,13 +70,13 @@ function dispatcher(events?: EventPublisher) {
     tasks: taskPorts(store, events),
     agents: (id) => loadAgents(dir).find((a) => a.id === id),
     instantiated: () =>
-      loadAgents(dir).flatMap((a: Agent) =>
+      loadAgents(dir).flatMap((a: AgentFolderReader) =>
         a.load().kind === "instantiated" ? [a.id] : [],
       ),
     runners: {
       native: new NativeRunner({
         ...hostPorts,
-        definitions: fsDefinitions(dir),
+        ...projectDeps(fsProject(dir)),
         clock: systemClock,
         store,
         gate,
@@ -86,7 +86,7 @@ function dispatcher(events?: EventPublisher) {
         tasks: taskApi({
           store,
           gate,
-          definitions: fsDefinitions(dir),
+          project: fsProject(dir),
           clock: systemClock,
           events,
           ...hostPorts,

@@ -1,4 +1,4 @@
-import type { Envelope } from "../../../domain/types.ts";
+import type { Envelope } from "../../../domain/message.ts";
 import { DismissThreadWaitsCommand } from "../../../message/commands/dismiss-thread-waits/dismiss-thread-waits.command.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";

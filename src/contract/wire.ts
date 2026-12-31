@@ -49,8 +49,9 @@ export type {
 } from "../core/app/queries/verification-loop-runs.ts";
 export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
+export type { Envelope } from "../core/domain/message.ts";
 export type { TurnStep } from "../core/domain/steps.ts";
-export type { Attempt, Envelope } from "../core/domain/types.ts";
+export type { Attempt } from "../core/domain/turn.ts";
 export type {
   LoopFile,
   LoopSettings,

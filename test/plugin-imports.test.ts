@@ -1,7 +1,7 @@
 // The import scanner for a plugin's code (ADR 0154): a lexer, so comments,
 // strings, templates and escapes cannot hide an import or invent one.
 import { describe, expect, it } from "vitest";
-import { importRefs } from "../src/core/domain/plugin-imports.ts";
+import { importRefs } from "../src/core/plugin/domain/model/plugin-imports.ts";
 
 const specifiers = (source: string): string[] =>
   importRefs(source).flatMap((r) =>

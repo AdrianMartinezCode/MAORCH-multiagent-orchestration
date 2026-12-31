@@ -2,7 +2,9 @@
 // A memory note and a resolution touch only the feedback the turn's own task
 // triages, so every change traces back to one feedback; reads see any.
 
-import type { AgentId } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { FindAgentPort } from "../../../core/agent/ports/in/find-agent.port.ts";
+import { FindAgentQuery } from "../../../core/agent/queries/find-agent/find-agent.query.ts";
 import {
   taskLineResponse,
   taskResponse,
@@ -11,7 +13,6 @@ import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ListSubtasksPort } from "../../../core/task/ports/in/list-subtasks.port.ts";
 import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   Repositories,
   Transactional,
@@ -37,7 +38,8 @@ export type CurateContext = {
   agent: AgentId;
   /** The trigger's thread: its task is the triage task. */
   thread: string;
-  definitions: Definitions;
+  /** The rated agent. */
+  agents: { find: FindAgentPort };
   memoryRoot: string;
   /** The time each recorded action carries. */
   clock: Pick<Clock, "now">;
@@ -125,7 +127,7 @@ function details(f: Feedback, ctx: CurateContext) {
   const { store } = ctx;
   const task = store.tasks.get(f.taskId);
   const events = task ? store.tasks.events(task.id, 0, 100_000).slice(-15) : [];
-  const spec = ctx.definitions.spec(f.agent);
+  const spec = ctx.agents.find.execute(new FindAgentQuery(f.agent));
   const mem = memoryDir(ctx.memoryRoot, f.agent);
   const repo = spec
     ? projectOf(store, spec, task?.thread ?? `task:${f.taskId}`)
@@ -174,7 +176,7 @@ function amend(
   const { store } = ctx;
   const f = store.feedback.get(action.feedbackId);
   if (!f) return `error: no feedback ${action.feedbackId}`;
-  const spec = ctx.definitions.spec(f.agent);
+  const spec = ctx.agents.find.execute(new FindAgentQuery(f.agent));
   if (!spec) return `error: agent ${f.agent} no longer exists`;
   const thread = store.tasks.get(f.taskId)?.thread ?? `task:${f.taskId}`;
   const base = { scope: action.scope, topic: action.topic, note: action.note };

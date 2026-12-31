@@ -1,4 +1,4 @@
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
 
 /** Gets the plugin tools: it sets up a project plugin in a repo (ADR 0160). Core agents only. */

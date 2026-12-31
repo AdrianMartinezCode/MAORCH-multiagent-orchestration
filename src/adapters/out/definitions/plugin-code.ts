@@ -12,8 +12,11 @@ import {
   statSync,
 } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { importTarget, within } from "../../../core/domain/plugin-code.ts";
-import { importRefs } from "../../../core/domain/plugin-imports.ts";
+import {
+  importTarget,
+  within,
+} from "../../../core/plugin/domain/model/plugin-code.ts";
+import { importRefs } from "../../../core/plugin/domain/model/plugin-imports.ts";
 
 /** A file the plugin's code reaches, and what is wrong with it. */
 export type CodeProblem = { file: string; problem: string; link?: true };

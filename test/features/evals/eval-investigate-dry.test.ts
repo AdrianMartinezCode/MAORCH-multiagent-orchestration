@@ -3,12 +3,12 @@
 // nothing is spent. A builder files a bug report, the server starts the
 // investigation, and the eval-lead reads the report and a trace and closes it as
 // one-off; the report is closed and the verdict reaches the builder's thread.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
@@ -19,6 +19,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -34,7 +35,7 @@ beforeEach(() => {
   setReportDeps({
     store,
     tasks: taskPorts(store),
-    definitions: fsDefinitions(AGENTS),
+    ...projectDeps(fsProject(AGENTS)),
     ids: { taskId: () => "t_inv1" },
     events: { emit: () => {} },
   } as unknown as FeatureDeps);
@@ -81,11 +82,11 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     tasks: taskApi({
       store,
       gate,
-      definitions: fsDefinitions(AGENTS),
+      project: fsProject(AGENTS),
       clock: systemClock,
       ...hostPorts,
     }),
-    definitions: fsDefinitions(AGENTS),
+    ...projectDeps(fsProject(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),

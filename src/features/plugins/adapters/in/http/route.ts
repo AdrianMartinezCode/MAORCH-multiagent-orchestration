@@ -14,7 +14,7 @@ export type PluginListingView = { plugins: PluginView[] };
  */
 export function pluginsRoutes(
   app: Hono,
-  deps: Pick<FeatureDeps, "definitions" | "store" | "tasks" | "clock">,
+  deps: Pick<FeatureDeps, "projectRoot" | "store" | "tasks" | "clock">,
   env: RouteEnv,
 ): void {
   app.get("/api/plugins", (c) => {
@@ -25,7 +25,7 @@ export function pluginsRoutes(
       const plugins = list(
         pluginsDeps({
           file: env.pluginsFile,
-          serverRoot: deps.definitions.root.serverRoot,
+          serverRoot: deps.projectRoot.serverRoot,
           store: deps.store,
           tasks: deps.tasks,
           clock: deps.clock,

@@ -18,12 +18,12 @@ Same method as [E2](e2-task.md) and [E3](e3-approval-question.md). No behaviour 
 | `domain/model/agent-folder.ts`: `AgentFolder` (`id`, `dir`, `memoryRoot`), what a feature's `agentView` receives | part of `Agent` |
 | `domain/model/agent-listing.ts`: `AgentListing`, an `AgentFolder` with `plugin?` and either `spec` or `error` | what `/api/agents` builds by hand |
 | `domain/model/{agent-config,agent-fields,field-spec,runner-kind}.ts` | `domain/agent-config/*`, `app/agent-config.ts` |
-| `domain/model/{agent-code,skill,prompt-files}.ts` | `domain/{agent-code,skills,prompt-files}.ts` |
+| `domain/model/{agent-code,skill,prompt-files,capability}.ts` | `domain/{agent-code,skills,prompt-files}.ts`, `ports/capabilities.ts` |
 | `domain/model/{team,team-address,team-entry,team-context}.ts` | `domain/{team,address}.ts`, `app/queries/team-list.ts`, `app/team-context.ts` |
 | `ports/out/agent.repository.ts`: `has(id)`, `find(id)`, `all(workspace?)`, `folders()` | `Definitions`, `loadAgents` + `pluginAgents` |
 | `ports/out/agent-folder.reader.ts` | `domain/agent.ts` |
 | `ports/out/team.repository.ts`: `dir`, `all()` | `Definitions` |
-| `ports/out/capability.gateway.ts`: `CapabilityGateway` and its types | `ports/capabilities.ts` (`CapabilityHost`) |
+| `ports/out/capability.gateway.ts`: `CapabilityGateway`, `CapabilitySession` | `ports/capabilities.ts` (`CapabilityHost`) |
 
 - `parseAgentConfig` imports the feature registry today. It gets the features' fields as an argument, so it is a rule of the domain; the adapter passes `registry.fields`.
 - `has` is true for an agent whose file is broken, `find` is null for it. Both stay.
@@ -65,12 +65,13 @@ Only `ports/out/workflow.repository.ts`, with the five workflow methods of `Defi
 | --- | --- | --- |
 | 0 | Moves and renames, by script (orchestrator) | E3 |
 | 1 | `parseAgentConfig` without the registry; the four repositories and the folder reader, contract tests over a fixture folder and the fakes. `fsDefinitions` stays, built from them | 0 |
-| 2 | The queries and both modules; `core/task`, `core/app`, `core/engine` and `core/agent` use them | 1 |
+| 2 | The queries, both modules and the test support; `core/agent` and `core/task` use them; `FeatureDeps`, the HTTP deps and the turn's context offer them beside `definitions` | 1 |
+| 2b | `core/app`, `core/engine`, `adapters/out/{claude,git}` | 2 |
 | 3 | Entry points | 2 |
 | 4 | Features: `plans`, `memory`, `feedback`, `workflows`, `plugins`, `evals` | 2 |
-| 5 | `Definitions`, `fsDefinitions` and `teams-for.ts` gone (orchestrator) | 3, 4 |
+| 5 | `Definitions`, `fsDefinitions` and `teams-for.ts` gone (orchestrator) | 2b, 3, 4 |
 
-3 and 4 run in parallel. 3 owns `src/adapters/in`, 4 owns `src/features`; the fields both need in `FeatureDeps` come in 2.
+2b, 3 and 4 do not share files: 3 owns `src/adapters/in`, 4 owns `src/features`.
 
 ## What a reviewer compares by hand
 

@@ -5,14 +5,14 @@
 // kept only once the newest file is older than RACY_MARGIN_MS.
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { USER_FILE } from "../../../core/agent/domain/model/prompt-files.ts";
+import { teamsDirFor } from "../../../core/agent/domain/model/team.ts";
 import {
   corePluginRoot,
   type PluginRoots,
   rootsNow,
-} from "../../../core/domain/plugin-root.ts";
-import { USER_FILE } from "../../../core/domain/prompt-files.ts";
-import { teamsDirFor } from "../../../core/domain/team.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+} from "../../../core/plugin/domain/model/plugin-root.ts";
 import { loadAllSpecs } from "./agents.ts";
 import { defaultMemoryRoot } from "./memory-root.ts";
 

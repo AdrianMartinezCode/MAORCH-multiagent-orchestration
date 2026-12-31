@@ -1,10 +1,10 @@
 // The seven task tools of `/mcp/external` (ADR 0066, 0138), through
 // `callExternalTool`: what they refuse, trim and ignore.
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callExternalTool } from "../../../../src/adapters/in/mcp/external.ts";
-import { fsDefinitions } from "../../../../src/adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../../../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
@@ -14,6 +14,7 @@ import type { Workspace } from "../../../../src/ports/workspace.ts";
 import { systemClock } from "../../../clock.ts";
 import { Harness } from "../../../harness.ts";
 import { prolog } from "../../../prolog.ts";
+import { fsProject, type TestProject } from "../../../support/agents.ts";
 import { moveTask, seedTask } from "../../../support/seed-task.ts";
 import { withTasks } from "../../../support/tasks.ts";
 
@@ -21,6 +22,7 @@ type Args = Record<string, unknown>;
 
 let h: Harness;
 let deps: FeatureDeps;
+let project: TestProject;
 /** The folders `create_task` asked the workspace port for. */
 let folders: (string | undefined)[];
 
@@ -48,10 +50,11 @@ beforeEach(() => {
       return {};
     },
   };
+  project = fsProject(agentsDir);
   deps = withTasks({
     store: h.store,
     gate: prolog(agentsDir).gate,
-    definitions: fsDefinitions(agentsDir),
+    project,
     workspace,
     clock: systemClock,
     ids: systemIds,
@@ -206,7 +209,7 @@ describe("task tools: which of several wrong arguments is reported", () => {
 
 describe("task tools: trimmed strings", () => {
   it("list_agents trims the workspace", async () => {
-    const specs = vi.spyOn(deps.definitions, "specs");
+    const specs = vi.spyOn(project.agents, "all");
     await run("list_agents", { workspace: "  /some/repo \n" });
     expect(specs).toHaveBeenCalledWith("/some/repo");
   });

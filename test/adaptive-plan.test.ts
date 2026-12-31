@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,
 } from "../src/core/domain/workflows/adaptive-settings.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
+import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import {
   approvalFor,
   checkPlan,

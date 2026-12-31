@@ -5,8 +5,8 @@ import {
   loadAgentCode,
   loadAgentTools,
 } from "../src/adapters/out/definitions/agent-code.ts";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 
 let h: Harness;

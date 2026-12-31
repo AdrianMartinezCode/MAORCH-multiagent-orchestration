@@ -1,28 +1,38 @@
 // What a core agent sees of a plugin's agents (ADR 0164): its context lists the
 // agents of the plugin whose repo its task works in, and nothing else. Two
 // throwaway plugins, `audio` and `text`, and `list_agents` filtered the same way.
+
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
 import { ListAgentsUseCase } from "../src/core/agent/queries/list-agents/list-agents.use-case.ts";
-import { listTeams } from "../src/core/app/queries/team-list.ts";
+import { ListTeamsQuery } from "../src/core/agent/queries/list-teams/list-teams.query.ts";
+import { ListTeamsUseCase } from "../src/core/agent/queries/list-teams/list-teams.use-case.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
-import type { Definitions } from "../src/ports/definitions.ts";
+import { fsProject, type TestProject } from "./support/agents.ts";
+
+const listTeams = (
+  project: TestProject,
+  agents: ReturnType<ListAgentsUseCase["execute"]>,
+  scoped: boolean,
+) =>
+  new ListTeamsUseCase(project.teams).execute(
+    new ListTeamsQuery(agents, scoped),
+  );
 
 const listAgents = (
-  deps: { definitions: Definitions },
+  deps: { project: TestProject },
   caller: Caller,
   opts: { workspace?: string } = {},
 ) =>
-  new ListAgentsUseCase(deps.definitions).execute(
+  new ListAgentsUseCase(deps.project.agents).execute(
     new ListAgentsQuery(caller, opts.workspace),
   );
 
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { withTurnContext } from "../src/features/context.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
@@ -127,8 +137,8 @@ describe("a core agent's context in a plugin's repo (ADR 0164)", () => {
 });
 
 describe("list_agents with a workspace (ADR 0164)", () => {
-  const defs = fsDefinitions(AGENTS, ROOTS);
-  const deps = { definitions: defs } as never;
+  const defs = fsProject(AGENTS, ROOTS);
+  const deps = { project: defs } as never;
   const caller = "external:s";
 
   it("without a workspace lists every plugin's agents and teams", () => {

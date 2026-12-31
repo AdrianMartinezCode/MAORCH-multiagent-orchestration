@@ -1,7 +1,8 @@
 import type { Ids } from "../../ports/ids.ts";
-import type { Agent } from "../domain/agent.ts";
+import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
+import type { Envelope } from "../domain/message.ts";
 import type { TurnStep } from "../domain/steps.ts";
-import type { Envelope, ToolCall } from "../domain/types.ts";
+import type { ToolCall } from "../domain/tool.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { Outgoing } from "./act.ts";
@@ -21,7 +22,7 @@ export type HookCall = {
 /** A Claude Code turn in progress, as `/gate` and `/mcp` see it (ADR 0021). */
 export type OpenTurn = {
   token: string;
-  agent: Agent;
+  agent: AgentFolderReader;
   message: Envelope;
   /** The worktree the turn runs in; edits must stay inside it. */
   workdir: string;

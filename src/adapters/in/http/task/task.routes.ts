@@ -14,7 +14,7 @@ import { streamTaskRoute } from "./stream-task.route.ts";
 export function taskRoutes(app: Hono, deps: FeatureDeps): void {
   const { store, tasks, events, cancels } = deps;
   // `workflow` and `step` are derived on the way out, never stored (ADR 0115).
-  const reader = () => new RunReader(store, deps.definitions);
+  const reader = () => new RunReader(store, deps.workflows);
 
   listTasksRoute(app, tasks.listRecentTasks, reader);
   getTaskRoute(app, tasks.getTaskPage, reader);

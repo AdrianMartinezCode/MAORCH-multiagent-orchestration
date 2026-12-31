@@ -1,26 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { AgentNotFoundError } from "../../../src/core/agent/domain/errors/agent-not-found.error.ts";
+import { ResolveAddressUseCase } from "../../../src/core/agent/queries/resolve-address/resolve-address.use-case.ts";
 import { ResolveTaskTargetQuery } from "../../../src/core/agent/queries/resolve-task-target/resolve-task-target.query.ts";
 import { ResolveTaskTargetUseCase } from "../../../src/core/agent/queries/resolve-task-target/resolve-task-target.use-case.ts";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
-import { FakeDefinitions } from "../fakes/fake-definitions.ts";
+import { InMemoryAgentRepository } from "../fakes/in-memory-agent.repository.ts";
+import { InMemoryTeamRepository } from "../fakes/in-memory-team.repository.ts";
 
 describe("ResolveTaskTargetUseCase", () => {
+  const broken = new AgentConfigError("/r/teams/x/team.md", "lead", "bad");
   const resolver = new ResolveTaskTargetUseCase(
-    new FakeDefinitions(
-      [anAgentSpec({ id: "worker" }), anAgentSpec({ id: "lead" })],
-      [
-        {
-          id: "t",
-          name: "T",
-          description: "a team",
-          lead: "lead",
-          members: ["lead"],
-          workflowNames: [],
-          charter: "",
-          dir: "teams/t",
-        },
-      ],
+    new InMemoryAgentRepository([
+      { id: "worker", spec: anAgentSpec({ id: "worker" }) },
+      { id: "lead", spec: anAgentSpec({ id: "lead" }) },
+      { id: "broken", spec: null },
+    ]),
+    new ResolveAddressUseCase(
+      new InMemoryTeamRepository(
+        [
+          {
+            id: "t",
+            name: "T",
+            description: "a team",
+            lead: "lead",
+            members: ["lead"],
+            workflowNames: [],
+            charter: "",
+            dir: "/r/teams/t",
+          },
+        ],
+        [broken],
+      ),
     ),
   );
   const resolve = async (agent: string) =>
@@ -38,5 +49,14 @@ describe("ResolveTaskTargetUseCase", () => {
     await expect(resolve("team:no")).rejects.toThrow(AgentNotFoundError);
     await expect(resolve("team:no")).rejects.toThrow("unknown team 'no'");
     await expect(resolve("x")).rejects.toThrow("unknown agent 'x'");
+  });
+
+  it("says why a broken team file did not load", async () => {
+    await expect(resolve("team:x")).rejects.toThrow(AgentNotFoundError);
+    await expect(resolve("team:x")).rejects.toThrow(broken.message);
+  });
+
+  it("resolves a broken agent that exists", async () => {
+    expect(await resolve("broken")).toEqual({ agent: "broken" });
   });
 });

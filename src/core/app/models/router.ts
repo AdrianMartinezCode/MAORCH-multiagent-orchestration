@@ -4,7 +4,7 @@ import type {
   RouteContext,
   TurnEvent,
   TurnRequest,
-} from "../../domain/types.ts";
+} from "../../domain/turn.ts";
 import { estimateTokens } from "./chain.ts";
 
 // A task router (ADR 0062): the first rule whose conditions all hold picks the

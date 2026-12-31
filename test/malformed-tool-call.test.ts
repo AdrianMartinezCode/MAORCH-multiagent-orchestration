@@ -4,7 +4,7 @@
 import type { ChatCompletion } from "openai/resources/chat/completions";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { OpenAICompatibleModel } from "../src/adapters/out/openai/openai-model.ts";
-import type { TurnRequest } from "../src/core/domain/types.ts";
+import type { TurnRequest } from "../src/core/domain/turn.ts";
 import { Harness } from "./harness.ts";
 import { applyChanges } from "./support/tasks.ts";
 

@@ -3,6 +3,7 @@
 // The /api/tasks routes are the tasks feature's (ADR 0138).
 import type { Context, Hono } from "hono";
 import { stream as textStream } from "hono/streaming";
+import type { EntityDeps } from "../../../core/app/act.ts";
 import {
   type Claim,
   claimSubscriptions,
@@ -13,7 +14,6 @@ import {
 import type { ReadTaskFeedPort } from "../../../core/task/ports/in/read-task-feed.port.ts";
 import { ReadTaskFeedQuery } from "../../../core/task/queries/read-task-feed/read-task-feed.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { bearer } from "./auth.ts";
 import { pause, TASK_POLL_MS } from "./sse.ts";
@@ -30,10 +30,9 @@ export function externalRoutes(
   deps: {
     store: NoticeStore & Pick<Repositories, "externals" | "tasks">;
     tasks: { readTaskFeed: ReadTaskFeedPort };
-    definitions: Definitions;
     clock: Clock;
     pollMs?: number;
-  },
+  } & EntityDeps,
 ): void {
   const { store } = deps;
   const pollMs = deps.pollMs ?? TASK_POLL_MS;
@@ -123,7 +122,7 @@ export function externalRoutes(
     return c.json(
       claimSubscriptions(
         store,
-        deps.definitions,
+        deps,
         { caller: `external:${external.name}`, session },
         claim,
       ),

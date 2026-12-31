@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { fireDueSchedules, nextDue } from "../src/core/app/schedules.ts";
 import type { Schedule } from "../src/core/domain/sources.ts";
 import { systemClock } from "./clock.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -51,7 +51,7 @@ const fire = (schedules: Schedule[], now: Date) =>
       ids: systemIds,
       clock: systemClock,
       store,
-      definitions: fsDefinitions(join(root, "agents")),
+      ...projectDeps(fsProject(join(root, "agents"))),
       warn: (l) => warnings.push(l),
     },
     schedules,

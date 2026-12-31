@@ -6,7 +6,7 @@ import {
   agentFacts,
   decisionFacts,
 } from "../src/adapters/out/swipl/facts.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { mem } from "./gate.cases.ts";
 

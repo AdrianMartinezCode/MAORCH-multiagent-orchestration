@@ -1,5 +1,6 @@
 import type { GateInput } from "../../../../ports/gate.ts";
-import type { Envelope, GateResult } from "../../../domain/types.ts";
+import type { GateResult } from "../../../domain/gate.ts";
+import type { Envelope } from "../../../domain/message.ts";
 import type { Audited } from "../../domain/model/approval.ts";
 
 export class SettleApprovalCommand {

@@ -4,7 +4,8 @@
 // `dailyUsd`. A job is inserted in the transaction of its task, so a restart
 // neither loses an item nor makes a second task.
 import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
-import type { AgentSpec } from "../../../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
+import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import { AnnounceEndedThreadsCommand } from "../../../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
@@ -38,20 +39,28 @@ const NO_WORKSPACE = "/dev/null/no-repo";
 
 export type LabellingHubDeps = Pick<
   FeatureDeps,
-  "store" | "tasks" | "definitions" | "ids" | "events" | "clock" | "workspace"
+  | "store"
+  | "tasks"
+  | "agents"
+  | "projectRoot"
+  | "ids"
+  | "events"
+  | "clock"
+  | "workspace"
 >;
 
 /** What the view and the dispatcher read, from a server's task service. */
 export function labellingDepsFor(deps: LabellingHubDeps): LabellingDeps {
-  const { store, definitions } = deps;
-  const { rubrics } = loadRubrics(definitions.root.definitionsDir);
+  const { store, agents } = deps;
+  const { rubrics } = loadRubrics(deps.projectRoot.definitionsDir);
   return {
     store: store.evals,
     clock: deps.clock,
     rubricSha: (name) => rubrics.get(name)?.sha ?? null,
     heldOut: (id) => heldOut(traceSourceOf(store), id),
     taskCost: (id) => store.tasks.get(id)?.costUsd ?? null,
-    labeller: (agent) => isLabeller(agent, definitions.spec(agent)),
+    labeller: (agent) =>
+      isLabeller(agent, agents.find.execute(new FindAgentQuery(agent))),
   };
 }
 
@@ -78,9 +87,11 @@ function workspaceFor(
   const judged = deps.store.tasks.get(taskId);
   const path =
     judged?.workspace ??
-    (judged ? deps.definitions.spec(judged.agent)?.workspace : undefined);
+    (judged
+      ? deps.agents.find.execute(new FindAgentQuery(judged.agent))?.workspace
+      : undefined);
   if (!path) return NO_WORKSPACE;
-  const root = deps.definitions.root.repoDir;
+  const root = deps.projectRoot.repoDir;
   const made = deps.workspace.taskWorkspace(root, labeller, path);
   // A repo that is gone is kept as named: it must not fail the labelling.
   return ("workspace" in made && made.workspace) || projectPath(root, path);
@@ -95,7 +106,7 @@ export function labellingHubFor(deps: LabellingHubDeps) {
   const { store } = deps;
   return {
     start(start: Start): { taskId: string } | { error: string } {
-      const spec = deps.definitions.spec(start.agent);
+      const spec = deps.agents.find.execute(new FindAgentQuery(start.agent));
       if (!spec) return { error: `no agent ${start.agent} to label` };
       const id = deps.ids.taskId();
       const workspace = workspaceFor(deps, spec, start.taskId);
@@ -224,7 +235,7 @@ export function labellingTick(deps: LabellingHubDeps, now: number): void {
   const view = labellingDepsFor(deps);
   const affordable = (agent: string): boolean =>
     committedUsd(deps, now, taskUsd) +
-      budgetOf(deps.definitions.spec(agent), taskUsd) <=
+      budgetOf(deps.agents.find.execute(new FindAgentQuery(agent)), taskUsd) <=
     // Sums of cents are not exact.
     dailyUsd + 1e-9;
 
@@ -311,7 +322,7 @@ export function labelItem(
   const parsed = parseItemRef(ref);
   if ("error" in parsed) return parsed;
   // Refuses an unknown task or rubric, and the judge's and labellers' tasks.
-  const built = buildItem(itemSource(deps.store, deps.definitions), ref);
+  const built = buildItem(itemSource(deps.store, deps), ref);
   if ("error" in built) return built;
   const { taskId, rubric } = parsed;
   if (view.heldOut(taskId)) {

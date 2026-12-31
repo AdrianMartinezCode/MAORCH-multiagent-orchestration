@@ -17,7 +17,7 @@ import { gate as gateCommand } from "../src/adapters/in/cli/gate-command.ts";
 import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { GateExplainer } from "../src/adapters/out/swipl/gate-explain.ts";
 import type { Trace } from "../src/contract/gate.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { engine, RULES_DIR } from "./prolog.ts";

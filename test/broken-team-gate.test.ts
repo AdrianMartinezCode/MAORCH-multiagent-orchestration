@@ -1,13 +1,14 @@
 // A team.md that does not load fails closed for every agent it names as lead or
 // member; when the names cannot be known, for every agent in no loaded team.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { prolog } from "./prolog.ts";
 import { ruleFixture } from "./rule-fixture.ts";
+import { fsProject } from "./support/agents.ts";
 
 const fx = ruleFixture();
 
@@ -134,7 +135,7 @@ describe("a plugin team.md that does not load", () => {
     const { gate } = prolog(core, { plugins: roots });
 
     const decide = async (agent: string) => {
-      const spec = fsDefinitions(core, roots).spec(agent);
+      const spec = fsProject(core, roots).agents.find(agent);
       if (!spec?.workspace) throw new Error(`no agent ${agent}`);
       const r = await gate({
         agent,

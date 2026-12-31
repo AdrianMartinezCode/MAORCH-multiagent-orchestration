@@ -1,11 +1,10 @@
 import { expect, it } from "vitest";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { WorkspaceRefusedError } from "../../../src/core/task/domain/errors/workspace-refused.error.ts";
 import { ResolveTaskWorkspaceQuery } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import { ResolveTaskWorkspaceUseCase } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import type { Workspace } from "../../../src/ports/workspace.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
-import { FakeDefinitions } from "../fakes/fake-definitions.ts";
 
 type Answer = ReturnType<Workspace["taskWorkspace"]>;
 
@@ -30,7 +29,8 @@ class FakeWorkspace implements Pick<Workspace, "taskWorkspace"> {
 function setup(answer: Answer) {
   const workspaces = new FakeWorkspace(answer);
   const useCase = new ResolveTaskWorkspaceUseCase(
-    new FakeDefinitions([spec]),
+    { execute: ({ id }) => (id === spec.id ? spec : null) },
+    { definitionsDir: "/r", repoDir: "/r", serverRoot: "/r" },
     workspaces,
   );
   return { useCase, workspaces };

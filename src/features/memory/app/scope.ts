@@ -1,6 +1,6 @@
 // Which project a turn's memory is for (ADR 0125): the same repo the turn
 // works on, so the prompt and the tools always agree.
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 

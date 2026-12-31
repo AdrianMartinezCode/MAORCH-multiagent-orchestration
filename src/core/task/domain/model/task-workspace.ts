@@ -1,6 +1,6 @@
 // The repo a turn works on: its task's folder (ADR 0073), else the agent's
 // default workspace (ADR 0024, 0051). The task is the turn's thread's, or null.
-import type { AgentSpec } from "../../../domain/types.ts";
+import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
 import type { Task } from "./task.ts";
 
 /**

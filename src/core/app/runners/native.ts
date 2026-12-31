@@ -1,10 +1,5 @@
 import { withTurnContext } from "../../../features/context.ts";
-import type {
-  CapabilityHost,
-  CapabilitySession,
-} from "../../../ports/capabilities.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate, ThreadContext } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
@@ -12,21 +7,28 @@ import type { ModelAdapter } from "../../../ports/model.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Agent } from "../../domain/agent.ts";
-import { type AgentTool, contextText } from "../../domain/agent-code.ts";
+import {
+  type AgentTool,
+  contextText,
+} from "../../agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
+import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
+import type {
+  CapabilityGateway,
+  CapabilitySession,
+} from "../../agent/ports/out/capability.gateway.ts";
 import { stepDecision } from "../../domain/gate.ts";
+import type { Envelope } from "../../domain/message.ts";
 import { MetricsTracker } from "../../domain/metrics.ts";
 import type { TurnStep } from "../../domain/steps.ts";
+import type { ToolCall } from "../../domain/tool.ts";
 import type {
-  AgentSpec,
   Attempt,
   ChatMessage,
-  Envelope,
   Served,
-  ToolCall,
   TurnEvent,
   Usage,
-} from "../../domain/types.ts";
+} from "../../domain/turn.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
@@ -34,6 +36,7 @@ import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import {
   type ActStore,
   type ApprovalUseCases,
+  type EntityDeps,
   type Outgoing,
   runTool,
   type TaskReads,
@@ -71,16 +74,13 @@ export type TurnDeps = {
   /** Optional live events for a UI; the turn works the same without them. */
   events?: EventPublisher;
   /** Starts capability servers and writes their prompt (ADR 0100). */
-  capabilities: CapabilityHost;
-  /** Normalises the folder a `create_task` names (ADR 0073). */
-  /** Teams for `team:<id>` addresses, read fresh each call (ADR 0096). */
-  definitions: Definitions;
+  capabilities: CapabilityGateway;
   /** Fresh ids for what a tool call creates, such as a task. */
   ids: Ids;
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 /** Everything a turn produces, committed together at the end. */
 export type Effects = {
@@ -107,7 +107,7 @@ export const newEffects = (): Effects => ({
 export type ToolScope = {
   trigger: Envelope;
   spec: AgentSpec;
-  agent: Agent;
+  agent: AgentFolderReader;
   tools: Map<string, AgentTool>;
   thread: ThreadContext;
   /** The turn's capability servers, for native turns (ADR 0100). */
@@ -129,7 +129,7 @@ export async function callTool(
     | "gate"
     | "approvals"
     | "events"
-    | "definitions"
+    | keyof EntityDeps
     | "ids"
     | "clock"
     | "pluginsFile"
@@ -146,7 +146,11 @@ export async function callTool(
       spec,
       agent,
       gate: deps.gate,
-      definitions: deps.definitions,
+      agents: deps.agents,
+      listPlugins: deps.listPlugins,
+      workflows: deps.workflows,
+      projectRoot: deps.projectRoot,
+      agentsDir: deps.agentsDir,
       ids: deps.ids,
       clock: deps.clock,
       thread,
@@ -231,7 +235,7 @@ async function collect(events: AsyncIterable<TurnEvent>): Promise<Reply> {
  */
 export async function runTurn(
   trigger: Envelope,
-  agent: Agent,
+  agent: AgentFolderReader,
   deps: TurnDeps,
   /** Aborted when the human cancels the thread (ADR 0058): no more rounds. */
   signal?: AbortSignal,

@@ -1,7 +1,7 @@
 // What the tracer logs about order and variables: every port carries its place
 // in the run's event sequence, and every unbound variable has its own name.
 import { describe, expect, it } from "vitest";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { nodes } from "./trace-gate.ts";
 

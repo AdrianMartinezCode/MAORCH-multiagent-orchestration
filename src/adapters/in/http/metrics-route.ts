@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
-import type { Definitions } from "../../../ports/definitions.ts";
+import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import type { AgentUseCases } from "../../../core/app/act.ts";
 import type {
   MetricsBucket,
   MetricsBy,
@@ -45,7 +46,10 @@ export function resolveSince(
  */
 export function metricsRoutes(
   app: Hono,
-  deps: { store: MetricsQueries; definitions: Definitions },
+  deps: {
+    store: MetricsQueries;
+    agents: Pick<AgentUseCases, "listSpecs">;
+  },
 ): void {
   app.get("/api/metrics", (c) => {
     const by = c.req.query("by") ?? "agent";
@@ -93,7 +97,9 @@ export function metricsRoutes(
     if (by === "agent") {
       // Core's agents and each plugin's; a broken agent.md is left out, not fatal.
       const configured = new Map<string, string>();
-      for (const { id, model } of deps.definitions.specs()) {
+      for (const { id, model } of deps.agents.listSpecs.execute(
+        new ListAgentSpecsQuery(),
+      )) {
         if (model) configured.set(id, model);
       }
       for (const row of result.rows) {

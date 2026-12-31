@@ -1,7 +1,8 @@
 // Approvals (ADR 0037): an `ask` decision becomes a pending request; the
 // human approves (a one-shot grant) or rejects it.
+
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import type { Caller } from "../../../domain/caller.ts";
-import type { AgentId } from "../../../domain/types.ts";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "used";
 

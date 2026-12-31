@@ -1,13 +1,7 @@
 // Shared types for iteration 1. Types only, no logic.
 // Shapes follow docs/architecture.md; later iterations extend them rather than rename.
 
-export type AgentId = string;
-
-/** A team's folder name under `teams/` (ADR 0096). */
-export type TeamId = string;
-
-/** A team's lead routes work to its members (ADR 0096). */
-export type TeamRole = "lead" | "member";
+import type { AgentId, TeamId } from "../agent/domain/model/agent-id.ts";
 
 /**
  * A message on the bus. Kept close to A2A shapes (ADR 0003).

@@ -2,13 +2,13 @@
 // in ADR 0126). A builder on a scripted model calls it through the real gate
 // and chain over a temp database; the rating is stored as source agent, status
 // noted, and never starts a triage task. Migration v24 lets the table hold it.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
@@ -21,6 +21,7 @@ import { GIVE_FEEDBACK } from "../../../src/features/feedback/app/agent-tool.ts"
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -74,11 +75,11 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     tasks: taskApi({
       store,
       gate,
-      definitions: fsDefinitions(AGENTS),
+      project: fsProject(AGENTS),
       clock: systemClock,
       ...hostPorts,
     }),
-    definitions: fsDefinitions(AGENTS),
+    ...projectDeps(fsProject(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),

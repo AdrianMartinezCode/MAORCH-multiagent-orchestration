@@ -15,7 +15,7 @@ import type {
   FactGroup,
   Strength,
 } from "../../../contract/gate.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { DECISION_FACTS } from "./action-parse.ts";
 import { factText } from "./fact-text.ts";
 import { agentFacts } from "./facts.ts";

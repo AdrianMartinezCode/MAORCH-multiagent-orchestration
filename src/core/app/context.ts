@@ -1,5 +1,7 @@
-import { promptFileSections } from "../domain/prompt-files.ts";
-import type { AgentSpec, ChatMessage, Envelope } from "../domain/types.ts";
+import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
+import { promptFileSections } from "../agent/domain/model/prompt-files.ts";
+import type { Envelope } from "../domain/message.ts";
+import type { ChatMessage } from "../domain/turn.ts";
 
 /** How many earlier thread messages go into the context. */
 export const HISTORY_LIMIT = 20;

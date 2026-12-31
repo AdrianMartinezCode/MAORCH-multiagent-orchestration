@@ -9,18 +9,16 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { claudeSystemPrompt } from "../../src/adapters/out/claude/args.ts";
-import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { systemMessage } from "../../src/core/app/context.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type {
-  AgentSpec,
-  Envelope,
-  GateResult,
-} from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
+import type { Envelope } from "../../src/core/domain/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
 import { writeTopic } from "../../src/features/memory/app/files.ts";
 import { projectKey } from "../../src/features/memory/app/names.ts";

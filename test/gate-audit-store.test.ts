@@ -7,8 +7,8 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
+import type { GateResult } from "../src/core/domain/gate.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
-import type { GateResult } from "../src/core/domain/types.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let dir: string;

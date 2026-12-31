@@ -10,5 +10,8 @@
   "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
   "src/adapters/out/system/clock.ts": ["naming: Clock"],
   "src/features/evals/adapters/in/mcp/run-tool.ts": ["banned: starter"],
-  "src/features/evals/adapters/out/system/service.ts": ["banned: service"]
+  "src/features/evals/adapters/out/system/service.ts": ["banned: service"],
+  "src/features/feedback/adapters/in/cli/cli.ts": [
+    "repository: src/adapters/out/sqlite/sqlite-task.repository.ts"
+  ]
 }

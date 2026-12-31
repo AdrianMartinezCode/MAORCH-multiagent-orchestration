@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import Database from "better-sqlite3";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
+import type { Envelope, MessageStatus } from "../../../core/domain/message.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
-import type {
-  AgentId,
-  Envelope,
-  MessageStatus,
-} from "../../../core/domain/types.ts";
 import type { QuestionRepository } from "../../../core/question/ports/out/question.repository.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";

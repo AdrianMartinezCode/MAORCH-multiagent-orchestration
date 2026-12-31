@@ -11,13 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FsAgentRepository } from "../src/adapters/out/definitions/fs-agent.repository.ts";
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { Definitions } from "../src/ports/definitions.ts";
+import { fsProject, type TestProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // Local `agent/` branches without the `<agent>@<thread>` form. One named
@@ -112,14 +112,16 @@ afterEach(() => {
 });
 
 /** The agents of the folder and one a plugin brings. */
-function definitions(): Definitions {
-  const folder = fsDefinitions(agents);
-  const specs: Definitions["specs"] = (workspace) => {
-    const found = folder.specs(workspace);
-    const coder = folder.spec("coder");
+function project(): TestProject {
+  const folder = fsProject(agents);
+  const repository = new FsAgentRepository(folder.agentsDir);
+  const all = repository.all.bind(repository);
+  repository.all = (workspace) => {
+    const found = all(workspace);
+    const coder = repository.find("coder");
     return coder ? [...found, { ...coder, id: "video.editor" }] : found;
   };
-  return Object.assign(Object.create(folder), { specs });
+  return { ...folder, agents: repository };
 }
 
 function complete(id: string) {
@@ -160,7 +162,7 @@ const later = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh, now = later) =>
   planSweep({
     store,
-    definitions: definitions(),
+    specs: () => project().agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,

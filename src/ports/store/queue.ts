@@ -1,11 +1,8 @@
 // The message queue (ADR 0002, ADR 0010): what moves agents' messages from
 // `enqueue` to done, failed or cancelled.
 
-import type {
-  AgentId,
-  Envelope,
-  MessageStatus,
-} from "../../core/domain/types.ts";
+import type { AgentId } from "../../core/agent/domain/model/agent-id.ts";
+import type { Envelope, MessageStatus } from "../../core/domain/message.ts";
 
 /** A message as stored, with its delivery state. */
 export type StoredMessage = Envelope & {

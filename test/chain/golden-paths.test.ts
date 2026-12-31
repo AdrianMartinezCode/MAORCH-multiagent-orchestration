@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { runTool } from "../../src/core/app/act.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";

@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -32,6 +31,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { taskApi, taskPorts } from "./support/tasks.ts";
 
@@ -850,7 +850,7 @@ describe("AntigravityRunner on agy errors", () => {
       clock: systemClock,
       ids: systemIds,
       store,
-      definitions: fsDefinitions(agents),
+      project: fsProject(agents),
       workspace: hostPorts.workspace,
       ...prolog(agents),
     }).createTask.execute(

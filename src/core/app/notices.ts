@@ -4,7 +4,6 @@
 
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";
-import type { Definitions } from "../../ports/definitions.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type {
   Subscriber,
@@ -12,6 +11,7 @@ import type {
   Subscription,
   SubscriptionLevel,
 } from "../../ports/store/subscription.ts";
+import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { Approval } from "../approval/domain/model/approval.ts";
 import type { Caller } from "../domain/caller.ts";
 import { DomainError } from "../shared/domain.error.ts";
@@ -19,6 +19,7 @@ import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
 import { milestoneLine } from "../task/domain/model/task-milestone.ts";
+import type { AgentUseCases } from "./act.ts";
 
 /** Every notice line starts with this, so a session can tell them apart. */
 export const NOTICE_PREFIX = "[agentbus]";
@@ -88,13 +89,18 @@ function actionable(e: TaskEvent): boolean {
   return e.type === "run.stalled" && e.data.resumed !== true;
 }
 
+/** What checking a target reads of the agents. */
+export type NoticeDeps = {
+  agents: Pick<AgentUseCases, "exists">;
+};
+
 /**
  * Checks and normalizes a target: `task:<id>` (or a bare `t_…`) the caller
  * may read, `agent:<id>` that exists, or `thread:task:<id>` of such a task.
  */
 export function parseTarget(
   store: NoticeStore,
-  defs: Definitions,
+  deps: NoticeDeps,
   caller: Caller,
   raw: string,
 ): string {
@@ -114,7 +120,7 @@ export function parseTarget(
     return target;
   }
   if (kind === "agent" && id) {
-    if (!defs.hasAgent(id)) {
+    if (!deps.agents.exists.execute(new CheckAgentExistsQuery(id))) {
       throw new RefusedError(`no agent ${id}`, "not_found");
     }
     return target;
@@ -167,7 +173,7 @@ export type Claim = {
  */
 export function claimSubscriptions(
   store: NoticeStore,
-  defs: Definitions,
+  deps: NoticeDeps,
   who: Subscriber,
   claim: Claim,
 ): { subscribed: string[]; unsubscribed: string[]; skipped: string[] } {
@@ -184,7 +190,7 @@ export function claimSubscriptions(
     for (const { target: raw, level } of claim.subscribe) {
       let target: string;
       try {
-        target = parseTarget(store, defs, who.caller, raw);
+        target = parseTarget(store, deps, who.caller, raw);
       } catch (e) {
         if (!(e instanceof DomainError)) throw e;
         out.skipped.push(raw);

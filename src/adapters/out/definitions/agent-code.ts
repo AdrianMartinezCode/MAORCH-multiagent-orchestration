@@ -5,13 +5,13 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { TOOL_SPECS } from "../../../core/app/tools.ts";
 import type {
   AgentCode,
   AgentDefinition,
   AgentTool,
-} from "../../../core/domain/agent-code.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
+} from "../../../core/agent/domain/model/agent-code.ts";
+import { TOOL_SPECS } from "../../../core/app/tools.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
 
 const HOOKS = ["context", "afterTurn", "run"] as const;

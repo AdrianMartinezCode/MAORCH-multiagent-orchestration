@@ -7,16 +7,16 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TurnEvent } from "../../../src/core/domain/types.ts";
+import type { TurnEvent } from "../../../src/core/domain/turn.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
 import { dismissApprovals } from "../../support/seed-approval.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
@@ -55,7 +55,7 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const definitions = fsDefinitions(AGENTS);
+  const project = fsProject(AGENTS);
   const native = new NativeRunner({
     clock: systemClock,
     store,
@@ -66,14 +66,14 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
     tasks: taskApi({
       store,
       gate,
-      definitions,
+      project,
       clock: systemClock,
       ...hostPorts,
     }),
-    definitions: {
-      ...definitions,
-      root: { ...definitions.root, definitionsDir: repo.dir },
-    },
+    ...projectDeps({
+      ...project,
+      root: { ...project.root, definitionsDir: repo.dir },
+    }),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),

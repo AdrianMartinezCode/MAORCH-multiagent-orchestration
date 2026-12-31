@@ -8,16 +8,17 @@ import {
   type Options,
   query,
 } from "@anthropic-ai/claude-agent-sdk";
+import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
+import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
-import type { Agent } from "../../../core/domain/agent.ts";
-import { contextText } from "../../../core/domain/agent-code.ts";
-import { qualifiedSkill } from "../../../core/domain/skills.ts";
-import type { AgentSpec, Envelope } from "../../../core/domain/types.ts";
+import type { Envelope } from "../../../core/domain/message.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -230,7 +231,7 @@ export class ClaudeSdkRunner implements AgentRunner {
 
   async deliver(
     message: Envelope,
-    agent: Agent,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     let turn: OpenTurn | undefined;

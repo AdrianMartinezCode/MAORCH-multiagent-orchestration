@@ -20,6 +20,7 @@ import {
   type World,
 } from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
+import { projectDeps } from "./support/agents.ts";
 import { seedProposal } from "./support/seed-question.ts";
 
 type From<T> = T | ((o: Opened) => T | Promise<T>);
@@ -200,7 +201,7 @@ function propose(o: Opened) {
     {
       store: o.store,
       memoryRoot: o.memoryRoot,
-      definitions: o.definitions,
+      ...projectDeps(o.project),
     },
     "external:term",
     {

@@ -34,7 +34,7 @@ The implementation reads as the list of steps:
 // core/task/commands/create-task/create-task.use-case.ts
 export class CreateTaskUseCase implements CreateTaskPort {
   constructor(
-    private readonly findAgent: FindAgentPort,
+    private readonly resolveTaskTarget: ResolveTaskTargetPort,
     private readonly authorizeAction: AuthorizeActionPort,
     private readonly postMessage: PostMessagePort,
     private readonly tasks: TaskRepository,
@@ -44,7 +44,9 @@ export class CreateTaskUseCase implements CreateTaskPort {
   ) {}
 
   async execute({ caller, agent, input }: CreateTaskCommand): Promise<Task> {
-    const { id: to } = this.findAgent.execute(new FindAgentQuery(agent));
+    const { agent: to } = this.resolveTaskTarget.execute(
+      new ResolveTaskTargetQuery(agent),
+    );
     const task = Task.create({
       id: this.ids.taskId(),
       agent: to,
@@ -86,9 +88,10 @@ export interface AuthorizeActionPort
 ```
 
 ```ts
-// core/agent/ports/in/find-agent.port.ts
-/** Throws AgentNotFoundError. */
-export interface FindAgentPort extends UseCase<FindAgentQuery, Agent> {}
+// core/agent/ports/in/resolve-task-target.port.ts
+/** The agent an address names, a team's lead for `team:<id>`. Throws AgentNotFoundError. */
+export interface ResolveTaskTargetPort
+  extends UseCase<ResolveTaskTargetQuery, Target> {}
 ```
 
 The tool calls an agent makes during a turn still go through the tool-call chain in `engine/`: they need the full decision (allow, deny, ask, a spent grant), not only yes or an error.
@@ -230,7 +233,7 @@ When two entities need each other, the module built first builds the few use cas
 ```ts
 // main/task.module.ts
 export type TaskModuleDeps = {
-  findAgent: FindAgentPort;
+  resolveTaskTarget: ResolveTaskTargetPort;
   authorizeAction: AuthorizeActionPort;
   postMessage: PostMessagePort;
   tasks: TaskRepository;
@@ -242,7 +245,7 @@ export type TaskModuleDeps = {
 export function taskModule(d: TaskModuleDeps): { createTask: CreateTaskPort } {
   return {
     createTask: new CreateTaskUseCase(
-      d.findAgent, d.authorizeAction, d.postMessage,
+      d.resolveTaskTarget, d.authorizeAction, d.postMessage,
       d.tasks, d.unitOfWork, d.events, d.ids,
     ),
   };

@@ -6,8 +6,9 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/in/mcp/item-tool.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { judgesEvals } from "../../../src/features/evals/app/field.ts";
@@ -79,10 +80,12 @@ function ctx(): ChainContext {
   };
   return {
     approvals: { store: { tasks: { get }, evals } },
-    definitions: {
-      root: { definitionsDir: repo },
-      spec: (id: string) =>
-        id === "eval-labeller-sonnet" ? { id, labelsEvals: true } : null,
+    projectRoot: { definitionsDir: repo },
+    agents: {
+      find: {
+        execute: ({ id }: FindAgentQuery) =>
+          id === "eval-labeller-sonnet" ? { id, labelsEvals: true } : null,
+      },
     },
   } as unknown as ChainContext;
 }

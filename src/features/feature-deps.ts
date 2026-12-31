@@ -2,7 +2,7 @@
 // cases (ADR 0206), the stores and the ports they call.
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
-import type { ApprovalUseCases } from "../core/app/act.ts";
+import type { ApprovalUseCases, EntityDeps } from "../core/app/act.ts";
 import type { CancelRegistry } from "../core/app/cancel.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
@@ -28,7 +28,6 @@ import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import type { Clock } from "../ports/clock.ts";
-import type { Definitions } from "../ports/definitions.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Gate } from "../ports/gate.ts";
 import type { Ids } from "../ports/ids.ts";
@@ -95,7 +94,6 @@ export type FeatureDeps = {
   /** The approval's use cases (ADR 0206). */
   approvals: ApprovalUseCases;
   gate: Gate;
-  definitions: Definitions;
   /** Normalises the folder a new task names (ADR 0073). */
   workspace: Workspace;
   clock: Clock;
@@ -114,4 +112,4 @@ export type FeatureDeps = {
   worktreesDir?: string;
   /** Turns the server runs at once, when this process is the server; a feature may keep its own parallel work within it (ADR 0168). */
   parallel?: number;
-};
+} & EntityDeps;

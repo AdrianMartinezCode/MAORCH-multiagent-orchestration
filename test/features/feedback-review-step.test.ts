@@ -5,12 +5,11 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import type { PluginRoot } from "../../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type {
   NoteReview,
   NoteReviewInput,
@@ -22,6 +21,7 @@ import { gitRepo } from "../git.ts";
 import { Harness, text, toolCall } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { seedTask } from "../support/seed-task.ts";
 import {
@@ -158,7 +158,7 @@ function propose(
 ) {
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
-  const definitions = fsDefinitions(agentsDir, plugins);
+  const project = fsProject(agentsDir, plugins);
   const gate = prolog(agentsDir, {
     plugins,
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
@@ -172,17 +172,17 @@ function propose(
       body: "triage",
       hops: 0,
     }),
-    spec: definitions.spec(agent) as ActContext["spec"],
-    agent: new FsAgent({
+    spec: project.agents.find(agent) as ActContext["spec"],
+    agent: new FsAgentFolderReader({
       dir: join(agentsDir, agent),
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
-    definitions,
+    ...projectDeps(project),
     tasks: taskApi({
       store: h.store,
       gate,
-      definitions,
+      project,
       clock: systemClock,
       ...hostPorts,
     }),
@@ -586,7 +586,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     rate(fb, "writer");
     await propose(triage, note({ note: "Another." }));
     expect(calls.map((c) => c.systemPrompt)).toEqual([
-      fsDefinitions(join(h.root, "agents"), [audio]).spec("audio.mixer")
+      fsProject(join(h.root, "agents"), [audio]).agents.find("audio.mixer")
         ?.systemPrompt,
       "You are writer.",
     ]);

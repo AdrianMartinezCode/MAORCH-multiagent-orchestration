@@ -3,8 +3,8 @@
 // resolved, whitespace squashed. Every decision is made by the rules.
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { qualifiedSkill } from "../../../core/domain/skills.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import { capabilityFacts, capabilityTool } from "../capabilities/registry.ts";

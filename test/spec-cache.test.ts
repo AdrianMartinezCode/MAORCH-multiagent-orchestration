@@ -15,8 +15,8 @@ import {
   RACY_MARGIN_MS,
   specLoader,
 } from "../src/adapters/out/definitions/spec-cache.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prolog } from "./prolog.ts";
 
 const agentMd = (canMessage: string, extra = "") =>

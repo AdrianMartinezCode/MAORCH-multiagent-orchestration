@@ -1,7 +1,7 @@
 // What the tracer shows of cut, negation and the control and meta goals
 // (rules/core/trace.pl), over a few predicates added to a copy of rules/.
 import { describe, expect, it } from "vitest";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { nodes, probeRules } from "./trace-gate.ts";
 

@@ -36,6 +36,8 @@
 //   in the folder of the entity that owns it, as far as its file name says.
 // - No file under adapters/in/mcp/ imports answer-question or confirm-answer:
 //   an outside session only relays an answer (ADR 0144).
+// - Only main and adapters/out import a repository, reader or gateway of
+//   adapters/out: everything else asks a query.
 // - A *.use-case.ts class implements a …Port, a port in ports/in extends
 //   UseCase of a command or a query, and every use case has a test
 //   (test/core/<entity>/<use-case>.test.ts).
@@ -309,7 +311,10 @@ function coreMayImport(
       return to.layer === "domain";
     case "ports":
       return (
-        to.layer === "domain" || (own && /\.(command|query)\.ts$/.test(target))
+        to.layer === "domain" ||
+        (own && /\.(command|query)\.ts$/.test(target)) ||
+        // An out port may return another of its entity: a repository of readers.
+        (own && from.side === "out" && isOutPort(to))
       );
     case "commands":
     case "queries":
@@ -836,6 +841,14 @@ const OUTSIDE_TOOLS = "src/adapters/in/mcp/";
 const HUMAN_ANSWER =
   /^src\/core\/question\/(?:ports\/in|commands)\/(?:answer-question|confirm-answer)[./]/;
 
+/** An implementation of an out port that reads or writes an entity. */
+const REPOSITORY =
+  /^src\/(?:features\/[^/]+\/)?adapters\/out\/.*\.(?:repository|reader|gateway|queue)\.ts$/;
+
+/** Who may import one: `main` builds it, its neighbours in adapters/out reuse it. */
+const BUILDS_REPOSITORIES =
+  /^src\/(?:main\/|(?:features\/[^/]+\/)?adapters\/out\/|features\/[^/]+\/index\.ts$)/;
+
 function srcViolations(
   file: string,
   source: string,
@@ -854,6 +867,9 @@ function srcViolations(
       }
       if (target === STORE_PORT && ENTITY_FOLDER.test(file)) {
         out.push(`store: ${file} -> ${target}`);
+      }
+      if (REPOSITORY.test(target) && !BUILDS_REPOSITORIES.test(file)) {
+        out.push(`repository: ${file} -> ${target}`);
       }
       if (file.startsWith(OUTSIDE_TOOLS) && HUMAN_ANSWER.test(target)) {
         out.push(`outside-answer: ${file} -> ${target}`);
@@ -935,6 +951,7 @@ const LISTABLE_KINDS = [
   "suffix",
   "folder",
   "store",
+  "repository",
   "entity",
   "implements",
   "extends",
