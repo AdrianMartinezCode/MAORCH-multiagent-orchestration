@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";

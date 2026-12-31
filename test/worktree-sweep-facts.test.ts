@@ -22,7 +22,7 @@ import {
   readTips,
   readWorktree,
   repoOf,
-} from "../src/adapters/git/sweep-facts.ts";
+} from "../src/adapters/out/git/sweep-facts.ts";
 import { scanOutgoing, tipOutcome } from "../src/core/domain/worktree-sweep.ts";
 
 // What the worktree and branch sweep reads (docs/plan/worktree-sweep/spec.md).

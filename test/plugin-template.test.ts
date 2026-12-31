@@ -5,9 +5,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadAllSpecs } from "../src/adapters/definitions/agents.ts";
-import { readPluginManifest } from "../src/adapters/definitions/plugin-manifest.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/disk-source.ts";
+import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
+import { readPluginManifest } from "../src/adapters/out/definitions/plugin-manifest.ts";
+import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
 import {
   scaffoldFiles,
   TEMPLATE_PLUGIN,

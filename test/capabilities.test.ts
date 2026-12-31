@@ -8,16 +8,19 @@ import {
   capabilityServers,
   capabilityTool,
   parseCapabilities,
-} from "../src/adapters/capabilities/registry.ts";
+} from "../src/adapters/out/capabilities/registry.ts";
 import {
   type CapabilityClient,
   type CapabilityConnector,
   contentText,
   MAX_RESULT_CHARS,
-} from "../src/adapters/capabilities/session.ts";
-import { claudeArgs, claudeSystemPrompt } from "../src/adapters/claude/args.ts";
-import { sdkOptions } from "../src/adapters/claude/sdk-runner.ts";
-import { actionTerm } from "../src/adapters/swipl/facts.ts";
+} from "../src/adapters/out/capabilities/session.ts";
+import {
+  claudeArgs,
+  claudeSystemPrompt,
+} from "../src/adapters/out/claude/args.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-runner.ts";
+import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 import { parseAgentConfig } from "../src/core/app/agent-config.ts";
 import type { OpenTurn } from "../src/core/app/turns.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";

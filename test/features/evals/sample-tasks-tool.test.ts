@@ -1,10 +1,10 @@
 // The sample_tasks tool (ADR 0168 §1): read-only task ids of an agent or team,
 // weighted to failure signals, from the stored tasks; never a held-out trial.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/team-tools.ts";
+import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";

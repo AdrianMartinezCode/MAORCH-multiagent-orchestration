@@ -1,36 +1,39 @@
 import { join } from "node:path";
+import { createApp } from "../adapters/in/http/app.ts";
+import { freePort, listenLocal } from "../adapters/in/http/start.ts";
 import {
   AntigravityRunner,
   type AntigravityRunnerDeps,
-} from "../adapters/antigravity/runner.ts";
-import { capabilityHost } from "../adapters/capabilities/session.ts";
-import { defaultWorktreesDir } from "../adapters/claude/instances.ts";
+} from "../adapters/out/antigravity/runner.ts";
+import { capabilityHost } from "../adapters/out/capabilities/session.ts";
+import { defaultWorktreesDir } from "../adapters/out/claude/instances.ts";
 import {
   ClaudeCodeRunner,
   type ClaudeRunnerDeps,
-} from "../adapters/claude/runner.ts";
+} from "../adapters/out/claude/runner.ts";
 import {
   ClaudeSdkRunner,
   type QueryFn,
-} from "../adapters/claude/sdk-runner.ts";
-import { loadAllAgents, loadAllSpecs } from "../adapters/definitions/agents.ts";
-import { fsDefinitions } from "../adapters/definitions/definitions.ts";
-import { loadModelsConfig } from "../adapters/definitions/models.ts";
+} from "../adapters/out/claude/sdk-runner.ts";
+import {
+  loadAllAgents,
+  loadAllSpecs,
+} from "../adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
+import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
   addPluginSources,
   loadSources,
-} from "../adapters/definitions/sources.ts";
-import type { Gh } from "../adapters/git/sweep-facts.ts";
-import { runSweep, startSweeps } from "../adapters/git/sweep-run.ts";
-import { gitWorkspace } from "../adapters/git/workspace.ts";
-import { createApp } from "../adapters/http/app.ts";
-import { freePort, listenLocal } from "../adapters/http/start.ts";
-import { EventBus } from "../adapters/memory/event-bus.ts";
-import { openaiModelFactory } from "../adapters/openai/factory.ts";
-import { PrologEngine } from "../adapters/swipl/engine.ts";
-import { systemClock } from "../adapters/system/clock.ts";
-import { systemIds } from "../adapters/system/ids.ts";
+} from "../adapters/out/definitions/sources.ts";
+import type { Gh } from "../adapters/out/git/sweep-facts.ts";
+import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
+import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import { EventBus } from "../adapters/out/memory/event-bus.ts";
+import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
+import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { systemClock } from "../adapters/out/system/clock.ts";
+import { systemIds } from "../adapters/out/system/ids.ts";
 import { CancelRegistry } from "../core/app/cancel.ts";
 import { dismissStale } from "../core/app/dismiss.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
@@ -49,8 +52,8 @@ import {
 } from "../core/domain/plugin-root.ts";
 import type { RunnerName } from "../core/domain/types.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
-import { watchRegistryFile } from "../features/plugins/adapters/watch.ts";
-import { pluginsDeps } from "../features/plugins/adapters/wiring.ts";
+import { watchRegistryFile } from "../features/plugins/adapters/out/fs/watch.ts";
+import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../features/plugins/app/roots.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { Ids } from "../ports/ids.ts";

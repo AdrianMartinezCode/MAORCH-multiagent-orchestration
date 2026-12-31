@@ -13,11 +13,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import type { Clock } from "../src/ports/clock.ts";
 import { RULES_DIR } from "./prolog.ts";
@@ -28,7 +28,7 @@ import { RULES_DIR } from "./prolog.ts";
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
-const sweepRun = () => import("../src/adapters/git/sweep-run.ts");
+const sweepRun = () => import("../src/adapters/out/git/sweep-run.ts");
 
 let root: string;
 let origin: string;

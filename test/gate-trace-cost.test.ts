@@ -14,7 +14,7 @@ import {
   type Sample,
   summarize,
 } from "../scripts/gate-trace-cost.ts";
-import { openDatabase } from "../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 
 const sample = (over: Partial<Sample>): Sample => ({
   decision: "allow",

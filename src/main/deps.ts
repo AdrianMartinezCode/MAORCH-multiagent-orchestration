@@ -4,19 +4,19 @@ import { join } from "node:path";
 import {
   loadRuleAssignments,
   readCatalogue,
-} from "../adapters/definitions/rule-assignments.ts";
-import { specLoader } from "../adapters/definitions/spec-cache.ts";
-import { PrologEngine } from "../adapters/swipl/engine.ts";
-import { PrologExplainer } from "../adapters/swipl/explain.ts";
-import { actionKey } from "../adapters/swipl/facts.ts";
-import { createPrologGate, type Granted } from "../adapters/swipl/gate.ts";
-import type { GateExplainer } from "../adapters/swipl/gate-explain.ts";
+} from "../adapters/out/definitions/rule-assignments.ts";
+import { specLoader } from "../adapters/out/definitions/spec-cache.ts";
+import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { PrologExplainer } from "../adapters/out/swipl/explain.ts";
+import { actionKey } from "../adapters/out/swipl/facts.ts";
+import { createPrologGate, type Granted } from "../adapters/out/swipl/gate.ts";
+import type { GateExplainer } from "../adapters/out/swipl/gate-explain.ts";
 import {
   createHandsTasks,
   createReaches,
   type Reaches,
-} from "../adapters/swipl/reach.ts";
-import { PrologRules } from "../adapters/swipl/rules.ts";
+} from "../adapters/out/swipl/reach.ts";
+import { PrologRules } from "../adapters/out/swipl/rules.ts";
 import type { ActionKey } from "../core/app/approvals.ts";
 import type { Mode } from "../core/domain/gate-traces.ts";
 import {

@@ -1,5 +1,5 @@
 // The second lookup (ADR 0142): the adapter slots of the features. Called only
-// by `adapters/http`, `adapters/sqlite`, `adapters/cli` and `main`; core never
+// by `adapters/in/http`, `adapters/out/sqlite`, `adapters/in/cli` and `main`; core never
 // imports it. The core lookups are in `registry.ts`.
 import type { CliCommand, FullFeature, Migration } from "./adapter-types.ts";
 import { FEATURES } from "./list.ts";

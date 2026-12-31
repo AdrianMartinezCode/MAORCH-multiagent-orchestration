@@ -12,10 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { capabilityOutputDir } from "../src/adapters/capabilities/registry.ts";
-import { loadAllAgents } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
+import { capabilityOutputDir } from "../src/adapters/out/capabilities/registry.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 

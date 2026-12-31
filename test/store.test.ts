@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Envelope } from "../src/core/domain/types.ts";
 
 let dir: string;
@@ -502,7 +502,9 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
 
   it("adds the proposal columns to a v17 questions table and keeps its rows", async () => {
     const { default: Database } = await import("better-sqlite3");
-    const { openDatabase } = await import("../src/adapters/sqlite/schema.ts");
+    const { openDatabase } = await import(
+      "../src/adapters/out/sqlite/schema.ts"
+    );
     const path = join(dir, "v17.db");
     const old = new Database(path);
     old.exec(
@@ -569,7 +571,9 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
 describe("the team a message or task was addressed to (ADR 0096)", () => {
   it("adds team to v12 messages and tasks tables and keeps their rows", async () => {
     const { default: Database } = await import("better-sqlite3");
-    const { openDatabase } = await import("../src/adapters/sqlite/schema.ts");
+    const { openDatabase } = await import(
+      "../src/adapters/out/sqlite/schema.ts"
+    );
     const path = join(dir, "v12.db");
     const old = new Database(path);
     old.exec(

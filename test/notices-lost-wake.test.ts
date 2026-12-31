@@ -6,9 +6,9 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   waitNoticesCommand,
   wakeFile,
-} from "../src/adapters/cli/notices-command.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/in/cli/notices-command.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { subscribe } from "../src/core/app/notices.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";

@@ -12,7 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { type Disk, searchFacts } from "../src/adapters/swipl/search-facts.ts";
+import {
+  type Disk,
+  searchFacts,
+} from "../src/adapters/out/swipl/search-facts.ts";
 
 const top = realpathSync(mkdtempSync(join(tmpdir(), "search-disk-")));
 const repo = join(top, "repo");

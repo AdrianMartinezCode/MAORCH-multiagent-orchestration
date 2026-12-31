@@ -1,7 +1,7 @@
 // Teams: `teams/<id>/team.md` names a lead and members from `agents/`, with the
 // charter as its body (ADR 0096). Parsing follows ADR 0011: hand-written checks,
 // every problem an AgentConfigError. One team's error never stops another.
-// The folders are read in adapters/definitions/teams.ts.
+// The folders are read in adapters/out/definitions/teams.ts.
 import { dirname, join } from "node:path";
 import { AgentConfigError } from "./agent-config/errors.ts";
 import type { FieldSpec } from "./agent-config/field-spec.ts";

@@ -1,6 +1,6 @@
 // Cancelling a task stops the tasks below it (ADR 0090).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
 import { listTasks } from "../src/core/app/queries/task-views.ts";
 import {

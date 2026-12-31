@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";

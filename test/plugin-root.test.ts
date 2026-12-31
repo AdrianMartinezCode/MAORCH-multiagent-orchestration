@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   corePluginRoot,
   pluginRootOfAgent,

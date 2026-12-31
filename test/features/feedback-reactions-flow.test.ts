@@ -4,9 +4,9 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { setReactionReader } from "../../src/features/feedback/adapters/route.ts";
+import { createApp } from "../../src/adapters/in/http/app.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { setReactionReader } from "../../src/features/feedback/adapters/in/http/route.ts";
 import {
   parseReactionsBody,
   type ReactionsBody,

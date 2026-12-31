@@ -4,14 +4,14 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import {
   loadWorkflow,
   readWorkflowFile,
   resolveWorkflow,
-} from "../src/adapters/definitions/workflows.ts";
+} from "../src/adapters/out/definitions/workflows.ts";
 import { systemMessage } from "../src/core/app/context.ts";
 import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";

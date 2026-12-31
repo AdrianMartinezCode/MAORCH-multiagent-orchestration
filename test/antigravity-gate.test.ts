@@ -15,12 +15,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mapAgyCall } from "../src/adapters/antigravity/tool-map.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { mapAgyCall } from "../src/adapters/out/antigravity/tool-map.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
@@ -878,7 +878,7 @@ describe("mapAgyCall", () => {
 
 describe("keyArgument", () => {
   it("returns the argument that identifies a call, or an empty string", async () => {
-    const path = "../src/adapters/antigravity/tool-map.ts";
+    const path = "../src/adapters/out/antigravity/tool-map.ts";
     const { keyArgument } = await import(path);
     expect(keyArgument("run_command", { CommandLine: "ls" })).toBe("ls");
     for (const tool of ["read_file", "write_file", "edit_file"]) {

@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { workflowSteps } from "../../../src/adapters/definitions/workflows.ts";
-import { FakeModel } from "../../../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { FsAgent as Agent } from "../../../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
+import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { decideApproval } from "../../../src/core/app/approvals.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
@@ -20,7 +20,7 @@ import {
   liveRuns,
   type RunStarter,
   setRunStarter,
-} from "../../../src/features/evals/adapters/run-tool.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";

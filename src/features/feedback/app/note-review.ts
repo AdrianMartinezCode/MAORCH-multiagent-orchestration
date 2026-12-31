@@ -1,6 +1,6 @@
 // What the rated agent is told when it reviews a note proposed for it, and how
 // its answer is checked (ADR 0184). Pure: the call itself is in
-// ../adapters/claude-reviewer.ts.
+// ../adapters/out/claude/claude-reviewer.ts.
 
 import type { Caller } from "../../../ports/store/task.ts";
 import type {

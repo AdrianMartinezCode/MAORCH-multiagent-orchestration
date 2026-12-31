@@ -1,8 +1,8 @@
 // A run as the grid a person reads (ADR 0162 §2): verdicts and reasons per
 // case and trial, pass@1, pass^k, and the policy rate with denials per task.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { runView } from "../../../src/features/evals/domain/run-view.ts";
 import type {
   ResultRecord,

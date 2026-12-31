@@ -9,12 +9,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadAllSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
 import {
   cachedSpecs,
   RACY_MARGIN_MS,
   specLoader,
-} from "../src/adapters/definitions/spec-cache.ts";
+} from "../src/adapters/out/definitions/spec-cache.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import { prolog } from "./prolog.ts";

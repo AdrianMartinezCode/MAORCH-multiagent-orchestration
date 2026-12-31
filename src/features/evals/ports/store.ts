@@ -1,6 +1,6 @@
 // What a scorecard reads (ADR 0162 §2): plain rows, one per scored task, taken
 // from the tables the core already has. Turning them into weeks and rates is
-// app/scorecard.ts; the SQL is adapters/sqlite.ts.
+// app/scorecard.ts; the SQL is adapters/out/sqlite/sqlite.ts.
 import type { AgentId } from "../../../core/domain/types.ts";
 import type { FactRating } from "../domain/calibration.ts";
 import type { Split, TrajectoryStep } from "../domain/judge.ts";

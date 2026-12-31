@@ -4,7 +4,7 @@ import type { AgentId, AgentSpec } from "./types.ts";
 /**
  * An agent is a folder. Nothing is cached: `load()` reads the files every time,
  * so edits apply on the next turn without a watcher or a restart. The
- * definitions adapter implements it (adapters/definitions/agents.ts).
+ * definitions adapter implements it (adapters/out/definitions/agents.ts).
  */
 export interface Agent {
   readonly id: AgentId;

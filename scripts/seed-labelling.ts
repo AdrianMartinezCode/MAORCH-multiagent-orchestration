@@ -3,8 +3,8 @@
 // The switch stays off, so the sandbox starts no labeller turn of its own.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { loadRubrics } from "../src/features/evals/adapters/rubrics.ts";
+import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { loadRubrics } from "../src/features/evals/adapters/out/fs/rubrics.ts";
 import { splitOf } from "../src/features/evals/domain/judge.ts";
 import type { LabelJob } from "../src/features/evals/ports/store.ts";
 import { JUDGE_MODEL, SHA_OVERALL } from "./seed-evals.ts";

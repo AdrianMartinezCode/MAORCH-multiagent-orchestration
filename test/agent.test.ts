@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   FsAgent as Agent,
   loadAgents,
-} from "../src/adapters/definitions/agents.ts";
+} from "../src/adapters/out/definitions/agents.ts";
 import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 
 let root: string;

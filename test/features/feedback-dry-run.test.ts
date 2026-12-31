@@ -12,12 +12,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { UsageError } from "../../src/adapters/cli/commands.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
+import { UsageError } from "../../src/adapters/in/cli/commands.ts";
+import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import {
   dryRunCommand,
   FEEDBACK_CLI,
-} from "../../src/features/feedback/adapters/cli.ts";
+} from "../../src/features/feedback/adapters/in/cli/cli.ts";
 import {
   type DryRunReport,
   type DryRunTranscript,

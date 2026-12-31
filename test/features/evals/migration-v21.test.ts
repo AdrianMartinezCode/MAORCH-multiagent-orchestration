@@ -1,11 +1,11 @@
 // The evals feature's schema, version 21: the judge's columns and index.
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
-} from "../../../src/features/evals/adapters/migration.ts";
+} from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
 
 type Db = InstanceType<typeof Database>;
 

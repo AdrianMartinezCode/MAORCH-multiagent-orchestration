@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { claudeSystemPrompt } from "../src/adapters/claude/args.ts";
+import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import { agentToolSpecs } from "../src/core/app/tools.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import { featureContext } from "../src/features/context.ts";

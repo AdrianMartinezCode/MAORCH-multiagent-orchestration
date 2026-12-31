@@ -2,9 +2,9 @@
 // (ADR 0096), on the repo's real agents/ and teams/.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { postFromHuman, UnknownAgentError } from "../src/core/app/post.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");

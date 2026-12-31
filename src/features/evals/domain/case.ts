@@ -1,6 +1,6 @@
 // One eval case, `<owner>/<id>/evals/<suite>/<case>.md` (ADR 0162 §4). Parsing
 // follows ADR 0011 like profile.ts: every problem is an AgentConfigError naming
-// the file and the field. The folders are read in adapters/cases.ts.
+// the file and the field. The folders are read in adapters/out/fs/cases.ts.
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 
 /** The two suite kinds (ADR 0162 §2). */

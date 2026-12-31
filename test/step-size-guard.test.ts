@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { GateResult } from "../src/core/domain/gate.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, send, text } from "./harness.ts";

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadTeams } from "../../../src/adapters/definitions/teams.ts";
+import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import { parseTeam } from "../../../src/core/domain/team.ts";
 import { defineFeature } from "../../../src/features/adapter-types.ts";
 import {

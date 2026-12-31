@@ -13,10 +13,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   FsAgent as Agent,
   loadAllAgents,
-} from "../src/adapters/definitions/agents.ts";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import { taskWorkspace } from "../src/adapters/git/workspace.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/definitions/agents.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import { startStack } from "../src/main/stack.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";

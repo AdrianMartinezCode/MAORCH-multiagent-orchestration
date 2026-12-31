@@ -9,13 +9,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ClaudeCodeRunner } from "../src/adapters/claude/runner.ts";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { freePort, listenLocal } from "../src/adapters/http/start.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
+import { ClaudeCodeRunner } from "../src/adapters/out/claude/runner.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   CANCELLED,
   CancelRegistry,

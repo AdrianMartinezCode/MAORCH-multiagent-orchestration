@@ -4,17 +4,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { external } from "../src/adapters/cli/commands.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { runStdioBridge } from "../src/adapters/mcp/stdio-bridge.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { external } from "../src/adapters/in/cli/commands.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import {
   APPROVAL_TOOL_DEFS,
   callApprovalTool,
-} from "../src/features/approvals/adapters/mcp.ts";
+} from "../src/features/approvals/adapters/in/mcp/mcp.ts";
 import { TASKS_EXTERNAL } from "../src/features/tasks/app/external.ts";
 import type { Caller } from "../src/ports/store/task.ts";
 import { systemClock } from "./clock.ts";

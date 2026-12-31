@@ -5,7 +5,7 @@
 // "this week" and "last week". Profile-missing agents come from the sandbox
 // project, which leaves the `operator` profile out (scripts/sandbox-ui.ts).
 import Database from "better-sqlite3";
-import type { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { splitOf } from "../src/features/evals/domain/judge.ts";
 
 const DAY = 86_400_000;

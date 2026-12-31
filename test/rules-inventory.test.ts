@@ -6,14 +6,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import {
   loadRuleAssignments,
   readCatalogue,
-} from "../src/adapters/definitions/rule-assignments.ts";
-import { agentFacts } from "../src/adapters/swipl/facts.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
-import { clauseRefOf } from "../src/adapters/swipl/trace.ts";
+} from "../src/adapters/out/definitions/rule-assignments.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
+import { clauseRefOf } from "../src/adapters/out/swipl/trace.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import { teamsDirFor } from "../src/core/domain/team.ts";
 import { engine, RULES_DIR } from "./prolog.ts";

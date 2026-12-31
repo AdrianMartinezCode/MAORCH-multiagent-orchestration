@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   addAgentSources,
   loadSources,
-} from "../src/adapters/definitions/sources.ts";
+} from "../src/adapters/out/definitions/sources.ts";
 
 let dir: string;
 let path: string;

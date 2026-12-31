@@ -5,7 +5,7 @@ import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import {
   SUBMIT_LABEL,
   setLabelDeps,
-} from "../../../src/features/evals/adapters/label-tools.ts";
+} from "../../../src/features/evals/adapters/in/mcp/label-tools.ts";
 import { splitOf } from "../../../src/features/evals/domain/judge.ts";
 import { itemState } from "../../../src/features/evals/domain/labelling.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";

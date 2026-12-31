@@ -1,6 +1,6 @@
 // The item `get_eval_item` hands the judge (ADR 0162 §5): a task, what it did
 // and the rubric to apply. What reads the store and the rubric files is in
-// adapters/item-tool.ts; this builds the item from what they give.
+// adapters/in/mcp/item-tool.ts; this builds the item from what they give.
 import type { AgentSpec } from "../../../core/domain/types.ts";
 import type { EvalItem, TrajectoryStep } from "../domain/judge.ts";
 import { labelsEvals } from "./field.ts";

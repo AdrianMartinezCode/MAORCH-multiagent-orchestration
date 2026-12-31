@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsMemoryFiles } from "../../src/features/memory/adapters/fs.ts";
+import { fsMemoryFiles } from "../../src/features/memory/adapters/out/fs/fs.ts";
 import { memoryFiles } from "../../src/features/memory/app/files.ts";
 
 let dir: string;

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   GitVersions,
   gitVersionsFor,
-} from "../../../src/features/evals/adapters/git-versions.ts";
+} from "../../../src/features/evals/adapters/out/git/git-versions.ts";
 
 let root: string;
 beforeEach(() => {

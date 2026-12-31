@@ -4,8 +4,8 @@
 // "no agent" (docs/research/project-plugins/first-run.md).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
-import { registeredRoots } from "../src/features/plugins/adapters/wiring.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { registeredRoots } from "../src/features/plugins/adapters/out/fs/wiring.ts";
 import type { PluginEntry } from "../src/features/plugins/domain/plugin.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 

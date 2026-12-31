@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import type { CapabilitySession } from "../../src/adapters/capabilities/session.ts";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { handleAgentbus } from "../../src/adapters/mcp/server.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
+import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import {
@@ -274,15 +274,15 @@ const EFFECT_WRITERS: Record<string, string> = {
   "src/core/app/commit.ts": "commits a turn's held effects",
   "src/features/tasks/app/execute.ts":
     "the task tools' effect, called only by core:execute",
-  "src/features/evals/adapters/team-tools.ts":
+  "src/features/evals/adapters/in/mcp/team-tools.ts":
     "propose_change's effect, run only after the human's grant (ADR 0162)",
-  "src/features/evals/adapters/run-tool.ts":
+  "src/features/evals/adapters/in/mcp/run-tool.ts":
     "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
-  "src/features/evals/adapters/reports.ts":
+  "src/features/evals/adapters/in/mcp/reports.ts":
     "report_behaviour's execute, run only after the gate allowed the call, creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
   "src/features/plugins/app/unregister.ts":
     "plugins remove --force: the human's operator command cancels the plugin's tasks (ADR 0154)",
-  "src/features/evals/adapters/labelling.ts":
+  "src/features/evals/adapters/in/timer/labelling.ts":
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
 };
 const EFFECT_WRITE =

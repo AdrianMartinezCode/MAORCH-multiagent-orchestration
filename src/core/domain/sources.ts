@@ -1,7 +1,7 @@
 // Outside event sources from `config/events.json` (ADR 0038) and each
 // agent's `agents/<id>/events.json` (ADR 0085): the rules. Each bad entry is
 // reported and skipped; the rest still load. The files are read in
-// adapters/definitions/sources.ts.
+// adapters/out/definitions/sources.ts.
 import { qualified } from "./plugin-ids.ts";
 import type { AgentId } from "./types.ts";
 

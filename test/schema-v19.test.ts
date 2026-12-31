@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_SCHEMA_VERSION,
   openDatabase,
-} from "../src/adapters/sqlite/schema.ts";
+} from "../src/adapters/out/sqlite/schema.ts";
 
 const AUDIT_COLUMNS = [
   "facts_json",

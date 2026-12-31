@@ -1,5 +1,5 @@
 // How an agent's skills are named and where Claude Code finds them (ADR 0078,
-// 0127). Pure; reading the SKILL.md files is adapters/definitions/skills.ts.
+// 0127). Pure; reading the SKILL.md files is adapters/out/definitions/skills.ts.
 import { join } from "node:path";
 import type { SkillDef } from "./agent-spec.ts";
 import { pluginRootOfAgent } from "./plugin-root.ts";
