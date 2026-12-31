@@ -25,7 +25,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
-import { taskPorts } from "../support/tasks.ts";
+import { withTasks } from "../support/tasks.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
 export const T = {
@@ -269,15 +269,14 @@ export class World {
     const { gate, gateInputs } = this.scriptedGate(result);
     const audit: AuditEntry[] = [];
     const store = this.auditedStore(audit);
-    const deps: TaskServiceDeps = {
+    const deps: TaskServiceDeps = withTasks({
       clock: systemClock,
       ids: systemIds,
       store,
-      tasks: taskPorts(store),
       gate,
       workspace: hostPorts.workspace,
       definitions: fsDefinitions(this.agentsDir),
-    };
+    });
     return { deps, gateInputs, audit };
   }
 

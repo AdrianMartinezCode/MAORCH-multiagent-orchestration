@@ -22,7 +22,7 @@ import { systemClock } from "../../clock.ts";
 import { gitRepo } from "../../git.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { taskPorts } from "../../support/tasks.ts";
+import { withTasks } from "../../support/tasks.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -62,15 +62,15 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const deps = () => ({
-  clock: systemClock,
-  ids: systemIds,
-  store,
-  tasks: taskPorts(store),
-  definitions: fsDefinitions(agentsDir),
-  workspace: hostPorts.workspace,
-  ...prolog(agentsDir),
-});
+const deps = () =>
+  withTasks({
+    clock: systemClock,
+    ids: systemIds,
+    store,
+    definitions: fsDefinitions(agentsDir),
+    workspace: hostPorts.workspace,
+    ...prolog(agentsDir),
+  });
 const trial = () => join(root, "data", "evals", "workspaces", "e_1", "case-1");
 
 describe("evalTasks", () => {

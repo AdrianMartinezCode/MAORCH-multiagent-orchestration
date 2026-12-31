@@ -11,8 +11,8 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { decideApproval } from "../src/core/app/approvals.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { dismissStale } from "../src/core/app/dismiss.ts";
-import { cancelTask } from "../src/core/app/task-service.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { CancelTaskCommand } from "../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { answerQuestion } from "../src/features/questions/app/answer.ts";
 import { systemClock } from "./clock.ts";
@@ -20,7 +20,7 @@ import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -51,19 +51,16 @@ describe("dismissal on cancel", () => {
     const q = pendingQuestion(h.store, "task:t_a");
     const agentsDir = join(h.root, "agents");
     h.setup({ planner: [] });
-    await cancelTask(
-      {
-        ids: systemIds,
-        clock: systemClock,
-        store: h.store,
-        tasks: taskPorts(h.store, bus),
-        definitions: fsDefinitions(agentsDir),
-        workspace: hostPorts.workspace,
-        events: bus,
-        ...prolog(agentsDir),
-      },
-      "external:term",
-      "t_a",
+    await taskApi({
+      ids: systemIds,
+      clock: systemClock,
+      store: h.store,
+      definitions: fsDefinitions(agentsDir),
+      workspace: hostPorts.workspace,
+      events: bus,
+      ...prolog(agentsDir),
+    }).cancelTask.execute(
+      new CancelTaskCommand("external:term", "t_a", "external"),
     );
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
