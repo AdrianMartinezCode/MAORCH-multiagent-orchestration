@@ -14,6 +14,8 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **Also kept:** an unfinished merge, cherry-pick, revert, rebase or bisect; refs under `refs/worktree/` or `refs/rewritten/`; a branch a rebase or bisect in any worktree works on; a `.env` file or a repository of its own under `build/`, `dist/` or `coverage/`.
 
+**A write starts the grace period again.** The last write of the branch or folder (folder, reflog and ref file times, commit times) counts for every item, also one whose task the database knows, so that a restored branch is not deleted at the next sweep.
+
 **Deleted commits are saved for 30 days.** Before a branch or a detached HEAD goes, its commit, and the commits only its reflog or the worktree's HEAD reflog holds, are written under `refs/agentbus/swept/<date>/<name>/<sha>` and read back. Nothing is deleted when that fails. `worktrees --restore <name>` (a branch, a folder or a saved ref) puts the branch back, only where there is none. A sweep deletes a ref older than 30 days only when it is the sweep's own: its own tag on a commit, a name that matches the tag's date, name and sha, and unchanged since it was read.
 
 **A first sweep removes at most 10 per repository**, later ones 100. "First" means the report holds no line yet for that repository.
@@ -69,7 +71,7 @@ Saved refs:
 - `git push --mirror` by hand would push the saved refs.
 - Refs expire only in repositories a sweep still knows; elsewhere they stay.
 - They are written before the last checks, so an item kept after all can leave refs that no report line names.
-- `--restore` brings back the branch only, not the folder's files. The 3 days of grace of an item whose task the database knows count from the task, not from the restore, so a restored branch with no worktree can be swept again at the next sweep.
+- `--restore` brings back the branch only, not the folder's files. The restored branch waits out its grace period again, then can be swept. Where the branch was still there, `--restore` writes nothing and no grace starts.
 
 Removals cut short:
 

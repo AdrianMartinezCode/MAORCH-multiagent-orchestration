@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   applySweep,
@@ -131,17 +131,19 @@ const gh: Gh = async (args) =>
 const now = () => Date.now() + 30 * DAY;
 
 /** Plans and applies. */
-async function sweep(
-  readProcesses: () => Promise<ProcessScan> = noProcesses,
-): Promise<SweepEntry[]> {
+async function planAndApply({
+  readProcesses = noProcesses,
+  planScan = noProcesses,
+  clock = now,
+} = {}) {
   const planned = await planSweep({
     store,
     definitions: fsDefinitions(agents),
     worktreesDir: trees,
     gh,
     fetch: true,
-    now,
-    readProcesses: noProcesses,
+    now: clock,
+    readProcesses: planScan,
   });
   const report = await applySweep(
     {
@@ -149,12 +151,19 @@ async function sweep(
       gh,
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),
-      now,
+      now: clock,
       readProcesses,
     },
     planned,
   );
-  return report.entries;
+  return { planned, report };
+}
+
+async function sweep(
+  readProcesses: () => Promise<ProcessScan> = noProcesses,
+  clock = now,
+): Promise<SweepEntry[]> {
+  return (await planAndApply({ readProcesses, clock })).report.entries;
 }
 
 /** A completed task and its worktree. */
@@ -458,6 +467,37 @@ describe("restoreSaved", () => {
     expect(result.ok).toBe(true);
     expect(result.lines.join("\n")).toMatch(/swept again/);
   });
+
+  it.each<[string, boolean]>([
+    ["with a reflog", true],
+    ["without a reflog", false],
+  ])(
+    "gives a known task's restored branch its grace period again, %s",
+    async (_, reflog) => {
+      git(repo, "config", "core.logAllRefUpdates", String(reflog));
+      // The task and its commit are old: only the restore is recent.
+      const past = Date.now() - 10 * DAY;
+      vi.useFakeTimers({ toFake: ["Date"], now: past });
+      const item = done();
+      vi.useRealTimers();
+      expect(Date.parse(store.tasks.get(item.id)?.updatedAt ?? "")).toBe(past);
+      write(item.wt, "w.txt", "work\n");
+      git(item.wt, "add", "-A");
+      const date = new Date(past).toISOString();
+      gitAt(date, "-C", item.wt, "commit", "-qm", "work");
+      git(item.wt, "push", "-q", "origin", "HEAD:main");
+      expect(entryOf(await sweep(), item.folder).action).toBe("removed");
+      expect((await restoreSaved([repo], item.branch)).ok).toBe(true);
+      const log = join(repo, ".git", "logs", "refs", "heads", item.branch);
+      expect(existsSync(log)).toBe(reflog);
+
+      await sweep(noProcesses, () => Date.now());
+      expect(hasBranch(item.branch)).toBe(true);
+
+      await sweep(noProcesses, () => Date.now() + 4 * DAY);
+      expect(hasBranch(item.branch)).toBe(false);
+    },
+  );
 });
 
 describe("expireSaved keeps a ref it cannot trust the date of", () => {
