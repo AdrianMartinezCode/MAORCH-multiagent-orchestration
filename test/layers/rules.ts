@@ -137,12 +137,7 @@ export type AppPair = readonly [from: string, to: string];
  * entity's in port instead). Add one only while a slice needs it; the test fails on a pair no
  * import uses.
  */
-export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
-  // The turn's task tools run on today's chain and read its context; E7
-  // removes these two.
-  ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],
-  ["src/core/engine/task-tools/prepare-task.ts", "src/core/app/chain/types.ts"],
-];
+export const LEGACY_APP_IMPORTS: readonly AppPair[] = [];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
 const BRIDGE = new Set([
@@ -628,6 +623,7 @@ function suffixFits(suffix: string, place: Place): boolean {
     case "mapper":
       return layer === "adapters";
     case "process":
+    case "registry":
       return layer === "engine";
     case "domain-service":
       return layer === "domain";
@@ -657,6 +653,7 @@ function requiredExport(
     "error",
     "request",
     "process",
+    "registry",
     "domain-service",
     ...PORT_SUFFIXES,
   ];

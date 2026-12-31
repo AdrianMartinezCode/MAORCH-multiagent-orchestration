@@ -1,11 +1,11 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext, ChainState } from "../../app/chain/types.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
 import { replyVia } from "../../task/domain/model/task-relation.ts";
 import { ListSubtasksQuery } from "../../task/queries/list-subtasks/list-subtasks.query.ts";
 import { ListTasksQuery } from "../../task/queries/list-tasks/list-tasks.query.ts";
+import type { ChainContext, ChainState } from "../tool-call/interceptor.ts";
 import { taskLineResponse, taskResponse } from "./task.response.ts";
 import { asTask } from "./task-action.ts";
 
@@ -54,7 +54,7 @@ export function executeTask(
       return `task ${taskId} becomes ${task.state} when your turn ends`;
     }
     case "reply_task": {
-      const chain = ctx.approvals.store.tasks.chain(task.taskId);
+      const chain = ctx.store.tasks.chain(task.taskId);
       const via = replyVia(chain, spec.id);
       ctx.taskOps.push({
         op: "reply",
@@ -76,7 +76,7 @@ export function executeTask(
       return `task ${task.taskId} is canceled when your turn ends`;
     // Reads answer at once; they change nothing (ADR 0090).
     case "get_task": {
-      const store = ctx.approvals.store;
+      const store = ctx.store;
       const found = store.tasks.get(task.taskId);
       // `prepare` already stopped a read of a missing task with this text.
       if (!found) return `error: no task ${task.taskId}`;

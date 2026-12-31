@@ -1,6 +1,6 @@
 // What tests ask of the subscription's use cases, over one store.
 
-import type { EntityDeps } from "../../src/core/app/act.ts";
+import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";
 import { ClaimSubscriptionsCommand } from "../../src/core/subscription/commands/claim-subscriptions/claim-subscriptions.command.ts";

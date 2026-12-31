@@ -96,7 +96,7 @@ export const MEMORY_TOOLS: FeatureTool[] = SPECS.map((t) => ({
   execute: (action, ctx) =>
     runMemoryTool(asMemory(action), {
       spec: ctx.spec,
-      store: ctx.approvals.store,
+      store: ctx.store,
       thread: ctx.trigger.thread,
       tag: ctx.trigger.id,
       memoryRoot: ctx.agent.memoryRoot,

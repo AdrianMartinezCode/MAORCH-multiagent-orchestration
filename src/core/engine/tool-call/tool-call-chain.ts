@@ -4,7 +4,7 @@ import {
   type EffectSink,
   type Interceptor,
   STAGES,
-} from "./types.ts";
+} from "./interceptor.ts";
 
 export { STAGES };
 

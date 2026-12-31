@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
-import { toAction } from "../src/core/app/tools.ts";
+import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";

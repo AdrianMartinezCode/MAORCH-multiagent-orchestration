@@ -9,9 +9,10 @@ import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
+import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
+import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
@@ -49,7 +50,7 @@ function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
     store: h.store,
     tasks: taskPorts(h.store, over.events),
     clock: systemClock,
-    cancels: new CancelRegistry(systemClock),
+    cancels: new RunningTurnRegistry(systemClock),
     stallMs: STALL,
     parallel: 4,
     ...over,
@@ -228,7 +229,7 @@ describe("the heartbeat of a running turn", () => {
   function running() {
     const base = Date.now();
     let t = base;
-    const registry = new CancelRegistry(testClock(() => t));
+    const registry = new RunningTurnRegistry(testClock(() => t));
     const events = new EventBus();
     registry.follow(events);
     const { task, message } = startTask("lead");
@@ -410,7 +411,7 @@ describe("work that is not stuck is left alone", () => {
   });
 
   it("no free slot: as many running turns as the parallel limit", () => {
-    const registry = new CancelRegistry(systemClock);
+    const registry = new RunningTurnRegistry(systemClock);
     registry.start("some-other-turn");
     const { task, message } = startTask();
     const busy = deps({ cancels: registry, parallel: 1 });
@@ -649,7 +650,7 @@ describe("work that is not stuck is left alone", () => {
       {
         store: h.store,
         tasks: taskPorts(h.store),
-        cancels: new CancelRegistry(systemClock),
+        cancels: new RunningTurnRegistry(systemClock),
         events: new EventBus(),
       },
       task.thread,

@@ -10,13 +10,11 @@ import { decideToolUse } from "../../src/adapters/in/http/gate-route.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import {
-  type ActContext,
-  runTool,
-  type ToolOutcome,
-} from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import type { ToolOutcome } from "../../src/core/engine/tool-call/interceptor.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
@@ -57,7 +55,7 @@ export type Call = {
   outcome: ToolOutcome;
   gateInputs: GateInput[];
   audit: AuditEntry[];
-  ctx: ActContext;
+  ctx: ToolCallContext;
 };
 
 export class World {
@@ -169,7 +167,7 @@ export class World {
     result: GateResult,
     opts: { thread?: string; agent?: string; trigger?: Message } = {},
   ): {
-    ctx: ActContext;
+    ctx: ToolCallContext;
     project: TestProject;
     gateInputs: GateInput[];
     audit: AuditEntry[];
@@ -189,7 +187,7 @@ export class World {
       },
     };
     const project = fsProject(this.agentsDir);
-    const ctx: ActContext = {
+    const ctx: ToolCallContext = {
       trigger,
       spec: agent.load(),
       agent,
@@ -205,7 +203,8 @@ export class World {
       }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { ...approvalApi({ store: this.store }), store: this.store },
+      approvals: approvalApi({ store: this.store }),
+      store: this.store,
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],
@@ -261,7 +260,7 @@ export class World {
     const { gate, gateInputs } = this.scriptedGate(result);
     const audit: AuditEntry[] = [];
     const events: unknown[] = [];
-    const turn = new TurnRegistry(systemIds).open({
+    const turn = new OpenTurnRegistry(systemIds).open({
       agent: new Agent({
         dir: join(this.agentsDir, "lead"),
         memoryRoot: this.memoryRoot,

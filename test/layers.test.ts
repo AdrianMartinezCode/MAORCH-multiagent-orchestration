@@ -171,7 +171,7 @@ it("classifies paths into layers", () => {
   expect(layer("src/ports/store/store.ts")).toBe("ports");
   expect(layer("src/adapters/out/sqlite/rows.ts")).toBe("adapters");
   expect(layer("src/act.ts")).toBe("unplaced");
-  expect(layer("src/core/app/act.ts")).toBe("app");
+  expect(layer("src/core/app/plugins-env.ts")).toBe("app");
 });
 
 const TASK = "src/core/task";
@@ -562,6 +562,8 @@ it("a suffix must be known and sit in its folder", () => {
     ["src/core/shared/b.error.ts", "class BError", ""],
     ["src/core/shared/b.clock.ts", "interface BClock", ""],
     ["src/core/engine/b.process.ts", "class BProcess", ""],
+    ["src/core/shared/c.registry.ts", "class CRegistry", "registry"],
+    ["src/core/engine/c.registry.ts", "class CRegistry", ""],
     ["src/core/engine/b.gateway.ts", "interface BGateway", ""],
     [`${TASK}/domain/model/a.domain-service.ts`, "class ADomainService", ""],
     ["src/adapters/out/sqlite/a.repository.ts", "class ARepository", ""],

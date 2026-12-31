@@ -1,6 +1,6 @@
 // Records how the six agent task tools (create_task, update_task, reply_task,
 // cancel_task, get_task, list_tasks, ADR 0065, 0067, 0090) behave today, before
-// they move out of src/core/app/tools.ts, src/core/app/chain/core-steps.ts,
+// they move out of src/core/engine/tool-call/bus-tools.ts, src/core/engine/tool-call/core-steps.ts,
 // src/chain/legacy-execute.ts and src/adapters/out/swipl/facts.ts into a feature module.
 // GOLDEN_RECORD=1 rewrites test/features/tasks-golden.json (then run pnpm
 // format); otherwise any difference fails. Every entry point is reached
@@ -9,7 +9,7 @@
 import { join } from "node:path";
 import { describe, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { cancelTask, createTask, replyTask } from "../support/tasks.ts";
 import { golden } from "./golden.ts";
 import {

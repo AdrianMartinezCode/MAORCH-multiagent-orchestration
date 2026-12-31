@@ -1,6 +1,6 @@
 import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import { type ApprovalContext, approvals, audit, gate } from "./core-steps.ts";
-import type { ChainState, Interceptor } from "./types.ts";
+import type { ChainState, Interceptor } from "./interceptor.ts";
 
 /** A Claude Code tool call from the HTTP hook or the SDK runner (ADR 0021, 0068). */
 export type HookContext = ApprovalContext & {

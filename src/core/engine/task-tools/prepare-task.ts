@@ -7,7 +7,6 @@ import {
   type Target,
 } from "../../agent/domain/model/team-address.ts";
 import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
-import type { ChainContext } from "../../app/chain/types.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
 import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import { Task } from "../../task/domain/model/task.ts";
@@ -17,6 +16,7 @@ import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import { CheckTaskActionQuery } from "../../task/queries/check-task-action/check-task-action.query.ts";
 import { FindDelegationFactsQuery } from "../../task/queries/find-delegation-facts/find-delegation-facts.query.ts";
 import { ResolveTaskWorkspaceQuery } from "../../task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
+import type { ChainContext } from "../tool-call/interceptor.ts";
 import { asTask } from "./task-action.ts";
 
 /**
@@ -29,7 +29,7 @@ export function prepareTask(
   ctx: ChainContext,
 ): { action: FeatureAction; team?: TeamId } | { error: string } {
   const { spec, trigger } = ctx;
-  const store = ctx.approvals.store;
+  const store = ctx.store;
   let ready: Action = asTask(action);
   let team: TeamId | undefined;
   const address = addressOf(ready);
@@ -74,7 +74,7 @@ export function taskGateFacts(
   ctx: ChainContext,
 ): NonNullable<GateInput["task"]> | undefined {
   const { spec, trigger } = ctx;
-  const store = ctx.approvals.store;
+  const store = ctx.store;
   const task = asTask(action);
   if (task.kind === "create_task") {
     const facts = ctx.tasks.findDelegationFacts.execute(

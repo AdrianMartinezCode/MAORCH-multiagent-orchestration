@@ -23,10 +23,11 @@ import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
@@ -110,7 +111,7 @@ export class TasksWorld {
   readonly gateLog: GateRecord[] = [];
   /** Audit rows written straight to the store (agentbus, task service). */
   readonly storeAudit: AuditEntry[] = [];
-  private readonly turns = new TurnRegistry(systemIds);
+  private readonly turns = new OpenTurnRegistry(systemIds);
   private readonly seen = new Map<string, number>();
   private app?: Hono;
 
@@ -270,7 +271,7 @@ export class TasksWorld {
     agent: string,
     commit: boolean,
     held: {
-      outgoing: ActContext["outgoing"];
+      outgoing: ToolCallContext["outgoing"];
       taskOps: QueuedChange[];
       audit?: AuditEntry[];
     },
@@ -303,7 +304,7 @@ export class TasksWorld {
     const a = this.loadAgent(agent);
     const audit: AuditEntry[] = [];
     const project = fsProject(this.agentsDir);
-    const ctx: ActContext = {
+    const ctx: ToolCallContext = {
       trigger,
       spec: a.load(),
       agent: a,
@@ -319,7 +320,8 @@ export class TasksWorld {
       }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { ...approvalApi({ store: this.store }), store: this.store },
+      approvals: approvalApi({ store: this.store }),
+      store: this.store,
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],

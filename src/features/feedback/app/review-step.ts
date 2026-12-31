@@ -5,14 +5,14 @@
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { FindAgentQuery } from "../../../core/agent/queries/find-agent/find-agent.query.ts";
+import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
+import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type {
   BaseContext,
   ChainContext,
   ChainState,
   Interceptor,
-} from "../../../core/app/chain/types.ts";
-import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
-import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
+} from "../../../core/engine/tool-call/interceptor.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import {
@@ -93,7 +93,8 @@ async function review(
   next: () => Promise<void>,
 ) {
   const { ctx } = state;
-  const { store, actionKeys, listPending, grant } = ctx.approvals;
+  const { store } = ctx;
+  const { actionKeys, listPending, grant } = ctx.approvals;
   const input = state.input as GateInput;
   const feedback = store.feedback.get(action.feedbackId);
   const task = feedback?.triageTaskId;
@@ -275,7 +276,7 @@ function dirOf(
   feedback: Feedback,
   scope: AmendMemory["scope"],
 ) {
-  const { store } = ctx.approvals;
+  const { store } = ctx;
   const thread =
     store.tasks.get(feedback.taskId)?.thread ?? `task:${feedback.taskId}`;
   return scopeDir(
@@ -304,7 +305,7 @@ function reviewInput(
   action: AmendMemory,
   topic: Topic | undefined,
 ): NoteReviewInput {
-  const rated = ctx.approvals.store.tasks.get(feedback.taskId);
+  const rated = ctx.store.tasks.get(feedback.taskId);
   const { rating, categories, comment, expected, givenBy, source } = feedback;
   return {
     systemPrompt: spec.systemPrompt,

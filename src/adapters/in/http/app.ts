@@ -1,11 +1,12 @@
 import { Hono } from "hono";
+import { cancelThread } from "../../../core/app/cancel.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
   TaskReads,
-} from "../../../core/app/act.ts";
-import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
-import { TurnRegistry } from "../../../core/app/turns.ts";
+} from "../../../core/engine/entity-use-cases.ts";
+import { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
 import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
@@ -94,7 +95,7 @@ export type AppDeps = {
   noAuth?: boolean;
   events?: EventPublisher & EventSubscriber;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
-  turns?: TurnRegistry;
+  turns?: OpenTurnRegistry;
   gate: ActionPolicy;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
@@ -122,7 +123,7 @@ export type AppDeps = {
   /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
   worktreesDir?: string;
   /** Running turns, so cancelling a thread stops them (ADR 0058). */
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
   /** Models, chains and routers with their health (ADR 0062). */
   models?: {
     getModelCatalog: GetModelCatalogPort;
@@ -170,7 +171,7 @@ export function createApp(deps: AppDeps): Hono {
   };
   const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
   const events = deps.events ?? new EventBus();
-  const turns = deps.turns ?? new TurnRegistry(deps.ids);
+  const turns = deps.turns ?? new OpenTurnRegistry(deps.ids);
   const { gate } = deps;
   const workspace = deps.workspace ?? gitWorkspace;
   // The server's view of each agent, kept current from live events.

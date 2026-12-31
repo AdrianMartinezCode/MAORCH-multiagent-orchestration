@@ -2,7 +2,7 @@
 // and the ledger that holds every tool step against the hook's decisions
 // (docs/plan/antigravity-cli/spec.md, fail-closed layer 4). agy can silently
 // never load our hook, so a step without an allow decision stops the turn.
-import type { OpenTurn } from "../../../core/app/turns.ts";
+import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { MetricsTracker } from "../../../core/turn/domain/model/metrics-tracker.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";

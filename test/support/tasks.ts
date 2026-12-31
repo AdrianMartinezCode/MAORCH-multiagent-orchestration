@@ -5,8 +5,6 @@ import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import type { ApprovalUseCases, EntityDeps } from "../../src/core/app/act.ts";
-import type { EffectSink } from "../../src/core/app/chain/types.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
@@ -14,8 +12,13 @@ import {
   CommitTurnCommand,
   type TurnCommit,
 } from "../../src/core/engine/commit-turn/commit-turn.command.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+} from "../../src/core/engine/entity-use-cases.ts";
 import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-turn.command.ts";
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
+import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";

@@ -10,11 +10,28 @@ import type {
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
 import { CommitTurnCommand } from "../../engine/commit-turn/commit-turn.command.ts";
+import type {
+  ApprovalUseCases,
+  CommitTasks,
+  EntityDeps,
+  TaskReads,
+} from "../../engine/entity-use-cases.ts";
+import type { RunningTurnRegistry } from "../../engine/running-turn.registry.ts";
+import { agentToolSpecs } from "../../engine/tool-call/bus-tools.ts";
+import { runTool } from "../../engine/tool-call/run-tool.ts";
+import type {
+  CommitRepositories,
+  FeatureToolRepositories,
+} from "../../engine/tool-call/tool-call-context.ts";
+import { whenFree } from "../../engine/when-free.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
 import { stepDecision } from "../../gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
-import type { Message } from "../../message/domain/model/message.ts";
+import type {
+  Message,
+  NewMessage,
+} from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import type {
@@ -35,17 +52,6 @@ import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import { MetricsTracker } from "../../turn/domain/model/metrics-tracker.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { TurnStep } from "../../turn/domain/model/turn-step.ts";
-import {
-  type ActStore,
-  type ApprovalUseCases,
-  type CommitStore,
-  type CommitTasks,
-  type EntityDeps,
-  type Outgoing,
-  runTool,
-  type TaskReads,
-} from "../act.ts";
-import type { CancelRegistry } from "../cancel.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
 import {
   type PluginsEnvSource,
@@ -53,8 +59,6 @@ import {
   taskOfThread,
 } from "../plugins-env.ts";
 import { threadContext } from "../thread-context.ts";
-import { agentToolSpecs } from "../tools.ts";
-import { whenFree } from "../when-free.ts";
 
 /** Model rounds per turn before the loop stops calling tools. */
 export const MAX_TOOL_ROUNDS = 5;
@@ -62,8 +66,8 @@ export const MAX_TOOL_ROUNDS = 5;
 export const MAX_CAPABILITY_TOOL_ROUNDS = 25;
 
 export type TurnDeps = {
-  store: CommitStore &
-    ActStore &
+  store: CommitRepositories &
+    FeatureToolRepositories &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
@@ -82,12 +86,12 @@ export type TurnDeps = {
   ids: IdGenerator;
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
   pluginsFile?: string;
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
 } & EntityDeps;
 
 /** Everything a turn produces, committed together at the end. */
 export type Effects = {
-  outgoing: Outgoing[];
+  outgoing: NewMessage[];
   audit: AuditEntry[];
   texts: string[];
   toolCalls: ToolCall[];
@@ -158,11 +162,9 @@ export async function callTool(
       clock: deps.clock,
       thread,
       tasks: deps.tasks,
-      approvals: {
-        ...deps.approvals,
-        store: deps.store,
-        ...(deps.events && { events: deps.events }),
-      },
+      approvals: deps.approvals,
+      store: deps.store,
+      ...(deps.events && { events: deps.events }),
       audit: (entry) => {
         audited = entry;
         fx.audit.push(entry);

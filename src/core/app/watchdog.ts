@@ -3,6 +3,7 @@
 // forever (ADR 0117).
 
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import type { RunningTurnRegistry } from "../engine/running-turn.registry.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { ActiveMessage } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
@@ -14,7 +15,6 @@ import { NotifyTaskCallerCommand } from "../task/commands/notify-task-caller/not
 import type { Task } from "../task/domain/model/task.ts";
 import type { FailTaskPort } from "../task/ports/in/fail-task.port.ts";
 import type { NotifyTaskCallerPort } from "../task/ports/in/notify-task-caller.port.ts";
-import type { CancelRegistry } from "./cancel.ts";
 
 /** Minutes without progress before a task counts as stalled; above the runners' 15-minute turn timer (ADR 0116). */
 export const STALL_MINUTES_DEFAULT = 20;
@@ -35,7 +35,7 @@ export type WatchdogDeps = {
     notifyTaskCaller: NotifyTaskCallerPort;
     announceEndedThreads: AnnounceEndedThreadsPort;
   };
-  cancels: CancelRegistry;
+  cancels: RunningTurnRegistry;
   events?: EventPublisher;
   /** The limit in ms; 0 turns the watchdog off. */
   stallMs: number;

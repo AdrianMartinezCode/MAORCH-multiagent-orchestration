@@ -1,6 +1,9 @@
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+} from "../../../core/engine/entity-use-cases.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../../../core/message/ports/in/end-thread.port.ts";

@@ -18,13 +18,13 @@ import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { cancelThread } from "../src/core/app/cancel.ts";
+import { Dispatcher } from "../src/core/app/dispatcher.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import {
   CANCELLED,
-  CancelRegistry,
-  cancelThread,
-} from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { systemClock } from "./clock.ts";
@@ -41,7 +41,7 @@ const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 let root: string;
 let home: string;
 let store: SqliteStore;
-let turns: TurnRegistry;
+let turns: OpenTurnRegistry;
 let bus: EventBus;
 let server: { close: () => Promise<void> };
 let port: number;
@@ -70,7 +70,7 @@ beforeEach(async () => {
     "---\nmodel: default\ncan_message: [coder]\n---\nPrompt.\n",
   );
   store = new SqliteStore(join(root, "agents.db"));
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   port = await freePort();
   const app = createApp({
@@ -110,7 +110,7 @@ function setup(
     timeoutMs?: number;
     toolWaitMs?: number;
     port?: number;
-    cancels?: CancelRegistry;
+    cancels?: RunningTurnRegistry;
     bin?: string;
   } = {},
 ) {
@@ -788,7 +788,7 @@ describe("AntigravityRunner with a fake agy", () => {
   }, 30_000);
 
   it("stops a running turn when the human cancels its thread; its send never commits", async () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const { dispatcher, outcomes } = setup(
       { steps: [send, { sleep: 8000 }] },
       { cancels },

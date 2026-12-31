@@ -7,7 +7,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { isBusy } from "../src/core/app/when-free.ts";
+import { isBusy } from "../src/core/engine/when-free.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import type {

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { ApprovalUseCases } from "../../../../core/app/act.ts";
 import { DecideApprovalCommand } from "../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
 import { ApprovalsNotGrantedError } from "../../../../core/approval/domain/errors/approvals-not-granted.error.ts";
+import type { ApprovalUseCases } from "../../../../core/engine/entity-use-cases.ts";
 import type { Caller } from "../../../../core/shared/caller.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, toolSchema } from "../tool-schema.ts";

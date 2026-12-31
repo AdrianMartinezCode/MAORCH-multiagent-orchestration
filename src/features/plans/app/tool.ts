@@ -186,7 +186,7 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
     },
     execute: (action, ctx) =>
       runPlanTool(asPlan(action), {
-        store: ctx.approvals.store,
+        store: ctx.store,
         workflows: ctx.workflows,
         agents: ctx.agents,
         spec: ctx.spec,

@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import type { ActStore, CommitStore } from "../../../core/app/act.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
-import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
-import { whenFree } from "../../../core/app/when-free.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
+import type {
+  CommitRepositories,
+  FeatureToolRepositories,
+} from "../../../core/engine/tool-call/tool-call-context.ts";
+import { whenFree } from "../../../core/engine/when-free.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
@@ -37,8 +41,8 @@ export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const MISSING_SESSION = "No conversation found with session ID";
 
 /** What the Claude runners read and write: sessions, the turn's commit, task state and the thread's counts. */
-export type ClaudeStore = CommitStore &
-  ActStore &
+export type ClaudeStore = CommitRepositories &
+  FeatureToolRepositories &
   Pick<Repositories, "sessions"> &
   Pick<MessageQueue, "release" | "history"> &
   Pick<ThreadReader, "threadTurns" | "threadTainted">;
@@ -51,7 +55,7 @@ export type ClaudeRunnerDeps = {
     releaseTurn: ReleaseTurnPort;
     chargeTask: ChargeTaskPort;
   };
-  turns: TurnRegistry;
+  turns: OpenTurnRegistry;
   /** Port of the server that serves `/gate` and `/mcp`. */
   port: number;
   /** Where agent worktrees live, e.g. `data/worktrees`. */

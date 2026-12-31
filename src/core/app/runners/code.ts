@@ -6,7 +6,19 @@
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import { CommitTurnCommand } from "../../engine/commit-turn/commit-turn.command.ts";
+import type {
+  ApprovalUseCases,
+  CommitTasks,
+  EntityDeps,
+  TaskReads,
+} from "../../engine/entity-use-cases.ts";
 import { ReleaseTurnCommand } from "../../engine/release-turn/release-turn.command.ts";
+import type { RunningTurnRegistry } from "../../engine/running-turn.registry.ts";
+import type {
+  CommitRepositories,
+  FeatureToolRepositories,
+} from "../../engine/tool-call/tool-call-context.ts";
+import { whenFree } from "../../engine/when-free.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
@@ -16,23 +28,13 @@ import type { EventPublisher } from "../../shared/event.publisher.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
-import type {
-  ActStore,
-  ApprovalUseCases,
-  CommitStore,
-  CommitTasks,
-  EntityDeps,
-  TaskReads,
-} from "../act.ts";
-import type { CancelRegistry } from "../cancel.ts";
 import { HISTORY_LIMIT } from "../context.ts";
 import { threadContext } from "../thread-context.ts";
-import { whenFree } from "../when-free.ts";
 import { callTool, newEffects } from "./native.ts";
 
 export type CodeRunnerDeps = {
-  store: CommitStore &
-    ActStore &
+  store: CommitRepositories &
+    FeatureToolRepositories &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
@@ -44,7 +46,7 @@ export type CodeRunnerDeps = {
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
 } & EntityDeps;
 
 export class CodeRunner implements AgentRunner {

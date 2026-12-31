@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ListAgentsQuery } from "../../../../core/agent/queries/list-agents/list-agents.query.ts";
 import { ListTeamsQuery } from "../../../../core/agent/queries/list-teams/list-teams.query.ts";
-import type { AgentUseCases } from "../../../../core/app/act.ts";
+import type { AgentUseCases } from "../../../../core/engine/entity-use-cases.ts";
 import type { Caller } from "../../../../core/shared/caller.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, text, toolSchema } from "../tool-schema.ts";

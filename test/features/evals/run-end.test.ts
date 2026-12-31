@@ -8,8 +8,8 @@ import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
-import { CancelRegistry } from "../../../src/core/app/cancel.ts";
 import { findStalled } from "../../../src/core/app/watchdog.ts";
+import { RunningTurnRegistry } from "../../../src/core/engine/running-turn.registry.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import {
@@ -193,7 +193,7 @@ describe("the run starter's end message", () => {
           {
             store: w.store,
             tasks: taskPorts(w.store),
-            cancels: new CancelRegistry(systemClock),
+            cancels: new RunningTurnRegistry(systemClock),
             stallMs: 1,
             parallel: 1,
             clock: systemClock,

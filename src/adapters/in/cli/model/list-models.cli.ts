@@ -1,5 +1,5 @@
 import { ListAgentSpecsQuery } from "../../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import type { EntityDeps } from "../../../../core/app/act.ts";
+import type { EntityDeps } from "../../../../core/engine/entity-use-cases.ts";
 import type { FindModelKindPort } from "../../../../core/model/ports/in/find-model-kind.port.ts";
 import type { GetModelCatalogPort } from "../../../../core/model/ports/in/get-model-catalog.port.ts";
 import { FindModelKindQuery } from "../../../../core/model/queries/find-model-kind/find-model-kind.query.ts";

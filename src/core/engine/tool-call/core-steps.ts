@@ -1,6 +1,5 @@
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
 import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
 import {
   addressedTo,
@@ -19,16 +18,16 @@ import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
-import type { ToolOutcome } from "../act.ts";
-import { runCapabilityTool } from "../capability-tool.ts";
-import { runCodeTool } from "../code-tool.ts";
-import { toAction } from "../tools.ts";
+import { toAction } from "./bus-tools.ts";
 import type {
   BaseContext,
   ChainContext,
   ChainState,
   Interceptor,
-} from "./types.ts";
+  ToolOutcome,
+} from "./interceptor.ts";
+import { runCapabilityTool } from "./run-capability-tool.ts";
+import { runCodeTool } from "./run-code-tool.ts";
 
 const stop = (state: ChainState, error: string) => {
   state.outcome = { content: `error: ${error}` };
@@ -112,8 +111,8 @@ const guards: Interceptor = {
     if (isFeatureAction(action)) return featureGuards(state, action, next);
     // A message to a plugin's agent needs the task's workspace (ADR 0164).
     if (action.kind === "send_message") {
-      const { spec, trigger, approvals } = state.ctx;
-      const task = approvals.store.tasks.ofThread(trigger.thread);
+      const { spec, trigger, store } = state.ctx;
+      const task = store.tasks.ofThread(trigger.thread);
       const workspace = actingWorkspace(task, spec);
       if (workspace) state.facts = { workspace };
     }
@@ -169,10 +168,7 @@ export const gate: Interceptor<BaseContext> = {
 
 /** A path whose calls an approval can settle: it has the store and a trigger. */
 export type ApprovalContext = BaseContext & {
-  approvals: {
-    settle: SettleApprovalPort;
-    store: Pick<Repositories, "tasks">;
-  };
+  approvals: { settle: SettleApprovalPort };
   trigger: Message;
 };
 

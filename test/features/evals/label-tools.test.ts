@@ -8,7 +8,7 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext } from "../../../src/core/app/chain/types.ts";
+import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { labellingView } from "../../../src/features/evals/app/labelling.ts";
 import { blobSha, splitOf } from "../../../src/features/evals/domain/judge.ts";
@@ -136,7 +136,7 @@ function ctx(): ChainContext {
       labelsEvals: true,
     },
     trigger: { thread: "task:t_label" },
-    approvals: { store: { tasks: { get, chain, children }, evals } },
+    store: { tasks: { get, chain, children }, evals },
     projectRoot: { definitionsDir: repo },
     agents: {
       find: {

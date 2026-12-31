@@ -32,6 +32,7 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **Port** (in) | The use case as others see it | `CreateTaskPort` |
 | **UseCase** | One thing the application does: the steps, in order | `CreateTaskUseCase` |
 | **Process** | Something that runs until stopped. Only in `engine/` | `DispatcherProcess`, `WatchdogProcess` |
+| **Registry** | What is alive in this process now, in memory, gone after a restart. Only in `engine/` | `RunningTurnRegistry`, `OpenTurnRegistry` |
 
 ## In the adapters
 

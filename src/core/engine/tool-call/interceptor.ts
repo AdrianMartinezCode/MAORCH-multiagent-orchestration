@@ -5,7 +5,7 @@ import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
-import type { ActContext, ToolOutcome } from "../act.ts";
+import type { ToolCallContext } from "./tool-call-context.ts";
 
 /** The fixed stage order of the tool-call chain (ADR 0128, 0129). */
 export const STAGES = [
@@ -52,7 +52,7 @@ export type BaseContext = {
 };
 
 /** The context of a bus tool call (native and agentbus paths). */
-export type ChainContext = ActContext & BaseContext;
+export type ChainContext = ToolCallContext & BaseContext;
 
 /** What the steps know about one call so far; a step fills in its part. */
 export type ChainState<C extends BaseContext = ChainContext> = {
@@ -87,3 +87,5 @@ export type Interceptor<C extends BaseContext = ChainContext> = {
   core?: boolean;
   run(state: ChainState<C>, next: () => Promise<void>): Promise<void>;
 };
+
+export type ToolOutcome = { content: string; decision?: GateResult };

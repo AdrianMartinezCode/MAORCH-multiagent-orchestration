@@ -1,6 +1,6 @@
 // Agents and teams over HTTP: what the page's Agents tab reads.
 import type { Hono } from "hono";
-import type { AgentUseCases } from "../../../../core/app/act.ts";
+import type { AgentUseCases } from "../../../../core/engine/entity-use-cases.ts";
 import { listTurnStepsRoute } from "../turn/list-turn-steps.route.ts";
 import { type FindAgentRouteDeps, findAgentRoute } from "./find-agent.route.ts";
 import {

@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { cancelThread } from "../src/core/app/cancel.ts";
 import {
   CANCELLED,
-  CancelRegistry,
-  cancelThread,
-} from "../src/core/app/cancel.ts";
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { stateAfter } from "../src/core/turn/domain/model/live-turn.ts";
 import { main } from "../src/main/cli-main.ts";
@@ -71,7 +71,7 @@ describe("store.cancelThread (ADR 0058)", () => {
 
 describe("cancelling a native turn", () => {
   it("stops before the next round and commits nothing", async () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));

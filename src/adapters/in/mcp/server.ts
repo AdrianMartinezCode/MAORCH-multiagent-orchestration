@@ -6,13 +6,17 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
-import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
-import { runTool, type TaskReads } from "../../../core/app/act.ts";
-import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
-import { agentToolSpecs } from "../../../core/app/tools.ts";
-import type { OpenTurn } from "../../../core/app/turns.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+  TaskReads,
+} from "../../../core/engine/entity-use-cases.ts";
+import type { OpenTurn } from "../../../core/engine/open-turn.ts";
+import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
+import { agentToolSpecs } from "../../../core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../../core/engine/tool-call/run-tool.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import { stepDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
@@ -39,7 +43,7 @@ export type AgentbusDeps = {
   clock: Clock;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
 } & EntityDeps;
 
 /**
@@ -101,7 +105,9 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       ids: deps.ids,
       clock: deps.clock,
       thread: threadContext(deps.store, turn.message),
-      approvals: { ...deps.approvals, store: deps.store, events: deps.events },
+      approvals: deps.approvals,
+      store: deps.store,
+      events: deps.events,
       tasks: deps.tasks,
       // The call already happened; write its decision now, like the hook does.
       audit: (entry) => {

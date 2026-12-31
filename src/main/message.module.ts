@@ -3,9 +3,9 @@
 // lifecycle module takes them, so this one is built first.
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
-import type { AgentUseCases } from "../core/app/act.ts";
 import { DismissApprovalsUseCase } from "../core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
 import { ListOpenApprovalsUseCase } from "../core/approval/queries/list-open-approvals/list-open-approvals.use-case.ts";
+import type { AgentUseCases } from "../core/engine/entity-use-cases.ts";
 import { AnnounceEndedThreadsUseCase } from "../core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { DismissAllStaleWaitsUseCase } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.use-case.ts";
 import { DismissStaleWaitsUseCase } from "../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.use-case.ts";

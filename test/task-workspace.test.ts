@@ -36,7 +36,7 @@ const createTask = (
 const listAgents = ({ tasks }: Deps, caller: Caller) =>
   tasks.listAgents.execute(new ListAgentsQuery(caller));
 
-import { toAction } from "../src/core/app/tools.ts";
+import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";

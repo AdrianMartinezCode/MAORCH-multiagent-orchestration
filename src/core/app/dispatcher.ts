@@ -7,6 +7,11 @@ import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.t
 import { ReleaseTurnCommand } from "../engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../engine/release-turn/release-turn.port.ts";
 import {
+  CANCELLED,
+  type RunningTurnRegistry,
+} from "../engine/running-turn.registry.ts";
+import { isBusy, logBusy, whenFree } from "../engine/when-free.ts";
+import {
   auditDetail,
   describeDecision,
 } from "../gate/domain/model/gate-result.ts";
@@ -24,9 +29,7 @@ import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
 import type { StartTaskRunPort } from "../task/ports/in/start-task-run.port.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
-import { CANCELLED, type CancelRegistry } from "./cancel.ts";
 import { threadContext } from "./thread-context.ts";
-import { isBusy, logBusy, whenFree } from "./when-free.ts";
 
 export type DispatcherDeps = {
   store: Transactional &
@@ -64,7 +67,7 @@ export type DispatcherDeps = {
   events?: EventPublisher;
   onTurn?: (outcome: TurnOutcome) => void;
   /** Running turns the human can cancel (ADR 0058). */
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
 };
 
 /** The gate's fail-closed rule (ADR 0031): the rules did not load or answer. */

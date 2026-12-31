@@ -32,12 +32,12 @@ import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import { CancelRegistry } from "../core/app/cancel.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
-import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
+import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
+import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.factory.ts";
@@ -186,8 +186,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ),
     );
   });
-  const turns = new TurnRegistry(ids);
-  const cancels = new CancelRegistry(clock);
+  const turns = new OpenTurnRegistry(ids);
+  const cancels = new RunningTurnRegistry(clock);
   cancels.follow(events);
   const token = ids.token();
   const { serverRoot } = entities.projectRoot;

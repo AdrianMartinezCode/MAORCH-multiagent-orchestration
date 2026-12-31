@@ -1,21 +1,21 @@
 import type { Context } from "hono";
-import type { ApprovalUseCases } from "../../../core/app/act.ts";
+import { threadContext } from "../../../core/app/thread-context.ts";
+import type { ApprovalUseCases } from "../../../core/engine/entity-use-cases.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import { type OpenTurn, TASK_PREFIX } from "../../../core/engine/open-turn.ts";
 import {
   HOOK_STEPS,
   type HookContext,
-} from "../../../core/app/chain/hook-steps.ts";
-import { newEffectSink, runChain } from "../../../core/app/chain/run.ts";
+} from "../../../core/engine/tool-call/hook-steps.ts";
 import type {
   ChainState,
   EffectSink,
   ToolPath,
-} from "../../../core/app/chain/types.ts";
-import { threadContext } from "../../../core/app/thread-context.ts";
+} from "../../../core/engine/tool-call/interceptor.ts";
 import {
-  type OpenTurn,
-  TASK_PREFIX,
-  type TurnRegistry,
-} from "../../../core/app/turns.ts";
+  newEffectSink,
+  runChain,
+} from "../../../core/engine/tool-call/tool-call-chain.ts";
 import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
 import {
   describeDecision,
@@ -96,7 +96,7 @@ export async function decideToolUse(
       audit: (entry) => deps.store.audit(entry),
       agentId: spec.id,
       messageId: turn.message.id,
-      approvals: { settle: deps.approvals.settle, store: deps.store },
+      approvals: { settle: deps.approvals.settle },
       trigger: turn.message,
       gateBase: {
         agent: spec.id,
@@ -139,7 +139,7 @@ export async function decideToolUse(
  */
 export async function gateHook(
   c: Context,
-  deps: HookDeps & { turns: TurnRegistry },
+  deps: HookDeps & { turns: OpenTurnRegistry },
 ) {
   const turn = deps.turns.get(bearer(c));
   if (!turn) return c.json({ error: "missing or bad turn token" }, 401);

@@ -12,9 +12,9 @@ import {
 } from "../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
-import type { CancelRegistry } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
+import type { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { ChatMessage } from "../src/core/model/domain/model/model-call.ts";
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
@@ -67,7 +67,7 @@ export class Harness {
       /** Rules other than rules/ (one folder per test file, see prolog.ts). */
       rulesDir?: string;
       /** Running turns a test can cancel (ADR 0058). */
-      cancels?: CancelRegistry;
+      cancels?: RunningTurnRegistry;
       /** Starts capability servers (ADR 0100); a fake in tests. */
       connect?: CapabilityConnector;
     } = {},

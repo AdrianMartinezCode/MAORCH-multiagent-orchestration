@@ -18,8 +18,8 @@ import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../../src/adapters/out/swipl/engine.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { CancelRegistry } from "../../src/core/app/cancel.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
 import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
@@ -278,7 +278,7 @@ export type Opened = {
   project: ReturnType<typeof fsProject>;
   memoryRoot: string;
   /** The turns whose tokens `/mcp` accepts. */
-  turns: TurnRegistry;
+  turns: OpenTurnRegistry;
   /** A request to the app with the page token; `headers` replace it. */
   request: (
     path: string,
@@ -358,9 +358,9 @@ export async function buildWorld(): Promise<World> {
     const store = new SqliteStore(db);
     current = store;
     const events = new EventBus();
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     cancels.follow(events);
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const app = createApp({
       store,
       agentsDir,

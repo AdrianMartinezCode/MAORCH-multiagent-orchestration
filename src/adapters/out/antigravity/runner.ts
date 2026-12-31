@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
-import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
-import { whenFree } from "../../../core/app/when-free.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
+import { whenFree } from "../../../core/engine/when-free.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
@@ -43,7 +44,7 @@ export type AntigravityRunnerDeps = {
   store: ClaudeStore;
   /** What ends a turn. */
   tasks: { commitTurn: CommitTurnPort; releaseTurn: ReleaseTurnPort };
-  turns: TurnRegistry;
+  turns: OpenTurnRegistry;
   /** Port of the server that serves `/gate/antigravity` and `/mcp`. */
   port: number;
   /** Where agent worktrees live. */

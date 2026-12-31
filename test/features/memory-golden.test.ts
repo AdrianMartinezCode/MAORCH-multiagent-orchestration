@@ -12,11 +12,11 @@ import { claudeSystemPrompt } from "../../src/adapters/out/claude/args.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { systemMessage } from "../../src/core/app/context.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
@@ -251,7 +251,7 @@ describe("memory golden (before feature modules phase 3)", () => {
     const audit: Parameters<World["auditedStore"]>[0] = [];
     let result: GateResult = ALLOW;
     const gateActions: unknown[] = [];
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const app = createApp({
       ids: systemIds,
       clock: systemClock,

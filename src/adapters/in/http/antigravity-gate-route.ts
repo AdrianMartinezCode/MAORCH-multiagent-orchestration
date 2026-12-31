@@ -4,11 +4,8 @@
 // for the runner to hold the stream's tool steps against
 // (docs/plan/antigravity-cli/spec.md, fail-closed layer 4).
 import type { Context } from "hono";
-import type {
-  HookCall,
-  OpenTurn,
-  TurnRegistry,
-} from "../../../core/app/turns.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { HookCall, OpenTurn } from "../../../core/engine/open-turn.ts";
 import {
   isRecord,
   keyArgument,
@@ -58,7 +55,7 @@ async function decide(
 
 export async function antigravityGateHook(
   c: Context,
-  deps: HookDeps & { turns: TurnRegistry },
+  deps: HookDeps & { turns: OpenTurnRegistry },
 ) {
   const turn = deps.turns.get(bearer(c));
   if (!turn) return c.json({ error: "missing or bad turn token" }, 401);

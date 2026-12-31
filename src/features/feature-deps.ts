@@ -2,8 +2,11 @@
 // cases (ADR 0206), the stores and the ports they call.
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
-import type { ApprovalUseCases, EntityDeps } from "../core/app/act.ts";
-import type { CancelRegistry } from "../core/app/cancel.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+} from "../core/engine/entity-use-cases.ts";
+import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
 import type { AuthenticateExternalCallerPort } from "../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
@@ -115,7 +118,7 @@ export type FeatureDeps = {
   ids: IdGenerator;
   events?: EventPublisher;
   /** Running turns, so a cancel stops them (ADR 0058). */
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
   /** How often a task's event stream looks at the store; tests make it short. */
   pollMs?: number;
   /** The plugin registry file the plugin tools read and write (ADR 0154); none means this server has no registry. */

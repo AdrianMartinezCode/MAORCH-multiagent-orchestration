@@ -2,7 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
+import { cancelThread } from "../src/core/app/cancel.ts";
+import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
@@ -92,7 +93,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
 
   it("the human cancelling a thread stops the tasks below and aborts their turns", () => {
     tree();
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const [running] = h.store.threadMessages("task:t_aa");
     const signal = cancels.start(running?.id as string);
     const events = new EventBus();
@@ -200,7 +201,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
   });
 
   it("the registry aborts turns of every thread_cancelled event", () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const events = new EventBus();
     cancels.follow(events);
     const signal = cancels.start("m1");

@@ -18,7 +18,8 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
@@ -128,7 +129,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
   const { gate } = prolog(agentsDir);
   const runner = new ClaudeSdkRunner({
     store,
-    turns: new TurnRegistry(systemIds),
+    turns: new OpenTurnRegistry(systemIds),
     gate,
     approvals: approvalApi({ store }),
     port: 7777,

@@ -1,7 +1,7 @@
 // What a Claude turn's events do, for both runners (ADR 0068): the CLI
 // runner reads them from stream-json lines, the SDK runner from query().
 
-import { type OpenTurn, TASK_PREFIX } from "../../../core/app/turns.ts";
+import { type OpenTurn, TASK_PREFIX } from "../../../core/engine/open-turn.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { ChargeTaskCommand } from "../../../core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";

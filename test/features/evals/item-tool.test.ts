@@ -9,7 +9,7 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext } from "../../../src/core/app/chain/types.ts";
+import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/in/mcp/item-tool.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { judgesEvals } from "../../../src/features/evals/app/field.ts";
@@ -80,7 +80,7 @@ function ctx(): ChainContext {
       : null;
   };
   return {
-    approvals: { store: { tasks: { get }, evals } },
+    store: { tasks: { get }, evals },
     projectRoot: { definitionsDir: repo },
     agents: {
       find: {
