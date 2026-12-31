@@ -12,6 +12,7 @@ import { SettleApprovalUseCase } from "../core/approval/commands/settle-approval
 import { CheckApprovalGrantUseCase } from "../core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import { ListApprovalsUseCase } from "../core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { ListRejectedApprovalsUseCase } from "../core/approval/queries/list-rejected-approvals/list-rejected-approvals.use-case.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Ids } from "../ports/ids.ts";
@@ -69,6 +70,7 @@ export function approvalModule({
     ),
     grant: new GrantApprovalUseCase(approvals, request, clock),
     list,
+    listRejected: new ListRejectedApprovalsUseCase(approvals),
     checkGrant,
   };
 }

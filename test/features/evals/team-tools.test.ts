@@ -333,10 +333,8 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
         root: { definitionsDir: repo.dir },
       },
       approvals: {
-        store: {
-          evals: { getRun: () => null },
-          approvals: { rejectedByPerson: () => [] },
-        },
+        store: { evals: { getRun: () => null } },
+        listRejected: { execute: () => [] },
       },
     } as unknown as ChainContext);
     repo.remove();
