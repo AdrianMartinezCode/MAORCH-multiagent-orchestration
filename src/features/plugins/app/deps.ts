@@ -1,5 +1,6 @@
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import type { TaskOpsStore } from "../../../core/app/tasks.ts";
+import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import { type PluginEntry, PluginError } from "../domain/plugin.ts";
@@ -18,6 +19,7 @@ export type PluginsDeps = {
   /** The tasks `unregister` looks at and cancels. */
   tasks: {
     store: TaskOpsStore;
+    applyTaskChanges: ApplyTaskChangesPort;
     events?: EventPublisher;
     cancels?: CancelRegistry;
   };

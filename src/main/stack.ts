@@ -51,6 +51,7 @@ import {
 } from "../core/domain/plugin-root.ts";
 import type { RunnerName } from "../core/domain/types.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
@@ -142,6 +143,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const ids = opts.ids ?? systemIds;
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
+  const events = new EventBus();
+  const tasks = taskModule({ store, events });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({
@@ -149,6 +152,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     file: opts.pluginsFile,
     serverRoot: corePluginRoot(agentsDir).serverRoot,
     store,
+    tasks,
     clock,
     warn,
   });
@@ -156,8 +160,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const workspace = gitWorkspace;
   const capabilities = capabilityHost();
   const port = opts.port === 0 ? await freePort() : opts.port;
-  const events = new EventBus();
-  const tasks = taskModule({ store, events });
   events.subscribe((e) => {
     if (e.type !== "tool_result") return;
     tasks.recordTaskToolCall.execute(
@@ -397,6 +399,7 @@ function registryRoots(opts: {
   file: string | undefined;
   serverRoot: string;
   store: Store;
+  tasks: { applyTaskChanges: ApplyTaskChangesPort };
   clock: Clock;
   warn: (line: string) => void;
 }): () => readonly PluginRoot[] {
@@ -406,6 +409,7 @@ function registryRoots(opts: {
     file,
     serverRoot: opts.serverRoot,
     store: opts.store,
+    tasks: opts.tasks,
     clock: opts.clock,
   });
   let reported = "";

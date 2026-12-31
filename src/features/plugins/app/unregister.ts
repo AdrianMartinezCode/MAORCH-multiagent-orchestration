@@ -1,5 +1,5 @@
 import { emitCancelled } from "../../../core/app/dismiss.ts";
-import { applyTaskOps } from "../../../core/app/tasks.ts";
+import { ApplyTaskChangesCommand } from "../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { PluginError } from "../domain/plugin.ts";
 import { entryOf, type PluginsDeps } from "./deps.ts";
@@ -32,14 +32,15 @@ export function unregister(
     );
   }
   const { queued, cancelled } = store.transaction(() =>
-    applyTaskOps(
-      store,
-      open.map((taskId) => ({
-        op: "cancel" as const,
-        taskId,
-        by: "human" as const,
-        reason: PLUGIN_REMOVED,
-      })),
+    deps.tasks.applyTaskChanges.execute(
+      new ApplyTaskChangesCommand(
+        open.map((taskId) => ({
+          op: "cancel" as const,
+          taskId,
+          by: "human" as const,
+          reason: PLUGIN_REMOVED,
+        })),
+      ),
     ),
   );
   emitCancelled(deps.tasks, cancelled);

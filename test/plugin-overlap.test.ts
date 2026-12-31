@@ -14,6 +14,7 @@ import { validate } from "../src/features/plugins/app/validate.ts";
 import { overlapsCore } from "../src/features/plugins/domain/overlap.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -39,7 +40,7 @@ beforeEach(() => {
     source: new DiskPluginSource({ home }),
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot: h.root,
-    tasks: { store: h.store },
+    tasks: { store: h.store, ...taskPorts(h.store) },
     coreAgents: () => CORE,
   };
 });

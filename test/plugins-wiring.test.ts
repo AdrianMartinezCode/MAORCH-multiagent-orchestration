@@ -34,6 +34,7 @@ import { type Stack, startStack } from "../src/main/stack.ts";
 import { testClock } from "./clock.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let serverRoot: string;
 let home: string;
@@ -58,7 +59,7 @@ beforeEach(() => {
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot,
     coreAgents: () => [],
-    tasks: { store },
+    tasks: { store, ...taskPorts(store) },
   };
 });
 afterEach(async () => {
