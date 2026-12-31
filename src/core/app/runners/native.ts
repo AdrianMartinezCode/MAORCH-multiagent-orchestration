@@ -33,7 +33,7 @@ import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import { type ActStore, type Outgoing, runTool } from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, commitTurn } from "../commit.ts";
+import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
 import { pluginsEnv, taskOfThread } from "../plugins-env.ts";
 import { chargeTask } from "../tasks.ts";
@@ -51,6 +51,8 @@ export type TurnDeps = {
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  /** What the turn's commit asks of the task entity. */
+  tasks: CommitTasks;
   gate: Gate;
   /** The key a grant matches, from the Prolog action term (ADR 0037). */
   actionKey: ActionKey;
@@ -372,7 +374,7 @@ export async function runTurn(
     taskOps: fx.taskOps,
   };
   await whenFree(deps.clock, "commit turn", () =>
-    commitTurn(deps.store, commit, deps.events),
+    commitTurn(deps.store, commit, deps.tasks, deps.events),
   ).catch(charged);
   return { output };
 }

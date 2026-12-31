@@ -62,6 +62,7 @@ import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
+import { taskModule } from "./task.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -156,6 +157,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const capabilities = capabilityHost();
   const port = opts.port === 0 ? await freePort() : opts.port;
   const events = new EventBus();
+  const tasks = taskModule({ store, events });
   recordTaskToolCalls(store, events);
   const turns = new TurnRegistry(ids);
   const cancels = new CancelRegistry(clock);
@@ -239,6 +241,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
 
   const native = new NativeRunner({
     store,
+    tasks,
     gate,
     actionKey,
     workspace,
@@ -254,6 +257,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   const claudeDeps = {
     store,
+    tasks,
     turns,
     port,
     events,
@@ -266,6 +270,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     "claude-cli": new ClaudeCodeRunner(claudeDeps),
     "antigravity-cli": new AntigravityRunner({
       store,
+      tasks,
       turns,
       port,
       events,
@@ -274,6 +279,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     }),
     code: new CodeRunner({
       store,
+      tasks,
       gate,
       actionKey,
       ids,

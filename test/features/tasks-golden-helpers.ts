@@ -47,6 +47,7 @@ import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { taskPorts } from "../support/tasks.ts";
 import { Masker } from "./golden.ts";
 
 export type Args = Record<string, unknown>;
@@ -271,13 +272,17 @@ export class TasksWorld {
       this.store.complete(trigger.id);
       return {};
     }
-    commitTurn(this.store, {
-      trigger,
-      agent,
-      output: "",
-      toolCalls: [],
-      ...held,
-    });
+    commitTurn(
+      this.store,
+      {
+        trigger,
+        agent,
+        output: "",
+        toolCalls: [],
+        ...held,
+      },
+      taskPorts(this.store),
+    );
     return { committed: this.changed() };
   }
 
@@ -472,13 +477,17 @@ export class TasksWorld {
           });
         }
         const output = `done by ${agent.id}`;
-        commitTurn(store, {
-          trigger: message,
-          agent: agent.id,
-          output,
-          toolCalls: [],
-          outgoing: [],
-        });
+        commitTurn(
+          store,
+          {
+            trigger: message,
+            agent: agent.id,
+            output,
+            toolCalls: [],
+            outgoing: [],
+          },
+          taskPorts(store),
+        );
         return { status: "done", output };
       },
     };

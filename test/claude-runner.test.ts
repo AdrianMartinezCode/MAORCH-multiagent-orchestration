@@ -28,6 +28,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
@@ -102,6 +103,7 @@ function setup(
     port,
     worktreesDir: join(root, "worktrees"),
     events: bus,
+    tasks: taskPorts(store, bus),
     bin: FAKE,
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
     ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),

@@ -19,6 +19,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -45,13 +46,17 @@ const releases =
   (m) =>
     releaseOrCancelled(h.store, m, error);
 const finishes: Step = (m) => {
-  commitTurn(h.store, {
-    trigger: m,
-    agent: m.to,
-    output: "All done.",
-    toolCalls: [],
-    outgoing: [],
-  });
+  commitTurn(
+    h.store,
+    {
+      trigger: m,
+      agent: m.to,
+      output: "All done.",
+      toolCalls: [],
+      outgoing: [],
+    },
+    taskPorts(h.store),
+  );
   return { status: "done", output: "All done." };
 };
 

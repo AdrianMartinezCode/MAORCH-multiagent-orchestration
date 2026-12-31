@@ -11,6 +11,7 @@ import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -59,6 +60,7 @@ describe("turn steps", () => {
       gate: prolog(join(h.root, "agents")).gate,
       ...hostPorts,
       definitions: fsDefinitions(join(h.root, "agents")),
+      tasks: taskPorts(h.store),
       models: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
     };
     await expect(

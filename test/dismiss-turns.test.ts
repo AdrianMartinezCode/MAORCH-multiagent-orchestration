@@ -16,6 +16,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -58,6 +59,7 @@ function commit(agent: string, extra: Partial<TurnCommit> = {}) {
   commitTurn(
     h.store,
     { trigger, agent, output: "", toolCalls: [], outgoing: [], ...extra },
+    taskPorts(h.store, bus),
     bus,
   );
   return trigger;

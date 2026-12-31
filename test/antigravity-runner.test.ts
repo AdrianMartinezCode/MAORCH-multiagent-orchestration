@@ -33,6 +33,7 @@ import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
@@ -118,6 +119,7 @@ function setup(
     port: opts.port ?? port,
     worktreesDir: join(root, "worktrees"),
     events: bus,
+    tasks: taskPorts(store, bus),
     bin: opts.bin ?? FAKE,
     home,
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),

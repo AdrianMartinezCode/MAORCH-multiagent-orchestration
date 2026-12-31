@@ -24,6 +24,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { taskPorts } from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -145,6 +146,7 @@ function setup(script = SCRIPT) {
     gate,
     models: () => fake,
     ...hostPorts,
+    tasks: taskPorts(store),
     definitions: {
       ...definitions,
       root: { ...definitions.root, definitionsDir: repo.dir },

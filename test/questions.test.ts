@@ -26,6 +26,7 @@ import {
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -127,6 +128,7 @@ describe("a native agent asks", () => {
       gate: prolog(join(h.root, "agents")).gate,
       ...hostPorts,
       definitions: fsDefinitions(join(h.root, "agents")),
+      tasks: taskPorts(h.store),
       models: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
     };
     await expect(

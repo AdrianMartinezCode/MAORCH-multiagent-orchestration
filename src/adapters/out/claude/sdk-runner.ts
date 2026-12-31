@@ -9,7 +9,7 @@ import {
   query,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { ActionKey } from "../../../core/app/approvals.ts";
-import { commitTurn } from "../../../core/app/commit.ts";
+import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
@@ -42,6 +42,8 @@ export type QueryFn = typeof query;
 
 export type SdkRunnerDeps = {
   store: ClaudeStore;
+  /** What the turn's commit asks of the task entity. */
+  tasks: CommitTasks;
   turns: TurnRegistry;
   gate: Gate;
   actionKey: ActionKey;
@@ -372,7 +374,12 @@ export class ClaudeSdkRunner implements AgentRunner {
           chargedUsd: events.chargedUsd,
         };
         await whenFree(systemClock, "commit turn", () =>
-          commitTurn(this.deps.store, commit, this.deps.events),
+          commitTurn(
+            this.deps.store,
+            commit,
+            this.deps.tasks,
+            this.deps.events,
+          ),
         );
         await whenFree(systemClock, "save session", () => events.saveTotals());
         return { status: "done", output: result.text };

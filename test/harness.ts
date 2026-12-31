@@ -23,6 +23,7 @@ import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 export const { text, toolCall } = FakeModel;
 export const send = (to: string, body: string) =>
@@ -109,6 +110,7 @@ export class Harness {
       ...hostPorts,
       definitions: fsDefinitions(join(this.root, "agents")),
       ...(opts.connect && { capabilities: capabilityHost(opts.connect) }),
+      tasks: taskPorts(store, opts.events),
     });
     const runner = new Dispatcher({
       clock: systemClock,

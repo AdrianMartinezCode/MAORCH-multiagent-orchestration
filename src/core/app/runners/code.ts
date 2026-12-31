@@ -18,7 +18,7 @@ import type { Envelope } from "../../domain/types.ts";
 import type { ActStore } from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, commitTurn } from "../commit.ts";
+import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
 import { threadContext } from "../thread-context.ts";
 import { whenFree } from "../when-free.ts";
@@ -30,6 +30,8 @@ export type CodeRunnerDeps = {
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  /** What the turn's commit asks of the task entity. */
+  tasks: CommitTasks;
   gate: Gate;
   actionKey: ActionKey;
   ids: Ids;
@@ -98,7 +100,7 @@ export class CodeRunner implements AgentRunner {
         taskOps: fx.taskOps,
       };
       await whenFree(clock, "commit turn", () =>
-        commitTurn(store, commit, events),
+        commitTurn(store, commit, this.deps.tasks, events),
       );
       return { status: "done", output };
     } catch (err) {
