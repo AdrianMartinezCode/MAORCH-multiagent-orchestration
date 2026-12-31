@@ -26,6 +26,7 @@ import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { enqueue } from "../support/messages.ts";
 import { requestApproval } from "../support/seed-approval.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
@@ -462,8 +463,10 @@ describe("approvals golden (before approvals become a feature module)", () => {
 
   it("5. an outside caller lists and decides over /mcp/external and stdio", async () => {
     const hono = app();
-    const term = w.store.externals.add("term", { canApprove: true }).token;
-    const plain = w.store.externals.add("plain").token;
+    const term = addExternal(w.store.externals, "term", {
+      canApprove: true,
+    }).token;
+    const plain = addExternal(w.store.externals, "plain").token;
     task("t_ext00001", "external:term");
     task("t_ext00002", "writer", "scribe", ["working"], "t_ext00001");
     task("t_oth00001", "external:plain", "builder");
@@ -662,7 +665,9 @@ describe("approvals golden (before approvals become a feature module)", () => {
   it("9. cancelling a task dismisses its approval", async () => {
     const hono = app();
     const { post } = api(hono);
-    const term = w.store.externals.add("term", { canApprove: true }).token;
+    const term = addExternal(w.store.externals, "term", {
+      canApprove: true,
+    }).token;
     const granted = await mcp(hono, "/mcp/external", term);
     task("t_dis00001", "external:term");
     const gone = pending("task:t_dis00001");

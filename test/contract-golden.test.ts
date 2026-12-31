@@ -21,6 +21,7 @@ import {
 } from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
 import { projectDeps } from "./support/agents.ts";
+import { addExternal } from "./support/externals.ts";
 import { enqueue } from "./support/messages.ts";
 import { seedProposal } from "./support/seed-question.ts";
 
@@ -860,7 +861,7 @@ const writes: Case[] = [
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 const hooked = auth(HOOK_SECRET);
 const outside = (o: Opened) =>
-  auth(o.store.externals.add("contract-outside").token);
+  auth(addExternal(o.store.externals, "contract-outside").token);
 /** The token of an open turn of the builder. */
 const inTurn = (o: Opened) => {
   const agent = loadAllAgents(

@@ -2,6 +2,7 @@
 // src/features/feedback/ (feature modules phase 2). GOLDEN_RECORD=1 rewrites
 // test/features/feedback-golden.json (then run pnpm lint --write to format
 // it); otherwise any difference fails.
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -21,6 +22,7 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { golden, Masker, sameNames } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -59,7 +61,7 @@ beforeEach(() => {
     port: 7777,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 

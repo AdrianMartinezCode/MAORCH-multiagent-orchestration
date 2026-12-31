@@ -25,6 +25,7 @@ import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
@@ -60,7 +61,7 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 

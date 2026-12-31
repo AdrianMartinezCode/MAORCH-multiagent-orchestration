@@ -11,6 +11,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
@@ -36,7 +37,7 @@ beforeEach(() => {
     events: bus,
     ...prolog(agentsDir),
   });
-  term = h.store.externals.add("term").token;
+  term = addExternal(h.store.externals, "term").token;
   waitingTask(h.store, "t_a", "external:term");
   waitingTask(h.store, "t_b", "agent-t_a", "t_a");
   waitingTask(h.store, "t_c", "agent-t_b", "t_b");
@@ -277,7 +278,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 
   it("trusts one caller id: another's trust does not carry over", async () => {
-    const other = h.store.externals.add("other").token;
+    const other = addExternal(h.store.externals, "other").token;
     h.store.externals.setTrustAnswers("other", true);
     ask("task:t_c");
     expect(await relay(["Yes"])).toMatchObject({ status: "proposed" });
@@ -307,7 +308,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
     h.store.externals.setTrustAnswers("term", true);
     expect(h.store.externals.get("term")?.trustsAnswers).toBe(true);
     h.store.externals.remove("term");
-    h.store.externals.add("term");
+    addExternal(h.store.externals, "term");
     expect(h.store.externals.get("term")?.trustsAnswers).toBe(false);
   });
 

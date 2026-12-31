@@ -8,6 +8,7 @@ import type { Caller } from "../src/core/domain/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { addExternal } from "./support/externals.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
@@ -255,7 +256,7 @@ describe("external milestone feed (ADR 0070)", () => {
 
   it("streams lines from now on to a caller with its token, and refuses others", async () => {
     setup();
-    const { token } = h.store.externals.add("term");
+    const { token } = addExternal(h.store.externals, "term");
     expect(
       (await app.request(`${BASE}/external/stream`, { headers: auth })).status,
     ).toBe(401);

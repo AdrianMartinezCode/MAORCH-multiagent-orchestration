@@ -21,6 +21,7 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { enqueue } from "../support/messages.ts";
 import { approvalApi, taskApi } from "../support/tasks.ts";
 
@@ -94,7 +95,7 @@ async function setup() {
     port: 7777,
     ...prolog(agentsDir),
   });
-  const token = h.store.externals.add("term").token;
+  const token = addExternal(h.store.externals, "term").token;
   const transport = new StreamableHTTPClientTransport(
     new URL(`${BASE}/mcp/external`),
     {

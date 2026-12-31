@@ -1,6 +1,7 @@
 // The real agents and teams of this repo, copied into a git sandbox and run
 // through the stack with a scripted query() (no model): the lead hands its task
 // to `architect` over MCP, as a real run does. Used by acceptance-teams.test.ts.
+
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
@@ -12,6 +13,7 @@ import type { QueryFn } from "../src/adapters/out/claude/sdk-runner.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { startStack } from "../src/main/stack.ts";
+import { addExternal } from "./support/externals.ts";
 
 export type TeamSandbox = {
   port: number;
@@ -152,7 +154,7 @@ export async function startTeamSandbox(root: string): Promise<TeamSandbox> {
   git(root, "commit", "-q", "-m", "sandbox");
 
   const store = new SqliteStore(join(root, "agents.db"));
-  const { token: externalToken } = store.externals.add("term");
+  const { token: externalToken } = addExternal(store.externals, "term");
   const systems = new Map<AgentId, string[]>();
   const stack = await startStack({
     store,

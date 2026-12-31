@@ -25,6 +25,7 @@ import { Harness } from "./harness.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
@@ -68,7 +69,7 @@ beforeEach(async () => {
     new StreamableHTTPClientTransport(new URL(`${BASE}/mcp/external`), {
       requestInit: {
         headers: {
-          authorization: `Bearer ${h.store.externals.add("desk").token}`,
+          authorization: `Bearer ${addExternal(h.store.externals, "desk").token}`,
         },
       },
       fetch: async (url, init) => app.request(String(url), init),
@@ -454,7 +455,7 @@ describe("a server with no plugin registry", () => {
       new StreamableHTTPClientTransport(new URL(`${BASE}/mcp/external`), {
         requestInit: {
           headers: {
-            authorization: `Bearer ${h.store.externals.add("bare").token}`,
+            authorization: `Bearer ${addExternal(h.store.externals, "bare").token}`,
           },
         },
         fetch: async (url, init) => bare.request(String(url), init),

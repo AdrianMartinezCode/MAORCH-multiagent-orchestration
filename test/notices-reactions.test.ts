@@ -19,6 +19,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const SHARED: Subscriber = { caller: "external:term", session: "" };
@@ -45,7 +46,7 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
   mkdirSync(join(h.root, "data", "externals"), { recursive: true });
   writeFileSync(join(h.root, "data", "externals", "term.token"), `${token}\n`);
 });

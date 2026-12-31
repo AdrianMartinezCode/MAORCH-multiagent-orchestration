@@ -1,5 +1,6 @@
 // A wake the session never showed is told by the next waiter (ADR 0174), also
 // when its task was the last one followed or the server was down in between.
+
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -13,6 +14,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let h: Harness;
@@ -35,7 +37,7 @@ function world() {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  const token = h.store.externals.add("term").token;
+  const token = addExternal(h.store.externals, "term").token;
   mkdirSync(join(h.root, "data", "externals"), { recursive: true });
   writeFileSync(join(h.root, "data", "externals", "term.token"), `${token}\n`);
   seedTask(h.store.tasks, {

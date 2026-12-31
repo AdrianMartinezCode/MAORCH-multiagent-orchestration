@@ -15,6 +15,7 @@ import { systemClock } from "../../../clock.ts";
 import { Harness } from "../../../harness.ts";
 import { prolog } from "../../../prolog.ts";
 import { fsProject, type TestProject } from "../../../support/agents.ts";
+import { addExternal } from "../../../support/externals.ts";
 import { moveTask, seedTask } from "../../../support/seed-task.ts";
 import { withTasks } from "../../../support/tasks.ts";
 
@@ -40,7 +41,7 @@ beforeEach(() => {
       ),
     );
   }
-  h.store.externals.add("term");
+  addExternal(h.store.externals, "term");
   folders = [];
   // Records what was asked for; every task gets the agent's default folder.
   const workspace: Workspace = {

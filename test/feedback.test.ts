@@ -1,4 +1,5 @@
 // First: a feature file loaded before the registry is missing from it.
+import { addExternal } from "./support/externals.ts";
 import "../src/features/adapter-registry.ts";
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -67,7 +68,7 @@ function setup(curator: FakeScript = []) {
     port: 7777,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
   return out;
 }
 

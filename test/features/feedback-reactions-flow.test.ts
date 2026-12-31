@@ -1,5 +1,6 @@
 // The server's side of a reaction rating (ADR 0172, step 2): which tasks a
 // message may be about, the cap, the dedupe, and what is stored. The reader is a fake.
+
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
@@ -21,6 +22,7 @@ import { systemClock, testClock } from "../clock.ts";
 import { Harness } from "../harness.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 
 const NOW = Date.parse("2026-12-24T12:00:00.000Z");
@@ -446,7 +448,7 @@ describe("POST /external/reactions", () => {
       port: 7777,
       ...prolog(join(h.root, "agents")),
     });
-    token = h.store.externals.add("term").token;
+    token = addExternal(h.store.externals, "term").token;
   });
 
   const post = (payload: unknown, auth: string | null = token) =>

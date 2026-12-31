@@ -23,6 +23,7 @@ import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
 import { seedQuestion } from "../support/seed-question.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
@@ -367,7 +368,7 @@ describe("questions golden (before feature modules phase 4)", () => {
     const client = await mcp(
       hono,
       "/mcp/external",
-      w.store.externals.add("term").token,
+      addExternal(w.store.externals, "term").token,
     );
     const call = async (name: string, args: Record<string, unknown> = {}) => {
       const res = await client.callTool({ name, arguments: args });

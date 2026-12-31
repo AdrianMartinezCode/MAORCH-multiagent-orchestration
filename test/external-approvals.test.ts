@@ -20,6 +20,7 @@ import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 import { spendApproval } from "./support/seed-approval.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
@@ -53,7 +54,7 @@ const call = async (
 
 describe("approval tools", () => {
   it("lists and approves one deep in the caller's tree", async () => {
-    h.store.externals.add("term", { canApprove: true });
+    addExternal(h.store.externals, "term", { canApprove: true });
     const a = pendingApproval(h.store, "task:t_c");
     expect(
       ((await call("external:term", "list_approvals")) as Listed).approvals,
@@ -84,7 +85,7 @@ describe("approval tools", () => {
   });
 
   it("says who rejected, with the reason", async () => {
-    h.store.externals.add("term", { canApprove: true });
+    addExternal(h.store.externals, "term", { canApprove: true });
     const a = pendingApproval(h.store, "task:t_c");
     await call("external:term", "decide_approval", {
       approval_id: a.id,
@@ -98,7 +99,7 @@ describe("approval tools", () => {
   });
 
   it("hides and refuses what is outside the caller's trees", async () => {
-    h.store.externals.add("other", { canApprove: true });
+    addExternal(h.store.externals, "other", { canApprove: true });
     const a = pendingApproval(h.store, "task:t_c");
     const chat = pendingApproval(h.store, "chat-1");
     expect(await call("external:other", "list_approvals")).toEqual({
@@ -116,7 +117,7 @@ describe("approval tools", () => {
   });
 
   it("refuses a caller that is not granted, even one above the task in its tree", async () => {
-    h.store.externals.add("term");
+    addExternal(h.store.externals, "term");
     const a = pendingApproval(h.store, "task:t_c");
     for (const caller of [
       "external:term",
@@ -154,7 +155,7 @@ describe("approval tools", () => {
       "no pending approval nope of yours",
     ],
   ])("refuses for %s", async (_, canApprove, args, message) => {
-    h.store.externals.add("term", { canApprove });
+    addExternal(h.store.externals, "term", { canApprove });
     await expect(
       call("external:term", "decide_approval", args),
     ).rejects.toThrow(message);
@@ -185,7 +186,7 @@ describe("approval tools", () => {
       events: bus,
       ...prolog(agentsDir),
     });
-    const { token } = h.store.externals.add("term");
+    const { token } = addExternal(h.store.externals, "term");
     const http = async (method: string, params: unknown) => {
       const res = await app.request("http://127.0.0.1:7777/mcp/external", {
         method: "POST",
