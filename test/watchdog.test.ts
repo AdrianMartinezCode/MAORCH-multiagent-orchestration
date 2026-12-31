@@ -12,9 +12,9 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { settleAfterFailure } from "../src/core/app/tasks.ts";
 import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
+import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
 import { systemClock, testClock } from "./clock.ts";
@@ -306,7 +306,9 @@ describe("the heartbeat of a running turn", () => {
       (signal.reason as Error).message,
     );
     expect(result.status).toBe("released");
-    settleAfterFailure(h.store, r.message, "released", result.error ?? "x");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(r.message, "released", result.error ?? "x"),
+    );
 
     expect(h.store.get(r.message.id)?.status).toBe("queued");
     expect(inbox("lead")).toHaveLength(before);
@@ -331,7 +333,9 @@ describe("the heartbeat of a running turn", () => {
     const newSignal = r.registry.start(r.message.id);
 
     // The old turn's cleanup runs after the new turn began.
-    settleAfterFailure(h.store, r.message, "released", "stalled");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(r.message, "released", "stalled"),
+    );
     r.registry.done(r.message.id, oldSignal);
 
     expect(h.store.get(r.message.id)).toMatchObject({

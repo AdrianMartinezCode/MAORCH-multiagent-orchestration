@@ -10,12 +10,10 @@ import { taskPorts } from "../../support/tasks.ts";
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";
 import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import {
-  applyTaskOps,
-  settleAfterCommit,
-  taskRunStarted,
-} from "../../../src/core/app/tasks.ts";
+import { applyTaskOps } from "../../../src/core/app/tasks.ts";
 import { findStalled } from "../../../src/core/app/watchdog.ts";
+import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
+import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import {
   liveRuns,
   runStarterFor,
@@ -163,14 +161,16 @@ describe("the run starter's end message", () => {
   const leadTurn = (w: ReturnType<typeof world>, done: Promise<RunReport>) => {
     const message = w.store.claimNext("eval-lead");
     if (!message) throw new Error("nothing to claim");
-    taskRunStarted(w.store, message);
+    taskPorts(w.store).startTaskRun.execute(new StartTaskRunCommand(message));
     runStarterFor(w.deps, w.fake(done))("builder", {
       createdBy: "eval-lead",
       replyThread: message.thread,
     });
     w.store.transaction(() => {
       w.store.complete(message.id);
-      settleAfterCommit(w.store, message, "eval-lead", "Run e_1 started.");
+      taskPorts(w.store).settleTaskRun.execute(
+        new SettleTaskRunCommand(message, "eval-lead", "Run e_1 started."),
+      );
     });
   };
   const state = (w: ReturnType<typeof world>) =>
@@ -209,7 +209,9 @@ describe("the run starter's end message", () => {
       const woken = w.store.claimNext("eval-lead");
       if (!woken) throw new Error("the lead was not woken");
       w.store.complete(woken.id);
-      settleAfterCommit(w.store, woken, "eval-lead", "Report.");
+      taskPorts(w.store).settleTaskRun.execute(
+        new SettleTaskRunCommand(woken, "eval-lead", "Report."),
+      );
       expect(w.store.tasks.get("t_lead")).toMatchObject({
         state: "completed",
         result: "Report.",

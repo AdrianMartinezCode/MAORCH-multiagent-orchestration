@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
-import { settleAfterCommit, taskRunStarted } from "../src/core/app/tasks.ts";
 import { toAction } from "../src/core/app/tools.ts";
+import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
+import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { Harness, lastToolResult, send, text, toolCall } from "./harness.ts";
-import { recordToolCalls } from "./support/tasks.ts";
+import { recordToolCalls, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion } from "./waits.ts";
 
 let h: Harness;
@@ -259,13 +260,14 @@ describe("tasks between agents (ADR 0065)", () => {
       hops: 0,
     });
     expect(h.store.claimNext("writer")?.id).toBe(notice.id);
-    taskRunStarted(h.store, notice);
+    taskPorts(h.store).startTaskRun.execute(new StartTaskRunCommand(notice));
     h.store.complete(notice.id);
-    settleAfterCommit(
-      h.store,
-      notice,
-      "writer",
-      "The approval question is still open.",
+    taskPorts(h.store).settleTaskRun.execute(
+      new SettleTaskRunCommand(
+        notice,
+        "writer",
+        "The approval question is still open.",
+      ),
     );
     expect(tasks.get("t_parent")?.state).toBe("input-required");
     expect(states("t_parent")).toEqual([
