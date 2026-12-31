@@ -31,10 +31,7 @@ import type {
 import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import { newTaskBudget } from "../task/domain/model/task-budget.ts";
-import type {
-  TaskEvent,
-  TaskEventType,
-} from "../task/domain/model/task-event.ts";
+import { MILESTONES, type TaskEvent } from "../task/domain/model/task-event.ts";
 import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
@@ -91,16 +88,6 @@ export type TaskServiceDeps = {
   /** Turns the server runs at once, when this process is the server; a feature may keep its own parallel work within it (ADR 0168). */
   parallel?: number;
 };
-
-/** The events an outside watcher gets; tool calls and run starts stay on the page. */
-export const MILESTONES: readonly TaskEventType[] = [
-  "task.state",
-  "subagent.started",
-  "subagent.done",
-  "run.done",
-  "run.timeout",
-  "run.stalled",
-];
 
 export { MAX_WAIT_SECONDS };
 

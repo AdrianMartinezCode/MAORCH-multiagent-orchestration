@@ -1,13 +1,10 @@
 import type { ChainContext } from "../../../core/app/chain/types.ts";
-import {
-  pluginMarks,
-  taskFacts,
-  withTaskWorkspace,
-} from "../../../core/app/task-guards.ts";
+import { taskFacts, withTaskWorkspace } from "../../../core/app/task-guards.ts";
 import { taskActionError } from "../../../core/app/tasks.ts";
 import { resolveAction } from "../../../core/domain/address.ts";
 import type { TeamId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { pluginMarks } from "../../../core/task/domain/model/task-event.ts";
 import { taskRelation } from "../../../core/task/domain/model/task-relation.ts";
 import { actingWorkspace } from "../../../core/task/domain/model/task-workspace.ts";
 import type { GateInput } from "../../../ports/gate.ts";
@@ -70,9 +67,12 @@ export function taskGateFacts(
     const current = store.tasks.ofThread(trigger.thread);
     const workspace = actingWorkspace(current, spec);
     const withWorkspace = workspace ? { ...facts, workspace } : facts;
-    return own
-      ? { ...withWorkspace, ...pluginMarks(store, own) }
-      : withWorkspace;
+    if (!own) return withWorkspace;
+    const marks = pluginMarks(
+      store.tasks.eventsOfType(own, "plugin.landed"),
+      store.tasks.eventsOfType(own, "plugin.registered"),
+    );
+    return { ...withWorkspace, ...marks };
   }
   if (
     task.kind === "cancel_task" ||

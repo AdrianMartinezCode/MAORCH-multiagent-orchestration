@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { milestoneLine } from "../src/core/app/task-feed.ts";
-import { MILESTONES } from "../src/core/app/task-service.ts";
+import {
+  MILESTONES,
+  pluginMarks,
+} from "../src/core/task/domain/model/task-event.ts";
 import { Harness } from "./harness.ts";
 
 let h: Harness;
@@ -8,6 +11,20 @@ beforeEach(() => {
   h = new Harness();
 });
 afterEach(() => h.cleanup());
+
+describe("pluginMarks", () => {
+  type Event = Parameters<typeof pluginMarks>[0][number];
+
+  it("collects landed checkouts and registered plugins", () => {
+    expect(pluginMarks([], [])).toEqual({});
+    expect(
+      pluginMarks(
+        [{ data: { checkout: "/c" } } as unknown as Event],
+        [{ data: { plugin: "p" } } as unknown as Event],
+      ),
+    ).toEqual({ landedCheckouts: ["/c"], registeredPlugins: ["p"] });
+  });
+});
 
 describe("task feed lines for a timed-out run", () => {
   const timeout = (count: number, resumed?: boolean) => {
