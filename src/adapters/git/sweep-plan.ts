@@ -7,12 +7,17 @@ import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import { FINAL_STATES, taskIdOf } from "../../core/domain/task.ts";
+import type { AgentId } from "../../core/domain/types.ts";
 import {
+  agentbusBranch,
+  fromBugHunt,
   type InstanceName,
+  inAgentNamespace,
   type Outcome,
   type PushTarget,
   parseAgentBranch,
   parseWorktreeFolder,
+  prText,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   scanOutgoing,
@@ -27,7 +32,9 @@ import { keptAfterTimeout } from "../claude/instances.ts";
 import {
   commitTimes,
   type Gh,
+  git,
   type LocalRepo,
+  notOnDefault,
   otherRepoNames,
   outgoingCommits,
   presentCommits,
@@ -38,6 +45,7 @@ import {
   readWorktree,
   repoOf,
   type TipRead,
+  unpublishedNames,
   type WorktreeState,
 } from "./sweep-facts.ts";
 
@@ -74,7 +82,7 @@ export type SweepItem = {
   reason: string;
   /** Why nothing of it may be pushed or removed, or null. */
   held: string | null;
-  /** `runs/` must be moved away before the folder is removed. */
+  /** `runs/` or `data/browser/` must be moved away before the folder goes. */
   moveRuns: boolean;
 };
 
@@ -95,6 +103,8 @@ export type SweepPlan = {
   totals: Record<Action, number>;
   /** The common dir of every repo found, for the scan of a push. */
   knownRepos: string[];
+  /** Every agent's id; they tell which loose branches are agentbus's. */
+  agents: AgentId[];
 };
 
 export type SweepDeps = {
@@ -108,7 +118,12 @@ export type SweepDeps = {
   now?: () => number;
   /** Aborted: the plan is given up, with the signal's error. */
   signal?: AbortSignal;
+  /** When a commit was last tried and got no PR, ISO, by `attemptKey`. */
+  noPr?: ReadonlyMap<string, string>;
 };
+
+export const attemptKey = (repo: string, folder: string, sha: string) =>
+  [repo, folder, sha].join("\0");
 
 const DAY_MS = 86_400_000;
 const KNOWN_GRACE_DAYS = 3;
@@ -117,6 +132,16 @@ export const MAX_OPEN_SWEEP_PRS = 5;
 const ALL = 1_000_000_000;
 const EVAL_CALLER = "evals:";
 const EVAL_WORKSPACES = `${sep}evals${sep}workspaces${sep}`;
+/**
+ * Folders only a tool writes to. They ignore themselves, so git lists what is
+ * in them one by one.
+ */
+const TOOL_CACHES = [
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+];
 /** Ignored folders and files a build makes again. */
 const REBUILDABLE = new Set([
   "node_modules",
@@ -124,29 +149,38 @@ const REBUILDABLE = new Set([
   "build",
   "coverage",
   ".venv",
-  "__pycache__",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
+  ...TOOL_CACHES,
   ".cache",
   ".turbo",
   ".vite",
   ".eslintcache",
 ]);
-const RUNS = "runs/";
+/**
+ * What is not in git but must outlive the folder: run reports, and the
+ * screenshots of e2e runs. It is moved aside before the folder is removed.
+ */
+const MOVED_ASIDE = ["runs/", "data/browser/"];
+export const movedAside = (path: string) =>
+  MOVED_ASIDE.some((prefix) => path.startsWith(prefix));
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * A rebuildable folder git ignores as a whole, or a known cache file. A file
- * listed on its own inside such a folder may be anything, such as a `.env` in
- * a tracked `build/`.
+ * Anything below a tool cache, a rebuildable folder git ignores as a whole, or
+ * a known cache file. A file listed on its own inside another such folder may
+ * be anything, such as a `.env` in a tracked `build/`.
  */
 const rebuildable = (path: string) =>
-  path.endsWith("/")
-    ? REBUILDABLE.has(basename(path))
-    : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache";
+  // Nothing in `data/` is made again by a build.
+  !path.startsWith("data/") &&
+  (path
+    .split("/")
+    .slice(0, -1)
+    .some((folder) => TOOL_CACHES.includes(folder)) ||
+    (path.endsWith("/")
+      ? REBUILDABLE.has(basename(path))
+      : path.endsWith(".tsbuildinfo") || basename(path) === ".eslintcache"));
 
 const some = (list: readonly string[]) =>
   list.length > 3
@@ -179,9 +213,9 @@ export function folderBlockers(
   status: WorktreeState,
   locked: boolean,
 ): string[] {
-  const untracked = status.untracked.filter((p) => !p.startsWith(RUNS));
+  const untracked = status.untracked.filter((p) => !movedAside(p));
   const ignored = status.ignored.filter(
-    (p) => !p.startsWith(RUNS) && !rebuildable(p),
+    (p) => !movedAside(p) && !rebuildable(p),
   );
   return [
     ...(locked ? ["the worktree is locked"] : []),
@@ -199,6 +233,7 @@ async function findItems(
   repo: LocalRepo,
   root: string,
   folderRepo: ReadonlyMap<string, string>,
+  agents: readonly AgentId[],
 ): Promise<{ instances: Found[]; statics: SweepItem[] }> {
   const registered = new Map(
     repo.worktrees.flatMap((w, index) =>
@@ -230,13 +265,16 @@ async function findItems(
   }
   const branches = new Map(repo.branches.map((b) => [b.name, b]));
   for (const b of repo.branches) {
-    const name = parseAgentBranch(b.name);
+    const name = agentbusBranch(b.name, agents);
     if (name) names.set(name.folder, name);
   }
 
   const instances: Found[] = [];
   for (const name of names.values()) {
-    const w = registered.get(name.folder);
+    // A loose branch has no folder, also when one happens to share its name.
+    const w = parseAgentBranch(name.branch)
+      ? registered.get(name.folder)
+      : undefined;
     const path = w?.path ?? null;
     let status: WorktreeState | null = null;
     let refusal: string | null = null;
@@ -300,12 +338,10 @@ export function diskTime(
   );
 }
 
-/** Reads the holds of items; the whole tree of a task counts. */
-export function holds(store: SweepStore, now: number) {
-  const open = store.tasks.list({ allUnfinished: true, limit: 0 });
+/** Every task of the tree a task is in, read once per tree. */
+function taskTrees(store: SweepStore) {
   const trees = new Map<string, Task[]>();
-
-  const treeOf = (task: Task): Task[] => {
+  return (task: Task): Task[] => {
     const root = store.tasks.chain(task.id).at(-1) ?? task;
     let tree = trees.get(root.id);
     if (!tree) {
@@ -319,6 +355,88 @@ export function holds(store: SweepStore, now: number) {
     }
     return tree;
   };
+}
+
+/**
+ * Why the item's commits may be a bug hunt's, or null. An origin this database
+ * does not know may be one.
+ */
+function huntOrigins(store: SweepStore) {
+  const treeOf = taskTrees(store);
+  return ({ agent, thread }: InstanceName): string | null => {
+    const found = "its work is a bug hunt's";
+    if (fromBugHunt({ agent, text: "" })) return found;
+    const id = taskIdOf(thread);
+    if (id) {
+      const task = store.tasks.get(id);
+      if (!task) return "its task is unknown, so it may be a bug hunt's";
+      const hunt = treeOf(task).some((t) =>
+        fromBugHunt({
+          agent: t.agent,
+          team: t.team,
+          requestedBy: t.requestedBy,
+          text: t.input,
+        }),
+      );
+      return hunt ? found : null;
+    }
+    const messages = store.threadMessages(thread);
+    if (messages.length === 0) {
+      return "its thread is unknown, so it may be a bug hunt's";
+    }
+    const hunt = messages.some((m) =>
+      fromBugHunt({ agent: m.from, team: m.team, text: m.body }),
+    );
+    return hunt ? found : null;
+  };
+}
+
+/**
+ * Why a commit must not be pushed or given a PR because of a bug hunt, or null.
+ * A hunt's reproductions stay off a repository not confirmed private, also in
+ * another item's commits that hold them.
+ */
+export function huntCheck(
+  store: SweepStore,
+  repo: LocalRepo,
+  remote: RemoteFacts,
+) {
+  const originOf = huntOrigins(store);
+  const kept = "kept off a repository not confirmed private";
+  let hunted: Set<string> | undefined;
+
+  const read = async (): Promise<Set<string>> => {
+    const tips = repo.worktrees.flatMap((w) => {
+      const name = parseWorktreeFolder(basename(w.path));
+      return name && w.head && originOf(name) ? [w.head] : [];
+    });
+    for (const b of repo.branches) {
+      const name = parseAgentBranch(b.name);
+      // A loose branch has no task tree to show it is no hunt's.
+      if (name ? originOf(name) : inAgentNamespace(b.name)) tips.push(b.sha);
+    }
+    return notOnDefault(repo.commonDir, remote, tips);
+  };
+
+  return async (name: InstanceName, sha: string): Promise<string | null> => {
+    if (remote.isPrivate) return null;
+    const why = originOf(name);
+    if (why !== null) return `${why}: ${kept}`;
+    hunted ??= await read();
+    if (hunted.size === 0) return null;
+    const shared = [
+      ...(await notOnDefault(repo.commonDir, remote, [sha])),
+    ].find((commit) => hunted?.has(commit));
+    return shared
+      ? `holds commit ${shared.slice(0, 7)}, which is or may be a bug hunt's: ${kept}`
+      : null;
+  };
+}
+
+/** Reads the holds of items; the whole tree of a task counts. */
+export function holds(store: SweepStore, now: number) {
+  const open = store.tasks.list({ allUnfinished: true, limit: 0 });
+  const treeOf = taskTrees(store);
 
   /** Why nothing of the item may be pushed or removed, or null. */
   return (name: InstanceName, lastWrite: number): string | null => {
@@ -335,7 +453,8 @@ export function holds(store: SweepStore, now: number) {
     );
     if (waiting) return `a message in its thread is ${waiting.status}`;
     // Not as part of a longer name; the branch name ends with the folder's.
-    const named = new RegExp(`(?<![\\w-])${name.folder}(?![\\w-])`);
+    const folder = name.folder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const named = new RegExp(`(?<![\\w-])${folder}(?![\\w-])`);
     const naming = open.find((t) =>
       named.test(`${t.input}\n${t.workspace ?? ""}`),
     );
@@ -380,14 +499,58 @@ export function outcomeOf(
   return tipOutcome(read);
 }
 
-export const pushTarget = (
+export const pushTarget = async (
   repo: string,
   remote: RemoteFacts,
   knownRepos: readonly string[],
-): PushTarget => ({
+): Promise<PushTarget> => ({
   isPrivate: remote.isPrivate,
-  otherRepos: otherRepoNames(repo, knownRepos, remote.url),
+  otherRepos: remote.isPrivate
+    ? []
+    : await unpublishedNames(
+        repo,
+        remote.defaultSha,
+        otherRepoNames(repo, knownRepos, remote.url),
+      ),
 });
+
+/**
+ * The title and body of the sweep's PR for `sha`, or why they or the branch
+ * name must not be published.
+ */
+export async function pullRequestFor(
+  repo: string,
+  remote: RemoteFacts,
+  sha: string,
+  name: InstanceName,
+  knownRepos: readonly string[],
+): Promise<{ title: string; body: string } | { keep: string }> {
+  const commits = await git(repo, [
+    "rev-list",
+    "--count",
+    `${remote.defaultSha}..${sha}`,
+  ]);
+  const subject = await git(repo, [
+    "log",
+    "-1",
+    "--no-show-signature",
+    "--format=%s",
+    sha,
+  ]);
+  const text = prText({
+    agent: name.agent,
+    thread: name.thread,
+    commits: Number(commits),
+    subject: subject.trim(),
+    // A loose branch has no thread.
+    ...(!parseAgentBranch(name.branch) && { branch: name.branch }),
+  });
+  const unsafe = scanPublished(
+    { ...name, title: text.title },
+    await pushTarget(repo, remote, knownRepos),
+  );
+  return unsafe === null ? text : { keep: unsafe };
+}
 
 /** A push only goes ahead when nothing it publishes is secret. */
 export async function scannedPush(
@@ -403,7 +566,7 @@ export async function scannedPush(
   });
   try {
     const commits = await outgoingCommits(repo, remote, tip.sha);
-    const target = pushTarget(repo, remote, knownRepos);
+    const target = await pushTarget(repo, remote, knownRepos);
     const why = scanOutgoing(commits, target) ?? scanPublished(name, target);
     if (why !== null) return keep(why);
     const branch = pushBranch(name.thread, tip.sha);
@@ -454,9 +617,16 @@ async function planRepo(
   folderRepo: ReadonlyMap<string, string>,
   knownRepos: readonly string[],
   holdOf: ReturnType<typeof holds>,
+  agents: readonly AgentId[],
 ): Promise<{ repo: SweepRepo; items: SweepItem[] }> {
   const { commonDir } = repo;
-  const { instances, statics } = await findItems(deps, repo, root, folderRepo);
+  const { instances, statics } = await findItems(
+    deps,
+    repo,
+    root,
+    folderRepo,
+    agents,
+  );
   const summary: SweepRepo = {
     commonDir,
     error: null,
@@ -481,7 +651,7 @@ async function planRepo(
         commonDir,
         remote,
         tips,
-        repo.branches.filter((b) => !parseAgentBranch(b.name)),
+        repo.branches.filter((b) => !agentbusBranch(b.name, agents)),
       );
       const present = await presentCommits(commonDir, [
         ...tips,
@@ -503,6 +673,7 @@ async function planRepo(
     }
   }
 
+  const hunted = remote ? huntCheck(deps.store, repo, remote) : null;
   const items: SweepItem[] = [];
   for (const found of instances) {
     // The holds are sync database reads, and branch-only items await nothing.
@@ -526,6 +697,11 @@ async function planRepo(
               ? outcomeOf(reads.get(sha), remote, deps.fetch, defaultMissing)
               : { action: "keep", reason: summary.error ?? "origin not read" },
       };
+      const { action } = tip.outcome;
+      if (hunted && (action === "push-pr" || action === "open-pr")) {
+        const why = await hunted(found.name, sha).catch(message);
+        if (why !== null) tip.outcome = { action: "keep", reason: why };
+      }
       if (remote && tip.outcome.action === "push-pr") {
         tip = await scannedPush(commonDir, remote, tip, found.name, knownRepos);
         if (tip.push && unreadBranches > 0) {
@@ -533,6 +709,20 @@ async function planRepo(
             action: "push-pr",
             reason: `on no remote branch in this clone, which misses ${unreadBranches} live ones: a fetch may change this`,
           };
+        }
+      }
+      // Decided before the slots are counted: what may not be named takes none.
+      const next = tip.outcome.action;
+      if (remote && (next === "push-pr" || next === "open-pr")) {
+        const text = await pullRequestFor(
+          commonDir,
+          remote,
+          sha,
+          found.name,
+          knownRepos,
+        ).catch((error) => ({ keep: message(error) }));
+        if ("keep" in text) {
+          tip = { sha, outcome: { action: "keep", reason: text.keep } };
         }
       }
       tips.push(tip);
@@ -552,12 +742,14 @@ async function planRepo(
       moveRuns: [
         ...(found.status?.untracked ?? []),
         ...(found.status?.ignored ?? []),
-      ].some((p) => p.startsWith(RUNS)),
+      ].some(movedAside),
     });
   }
   items.sort((a, b) => a.folder.localeCompare(b.folder));
   if (remote) {
-    oneRequestPerCommit(items, instances, remote);
+    const triedAt = (folder: string, sha: string) =>
+      deps.noPr?.get(attemptKey(commonDir, folder, sha)) ?? "";
+    oneRequestPerCommit(items, instances, remote, triedAt);
     sayWhyHolderStays(items, instances);
   }
   return { repo: summary, items: [...items, ...statics] };
@@ -565,12 +757,15 @@ async function planRepo(
 
 /**
  * One pull request per commit, none for a commit another item holds back, and
- * at most five open sweep pull requests in a repo.
+ * at most five open sweep pull requests in a repo. A commit that was tried and
+ * got no PR takes a slot after those not yet tried, the longest ago first, so
+ * that one that keeps failing blocks none for ever.
  */
 function oneRequestPerCommit(
   items: SweepItem[],
   instances: readonly Found[],
   remote: RemoteFacts,
+  triedAt: (folder: string, sha: string) => string,
 ): void {
   const held = new Map(
     items.flatMap((item) =>
@@ -586,30 +781,38 @@ function oneRequestPerCommit(
             pr.headBranch.startsWith(SWEEP_BRANCH_PREFIX),
         ).length
       : 0;
+  // The sort is stable: the rest stays in folder order.
+  const asking = items
+    .flatMap((item) =>
+      item.tips
+        .filter(
+          ({ outcome }) =>
+            outcome.action === "push-pr" || outcome.action === "open-pr",
+        )
+        .map((tip) => ({ item, tip, at: triedAt(item.folder, tip.sha) })),
+    )
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const waiting = new Map<SweepTip, SweepTip>();
+  for (const { item, tip } of asking) {
+    const other = held.get(tip.sha) ?? taken.get(tip.sha);
+    let reason: string;
+    if (other !== undefined) {
+      reason = `the same commit as ${other}, which goes first`;
+    } else if (open >= MAX_OPEN_SWEEP_PRS) {
+      reason = `waits: ${MAX_OPEN_SWEEP_PRS} sweep pull requests are already open or planned in this repository`;
+    } else {
+      taken.set(tip.sha, item.folder);
+      open++;
+      continue;
+    }
+    const outcome = { action: "wait" as const, for: tip.sha, reason };
+    waiting.set(tip, { sha: tip.sha, outcome });
+  }
   for (const item of items) {
-    let changed = false;
-    item.tips = item.tips.map((tip) => {
-      const { action } = tip.outcome;
-      if (action !== "push-pr" && action !== "open-pr") return tip;
-      const other = held.get(tip.sha) ?? taken.get(tip.sha);
-      let reason: string;
-      if (other !== undefined) {
-        reason = `the same commit as ${other}, which goes first`;
-      } else if (open >= MAX_OPEN_SWEEP_PRS) {
-        reason = `waits: ${MAX_OPEN_SWEEP_PRS} sweep pull requests are already open or planned in this repository`;
-      } else {
-        taken.set(tip.sha, item.folder);
-        open++;
-        return tip;
-      }
-      changed = true;
-      return {
-        sha: tip.sha,
-        outcome: { action: "wait", for: tip.sha, reason },
-      };
-    });
+    if (!item.tips.some((tip) => waiting.has(tip))) continue;
+    item.tips = item.tips.map((tip) => waiting.get(tip) ?? tip);
     const found = instances.find((f) => f.name.folder === item.folder);
-    if (changed && found) Object.assign(item, summarize(found, item.tips));
+    if (found) Object.assign(item, summarize(found, item.tips));
   }
 }
 
@@ -700,11 +903,13 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   const knownRepos = [...repos].sort();
 
   const holdOf = holds(deps.store, now);
+  const agents = deps.definitions.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
     repos: [],
     items: [],
     totals: { remove: 0, "open-pr": 0, "push-pr": 0, wait: 0, keep: 0 },
     knownRepos,
+    agents,
   };
   for (const commonDir of knownRepos) {
     deps.signal?.throwIfAborted();
@@ -716,6 +921,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
         folderRepo,
         knownRepos,
         holdOf,
+        agents,
       );
       plan.items.push(...planned.items);
       if (planned.items.length > 0 || planned.repo.evalTrials > 0) {

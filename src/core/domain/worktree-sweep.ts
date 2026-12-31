@@ -46,6 +46,34 @@ export function parseAgentBranch(branch: string): InstanceName | null {
     : null;
 }
 
+/** Whether a branch is in the namespace agents branch in. */
+export const inAgentNamespace = (branch: string) =>
+  branch.startsWith(BRANCH_PREFIX);
+
+/**
+ * A branch agentbus made, by either name: `agent/<agent>@<thread>`, or a loose
+ * `agent/<agent>-…` or `agent/<agent>/…` an agent made itself. Null for any
+ * other, such as a static agent's own reused `agent/<agent>`, and for one that
+ * names no known agent: its origin is uncertain. A loose branch has no thread;
+ * its name stands in for one, so no record is found for it.
+ */
+export function agentbusBranch(
+  branch: string,
+  agents: readonly AgentId[],
+): InstanceName | null {
+  const instance = parseAgentBranch(branch);
+  if (instance || !inAgentNamespace(branch)) return instance;
+  const folder = branch.slice(BRANCH_PREFIX.length);
+  if (agents.includes(folder)) return null;
+  // The longest id, so that `data-curator-x` is not `data`'s.
+  const agent = agents
+    .filter((id) => ["-", "/"].some((s) => folder.startsWith(`${id}${s}`)))
+    .sort((a, b) => b.length - a.length)[0];
+  return agent === undefined
+    ? null
+    : { agent, thread: folder.replaceAll("/", "-"), folder, branch };
+}
+
 /** The remote branches only the sweep pushes. */
 export const SWEEP_BRANCH_PREFIX = "agentbus/";
 
@@ -208,6 +236,31 @@ export type OutgoingCommit = {
   added: string[];
 };
 
+// No other `@` before the path: otherwise the host is what follows the last one.
+const ONE_AT = /(?![^\s/?#'"`]*@)/.source;
+// `http://localhost:3000@evil.com/` is how a URL check is tested: a loopback
+// name as the user, and a port or one letter as the password.
+const LOOK_ALIKE = /(?:localhost|127\.0\.0\.1):(?:\d{1,5}|[a-z])@/.source;
+// Hosts reserved for examples (RFC 2606). Not `.test` or `localhost`: a password
+// for a local development server can be a real one.
+const EXAMPLE_HOST =
+  /(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|invalid)(?::\d+)?\.?(?=$|[/?#\s'"`)\]>])/
+    .source;
+// A placeholder (`${token}`, `<password>`, `***`) is not a password.
+const PLACEHOLDER = /\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@/.source;
+
+const URL_PASSWORD = new RegExp(
+  [
+    /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\//.source,
+    `(?!${LOOK_ALIKE}${ONE_AT})`,
+    /[^\s/:@'"`]*:/.source,
+    `(?!${PLACEHOLDER})`,
+    /[^\s/@'"`]+@/.source,
+    `(?!${EXAMPLE_HOST})`,
+  ].join(""),
+  "i",
+);
+
 const SECRETS: readonly [string, RegExp][] = [
   ["a private key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/],
   ["an AWS key", /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/],
@@ -219,10 +272,28 @@ const SECRETS: readonly [string, RegExp][] = [
     /xox[abprs]-[\w-]{10,}|AIza[\w-]{35}|glpat-[\w-]{20,}|npm_[A-Za-z0-9]{36}/,
   ],
   [
-    "a password in a URL",
-    // A placeholder (`${token}`, `<password>`, `***`) is not one.
-    /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]*:(?!\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@)[^\s/@'"`]+@/i,
+    "a payment or webhook key",
+    /(?<![A-Za-z0-9])(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{24,})/,
   ],
+  [
+    "a service token",
+    // Hugging Face, PyPI, DigitalOcean, Shopify and SendGrid.
+    /(?<![A-Za-z0-9])(?:hf_[A-Za-z0-9]{30,}|pypi-AgEIcHlwaS5vcmc[\w-]{50,}|dop_v1_[a-f0-9]{64}|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}|SG\.[\w-]{22}\.[\w-]{43})/,
+  ],
+  [
+    "a Google or Slack credential",
+    /(?<![A-Za-z0-9])(?:GOCSPX-[\w-]{28}|ya29\.[\w-]{30,}|xapp-\d-[A-Z0-9]+-\d+-[a-f0-9]{32,})/,
+  ],
+  [
+    "a chat webhook or bot token",
+    /hooks\.slack\.com\/services\/T\w+\/B\w+\/\w{20,}|discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]{60,}|(?<!\d)\d{8,10}:AA[\w-]{33}/,
+  ],
+  [
+    "a cloud storage key",
+    /aws_secret_access_key["']?\s*[:=]\s*["']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
+  ],
+  ["a signed token (JWT)", /(?<![\w-])eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{20,}/],
+  ["a password in a URL", URL_PASSWORD],
 ];
 
 const SECRET_FILE =
@@ -267,6 +338,37 @@ export function scanOutgoing(
   return null;
 }
 
+const HUNT_TEAM = "bughunt";
+const HUNT_AGENTS: ReadonlySet<AgentId> = new Set([
+  "bughunt-lead",
+  "bug-crawler",
+]);
+// A file in a `bughunt/` folder (a hunt's run folder, its reports or its
+// reproductions), a brief of the bug-hunt workflow, or a request to reproduce
+// or refute bug reports.
+const HUNT_TEXT =
+  /(?<![\w-])bughunt\/[\w-]|^\s*Workflow: bug-hunt(?![\w-])|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)/i;
+
+/**
+ * Whether a task or message is a bug hunt's: by who got it or asked for it, or
+ * by what it asks. The wording is a net for hunts run without the team; it can
+ * only keep more, and a request worded another way gets past it.
+ */
+export function fromBugHunt(work: {
+  agent: AgentId;
+  team?: string | null | undefined;
+  /** Who asked for a task: one made from a chat has no parent to tell it by. */
+  requestedBy?: string;
+  text: string;
+}): boolean {
+  return (
+    work.team === HUNT_TEAM ||
+    HUNT_AGENTS.has(work.agent) ||
+    HUNT_AGENTS.has(work.requestedBy ?? "") ||
+    HUNT_TEXT.test(work.text)
+  );
+}
+
 /** A plugin agent's id names its plugin, which may be private. */
 const shownAgent = (agent: AgentId) => agent.replace(/^[a-z0-9-]+\./, "");
 
@@ -297,15 +399,18 @@ export function prText(input: {
   thread: string;
   commits: number;
   subject: string;
+  /** A loose branch's name, shown instead of the thread it does not have. */
+  branch?: string;
 }): { title: string; body: string } {
   const task = taskIdOf(input.thread);
+  const thread = task ? `- Task: ${task}` : `- Thread: ${input.thread}`;
   return {
     title: input.subject,
     body: [
       "Opened by the agentbus worktree sweep for commits that had no pull request.",
       "",
       `- Agent: ${shownAgent(input.agent)}`,
-      task ? `- Task: ${task}` : `- Thread: ${input.thread}`,
+      input.branch ? `- Branch: ${input.branch}` : thread,
       `- Commits: ${input.commits}`,
     ].join("\n"),
   };

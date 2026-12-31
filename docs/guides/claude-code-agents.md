@@ -39,7 +39,7 @@ Review or merge those branches yourself, or let the sweep remove what is merged 
 
 ### Sweeping worktrees and branches
 
-The sweep takes each instance worktree (`<agent>@<thread>`, a task's included) and `agent/<agent>@<thread>` branch, in every repo of a worktree, a stored task or an agent's `workspace`, and removes it, opens a pull request for its commits, or keeps it and says why ([ADR 0203](../decisions/0203-worktree-and-branch-sweep.md)).
+The sweep takes each instance worktree (`<agent>@<thread>`, a task's included), `agent/<agent>@<thread>` branch and loose agent branch, in every repo of a worktree, a stored task or an agent's `workspace`, and removes it, opens a pull request for its commits, or keeps it and says why ([ADR 0203](../decisions/0203-worktree-and-branch-sweep.md), [ADR 0205](../decisions/0205-sweep-gaps-before-switching-on.md)). A loose agent branch is one an agent made itself, `agent/<agent>-…` or `agent/<agent>/…` for a known agent.
 
 > **A sweep pushes and opens draft pull requests without asking.** It is off until you ask for it, with `serve --sweep-worktrees` or `worktrees --prune`.
 
@@ -50,9 +50,9 @@ The sweep takes each instance worktree (`<agent>@<thread>`, a task's included) a
 | `pnpm cli worktrees --prune` | One sweep now. Refused while a server holds the database. |
 | `pnpm cli worktrees --report` | The last sweep that wrote lines. |
 
-Pass the server's `--db` and `--worktrees` to these commands if it has its own. Beside the database, a sweep appends what it did, with the deleted shas, to `worktree-sweeps.jsonl`, and moves the untracked or ignored `runs/` of a worktree it removes to `worktree-files/<folder>/`.
+Pass the server's `--db` and `--worktrees` to these commands if it has its own. Beside the database, a sweep appends what it did, with the deleted shas, to `worktree-sweeps.jsonl`, and moves the untracked or ignored `runs/` and `data/browser/` (screenshots of e2e runs) of a worktree it removes to `worktree-files/<folder>/`, which is never trimmed.
 
-**What happens to commits.** Both the worktree's HEAD and its `agent/` branch are checked, against what `origin` has now. The first row that matches wins:
+**What happens to commits.** Both the worktree's HEAD and its `agent/` branch (a loose branch has only its tip) are checked, against what `origin` has now. The first row that matches wins:
 
 | The commit | Outcome |
 | --- | --- |
@@ -65,17 +65,21 @@ Pass the server's `--db` and `--worktrees` to these commands if it has its own. 
 | is in another local branch | kept, no pull request |
 | is on no remote | pushed, and a draft pull request |
 
-"Another local branch" is any not named `agent/<agent>@<thread>`: yours, and also one an agent made, such as `claude/*`, or a static agent's `agent/<agent>`. A closed pull request counts as decided: its commits are never pushed again.
+"Another local branch" is any the sweep does not take: yours, one an agent made outside `agent/`, such as `claude/*`, a static agent's `agent/<agent>`, and an `agent/` branch that names no known agent. A closed pull request counts as decided: its commits are never pushed again.
 
-**Pushing.** Without force, to `agentbus/<task id or thread>-<sha7>` on the repo's `origin`, also when the commit is already the tip of another remote branch. The pull request has the commit's subject as title and names the agent (without its plugin), the task and the number of commits, never the task's text. Nothing is pushed if a new commit holds a known key format, a private key, a password in a URL or a secret file, or, unless GitHub says the repo is private, the folder name of another repo the sweep knows.
+**Bug hunts.** Unless GitHub says the repo is private, nothing a bug hunt made is pushed or given a pull request, so that reproductions of unfixed bugs stay local. A commit is kept when a task in the item's task tree went to team `bughunt`, `bughunt-lead` or `bug-crawler` or was asked for by one of those two agents, when an input in the tree starts with `Workflow: bug-hunt`, names a `bughunt/` path or asks to reproduce or refute bug reports, or when the database does not know the task or thread. So is a commit that holds such work of another item, or of any `agent/*` branch not named `agent/<agent>@<thread>`, and therefore every loose branch's unpushed commits. The wording check is a heuristic: a request in other words, outside the team, gets past it.
+
+**Pushing.** Without force, to `agentbus/<task id or thread>-<sha7>` on the repo's `origin`, also when the commit is already the tip of another remote branch. The pull request has the commit's subject as title and names the agent (without its plugin), the task, thread or loose branch, and the number of commits, never the task's text. Nothing is pushed if a new commit holds a known key or token format, a private key, a password in a URL or a secret file, or, unless GitHub says the repo is private, the folder name of another repo the sweep knows. A name that a file on the live default branch already holds as a whole word does not count. A URL with a password passes only on a host reserved for examples (`example.com`, `.example`, `.invalid`), or when it tests a URL check (user `localhost` or `127.0.0.1`, a port or one letter as the password). See [ADR 0204](../decisions/0204-sweep-scan-fewer-false-alarms.md).
 
 **Holds.** Nothing is pushed or removed while a task in the item's task tree is not final, a message in its thread is queued or claimed, an open task's input names the folder or branch, or the tree was started by `evals:*`. It also waits 3 days after the task tree last changed, or 14 days after the last write when the database has no task for the item (a chat thread's worktree included).
 
-**Kept worktrees.** The folder and branch stay, though their commits can still get a pull request, when the task timed out or stalled, the worktree is locked, it has uncommitted changes or untracked files outside `runs/`, or ignored files other than rebuildable ones (`node_modules`, `dist`, `build`, `coverage`, `.venv`, `__pycache__`, tool caches). Also kept: a shallow clone, a repo with no `origin`, and anything a `git` or `gh` error leaves in doubt. Without a working `gh`, only commits on the default branch, or landed there, can go and nothing is pushed. A static agent's worktree is only listed, and eval trial worktrees are only counted. A commit is removed only when it, or what it changed, is on the remote, and no item is pushed and removed in the same sweep.
+**Kept worktrees.** The folder and branch stay, though their commits can still get a pull request, when the task timed out or stalled, the worktree is locked, it has uncommitted changes or untracked files outside `runs/` and `data/browser/`, or ignored files other than rebuildable ones (`node_modules`, `dist`, `build`, `coverage`, `.venv`, tool caches, and anything below `__pycache__`, `.pytest_cache`, `.mypy_cache` or `.ruff_cache`) and `data/browser/`. Anything else under `data/` keeps the folder. Also kept: a shallow clone, a repo with no `origin`, and anything a `git` or `gh` error leaves in doubt. Without a working `gh`, only commits on the default branch, or landed there, can go and nothing is pushed. A static agent's worktree is only listed, and eval trial worktrees are only counted. A commit is removed only when it, or what it changed, is on the remote, and no item is pushed and removed in the same sweep.
 
 **Limits.**
 
-- At most 5 sweep pull requests open per repo, and 100 removals per repo in one sweep; the rest wait.
+- At most 5 sweep pull requests open per repo, and 100 removals per repo in one sweep; the rest wait. A slot is free again once a pull request is merged or closed.
+- A commit that was tried and got no pull request is marked `noPr` in the report and remembered in `worktree-no-pr.json` beside the database. Commits not yet tried get slots first, then the longest-ago failure.
+- One `git worktree remove` has 10 minutes. If it is killed, the sweep restores the worktree's `.git` file and missing tracked files and reports the item kept, cut short; ignored files may be gone. A folder it cannot restore is reported `half removed` with its path. A server or machine that dies during a removal is not repaired.
 - The lock is per database. A server on another database that shares the worktrees folder does not stop `--prune`.
 - `worktree-sweeps.jsonl` gets a line for every item on every sweep and is never trimmed.
 - Commits an agent dropped with a reset are only in the worktree's reflog and go with the worktree.

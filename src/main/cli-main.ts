@@ -390,7 +390,7 @@ async function worktreesCommand(
       worktreesDir: values.worktrees,
     };
     if (values.prune) await worktreesPrune(ctx, dataDir, { ...dir });
-    else await worktreesPlan(ctx, { json: values.json, ...dir });
+    else await worktreesPlan(ctx, { json: values.json, dataDir, ...dir });
     return 0;
   } catch (e) {
     io.err(`error: ${(e as Error).message}`);
