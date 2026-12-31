@@ -1,6 +1,8 @@
 // The five layer steps of a trace, from the step rows trace_steps.pl logs.
 // A step the rows do not cover (the trace hit its cap, or a level does not
 // exist) is filled from the plain answer, so there are always five.
+
+import { loosenedRule } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
   Answer,
   Candidate,
@@ -9,8 +11,7 @@ import type {
   LayerStep,
   Strength,
   TraceNode,
-} from "../../../contract/gate.ts";
-import { loosenedRule } from "../../../core/domain/gate.ts";
+} from "../../../core/gate/domain/model/gate-trace.ts";
 import { clauseRefOf } from "./trace.ts";
 
 /** Where the clauses of rules written as `rules:` entries (ADR 0154) really came from. */

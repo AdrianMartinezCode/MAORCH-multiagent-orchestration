@@ -12,7 +12,7 @@ const U = "https://example.com/f";
 
 const answer = async (command: string) => {
   if (!spec) throw new Error("no builder");
-  return gate({
+  return gate.decide({
     agent: "builder",
     spec,
     action: { kind: "tool", tool: "Bash", input: { command } },

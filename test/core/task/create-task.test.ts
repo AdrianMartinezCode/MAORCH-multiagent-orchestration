@@ -53,7 +53,7 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
   );
   const run = async (input = "do it", budget?: number) =>
     useCase.execute(
-      new CreateTaskCommand("boss", "worker", input, "http", undefined, budget),
+      new CreateTaskCommand("boss", "worker", input, undefined, budget),
     );
   return { run, calls, changes };
 }

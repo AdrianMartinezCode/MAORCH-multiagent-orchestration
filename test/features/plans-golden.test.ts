@@ -18,9 +18,9 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { T, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -197,9 +197,11 @@ async function native(
   const inputs: GateInput[] = [];
   const ctx = {
     ...r.ctx,
-    gate: async (input: GateInput) => {
-      inputs.push(input);
-      return gate(input);
+    gate: {
+      decide: async (input: GateInput) => {
+        inputs.push(input);
+        return gate.decide(input);
+      },
     },
   };
   const outcome = await runTool({ id: "c1", name, args }, ctx);
@@ -341,9 +343,11 @@ describe("plans golden (before plans become a feature module)", () => {
       port: 7777,
       turns,
       ...rules,
-      gate: async (input) => {
-        gateActions.push(input.action);
-        return rules.gate(input);
+      gate: {
+        decide: async (input) => {
+          gateActions.push(input.action);
+          return rules.gate.decide(input);
+        },
       },
     });
     const connect = async (agent: string, thread: string) => {

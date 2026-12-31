@@ -93,7 +93,7 @@ describe("the gate for recall(claude)", () => {
     gate = prolog(agents).gate;
   });
   const ask = (agent: string, scope: string) =>
-    gate({
+    gate.decide({
       agent,
       action: { kind: "recall", scope, topic: "a" } as never,
       spec: load(agent),

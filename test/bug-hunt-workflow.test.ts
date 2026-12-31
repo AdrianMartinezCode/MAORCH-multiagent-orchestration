@@ -7,7 +7,7 @@ import { splitFrontmatter } from "../src/adapters/out/definitions/frontmatter.ts
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -77,7 +77,7 @@ describe("workflows/bug-hunt", () => {
   it("can be read by the bughunt lead and its crawler", async () => {
     for (const id of ["bughunt-lead", "bug-crawler"]) {
       await expect(
-        gate({
+        gate.decide({
           agent: id,
           action: { kind: "read_workflow", workflow: "bug-hunt" },
           spec: new Agent({ dir: join(AGENTS, id) }).load(),

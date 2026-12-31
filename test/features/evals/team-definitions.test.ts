@@ -6,9 +6,9 @@ import { describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../../../src/core/gate/domain/model/gate-input.ts";
 import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
 import { profileErrors } from "../../../src/features/evals/app/profiles.ts";
-import type { GateInput } from "../../../src/ports/gate.ts";
 import { prolog } from "../../prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -198,7 +198,7 @@ describe("the evals designer's edits and held-out cases", () => {
     "teams/dev/evals/capability/x.md",
     "evals/rubrics/x.md",
   ])("allows an edit of %s", async (path) => {
-    const r = await gate(edit(path));
+    const r = await gate.decide(edit(path));
     expect(r.decision).toBe("allow");
   });
 
@@ -209,7 +209,7 @@ describe("the evals designer's edits and held-out cases", () => {
     "rules/core/gate.pl",
     "teams/dev/team.md",
   ])("denies an edit of %s", async (path) => {
-    const r = await gate(edit(path));
+    const r = await gate.decide(edit(path));
     expect(r).toMatchObject({
       decision: "deny",
       rule: "eval-designer:eval_paths_only",
@@ -217,7 +217,7 @@ describe("the evals designer's edits and held-out cases", () => {
   });
 
   it("denies a read of a held-out case", async () => {
-    const r = await gate(
+    const r = await gate.decide(
       as({
         kind: "tool",
         tool: "Read",

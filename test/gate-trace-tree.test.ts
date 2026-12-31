@@ -6,7 +6,7 @@ import {
   clauseRefOf,
   type RawTrace,
 } from "../src/adapters/out/swipl/trace.ts";
-import { layerOf } from "../src/core/domain/gate.ts";
+import { layerOf } from "../src/core/gate/domain/model/gate-result.ts";
 
 describe("clauseRefOf", () => {
   it("maps the wasm paths to repo paths and origins", () => {

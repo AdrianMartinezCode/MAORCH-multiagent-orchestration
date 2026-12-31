@@ -32,7 +32,7 @@ describe("pnpm inventory:record", () => {
     const spec = loadSpecs(agentsDir).find((s) => s.id === "builder");
     if (!spec) throw new Error("no builder");
     const command = "pnpm inventory:record";
-    const r = await prolog(agentsDir).gate({
+    const r = await prolog(agentsDir).gate.decide({
       agent: "builder",
       spec,
       action: { kind: "tool", tool: "Bash", input: { command } },

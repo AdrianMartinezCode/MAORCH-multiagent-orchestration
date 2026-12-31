@@ -14,6 +14,9 @@ import {
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
+import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
+import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
@@ -28,7 +31,6 @@ import type {
 } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentDetailsQueries } from "../../../ports/store/agent-activity.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
@@ -38,8 +40,6 @@ import type { Repositories } from "../../../ports/store/store.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
-import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
-import type { Reaches } from "../../out/swipl/reach.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -48,7 +48,7 @@ import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
-import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
+import { type GatePorts, gateRoutes } from "./gate/gate.routes.ts";
 import { gateHook } from "./gate-route.ts";
 import {
   postMessageRoute,
@@ -72,8 +72,7 @@ export type AppStore = FeatureStore &
   MetricsQueries &
   AgentDetailsQueries &
   DbBrowser &
-  LogQueries &
-  GateApiStore;
+  LogQueries;
 
 export type AppDeps = {
   store: AppStore;
@@ -93,7 +92,7 @@ export type AppDeps = {
   events?: EventPublisher;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
   turns?: TurnRegistry;
-  gate: Gate;
+  gate: ActionPolicy;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
   /** Checks an outside caller's token, for its own routes (ADR 0066). */
@@ -106,16 +105,14 @@ export type AppDeps = {
   ids: Ids;
   /** Normalises the folder a new task names; git on this machine by default. */
   workspace?: Workspace;
-  /** Which agents each agent can reach, from `reachable/2`. */
-  reaches: Reaches;
-  /** Which agents each agent may hand a task to, from `hands_task/2` (ADR 0104); none by default. */
-  handsTasks?: Reaches;
+  /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */
+  listReachableAgents: ListReachableAgentsPort;
+  /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
+  getAgentRules: GetAgentRulesPort;
   /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
   webDir?: string;
-  /** The gate's rules folder, listed in agent details (ADR 0045). */
-  rulesDir?: string;
   /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
   worktreesDir?: string;
   /** Running turns, so cancelling a thread stops them (ADR 0058). */
@@ -128,8 +125,8 @@ export type AppDeps = {
   memoryRoot?: string;
   /** The plugin registry file, listed by `GET /api/plugins` (ADR 0154); none lists no plugins. */
   pluginsFile?: string;
-  /** Explain, matrix and the rules browser (ADR 0153); those endpoints answer 503 without it. */
-  explainer?: GateExplainer;
+  /** The gate's decisions, rules and trace settings (ADR 0153), built in `main/`. */
+  gateQueries: GatePorts;
   /** Where the slow request warning goes; stderr by default. */
   warn?: (line: string) => void;
   /** Milliseconds after which a request is slow; 1000 by default, tests make it short. */
@@ -206,10 +203,9 @@ export function createApp(deps: AppDeps): Hono {
     listPendingApprovals: deps.approvals.listPending,
     listPendingQuestions: deps.tasks.listPendingQuestions,
     agentsDir,
-    reaches: deps.reaches,
-    ...(deps.handsTasks && { handsTasks: deps.handsTasks }),
+    listReachableAgents: deps.listReachableAgents,
+    getAgentRules: deps.getAgentRules,
     ...(deps.models && { models: deps.models }),
-    ...(deps.rulesDir !== undefined && { rulesDir: deps.rulesDir }),
     ...(deps.worktreesDir !== undefined && {
       worktreesDir: deps.worktreesDir,
     }),
@@ -269,10 +265,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   threadRoutes(app, deps.messages, [store, deps.workflows]);
   metricsRoutes(app, { store, agents: deps.agents });
-  gateApiRoutes(app, {
-    store,
-    ...(deps.explainer && { explainer: deps.explainer }),
-  });
+  gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
     authenticateExternalCaller: deps.authenticateExternalCaller,
     subscriptions: deps.subscriptions,

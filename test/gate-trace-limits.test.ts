@@ -1,7 +1,7 @@
 // The limits of a trace: the node cap (the rest runs plain and the decision
 // stays) and runs of sibling facts that fold into one node.
 import { describe, expect, it } from "vitest";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { nodes } from "./trace-gate.ts";
 

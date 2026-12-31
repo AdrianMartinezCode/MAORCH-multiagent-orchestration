@@ -1,4 +1,5 @@
 // Evals (ADR 0162) as a feature module (ADR 0128).
+import { SqliteDecisionReader } from "../../adapters/out/sqlite/sqlite-decision.reader.ts";
 import { restart } from "../../adapters/out/system/self-update.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
@@ -75,7 +76,9 @@ export const evals = defineFeature({
     EVALS_MIGRATION_V27,
     EVALS_MIGRATION_V28,
   ],
-  stores: (db) => ({ evals: new SqliteEvals(db) }),
+  stores: (db) => ({
+    evals: new SqliteEvals(db, new SqliteDecisionReader(db)),
+  }),
   external: EVALS_EXTERNAL,
   routes: evalsRoutes,
   cli: [EVALS_CLI],

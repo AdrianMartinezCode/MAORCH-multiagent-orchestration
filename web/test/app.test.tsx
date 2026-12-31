@@ -664,7 +664,12 @@ describe("App", () => {
       target: { value: "Next step?" },
     });
     await act(async () => fireEvent.click(screen.getByText("Send")));
-    const posted = calls.find((c) => c.path === "/api/messages");
+    // The request may leave a moment after the click on a busy machine.
+    const posted = await waitFor(() => {
+      const call = calls.find((c) => c.path === "/api/messages");
+      expect(call).toBeDefined();
+      return call;
+    });
     expect(JSON.parse(String(posted?.init?.body))).toEqual({
       to: "planner",
       body: "Next step?",

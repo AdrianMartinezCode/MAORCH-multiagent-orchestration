@@ -14,7 +14,7 @@ const { gate } = prolog(agentsDir);
 const ask = async (agent: string, command: string, extra: string[] = []) => {
   const spec = specs.find((s) => s.id === agent);
   if (!spec) throw new Error(`no agent ${agent}`);
-  const r = await gate({
+  const r = await gate.decide({
     agent,
     spec: { ...spec, bash: [...spec.bash, ...extra] },
     action: { kind: "tool", tool: "Bash", input: { command } },

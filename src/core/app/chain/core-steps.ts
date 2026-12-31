@@ -1,6 +1,5 @@
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
-import type { GateInput } from "../../../ports/gate.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
 import {
@@ -11,9 +10,13 @@ import {
 import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import { SettleApprovalCommand } from "../../approval/commands/settle-approval/settle-approval.command.ts";
 import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
-import type { Action } from "../../domain/action.ts";
-import type { GateResult } from "../../domain/gate.ts";
-import { auditDetail } from "../../domain/gate.ts";
+import type { Action } from "../../gate/domain/model/action.ts";
+import {
+  actionLabel,
+  auditEntry,
+} from "../../gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
@@ -33,9 +36,10 @@ const stop = (state: ChainState, error: string) => {
 
 /** How approvals and audit name the call: its label, or the action's kind and arguments. */
 function labelOf<C extends BaseContext>(state: ChainState<C>) {
-  if (state.label) return state.label;
-  const { kind, ...args } = state.action as NonNullable<ChainState["action"]>;
-  return { action: kind, args };
+  return (
+    state.label ??
+    actionLabel(state.action as NonNullable<ChainState["action"]>)
+  );
 }
 
 /** Parse the call; `team:<id>` becomes the team's lead before any check looks at the target (ADR 0096). */
@@ -158,7 +162,7 @@ export const gate: Interceptor<BaseContext> = {
       ...(team && { team }),
     };
     state.input = input;
-    state.gateResult = await state.ctx.gate(input);
+    state.gateResult = await state.ctx.gate.decide(input);
     await next();
   },
 };
@@ -261,15 +265,8 @@ export const audit: Interceptor<BaseContext> = {
   core: true,
   async run(state, next) {
     const result = state.result as NonNullable<ChainState["result"]>;
-    const { messageId } = state.ctx;
-    state.ctx.audit({
-      agent: state.ctx.agentId,
-      ...labelOf(state),
-      decision: result.decision,
-      rule: result.rule,
-      ...(messageId !== undefined && { messageId }),
-      ...auditDetail(result),
-    });
+    const { agentId, messageId } = state.ctx;
+    state.ctx.audit(auditEntry(agentId, labelOf(state), result, messageId));
     await next();
   },
 };

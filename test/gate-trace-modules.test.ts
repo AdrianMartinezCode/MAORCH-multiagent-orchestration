@@ -2,7 +2,7 @@
 // layout, the layer steps with candidates, floor and lock, and the names of
 // head variables from the source.
 import { describe, expect, it } from "vitest";
-import type { Action } from "../src/core/domain/action.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { nodes, probeRules } from "./trace-gate.ts";
 

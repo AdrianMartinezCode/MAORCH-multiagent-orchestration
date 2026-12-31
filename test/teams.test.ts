@@ -309,7 +309,11 @@ describe("gate with team facts", () => {
     team(root, "t1", "a", ["b"]);
     const { gate } = prolog(agents);
     const spec = new Agent({ dir: join(agents, "a") }).load();
-    const result = await gate({ agent: "a", action: { kind: "turn" }, spec });
+    const result = await gate.decide({
+      agent: "a",
+      action: { kind: "turn" },
+      spec,
+    });
     expect(spec.team).toBe("t1");
     expect(result.rule).not.toBe("rules_error/0");
   });

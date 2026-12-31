@@ -10,7 +10,7 @@ import {
   parseRuleAssignments,
   type RuleAssignment,
   usesClause,
-} from "../../../core/domain/rule-assignments.ts";
+} from "../../../core/gate/domain/model/rule-assignments.ts";
 import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { agentNamesFor, scopeOf } from "./agent-names.ts";

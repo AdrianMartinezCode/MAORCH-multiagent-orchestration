@@ -78,7 +78,11 @@ describe.each(subjects)("$label agents", (subject) => {
     async (id, agent) => {
       const { gate } = prolog(AGENTS, { plugins });
       const spec = agent.load();
-      const result = await gate({ agent: id, action: { kind: "turn" }, spec });
+      const result = await gate.decide({
+        agent: id,
+        action: { kind: "turn" },
+        spec,
+      });
       expect(result.rule).not.toBe("rules_error/0");
     },
   );

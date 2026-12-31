@@ -12,10 +12,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
-import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 
 const RULES_DIR = join(import.meta.dirname, "..", "rules");
 
@@ -137,13 +137,13 @@ describe("the project's rules", () => {
     return {
       dir,
       engine,
-      gate: createPrologGate({ rules, agents: () => [spec] }),
+      gate: new PrologActionPolicy({ rules, agents: () => [spec] }),
     };
   }
 
   it("has clauses for every feature in feature_order, and only for those", async () => {
     const { engine, gate } = await copy();
-    await gate(turn);
+    await gate.decide(turn);
     const answer = engine.once(
       "findall(F, clause(feature_rule(F, _, _, _, _), _), Fs0), sort(Fs0, Fs), " +
         "feature_order(Order), subtract(Fs, Order, Extra), subtract(Order, Fs, Empty)",
@@ -154,12 +154,12 @@ describe("the project's rules", () => {
 
   it("drops a feature's clauses when its file is deleted", async () => {
     const { dir, gate } = await copy();
-    await expect(gate(turn)).resolves.toEqual({
+    await expect(gate.decide(turn)).resolves.toEqual({
       decision: "allow",
       rule: "turn_limit/1",
     });
     unlinkSync(join(dir, "features", "turns.pl"));
-    await expect(gate(turn)).resolves.toEqual({
+    await expect(gate.decide(turn)).resolves.toEqual({
       decision: "deny",
       rule: "default_deny/0",
     });
@@ -167,12 +167,12 @@ describe("the project's rules", () => {
 
   it("fails closed on a syntax error in a feature file", async () => {
     const { dir, gate } = await copy();
-    await gate(turn);
+    await gate.decide(turn);
     const err = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
     writeFileSync(join(dir, "features", "memory.pl"), "broken( :- .\n");
-    await expect(gate(turn)).resolves.toEqual({
+    await expect(gate.decide(turn)).resolves.toEqual({
       decision: "deny",
       rule: "rules_error/0",
     });

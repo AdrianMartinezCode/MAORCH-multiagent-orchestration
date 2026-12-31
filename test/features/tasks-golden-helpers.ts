@@ -28,6 +28,8 @@ import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import { StartTaskRunCommand } from "../../src/core/task/commands/start-task-run/start-task-run.command.ts";
@@ -36,9 +38,7 @@ import type { TaskChange as QueuedChange } from "../../src/core/task/domain/mode
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
-import type { Gate } from "../../src/ports/gate.ts";
 import type { AgentRunner } from "../../src/ports/runner.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
@@ -132,16 +132,18 @@ export class TasksWorld {
   }
 
   /** The real gate, recording the action term and facts of each decision. */
-  readonly gate: Gate = async (input) => {
-    const result = await this.rules.gate(input);
-    this.gateLog.push({
-      term: actionTerm(input),
-      ...(input.task && { task: input.task }),
-      ...(input.team && { team: input.team }),
-      decision: result.decision,
-      rule: result.rule,
-    });
-    return result;
+  readonly gate: ActionPolicy = {
+    decide: async (input) => {
+      const result = await this.rules.gate.decide(input);
+      this.gateLog.push({
+        term: actionTerm(input),
+        ...(input.task && { task: input.task }),
+        ...(input.team && { team: input.team }),
+        decision: result.decision,
+        rule: result.rule,
+      });
+      return result;
+    },
   };
 
   /** Git repos for the workspace cases (ADR 0073). */

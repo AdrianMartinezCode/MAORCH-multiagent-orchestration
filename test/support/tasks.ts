@@ -6,10 +6,12 @@ import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-w
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../src/core/app/act.ts";
+import type { EffectSink } from "../../src/core/app/chain/types.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
+import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -65,6 +67,17 @@ export const taskPorts = (
   };
 };
 
+/** `port`, recording in `sink` each action it allowed: the caller applies it next. */
+export const recordingEffects = (
+  port: AuthorizeActionPort,
+  sink: EffectSink,
+): AuthorizeActionPort => ({
+  execute: async (command) => {
+    await port.execute(command);
+    sink.push({ kind: command.action.kind });
+  },
+});
+
 /** Every task use case over `deps`, as `main` wires them. */
 export const taskApi = ({
   events = new EventBus(),
@@ -87,13 +100,18 @@ export const taskApi = ({
     project: TestProject;
     store: FeatureDeps["store"];
     events?: EventPublisher | undefined;
+    /** Records an effect for each action the gate allowed. */
+    effects?: EffectSink | undefined;
   }): TaskModule & QuestionModule => {
   const lifecycle = taskPorts(whole(deps.store), events, deps.clock);
   const agents = agentModule(project);
+  const { authorizeAction } = gateModule({ gate, store: deps.store });
   return {
     ...taskModule({
       ...deps,
-      ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
+      authorizeAction: effects
+        ? recordingEffects(authorizeAction, effects)
+        : authorizeAction,
       listAgents: agents.list,
       resolveTaskTarget: agents.resolveTaskTarget,
       findAgent: agents.find,
@@ -270,26 +288,20 @@ export const createTask = (
   caller: Caller,
   req: { agent: string; input: string },
 ) =>
-  tasks.createTask.execute(
-    new CreateTaskCommand(caller, req.agent, req.input, "external"),
-  );
+  tasks.createTask.execute(new CreateTaskCommand(caller, req.agent, req.input));
 
 export const replyTask = (
   { tasks }: Outside,
   caller: Caller,
   taskId: string,
   message: string,
-) =>
-  tasks.replyTask.execute(
-    new ReplyTaskCommand(caller, taskId, message, "external"),
-  );
+) => tasks.replyTask.execute(new ReplyTaskCommand(caller, taskId, message));
 
 export const cancelTask = (
   { tasks }: Outside,
   caller: Caller,
   taskId: string,
-) =>
-  tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId, "external"));
+) => tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId));
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
 export const recordToolCalls = (store: Store, events: EventPublisher) => {

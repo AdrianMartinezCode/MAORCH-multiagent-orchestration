@@ -11,7 +11,7 @@ import {
   prologAtom,
   type RuleAssignment,
   usesClause,
-} from "../src/core/domain/rule-assignments.ts";
+} from "../src/core/gate/domain/model/rule-assignments.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
 const ROOT = join(import.meta.dirname, "..");

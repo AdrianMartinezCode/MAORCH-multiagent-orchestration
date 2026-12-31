@@ -185,7 +185,7 @@ export async function giveFeedback(
   }
   try {
     const triage = await deps.tasks.createTask.execute(
-      new CreateTaskCommand(caller, curator, triageInput(fb, task), "external"),
+      new CreateTaskCommand(caller, curator, triageInput(fb, task)),
     );
     const f = store.feedback.setTriage(fb.id, triage.id, "triaging");
     return {

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
@@ -66,7 +67,7 @@ const STEP = "tool('Read',read('/a',none))";
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db);
+  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
   task("t_parent", "lead", {
     input: "PARENTINPUT",
     result: "PARENTRESULT",

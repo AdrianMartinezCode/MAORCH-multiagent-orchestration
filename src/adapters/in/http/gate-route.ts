@@ -16,13 +16,16 @@ import {
   TASK_PREFIX,
   type TurnRegistry,
 } from "../../../core/app/turns.ts";
-import type { GateResult } from "../../../core/domain/gate.ts";
-import { describeDecision, stepDecision } from "../../../core/domain/gate.ts";
+import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
+import {
+  describeDecision,
+  stepDecision,
+} from "../../../core/gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
+import type { AuditLog } from "../../../core/gate/ports/out/audit.log.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { registry } from "../../../features/registry.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../ports/gate.ts";
-import type { AuditLog } from "../../../ports/store/audit.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { bearer } from "./auth.ts";
 
@@ -30,7 +33,7 @@ export type HookDeps = {
   store: AuditLog &
     Pick<Repositories, "tasks"> &
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
-  gate: Gate;
+  gate: ActionPolicy;
   approvals: Pick<ApprovalUseCases, "settle">;
   events?: EventPublisher;
 };

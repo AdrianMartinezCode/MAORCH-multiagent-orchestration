@@ -1,5 +1,4 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import type { GateInput } from "../../../ports/gate.ts";
 import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
 import type { TeamId } from "../../agent/domain/model/agent-id.ts";
 import {
@@ -9,7 +8,8 @@ import {
 } from "../../agent/domain/model/team-address.ts";
 import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import type { ChainContext } from "../../app/chain/types.ts";
-import type { Action } from "../../domain/action.ts";
+import type { Action } from "../../gate/domain/model/action.ts";
+import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { pluginMarks } from "../../task/domain/model/task-event.ts";
 import { taskRelation } from "../../task/domain/model/task-relation.ts";

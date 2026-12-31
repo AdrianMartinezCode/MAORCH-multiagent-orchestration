@@ -3,14 +3,14 @@
 // whitelist are refused.
 import { describe, expect, it } from "vitest";
 import {
-  ActionInputError,
   checkAction,
   DECISION_FACTS,
   parseFact,
 } from "../src/adapters/out/swipl/action-parse.ts";
 import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { ActionInputError } from "../src/core/gate/domain/errors/action-input.error.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { casesFor, specs } from "./rules-golden-cases.ts";
 
