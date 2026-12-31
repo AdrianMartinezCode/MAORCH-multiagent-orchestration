@@ -309,7 +309,10 @@ function coreMayImport(
       return to.layer === "domain";
     case "ports":
       return (
-        to.layer === "domain" || (own && /\.(command|query)\.ts$/.test(target))
+        to.layer === "domain" ||
+        (own && /\.(command|query)\.ts$/.test(target)) ||
+        // An out port may return another of its entity: a repository of readers.
+        (own && from.side === "out" && isOutPort(to))
       );
     case "commands":
     case "queries":

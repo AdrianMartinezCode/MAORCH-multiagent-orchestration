@@ -34,7 +34,7 @@ src/
 | --- | --- |
 | `shared` | itself, and the entities' `domain` for types in its ports (an event names a `Message`) |
 | `<entity>/domain` | its own domain, `shared`, another entity's `domain` |
-| `<entity>/ports` | the domains, `shared`, its own command and query files |
+| `<entity>/ports` | the domains, `shared`, its own command and query files; a port in `ports/out/` also the other out ports of its entity (a repository of readers) |
 | `<entity>/commands`, `queries` | its own domain and ports, `shared`, and another entity's **public files** |
 | `engine` | any entity's public files and out ports, `shared` |
 | `features/<feature>` | the same as an entity, plus the features in its `dependsOn` |
