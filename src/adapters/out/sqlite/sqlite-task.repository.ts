@@ -63,7 +63,27 @@ const toTask = (r: TaskRow): Task => ({
   updatedAt: r.updated_at,
 });
 
-const toEvent = (r: EventRow): TaskEvent => ({
+const toRow = (t: Task): TaskRow => ({
+  id: t.id,
+  agent: t.agent,
+  requested_by: t.requestedBy,
+  parent_task_id: t.parentTaskId ?? null,
+  thread: t.thread,
+  reply_thread: t.replyThread ?? null,
+  cause: t.cause ?? null,
+  input: t.input,
+  state: t.state,
+  result: t.result ?? null,
+  error: t.error ?? null,
+  budget_usd: t.budgetUsd ?? null,
+  workspace: t.workspace ?? null,
+  team: t.team ?? null,
+  cost_usd: t.costUsd,
+  created_at: t.createdAt,
+  updated_at: t.updatedAt,
+});
+
+const toEvent =(r: EventRow): TaskEvent => ({
   taskId: r.task_id,
   seq: r.seq,
   type: r.type,
@@ -75,6 +95,32 @@ const toEvent = (r: EventRow): TaskEvent => ({
 const MAX_CHAIN = 64;
 export class SqliteTaskRepository implements TaskRepository {
   constructor(private readonly db: Database.Database) {}
+
+  add(task: Task): void {
+    this.db
+      .prepare(
+        `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, reply_thread,
+                            cause, input, state, result, error, budget_usd, workspace, team,
+                            cost_usd, created_at, updated_at)
+         VALUES (@id, @agent, @requested_by, @parent_task_id, @thread, @reply_thread,
+                 @cause, @input, @state, @result, @error, @budget_usd, @workspace, @team,
+                 @cost_usd, @created_at, @updated_at)`,
+      )
+      .run(toRow(task));
+  }
+
+  save(task: Task): void {
+    this.db
+      .prepare(
+        `UPDATE tasks SET agent = @agent, requested_by = @requested_by,
+           parent_task_id = @parent_task_id, thread = @thread, reply_thread = @reply_thread,
+           cause = @cause, input = @input, state = @state, result = @result, error = @error,
+           budget_usd = @budget_usd, workspace = @workspace, team = @team,
+           cost_usd = @cost_usd, created_at = @created_at, updated_at = @updated_at
+         WHERE id = @id`,
+      )
+      .run(toRow(task));
+  }
 
   create(t: NewTask): Task {
     const id = t.id ?? newTaskId();

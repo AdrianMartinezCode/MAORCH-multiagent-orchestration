@@ -9,6 +9,10 @@ import type {
 import type { TaskState } from "../../domain/model/task-state.ts";
 
 export interface TaskRepository {
+  /** Stores a new task as it is, with no event; throws when the id is taken. */
+  add(task: Task): void;
+  /** Writes the task over the stored one; nothing when there is none. */
+  save(task: Task): void;
   /** A new `submitted` task; its `task.state` event is `seq` 1. */
   create(t: NewTask): Task;
   get(id: string): Task | null;

@@ -33,6 +33,15 @@ export class InMemoryTaskRepository implements TaskRepository {
     return { ...task };
   }
 
+  add(task: Task): void {
+    if (this.rows.has(task.id)) throw new Error(`task ${task.id} exists`);
+    this.store(task);
+  }
+
+  save(task: Task): void {
+    if (this.rows.has(task.id)) this.store(task);
+  }
+
   create(t: NewTask): Task {
     const id = t.id ?? `t_${this.rows.size.toString(16).padStart(8, "0")}`;
     if (this.rows.has(id)) throw new Error(`task ${id} exists`);
@@ -180,6 +189,11 @@ export class InMemoryTaskRepository implements TaskRepository {
 
   latestCursor(): number {
     return this.log.length;
+  }
+
+  /** As SQLite, which has no column for `workflow` and `step`. */
+  private store({ workflow: _, step: __, ...task }: Task): void {
+    this.rows.set(task.id, task);
   }
 
   private require(id: string): Task {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { NewTask, Task } from "../src/core/task/domain/model/task.ts";
 import type { TaskRepository } from "../src/core/task/ports/out/task.repository.ts";
+import { aTask } from "./core/fakes/a-task.ts";
 import { InMemoryTaskRepository } from "./core/fakes/in-memory-task.repository.ts";
 
 type Opened = { tasks: TaskRepository; close: () => void };
@@ -535,6 +536,76 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       newTask();
       expect(tasks.ofThread("task:t_missing")).toBeNull();
       expect(tasks.ofThread("thread-7")).toBeNull();
+    });
+  });
+
+  describe("add and save", () => {
+    const expectNoEvent = (id: string) => {
+      expect(tasks.events(id)).toEqual([]);
+      expect(tasks.latestCursor()).toBe(0);
+    };
+
+    it("adds a task exactly as given, recording no event", () => {
+      const task = aTask({
+        id: "t_added",
+        parentTaskId: "t_parent",
+        replyThread: "thread-7",
+        cause: "m_1",
+        state: "completed",
+        result: "report.md",
+        error: "boom",
+        budgetUsd: 3,
+        workspace: "/repo",
+        team: "team:dev",
+        costUsd: 1.5,
+        createdAt: T0,
+        updatedAt: T1,
+      });
+      tasks.add(task);
+      expect(tasks.get("t_added")).toEqual(task);
+      expectNoEvent("t_added");
+    });
+
+    it("refuses to add a taken id, leaving the first", () => {
+      const first = aTask({ id: "t_added" });
+      tasks.add(first);
+      expect(() =>
+        tasks.add(aTask({ id: "t_added", input: "other" })),
+      ).toThrow();
+      expect(tasks.get("t_added")).toEqual(first);
+    });
+
+    it("saves over the stored task, unchecked and with no event", () => {
+      tasks.add(aTask({ id: "t_added", state: "canceled", updatedAt: T1 }));
+      const saved = aTask({
+        id: "t_added",
+        state: "working",
+        result: "report.md",
+        costUsd: 2,
+        updatedAt: T2,
+      });
+      tasks.save(saved);
+      expect(tasks.get("t_added")).toEqual(saved);
+      expectNoEvent("t_added");
+    });
+
+    it("stores nothing on save of an unknown id", () => {
+      tasks.save(aTask({ id: "t_missing" }));
+      expect(tasks.get("t_missing")).toBeNull();
+      expect(tasks.list()).toEqual([]);
+      expectNoEvent("t_missing");
+    });
+
+    it("does not store workflow and step on add or save", () => {
+      const task = aTask({ id: "t_added", workflow: "ship", step: "build" });
+      const expectNeither = () => {
+        expect(tasks.get("t_added")).not.toHaveProperty("workflow");
+        expect(tasks.get("t_added")).not.toHaveProperty("step");
+      };
+      tasks.add(task);
+      expectNeither();
+      tasks.save(task);
+      expectNeither();
     });
   });
 
