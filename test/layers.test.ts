@@ -301,8 +301,14 @@ it("new-layout files import only what their layer may", () => {
       [
         "src/adapters/in/http/a.ts",
         "",
-        [OUT, PRIVATE, demoModel],
-        [USE_CASE, main],
+        [PRIVATE, demoModel, IN, "src/ports/a.ts"],
+        [USE_CASE, main, OUT],
+      ],
+      [
+        `${DEMO}/adapters/in/http/c.ts`,
+        "",
+        [IN, "src/ports/a.ts", `${DEMO}/ports/legacy.ts`],
+        [OUT, `${DEMO}/ports/out/a.gateway.ts`],
       ],
       [main, "", [USE_CASE, OUT], []],
     ],
@@ -674,4 +680,87 @@ it("pruning keeps only the listed files that are still legacy", () => {
   };
   const listed = ["src/ports/a.ts", "src/core/domain/gone.ts", MODEL];
   expect(pruneLegacy(files, listed)).toEqual(["src/ports/a.ts"]);
+});
+
+it("a class in commands, queries or engine needs a kind suffix", () => {
+  expectNames("suffix", [
+    [`${UC}/create-task.ts`, "class CreateTask {}", "none"],
+    ["src/core/engine/dispatcher.ts", "class Dispatcher {}", "none"],
+    [
+      `${TASK}/queries/find-task/find-task.ts`,
+      "default abstract class {}",
+      "none",
+    ],
+    [`${DEMO}/commands/run-demo/run-demo.ts`, "class RunDemo {}", "none"],
+    [`${UC}/a.ts`, "function run() {}", ""],
+    ["src/core/engine/b.ts", "type B = string", ""],
+    [`${TASK}/queries/find-task/c.ts`, "const c = 1", ""],
+  ]);
+});
+
+it("a feature's index imports only the features in its dependsOn", () => {
+  expectImports([
+    [
+      `${DEMO}/index.ts`,
+      'export const f = { dependsOn: ["other"] };',
+      [`${DEMO}/app/a.ts`, `${OTHER}/app/a.ts`],
+      [
+        `${THIRD}/app/a.ts`,
+        `${THIRD}/adapters/out/sqlite/a.ts`,
+        `${THIRD}/domain/model/a.ts`,
+        `${THIRD}/index.ts`,
+      ],
+    ],
+    ["src/features/list.ts", "", [`${DEMO}/index.ts`, `${THIRD}/index.ts`], []],
+  ]);
+});
+
+it("an entity folder in core is singular", () => {
+  const files = {
+    "src/core/tasks/domain/model/a.ts": "",
+    "src/core/metrics/domain/model/a.ts": "", // the exception
+    "src/core/access/domain/model/a.ts": "", // ends in ss
+    "src/core/task/domain/model/a.ts": "",
+  };
+  expect(findViolations(files)).toEqual([
+    "folder: src/core/tasks/domain/model/a.ts -> singular",
+  ]);
+});
+
+it("a port in ports/out names no technology", () => {
+  const sqlite = `${TASK}/ports/out/sqlite-task.repository.ts`;
+  const openai = `${TASK}/ports/out/model.gateway.ts`;
+  const prolog = `${GATE}/ports/out/prolog.gateway.ts`;
+  const files = {
+    "src/adapters/out/sqlite/a.ts": "",
+    "src/adapters/out/openai/a.ts": "",
+    [sqlite]: "export interface SqliteTaskRepository {}",
+    [openai]:
+      "export interface ModelGateway {}\nexport type OpenAiOptions = string;",
+    [prolog]: "export interface PrologGateway {}",
+    [OUT]: "export interface TaskRepository {}",
+    // An adapter may name its technology.
+    "src/adapters/out/sqlite/sqlite-task.repository.ts":
+      "export class SqliteTaskRepository {}",
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      `banned: ${sqlite} -> sqlite`,
+      `banned: ${openai} -> openai`,
+      `banned: ${prolog} -> prolog`,
+    ].sort(),
+  );
+});
+
+it("core does not call performance.now()", () => {
+  const core = [MODEL, ENGINE, "src/core/domain/a.ts"];
+  const files = Object.fromEntries(
+    [...core, "src/adapters/in/http/a.ts"].map((file) => [
+      file,
+      "performance.now();",
+    ]),
+  );
+  expect(findViolations(files)).toEqual(
+    core.map((file) => `call: ${file} -> performance.now()`).sort(),
+  );
 });

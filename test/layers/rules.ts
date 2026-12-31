@@ -19,7 +19,8 @@
 //   the two feature bridges may import a migrated entity's public files
 //   (domain/, ports/in/, *.command.ts, *.query.ts), its ports/out and shared.
 //   All but legacy domain and ports may import engine too.
-// - Legacy adapters may import any new file, as adapters may.
+// - Legacy adapters may import any new file, as adapters may, except that an
+//   entry point (adapters/in) never imports a migrated ports/out.
 // - contract and sdk may import public files and shared, never ports/out.
 // - Migrated core may import legacy core/domain and ports (and its own or a
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
@@ -80,6 +81,9 @@ export const PORT_KINDS: readonly string[] = [
   "Generator",
   "Factory",
 ];
+
+/** Entities whose singular name ends in one `s`. */
+const PLURAL_ENTITIES = ["metrics"];
 
 /**
  * The folders that still hold legacy files. Remove one when its last file
@@ -417,6 +421,27 @@ function mayImport(
       to.feature === from.feature;
     if (!module) return false;
   }
+  // A feature's module reaches only its own files and its dependsOn's; the
+  // feature list, which has no feature, reaches every module.
+  if (
+    from.layer === "feature-index" &&
+    from.feature !== undefined &&
+    to.feature !== undefined &&
+    to.feature !== from.feature &&
+    !deps.includes(to.feature)
+  ) {
+    return false;
+  }
+  // An entry point goes through an in port, never to a migrated out port.
+  if (
+    from.layer === "adapters" &&
+    from.side === "in" &&
+    to.entityFirst &&
+    to.layer === "ports" &&
+    to.side === "out"
+  ) {
+    return false;
+  }
   if (from.entityFirst) {
     if (from.layer === "adapters") return to.layer !== "main";
     return coreMayImport(file, from, target, to, deps, pairs);
@@ -447,6 +472,7 @@ const BANNED_CALLS: [name: string, pattern: RegExp][] = [
   ["process.env", /\bprocess\.env\b/],
   ["Date.now()", /\bDate\.now\s*\(/],
   ["new Date()", /\bnew Date\(\s*\)/],
+  ["performance.now()", /\bperformance\.now\s*\(/],
   ["setTimeout()", /\bsetTimeout\s*\(/],
   ["setInterval()", /\bsetInterval\s*\(/],
   ["Math.random()", /\bMath\.random\s*\(/],
@@ -467,6 +493,10 @@ const BANNED_WORDS = [
 
 const DECLARATION =
   /^export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(class|interface|type|enum|function|const)\s+([A-Za-z_$][\w$]*)/gm;
+
+/** An exported class, an anonymous default one included. */
+const EXPORTED_CLASS =
+  /^export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?class\b/m;
 
 const kebab = (name: string) =>
   name.replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
@@ -589,11 +619,31 @@ function requiredExport(
   return typed.includes(suffix) ? [pascal(name), type] : undefined;
 }
 
+/** The technologies an out port may not name: one per out adapter folder. */
+function technologies(files: Record<string, string>): string[] {
+  const folders = Object.keys(files).flatMap(
+    (file) => /^src\/adapters\/out\/([^/]+)\//.exec(file)?.[1] ?? [],
+  );
+  return [...new Set([...folders, "prolog"])];
+}
+
+/** Whether a run of words in `name` spells `tech` (`OpenAi`, `SQLite`). */
+function namesTech(name: string, tech: string): boolean {
+  const parts = words(name);
+  const wanted = tech.replaceAll("-", "");
+  return parts.some((_, i) =>
+    parts
+      .slice(i)
+      .some((_, n) => parts.slice(i, i + n + 1).join("") === wanted),
+  );
+}
+
 /** Suffix, folder, export name and banned words of a migrated file. */
 function namingViolations(
   file: string,
   place: Place,
   source: string,
+  techs: readonly string[],
 ): string[] {
   const name = posix.basename(file, ".ts");
   const dot = name.lastIndexOf(".");
@@ -603,8 +653,19 @@ function namingViolations(
   );
   const out: string[] = [];
 
+  const { entity } = place;
+  if (entity && /[^s]s$/.test(entity) && !PLURAL_ENTITIES.includes(entity)) {
+    out.push(`folder: ${file} -> singular`);
+  }
   const needs = folderNeeds(file, place, name, suffix);
-  if (needs) {
+  // A class there is a building block, so its file says which kind.
+  const kindless =
+    !suffix &&
+    ["commands", "queries", "engine"].includes(place.layer) &&
+    EXPORTED_CLASS.test(maskComments(source));
+  if (kindless) {
+    out.push(`suffix: ${file} -> none`);
+  } else if (needs) {
     out.push(`folder: ${file} -> ${needs}`);
   } else if (suffix && !suffixFits(suffix, place)) {
     out.push(`suffix: ${file} -> ${suffix}`);
@@ -633,6 +694,14 @@ function namingViolations(
   if (types.some(([, n]) => /^I[A-Z][a-z]/.test(n))) {
     out.push(`banned: ${file} -> I prefix`);
   }
+  if (place.layer === "ports" && place.side === "out") {
+    const names = [name, ...types.map(([, n]) => n)];
+    for (const tech of techs) {
+      if (names.some((n) => namesTech(n, tech))) {
+        out.push(`banned: ${file} -> ${tech}`);
+      }
+    }
+  }
   return out;
 }
 
@@ -650,6 +719,7 @@ function srcViolations(
   source: string,
   deps: Map<string, string[]>,
   pairs: readonly AppPair[],
+  techs: readonly string[],
 ): string[] {
   const from = classify(file);
   if (from.layer === "unplaced") return [`unplaced: ${file}`];
@@ -672,7 +742,7 @@ function srcViolations(
   }
   // main is not migrated file by file; only its new modules are named here.
   if (from.entityFirst || /^src\/main\/.*\.module\.ts$/.test(file)) {
-    out.push(...namingViolations(file, from, source));
+    out.push(...namingViolations(file, from, source, techs));
   }
   return out;
 }
@@ -694,11 +764,12 @@ export function findViolations(
   pairs: readonly AppPair[] = LEGACY_APP_IMPORTS,
 ): string[] {
   const deps = featureDeps(files);
+  const techs = technologies(files);
   const out = new Set<string>();
   for (const [file, source] of Object.entries(files)) {
     const found = file.startsWith("web/src/")
       ? webViolations(file, source)
-      : srcViolations(file, source, deps, pairs);
+      : srcViolations(file, source, deps, pairs, techs);
     for (const v of found) out.add(v);
   }
   return [...out].sort();
