@@ -331,6 +331,36 @@ describe("useOf: processes that cannot be inspected", () => {
     },
   );
 
+  it.skipIf(asRoot).each(["sshd", "sshd-session", "gnome-keyring-d"])(
+    "does not mind this user's unreadable %s",
+    async (name) => {
+      fake(4242, { name });
+      lockFds(4242);
+
+      expect(await use()).toBeNull();
+    },
+  );
+
+  it.skipIf(asRoot)(
+    "says in use when an unreadable sshd's command line names the folder",
+    async () => {
+      fake(4242, { name: "sshd", args: ["sshd", wt] });
+      lockFds(4242);
+
+      expectUse(await use(), 4242, "sshd");
+    },
+  );
+
+  it.skipIf(asRoot)(
+    "says in use when an unreadable sshd's mounts name the folder",
+    async () => {
+      fake(4242, { name: "sshd", mounts: [{ root: wt, point: "/app" }] });
+      lockFds(4242);
+
+      expectUse(await use(), 4242, "sshd");
+    },
+  );
+
   it.skipIf(asRoot)(
     "counts the unreadable processes of other users as unread",
     async () => {

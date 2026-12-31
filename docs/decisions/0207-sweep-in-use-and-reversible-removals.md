@@ -10,7 +10,7 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 ## Decision
 
-**In use means keep.** A folder stays when a live process has its working directory, an open or mapped file, or a path on its command line inside it (Linux `/proc`), or when a file or folder in it has a modification or change time in the last 24 hours. git's own files, `node_modules`, `.venv` and tool caches are not looked at for the 24 hours. Whatever cannot be told keeps the folder: a platform with no `/proc`, an unreadable folder, or a process of this user that cannot be inspected. The exceptions are `systemd`, `(sd-pam)`, `ssh-agent`, `gpg-agent`, `fusermount`, `fusermount3` and zombies, without which one ssh agent would keep every folder.
+**In use means keep.** A folder stays when a live process has its working directory, an open or mapped file, or a path on its command line inside it (Linux `/proc`), or when a file or folder in it has a modification or change time in the last 24 hours. git's own files, `node_modules`, `.venv` and tool caches are not looked at for the 24 hours. Whatever cannot be told keeps the folder: a platform with no `/proc`, an unreadable folder, or a process of this user that cannot be inspected. The exceptions are `systemd`, `(sd-pam)`, `ssh-agent`, `gpg-agent`, `fusermount`, `fusermount3`, `sshd`, `sshd-session`, `gnome-keyring-d` and zombies, without which one ssh agent or SSH login would keep every folder. Their command line and mounts are still read, and keep a folder they name.
 
 **Mounts count too.** A container shows its own paths, and another user's process cannot be inspected, but every process's `/proc/<pid>/mountinfo` can be read. A folder stays when a mount there has its root in the folder, on the folder's filesystem (found through the sweep's own mount table), or its mount point in it. A mount of a folder above it does not count, as every process has `/`. The plan and the report say how many processes of other users could not be inspected.
 
@@ -63,6 +63,7 @@ Use the in-use check does not see:
 
 - Processes of other users and of root are seen only by their mounts and command line: a `sudo` server started with relative paths is not seen.
 - A container that mounts a folder above the worktree (the repository, the home folder) and works in it, one with no running process, and one in another virtual machine (Docker Desktop).
+- A file an SSH login itself holds open (`internal-sftp`), and any program that takes the name of an exception; a change in the last 24 hours still keeps the folder.
 - What `/proc` does not show: Windows programs reaching the folder through `\\wsl$`, watchers with no file open, sockets.
 - Command-line paths it cannot resolve: a chain of `cd` in a script, a bare symlink name, a symlinked path with spaces.
 - A branch that a `rebase --update-refs` elsewhere will update later (only the rebased branch is read); its tip is saved.

@@ -54,8 +54,9 @@ export type ScanOptions = {
 };
 
 /**
- * System helpers that no user can inspect and that stay in `/`. Without them
- * one ssh agent would keep every folder for ever.
+ * System helpers that run as the user and cannot be inspected. Without them one
+ * ssh agent or SSH login would keep every folder. What can be read of them, the
+ * command line and the mounts, still keeps a folder they name.
  */
 const UNINSPECTABLE_HELPERS = new Set([
   // The user's service manager; its services are processes of their own.
@@ -65,6 +66,11 @@ const UNINSPECTABLE_HELPERS = new Set([
   "gpg-agent",
   "fusermount",
   "fusermount3",
+  // The server side of an SSH login; its shell is a process of its own.
+  "sshd",
+  "sshd-session",
+  // `gnome-keyring-daemon`, cut to the kernel's 15 characters.
+  "gnome-keyring-d",
 ]);
 /** Processes read at once: more could run out of file descriptors. */
 const BATCH = 8;
