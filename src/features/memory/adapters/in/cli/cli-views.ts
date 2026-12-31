@@ -1,6 +1,7 @@
 // The Claude notes views of `pnpm cli memory` (ADR 0151): every agent's notes
 // by project, and the human's Claude Code notes for one repo. Read only.
 import type { CommandContext } from "../../../../../adapters/in/cli/commands.ts";
+import { ListAgentListingsQuery } from "../../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import { claudeNotes } from "../../../app/claude.ts";
 import type { MemoryOverview } from "../../../app/overview.ts";
 import type { MemoryTopicView } from "../../../app/view.ts";
@@ -29,10 +30,9 @@ export function memoryProjects(
   json: boolean,
 ): void {
   const view: MemoryOverview = loadOverview(
-    ctx.agentsDir,
+    ctx.agents.listListings.execute(new ListAgentListingsQuery()),
     memoryRoot,
     ctx.store,
-    ctx.definitions.plugins().plugins,
   );
   if (json) {
     ctx.out(JSON.stringify(view, null, 2));

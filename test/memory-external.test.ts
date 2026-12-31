@@ -23,6 +23,7 @@ import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 
 let h: Harness;
@@ -90,7 +91,7 @@ const page = (path: string, init: RequestInit = {}, bearer = "page-token") =>
 const ctx = () => ({
   store: h.store,
   memoryRoot,
-  definitions: fsDefinitions(join(h.root, "agents")),
+  ...agentApi(fsDefinitions(join(h.root, "agents"))),
 });
 
 // ---- notes on disk ----

@@ -19,7 +19,8 @@ const PROPOSES =
 const ctxOf = (deps: FeatureDeps): NotesCtx => ({
   store: deps.store,
   memoryRoot: deps.memoryRoot ?? defaultMemoryRoot(),
-  definitions: deps.definitions,
+  agents: deps.agents,
+  agentsDir: deps.agentsDir,
 });
 
 const bad = (message: string): never => {

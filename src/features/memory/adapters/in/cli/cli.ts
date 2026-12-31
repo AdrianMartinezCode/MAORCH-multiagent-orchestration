@@ -4,9 +4,8 @@ import {
   type CommandContext,
   UsageError,
 } from "../../../../../adapters/in/cli/commands.ts";
-import { loadAgents } from "../../../../../adapters/out/definitions/agents.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
+import { ListAgentListingsQuery } from "../../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { confirmChange, rejectChange } from "../../../app/changes.ts";
 import { applyImport, knownKeys, planImport } from "../../../app/import.ts";
@@ -50,7 +49,8 @@ export const MEMORY_CLI: CliCommand = {
       const notes: NotesCtx = {
         store: ctx.store,
         memoryRoot: root,
-        definitions: ctx.definitions,
+        agents: ctx.agents,
+        agentsDir: ctx.agentsDir,
       };
       if (rest[0] === "reject") {
         const reason = optional(ctx.flags.reason);
@@ -121,6 +121,12 @@ const notesIn = (topics: MemoryTopicView[]) =>
 const viewOf = (memoryRoot: string, id: string, dir: string) =>
   memoryView(memoryDir(memoryRoot, id), dir);
 
+/** The agents of the agents folder: these commands leave out plugin agents. */
+const coreAgents = (ctx: CommandContext) =>
+  ctx.agents.listListings
+    .execute(new ListAgentListingsQuery())
+    .filter((a) => a.pluginId === undefined);
+
 /** One count line per agent, or one agent's topics in every scope. */
 export function memory(
   ctx: CommandContext,
@@ -128,7 +134,7 @@ export function memory(
   agent: string | undefined,
   json: boolean,
 ): void {
-  const agents = loadAgents(ctx.agentsDir, memoryRoot);
+  const agents = coreAgents(ctx);
   if (agent === undefined) {
     for (const a of agents) {
       const v = viewOf(memoryRoot, a.id, a.dir);
@@ -176,7 +182,7 @@ export function memoryImport(
   memoryRoot: string,
   opts: { agent?: string; dryRun: boolean },
 ): void {
-  const all = loadAgents(ctx.agentsDir, memoryRoot);
+  const all = coreAgents(ctx);
   const agents = all.filter(
     (a) => opts.agent === undefined || a.id === opts.agent,
   );
@@ -184,13 +190,7 @@ export function memoryImport(
     throw new Error(`no agent '${opts.agent}'`);
   }
   // Keys come from every agent's workspace, not only the ones imported.
-  const specs = all.flatMap((a): AgentSpec[] => {
-    try {
-      return [a.load()];
-    } catch {
-      return [];
-    }
-  });
+  const specs = all.flatMap((a) => (a.spec ? [a.spec] : []));
   const keys = knownKeys(ctx.store, specs);
   let any = false;
   for (const a of agents) {

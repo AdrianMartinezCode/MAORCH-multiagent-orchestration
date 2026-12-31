@@ -4,6 +4,7 @@
 import type { Context, Hono } from "hono";
 import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
+import { ListAgentListingsQuery } from "../../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { RouteEnv } from "../../../../adapter-types.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
@@ -24,10 +25,9 @@ export function memoryRoutes(
   app.get("/api/memory", (c) =>
     c.json(
       loadOverview(
-        env.agentsDir,
+        deps.agents.listListings.execute(new ListAgentListingsQuery()),
         env.memoryRoot,
         deps.store,
-        deps.definitions.plugins().plugins,
       ),
     ),
   );
@@ -45,7 +45,8 @@ export function memoryRoutes(
   const ctx = (): NotesCtx => ({
     store: deps.store,
     memoryRoot: env.memoryRoot ?? defaultMemoryRoot(),
-    definitions: deps.definitions,
+    agents: deps.agents,
+    agentsDir: deps.agentsDir,
   });
   const failed = (c: Context, e: unknown) => {
     if (e instanceof ChangeConflictError) {
