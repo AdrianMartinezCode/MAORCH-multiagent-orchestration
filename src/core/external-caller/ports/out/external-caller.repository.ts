@@ -3,19 +3,18 @@
 import type { ExternalCaller } from "../../domain/model/external-caller.ts";
 
 export interface ExternalCallerRepository {
-  /** Creates the caller and returns its token, which is never shown again. Throws if the name is taken or invalid. */
-  add(
-    name: string,
-    opts?: { canApprove?: boolean },
-  ): { external: ExternalCaller; token: string };
+  /**
+   * Stores the caller and what finds it by `token`; the token itself is not
+   * kept. Throws ExternalCallerExistsError if the name is taken.
+   */
+  add(caller: ExternalCaller, token: string): void;
   get(name: string): ExternalCaller | null;
-  /** Only the CLI calls this. False when there is no such caller. */
-  setCanApprove(name: string, on: boolean): boolean;
-  /** Only the CLI calls this. False when there is no such caller. */
-  setTrustAnswers(name: string, on: boolean): boolean;
+  /** Its last use, grant and trust. An unknown name stores nothing. */
+  save(caller: ExternalCaller): void;
+  /** By name. */
   list(): ExternalCaller[];
   /** Whether a caller was removed. */
   remove(name: string): boolean;
-  /** The caller a token belongs to, marking it seen; null for an unknown token. */
-  byToken(token: string | undefined): ExternalCaller | null;
+  /** The caller a token belongs to; null for an unknown token. */
+  byToken(token: string): ExternalCaller | null;
 }

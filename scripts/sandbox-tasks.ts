@@ -16,6 +16,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { ExternalCaller } from "../src/core/external-caller/domain/model/external-caller.ts";
 import { startStack } from "../src/main/stack.ts";
 import { fakeResearcher } from "./fake-researcher.ts";
 
@@ -76,7 +78,11 @@ export async function startTasksSandbox(opts: {
   );
   gitWorkspace(join(root, "workspace"));
   const store = new SqliteStore(join(root, "agents.db"));
-  const { token: externalToken } = store.externals.add("term");
+  const externalToken = systemIds.token();
+  store.externals.add(
+    ExternalCaller.create({ name: "term", at: new Date().toISOString() }),
+    externalToken,
+  );
   const stack = await startStack({
     store,
     agentsDir: join(root, "agents"),

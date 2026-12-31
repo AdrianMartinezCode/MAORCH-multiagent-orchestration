@@ -18,6 +18,7 @@ import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
+import { externalCallerModule } from "../../src/main/external-caller.module.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import {
   type MessageEntries,
@@ -45,9 +46,14 @@ export const taskPorts = (
   clock: Clock = systemClock,
 ): TaskLifecycleModule & QuestionModule => {
   const message = messageModule({ store, events, clock, ids: systemIds });
+  const externalCallers = externalCallerModule({
+    store,
+    clock,
+    ids: systemIds,
+  });
   return {
     ...taskLifecycleModule({ store, events, clock, message }),
-    ...questionModule({ store, events, clock, message }),
+    ...questionModule({ store, events, clock, message, externalCallers }),
   };
 };
 
@@ -98,6 +104,13 @@ export const taskApi = ({
 // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
 const whole = (store: FeatureDeps["store"]) => store as Store;
 
+/** The outside caller's use cases, as `main` wires them. */
+export const externalCallerApi = (
+  store: FeatureDeps["store"],
+  clock: Clock = systemClock,
+  ids: Ids = systemIds,
+) => externalCallerModule({ store: whole(store), clock, ids });
+
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
 export const approvalApi = ({
   store,
@@ -117,6 +130,7 @@ export const approvalApi = ({
     clock,
     ids,
     message: messageModule({ store: all, events, clock, ids }),
+    externalCallers: externalCallerModule({ store: all, clock, ids }),
   });
 };
 
@@ -196,11 +210,13 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   EntityDeps & {
     tasks: TaskModule & QuestionModule;
     approvals: ApprovalUseCases;
+    authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
   } => ({
   ...projectDeps(deps.project),
   ...deps,
   tasks: taskApi(deps),
   approvals: approvalApi(deps),
+  authenticateExternalCaller: externalCallerApi(deps.store).authenticate,
 });
 
 // The calls of an outside caller, as the goldens write them.

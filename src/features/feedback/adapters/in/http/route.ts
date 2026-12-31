@@ -2,7 +2,7 @@
 // page or a script, and reads all feedback with what was done about it.
 
 import type { Context, Hono } from "hono";
-import { bearer } from "../../../../../adapters/in/http/auth.ts";
+import { externalCaller } from "../../../../../adapters/in/http/auth.ts";
 import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
@@ -63,7 +63,7 @@ export function feedbackRoutes(app: Hono, deps: FeatureDeps): void {
    * background, and a failure is a line on stderr, never an answer.
    */
   app.post("/external/reactions", async (c) => {
-    const external = deps.store.externals.byToken(bearer(c));
+    const external = externalCaller(c, deps.authenticateExternalCaller);
     if (!external) return c.json({ error: "missing or bad token" }, 401);
     const body = parseReactionsBody(await c.req.json().catch(() => null));
     if (typeof body === "string") return c.json({ error: body }, 400);

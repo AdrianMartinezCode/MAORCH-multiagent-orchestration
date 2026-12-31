@@ -58,6 +58,7 @@ import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
+import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
@@ -148,6 +149,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
   const message = messageModule({ store, events, clock, ids });
+  const externalCallers = externalCallerModule({ store, clock, ids });
   const lifecycle = taskLifecycleModule({ store, events, clock, message });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
@@ -239,7 +241,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       events,
     }),
-    ...questionModule({ store, events, clock, message }),
+    ...questionModule({ store, events, clock, message, externalCallers }),
   };
   const approvals = approvalModule({
     store,
@@ -247,6 +249,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     ids,
     message,
+    externalCallers,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
@@ -260,6 +263,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
     }),
     tasks,
+    authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
     worktreesDir,
     token,
@@ -375,6 +379,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       store,
       tasks,
       approvals,
+      authenticateExternalCaller: externalCallers.authenticate,
       gate,
       ...entities,
       workspace,

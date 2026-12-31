@@ -1,5 +1,8 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
+import { AuthenticateExternalCallerCommand } from "../../../core/external-caller/commands/authenticate-external-caller/authenticate-external-caller.command.ts";
+import type { ExternalCaller } from "../../../core/external-caller/domain/model/external-caller.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { Ids } from "../../../ports/ids.ts";
 
 export const TOKEN_COOKIE = "token";
@@ -7,6 +10,17 @@ export const TOKEN_COOKIE = "token";
 /** The bearer token of a request, if any. */
 export function bearer(c: Context): string | undefined {
   return c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
+}
+
+/**
+ * The outside caller whose token the request bears, marked as seen; null for a
+ * missing or unknown token (ADR 0066).
+ */
+export function externalCaller(
+  c: Context,
+  authenticate: AuthenticateExternalCallerPort,
+): ExternalCaller | null {
+  return authenticate.execute(new AuthenticateExternalCallerCommand(bearer(c)));
 }
 
 /**

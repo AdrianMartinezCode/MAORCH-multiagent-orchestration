@@ -1,4 +1,3 @@
-import { rmSync } from "node:fs";
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
@@ -17,9 +16,7 @@ import type { SweepEntry } from "../../out/git/sweep-apply.ts";
 import { ghCli } from "../../out/git/sweep-facts.ts";
 import { planSweep, type SweepStore } from "../../out/git/sweep-plan.ts";
 import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
-import { saveToken, tokenFile } from "./bridge-command.ts";
 import { formatLogRow } from "./format.ts";
-import { hookEntry } from "./notices-hook.ts";
 
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
@@ -91,115 +88,6 @@ export function cancel(ctx: CommandContext, thread: string): void {
     messageIds.length === 0 && dismissed === 0
       ? `nothing to cancel in thread ${thread}`
       : `cancelled ${messageIds.length} message(s)${also} in thread ${thread}`,
-  );
-}
-
-/**
- * Manages outside callers `external:<name>` (ADR 0066). `add` prints the token
- * once, with the command that registers the server in Claude Code.
- */
-export function external(
-  ctx: CommandContext,
-  action: string,
-  name: string | undefined,
-  port: number,
-  save = false,
-  canApprove = false,
-): void {
-  const { externals } = ctx.store;
-  if (action === "list") {
-    const all = externals.list();
-    if (all.length === 0) ctx.out("no outside callers");
-    for (const e of all) {
-      const grant = e.canApprove ? "  can approve" : "";
-      const trust = e.trustsAnswers ? "  trusts answers" : "";
-      ctx.out(
-        `external:${e.name}  added ${e.createdAt}  last seen ${e.lastSeenAt ?? "never"}${grant}${trust}`,
-      );
-    }
-    return;
-  }
-  if (!name) throw new Error(`external ${action} needs <name>`);
-  if (action === "hook") {
-    ctx.out(
-      `Merge this into ~/.claude/settings.json. After each turn it waits for notices of what the session follows and wakes it (ADR 0118). It needs the token saved with external add ${name} --save:`,
-    );
-    ctx.out(JSON.stringify(hookEntry(name, port), null, 2));
-    return;
-  }
-  // The only way to set the grant (ADR 0093): no route or tool does.
-  if (action === "grant" || action === "revoke") {
-    const on = action === "grant";
-    if (!externals.setCanApprove(name, on)) {
-      throw new Error(`no external:${name}`);
-    }
-    ctx.out(
-      on
-        ? `external:${name} can now approve and reject actions in its own tasks`
-        : `external:${name} can no longer decide approvals`,
-    );
-    return;
-  }
-  // The only way to set the trust (ADR 0146): no route or tool does. Per name,
-  // so there is no wildcard.
-  if (action === "trust-answers" || action === "untrust-answers") {
-    const on = action === "trust-answers";
-    if (!externals.setTrustAnswers(name, on)) {
-      throw new Error(`no external:${name}`);
-    }
-    ctx.out(
-      on
-        ? `external:${name}'s relayed answers now reach the agent at once, without Confirm on the page`
-        : `external:${name}'s relayed answers wait for Confirm on the page again`,
-    );
-    return;
-  }
-  if (action === "remove") {
-    rmSync(tokenFile(name), { force: true });
-    ctx.out(
-      externals.remove(name)
-        ? `removed external:${name}; its token no longer works`
-        : `no external:${name}`,
-    );
-    return;
-  }
-  if (action !== "add") {
-    throw new Error(
-      `unknown external action '${action}' (add, list, remove, grant, revoke, trust-answers, untrust-answers, hook)`,
-    );
-  }
-  const { token } = externals.add(name, { canApprove });
-  if (save) {
-    ctx.out(
-      `added external:${name}; its token is in ${saveToken(name, token)}`,
-    );
-    ctx.out("");
-    ctx.out(
-      "For Claude Desktop on Windows, add this to mcpServers in claude_desktop_config.json:",
-    );
-    ctx.out(JSON.stringify({ agentbus: desktopEntry(name, port) }, null, 2));
-    ctx.out("");
-    ctx.out(
-      `Agents accept its tasks with accepts_tasks_from: [external:${name}] (or "*").`,
-    );
-    return;
-  }
-  ctx.out(`added external:${name}. Its token is shown only now:`);
-  ctx.out(token);
-  ctx.out("");
-  ctx.out("Register it in Claude Code (the server must run on this port):");
-  ctx.out(
-    `claude mcp add --transport http agentbus http://127.0.0.1:${port}/mcp/external --header "Authorization: Bearer ${token}"`,
-  );
-  ctx.out("");
-  ctx.out(
-    "Or, with the plugin in plugin/ (tools, skill and a live monitor), set these in the environment Claude Code starts with:",
-  );
-  ctx.out(`AGENTBUS_URL=http://127.0.0.1:${port}`);
-  ctx.out(`AGENTBUS_TOKEN=${token}`);
-  ctx.out("");
-  ctx.out(
-    `Agents accept its tasks with accepts_tasks_from: [external:${name}] (or "*").`,
   );
 }
 
@@ -295,35 +183,4 @@ export async function worktreesReport(
   }
   out(`sweep ${first.sweep}`);
   printSweep(out, entries);
-}
-
-/**
- * The Claude Desktop entry that starts the stdio bridge inside this WSL
- * distribution, from this checkout (ADR 0072). No shell: `--cd` sets the
- * folder and node is named by its full path, since a non-interactive WSL
- * shell does not load nvm.
- */
-export function desktopEntry(
-  name: string,
-  port: number,
-  cwd = process.cwd(),
-  distro = process.env.WSL_DISTRO_NAME,
-  node = process.execPath,
-): { command: string; args: string[] } {
-  return {
-    command: "wsl.exe",
-    args: [
-      ...(distro ? ["-d", distro] : []),
-      "--cd",
-      cwd,
-      "-e",
-      node,
-      "node_modules/tsx/dist/cli.mjs",
-      "src/cli.ts",
-      "mcp-stdio",
-      name,
-      "--port",
-      String(port),
-    ],
-  };
 }

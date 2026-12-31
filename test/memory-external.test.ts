@@ -25,7 +25,7 @@ import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
-import { addExternal } from "./support/externals.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
 import { enqueue } from "./support/messages.ts";
 
 let h: Harness;
@@ -625,7 +625,7 @@ describe("refusals store nothing and touch no file", () => {
 
 describe("no shortcut for a trusted or approving caller", () => {
   it("a caller the human trusts with relayed answers still only proposes", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     const file = seed();
     const before = bytes(file);
     const out = await edit(idOf("Short"), "Brief");
@@ -638,7 +638,7 @@ describe("no shortcut for a trusted or approving caller", () => {
     const boss = addExternal(h.store.externals, "boss", {
       canApprove: true,
     }).token;
-    h.store.externals.setTrustAnswers("boss", true);
+    trustExternal(h.store, "boss", true);
     const file = seed();
     const before = bytes(file);
     const out = await propose(

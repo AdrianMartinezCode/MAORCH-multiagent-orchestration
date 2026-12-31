@@ -9,13 +9,19 @@ import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import type { EntityDeps } from "../../src/core/app/act.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
-import { approvalApi, messageApi, taskApi } from "./tasks.ts";
+import {
+  approvalApi,
+  externalCallerApi,
+  messageApi,
+  taskApi,
+} from "./tasks.ts";
 
 /** The fields filled in from the project when a test gives none. */
 type Filled =
   | "messages"
   | "tasks"
   | "approvals"
+  | "authenticateExternalCaller"
   | Exclude<keyof EntityDeps, "agentsDir">;
 
 export function createApp({
@@ -40,6 +46,9 @@ export function createApp({
         clock: deps.clock,
         ids: deps.ids,
       }),
+    authenticateExternalCaller:
+      deps.authenticateExternalCaller ??
+      externalCallerApi(deps.store, deps.clock, deps.ids).authenticate,
     approvals:
       deps.approvals ??
       approvalApi({

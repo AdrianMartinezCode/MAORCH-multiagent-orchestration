@@ -1,0 +1,25 @@
+import type { Clock } from "../../../../ports/clock.ts";
+import type { Ids } from "../../../../ports/ids.ts";
+import { ExternalCaller } from "../../domain/model/external-caller.ts";
+import type { AddExternalCallerPort } from "../../ports/in/add-external-caller.port.ts";
+import type { ExternalCallerRepository } from "../../ports/out/external-caller.repository.ts";
+import type { AddExternalCallerCommand } from "./add-external-caller.command.ts";
+
+export class AddExternalCallerUseCase implements AddExternalCallerPort {
+  constructor(
+    private readonly externals: Pick<ExternalCallerRepository, "add">,
+    private readonly ids: Pick<Ids, "token">,
+    private readonly clock: Pick<Clock, "now">,
+  ) {}
+
+  execute({ name, canApprove }: AddExternalCallerCommand) {
+    const externalCaller = ExternalCaller.create({
+      name,
+      canApprove,
+      at: new Date(this.clock.now()).toISOString(),
+    });
+    const token = this.ids.token();
+    this.externals.add(externalCaller, token);
+    return { externalCaller, token };
+  }
+}

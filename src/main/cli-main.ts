@@ -5,7 +5,6 @@ import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   cancel,
-  external,
   log,
   send,
   UsageError,
@@ -13,6 +12,7 @@ import {
   worktreesPrune,
   worktreesReport,
 } from "../adapters/in/cli/commands.ts";
+import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate-command.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
@@ -35,6 +35,10 @@ import {
 } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
+import {
+  type ExternalCallerModule,
+  externalCallerModule,
+} from "./external-caller.module.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
@@ -231,11 +235,17 @@ export async function main(
     clock: systemClock,
     ids: systemIds,
   });
+  const externalCallers = externalCallerModule({
+    store,
+    clock: systemClock,
+    ids: systemIds,
+  });
   const question = questionModule({
     store,
     events,
     clock: systemClock,
     message,
+    externalCallers,
   });
   const tasks = {
     ...taskLifecycleModule({
@@ -252,6 +262,7 @@ export async function main(
     clock: systemClock,
     ids: systemIds,
     message,
+    externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
   const ctx: CommandContext = {
@@ -369,7 +380,7 @@ export async function main(
           );
         }
         external(
-          ctx,
+          { externalCallers, out: io.out },
           action,
           name,
           toPort(values.port),
@@ -391,7 +402,7 @@ export async function main(
             err: io.err,
             taskDeps: () =>
               taskDeps(
-                { store, tasks, approvals, entities },
+                { store, tasks, approvals, externalCallers, entities },
                 values.db,
                 values.worktrees,
               ),
@@ -494,9 +505,11 @@ async function taskDeps(
     store,
     tasks,
     approvals,
+    externalCallers,
     entities,
   }: Pick<CommandContext, "store"> & {
     approvals: FeatureDeps["approvals"];
+    externalCallers: ExternalCallerModule;
     tasks: TaskLifecycleModule & QuestionModule;
     entities: ReturnType<typeof entitiesOf>;
   },
@@ -517,6 +530,7 @@ async function taskDeps(
   return {
     store,
     approvals,
+    authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
     // No listeners here, as above.
     tasks: {

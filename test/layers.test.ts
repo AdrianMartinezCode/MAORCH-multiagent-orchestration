@@ -917,6 +917,54 @@ it("no mcp file answers a question as the human", () => {
   );
 });
 
+it("only the cli and main change who an outside caller is", () => {
+  const entity = "src/core/external-caller";
+  const files3 = (useCase: string) => [
+    `${entity}/ports/in/${useCase}.port.ts`,
+    `${entity}/commands/${useCase}/${useCase}.command.ts`,
+    `${entity}/commands/${useCase}/${useCase}.use-case.ts`,
+  ];
+  const refused = [
+    "grant-approvals",
+    "trust-answers",
+    "add-external-caller",
+    "remove-external-caller",
+  ]
+    .flatMap(files3)
+    .sort();
+  const anyone = [
+    `${entity}/ports/in/find-external-caller.port.ts`,
+    `${entity}/queries/find-external-caller/find-external-caller.query.ts`,
+    ...files3("authenticate-external-caller"),
+  ];
+  const http = "src/adapters/in/http/external-caller/a.ts";
+  const mcp = "src/adapters/in/mcp/external-caller/b.ts";
+  const cli = "src/adapters/in/cli/external-caller/c.ts";
+  const main = "src/main/a.ts";
+  const own = `${entity}/commands/grant-approvals/grant-approvals.use-case.ts`;
+  const [ownPort = "", ownCommand = ""] = files3("grant-approvals");
+  const others = files3("trust-answers").slice(0, 2);
+  const files = {
+    [http]: importing(http, [...refused, ...anyone]),
+    [mcp]: importing(mcp, [...refused, ...anyone]),
+    [cli]: importing(cli, refused),
+    [main]: importing(main, refused),
+    [own]: `${importing(own, [ownPort, ownCommand, ...others])}\nexport class GrantApprovalsUseCase implements GrantApprovalsPort {}`,
+  };
+  // A use case import already breaks the `import` rule; not asserted here.
+  const got = findViolations(files).filter(
+    (line) => !(line.startsWith("import: ") && line.endsWith(".use-case.ts")),
+  );
+  expect(got).toEqual(
+    [
+      ...[http, mcp].flatMap((file) =>
+        refused.map((target) => `outside-grant: ${file} -> ${target}`),
+      ),
+      ...others.map((target) => `outside-grant: ${own} -> ${target}`),
+    ].sort(),
+  );
+});
+
 it("an entry point sits in the folder of the entity that owns it", () => {
   const http = "src/adapters/in/http";
   const mcp = "src/adapters/in/mcp";
