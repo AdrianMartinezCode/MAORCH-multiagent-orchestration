@@ -4,7 +4,7 @@ import { WatchTaskQuery } from "../../../../core/task/queries/watch-task/watch-t
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { atLeastZero, taskId, waitSeconds } from "./task-args.ts";
+import { atLeastZero, taskId, waitSeconds } from "./task.args.ts";
 
 const schema = z.object({
   task_id: taskId,

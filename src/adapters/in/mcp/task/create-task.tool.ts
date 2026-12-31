@@ -6,8 +6,8 @@ import { CreateTaskCommand } from "../../../../core/task/commands/create-task/cr
 import { WaitForTaskQuery } from "../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
-import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { text, waitSeconds } from "./task-args.ts";
+import { parseArgs, text, toolSchema } from "../tool-schema.ts";
+import { waitSeconds } from "./task.args.ts";
 
 const schema = z.object({
   agent: text("agent").describe(

@@ -631,6 +631,7 @@ function suffixFits(suffix: string, place: Place): boolean {
     // The tools of a turn answer with the same shapes as the MCP tools.
     case "response":
       return layer === "engine" || (layer === "adapters" && side === "in");
+    case "args":
     case "request":
     case "route":
     case "routes":

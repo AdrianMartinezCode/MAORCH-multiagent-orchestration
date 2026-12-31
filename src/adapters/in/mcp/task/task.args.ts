@@ -2,15 +2,7 @@
 // would add keys to the listed schema.
 import { z } from "zod";
 import { MAX_WAIT_SECONDS } from "../../../../core/task/domain/model/task-wait.ts";
-
-/** A string argument, trimmed and not empty. */
-export const text = (name: string) => {
-  const error = `'${name}' must be a non-empty string`;
-  return z
-    .string({ error })
-    .trim()
-    .refine((v) => v !== "", { error });
-};
+import { text } from "../tool-schema.ts";
 
 /** A number argument, 0 or more. */
 export const atLeastZero = (name: string) => {

@@ -4,8 +4,8 @@ import { taskResponse } from "../../../../core/engine/task-tools/task.response.t
 import { ReplyTaskCommand } from "../../../../core/task/commands/reply-task/reply-task.command.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
-import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { taskId, text } from "./task-args.ts";
+import { parseArgs, text, toolSchema } from "../tool-schema.ts";
+import { taskId } from "./task.args.ts";
 
 const schema = z.object({
   task_id: taskId,
