@@ -4,7 +4,8 @@
 // plain answer is dropped by the gate, so having one is the proof.
 //
 // The agents are dealt over PARTS files (test/gate-trace-golden-<n>.test.ts):
-// vitest runs files in parallel but one file's tests in turn.
+// vitest runs files in parallel but one file's tests in turn. There are more
+// parts than a machine's workers, so a free worker takes the next one.
 // test/gate-trace-golden.test.ts checks that no agent or file is left out.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
 import { tracedGate, traceOf } from "./trace-gate.ts";
 
-export const PARTS = 6;
+export const PARTS = 10;
 
 /** The agents of part 1..PARTS: every PARTS-th of the sorted specs. */
 export const partAgents = (part: number) =>
