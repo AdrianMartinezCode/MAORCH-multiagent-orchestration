@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { InvalidAnswerError } from "../../../src/core/question/domain/errors/invalid-answer.error.ts";
 import {
   type NewQuestion,
   Question,
 } from "../../../src/core/question/domain/model/question.ts";
 import { aQuestion } from "../fakes/a-question.ts";
+import { refusal } from "../fakes/refusal.ts";
 
 const AT = "2030-01-01T00:00:00.000Z";
 const LATER = "2030-01-02T00:00:00.000Z";
@@ -86,6 +88,36 @@ describe("propose", () => {
     expect(Question.propose(q, { answer: "b", by: "x" }, LATER)).toBeNull();
     expect(q).toEqual(answered());
   });
+});
+
+describe("answerText", () => {
+  const q = aQuestion({ options: ["a", "b"] });
+  const many = aQuestion({ options: ["a", "b"], multiple: true });
+
+  it("joins the choices, then the trimmed text", () => {
+    expect(
+      Question.answerText(many, { choices: ["a", "b"], text: " why " }),
+    ).toBe("a, b — why");
+    expect(Question.answerText(q, { choices: ["a"] })).toBe("a");
+    expect(Question.answerText(q, { text: " free " })).toBe("free");
+  });
+
+  it.each([
+    [{ choices: ["z"] }, "'z' is not an option of question q1"],
+    [{ choices: ["a", "b"] }, "question q1 takes one option"],
+    [{ text: "  " }, "an answer needs a choice or some text"],
+  ])("refuses %o", (answer, message) => {
+    expect(refusal(() => Question.answerText(q, answer))).toEqual([
+      InvalidAnswerError,
+      message,
+    ]);
+  });
+});
+
+it("reads the CLI's text as a chosen option when exact, else as free text", () => {
+  const q = aQuestion({ options: ["a", "b"] });
+  expect(Question.fromText(q, " a ")).toEqual({ choices: ["a"] });
+  expect(Question.fromText(q, "a, please")).toEqual({ text: "a, please" });
 });
 
 describe("dismiss", () => {
