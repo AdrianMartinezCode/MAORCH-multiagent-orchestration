@@ -5,7 +5,7 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
-} from "../../../src/features/evals/adapters/migration.ts";
+} from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
 
 type Db = InstanceType<typeof Database>;
 

@@ -8,7 +8,7 @@ import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import { AgentConfigError } from "../../../src/core/domain/agent-config/errors.ts";
 import type { Team } from "../../../src/core/domain/team.ts";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
-import { loadProfiles } from "../../../src/features/evals/adapters/profiles.ts";
+import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
 import {
   profileOf,
   teamProfileOf,

@@ -14,8 +14,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   fileErrorAt,
   loadCasesAt,
-} from "../../../src/features/evals/adapters/cases-at.ts";
-import { branchChanges } from "../../../src/features/evals/adapters/eval-git.ts";
+} from "../../../src/features/evals/adapters/out/git/cases-at.ts";
+import { branchChanges } from "../../../src/features/evals/adapters/out/git/eval-git.ts";
 
 let repo: string;
 

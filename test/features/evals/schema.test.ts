@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { isDbTable } from "../../../src/adapters/out/sqlite/queries/browse.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { EVALS_MIGRATION } from "../../../src/features/evals/adapters/migration.ts";
+import { EVALS_MIGRATION } from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
 
 const columns = (
   db: ReturnType<typeof openDatabase>,

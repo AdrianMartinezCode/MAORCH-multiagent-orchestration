@@ -10,7 +10,7 @@ import { runTool } from "../src/core/app/act.ts";
 import { newEffectSink } from "../src/core/app/chain/run.ts";
 import { taskOfThread } from "../src/core/app/plugins-env.ts";
 import { agentToolSpecs } from "../src/core/app/tools.ts";
-import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/tools.ts";
+import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/mcp/tools.ts";
 import { taskGateFacts } from "../src/features/tasks/app/guards.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { ALLOW, World } from "./chain/world.ts";

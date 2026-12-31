@@ -15,13 +15,13 @@ import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/mcp.ts";
+import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import {
   REPORT_BEHAVIOUR,
   REPORTS_PER_TASK,
   setReportDeps,
-} from "../../../src/features/evals/adapters/reports.ts";
-import { checkSignals } from "../../../src/features/evals/adapters/signal-check.ts";
+} from "../../../src/features/evals/adapters/in/mcp/reports.ts";
+import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";

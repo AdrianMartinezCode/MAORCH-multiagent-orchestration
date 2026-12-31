@@ -12,7 +12,7 @@ import type {
   EvalRunView,
   ScorecardsView,
 } from "../../../src/contract/evals.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { calibrationBasisLookup } from "../../../src/features/evals/app/labels.ts";
 import {
   runLines,

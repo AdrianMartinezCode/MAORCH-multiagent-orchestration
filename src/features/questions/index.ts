@@ -2,10 +2,10 @@
 // module (ADR 0133). The questions store, dismissal and the held-questions
 // list saved with the turn stay in core.
 import { defineFeature } from "../adapter-types.ts";
-import { QUESTIONS_CLI } from "./adapters/cli.ts";
-import { QUESTIONS_EXTERNAL } from "./adapters/mcp.ts";
-import { QUESTIONS_MIGRATION } from "./adapters/migration.ts";
-import { questionRoutes } from "./adapters/route.ts";
+import { QUESTIONS_CLI } from "./adapters/in/cli/cli.ts";
+import { questionRoutes } from "./adapters/in/http/route.ts";
+import { QUESTIONS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { QUESTIONS_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { QUESTIONS_TOOLS } from "./app/tools.ts";
 
 export const questions = defineFeature({

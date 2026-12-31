@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   defaultClaudeConfigDir,
   fsClaudeNotes,
-} from "../src/features/memory/adapters/claude-fs.ts";
+} from "../src/features/memory/adapters/out/fs/claude-fs.ts";
 import { NO_PROJECT, runMemoryTool } from "../src/features/memory/app/act.ts";
 import {
   bindClaudeNotes,

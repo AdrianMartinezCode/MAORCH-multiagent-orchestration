@@ -20,7 +20,7 @@ import {
   liveRuns,
   type RunStarter,
   setRunStarter,
-} from "../../../src/features/evals/adapters/run-tool.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";

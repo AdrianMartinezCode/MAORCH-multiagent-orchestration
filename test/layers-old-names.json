@@ -5,5 +5,7 @@
   "src/adapters/out/git/sweep-plan.ts": ["banned: store"],
   "src/adapters/out/sqlite/gate-store.ts": ["banned: store"],
   "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
-  "src/adapters/out/system/clock.ts": ["naming: Clock"]
+  "src/adapters/out/system/clock.ts": ["naming: Clock"],
+  "src/features/evals/adapters/in/mcp/run-tool.ts": ["banned: starter"],
+  "src/features/evals/adapters/out/system/service.ts": ["banned: service"]
 }

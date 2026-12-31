@@ -15,7 +15,7 @@ import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import { setReportDeps } from "../../../src/features/evals/adapters/reports.ts";
+import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";

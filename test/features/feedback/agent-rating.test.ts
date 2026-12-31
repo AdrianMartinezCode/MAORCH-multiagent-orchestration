@@ -16,7 +16,7 @@ import { NativeRunner } from "../../../src/core/app/loop.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V25,
-} from "../../../src/features/feedback/adapters/migration.ts";
+} from "../../../src/features/feedback/adapters/out/sqlite/migration.ts";
 import { GIVE_FEEDBACK } from "../../../src/features/feedback/app/agent-tool.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";

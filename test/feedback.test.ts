@@ -10,7 +10,7 @@ import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { decideApproval } from "../src/core/app/approvals.ts";
 import type { TaskServiceDeps } from "../src/core/app/task-service.ts";
-import { FEEDBACK_CLI } from "../src/features/feedback/adapters/cli.ts";
+import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
 import { setNoteReviewer } from "../src/features/feedback/app/review-step.ts";
 import { giveFeedback } from "../src/features/feedback/app/service.ts";

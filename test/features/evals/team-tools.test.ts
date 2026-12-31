@@ -11,8 +11,8 @@ import {
   liveRuns,
   RUN_EVAL,
   setRunStarter,
-} from "../../../src/features/evals/adapters/run-tool.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/team-tools.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
+import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
   evalsFacts,
   RUNS_EVALS,

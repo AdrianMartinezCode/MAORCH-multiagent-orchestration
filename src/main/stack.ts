@@ -52,8 +52,8 @@ import {
 } from "../core/domain/plugin-root.ts";
 import type { RunnerName } from "../core/domain/types.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
-import { watchRegistryFile } from "../features/plugins/adapters/watch.ts";
-import { pluginsDeps } from "../features/plugins/adapters/wiring.ts";
+import { watchRegistryFile } from "../features/plugins/adapters/out/fs/watch.ts";
+import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../features/plugins/app/roots.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { Ids } from "../ports/ids.ts";

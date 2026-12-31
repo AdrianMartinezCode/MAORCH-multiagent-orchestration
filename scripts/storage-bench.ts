@@ -33,7 +33,7 @@ import { agentActivity } from "../src/adapters/out/sqlite/queries/agent-details.
 import { readFacts } from "../src/adapters/out/sqlite/queries/metrics-facts.ts";
 import { type MessageRow, toStored } from "../src/adapters/out/sqlite/rows.ts";
 import { SqliteSteps } from "../src/adapters/out/sqlite/steps.ts";
-import { SCORECARD_FACTS_SQL } from "../src/features/evals/adapters/sqlite.ts";
+import { SCORECARD_FACTS_SQL } from "../src/features/evals/adapters/out/sqlite/sqlite.ts";
 
 type Db = Database.Database;
 type Row = Record<string, unknown>;

@@ -11,7 +11,7 @@ import {
   readSignalInput,
   reportSignals,
   startSignalCheck,
-} from "../../../src/features/evals/adapters/signal-check.ts";
+} from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import {
   findSignals,
   INVESTIGATIONS_PER_DAY,

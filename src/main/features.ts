@@ -1,8 +1,8 @@
 import {
   defaultClaudeConfigDir,
   fsClaudeNotes,
-} from "../features/memory/adapters/claude-fs.ts";
-import { fsMemoryFiles } from "../features/memory/adapters/fs.ts";
+} from "../features/memory/adapters/out/fs/claude-fs.ts";
+import { fsMemoryFiles } from "../features/memory/adapters/out/fs/fs.ts";
 import { bindClaudeNotes } from "../features/memory/app/claude.ts";
 import { bindMemoryFiles } from "../features/memory/app/files.ts";
 

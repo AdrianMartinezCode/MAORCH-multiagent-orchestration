@@ -19,9 +19,9 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { agentToolSpecs } from "../src/core/app/tools.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import { EmittingRegistry } from "../src/features/plugins/adapters/emitting-registry.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
-import { watchRegistryFile } from "../src/features/plugins/adapters/watch.ts";
+import { EmittingRegistry } from "../src/features/plugins/adapters/out/fs/emitting-registry.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { watchRegistryFile } from "../src/features/plugins/adapters/out/fs/watch.ts";
 import { registry as featureRegistry } from "../src/features/registry.ts";
 import { main } from "../src/main/cli-main.ts";
 import { wireFeatures } from "../src/main/features.ts";
@@ -241,7 +241,7 @@ describe("trust is reachable from the CLI alone", () => {
       .filter((f) => statSync(f).isFile())
       .filter((f) => /\/app\/trust(\.ts)?"/.test(readFileSync(f, "utf8")))
       .map((f) => relative(root, f));
-    expect(users).toEqual(["features/plugins/adapters/cli.ts"]);
+    expect(users).toEqual(["features/plugins/adapters/in/cli/cli.ts"]);
   });
 });
 

@@ -3,13 +3,13 @@
 // ever run.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Runner } from "../../src/features/feedback/adapters/claude-reader.ts";
+import type { Runner } from "../../src/features/feedback/adapters/out/claude/claude-reader.ts";
 import {
   createClaudeReviewer,
   REVIEW_BUDGET_USD,
   REVIEW_MODEL,
   REVIEW_TIMEOUT_MS,
-} from "../../src/features/feedback/adapters/claude-reviewer.ts";
+} from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
 import {
   buildReviewPrompt,
   type NoteReviewInput,

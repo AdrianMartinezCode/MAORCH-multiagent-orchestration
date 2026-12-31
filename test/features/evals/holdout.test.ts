@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadCases } from "../../../src/features/evals/adapters/cases.ts";
-import { loadHoldout } from "../../../src/features/evals/adapters/holdout.ts";
+import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
+import { loadHoldout } from "../../../src/features/evals/adapters/out/fs/holdout.ts";
 
 const caseText = (suite = "regression"): string =>
   `---\nsuite: ${suite}\nworkspace: fixture:small-ts\nchecks:\n  - { dim: success, state: completed }\n---\nTask text.\n`;

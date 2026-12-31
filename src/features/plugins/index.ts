@@ -7,10 +7,10 @@
 // no tool or route for trust. An agent with `manages_plugins: true` has five of
 // them, with `register_plugin` asking (ADR 0160).
 import { defineFeature } from "../adapter-types.ts";
-import { PLUGINS_CLI } from "./adapters/cli.ts";
-import { PLUGINS_EXTERNAL } from "./adapters/mcp.ts";
-import { pluginsRoutes } from "./adapters/route.ts";
-import { PLUGINS_TOOLS } from "./adapters/tools.ts";
+import { PLUGINS_CLI } from "./adapters/in/cli/cli.ts";
+import { pluginsRoutes } from "./adapters/in/http/route.ts";
+import { PLUGINS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { PLUGINS_TOOLS } from "./adapters/in/mcp/tools.ts";
 import { pluginAgentsContext } from "./app/context.ts";
 import { MANAGES_PLUGINS, pluginsFacts } from "./app/field.ts";
 

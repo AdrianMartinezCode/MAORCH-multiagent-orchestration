@@ -6,7 +6,7 @@ import { openDatabase } from "../../src/adapters/out/sqlite/schema.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V26,
-} from "../../src/features/feedback/adapters/migration.ts";
+} from "../../src/features/feedback/adapters/out/sqlite/migration.ts";
 import {
   GIVEN_SOURCES,
   SOURCES,

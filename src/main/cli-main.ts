@@ -28,11 +28,11 @@ import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
-import { dryRunCommand } from "../features/feedback/adapters/cli.ts";
+import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
 import {
   registeredRoots,
   registryFileFor,
-} from "../features/plugins/adapters/wiring.ts";
+} from "../features/plugins/adapters/out/fs/wiring.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
 import {
   DEFAULT_PARALLEL,

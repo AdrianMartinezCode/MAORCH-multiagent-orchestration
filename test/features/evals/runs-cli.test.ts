@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import type { EvalRunView } from "../../../src/contract/evals.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { main } from "../../../src/main/cli-main.ts";
 
 let root: string;

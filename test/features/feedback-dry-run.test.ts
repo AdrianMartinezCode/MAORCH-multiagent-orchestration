@@ -17,7 +17,7 @@ import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import {
   dryRunCommand,
   FEEDBACK_CLI,
-} from "../../src/features/feedback/adapters/cli.ts";
+} from "../../src/features/feedback/adapters/in/cli/cli.ts";
 import {
   type DryRunReport,
   type DryRunTranscript,

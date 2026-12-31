@@ -7,7 +7,7 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import {
   SCORECARD_FACTS_SQL,
   SqliteEvals,
-} from "../../../src/features/evals/adapters/sqlite.ts";
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { profileOf } from "../../../src/features/evals/app/field.ts";
 import {
   type ScorecardsInput,

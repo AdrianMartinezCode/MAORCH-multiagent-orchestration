@@ -19,7 +19,7 @@ import {
   liveRuns,
   runStarterFor,
   tellLostRuns,
-} from "../../../src/features/evals/adapters/run-tool.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
 import { runEndMessage } from "../../../src/features/evals/app/run-end.ts";
 import type { RunReport } from "../../../src/features/evals/app/runner.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";

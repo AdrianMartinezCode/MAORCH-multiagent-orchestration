@@ -2,7 +2,7 @@
 // at once, getRun gives the grid, listRuns the rows. Fake ports, a real store.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   createEvalsService,
   type EvalsService,

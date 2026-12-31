@@ -9,14 +9,14 @@ import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type { PluginRoot } from "../../../src/core/domain/plugin-root.ts";
-import { loadCases } from "../../../src/features/evals/adapters/cases.ts";
+import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import {
   caseSources,
   evalsService,
   judgeParallel,
   loadAllCases,
   setServerParallel,
-} from "../../../src/features/evals/adapters/service.ts";
+} from "../../../src/features/evals/adapters/out/system/service.ts";
 import type { Definitions } from "../../../src/ports/definitions.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";

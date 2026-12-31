@@ -8,8 +8,8 @@ import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { createClaudeReviewer } from "../../src/features/feedback/adapters/claude-reviewer.ts";
-import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/cli.ts";
+import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
+import { createClaudeReviewer } from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
 import type {
   NoteReview,
   NoteReviewInput,
@@ -25,7 +25,7 @@ import { prolog } from "../prolog.ts";
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
 vi.mock(
-  "../../src/features/feedback/adapters/claude-reviewer.ts",
+  "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts",
   async (original) => ({
     ...(await original<object>()),
     createClaudeReviewer: vi.fn(() => ({

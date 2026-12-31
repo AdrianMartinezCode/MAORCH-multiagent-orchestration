@@ -9,7 +9,7 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import {
   EVALS_CLI,
   judgeCommand,
-} from "../../../src/features/evals/adapters/cli.ts";
+} from "../../../src/features/evals/adapters/in/cli/cli.ts";
 import { main } from "../../../src/main/cli-main.ts";
 
 function run(

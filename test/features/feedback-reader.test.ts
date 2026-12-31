@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   createClaudeReader,
   type Runner,
-} from "../../src/features/feedback/adapters/claude-reader.ts";
+} from "../../src/features/feedback/adapters/out/claude/claude-reader.ts";
 import {
   buildPrompt,
   parseReading,

@@ -20,7 +20,7 @@ import { createApp } from "../../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { isFinal, type TaskState } from "../../src/core/domain/task.ts";
-import { loadRubrics } from "../../src/features/evals/adapters/rubrics.ts";
+import { loadRubrics } from "../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { golden, Masker } from "./golden.ts";
