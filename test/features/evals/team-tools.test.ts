@@ -327,11 +327,11 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       "agents/builder/evals/regression/a.md": GOOD_CASE,
     });
     const made = propose.prepare?.(actionOf("propose_change", caseOnly), {
-      definitions: {
-        teams: () => ({ teams: [] }),
-        spec: () => null,
-        root: { definitionsDir: repo.dir },
+      agents: {
+        loadTeams: { execute: () => ({ teams: [] }) },
+        find: { execute: () => null },
       },
+      projectRoot: { definitionsDir: repo.dir },
       approvals: {
         store: { evals: { getRun: () => null } },
         listRejected: { execute: () => [] },

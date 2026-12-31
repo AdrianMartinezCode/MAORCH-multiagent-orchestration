@@ -2,6 +2,7 @@
 // weighted to failure signals, from the stored tasks; never a held-out trial.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
@@ -76,9 +77,11 @@ function ctx(): ChainContext {
     spec: { id: "eval-lead" },
     clock: { now: () => Date.parse(NOW) },
     approvals: { store: { tasks: {}, evals } },
-    definitions: {
-      spec: (id: string) => (id === "builder" ? { id } : null),
-      teams: () => ({ teams: [{ id: "dev" }] }),
+    agents: {
+      find: {
+        execute: ({ id }: FindAgentQuery) => (id === "builder" ? { id } : null),
+      },
+      loadTeams: { execute: () => ({ teams: [{ id: "dev" }] }) },
     },
   } as unknown as ChainContext;
 }

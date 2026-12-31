@@ -29,7 +29,7 @@ export const PLUGINS_CLI: CliCommand[] = [
     run: (ctx, args) => {
       const deps = pluginsDeps({
         file: registryFileFor(ctx.db),
-        serverRoot: ctx.definitions.root.serverRoot,
+        serverRoot: ctx.projectRoot.serverRoot,
         store: ctx.store,
         tasks: ctx.tasks,
       });

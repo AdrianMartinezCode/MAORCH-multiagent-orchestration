@@ -25,7 +25,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { agentApi } from "../../support/agents.ts";
+import { agentApi, definitionDeps } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -44,7 +44,7 @@ beforeEach(() => {
   setReportDeps({
     store,
     tasks: taskPorts(store),
-    definitions: fsDefinitions(AGENTS),
+    ...definitionDeps(fsDefinitions(AGENTS)),
     ids: { taskId: () => `t_inv${++n}` },
     events: { emit: (e: unknown) => void events.push(e) },
   } as unknown as FeatureDeps);
@@ -276,7 +276,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
     ({
       store,
       tasks: taskPorts(store),
-      definitions: fsDefinitions(AGENTS),
+      ...definitionDeps(fsDefinitions(AGENTS)),
       clock: systemClock,
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
@@ -406,7 +406,7 @@ describe("the automatic trigger: the daily signal check", () => {
     ({
       store,
       tasks: taskPorts(store),
-      definitions: fsDefinitions(AGENTS),
+      ...definitionDeps(fsDefinitions(AGENTS)),
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },

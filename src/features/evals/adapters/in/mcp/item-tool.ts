@@ -2,7 +2,10 @@
 // with `judges_evals`, gated as `get_eval_item(Item)`. It reads the task, its
 // tool calls with the gate's decisions and the rubric file, and returns the
 // trimmed item as JSON. It is in adapters/ because it reads the rubric files.
+import type { FindAgentPort } from "../../../../../core/agent/ports/in/find-agent.port.ts";
+import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { judgesEvals } from "../../../app/field.ts";
 import { buildItem, type ItemSource, isLabeller } from "../../../app/item.ts";
@@ -15,15 +18,18 @@ const asItem = (a: FeatureAction) => a as unknown as GetEvalItem;
 
 /** The parts of an item from the store and `<definitions>/evals/rubrics`. */
 const sourceOf = (ctx: ChainContext): ItemSource =>
-  itemSource(ctx.approvals.store, ctx.definitions);
+  itemSource(ctx.approvals.store, ctx);
 
-/** An item's parts from a store, the rubric files and the agents of `definitions`. */
+/** An item's parts from a store, the rubric files and the agents. */
 export function itemSource(
   store: Pick<ChainContext["approvals"]["store"], "tasks" | "evals">,
-  definitions: Pick<ChainContext["definitions"], "root" | "spec">,
+  {
+    projectRoot,
+    agents,
+  }: { projectRoot: PluginRoot; agents: { find: FindAgentPort } },
 ): ItemSource {
   const { tasks, evals } = store;
-  const rubrics = loadRubrics(definitions.root.definitionsDir).rubrics;
+  const rubrics = loadRubrics(projectRoot.definitionsDir).rubrics;
   return {
     task: (id) => tasks.get(id),
     trajectory: (thread) => evals.trajectory(thread),
@@ -31,7 +37,8 @@ export function itemSource(
       const r = rubrics.get(name);
       return r ? { name: r.name, sha: r.sha, text: r.text } : null;
     },
-    labeller: (agent) => isLabeller(agent, definitions.spec(agent)),
+    labeller: (agent) =>
+      isLabeller(agent, agents.find.execute(new FindAgentQuery(agent))),
   };
 }
 

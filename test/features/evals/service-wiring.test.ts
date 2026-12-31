@@ -8,7 +8,10 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import type { PluginRoot } from "../../../src/core/plugin/domain/model/plugin-root.ts";
+import {
+  corePluginRoot,
+  type PluginRoot,
+} from "../../../src/core/plugin/domain/model/plugin-root.ts";
 import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import {
   caseSources,
@@ -17,7 +20,6 @@ import {
   loadAllCases,
   setServerParallel,
 } from "../../../src/features/evals/adapters/out/system/service.ts";
-import type { Definitions } from "../../../src/ports/definitions.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -65,13 +67,18 @@ describe("case sources", () => {
   const definitions = fsDefinitions(agentsDir, [pluginRoot()]);
 
   it("name core's folders, then each loaded plugin with its id", () => {
-    const sources = caseSources(definitions);
+    const sources = caseSources(
+      definitions.root,
+      definitions.plugins().plugins,
+    );
     expect(sources[0]).toEqual({ definitionsDir: repo });
     expect(sources.slice(1).map((s) => s.plugin)).toEqual(["audio"]);
   });
 
   it("find the plugin agent's case as <plugin>.<name>, and core's as they are", () => {
-    const { cases, errors } = loadCases(caseSources(definitions));
+    const { cases, errors } = loadCases(
+      caseSources(definitions.root, definitions.plugins().plugins),
+    );
     expect(errors).toEqual([]);
     const targets = new Set(cases.map((c) => c.target));
     expect(targets.has("audio.mixer")).toBe(true);
@@ -84,11 +91,10 @@ describe("loadAllCases", () => {
     const root = join(tmp, "holdout-root");
     put(join(root, "agents", "scout", "evals", "regression", "r.md"), CASE);
     put(join(root, "data", "evals-holdout", "scout", "h.md"), CASE);
-    const definitions = {
-      root: { serverRoot: root, definitionsDir: root },
-      plugins: () => ({ plugins: [] }),
-    } as unknown as Definitions;
-    const { cases, errors } = loadAllCases(definitions);
+    const { cases, errors } = loadAllCases(
+      corePluginRoot(join(root, "agents")),
+      [],
+    );
     expect(errors).toEqual([]);
     expect(cases.map((c) => [c.target, c.id, c.heldout])).toEqual([
       ["scout", "r", false],

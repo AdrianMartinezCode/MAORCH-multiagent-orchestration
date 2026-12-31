@@ -19,7 +19,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { agentApi } from "../../support/agents.ts";
+import { agentApi, definitionDeps } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -35,7 +35,7 @@ beforeEach(() => {
   setReportDeps({
     store,
     tasks: taskPorts(store),
-    definitions: fsDefinitions(AGENTS),
+    ...definitionDeps(fsDefinitions(AGENTS)),
     ids: { taskId: () => "t_inv1" },
     events: { emit: () => {} },
   } as unknown as FeatureDeps);
