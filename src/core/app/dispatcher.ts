@@ -4,6 +4,8 @@ import { turnInfo } from "../agent/domain/model/agent-code.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
+import { ReleaseTurnCommand } from "../engine/release-turn/release-turn.command.ts";
+import type { ReleaseTurnPort } from "../engine/release-turn/release-turn.port.ts";
 import {
   auditDetail,
   describeDecision,
@@ -23,7 +25,6 @@ import type { StartTaskRunPort } from "../task/ports/in/start-task-run.port.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
 import { CANCELLED, type CancelRegistry } from "./cancel.ts";
-import { releaseOrCancelled } from "./runners/release.ts";
 import { threadContext } from "./thread-context.ts";
 import { isBusy, logBusy, whenFree } from "./when-free.ts";
 
@@ -43,7 +44,11 @@ export type DispatcherDeps = {
     AuditLog &
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** The task use cases a turn calls when it starts and when it does not commit. */
-  tasks: { startTaskRun: StartTaskRunPort; failTaskRun: FailTaskRunPort };
+  tasks: {
+    startTaskRun: StartTaskRunPort;
+    failTaskRun: FailTaskRunPort;
+    releaseTurn: ReleaseTurnPort;
+  };
   /** Looked up on every claim, so an agent folder added while running is found. */
   agents: (id: AgentId) => AgentFolderReader | undefined;
   /** Agents with `kind: instantiated`, read on every claim (ADR 0049). Default: none. */
@@ -272,7 +277,11 @@ export class Dispatcher {
       // Cancelled, not released, when the human cancelled it during the wait.
       // In one transaction: a CLI cancel cannot come between the check and it.
       const result = await this.write("release message", () =>
-        store.transaction(() => releaseOrCancelled(store, message, error)),
+        store.transaction(() =>
+          this.deps.tasks.releaseTurn.execute(
+            new ReleaseTurnCommand(message, error),
+          ),
+        ),
       );
       return this.finished(message, result);
     }

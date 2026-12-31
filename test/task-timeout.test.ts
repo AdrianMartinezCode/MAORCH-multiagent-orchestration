@@ -7,9 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
@@ -31,7 +29,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { commitTurn, releaseOrCancelled, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {

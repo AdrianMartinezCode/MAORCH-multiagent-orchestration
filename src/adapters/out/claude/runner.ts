@@ -1,16 +1,14 @@
 import { createHash } from "node:crypto";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import type { ActStore } from "../../../core/app/act.ts";
-import {
-  type CommitStore,
-  type CommitTasks,
-  commitTurn,
-} from "../../../core/app/commit.ts";
-import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
+import type { ActStore, CommitStore } from "../../../core/app/act.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
+import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
+import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
+import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
+import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
@@ -47,8 +45,12 @@ export type ClaudeStore = CommitStore &
 
 export type ClaudeRunnerDeps = {
   store: ClaudeStore;
-  /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
+  /** What ends a turn, and what a failed run charges. */
+  tasks: {
+    commitTurn: CommitTurnPort;
+    releaseTurn: ReleaseTurnPort;
+    chargeTask: ChargeTaskPort;
+  };
   turns: TurnRegistry;
   /** Port of the server that serves `/gate` and `/mcp`. */
   port: number;
@@ -143,12 +145,7 @@ export class ClaudeCodeRunner implements AgentRunner {
           chargedUsd: stream.chargedUsd,
         };
         await whenFree(systemClock, "commit turn", () =>
-          commitTurn(
-            this.deps.store,
-            commit,
-            this.deps.tasks,
-            this.deps.events,
-          ),
+          this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
         );
         await whenFree(systemClock, "save session", () => stream.saveTotals());
         return { status: "done", output: result.text };
@@ -223,9 +220,9 @@ export class ClaudeCodeRunner implements AgentRunner {
   ): Promise<TurnResult> {
     // Cancelled while running (ADR 0058), or back to the queue.
     return whenFree(systemClock, "release turn", () =>
-      releaseOrCancelled(this.deps.store, message, error, {
-        ...(timedOut && { timedOut }),
-      }),
+      this.deps.tasks.releaseTurn.execute(
+        new ReleaseTurnCommand(message, error, timedOut),
+      ),
     );
   }
 }

@@ -24,7 +24,6 @@ import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
@@ -49,6 +48,7 @@ import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
+  commitTurn,
   taskApi,
   taskPorts,
   withTasks,

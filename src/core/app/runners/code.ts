@@ -5,6 +5,8 @@
 
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
+import { CommitTurnCommand } from "../../engine/commit-turn/commit-turn.command.ts";
+import { ReleaseTurnCommand } from "../../engine/release-turn/release-turn.command.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
@@ -17,16 +19,16 @@ import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
 import type {
   ActStore,
   ApprovalUseCases,
+  CommitStore,
+  CommitTasks,
   EntityDeps,
   TaskReads,
 } from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
 import { threadContext } from "../thread-context.ts";
 import { whenFree } from "../when-free.ts";
 import { callTool, newEffects } from "./native.ts";
-import { releaseOrCancelled } from "./release.ts";
 
 export type CodeRunnerDeps = {
   store: CommitStore &
@@ -53,7 +55,7 @@ export class CodeRunner implements AgentRunner {
     agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
-    const { store, events, clock } = this.deps;
+    const { store, clock } = this.deps;
     try {
       const { spec, tools, code } = await agent.loadWithCode();
       if (!code.run) {
@@ -101,13 +103,15 @@ export class CodeRunner implements AgentRunner {
         taskOps: fx.taskOps,
       };
       await whenFree(clock, "commit turn", () =>
-        commitTurn(store, commit, this.deps.tasks, events),
+        this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
       );
       return { status: "done", output };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       return whenFree(clock, "release turn", () =>
-        releaseOrCancelled(store, message, error),
+        this.deps.tasks.releaseTurn.execute(
+          new ReleaseTurnCommand(message, error),
+        ),
       );
     }
   }
