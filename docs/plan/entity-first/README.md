@@ -17,10 +17,11 @@ The orchestrator is the outside Claude session that wrote this plan. It works on
 1. **Slice** the epic into tasks one agent can finish in a few short turns, with no file shared between tasks that run at the same time.
 2. **Moves first**, alone in a commit, with `pnpm move-files`. Reshaping comes in later commits, so a review can read it.
 3. **Build:** `builder` tasks. The workspace is the integration checkout, so branches start from the epic's current state.
-4. **Merge** the slices into the integration branch.
-5. **Check, by agents that did not build it:** `reviewer` for correctness and lost behaviour, `verifier` for the standards and requirements above. Findings go back to a builder.
-6. **Gate, by the orchestrator:** the full `pnpm check`, the goldens unchanged, and `pnpm test:e2e` when an adapter or the page's types changed.
-7. **PR and merge** to `main`, then the next epic starts from it.
+4. **Check that nothing was missed, by the orchestrator, before each merge.** From the code, never from the agent's report: every export that disappeared has the new home the spec gives it; every line of the slice's brief is done; no old folder still holds files; no mention of a path or name that is gone; no test, assertion or golden removed, skipped or loosened; nothing left uncommitted. What is missing goes back to the builder.
+5. **Merge** the slices into the integration branch.
+6. **Check, by agents that did not build it:** `reviewer` for correctness and lost behaviour, `verifier` for the standards and requirements above. Findings go back to a builder.
+7. **Gate, by the orchestrator:** the full `pnpm check`, the goldens unchanged, and `pnpm test:e2e` when an adapter or the page's types changed.
+8. **PR and merge** to `main`, then the next epic starts from it.
 
 The live server runs from the main checkout, which is not updated until the last epic is merged: a running process that loads files on demand must not see half of a move.
 
