@@ -1,64 +1,37 @@
-// The tracer's answer for every case of the golden (test/rules-golden.json,
-// the cases of test/rules-golden-cases.ts) equals the golden answer and the
-// plain gate's, and its five steps end on it. A trace that disagreed with the
-// plain answer is dropped by the gate, so having one is the proof.
-import { readFileSync } from "node:fs";
+// The tracer's golden runs in parts, one file per part
+// (test/gate-trace-golden-<n>.test.ts), so they run in parallel. This guards
+// the split: every agent is in exactly one part, and every part has its file.
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
-import { tracedGate, traceOf } from "./trace-gate.ts";
+import { describe, expect, it } from "vitest";
+import { PARTS, partAgents } from "./gate-trace-golden.ts";
+import { specs } from "./rules-golden-cases.ts";
 
 const golden: Record<string, Record<string, string>> = JSON.parse(
   readFileSync(join(import.meta.dirname, "rules-golden.json"), "utf8"),
 );
 
-let grant = false;
-const { gate } = tracedGate(AGENTS, { granted: () => grant });
+const parts = Array.from({ length: PARTS }, (_, i) => i + 1);
 
-afterEach(() => {
-  grant = false;
-});
+describe("the parts of the tracer's golden", () => {
+  it("have every agent in exactly one part", () => {
+    const ids = parts.flatMap((n) => partAgents(n).map((s) => s.id));
+    expect(ids.sort()).toEqual(specs.map((s) => s.id).sort());
+  });
 
-describe("the tracer over every golden case", () => {
-  it.each(specs.map((s) => [s.id, s] as const))(
-    "%s",
-    async (id, spec) => {
-      const stderr = vi.spyOn(process.stderr, "write");
-      const wrong: string[] = [];
-      for (const [label, make] of casesFor(id)) {
-        const { granted = false, ...made } = make(spec);
-        grant = granted;
-        const result = await gate.decide({
-          agent: id,
-          action: { kind: "turn" },
-          spec,
-          ...made,
-        });
-        const answer = `${result.decision} ${result.rule}`;
-        const trace = traceOf(result);
-        const last = trace.steps.at(-1);
-        const changed = trace.steps.filter((s) => s.changed).at(-1);
-        const layer = changed?.step ?? "decide_rule";
-        if (
-          answer !== golden[id]?.[label] ||
-          trace.steps.length !== 5 ||
-          `${last?.out.decision} ${last?.out.rule}` !== answer ||
-          layer !== result.detail?.layer
-        ) {
-          wrong.push(
-            `${label}: ${answer} / ${layer} / ${result.detail?.layer}`,
-          );
-        }
-      }
-      const logged = stderr.mock.calls.filter((c) =>
-        /gate: trace_/.test(String(c[0])),
-      );
-      stderr.mockRestore();
-      expect(logged).toEqual([]);
-      expect(wrong).toEqual([]);
-    },
-    300_000,
-  );
+  it("have one file each, which runs its own part", () => {
+    const files = readdirSync(import.meta.dirname).filter((f) =>
+      /^gate-trace-golden-\d+\.test\.ts$/.test(f),
+    );
+    expect(files.sort()).toEqual(
+      parts.map((n) => `gate-trace-golden-${n}.test.ts`).sort(),
+    );
+    for (const n of parts) {
+      const file = `gate-trace-golden-${n}.test.ts`;
+      const source = readFileSync(join(import.meta.dirname, file), "utf8");
+      expect(source, file).toContain(`traceGoldenPart(${n})`);
+    }
+  });
 });
 
 describe("the golden file", () => {

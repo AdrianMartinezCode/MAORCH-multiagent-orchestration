@@ -8,6 +8,7 @@ import {
   type TraceMode,
 } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 import type {
@@ -26,6 +27,8 @@ export function tracedGate(
     granted?: () => boolean;
     mode?: TraceMode;
     cap?: number;
+    /** The specs when they are already read, so no decision stats their files. */
+    agents?: () => AgentSpec[];
   } = {},
 ): { gate: ActionPolicy; rules: PrologRules } {
   const rules = new PrologRules(
@@ -37,7 +40,7 @@ export function tracedGate(
   const gate = new PrologActionPolicy({
     rules,
     // As the production gate: read again only after a file changes (ADR 0176).
-    agents: specLoader(agentsDir, []),
+    agents: opts.agents ?? specLoader(agentsDir, []),
     ...(opts.granted && { granted: opts.granted }),
     traceMode: () => opts.mode ?? "all",
     ...(opts.cap !== undefined && { traceNodeCap: opts.cap }),
