@@ -28,7 +28,12 @@ import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
 import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
-import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
+import {
+  approvalApi,
+  subscriptionsApi,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -276,6 +281,10 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
     ({
       store,
       tasks: taskPorts(store),
+      subscriptions: subscriptionsApi(
+        store,
+        projectDeps(fsProject(AGENTS)).agents.exists,
+      ),
       ...projectDeps(fsProject(AGENTS)),
       clock: systemClock,
       ids: systemIds,
