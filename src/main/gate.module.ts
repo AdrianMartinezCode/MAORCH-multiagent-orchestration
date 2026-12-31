@@ -124,7 +124,7 @@ export function gateQueriesModule({
     ...base,
     rules: {
       explainAction: new ExplainActionUseCase(explained),
-      compareActions: new CompareActionsUseCase(explained),
+      compareActions: new CompareActionsUseCase(explained, rules),
       listRules: new ListRulesUseCase(rules),
       findRuleEntity: new FindRuleEntityUseCase(rules),
       findAffectedAgents: new FindAffectedAgentsUseCase(

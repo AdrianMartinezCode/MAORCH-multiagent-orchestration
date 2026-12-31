@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { PrologActionPolicy } from "../../../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../../../src/adapters/out/swipl/rules.ts";
 import { AgentEntry } from "../../../src/core/agent/domain/model/agent-entry.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
 import { engine, RULES_DIR } from "../../prolog.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 
@@ -77,7 +76,7 @@ describe("accepts_tasks_from in the gate and the listing", () => {
 
     expect({
       gate: decided,
-      listing: AgentEntry.of(target, caller as Caller).acceptsTasks,
+      listing: AgentEntry.of(target, caller).acceptsTasks,
     }).toEqual({ gate: answer, listing });
   });
 });

@@ -137,7 +137,7 @@ export type AppPair = readonly [from: string, to: string];
  * import uses.
  */
 export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
-  // The turn's task tools run on today's chain and read its context; E6
+  // The turn's task tools run on today's chain and read its context; E7
   // removes these two.
   ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],
   ["src/core/engine/task-tools/prepare-task.ts", "src/core/app/chain/types.ts"],

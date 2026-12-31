@@ -1,5 +1,6 @@
 // Runs rules/core/trace.pl's trace_decide/8 over the facts already asserted
-// and turns what it logged into the contract's Trace.
+// and turns what it logged into a Trace
+// (core/gate/domain/model/gate-trace.ts).
 
 import type { Fact, PlValue } from "../../../core/gate/domain/model/fact.ts";
 import type {

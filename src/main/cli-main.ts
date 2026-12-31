@@ -12,6 +12,7 @@ import {
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
+import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
 import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
@@ -428,7 +429,8 @@ export async function main(
     return 0;
   } catch (e) {
     const help = e instanceof UsageError ? `\n\n${usage()}` : "";
-    io.err(`error: ${(e as Error).message}${help}`);
+    const { message } = gateErrorResponse(e) ?? (e as Error);
+    io.err(`error: ${message}${help}`);
     return e instanceof UsageError ? 2 : 1;
   } finally {
     store.close();

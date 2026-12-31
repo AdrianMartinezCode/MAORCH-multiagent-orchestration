@@ -2,11 +2,7 @@ import type {
   DecisionFilter,
   DecisionRecord,
 } from "../../domain/model/decision-record.ts";
-
-import type {
-  GateDecision,
-  GateLayer,
-} from "../../domain/model/gate-result.ts";
+import type { GateDecision } from "../../domain/model/gate-result.ts";
 
 /** What the gate pages read from the audit table (ADR 0153). */
 export interface DecisionReader {
