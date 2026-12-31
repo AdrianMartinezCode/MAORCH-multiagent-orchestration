@@ -4,10 +4,9 @@
 
 import type { AgentId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import {
-  shownTask,
-  taskLine,
-} from "../../../core/task/domain/model/task-view.ts";
+import { shownTask } from "../../../core/task/domain/model/task-view.ts";
+import type { ListSubtasksPort } from "../../../core/task/ports/in/list-subtasks.port.ts";
+import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
@@ -30,6 +29,7 @@ import { feedbackView } from "./view.ts";
 
 export type CurateContext = {
   store: Transactional & FeedbackRepos & Pick<Repositories, "tasks">;
+  tasks: { listSubtasks: ListSubtasksPort };
   /** The curator. */
   agent: AgentId;
   /** The trigger's thread: its task is the triage task. */
@@ -139,7 +139,9 @@ function details(f: Feedback, ctx: CurateContext) {
       ? {
           ...shownTask(task),
           input: task.input,
-          subtasks: store.tasks.children(task.id).map(taskLine),
+          subtasks: ctx.tasks.listSubtasks.execute(
+            new ListSubtasksQuery(task.id),
+          ),
           events,
         }
       : null,

@@ -165,6 +165,7 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
   execute: (action, ctx) =>
     runFeedbackTool(asFeedback(action), {
       store: ctx.approvals.store,
+      tasks: ctx.tasks,
       agent: ctx.spec.id,
       thread: ctx.trigger.thread,
       definitions: ctx.definitions,

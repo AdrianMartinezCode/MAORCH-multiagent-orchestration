@@ -32,7 +32,12 @@ import type {
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
-import { type ActStore, type Outgoing, runTool } from "../act.ts";
+import {
+  type ActStore,
+  type Outgoing,
+  runTool,
+  type TaskReads,
+} from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
@@ -56,8 +61,8 @@ export type TurnDeps = {
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
-  /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
+  /** What the turn's commit and its tools ask of the task entity. */
+  tasks: CommitTasks & TaskReads & { chargeTask: ChargeTaskPort };
   gate: Gate;
   /** The key a grant matches, from the Prolog action term (ADR 0037). */
   actionKey: ActionKey;
@@ -132,8 +137,7 @@ export async function callTool(
     | "clock"
     | "pluginsFile"
     | "cancels"
-  > &
-    Pick<PluginsEnvSource, "tasks">,
+  > & { tasks: PluginsEnvSource["tasks"] & TaskReads },
 ): Promise<string> {
   const { trigger, spec, agent, tools, thread, capabilities } = scope;
   const plugins = pluginsEnv(deps);
@@ -150,6 +154,7 @@ export async function callTool(
       ids: deps.ids,
       clock: deps.clock,
       thread,
+      tasks: deps.tasks,
       approvals: {
         store: deps.store,
         actionKey: deps.actionKey,

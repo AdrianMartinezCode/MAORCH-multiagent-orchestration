@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { TaskReads } from "../../../core/app/act.ts";
 import type { ActionKey } from "../../../core/app/approvals.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
@@ -71,7 +72,8 @@ export type AppStore = FeatureStore &
 
 export type AppDeps = {
   store: AppStore;
-  tasks: FeatureDeps["tasks"];
+  /** The features' task ports, and the reads the tools of an agentbus turn use. */
+  tasks: FeatureDeps["tasks"] & TaskReads;
   agentsDir: string;
   token: string;
   port: number;

@@ -25,6 +25,7 @@ import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port.ts";
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
+import type { ResolveTaskWorkspacePort } from "../core/task/ports/in/resolve-task-workspace.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
@@ -33,6 +34,7 @@ import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
 import type { Clock } from "../ports/clock.ts";
@@ -54,6 +56,7 @@ export type TaskModule = TaskLifecycleModule & {
   cancelTask: CancelTaskPort;
   checkTaskAction: CheckTaskActionPort;
   findDelegationFacts: FindDelegationFactsPort;
+  resolveTaskWorkspace: ResolveTaskWorkspacePort;
   getTask: GetTaskPort;
   listTasks: ListTasksPort;
   listSubtasks: ListSubtasksPort;
@@ -108,6 +111,10 @@ export function taskModule({
     questions,
   );
   const findDelegationFacts = new FindDelegationFactsUseCase(tasks);
+  const resolveTaskWorkspace = new ResolveTaskWorkspaceUseCase(
+    definitions,
+    workspace,
+  );
   const getTask = new GetTaskUseCase(tasks);
   return {
     ...lifecycle,
@@ -119,7 +126,7 @@ export function taskModule({
       resolveTaskTarget,
       checkTaskAction,
       definitions,
-      workspace,
+      resolveTaskWorkspace,
       findDelegationFacts,
       authorizeAction,
       ids,
@@ -140,6 +147,7 @@ export function taskModule({
     ),
     checkTaskAction,
     findDelegationFacts,
+    resolveTaskWorkspace,
     getTask,
     listTasks: new ListTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),

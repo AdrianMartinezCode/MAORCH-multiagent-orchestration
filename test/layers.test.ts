@@ -316,6 +316,37 @@ it("new-layout files import only what their layer may", () => {
   );
 });
 
+/**
+ * Expects a file of `domain` to be refused every port, those of src/ports and
+ * those of an entity, imported as a value or as a type only.
+ */
+function expectNoPorts(domain: string) {
+  const file = `${domain}/model/x.ts`;
+  const typed = `${domain}/model/y.ts`;
+  const gate = "src/ports/gate.ts";
+  const rel = posix.relative(posix.dirname(typed), gate);
+  const files = {
+    [file]: importing(file, [gate, IN, OUT]),
+    [typed]: `import type { Gate } from "${rel}";`,
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      `import: ${file} -> ${gate}`,
+      `import: ${file} -> ${IN}`,
+      `import: ${file} -> ${OUT}`,
+      `import: ${typed} -> ${gate}`,
+    ].sort(),
+  );
+}
+
+it("a migrated entity's domain imports no port", () => {
+  expectNoPorts(`${TASK}/domain`);
+});
+
+it("a migrated feature's domain imports no port", () => {
+  expectNoPorts(`${DEMO}/domain`);
+});
+
 it("legacy and outer layers reach only the new files they may", () => {
   expectImports([
     ["src/core/domain/a.ts", "", [MODEL, IN, OUT, SHARED], [USE_CASE, ENGINE]],

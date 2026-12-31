@@ -2,9 +2,10 @@ import type { FeatureAction } from "../../../features/types.ts";
 import type { ChainContext, ChainState } from "../../app/chain/types.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
-import { listedTasks } from "../../task/domain/model/task-list.ts";
 import { replyVia } from "../../task/domain/model/task-relation.ts";
-import { shownTask, taskLine } from "../../task/domain/model/task-view.ts";
+import { shownTask } from "../../task/domain/model/task-view.ts";
+import { ListSubtasksQuery } from "../../task/queries/list-subtasks/list-subtasks.query.ts";
+import { ListTasksQuery } from "../../task/queries/list-tasks/list-tasks.query.ts";
 import { asTask } from "./task-action.ts";
 
 /**
@@ -83,13 +84,17 @@ export function executeTask(
       const events = store.tasks.events(found.id, 0, 100_000).slice(-10);
       const view = {
         ...shownTask(found),
-        subtasks: store.tasks.children(found.id).map(taskLine),
+        subtasks: ctx.tasks.listSubtasks.execute(
+          new ListSubtasksQuery(found.id),
+        ),
         events,
       };
       return JSON.stringify(view);
     }
     case "list_tasks": {
-      const tasks = listedTasks(ctx.approvals.store.tasks, spec.id, task);
+      const tasks = ctx.tasks.listTasks.execute(
+        new ListTasksQuery(spec.id, task.all, task.open),
+      );
       return JSON.stringify({ tasks });
     }
   }

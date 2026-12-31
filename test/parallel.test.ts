@@ -17,7 +17,7 @@ import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 
 // Parallel turns (ADR 0050) and the instance rule (ADR 0049) with models that wait.
 
@@ -82,7 +82,14 @@ function dispatcher(events?: EventPublisher) {
         gate,
         models: () => model,
         ...(events && { events }),
-        tasks: taskPorts(store, events),
+        tasks: taskApi({
+          store,
+          gate,
+          definitions: fsDefinitions(dir),
+          clock: systemClock,
+          events,
+          ...hostPorts,
+        }),
       }),
     },
     gate,

@@ -15,7 +15,7 @@ import type { Workspace } from "../../../ports/workspace.ts";
 import type { Agent } from "../../domain/agent.ts";
 import { turnInfo } from "../../domain/agent-code.ts";
 import type { Envelope } from "../../domain/types.ts";
-import type { ActStore } from "../act.ts";
+import type { ActStore, TaskReads } from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
@@ -30,8 +30,8 @@ export type CodeRunnerDeps = {
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
-  /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks;
+  /** What the turn's commit and its tools ask of the task entity. */
+  tasks: CommitTasks & TaskReads;
   gate: Gate;
   actionKey: ActionKey;
   ids: Ids;

@@ -126,14 +126,21 @@ async function viaAgentbus(
     message: world.trigger(thread),
     workdir: world.root,
   });
+  const definitions = fsDefinitions(world.agentsDir);
   const deps = {
     store: world.store,
-    tasks: taskPorts(world.store),
+    tasks: taskApi({
+      store: world.store,
+      gate,
+      definitions,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     gate,
     events: new EventBus(),
     actionKey: hostPorts.actionKey,
     workspace: hostPorts.workspace,
-    definitions: fsDefinitions(world.agentsDir),
+    definitions,
     ids: hostPorts.ids,
     clock: systemClock,
   };

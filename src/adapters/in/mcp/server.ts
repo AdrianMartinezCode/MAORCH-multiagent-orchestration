@@ -5,7 +5,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { runTool } from "../../../core/app/act.ts";
+import { runTool, type TaskReads } from "../../../core/app/act.ts";
 import type { ActionKey } from "../../../core/app/approvals.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
@@ -29,7 +29,7 @@ import type { Workspace } from "../../../ports/workspace.ts";
 
 export type AgentbusDeps = {
   store: FeatureStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
-  tasks: { applyTaskChanges: ApplyTaskChangesPort };
+  tasks: TaskReads & { applyTaskChanges: ApplyTaskChangesPort };
   gate: Gate;
   actionKey: ActionKey;
   events: EventPublisher;
@@ -99,6 +99,7 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       clock: deps.clock,
       thread: threadContext(deps.store, turn.message),
       approvals: deps,
+      tasks: deps.tasks,
       // The call already happened; write its decision now, like the hook does.
       audit: (entry) => {
         audited = entry;
