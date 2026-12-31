@@ -3,13 +3,11 @@ import { threadContext } from "../../../core/app/thread-context.ts";
 import type { ApprovalUseCases } from "../../../core/engine/entity-use-cases.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import { type OpenTurn, TASK_PREFIX } from "../../../core/engine/open-turn.ts";
-import {
-  HOOK_STEPS,
-  type HookContext,
-} from "../../../core/engine/tool-call/hook-steps.ts";
+import { HOOK_STEPS } from "../../../core/engine/tool-call/hook-steps.ts";
 import type {
   ChainState,
   EffectSink,
+  HookContext,
   ToolPath,
 } from "../../../core/engine/tool-call/interceptor.ts";
 import {

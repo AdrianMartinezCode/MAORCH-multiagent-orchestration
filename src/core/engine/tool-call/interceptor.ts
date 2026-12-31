@@ -1,9 +1,11 @@
 import type { FeatureAction } from "../../../features/types.ts";
+import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
+import type { Message } from "../../message/domain/model/message.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { ToolCallContext } from "./tool-call-context.ts";
 
@@ -53,6 +55,18 @@ export type BaseContext = {
 
 /** The context of a bus tool call (native and agentbus paths). */
 export type ChainContext = ToolCallContext & BaseContext;
+
+/** A path whose calls an approval can settle: it has the store and a trigger. */
+export type ApprovalContext = BaseContext & {
+  approvals: { settle: SettleApprovalPort };
+  trigger: Message;
+};
+
+/** A Claude Code tool call from the HTTP hook or the SDK runner (ADR 0021, 0068). */
+export type HookContext = ApprovalContext & {
+  /** The gate input without the action: spec, workdir and thread. */
+  gateBase: Omit<GateInput, "action" | "task" | "team">;
+};
 
 /** What the steps know about one call so far; a step fills in its part. */
 export type ChainState<C extends BaseContext = ChainContext> = {
