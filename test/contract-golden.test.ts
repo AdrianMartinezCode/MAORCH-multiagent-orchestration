@@ -25,6 +25,8 @@ type Case = {
   /** A body sent as written, not as JSON. */
   raw?: string;
   headers?: Record<string, string>;
+  /** The gate denies, as it does when the rules fail; it never denies the human otherwise. */
+  gateDenies?: boolean;
   setup?: (o: Opened) => unknown;
   /** What changed in the store. */
   after?: (o: Opened) => unknown;
@@ -576,6 +578,13 @@ const writes: Case[] = [
     },
   }),
   post(tasks, "[wrong-shape]", tasks, { body: { agent: "researcher" } }),
+  post(tasks, "blank input", tasks, {
+    body: { agent: "researcher", input: " " },
+  }),
+  post(tasks, "refused by the gate", tasks, {
+    gateDenies: true,
+    body: { agent: "researcher", input: "Find the limits." },
+  }),
   post(tasks, "unknown id", tasks, {
     body: { agent: "nobody", input: "Hello." },
   }),
@@ -583,6 +592,10 @@ const writes: Case[] = [
   post(reply, "to a question", taskPath(ASKING, "/reply"), {
     body: { message: "Cost, and any licence." },
     after: (o) => taskRow(o, ASKING),
+  }),
+  post(reply, "refused by the gate", taskPath(ASKING, "/reply"), {
+    gateDenies: true,
+    body: { message: "Cost." },
   }),
   post(reply, "stale question", taskPath(ASKING, "/reply"), {
     body: { message: "Cost.", asked: 1 },
@@ -883,7 +896,11 @@ afterAll(() => {
 
 describe("http", () => {
   async function answer1(c: Case) {
-    const o = world.open();
+    const o = world.open(
+      c.gateDenies
+        ? { gate: async () => ({ decision: "deny", rule: "rules_error/0" }) }
+        : {},
+    );
     try {
       await c.setup?.(o);
       const path = await resolve(c.path, o);

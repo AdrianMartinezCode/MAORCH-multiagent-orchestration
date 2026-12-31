@@ -272,7 +272,7 @@ export type Opened = {
 export type World = {
   root: string;
   /** A fresh copy of the seeded data and an app on it; close it before the next. */
-  open: () => Opened;
+  open: (over?: Partial<Pick<ReturnType<typeof prologDeps>, "gate">>) => Opened;
   /** Masked, key-sorted, lists longer than `keep` cut; labels start over per call. */
   mask: (value: unknown, keep?: number) => unknown;
   dispose: () => void;
@@ -326,7 +326,7 @@ export async function buildWorld(): Promise<World> {
     WEBHOOK_CI_SECRET: HOOK_SECRET,
   });
 
-  const open = (): Opened => {
+  const open: World["open"] = (over = {}) => {
     rmSync(data, { recursive: true, force: true });
     cpSync(pristine, data, { recursive: true });
     ids.reset(100_000);
@@ -359,6 +359,7 @@ export async function buildWorld(): Promise<World> {
       },
       definitions,
       ...prolog,
+      ...over,
       rulesDir: RULES,
       webhooks: sources.webhooks,
       models: new ModelCatalog(

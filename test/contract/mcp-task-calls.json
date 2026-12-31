@@ -1,0 +1,381 @@
+{
+  "approver :: 0 create_task": {
+    "args": {
+      "agent": "researcher",
+      "input": "Find the limits."
+    },
+    "isError": false,
+    "json": {
+      "agent": "researcher",
+      "cost_usd": 0,
+      "created_at": "<time>",
+      "requested_by": "external:contract-approver",
+      "state": "submitted",
+      "task_id": "<task0>",
+      "updated_at": "<time>"
+    }
+  },
+  "approver :: 1 get_task": {
+    "args": {
+      "task_id": "<task0>"
+    },
+    "isError": false,
+    "json": {
+      "agent": "researcher",
+      "cost_usd": 0,
+      "created_at": "<time>",
+      "events": [
+        {
+          "at": "<time>",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "requested_by": "external:contract-approver",
+      "state": "submitted",
+      "subtasks": [],
+      "task_id": "<task0>",
+      "updated_at": "<time>"
+    }
+  },
+  "approver :: 2 watch_task": {
+    "args": {
+      "task_id": "<task0>",
+      "wait_seconds": 0
+    },
+    "isError": false,
+    "json": {
+      "cursor": 1,
+      "events": [
+        {
+          "at": "<time>",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "state": "submitted"
+    }
+  },
+  "approver :: 3 list_tasks": {
+    "args": {},
+    "isError": false,
+    "json": {
+      "tasks": [
+        {
+          "agent": "researcher",
+          "cost_usd": 0,
+          "requested_by": "external:contract-approver",
+          "state": "submitted",
+          "task_id": "<task0>",
+          "updated_at": "<time>"
+        }
+      ]
+    }
+  },
+  "approver :: 4 reply_task": {
+    "args": {
+      "message": "Cost.",
+      "task_id": "<task0>"
+    },
+    "isError": true,
+    "text": "error: task <task0> is submitted, not waiting for input"
+  },
+  "approver :: 5 cancel_task": {
+    "args": {
+      "task_id": "<task0>"
+    },
+    "isError": false,
+    "json": {
+      "agent": "researcher",
+      "cost_usd": 0,
+      "created_at": "<time>",
+      "error": "canceled by external:contract-approver",
+      "notices": ["[agentbus] [researcher · <task0>] canceled"],
+      "requested_by": "external:contract-approver",
+      "state": "canceled",
+      "task_id": "<task0>",
+      "updated_at": "<time>"
+    }
+  },
+  "approver :: 6 get_task": {
+    "args": {
+      "task_id": "t_missing"
+    },
+    "isError": true,
+    "text": "error: no task t_missing of yours"
+  },
+  "approver :: 7 create_task": {
+    "args": {
+      "agent": "nobody",
+      "input": "Find the limits."
+    },
+    "isError": true,
+    "text": "error: unknown agent 'nobody'"
+  },
+  "approver :: 8 create_task": {
+    "args": {
+      "agent": "reviewer",
+      "input": "Find the limits."
+    },
+    "isError": true,
+    "text": "error: denied by accepts_tasks"
+  },
+  "approver :: 9 create_task": {
+    "args": {
+      "agent": "builder",
+      "input": "Find the limits.",
+      "workspace": "/home/demo/nowhere"
+    },
+    "isError": true,
+    "text": "error: no folder /home/demo/nowhere"
+  },
+  "lead :: 0 create_task": {
+    "args": {
+      "agent": "researcher",
+      "input": "Find the limits."
+    },
+    "isError": false,
+    "text": "created task <task0> for researcher; end your turn, the result arrives as a message"
+  },
+  "lead :: 1 get_task": {
+    "args": {
+      "task_id": "<task0>"
+    },
+    "isError": false,
+    "text": "denied by manages_tasks"
+  },
+  "lead :: 2 update_task": {
+    "args": {
+      "message": "Done.",
+      "state": "completed"
+    },
+    "isError": true,
+    "text": "error: update_task works only on a task you are doing, from its thread"
+  },
+  "lead :: 3 create_task": {
+    "args": {
+      "agent": "nobody",
+      "input": "Find the limits."
+    },
+    "isError": false,
+    "text": "denied by accepts_tasks"
+  },
+  "researcher :: 0 create_task": {
+    "args": {
+      "agent": "planner",
+      "input": "Find the limits."
+    },
+    "isError": false,
+    "text": "denied by accepts_tasks"
+  },
+  "x-manager :: 0 get_task": {
+    "args": {
+      "task_id": "<task0>"
+    },
+    "isError": false,
+    "json": {
+      "agent": "researcher",
+      "cost_usd": 1.84,
+      "created_at": "<time>",
+      "events": [
+        {
+          "at": "<time>",
+          "data": {
+            "from": "submitted",
+            "state": "working"
+          },
+          "seq": 2,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "agent": "researcher",
+            "messageId": "m-demo-r1"
+          },
+          "seq": 3,
+          "taskId": "<task0>",
+          "type": "run.started"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "description": "SQLite as a queue: locking, WAL, throughput",
+            "subagent": "research-worker",
+            "toolUseId": "tu-1"
+          },
+          "seq": 4,
+          "taskId": "<task0>",
+          "type": "subagent.started"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "description": "Redis streams and NATS JetStream for one machine",
+            "subagent": "research-worker",
+            "toolUseId": "tu-2"
+          },
+          "seq": 5,
+          "taskId": "<task0>",
+          "type": "subagent.started"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "description": "Cite the report",
+            "subagent": "citation-checker",
+            "toolUseId": "tu-3"
+          },
+          "seq": 6,
+          "taskId": "<task0>",
+          "type": "subagent.started"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "status": "completed",
+            "subagent": "research-worker",
+            "summary": "Found 6 sources; WAL handles our load.",
+            "toolUseId": "tu-1"
+          },
+          "seq": 7,
+          "taskId": "<task0>",
+          "type": "subagent.done"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "status": "completed",
+            "subagent": "research-worker",
+            "summary": "Both need a daemon; overkill locally.",
+            "toolUseId": "tu-2"
+          },
+          "seq": 8,
+          "taskId": "<task0>",
+          "type": "subagent.done"
+        },
+        {
+          "at": "<time>",
+          "data": {
+            "status": "completed",
+            "subagent": "citation-checker",
+            "summary": "Added 9 citations.",
+            "toolUseId": "tu-3"
+          },
+          "seq": 9,
+          "taskId": "<task0>",
+          "type": "subagent.done"
+        },
+        {
+          "<more>": 2,
+          "<digest>": "00a58073d5009152"
+        }
+      ],
+      "requested_by": "external:term",
+      "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
+      "state": "completed",
+      "subtasks": [],
+      "task_id": "<task0>",
+      "updated_at": "<time>"
+    }
+  },
+  "x-manager :: 1 list_tasks": {
+    "args": {
+      "all": true
+    },
+    "isError": false,
+    "json": {
+      "tasks": [
+        {
+          "agent": "builder",
+          "cost_usd": 0.4,
+          "parent_task_id": "<task1>",
+          "requested_by": "lead",
+          "state": "working",
+          "task_id": "<task0>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "lead",
+          "cost_usd": 2.1,
+          "requested_by": "human",
+          "state": "working",
+          "task_id": "<task1>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "lead",
+          "cost_usd": 0,
+          "requested_by": "human",
+          "state": "working",
+          "task_id": "<task2>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "lead",
+          "cost_usd": 0.6,
+          "requested_by": "external:term",
+          "state": "input-required",
+          "task_id": "<task3>",
+          "team": "dev",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "reviewer",
+          "cost_usd": 0.3,
+          "parent_task_id": "<task5>",
+          "requested_by": "lead",
+          "state": "working",
+          "task_id": "<task4>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "lead",
+          "cost_usd": 0.3,
+          "requested_by": "external:term",
+          "state": "working",
+          "task_id": "<task5>",
+          "team": "dev",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "audio.reviewer",
+          "cost_usd": 0,
+          "parent_task_id": "<task7>",
+          "requested_by": "audio.mixer",
+          "state": "working",
+          "task_id": "<task6>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "audio.mixer",
+          "cost_usd": 0.12,
+          "requested_by": "human",
+          "state": "working",
+          "task_id": "<task7>",
+          "updated_at": "<time>"
+        },
+        {
+          "<more>": 5,
+          "<digest>": "84d99aa81250828a"
+        }
+      ]
+    }
+  },
+  "x-manager :: 2 get_task": {
+    "args": {
+      "task_id": "t_missing"
+    },
+    "isError": true,
+    "text": "error: no task t_missing"
+  }
+}
