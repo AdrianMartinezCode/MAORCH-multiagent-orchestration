@@ -8,7 +8,7 @@
 
 The `reviewer` started one `bug-hunter` subagent per lens and one `finding-validator` per candidate finding ([0076](0076-dev-agent-roster.md)).
 
-A benchmark on 2026-12-31 compared one review with those helpers against plain reviews by one agent, on six real changes from this repo with 12 known bugs, on the same model:
+A benchmark on 2026-12-31 compared one review with those helpers against plain reviews by one agent, on six real changes from this repo with 12 known bugs. The reviewer ran on Opus in every arm, and the helpers on Sonnet, as they were set up:
 
 | | One review with helpers | One plain review, average | Two plain reviews, merged |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ A benchmark on 2026-12-31 compared one review with those helpers against plain r
 | Findings shown to be false | 0 | 0 | 0 |
 | Cost | $13.12 | $7.96 | $15.92 |
 
-Helpers were ahead in no case, and 60% of their file opens were of a file already opened in that review. Two plain reviews find different bugs, so merging two is worth its price when a miss is costly. The benchmark has limits: six cases, one repo, graded by the session that ran it.
+Helpers were ahead in no case, and 60% of their file opens were of a file already opened in that review. Two plain reviews find different bugs, so merging two is worth its price when a miss is costly. The benchmark has limits: six cases, one repo, graded by the session that ran it. It tested the helpers as they were, so it does not say how helpers on Opus would do.
 
 ## Decision
 
@@ -32,3 +32,4 @@ Helpers were ahead in no case, and 60% of their file opens were of a file alread
   - The `verify-change` page keeps only one check per step file in an iteration (`src/core/app/queries/verification-loop-runs.ts:184`), so it can show "pass" while the other review failed.
   - An `adaptive-change` plan step takes its status from its newest task (`src/features/plans/app/plan-view.ts:122`), so it can show "done" while the first review still runs.
   - `verify-change`'s `budget_usd: 8` is unchanged, so two reviews per iteration can exhaust the loop sooner.
+  - The evals `verified` score reads only the first checker task after a build (`src/features/evals/adapters/out/sqlite/sqlite.ts`), so the second review's verdict does not count there.
