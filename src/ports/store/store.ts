@@ -4,7 +4,7 @@
 // the data types it names, sit in a file of this folder, one per entity.
 //
 // Code takes only what it uses: a role interface for the flat methods
-// (`MessageQueue`, `SessionRepository`, `AuditLog`, `Transactional`, the
+// (`MessageQueue`, `AuditLog`, `Transactional`, the
 // query ports) and `Pick<Repositories, "tasks" | ...>` for the entity
 // repositories. `Store` is all of them, for the composition root and tests.
 
@@ -43,6 +43,8 @@ export interface Repositories {
   readonly schedules: ScheduleRepository;
   /** Committed turns and their steps (ADR 0045). */
   readonly turns: TurnRepository;
+  /** Claude Code sessions per agent and thread (ADR 0025). */
+  readonly sessions: SessionRepository;
   /** Tasks and their stored event log (ADR 0064). */
   readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
@@ -69,7 +71,6 @@ export interface FeatureRepositories {}
 /** Every port at once. Only `main/`, the SQLite adapter, scripts and tests name it. */
 export interface Store
   extends MessageQueue,
-    SessionRepository,
     AuditLog,
     Transactional,
     ThreadReader,

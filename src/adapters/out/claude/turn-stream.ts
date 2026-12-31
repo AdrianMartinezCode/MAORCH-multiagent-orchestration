@@ -56,11 +56,9 @@ export class TurnStream {
   constructor(
     private readonly turn: OpenTurn,
     private readonly deps: {
-      store: Pick<
-        SessionRepository,
-        "getSession" | "saveSession" | "saveSessionTotals"
-      > &
-        Pick<Repositories, "tasks"> &
+      store: {
+        sessions: Pick<SessionRepository, "find" | "save" | "saveTotals">;
+      } & Pick<Repositories, "tasks"> &
         Transactional;
       tasks: { chargeTask: ChargeTaskPort };
       events?: EventPublisher;
@@ -71,7 +69,10 @@ export class TurnStream {
   ) {
     const { message } = turn;
     this.taskId = Task.idOf(message.thread);
-    this.before = deps.store.getSession(turn.agent.id, message.thread)?.totals;
+    this.before = deps.store.sessions.find(
+      turn.agent.id,
+      message.thread,
+    )?.totals;
     this.live = throttle(
       () =>
         deps.events?.publish({
@@ -97,7 +98,7 @@ export class TurnStream {
     const agentId = turn.agent.id;
     if (event.kind === "init") {
       // The session now knows the current prompt (from the flag or the message).
-      store.saveSession(agentId, turn.message.thread, {
+      store.sessions.save(agentId, turn.message.thread, {
         id: event.sessionId,
         promptHash: this.promptHash,
       });
@@ -158,7 +159,7 @@ export class TurnStream {
   saveTotals(): void {
     this.settled = true;
     if (this.latest) {
-      this.deps.store.saveSessionTotals(
+      this.deps.store.sessions.saveTotals(
         this.turn.agent.id,
         this.turn.message.thread,
         this.latest,
@@ -183,7 +184,7 @@ export class TurnStream {
       );
       if (this.latest) {
         const { sessionId } = this.latest;
-        store.saveSessionTotals(agent.id, message.thread, {
+        store.sessions.saveTotals(agent.id, message.thread, {
           ...(this.base ?? {
             sessionId,
             costUsd: 0,

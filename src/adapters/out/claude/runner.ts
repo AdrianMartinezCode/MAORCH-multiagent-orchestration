@@ -19,8 +19,8 @@ import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.por
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
-import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { withTurnContext } from "../../../features/context.ts";
+import type { Repositories } from "../../../ports/store/store.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
 import { sampleProcess } from "../headless/sample.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
@@ -41,7 +41,7 @@ const MISSING_SESSION = "No conversation found with session ID";
 /** What the Claude runners read and write: sessions, the turn's commit, task state and the thread's counts. */
 export type ClaudeStore = CommitStore &
   ActStore &
-  SessionRepository &
+  Pick<Repositories, "sessions"> &
   Pick<MessageQueue, "release" | "history"> &
   Pick<ThreadReader, "threadTurns" | "threadTainted">;
 
@@ -111,7 +111,7 @@ export class ClaudeCodeRunner implements AgentRunner {
       turn = this.deps.turns.open({ agent, message, workdir });
       const system = claudeSystemPrompt(spec, workdir);
       const promptHash = sha256(system);
-      const session = this.deps.store.getSession(spec.id, message.thread);
+      const session = this.deps.store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
       const { exit, result, metrics, stream } = await this.run(turn, {
         args: claudeArgs({
@@ -165,7 +165,7 @@ export class ClaudeCodeRunner implements AgentRunner {
       if (session && error.includes(MISSING_SESSION)) {
         // The transcript is gone; the retry starts a new session.
         await whenFree(systemClock, "clear session", () =>
-          this.deps.store.clearSession(spec.id, message.thread),
+          this.deps.store.sessions.clear(spec.id, message.thread),
         );
       }
       return await this.release(message, error, exit.timedOut);

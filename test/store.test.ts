@@ -503,12 +503,12 @@ describe("schema upgrade", () => {
     old.close();
 
     const store = new SqliteStore(path);
-    expect(store.getSession("coder", "t1")).toEqual({
+    expect(store.sessions.find("coder", "t1")).toEqual({
       id: "s1",
       promptHash: null,
     });
-    store.saveSession("coder", "t1", { id: "s1", promptHash: "h" });
-    expect(store.getSession("coder", "t1")?.promptHash).toBe("h");
+    store.sessions.save("coder", "t1", { id: "s1", promptHash: "h" });
+    expect(store.sessions.find("coder", "t1")?.promptHash).toBe("h");
     store.close();
   });
 });

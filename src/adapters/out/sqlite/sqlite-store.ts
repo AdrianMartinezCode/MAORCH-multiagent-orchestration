@@ -21,11 +21,8 @@ import type { ScheduleRepository } from "../../../core/schedule/ports/out/schedu
 import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type { AgentActivity } from "../../../core/turn/domain/model/agent-activity.ts";
-import type {
-  Session,
-  SessionTotals,
-} from "../../../core/turn/domain/model/claude-session.ts";
 import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
@@ -50,12 +47,6 @@ import {
 } from "./queries/threads.ts";
 import { type MessageRow, now, toMessage, toStored } from "./rows.ts";
 import { openDatabase } from "./schema.ts";
-import {
-  clearSession,
-  getSession,
-  saveSession,
-  saveSessionTotals,
-} from "./sessions.ts";
 import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
 import { SqliteDecisionReader } from "./sqlite-decision.reader.ts";
 import { SqliteExternalCallerRepository } from "./sqlite-external-caller.repository.ts";
@@ -65,6 +56,7 @@ import {
 } from "./sqlite-gate-trace.repository.ts";
 import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
 import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
+import { SqliteSessionRepository } from "./sqlite-session.repository.ts";
 import { SqliteSubscriptionRepository } from "./sqlite-subscription.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteTraceSettingsRepository } from "./sqlite-trace-settings.repository.ts";
@@ -110,6 +102,7 @@ export class SqliteStore implements Store {
   readonly questions: QuestionRepository;
   readonly schedules: ScheduleRepository;
   readonly turns: TurnRepository;
+  readonly sessions: SessionRepository;
   readonly tasks: TaskRepository;
   readonly externals: ExternalCallerRepository;
   readonly subscriptions: SubscriptionRepository;
@@ -129,6 +122,7 @@ export class SqliteStore implements Store {
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
     this.turns = new SqliteTurnRepository(this.db);
+    this.sessions = new SqliteSessionRepository(this.db);
     this.tasks = new SqliteTaskRepository(this.db);
     this.externals = new SqliteExternalCallerRepository(this.db);
     this.subscriptions = new SqliteSubscriptionRepository(this.db);
@@ -425,26 +419,6 @@ export class SqliteStore implements Store {
       )
       .run(rulesVersion, JSON.stringify(rulesFiles));
     this.seenVersions.add(rulesVersion);
-  }
-
-  getSession(agent: AgentId, thread: string): Session | null {
-    return getSession(this.db, agent, thread);
-  }
-
-  saveSession(agent: AgentId, thread: string, session: Session): void {
-    saveSession(this.db, agent, thread, session);
-  }
-
-  saveSessionTotals(
-    agent: AgentId,
-    thread: string,
-    totals: SessionTotals,
-  ): void {
-    saveSessionTotals(this.db, agent, thread, totals);
-  }
-
-  clearSession(agent: AgentId, thread: string): void {
-    clearSession(this.db, agent, thread);
   }
 
   log(opts: { thread?: string; limit?: number } = {}): LogRow[] {

@@ -170,7 +170,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
     const first = send("fix it");
     await dispatcher.runUntilIdle();
     expect(store.get(first.id)?.status).toBe("done");
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
     const opts = calls[0]?.options as Options;
     expect(opts).toMatchObject({
       model: "sonnet",
@@ -565,7 +565,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       status: "queued",
       lastError: "agentbus MCP server is failed",
     });
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
   });
 
   it("releases with the error when query() throws", async () => {

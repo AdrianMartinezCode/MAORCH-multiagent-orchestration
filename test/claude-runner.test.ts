@@ -326,7 +326,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
 
     expect(argv).not.toContain("--effort");
 
-    expect(store.getSession("coder", "t1")).toMatchObject({
+    expect(store.sessions.find("coder", "t1")).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
@@ -555,7 +555,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const { dispatcher } = setup({});
     task("first");
     await dispatcher.runOnce();
-    const session = store.getSession("coder", "t1")?.id;
+    const session = store.sessions.find("coder", "t1")?.id;
     task("second");
     await dispatcher.runOnce();
     const [first, second] = records();
@@ -590,8 +590,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task("a", "t1");
     task("b", "t2");
     await dispatcher.runUntilIdle();
-    expect(store.getSession("coder", "t1")?.id).not.toBe(
-      store.getSession("coder", "t2")?.id,
+    expect(store.sessions.find("coder", "t1")?.id).not.toBe(
+      store.sessions.find("coder", "t2")?.id,
     );
     expect(records()[1]?.argv).not.toContain("--resume");
   });
@@ -741,7 +741,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
   });
 
   it("forgets a session whose transcript is gone, so the retry starts fresh", async () => {
-    store.saveSession("coder", "t1", {
+    store.sessions.save("coder", "t1", {
       id: "missing-session",
       promptHash: null,
     });
@@ -749,7 +749,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task();
     await dispatcher.runOnce();
     expect(outcomes[0]?.error).toContain("No conversation found");
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
     await dispatcher.runOnce();
     expect(outcomes[1]?.status).toBe("done");
   });

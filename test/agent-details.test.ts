@@ -161,7 +161,7 @@ describe("GET /api/agents/:id", () => {
     const first = h.fromHuman("planner", "write a haiku");
     await runner.runOnce();
     const queued = h.fromHuman("planner", "and another", "t2");
-    h.store.saveSession("planner", "t1", { id: "s-1", promptHash: "h" });
+    h.store.sessions.save("planner", "t1", { id: "s-1", promptHash: "h" });
     requestApproval(h.store.approvals, {
       agent: "planner",
       thread: "t2",
@@ -287,9 +287,12 @@ describe("GET /api/agents/:id", () => {
 
     it("lists sessions newest first, with their keys in order", async () => {
       at(T1);
-      h.store.saveSession("planner", "newer", { id: "s-2", promptHash: null });
+      h.store.sessions.save("planner", "newer", {
+        id: "s-2",
+        promptHash: null,
+      });
       at(T0);
-      h.store.saveSession("planner", "older", { id: "s-1", promptHash: "h" });
+      h.store.sessions.save("planner", "older", { id: "s-1", promptHash: "h" });
 
       const { sessions } = await activity();
 

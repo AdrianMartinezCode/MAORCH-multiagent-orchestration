@@ -6,14 +6,10 @@ import type {
 
 export interface SessionRepository {
   /** The Claude Code session id for an agent's thread, if one was saved. */
-  getSession(agent: AgentId, thread: string): Session | null;
+  find(agent: AgentId, thread: string): Session | null;
   /** Saves the id and prompt hash; the totals are kept (they name their session). */
-  saveSession(agent: AgentId, thread: string, session: Session): void;
+  save(agent: AgentId, thread: string, session: Session): void;
   /** Saves the running totals of the thread's saved session. */
-  saveSessionTotals(
-    agent: AgentId,
-    thread: string,
-    totals: SessionTotals,
-  ): void;
-  clearSession(agent: AgentId, thread: string): void;
+  saveTotals(agent: AgentId, thread: string, totals: SessionTotals): void;
+  clear(agent: AgentId, thread: string): void;
 }
