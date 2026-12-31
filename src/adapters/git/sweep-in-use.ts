@@ -213,7 +213,7 @@ function mentions(arg: string, dir: string): boolean {
 }
 
 /** Why the folder `dir` must stay, or null when no process is seen to use it. */
-export async function useOf(
+export async function whyInUse(
   scan: ProcessScan,
   dir: string,
 ): Promise<string | null> {
