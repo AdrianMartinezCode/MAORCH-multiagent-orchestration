@@ -14,6 +14,10 @@ import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import { messageModule } from "../../src/main/message.module.ts";
+import {
+  type QuestionModule,
+  questionModule,
+} from "../../src/main/question.module.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -27,13 +31,13 @@ export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
-): TaskLifecycleModule =>
-  taskLifecycleModule({
-    store,
-    events,
-    clock,
-    message: messageModule({ store, events, clock }),
-  });
+): TaskLifecycleModule & QuestionModule => {
+  const message = messageModule({ store, events, clock });
+  return {
+    ...taskLifecycleModule({ store, events, clock, message }),
+    ...questionModule({ store, events, clock, message }),
+  };
+};
 
 /** Every task use case over `deps`, as `main` wires them. */
 export const taskApi = ({
@@ -53,20 +57,32 @@ export const taskApi = ({
   Omit<Parameters<typeof gateModule>[0], "store"> & {
     store: FeatureDeps["store"];
     events?: EventPublisher | undefined;
-  }): TaskModule =>
-  taskModule({
-    ...deps,
-    ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
-    ...agentModule({ definitions: deps.definitions }),
-    events,
-    // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
-    lifecycle: taskPorts(deps.store as Store, events, deps.clock),
-  });
+  }): TaskModule & QuestionModule => {
+  // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
+  const lifecycle = taskPorts(deps.store as Store, events, deps.clock);
+  return {
+    ...taskModule({
+      ...deps,
+      ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
+      ...agentModule({ definitions: deps.definitions }),
+      events,
+      lifecycle,
+    }),
+    answerQuestion: lifecycle.answerQuestion,
+    askQuestions: lifecycle.askQuestions,
+    confirmAnswer: lifecycle.confirmAnswer,
+    relayAnswer: lifecycle.relayAnswer,
+    listPendingQuestions: lifecycle.listPendingQuestions,
+  };
+};
 
 /** `deps` with the task's use cases built over them, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
-): D & { tasks: TaskModule } => ({ ...deps, tasks: taskApi(deps) });
+): D & { tasks: TaskModule & QuestionModule } => ({
+  ...deps,
+  tasks: taskApi(deps),
+});
 
 // The calls of an outside caller, as the goldens write them.
 type Outside = { tasks: FeatureDeps["tasks"] };

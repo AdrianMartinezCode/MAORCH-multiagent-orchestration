@@ -17,6 +17,7 @@ import type { TurnStep } from "../src/core/domain/steps.ts";
 import type { AgentId, Envelope } from "../src/core/domain/types.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
+import { questionModule } from "../src/main/question.module.ts";
 import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
 import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
@@ -180,12 +181,11 @@ function turn(
 
 // No listeners while seeding: the commits' events reach nobody.
 const events = new EventBus();
-const tasks = taskLifecycleModule({
-  store,
-  events,
-  clock: systemClock,
-  message: messageModule({ store, events, clock: systemClock }),
-});
+const message = messageModule({ store, events, clock: systemClock });
+const tasks = {
+  ...taskLifecycleModule({ store, events, clock: systemClock, message }),
+  ...questionModule({ store, events, clock: systemClock, message }),
+};
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.
 const t1 = "t-demo-plan";

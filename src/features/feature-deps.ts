@@ -6,6 +6,10 @@ import type { CancelRegistry } from "../core/app/cancel.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
+import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
+import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
+import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelTaskPort } from "../core/task/ports/in/cancel-task.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
@@ -59,6 +63,10 @@ export type FeatureTasks = {
   waitForTask: WaitForTaskPort;
   listAgents: ListAgentsPort;
   readTaskFeed: ReadTaskFeedPort;
+  answerQuestion: AnswerQuestionPort;
+  confirmAnswer: ConfirmAnswerPort;
+  relayAnswer: RelayAnswerPort;
+  listPendingQuestions: ListPendingQuestionsPort;
 };
 
 /**

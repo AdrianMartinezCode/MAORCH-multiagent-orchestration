@@ -1,5 +1,6 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type { AgentId } from "../../../domain/types.ts";
+import { InvalidAnswerError } from "../errors/invalid-answer.error.ts";
 
 export type Question = {
   /** Short id the human types: `pnpm cli answer <id> "<text>"`. */
@@ -30,7 +31,7 @@ export type Question = {
   readonly proposal?: Readonly<{
     choices?: string[];
     text?: string;
-    /** The one line the page shows: what `answerText` makes of the choices and text. */
+    /** The one line the page shows: what `Question.answerText` makes of the choices and text. */
     answer: string;
     by: string;
     /** When it was proposed; the page's confirm carries it. */
@@ -43,12 +44,44 @@ export type NewQuestion = Pick<
   "id" | "agent" | "thread" | "messageId" | "question" | "options" | "multiple"
 >;
 
+/** What the human picked and typed to answer a question. */
+export type QuestionAnswer = {
+  /** Options chosen; each must be one the agent offered. */
+  choices?: string[];
+  /** Free text: the whole answer, or added to the choices ("Other…"). */
+  text?: string;
+};
+
 /** A proposal as it is made; `propose` gives it its time. */
 export type NewProposal = Omit<NonNullable<Question["proposal"]>, "at">;
 
 export const Question = {
   create(fields: NewQuestion, at: string): Question {
     return { ...fields, status: "pending", createdAt: at };
+  },
+  /** The answer as one line of text; throws when it does not fit the question. */
+  answerText(question: Question, a: QuestionAnswer): string {
+    const choices = a.choices ?? [];
+    const text = a.text?.trim() ?? "";
+    const unknown = choices.find((c) => !question.options.includes(c));
+    if (unknown !== undefined) {
+      throw new InvalidAnswerError(
+        `'${unknown}' is not an option of question ${question.id}`,
+      );
+    }
+    if (choices.length > 1 && !question.multiple) {
+      throw new InvalidAnswerError(`question ${question.id} takes one option`);
+    }
+    if (choices.length === 0 && text === "") {
+      throw new InvalidAnswerError("an answer needs a choice or some text");
+    }
+    return [choices.join(", "), text].filter(Boolean).join(" — ");
+  },
+  /** The CLI's one text: an exact option is chosen, anything else is free text. */
+  fromText(question: Question, text: string): QuestionAnswer {
+    return question.options.includes(text.trim())
+      ? { choices: [text.trim()] }
+      : { text };
   },
   /** The question answered, or null when it is not pending. */
   answer(
