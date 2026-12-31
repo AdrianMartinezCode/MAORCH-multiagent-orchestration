@@ -2,7 +2,7 @@
 // process on this host is marked `interrupted` when the server starts.
 import { hostname } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { liveRunsHold } from "../../../src/features/evals/adapters/recover.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import { markInterrupted } from "../../../src/features/evals/app/recover.ts";

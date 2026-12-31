@@ -1,5 +1,5 @@
-import { UsageError } from "../../../adapters/cli/commands.ts";
-import { fsDefinitions } from "../../../adapters/definitions/definitions.ts";
+import { UsageError } from "../../../adapters/in/cli/commands.ts";
+import { fsDefinitions } from "../../../adapters/out/definitions/definitions.ts";
 import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
 import type { CliCommand } from "../../adapter-types.ts";

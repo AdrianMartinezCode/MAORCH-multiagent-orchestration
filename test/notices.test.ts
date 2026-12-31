@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   sessionFrom,
   waitNoticesCommand,
-} from "../src/adapters/cli/notices-command.ts";
-import { hookEntry } from "../src/adapters/cli/notices-hook.ts";
-import { pidFile } from "../src/adapters/cli/notices-pids.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/in/cli/notices-command.ts";
+import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
+import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   deliverNotices,
   parseTarget,

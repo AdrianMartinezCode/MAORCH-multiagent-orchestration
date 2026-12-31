@@ -5,11 +5,11 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import type { FakeScript } from "../../src/adapters/fake/fake-model.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { createApp } from "../../src/adapters/in/http/app.ts";
+import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { decideApproval } from "../../src/core/app/approvals.ts";
 import type { PluginRoot } from "../../src/core/domain/plugin-root.ts";

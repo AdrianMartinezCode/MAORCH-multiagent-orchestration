@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   offsetFile,
   waitNoticesCommand,
-} from "../src/adapters/cli/notices-command.ts";
+} from "../src/adapters/in/cli/notices-command.ts";
 import {
   claimsFrom,
   linesSince,
-} from "../src/adapters/cli/transcript-claims.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/in/cli/transcript-claims.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { claimSubscriptions, subscribe } from "../src/core/app/notices.ts";
 import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";

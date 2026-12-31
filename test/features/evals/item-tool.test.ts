@@ -4,8 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/definitions/agents.ts";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/item-tool.ts";

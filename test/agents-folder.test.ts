@@ -9,9 +9,9 @@ import {
   type FsAgent,
   loadAgents,
   loadAllAgents,
-} from "../src/adapters/definitions/agents.ts";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
+} from "../src/adapters/out/definitions/agents.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { systemMessage } from "../src/core/app/context.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";

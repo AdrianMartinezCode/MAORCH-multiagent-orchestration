@@ -1,6 +1,6 @@
 // The findings, proposals and conclusions the evals team writes (ADR 0162 §6, E4).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import type {
   FindingRecord,

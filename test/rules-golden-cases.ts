@@ -6,7 +6,7 @@
 // is fixed, so no machine path reaches a decision. Editing an agent's
 // frontmatter or rules, or a team, changes the golden on purpose: re-record it.
 import { join } from "node:path";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";

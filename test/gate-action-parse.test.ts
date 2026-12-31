@@ -7,9 +7,9 @@ import {
   checkAction,
   DECISION_FACTS,
   parseFact,
-} from "../src/adapters/swipl/action-parse.ts";
-import { actionTerm } from "../src/adapters/swipl/facts.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
+} from "../src/adapters/out/swipl/action-parse.ts";
+import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { casesFor, specs } from "./rules-golden-cases.ts";

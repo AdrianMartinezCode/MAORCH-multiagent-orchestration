@@ -6,7 +6,7 @@ import {
   HEARTBEAT_MS,
   pause,
   TASK_POLL_MS,
-} from "../../../adapters/http/sse.ts";
+} from "../../../adapters/in/http/sse.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { RunReader } from "../../../core/app/queries/workflow-runs.ts";
 import {

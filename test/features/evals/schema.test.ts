@@ -1,7 +1,7 @@
 // The evals feature's schema, versions 20 and 21 (ADR 0162 §6; v21 in migration-v21.test.ts).
 import { describe, expect, it } from "vitest";
-import { isDbTable } from "../../../src/adapters/sqlite/queries/browse.ts";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { isDbTable } from "../../../src/adapters/out/sqlite/queries/browse.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { EVALS_MIGRATION } from "../../../src/features/evals/adapters/migration.ts";
 
 const columns = (

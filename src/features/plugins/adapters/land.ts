@@ -10,9 +10,12 @@ import { join } from "node:path";
 import {
   isPluginCodePath,
   pluginCodeFiles,
-} from "../../../adapters/definitions/plugin-code.ts";
-import { worktreeName } from "../../../adapters/git/worktree.ts";
-import { type Exec, execReal } from "../../../adapters/system/self-update.ts";
+} from "../../../adapters/out/definitions/plugin-code.ts";
+import { worktreeName } from "../../../adapters/out/git/worktree.ts";
+import {
+  type Exec,
+  execReal,
+} from "../../../adapters/out/system/self-update.ts";
 import type { ChainContext } from "../../../core/app/chain/types.ts";
 import { bad } from "./args.ts";
 

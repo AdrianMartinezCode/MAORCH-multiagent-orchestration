@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { agentToolSpecs, toAction } from "../src/core/app/tools.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import {

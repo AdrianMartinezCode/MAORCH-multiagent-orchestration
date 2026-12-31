@@ -1,7 +1,7 @@
 // Feedback over HTTP (ADR 0126): the human rates a finished task from the
 // page or a script, and reads all feedback with what was done about it.
 import type { Context, Hono } from "hono";
-import { bearer } from "../../../adapters/http/auth.ts";
+import { bearer } from "../../../adapters/in/http/auth.ts";
 import {
   TaskError,
   type TaskServiceDeps,

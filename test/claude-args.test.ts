@@ -8,7 +8,7 @@ import {
   claudeSettings,
   claudeSystemPrompt,
   TOKEN_ENV,
-} from "../src/adapters/claude/args.ts";
+} from "../src/adapters/out/claude/args.ts";
 import { promptFileSections } from "../src/core/domain/prompt-files.ts";
 import type { AgentSpec, Envelope } from "../src/core/domain/types.ts";
 

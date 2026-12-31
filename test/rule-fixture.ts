@@ -11,8 +11,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import type { TraceMode } from "../src/adapters/swipl/gate.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import type { TraceMode } from "../src/adapters/out/swipl/gate.ts";
 import type { Action } from "../src/core/domain/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { engine, prolog } from "./prolog.ts";

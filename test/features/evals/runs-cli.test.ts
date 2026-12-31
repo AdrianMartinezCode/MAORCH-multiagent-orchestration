@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import type { EvalRunView } from "../../../src/contract/evals.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import { main } from "../../../src/main/cli-main.ts";

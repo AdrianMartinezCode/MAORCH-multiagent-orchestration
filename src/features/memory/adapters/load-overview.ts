@@ -5,8 +5,8 @@ import {
   loadAgents,
   loadSpecs,
   pluginAgents,
-} from "../../../adapters/definitions/agents.ts";
-import { defaultMemoryRoot } from "../../../adapters/definitions/memory-root.ts";
+} from "../../../adapters/out/definitions/agents.ts";
+import { defaultMemoryRoot } from "../../../adapters/out/definitions/memory-root.ts";
 import type { LoadedPlugin } from "../../../core/domain/plugin-manifest.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { knownRepos } from "../app/import.ts";

@@ -1,7 +1,7 @@
 // What the label functions need, from a server's stack or a CLI command: the
 // store, the clock, the ids, and the rubrics of the project (`evals/rubrics/`).
-import { systemClock } from "../../../adapters/system/clock.ts";
-import { systemIds } from "../../../adapters/system/ids.ts";
+import { systemClock } from "../../../adapters/out/system/clock.ts";
+import { systemIds } from "../../../adapters/out/system/ids.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Store } from "../../../ports/store/store.ts";
 import type { LabelDeps } from "../app/labels.ts";

@@ -6,9 +6,9 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { loadAllAgents } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { agentFacts } from "../src/adapters/swipl/facts.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import { skillPlugins } from "../src/core/domain/skills.ts";
 

@@ -3,7 +3,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { systemClock } from "../../../adapters/system/clock.ts";
+import { systemClock } from "../../../adapters/out/system/clock.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import type { TaskOpsStore } from "../../../core/app/tasks.ts";
 import type { PluginRoot } from "../../../core/domain/plugin-root.ts";

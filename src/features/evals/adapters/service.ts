@@ -4,7 +4,7 @@
 // agentbus tools each build it from their `TaskServiceDeps`.
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { defaultWorktreesDir } from "../../../adapters/claude/instances.ts";
+import { defaultWorktreesDir } from "../../../adapters/out/claude/instances.ts";
 import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import { profileOf } from "../app/field.ts";

@@ -3,10 +3,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listInstances } from "../src/adapters/claude/instances.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
+import { listInstances } from "../src/adapters/out/claude/instances.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { releaseOrCancelled } from "../src/core/app/runners/release.ts";

@@ -4,7 +4,7 @@
 // and `@since IS NULL OR ...` filters. What the numbers mean is decided in
 // app/scorecard.ts; this file only selects and counts.
 import type Database from "better-sqlite3";
-import { SqliteGateQueries } from "../../../adapters/sqlite/gate-queries.ts";
+import { SqliteGateQueries } from "../../../adapters/out/sqlite/gate-queries.ts";
 import { isHumanLabel } from "../domain/calibration.ts";
 import { splitOf, type TrajectoryStep } from "../domain/judge.ts";
 import { stepArgs } from "../domain/step-args.ts";

@@ -2,12 +2,12 @@
 // parsed trace of one of its decisions, for the gate trace tests.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { specLoader } from "../src/adapters/definitions/spec-cache.ts";
+import { specLoader } from "../src/adapters/out/definitions/spec-cache.ts";
 import {
   createPrologGate,
   type TraceMode,
-} from "../src/adapters/swipl/gate.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
+} from "../src/adapters/out/swipl/gate.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import type { Trace, TraceNode } from "../src/contract/gate.ts";
 import { teamsDirFor } from "../src/core/domain/team.ts";
 import type { GateResult } from "../src/core/domain/types.ts";

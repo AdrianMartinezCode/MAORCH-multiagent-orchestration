@@ -14,13 +14,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { loadAllAgents } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import {
   snapshotDirOf,
   snapshotPluginCode,
-} from "../src/adapters/definitions/plugin-snapshot.ts";
+} from "../src/adapters/out/definitions/plugin-snapshot.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");

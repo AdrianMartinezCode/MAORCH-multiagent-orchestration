@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { mcpStdio } from "../adapters/cli/bridge-command.ts";
+import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   cancel,
@@ -11,20 +11,20 @@ import {
   worktreesPlan,
   worktreesPrune,
   worktreesReport,
-} from "../adapters/cli/commands.ts";
-import { gate } from "../adapters/cli/gate-command.ts";
-import { models } from "../adapters/cli/models-command.ts";
-import { waitNoticesCommand } from "../adapters/cli/notices-command.ts";
-import { teams } from "../adapters/cli/teams-command.ts";
-import { fsDefinitions } from "../adapters/definitions/definitions.ts";
-import { gitWorkspace } from "../adapters/git/workspace.ts";
-import type { TraceLimits } from "../adapters/sqlite/gate-store.ts";
+} from "../adapters/in/cli/commands.ts";
+import { gate } from "../adapters/in/cli/gate-command.ts";
+import { models } from "../adapters/in/cli/models-command.ts";
+import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
+import { teams } from "../adapters/in/cli/teams-command.ts";
+import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
+import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
 import {
   openReadOnlyStore,
   SqliteStore,
-} from "../adapters/sqlite/sqlite-store.ts";
-import { PrologEngine } from "../adapters/swipl/engine.ts";
-import { lockDatabase } from "../adapters/system/server-lock.ts";
+} from "../adapters/out/sqlite/sqlite-store.ts";
+import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";

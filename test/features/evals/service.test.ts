@@ -1,7 +1,7 @@
 // The evals service every surface shares (ADR 0162): startRun returns the run id
 // at once, getRun gives the grid, listRuns the rows. Fake ports, a real store.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import {
   createEvalsService,

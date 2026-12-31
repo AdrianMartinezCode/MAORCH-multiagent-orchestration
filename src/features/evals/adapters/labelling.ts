@@ -3,7 +3,7 @@
 // task and its job for the oldest queued items, within `maxRunning` and
 // `dailyUsd`. A job is inserted in the transaction of its task, so a restart
 // neither loses an item nor makes a second task.
-import { projectPath } from "../../../adapters/git/workspace.ts";
+import { projectPath } from "../../../adapters/out/git/workspace.ts";
 import { emitCancelled } from "../../../core/app/dismiss.ts";
 import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import { applyTaskOps } from "../../../core/app/tasks.ts";

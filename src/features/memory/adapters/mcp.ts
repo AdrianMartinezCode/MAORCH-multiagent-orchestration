@@ -3,7 +3,7 @@
 // edit or a delete. A proposal changes nothing; the human confirms it on the
 // Memory page or with `pnpm cli memory confirm`. There is no tool that adds a
 // note or that confirms a change, and the gate denies these names to agents.
-import { defaultMemoryRoot } from "../../../adapters/definitions/memory-root.ts";
+import { defaultMemoryRoot } from "../../../adapters/out/definitions/memory-root.ts";
 import {
   TaskError,
   type TaskServiceDeps,

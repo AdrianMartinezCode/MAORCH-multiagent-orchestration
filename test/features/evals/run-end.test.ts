@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";

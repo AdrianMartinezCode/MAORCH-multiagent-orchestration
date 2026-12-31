@@ -3,7 +3,7 @@
 // may hand it a task without the judge listing a caller.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
 import type { GateInput } from "../../../src/ports/gate.ts";

@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import {
   type GateResult,

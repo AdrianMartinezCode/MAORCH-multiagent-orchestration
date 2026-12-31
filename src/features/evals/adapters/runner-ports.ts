@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { worktreeName } from "../../../adapters/git/worktree.ts";
+import { worktreeName } from "../../../adapters/out/git/worktree.ts";
 import {
   cancelTask,
   createTask,

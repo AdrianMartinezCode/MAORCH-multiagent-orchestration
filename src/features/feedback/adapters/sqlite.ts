@@ -3,7 +3,7 @@
 // did about it. Deciding what to do is not done here (src/feedback/).
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
-import { now } from "../../../adapters/sqlite/rows.ts";
+import { now } from "../../../adapters/out/sqlite/rows.ts";
 import type { Caller } from "../../../ports/store/task.ts";
 import {
   DEFAULT_REACTION_SETTINGS,

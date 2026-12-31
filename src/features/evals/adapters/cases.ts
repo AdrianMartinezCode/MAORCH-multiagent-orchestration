@@ -3,7 +3,7 @@
 // A bad case is an error naming the file and the field; it never hides another.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { splitFrontmatter } from "../../../adapters/definitions/frontmatter.ts";
+import { splitFrontmatter } from "../../../adapters/out/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import {
   type EvalCase,

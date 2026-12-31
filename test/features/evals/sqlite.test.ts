@@ -1,7 +1,7 @@
 // The SQL behind scorecards (ADR 0162 §2): the facts the read model counts,
 // from a seeded in-memory store.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 
 type Db = ReturnType<typeof openDatabase>;

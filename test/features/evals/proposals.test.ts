@@ -1,7 +1,7 @@
 // propose_change: the owning lead of a target, the payload, the hash a grant
 // covers and the rows and task ops an approved batch writes (ADR 0162 §6, E4).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import {
   executeProposals,

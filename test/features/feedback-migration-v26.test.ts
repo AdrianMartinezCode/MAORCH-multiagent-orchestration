@@ -2,7 +2,7 @@
 // allows `agent` and `reaction`, `quote` is a new column, `reaction_reads` is new.
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { openDatabase } from "../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../src/adapters/out/sqlite/schema.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V26,

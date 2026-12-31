@@ -1,4 +1,4 @@
-import type { CommandContext } from "../../../adapters/cli/commands.ts";
+import type { CommandContext } from "../../../adapters/in/cli/commands.ts";
 import { DEFAULT_KIND } from "../../../core/domain/workflows/kinds/index.ts";
 import type { CliCommand } from "../../adapter-types.ts";
 

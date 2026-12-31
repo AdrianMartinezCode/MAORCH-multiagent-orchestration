@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { UsageError } from "../../../adapters/cli/commands.ts";
+import { UsageError } from "../../../adapters/in/cli/commands.ts";
 import type { CliCommand } from "../../adapter-types.ts";
 import { disable, enable } from "../app/enable.ts";
 import { type PluginFormat, pluginFormat } from "../app/format.ts";

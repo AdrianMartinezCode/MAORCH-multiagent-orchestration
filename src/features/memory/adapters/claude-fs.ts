@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { splitFrontmatter } from "../../../adapters/definitions/frontmatter.ts";
+import { splitFrontmatter } from "../../../adapters/out/definitions/frontmatter.ts";
 import { claudeNote, encodeProjectPath, parseIndex } from "../domain/claude.ts";
 import type {
   ClaudeNote,

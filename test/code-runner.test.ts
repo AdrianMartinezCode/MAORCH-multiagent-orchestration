@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   FsAgent as Agent,
   loadAgents,
-} from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { CodeRunner } from "../src/core/app/runners/code.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";

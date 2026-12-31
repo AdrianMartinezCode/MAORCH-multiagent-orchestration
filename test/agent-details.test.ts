@@ -1,11 +1,11 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { runTurn } from "../src/core/app/runners/native.ts";
 import { systemClock } from "./clock.ts";
 import { crashOnNextCommit, Harness, send, text } from "./harness.ts";

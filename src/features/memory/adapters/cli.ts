@@ -3,9 +3,9 @@
 import {
   type CommandContext,
   UsageError,
-} from "../../../adapters/cli/commands.ts";
-import { loadAgents } from "../../../adapters/definitions/agents.ts";
-import { defaultMemoryRoot } from "../../../adapters/definitions/memory-root.ts";
+} from "../../../adapters/in/cli/commands.ts";
+import { loadAgents } from "../../../adapters/out/definitions/agents.ts";
+import { defaultMemoryRoot } from "../../../adapters/out/definitions/memory-root.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
 import type { CliCommand } from "../../adapter-types.ts";
 import { confirmChange, rejectChange } from "../app/changes.ts";

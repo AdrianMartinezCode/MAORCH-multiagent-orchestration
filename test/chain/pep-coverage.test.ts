@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import type { CapabilitySession } from "../../src/adapters/capabilities/session.ts";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { handleAgentbus } from "../../src/adapters/mcp/server.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
+import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import {

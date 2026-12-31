@@ -14,13 +14,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   loadAllAgents,
   loadAllSpecs,
-} from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+} from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   addPluginSources,
   loadSources,
-} from "../src/adapters/definitions/sources.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/definitions/sources.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { splitEventName } from "../src/core/domain/sources.ts";
 import { DiskPluginSource } from "../src/features/plugins/adapters/disk-source.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";

@@ -2,7 +2,7 @@
 // domain/rubric.ts. One broken file never hides another.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { splitFrontmatter } from "../../../adapters/definitions/frontmatter.ts";
+import { splitFrontmatter } from "../../../adapters/out/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { parseRubric, type Rubric } from "../domain/rubric.ts";
 

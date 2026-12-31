@@ -1,7 +1,7 @@
 // Memory over HTTP (ADR 0151): every agent's notes by project, and the human's
 // Claude Code notes for a repo. Both read only.
 import type { Context, Hono } from "hono";
-import { defaultMemoryRoot } from "../../../adapters/definitions/memory-root.ts";
+import { defaultMemoryRoot } from "../../../adapters/out/definitions/memory-root.ts";
 import {
   TaskError,
   type TaskServiceDeps,

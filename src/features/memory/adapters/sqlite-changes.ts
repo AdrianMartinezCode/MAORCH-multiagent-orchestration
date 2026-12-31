@@ -2,7 +2,7 @@
 // decided once by the human.
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
-import { now } from "../../../adapters/sqlite/rows.ts";
+import { now } from "../../../adapters/out/sqlite/rows.ts";
 import type {
   ChangeOp,
   ChangeStatus,

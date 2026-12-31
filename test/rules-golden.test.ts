@@ -15,7 +15,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type {
   PluginRoot,
   PluginRoots,
@@ -30,10 +30,10 @@ import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
 // thousands of times takes minutes, so it is read once here and shared.
 // The gate reads them with loadAllSpecs (core and plugins), which does not
 // call the exported loadSpecs, so both are cached.
-vi.mock("../src/adapters/definitions/agents.ts", async (importOriginal) => {
+vi.mock("../src/adapters/out/definitions/agents.ts", async (importOriginal) => {
   const real =
     await importOriginal<
-      typeof import("../src/adapters/definitions/agents.ts")
+      typeof import("../src/adapters/out/definitions/agents.ts")
     >();
   const cache = new Map<string, AgentSpec[]>();
   const cached = (key: string, read: () => AgentSpec[]): AgentSpec[] => {

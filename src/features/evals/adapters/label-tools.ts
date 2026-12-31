@@ -3,7 +3,7 @@
 // judged or rated and nothing of the task above it. `submit_label` checks the
 // evidence and writes the label with its job; a trial has no job and records
 // nothing. Neither takes the item as an argument: the task's input names it.
-import { worktreeName } from "../../../adapters/git/worktree.ts";
+import { worktreeName } from "../../../adapters/out/git/worktree.ts";
 import type { ChainContext } from "../../../core/app/chain/types.ts";
 import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import { taskIdOf } from "../../../core/domain/task.ts";

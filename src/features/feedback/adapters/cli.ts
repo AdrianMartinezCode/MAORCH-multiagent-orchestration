@@ -3,10 +3,10 @@ import Database from "better-sqlite3";
 import {
   type CommandContext,
   UsageError,
-} from "../../../adapters/cli/commands.ts";
-import { claimsFrom } from "../../../adapters/cli/transcript-claims.ts";
-import { humanMessages } from "../../../adapters/cli/transcript-reactions.ts";
-import { SqliteTasks } from "../../../adapters/sqlite/tasks.ts";
+} from "../../../adapters/in/cli/commands.ts";
+import { claimsFrom } from "../../../adapters/in/cli/transcript-claims.ts";
+import { humanMessages } from "../../../adapters/in/cli/transcript-reactions.ts";
+import { SqliteTasks } from "../../../adapters/out/sqlite/tasks.ts";
 import type { CliCommand } from "../../adapter-types.ts";
 import { type DryRunTranscript, dryRun, reportLines } from "../app/dry-run.ts";
 import { giveFeedback, listFeedback } from "../app/service.ts";

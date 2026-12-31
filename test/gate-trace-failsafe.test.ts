@@ -2,15 +2,15 @@
 // than the plain gate leaves the plain answer standing with no trace, and an
 // error in the plain path is rules_error/0 as before.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runTrace } from "../src/adapters/swipl/trace-query.ts";
+import { runTrace } from "../src/adapters/out/swipl/trace-query.ts";
 import type { Action } from "../src/core/domain/types.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { probeRules } from "./trace-gate.ts";
 
-vi.mock("../src/adapters/swipl/trace-query.ts", async (importOriginal) => {
+vi.mock("../src/adapters/out/swipl/trace-query.ts", async (importOriginal) => {
   const real =
     await importOriginal<
-      typeof import("../src/adapters/swipl/trace-query.ts")
+      typeof import("../src/adapters/out/swipl/trace-query.ts")
     >();
   return { ...real, runTrace: vi.fn(real.runTrace) };
 });

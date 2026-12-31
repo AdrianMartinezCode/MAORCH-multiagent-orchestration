@@ -5,10 +5,10 @@
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
 import { systemClock } from "./clock.ts";

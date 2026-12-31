@@ -1,6 +1,6 @@
 // The Claude notes views of `pnpm cli memory` (ADR 0151): every agent's notes
 // by project, and the human's Claude Code notes for one repo. Read only.
-import type { CommandContext } from "../../../adapters/cli/commands.ts";
+import type { CommandContext } from "../../../adapters/in/cli/commands.ts";
 import { claudeNotes } from "../app/claude.ts";
 import type { MemoryOverview } from "../app/overview.ts";
 import type { MemoryTopicView } from "../app/view.ts";

@@ -2,7 +2,10 @@
 // into the server's checkout and asks for a restart, which waits for every
 // running turn, its own included, to end, and for a hold such as an eval run.
 import { dirname } from "node:path";
-import { pullUpdate, restart } from "../../src/adapters/system/self-update.ts";
+import {
+  pullUpdate,
+  restart,
+} from "../../src/adapters/out/system/self-update.ts";
 import { defineAgent } from "../../src/sdk/agent.ts";
 
 export default defineAgent({

@@ -8,17 +8,17 @@ import {
   statSync,
 } from "node:fs";
 import { join, resolve, sep } from "node:path";
-import { scopeOf } from "../../../adapters/definitions/agent-names.ts";
-import { loadAgents } from "../../../adapters/definitions/agents.ts";
-import { trustOf } from "../../../adapters/definitions/plugin-checks.ts";
+import { scopeOf } from "../../../adapters/out/definitions/agent-names.ts";
+import { loadAgents } from "../../../adapters/out/definitions/agents.ts";
+import { trustOf } from "../../../adapters/out/definitions/plugin-checks.ts";
 import {
   pluginCodeFiles,
   pluginCodeHash,
-} from "../../../adapters/definitions/plugin-code.ts";
-import { readPluginManifest } from "../../../adapters/definitions/plugin-manifest.ts";
-import { loadPlugins } from "../../../adapters/definitions/plugins.ts";
-import { loadTeams } from "../../../adapters/definitions/teams.ts";
-import { listWorkflows } from "../../../adapters/definitions/workflow-listing.ts";
+} from "../../../adapters/out/definitions/plugin-code.ts";
+import { readPluginManifest } from "../../../adapters/out/definitions/plugin-manifest.ts";
+import { loadPlugins } from "../../../adapters/out/definitions/plugins.ts";
+import { loadTeams } from "../../../adapters/out/definitions/teams.ts";
+import { listWorkflows } from "../../../adapters/out/definitions/workflow-listing.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { within } from "../../../core/domain/plugin-code.ts";
 import type { PluginRoot } from "../../../core/domain/plugin-root.ts";

@@ -2,7 +2,7 @@
 // run shows its totals and nothing of its cases, and get_task_trace reads a task
 // the caller did not create, except one an eval run's holdout suite made.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/team-tools.ts";

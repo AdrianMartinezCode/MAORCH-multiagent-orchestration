@@ -8,8 +8,8 @@ import {
   antigravityPrompt,
   antigravitySettings,
   antigravitySystemPrompt,
-} from "../src/adapters/antigravity/args.ts";
-import { claudePrompt } from "../src/adapters/claude/args.ts";
+} from "../src/adapters/out/antigravity/args.ts";
+import { claudePrompt } from "../src/adapters/out/claude/args.ts";
 import type { AgentSpec, Envelope } from "../src/core/domain/types.ts";
 
 const SPEC: AgentSpec = {

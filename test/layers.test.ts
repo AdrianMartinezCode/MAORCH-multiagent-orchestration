@@ -161,7 +161,7 @@ it("classifies paths into layers", () => {
   expect(layer("src/features/list.ts")).toBe("feature-index");
   expect(layer("src/features/memory/files.ts")).toBe("unplaced");
   expect(layer("src/ports/store/store.ts")).toBe("ports");
-  expect(layer("src/adapters/sqlite/rows.ts")).toBe("adapters");
+  expect(layer("src/adapters/out/sqlite/rows.ts")).toBe("adapters");
   expect(layer("src/act.ts")).toBe("unplaced");
   expect(layer("src/core/app/act.ts")).toBe("app");
 });

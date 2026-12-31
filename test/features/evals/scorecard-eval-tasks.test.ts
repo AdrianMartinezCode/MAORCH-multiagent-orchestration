@@ -3,7 +3,7 @@
 // facts must be the ones the query finds on its own.
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import {
   SCORECARD_FACTS_SQL,
   SqliteEvals,

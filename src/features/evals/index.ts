@@ -1,5 +1,5 @@
 // Evals (ADR 0162) as a feature module (ADR 0128).
-import { restart } from "../../adapters/system/self-update.ts";
+import { restart } from "../../adapters/out/system/self-update.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/cli.ts";
 import { GET_EVAL_ITEM } from "./adapters/item-tool.ts";

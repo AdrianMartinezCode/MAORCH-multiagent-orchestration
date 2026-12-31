@@ -1,7 +1,7 @@
 import {
   type CommandContext,
   UsageError,
-} from "../../../adapters/cli/commands.ts";
+} from "../../../adapters/in/cli/commands.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,

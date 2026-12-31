@@ -5,9 +5,9 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type { PluginRoot } from "../../../src/core/domain/plugin-root.ts";
 import { loadCases } from "../../../src/features/evals/adapters/cases.ts";
 import {

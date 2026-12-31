@@ -1,5 +1,5 @@
-import { openaiModelFactory } from "../adapters/openai/factory.ts";
-import { systemClock } from "../adapters/system/clock.ts";
+import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
+import { systemClock } from "../adapters/out/system/clock.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
 import type { ModelsConfig } from "../core/domain/models/config.ts";
 import type { ModelAdapter } from "../ports/model.ts";

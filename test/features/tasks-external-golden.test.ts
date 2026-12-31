@@ -9,9 +9,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { runStdioBridge } from "../../src/adapters/mcp/stdio-bridge.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { createApp } from "../../src/adapters/in/http/app.ts";
+import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { GateResult } from "../../src/core/domain/types.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import { systemClock } from "../clock.ts";

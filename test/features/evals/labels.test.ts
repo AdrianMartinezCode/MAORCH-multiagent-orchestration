@@ -10,8 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
 import {
   calibrationRows,

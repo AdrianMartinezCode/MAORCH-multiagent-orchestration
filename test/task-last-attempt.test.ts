@@ -1,7 +1,7 @@
 // A message the queue gives up on, because a server stop cut off its last
 // attempt, ends its task instead of leaving it `working` forever.
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { taskRunStarted } from "../src/core/app/tasks.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import type { Caller } from "../src/ports/store/task.ts";

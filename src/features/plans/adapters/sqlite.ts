@@ -3,7 +3,7 @@
 // status of each step. Checking a plan is not done here: the plans feature
 // does it (src/features/plans/check.ts, ADR 0136).
 import type Database from "better-sqlite3";
-import { allOf, now } from "../../../adapters/sqlite/rows.ts";
+import { allOf, now } from "../../../adapters/out/sqlite/rows.ts";
 import type {
   ApprovalChange,
   NewRevision,

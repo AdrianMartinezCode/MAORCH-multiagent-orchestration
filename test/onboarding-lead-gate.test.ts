@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import type { Action } from "../src/core/domain/types.ts";
 import type { PluginsSpec } from "../src/features/plugins/app/field.ts";

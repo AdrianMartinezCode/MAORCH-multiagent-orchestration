@@ -12,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PrologEngine } from "../src/adapters/swipl/engine.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
+import type { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 
 let root: string;
