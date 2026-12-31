@@ -3,6 +3,7 @@ import type { GateInput } from "../../../ports/gate.ts";
 import type { ChainContext } from "../../app/chain/types.ts";
 import { resolveAction } from "../../domain/address.ts";
 import type { TeamId } from "../../domain/types.ts";
+import { teamsFor } from "../../shared/teams-for.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { pluginMarks } from "../../task/domain/model/task-event.ts";
 import { taskRelation } from "../../task/domain/model/task-relation.ts";
@@ -24,7 +25,8 @@ export function prepareTask(
   const { spec, trigger } = ctx;
   const store = ctx.approvals.store;
   const defs = ctx.definitions;
-  const addressed = resolveAction(defs, asTask(action));
+  const asked = asTask(action);
+  const addressed = resolveAction(teamsFor(defs, asked), asked);
   if ("error" in addressed) return addressed;
   let ready = addressed.action;
   const team = addressed.team;

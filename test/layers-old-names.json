@@ -1,6 +1,9 @@
 {
   "src/adapters/in/http/app.ts": ["banned: store"],
   "src/adapters/in/http/gate-api-route.ts": ["banned: store"],
+  "src/adapters/in/http/task/cancel-task.route.ts": [
+    "store: src/ports/store/store.ts"
+  ],
   "src/adapters/out/claude/runner.ts": ["banned: store"],
   "src/adapters/out/git/sweep-plan.ts": ["banned: store"],
   "src/adapters/out/sqlite/gate-store.ts": ["banned: store"],
