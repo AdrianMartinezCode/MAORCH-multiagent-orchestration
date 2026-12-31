@@ -139,6 +139,10 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
     "src/core/task/commands/fail-task/fail-task.use-case.ts",
     "src/core/app/dismiss.ts",
   ],
+  [
+    "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
 ];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
