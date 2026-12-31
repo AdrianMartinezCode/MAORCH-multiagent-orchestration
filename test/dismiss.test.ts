@@ -3,7 +3,6 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cancel } from "../src/adapters/in/cli/commands.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
@@ -20,6 +19,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;

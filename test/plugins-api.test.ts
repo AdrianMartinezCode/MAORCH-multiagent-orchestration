@@ -13,7 +13,6 @@ import {
 import { join, relative } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -29,6 +28,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const TOKEN = "page-token";
 const BASE = "http://127.0.0.1:7777";

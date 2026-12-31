@@ -2,7 +2,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { feedSince } from "../src/core/app/task-feed.ts";
@@ -12,6 +11,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
+import { createApp } from "./support/app.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;

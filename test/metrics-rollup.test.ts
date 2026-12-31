@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { resolveSince } from "../src/adapters/in/http/metrics-route.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -14,6 +13,7 @@ import type { Attempt, Envelope } from "../src/core/domain/types.ts";
 import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 let store: SqliteStore;
 

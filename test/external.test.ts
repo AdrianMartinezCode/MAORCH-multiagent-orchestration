@@ -4,13 +4,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;

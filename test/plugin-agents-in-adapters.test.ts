@@ -7,7 +7,6 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
@@ -21,6 +20,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const FIXTURE = join(
   import.meta.dirname,

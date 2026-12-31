@@ -5,7 +5,6 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { desktopEntry } from "../src/adapters/in/cli/commands.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { externalTools } from "../src/adapters/in/mcp/external.ts";
 import { NOTICE_TOOLS } from "../src/adapters/in/mcp/external-notices.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
@@ -14,6 +13,7 @@ import { APPROVAL_TOOL_DEFS } from "../src/features/approvals/adapters/in/mcp/mc
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const BASE = "http://127.0.0.1:7777";
 let h: Harness;

@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
@@ -15,6 +14,7 @@ import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const X = "/r/x";
 const Y = "/r/y";

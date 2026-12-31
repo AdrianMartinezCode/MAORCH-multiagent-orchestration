@@ -16,13 +16,13 @@ import {
   logWaiter,
 } from "../src/adapters/in/cli/notices-log.ts";
 import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { subscribe } from "../src/core/app/notices.ts";
 import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
 const STDIN = '{"session_id":"sess-a","hook_event_name":"Stop"}';

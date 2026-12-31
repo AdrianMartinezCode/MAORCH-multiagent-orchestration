@@ -3,13 +3,13 @@
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;

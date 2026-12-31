@@ -10,7 +10,6 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { recordTaskToolCalls } from "../../src/core/app/tasks.ts";
@@ -18,6 +17,7 @@ import type { LiveEvent } from "../../src/core/domain/events.ts";
 import type { LogRow } from "../../src/ports/store/log.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text, toolCall } from "../harness.ts";
+import { createApp } from "../support/app.ts";
 import { golden, Masker } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
 

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { setReactionReader } from "../../src/features/feedback/adapters/in/http/route.ts";
 import {
@@ -20,6 +19,7 @@ import type {
 import { systemClock, testClock } from "../clock.ts";
 import { Harness } from "../harness.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 
 const NOW = Date.parse("2026-12-24T12:00:00.000Z");
 const MIN = 60_000;

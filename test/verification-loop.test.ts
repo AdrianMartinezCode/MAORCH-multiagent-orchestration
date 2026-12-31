@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -26,6 +25,7 @@ import { renderRouter } from "../src/core/domain/workflows/router.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 let root: string;
 /** Where `loop()` writes the workflow, below `root`. */

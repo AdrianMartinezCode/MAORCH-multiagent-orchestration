@@ -17,7 +17,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import {
   FsAgent as Agent,
   loadSpecs,
@@ -47,6 +46,7 @@ import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 import { Masker } from "./golden.ts";
 
 export type Args = Record<string, unknown>;

@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
@@ -21,6 +20,7 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));

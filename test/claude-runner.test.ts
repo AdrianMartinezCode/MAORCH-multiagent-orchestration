@@ -9,7 +9,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import { ClaudeCodeRunner } from "../src/adapters/out/claude/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
@@ -28,6 +27,7 @@ import type { TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 

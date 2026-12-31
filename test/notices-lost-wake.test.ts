@@ -7,12 +7,12 @@ import {
   waitNoticesCommand,
   wakeFile,
 } from "../src/adapters/in/cli/notices-command.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { subscribe } from "../src/core/app/notices.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 let h: Harness;
 beforeEach(() => {

@@ -5,7 +5,6 @@
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -14,6 +13,7 @@ import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const TOKEN = "page-token";
 const BASE = "http://127.0.0.1:7777";

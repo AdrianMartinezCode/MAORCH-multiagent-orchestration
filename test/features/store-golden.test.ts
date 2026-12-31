@@ -16,7 +16,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { Task } from "../../src/core/task/domain/model/task.ts";
@@ -24,6 +23,7 @@ import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import { loadRubrics } from "../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 import { golden, Masker } from "./golden.ts";
 
 const REPO = resolve(import.meta.dirname, "..", "..");

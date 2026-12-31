@@ -9,7 +9,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
@@ -22,6 +21,7 @@ import type { Store } from "../../src/ports/store/store.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 import { golden, Masker } from "./golden.ts";
 
 // --- adapter: where each entry point lives ---------------------------------

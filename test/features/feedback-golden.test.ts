@@ -9,7 +9,6 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { noticeInstructions } from "../../src/adapters/in/mcp/external-notices.ts";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
 import { agentFacts } from "../../src/adapters/out/swipl/facts.ts";
@@ -21,6 +20,7 @@ import { main, usage } from "../../src/main/cli-main.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 import { golden, Masker, sameNames } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";

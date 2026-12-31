@@ -12,7 +12,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
@@ -33,6 +32,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 

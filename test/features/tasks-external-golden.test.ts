@@ -9,12 +9,12 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { GateResult } from "../../src/core/domain/types.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import { systemClock } from "../clock.ts";
+import { createApp } from "../support/app.ts";
 import { golden } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
 

@@ -10,7 +10,6 @@ import {
 } from "../src/adapters/in/cli/notices-command.ts";
 import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
 import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
@@ -25,6 +24,7 @@ import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const A: Subscriber = { caller: "external:term", session: "sess-a" };

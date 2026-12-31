@@ -9,7 +9,6 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
@@ -27,6 +26,7 @@ import type { GateInput } from "../../src/ports/gate.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
