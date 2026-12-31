@@ -15,7 +15,6 @@ import {
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
-import { PostHumanMessageCommand } from "../../../core/message/commands/post-human-message/post-human-message.command.ts";
 import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
@@ -50,11 +49,15 @@ import { mapErrors } from "./error.mapper.ts";
 import { externalRoutes } from "./external-route.ts";
 import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
 import { gateHook } from "./gate-route.ts";
-import { hookRoutes } from "./hooks-route.ts";
+import {
+  postMessageRoute,
+  postWebhookMessageRoute,
+  type ThreadPorts,
+  threadRoutes,
+} from "./message/message.routes.ts";
 import { metricsRoutes } from "./metrics-route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
-import { threadRoutes } from "./threads-route.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
@@ -69,8 +72,8 @@ export type AppStore = FeatureStore &
 
 export type AppDeps = {
   store: AppStore;
-  /** What the entry points ask about messages, built in `main/`. */
-  messages: {
+  /** What the entry points ask about messages and threads, built in `main/`. */
+  messages: ThreadPorts & {
     postHumanMessage: PostHumanMessagePort;
     postWebhookMessage: PostWebhookMessagePort;
     countQueuedMessages: CountQueuedMessagesPort;
@@ -235,30 +238,7 @@ export function createApp(deps: AppDeps): Hono {
     );
   });
 
-  app.post("/api/messages", async (c) => {
-    const input = (await c.req.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-    const { to, body, thread } = input ?? {};
-    if (
-      typeof to !== "string" ||
-      typeof body !== "string" ||
-      (thread !== undefined && typeof thread !== "string")
-    ) {
-      return c.json(
-        {
-          error:
-            'expected JSON { "to": string, "body": string, "thread"?: string }',
-        },
-        400,
-      );
-    }
-    const msg = deps.messages.postHumanMessage.execute(
-      new PostHumanMessageCommand(to, body, thread),
-    );
-    return c.json({ id: msg.id, thread: msg.thread }, 201);
-  });
+  postMessageRoute(app, deps.messages.postHumanMessage);
 
   app.get("/api/events", (c) => liveEvents(c, events));
 
@@ -280,7 +260,7 @@ export function createApp(deps: AppDeps): Hono {
       ),
     );
   });
-  threadRoutes(app, { store, workflows: deps.workflows });
+  threadRoutes(app, deps.messages, [store, deps.workflows]);
   metricsRoutes(app, { store, agents: deps.agents });
   gateApiRoutes(app, {
     store,
@@ -323,7 +303,7 @@ export function createApp(deps: AppDeps): Hono {
     );
   }
   dbRoutes(app, { store });
-  hookRoutes(app, {
+  postWebhookMessageRoute(app, {
     postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),

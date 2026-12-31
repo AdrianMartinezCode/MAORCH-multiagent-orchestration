@@ -5,6 +5,7 @@ import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/di
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
 import { SendMessageCommand } from "../../../src/core/message/commands/send-message/send-message.command.ts";
 import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
+import { CheckThreadBusyUseCase } from "../../../src/core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -114,7 +115,7 @@ export function setup() {
     settle: new SettleTaskRunUseCase(
       tasks,
       moveTask,
-      queue,
+      new CheckThreadBusyUseCase(queue),
       new ListPendingApprovalsUseCase(approvals),
       new ListPendingQuestionsUseCase(questions),
       holds,
@@ -125,7 +126,7 @@ export function setup() {
     failRun: new FailTaskRunUseCase(
       tasks,
       queue,
-      queue,
+      new CheckThreadBusyUseCase(queue),
       unitOfWork,
       events,
       fail,

@@ -5,8 +5,6 @@ import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   cancel,
-  log,
-  send,
   UsageError,
   worktreesPlan,
   worktreesPrune,
@@ -14,6 +12,7 @@ import {
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate-command.ts";
+import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
@@ -292,7 +291,15 @@ export async function main(
           events,
           ids: systemIds,
         });
-        send(ctx, postHumanMessage, agent, body, values.thread);
+        send(
+          postHumanMessage,
+          {
+            to: agent,
+            body,
+            ...(values.thread !== undefined && { thread: values.thread }),
+          },
+          io.out,
+        );
         break;
       }
       case "run":
@@ -359,10 +366,14 @@ export async function main(
         );
         break;
       case "log":
-        log(ctx, {
-          ...(values.thread !== undefined && { thread: values.thread }),
-          ...(values.limit !== undefined && { limit: toLimit(values.limit) }),
-        });
+        log(
+          store,
+          {
+            ...(values.thread !== undefined && { thread: values.thread }),
+            ...(values.limit !== undefined && { limit: toLimit(values.limit) }),
+          },
+          io.out,
+        );
         break;
       case "cancel": {
         const [thread] = rest;

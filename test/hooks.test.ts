@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MAX_HOOK_BYTES } from "../src/adapters/in/http/hooks-route.ts";
+import { MAX_HOOK_BYTES } from "../src/adapters/in/http/message/post-webhook-message.route.ts";
 import { claudePrompt } from "../src/adapters/out/claude/args.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
