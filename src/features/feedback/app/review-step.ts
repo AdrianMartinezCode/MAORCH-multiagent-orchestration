@@ -9,6 +9,8 @@ import type {
   ChainState,
   Interceptor,
 } from "../../../core/app/chain/types.ts";
+import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
+import { ListApprovalsQuery } from "../../../core/approval/queries/list-approvals/list-approvals.query.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GateInput } from "../../../ports/gate.ts";
@@ -90,15 +92,15 @@ async function review(
   next: () => Promise<void>,
 ) {
   const { ctx } = state;
-  const { store, actionKey } = ctx.approvals;
+  const { store, actionKeys, list, grant } = ctx.approvals;
   const input = state.input as GateInput;
   const feedback = store.feedback.get(action.feedbackId);
   const task = feedback?.triageTaskId;
   if (!feedback || !task) return next();
 
-  const key = actionKey(input);
-  const cards = store.approvals
-    .pending()
+  const key = actionKeys.keyOf(input);
+  const cards = list
+    .execute(new ListApprovalsQuery())
     .filter((a) => a.agent === input.agent);
   if (cards.some((a) => a.key === key)) return next();
 
@@ -231,16 +233,21 @@ async function review(
   if (verdict === "accept") {
     store.transaction(() => {
       record();
-      const { approval } = store.approvals.request({
-        agent: input.agent,
-        thread: ctx.trigger.thread,
-        messageId: ctx.trigger.id,
-        action: kind,
-        args,
-        key,
-        rule: ASK_RULE,
-      });
-      store.approvals.decide(approval.id, true, reason, feedback.agent);
+      grant.execute(
+        new GrantApprovalCommand(
+          feedback.agent,
+          {
+            agent: input.agent,
+            thread: ctx.trigger.thread,
+            messageId: ctx.trigger.id,
+            action: kind,
+            args,
+            key,
+            rule: ASK_RULE,
+          },
+          reason,
+        ),
+      );
     });
     // The gate now finds the grant, and settle uses it.
     state.gateResult = await ctx.gate(input);

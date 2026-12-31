@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { decideApproval } from "../src/core/app/approvals.ts";
 import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
 import type { FeatureDeps } from "../src/features/feature-deps.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
+import { decideApproval } from "./support/tasks.ts";
 
 const reads = () => new GetTaskUseCase(h.store.tasks);
 
@@ -23,7 +23,7 @@ import { Harness, text, toolCall } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts, withTasks } from "./support/tasks.ts";
+import { approvalApi, taskPorts, withTasks } from "./support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 
@@ -536,6 +536,7 @@ describe("feedback confirm (ADR 0172)", () => {
       {
         store: h.store,
         tasks: taskPorts(h.store),
+        approvals: approvalApi({ store: h.store }),
         agentsDir,
         definitions,
         out: (l) => out.push(l),

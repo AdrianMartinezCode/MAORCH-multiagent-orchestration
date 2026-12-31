@@ -8,7 +8,6 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { decideApproval } from "../src/core/app/approvals.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
@@ -21,7 +20,12 @@ import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask } from "./support/seed-task.ts";
-import { taskApi, taskPorts } from "./support/tasks.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -109,6 +113,7 @@ describe("dismissal on cancel", () => {
     const ctx = {
       store: h.store,
       tasks: taskPorts(h.store),
+      approvals: approvalApi({ store: h.store }),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),

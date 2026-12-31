@@ -21,7 +21,7 @@ import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
-import { taskApi } from "../support/tasks.ts";
+import { approvalApi, taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
@@ -151,7 +151,7 @@ function propose(fb: string, triage: string) {
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { store: h.store, actionKey: hostPorts.actionKey },
+    approvals: { ...approvalApi({ store: h.store }), store: h.store },
     audit: () => {},
     outgoing: [],
     questions: [],

@@ -25,7 +25,7 @@ import {
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -130,6 +130,7 @@ describe("a native agent asks", () => {
       gate,
       ...hostPorts,
       definitions,
+      approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
         store: h.store,
         gate,

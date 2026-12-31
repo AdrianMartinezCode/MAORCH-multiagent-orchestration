@@ -12,6 +12,7 @@ import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import type { RunRecord } from "../../../src/features/evals/domain/run-view.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { registry } from "../../../src/features/registry.ts";
+import { approvalApi } from "../../support/tasks.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -75,7 +76,8 @@ const tool = (name: string) => {
   if (!t) throw new Error(`no tool ${name}`);
   return t;
 };
-const deps = () => ({ store }) as unknown as FeatureDeps;
+const deps = () =>
+  ({ store, approvals: approvalApi({ store }) }) as unknown as FeatureDeps;
 const call = (caller: string, name: string, args: Record<string, unknown>) =>
   tool(name).call(deps(), caller, args, "");
 

@@ -33,11 +33,11 @@ import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import {
   type ActStore,
+  type ApprovalUseCases,
   type Outgoing,
   runTool,
   type TaskReads,
 } from "../act.ts";
-import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
@@ -63,8 +63,8 @@ export type TurnDeps = {
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads & { chargeTask: ChargeTaskPort };
   gate: Gate;
-  /** The key a grant matches, from the Prolog action term (ADR 0037). */
-  actionKey: ActionKey;
+  /** What settles an `ask` or a grant (ADR 0037). */
+  approvals: ApprovalUseCases;
   models: (alias: string) => ModelAdapter;
   /** Times the turn for its metrics. */
   clock: Clock;
@@ -127,7 +127,7 @@ export async function callTool(
     TurnDeps,
     | "store"
     | "gate"
-    | "actionKey"
+    | "approvals"
     | "events"
     | "definitions"
     | "ids"
@@ -152,8 +152,8 @@ export async function callTool(
       thread,
       tasks: deps.tasks,
       approvals: {
+        ...deps.approvals,
         store: deps.store,
-        actionKey: deps.actionKey,
         ...(deps.events && { events: deps.events }),
       },
       audit: (entry) => {

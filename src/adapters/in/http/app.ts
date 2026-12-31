@@ -1,6 +1,5 @@
 import { Hono } from "hono";
-import type { TaskReads } from "../../../core/app/act.ts";
-import type { ActionKey } from "../../../core/app/approvals.ts";
+import type { ApprovalUseCases, TaskReads } from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
@@ -84,7 +83,7 @@ export type AppDeps = {
   turns?: TurnRegistry;
   gate: Gate;
   /** The key a grant matches; `main/` takes it from the Prolog adapter. */
-  actionKey: ActionKey;
+  approvals: ApprovalUseCases;
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
@@ -379,6 +378,7 @@ export function createApp(deps: AppDeps): Hono {
       {
         store,
         tasks: deps.tasks,
+        approvals: deps.approvals,
         gate,
         definitions,
         workspace,
@@ -407,13 +407,13 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.post("/gate", (c) =>
-    gateHook(c, { store, gate, actionKey: deps.actionKey, turns, events }),
+    gateHook(c, { store, gate, approvals: deps.approvals, turns, events }),
   );
   app.post("/gate/antigravity", (c) =>
     antigravityGateHook(c, {
       store,
       gate,
-      actionKey: deps.actionKey,
+      approvals: deps.approvals,
       turns,
       events,
     }),
@@ -431,7 +431,7 @@ export function createApp(deps: AppDeps): Hono {
       store,
       tasks: deps.tasks,
       gate,
-      actionKey: deps.actionKey,
+      approvals: deps.approvals,
       events,
       definitions,
       ids: deps.ids,
@@ -457,6 +457,7 @@ export function createApp(deps: AppDeps): Hono {
       {
         store,
         tasks: deps.tasks,
+        approvals: deps.approvals,
         gate,
         definitions,
         workspace,

@@ -1,108 +1,48 @@
 // The two tools a granted outside session decides approvals with (ADR 0093).
 // Only `/mcp/external` and its stdio bridge serve them: agents never get them.
 
-import {
-  type ApprovalPorts,
-  type DecideDeps,
-  decideApproval,
-  summarize,
-} from "../../../../../core/app/approvals.ts";
-import type { Approval } from "../../../../../core/approval/domain/model/approval.ts";
+import type { ApprovalUseCases } from "../../../../../core/app/act.ts";
+import { DecideApprovalCommand } from "../../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
+import { ApprovalsNotGrantedError } from "../../../../../core/approval/domain/errors/approvals-not-granted.error.ts";
+import { PendingApprovalNotFoundError } from "../../../../../core/approval/domain/errors/pending-approval-not-found.error.ts";
+import { Approval } from "../../../../../core/approval/domain/model/approval.ts";
+import { CheckApprovalGrantQuery } from "../../../../../core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
+import { ListApprovalsQuery } from "../../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
-import type { CheckThreadEndedPort } from "../../../../../core/task/ports/in/check-thread-ended.port.ts";
-import type { GetTaskPort } from "../../../../../core/task/ports/in/get-task.port.ts";
-import { CheckThreadEndedQuery } from "../../../../../core/task/queries/check-thread-ended/check-thread-ended.query.ts";
-import { GetTaskQuery } from "../../../../../core/task/queries/get-task/get-task.query.ts";
-import type { EventPublisher } from "../../../../../ports/events.ts";
-import type { Repositories } from "../../../../../ports/store/store.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 
 const GRANTED = "Works only if the human granted this to you.";
 
-/** Whether the human granted `caller` approvals; read on every call. */
-export function mayApprove(
-  store: Pick<Repositories, "externals">,
-  caller: Caller,
-): boolean {
-  if (!caller.startsWith("external:")) return false;
-  const name = caller.slice("external:".length);
-  return store.externals.get(name)?.canApprove === true;
-}
+type Deps = {
+  approvals: Pick<ApprovalUseCases, "list" | "decide" | "checkGrant">;
+};
 
-function requireGrant(
-  store: Pick<Repositories, "externals">,
-  caller: Caller,
-): void {
-  if (mayApprove(store, caller)) return;
-  const name = caller.replace(/^external:/, "");
-  throw new RefusedError(
-    `${caller} may not decide approvals; the human grants it with pnpm cli external grant ${name}`,
-    "denied",
-  );
-}
-
-/** Whether the task is the caller's, or below one of the caller's. */
-function inTreeOf(
-  getTask: GetTaskPort,
-  caller: Caller,
-  taskId: string,
-): boolean {
-  try {
-    getTask.execute(new GetTaskQuery(caller, taskId, 0));
-    return true;
-  } catch (e) {
-    if (e instanceof DomainError) return false;
-    throw e;
-  }
-}
-
-const shown = (a: Approval, taskId: string) => ({
+const shown = (a: Approval) => ({
   id: a.id,
   agent: a.agent,
   action: a.action,
-  summary: summarize(a),
+  summary: Approval.summarize(a),
   args: a.args,
   rule: a.rule,
-  task_id: taskId,
+  task_id: Task.idOf(a.thread),
   created_at: a.createdAt,
 });
 
-/** Pending approvals of live tasks in the caller's trees, oldest first. */
-export function approvalsOf(
-  store: Pick<Repositories, "approvals">,
-  tasks: { getTask: GetTaskPort; checkThreadEnded: CheckThreadEndedPort },
-  caller: Caller,
-) {
-  return store.approvals.pending().flatMap((a) => {
-    const id = Task.idOf(a.thread);
-    return id &&
-      !tasks.checkThreadEnded.execute(new CheckThreadEndedQuery(a.thread)) &&
-      inTreeOf(tasks.getTask, caller, id)
-      ? [shown(a, id)]
-      : [];
-  });
-}
-
 export function callApprovalTool(
-  deps: {
-    store: ApprovalPorts & Pick<Repositories, "externals">;
-    tasks: DecideDeps["tasks"] & {
-      getTask: GetTaskPort;
-      checkThreadEnded: CheckThreadEndedPort;
-    };
-    events?: EventPublisher;
-  },
+  { approvals }: Deps,
   caller: Caller,
   name: string,
   args: Record<string, unknown>,
 ): unknown {
-  requireGrant(deps.store, caller);
+  if (!approvals.checkGrant.execute(new CheckApprovalGrantQuery(caller))) {
+    throw new ApprovalsNotGrantedError(caller);
+  }
+  const mine = () => approvals.list.execute(new ListApprovalsQuery(caller));
   if (name === "list_approvals") {
-    return { approvals: approvalsOf(deps.store, deps.tasks, caller) };
+    return { approvals: mine().map(shown) };
   }
   if (name !== "decide_approval") {
     throw new RefusedError(`unknown tool '${name}'`, "invalid");
@@ -118,17 +58,18 @@ export function callApprovalTool(
       "invalid",
     );
   }
-  const mine = approvalsOf(deps.store, deps.tasks, caller);
-  if (!mine.some((a) => a.id === id)) {
-    throw new RefusedError(`no pending approval ${id} of yours`, "not_found");
+  if (!mine().some((a) => a.id === id)) {
+    throw new PendingApprovalNotFoundError(id);
   }
-  const { approval } = decideApproval(deps, id, approve, reason, caller);
+  const { approval } = approvals.decide.execute(
+    new DecideApprovalCommand(caller, id, approve, reason),
+  );
   return { id: approval.id, status: approval.status };
 }
 
 /** Only callers the human granted approvals see these tools (ADR 0134). */
 const offered = (deps: FeatureDeps, caller: Caller) =>
-  mayApprove(deps.store, caller);
+  deps.approvals.checkGrant.execute(new CheckApprovalGrantQuery(caller));
 
 const tool = (
   t: Pick<ExternalTool, "name" | "description" | "inputSchema">,

@@ -11,7 +11,7 @@ import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskApi } from "./support/tasks.ts";
+import { approvalApi, taskApi } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -63,6 +63,7 @@ describe("turn steps", () => {
       gate,
       ...hostPorts,
       definitions,
+      approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
         store: h.store,
         gate,

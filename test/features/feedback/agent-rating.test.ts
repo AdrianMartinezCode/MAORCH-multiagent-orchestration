@@ -22,7 +22,7 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
-import { taskApi, taskPorts } from "../../support/tasks.ts";
+import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -70,6 +70,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
+    approvals: approvalApi({ store }),
     tasks: taskApi({
       store,
       gate,

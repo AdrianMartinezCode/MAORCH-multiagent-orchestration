@@ -12,13 +12,13 @@ import type {
   Subscription,
   SubscriptionLevel,
 } from "../../ports/store/subscription.ts";
+import { Approval } from "../approval/domain/model/approval.ts";
 import type { Caller } from "../domain/caller.ts";
 import { DomainError } from "../shared/domain.error.ts";
 import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
 import { milestoneLine } from "../task/domain/model/task-milestone.ts";
-import { summarize } from "./approvals.ts";
 
 /** Every notice line starts with this, so a session can tell them apart. */
 export const NOTICE_PREFIX = "[agentbus]";
@@ -293,7 +293,7 @@ export function pendingNotices(
     const hit = inTask(a.thread);
     if (!hit || told.has(a.id)) continue;
     notices.push({
-      line: `${NOTICE_PREFIX} [${a.agent} · ${hit.task.id}] approval needed: ${clip(summarize(a), 160)} (approval ${a.id}: decide_approval if the human granted it to you, otherwise the human decides on the page)`,
+      line: `${NOTICE_PREFIX} [${a.agent} · ${hit.task.id}] approval needed: ${clip(Approval.summarize(a), 160)} (approval ${a.id}: decide_approval if the human granted it to you, otherwise the human decides on the page)`,
       wakes: true,
     });
     told.add(a.id);
@@ -360,7 +360,9 @@ export function waitingNow(store: NoticeStore, who: Subscriber): string[] {
   const taskOf = (thread: string) => store.tasks.ofThread(thread);
   for (const a of store.approvals.pending()) {
     if (covered(taskOf(a.thread))) {
-      out.push(`approval ${a.id} (${a.agent}): ${clip(summarize(a), 120)}`);
+      out.push(
+        `approval ${a.id} (${a.agent}): ${clip(Approval.summarize(a), 120)}`,
+      );
     }
   }
   for (const q of store.questions.pending()) {
