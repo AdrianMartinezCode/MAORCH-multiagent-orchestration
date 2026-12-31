@@ -1,0 +1,498 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import {
+  applySweep,
+  type SweepEntry,
+} from "../src/adapters/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/git/sweep-facts.ts";
+import type { ProcessScan } from "../src/adapters/git/sweep-in-use.ts";
+import { planSweep } from "../src/adapters/git/sweep-plan.ts";
+import {
+  expireSaved,
+  restoreSaved,
+  saveCommit,
+} from "../src/adapters/git/sweep-saved.ts";
+import { ensureWorktree, repairRemovals } from "../src/adapters/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { noProcesses } from "./sweep-processes.ts";
+
+// Locks, removal markers, unfinished work, reflog-only commits and expiry.
+
+const DAY = 24 * 60 * 60 * 1000;
+const SWEPT = "refs/agentbus/swept";
+
+let root: string;
+let repo: string;
+let agents: string;
+let trees: string;
+let base: string;
+let store: SqliteStore;
+let marker: string;
+let oldPath: string | undefined;
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
+
+/** Runs git in the repo as if at `date`, for commit and tagger dates. */
+const gitAt = (date: string, ...args: string[]) =>
+  execFileSync("git", args, {
+    cwd: repo,
+    stdio: "pipe",
+    encoding: "utf8",
+    env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date },
+  }).trim();
+
+function write(cwd: string, path: string, text: string) {
+  mkdirSync(dirname(join(cwd, path)), { recursive: true });
+  writeFileSync(join(cwd, path), text);
+}
+
+/** Writes the files, commits everything and returns the sha. */
+function commit(
+  cwd: string,
+  files: Record<string, string>,
+  message = "work",
+): string {
+  for (const [path, text] of Object.entries(files)) write(cwd, path, text);
+  git(cwd, "add", "-A");
+  git(cwd, "commit", "-qm", message, "--allow-empty");
+  return git(cwd, "rev-parse", "HEAD");
+}
+
+/** A commit of the repo's tree that no branch holds. */
+const loose = (message: string) =>
+  git(repo, "commit-tree", `${base}^{tree}`, "-p", base, "-m", message);
+
+function agent(name: string, extra = "") {
+  write(
+    agents,
+    join(name, "agent.md"),
+    `---\nroute: claude-code\nworkspace: repo\n${extra}---\nRead.\n`,
+  );
+}
+
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), "sweep-audit-")));
+  const origin = join(root, "origin.git");
+  repo = join(root, "repo");
+  agents = join(root, "agents");
+  trees = join(root, "worktrees");
+  // No test may reach the real `gh`.
+  marker = join(root, "real-gh-called");
+  const guard = join(root, "guard");
+  write(guard, "gh", `#!/bin/sh\necho x >> "${marker}"\nexit 1\n`);
+  chmodSync(join(guard, "gh"), 0o755);
+  oldPath = process.env.PATH;
+  process.env.PATH = `${guard}:${oldPath}`;
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  git(root, "clone", "-q", origin, repo);
+  git(repo, "config", "user.name", "t");
+  git(repo, "config", "user.email", "t@t");
+  git(repo, "config", "commit.gpgsign", "false");
+  git(repo, "checkout", "-q", "-b", "main");
+  base = commit(
+    repo,
+    { "a.txt": "hello\n", ".gitignore": ".env\nnode_modules/\ndist/\n" },
+    "init",
+  );
+  git(repo, "push", "-q", "origin", "main");
+  agent("res", "kind: instantiated\n");
+  agent("dev");
+  store = new SqliteStore(join(root, "agents.db"));
+});
+afterEach(() => {
+  process.env.PATH = oldPath;
+  const called = existsSync(marker);
+  store.close();
+  rmSync(root, { recursive: true, force: true });
+  expect(called).toBe(false);
+});
+
+const gh: Gh = async (args) =>
+  args[0] === "repo" ? JSON.stringify({ isPrivate: true }) : "[]";
+
+const now = () => Date.now() + 30 * DAY;
+
+/** Plans and applies. */
+async function sweep(
+  readProcesses: () => Promise<ProcessScan> = noProcesses,
+): Promise<SweepEntry[]> {
+  const planned = await planSweep({
+    store,
+    definitions: fsDefinitions(agents),
+    worktreesDir: trees,
+    gh,
+    fetch: true,
+    now,
+    readProcesses: noProcesses,
+  });
+  const report = await applySweep(
+    {
+      store,
+      gh,
+      filesDir: join(root, "files"),
+      reportPath: join(root, "sweeps.jsonl"),
+      now,
+      readProcesses,
+    },
+    planned,
+  );
+  return report.entries;
+}
+
+/** A completed task and its worktree. */
+function done() {
+  const id = store.tasks.create({
+    agent: "res",
+    requestedBy: "human",
+    input: "do it",
+    workspace: repo,
+  }).id;
+  store.tasks.setState(id, "working");
+  store.tasks.setState(id, "completed");
+  const wt = ensureWorktree("res", repo, trees, `task:${id}`);
+  const folder = `res@task@${id}`;
+  return { id, wt, folder, branch: `agent/${folder}` };
+}
+
+/** A done worktree whose commit is on the remote default branch. */
+function merged() {
+  const item = done();
+  const sha = commit(item.wt, { [`${item.id}.txt`]: "work\n" });
+  git(item.wt, "push", "-q", "origin", "HEAD:main");
+  return { ...item, sha };
+}
+
+const hasBranch = (name: string) => git(repo, "branch", "--list", name) !== "";
+const tip = (ref: string) => git(repo, "rev-parse", `${ref}^{commit}`);
+
+function entryOf(entries: SweepEntry[], folder: string): SweepEntry {
+  const entry = entries.find((e) => e.folder === folder);
+  if (!entry) throw new Error(`no entry ${folder}`);
+  return entry;
+}
+
+function expectKept(
+  item: { wt: string; folder: string; branch: string },
+  entries: SweepEntry[],
+) {
+  expect(entryOf(entries, item.folder).action).toBe("kept");
+  expect(existsSync(join(item.wt, ".git"))).toBe(true);
+  expect(hasBranch(item.branch)).toBe(true);
+}
+
+/** Loaded here, so that only the tests of the lock need the module. */
+async function sweepLock() {
+  const path = "../src/adapters/git/sweep-lock.ts";
+  return (await import(/* @vite-ignore */ path)) as {
+    lockSweep: (commonDir: string) => (() => void) | null;
+  };
+}
+
+const markerOf = (folder: string) => join(trees, `.removing-${folder}.json`);
+
+function mark(item: { wt: string; folder: string }, pid: number) {
+  const data = { pid, repo: join(repo, ".git"), path: item.wt };
+  write(trees, `.removing-${item.folder}.json`, JSON.stringify(data));
+}
+
+const deadPid = () => spawnSync(process.execPath, ["-e", ""]).pid;
+
+/** As an interrupted `git worktree remove` leaves it. */
+function halfRemove(wt: string) {
+  const tracked = git(wt, "ls-files").split("\n");
+  for (const file of [...tracked, ".git"]) rmSync(join(wt, file));
+}
+
+describe("lockSweep", () => {
+  it("is null while held, also in another process, until released", async () => {
+    const { lockSweep } = await sweepLock();
+    const dir = join(repo, ".git");
+    const url = pathToFileURL(
+      join(import.meta.dirname, "../src/adapters/git/sweep-lock.ts"),
+    ).href;
+    const elsewhere = () =>
+      spawnSync(
+        process.execPath,
+        [
+          "--experimental-strip-types",
+          "--input-type=module",
+          "-e",
+          `const { lockSweep } = await import(${JSON.stringify(url)});
+           process.stdout.write(lockSweep(${JSON.stringify(dir)}) ? "got" : "held");`,
+        ],
+        { encoding: "utf8" },
+      ).stdout;
+    const release = lockSweep(dir);
+    expect(release).not.toBeNull();
+    expect(lockSweep(dir)).toBeNull();
+    expect(elsewhere()).toBe("held");
+    release?.();
+    expect(elsewhere()).toBe("got");
+  });
+
+  it("makes applySweep keep the repo's items while another sweep holds it", async () => {
+    const { lockSweep } = await sweepLock();
+    const item = merged();
+    const release = lockSweep(join(repo, ".git"));
+    try {
+      const entries = await sweep();
+      expectKept(item, entries);
+      expect(entryOf(entries, item.folder).reason).toMatch(/another sweep/);
+    } finally {
+      release?.();
+    }
+    expect(entryOf(await sweep(), item.folder).action).toBe("removed");
+  });
+});
+
+describe("removal markers", () => {
+  it("makes ensureWorktree refuse a folder a live process is removing", () => {
+    const item = done();
+    mark(item, process.pid);
+    expect(() =>
+      ensureWorktree("res", repo, trees, `task:${item.id}`),
+    ).toThrow(/being removed/);
+  });
+
+  it("makes ensureWorktree restore what a dead process half removed", () => {
+    const item = done();
+    halfRemove(item.wt);
+    mark(item, deadPid());
+    let path: string | undefined;
+    expect(() => {
+      path = ensureWorktree("res", repo, trees, `task:${item.id}`);
+    }).not.toThrow();
+    expect(path).toBe(item.wt);
+    expect(readFileSync(join(item.wt, "a.txt"), "utf8")).toBe("hello\n");
+    expect(git(item.wt, "status", "--porcelain")).toBe("");
+    expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+
+  it("repairRemovals restores what a dead process half removed", async () => {
+    const item = done();
+    halfRemove(item.wt);
+    mark(item, deadPid());
+    await repairRemovals(trees);
+    expect(existsSync(join(item.wt, ".git"))).toBe(true);
+    expect(readFileSync(join(item.wt, "a.txt"), "utf8")).toBe("hello\n");
+    expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+
+  it("repairRemovals leaves the marker of a live process", async () => {
+    const item = done();
+    halfRemove(item.wt);
+    mark(item, process.pid);
+    await repairRemovals(trees);
+    expect(existsSync(markerOf(item.folder))).toBe(true);
+    expect(existsSync(join(item.wt, "a.txt"))).toBe(false);
+  });
+
+  it("repairRemovals drops a marker whose folder is gone", async () => {
+    const item = done();
+    rmSync(item.wt, { recursive: true });
+    mark(item, deadPid());
+    await repairRemovals(trees);
+    expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+
+  it("has a marker while applySweep removes a worktree, and none after", async () => {
+    const item = merged();
+    let seen: unknown = null;
+    const entries = await sweep(async () => {
+      const path = markerOf(item.folder);
+      if (existsSync(path)) seen = JSON.parse(readFileSync(path, "utf8"));
+      return noProcesses();
+    });
+    expect(entryOf(entries, item.folder).action).toBe("removed");
+    expect(seen).toEqual({
+      pid: process.pid,
+      repo: join(repo, ".git"),
+      path: item.wt,
+    });
+    expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+});
+
+describe("what applySweep keeps and saves", () => {
+  const gitDir = (wt: string) => git(wt, "rev-parse", "--absolute-git-dir");
+
+  it.each<[string, RegExp, (wt: string) => void]>([
+    [
+      "an unfinished merge",
+      /unfinished/,
+      (wt) => write(gitDir(wt), "MERGE_HEAD", `${base}\n`),
+    ],
+    [
+      "an unfinished cherry-pick",
+      /unfinished/,
+      (wt) => write(gitDir(wt), "CHERRY_PICK_HEAD", `${base}\n`),
+    ],
+    [
+      "an unfinished bisect",
+      /unfinished/,
+      (wt) => git(wt, "bisect", "start"),
+    ],
+    [
+      "a ref under refs/worktree/",
+      /refs of its own/,
+      (wt) => git(wt, "update-ref", "refs/worktree/mine", "HEAD"),
+    ],
+  ])("keeps a worktree with %s", async (_, reason, make) => {
+    const item = merged();
+    make(item.wt);
+    const entries = await sweep();
+    expectKept(item, entries);
+    expect(entryOf(entries, item.folder).reason).toMatch(reason);
+  });
+
+  it("saves a commit that only the worktree's reflog holds", async () => {
+    const item = merged();
+    const dropped = commit(item.wt, { "d.txt": "dropped\n" });
+    git(item.wt, "reset", "-q", "--hard", "HEAD~1");
+    const entry = entryOf(await sweep(), item.folder);
+    expect(entry.action).toBe("removed");
+    expect((entry.saved ?? []).map(tip)).toContain(dropped);
+    expect((await restoreSaved([repo], item.branch)).ok).toBe(true);
+    expect(tip(`refs/heads/${item.branch}`)).toBe(item.sha);
+  });
+
+  it("saves an amended commit of a loose branch", async () => {
+    const branch = "agent/res@t1";
+    git(repo, "checkout", "-q", "-b", branch);
+    const amended = commit(repo, { "w.txt": "one\n" });
+    write(repo, "w.txt", "two\n");
+    git(repo, "commit", "-qa", "--amend", "-m", "amended");
+    const sha = git(repo, "rev-parse", "HEAD");
+    git(repo, "push", "-q", "origin", "HEAD:main");
+    git(repo, "checkout", "-q", "main");
+    const entry = entryOf(await sweep(), "res@t1");
+    expect(entry.action).toBe("removed");
+    expect((entry.saved ?? []).map(tip)).toContain(amended);
+    expect((await restoreSaved([repo], branch)).ok).toBe(true);
+    expect(tip(`refs/heads/${branch}`)).toBe(sha);
+  });
+
+  it.each<[string, (wt: string) => void]>([
+    ["an ignored dist/.env", (wt) => write(wt, "dist/.env", "SECRET=1\n")],
+    [
+      "a git repository inside ignored dist/",
+      (wt) => {
+        write(wt, "dist/x/f.txt", "mine\n");
+        git(join(wt, "dist/x"), "init", "-q");
+      },
+    ],
+  ])("keeps a worktree with %s", async (_, make) => {
+    const item = merged();
+    make(item.wt);
+    expectKept(item, await sweep());
+  });
+
+  it.each<[string, () => void]>([
+    [
+      "rebasing",
+      () => {
+        // Stops after the first commit, with the rebase unfinished.
+        expect(() =>
+          git(repo, "rebase", "-q", "--exec", "false", base, "agent/res@t1"),
+        ).toThrow();
+      },
+    ],
+    [
+      "bisecting",
+      () => {
+        git(repo, "checkout", "-q", "agent/res@t1");
+        git(repo, "bisect", "start", "HEAD", base);
+      },
+    ],
+  ])("keeps a loose branch another worktree is %s", async (_, start) => {
+    git(repo, "checkout", "-q", "-b", "agent/res@t1");
+    for (const n of [1, 2, 3]) commit(repo, { [`${n}.txt`]: "work\n" });
+    git(repo, "push", "-q", "origin", "HEAD:main");
+    git(repo, "checkout", "-q", "main");
+    start();
+    expect(git(repo, "branch", "--show-current")).toBe("");
+    const entries = await sweep();
+    expect(hasBranch("agent/res@t1")).toBe(true);
+    expect(entryOf(entries, "res@t1").action).toBe("kept");
+  });
+});
+
+/** Saves `sha` as the deleted branch `name`. */
+const saveBranch = (name: string, sha: string, at: number) =>
+  saveCommit(
+    repo,
+    { name, folder: "some-folder", path: null, sha, detached: false },
+    at,
+  );
+
+describe("restoreSaved", () => {
+  it("says that a restored agent/ branch may be swept again", async () => {
+    await saveBranch("agent/back", loose("back"), now());
+    const result = await restoreSaved([repo], "agent/back");
+    expect(result.ok).toBe(true);
+    expect(result.lines.join("\n")).toMatch(/swept again/);
+  });
+});
+
+describe("expireSaved keeps a ref it cannot trust the date of", () => {
+  const SAVED = Date.parse("2020-01-01T00:00:00Z");
+  const commitAt = (date: string) =>
+    gitAt(date, "commit-tree", `${base}^{tree}`, "-m", date);
+
+  it.each<[string, () => Promise<string>]>([
+    [
+      "a tag with no usable tagger date",
+      async () => {
+        const sha = commitAt("2019-01-01T00:00:00Z");
+        const body = { name: "agent/a", folder: "f", path: null };
+        const tag = [
+          `object ${sha}`,
+          "type commit",
+          "tag agentbus-swept",
+          "tagger agentbus sweep <sweep@agentbus.invalid> never",
+          "",
+          JSON.stringify({ ...body, detached: false }),
+          "",
+        ].join("\n");
+        const object = execFileSync(
+          "git",
+          ["hash-object", "-t", "tag", "-w", "--literally", "--stdin"],
+          { cwd: repo, input: tag, encoding: "utf8" },
+        ).trim();
+        const ref = `${SWEPT}/2020-01-01/agent%2Fa/${sha}`;
+        git(repo, "update-ref", ref, object);
+        return ref;
+      },
+    ],
+    [
+      "a ref day that is not the tagger date's",
+      async () => {
+        const sha = commitAt("2019-01-01T00:00:00Z");
+        const written = await saveBranch("agent/a", sha, SAVED);
+        const ref = written.replace("2020-01-01", "2020-02-02");
+        git(repo, "update-ref", ref, git(repo, "rev-parse", written));
+        git(repo, "update-ref", "-d", written);
+        return ref;
+      },
+    ],
+  ])("%s", async (_, make) => {
+    const ref = await make();
+    expect(await expireSaved(repo, now())).toEqual([]);
+    expect(git(repo, "for-each-ref", "--format=%(refname)", SWEPT)).toBe(ref);
+  });
+});

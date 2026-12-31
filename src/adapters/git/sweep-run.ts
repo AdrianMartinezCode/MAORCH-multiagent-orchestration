@@ -13,6 +13,7 @@ import {
 import { type Gh, ghCli } from "./sweep-facts.ts";
 import type { ProcessScan } from "./sweep-in-use.ts";
 import { attemptKey, planSweep, type SweepStore } from "./sweep-plan.ts";
+import { repairRemovals } from "./worktree.ts";
 
 export const SWEEP_MS = 3_600_000;
 
@@ -46,6 +47,8 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
     ...(signal && { signal }),
     ...(readProcesses && { readProcesses }),
   };
+  // Before the plan reads them: what a killed sweep left half removed.
+  repairRemovals(worktreesDir);
   const noPr = await noPrAttempts(dataDir);
   const plan = await planSweep({
     ...shared,

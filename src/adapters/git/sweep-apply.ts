@@ -31,6 +31,7 @@ import {
   type WorktreeState,
 } from "./sweep-facts.ts";
 import { type ProcessScan, readProcesses, whyInUse } from "./sweep-in-use.ts";
+import { lockSweep } from "./sweep-lock.ts";
 import {
   diskTime,
   folderBlockers,
@@ -442,7 +443,10 @@ async function removeItem(
   if ("keep" in remote) return kept(remote.keep);
   // Before the last reads, so that nothing slow comes between them and a change.
   const saved = await saveDeleted(deps, item, dir);
-  const release = markRemoving(item.folder);
+  const release = markRemoving(
+    item.folder,
+    item.path === null ? undefined : { repo: dir, path: item.path },
+  );
   try {
     const check = await recheckLocal(deps, item, name, dir, remote.times);
     if ("keep" in check) return kept(check.keep);
@@ -600,10 +604,19 @@ async function applyItem(
   plan: SweepPlan,
   removals: Map<string, number>,
   swept: ReadonlySet<string>,
+  locks: Map<string, () => void>,
 ): Promise<Result[]> {
   const { repo } = item;
   try {
     const tips = item.tips.filter(publishable);
+    const changes = tips.length > 0 || item.action === "remove";
+    if (changes && repo !== null && !locks.has(repo)) {
+      const release = lockSweep(repo);
+      if (!release) {
+        return [kept("another sweep is at work in this repository")];
+      }
+      locks.set(repo, release);
+    }
     if (tips.length > 0 && repo !== null) {
       const results: Result[] = [];
       for (const { sha } of tips) {
@@ -654,23 +667,36 @@ export async function applySweep(
   const earlier = await reportEntries(deps.reportPath);
   const swept = new Set(earlier.flatMap((e) => e.repo ?? []));
   const removals = new Map<string, number>();
-  for (const item of plan.items) {
-    // The holds are sync database reads, and a kept item awaits nothing else.
-    await yieldToEvents();
-    if (deps.signal?.aborted) break;
-    const results = await applyItem(deps, item, plan, removals, swept);
-    for (const result of results) {
-      const entry: SweepEntry = {
-        sweep: report.sweep,
-        at: time(),
-        repo: item.repo,
-        folder: item.folder,
-        ...result,
-      };
-      report.entries.push(entry);
-      report.totals[entry.action]++;
-      await appendFile(deps.reportPath, `${JSON.stringify(entry)}\n`);
+  // Each repository's, from its first change to the end of the sweep.
+  const locks = new Map<string, () => void>();
+  try {
+    for (const item of plan.items) {
+      // The holds are sync database reads, and a kept item awaits nothing else.
+      await yieldToEvents();
+      if (deps.signal?.aborted) break;
+      const results = await applyItem(
+        deps,
+        item,
+        plan,
+        removals,
+        swept,
+        locks,
+      );
+      for (const result of results) {
+        const entry: SweepEntry = {
+          sweep: report.sweep,
+          at: time(),
+          repo: item.repo,
+          folder: item.folder,
+          ...result,
+        };
+        report.entries.push(entry);
+        report.totals[entry.action]++;
+        await appendFile(deps.reportPath, `${JSON.stringify(entry)}\n`);
+      }
     }
+  } finally {
+    for (const release of locks.values()) release();
   }
   for (const repo of plan.knownRepos) {
     if (deps.signal?.aborted) break;
