@@ -778,6 +778,18 @@
     },
     "status": 400
   },
+  "POST /api/tasks :: blank input": {
+    "body": {
+      "error": "input is empty"
+    },
+    "status": 400
+  },
+  "POST /api/tasks :: refused by the gate": {
+    "body": {
+      "error": "denied by rules_error"
+    },
+    "status": 403
+  },
   "POST /api/tasks :: refused workspace": {
     "body": {
       "error": "no folder /home/demo/nowhere"
@@ -1105,6 +1117,12 @@
       "error": "asked must be an integer"
     },
     "status": 400
+  },
+  "POST /api/tasks/:id/reply :: refused by the gate": {
+    "body": {
+      "error": "denied by rules_error"
+    },
+    "status": 403
   },
   "POST /api/tasks/:id/reply :: stale question": {
     "body": {

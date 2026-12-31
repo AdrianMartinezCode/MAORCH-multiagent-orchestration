@@ -1,9 +1,10 @@
 // Characterization of the outside contract (HTTP here, MCP and the CLI in
 // test/contract/) over one seeded world, so a restructure that changes
 // behaviour shows as a diff of test/contract/*.json. Record with
-// `pnpm golden:record test/contract-golden.test.ts`, then `pnpm format`.
+// `pnpm golden:record test/contract-golden.test.ts`.
 // Cases named `[wrong-shape]` are the only ones whose wording may change.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { proposeChange } from "../src/features/memory/app/changes.ts";
@@ -24,6 +25,8 @@ type Case = {
   /** A body sent as written, not as JSON. */
   raw?: string;
   headers?: Record<string, string>;
+  /** The gate denies, as it does when the rules fail; it never denies the human otherwise. */
+  gateDenies?: boolean;
   setup?: (o: Opened) => unknown;
   /** What changed in the store. */
   after?: (o: Opened) => unknown;
@@ -575,6 +578,13 @@ const writes: Case[] = [
     },
   }),
   post(tasks, "[wrong-shape]", tasks, { body: { agent: "researcher" } }),
+  post(tasks, "blank input", tasks, {
+    body: { agent: "researcher", input: " " },
+  }),
+  post(tasks, "refused by the gate", tasks, {
+    gateDenies: true,
+    body: { agent: "researcher", input: "Find the limits." },
+  }),
   post(tasks, "unknown id", tasks, {
     body: { agent: "nobody", input: "Hello." },
   }),
@@ -582,6 +592,10 @@ const writes: Case[] = [
   post(reply, "to a question", taskPath(ASKING, "/reply"), {
     body: { message: "Cost, and any licence." },
     after: (o) => taskRow(o, ASKING),
+  }),
+  post(reply, "refused by the gate", taskPath(ASKING, "/reply"), {
+    gateDenies: true,
+    body: { message: "Cost." },
   }),
   post(reply, "stale question", taskPath(ASKING, "/reply"), {
     body: { message: "Cost.", asked: 1 },
@@ -854,16 +868,39 @@ const groups = [
   { file: golds("write"), cases: writes, more: [] },
 ];
 
+/** The writers use `JSON.stringify`; the repo's format is Biome's. */
+function formatGoldens() {
+  const dir = join(import.meta.dirname, "contract");
+  execFileSync(
+    join(import.meta.dirname, "..", "node_modules", ".bin", "biome"),
+    [
+      "format",
+      "--write",
+      ...readdirSync(dir)
+        .filter((f) => f.endsWith(".json"))
+        .map((f) => join(dir, f)),
+    ],
+    { stdio: "pipe" },
+  );
+}
+
 // One world for every area: the seed script runs once per process.
 let world: World;
 beforeAll(async () => {
   world = await buildWorld();
 }, 120_000);
-afterAll(() => world?.dispose());
+afterAll(() => {
+  world?.dispose();
+  if (process.env.GOLDEN_RECORD === "1") formatGoldens();
+});
 
 describe("http", () => {
   async function answer1(c: Case) {
-    const o = world.open();
+    const o = world.open(
+      c.gateDenies
+        ? { gate: async () => ({ decision: "deny", rule: "rules_error/0" }) }
+        : {},
+    );
     try {
       await c.setup?.(o);
       const path = await resolve(c.path, o);

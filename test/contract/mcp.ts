@@ -112,6 +112,64 @@ async function answer(call: Call, name: string, args: Json) {
   }
 }
 
+/** A call, with arguments that may name the task the case's first call made. */
+type Asked = [tool: string, args: (made: string) => Json];
+
+/** A task id that names no task, spelled so the masker leaves it. */
+const NONE = "t_missing";
+const newTask = (agent: string, more: Json = {}): Asked => [
+  "create_task",
+  () => ({ agent, input: "Find the limits.", ...more }),
+];
+const onMade = (tool: string, more: Json = {}): Asked => [
+  tool,
+  (made) => ({ task_id: made, ...more }),
+];
+const on = (tool: string, id: string, more: Json = {}): Asked => [
+  tool,
+  () => ({ task_id: id, ...more }),
+];
+
+/**
+ * Task calls with well-formed arguments, per caller, run in order on one
+ * world: what each answers when it is accepted and when it is refused.
+ */
+const OUTSIDE_TASK_CALLS: Asked[] = [
+  newTask("researcher"),
+  onMade("get_task"),
+  onMade("watch_task", { wait_seconds: 0 }),
+  ["list_tasks", () => ({})],
+  onMade("reply_task", { message: "Cost." }),
+  onMade("cancel_task"),
+  on("get_task", NONE),
+  newTask("nobody"),
+  newTask("reviewer"),
+  newTask("builder", { workspace: "/home/demo/nowhere" }),
+];
+
+/**
+ * Tasks of the seed's, which none of these callers created: a finished one,
+ * one of a team and one below another, for the fields only they have.
+ */
+type Seeded = { done: string; ofTeam: string; child: string };
+
+const agentTaskCalls = (seeded: Seeded): Record<string, Asked[]> => ({
+  "x-manager": [
+    on("get_task", seeded.done),
+    ["list_tasks", () => ({ all: true })],
+    on("get_task", NONE),
+    on("get_task", seeded.ofTeam),
+    on("get_task", seeded.child),
+  ],
+  lead: [
+    newTask("researcher"),
+    on("get_task", seeded.done),
+    ["update_task", () => ({ state: "completed", message: "Done." })],
+    newTask("nobody"),
+  ],
+  researcher: [newTask("planner")],
+});
+
 export function mcpSuite(world: () => World) {
   describe("mcp", () => {
     const folders = () =>
@@ -219,6 +277,49 @@ export function mcpSuite(world: () => World) {
 
     it("answers bad arguments of the outside tools", async () => {
       snapshot("mcp-external-calls", await calls(callers, asCaller));
+    });
+
+    it("answers the task calls it accepts and refuses", async () => {
+      const entries: Record<string, unknown> = {};
+      async function ask(who: string, connect: typeof asAgent, asked: Asked[]) {
+        const o = world().open();
+        try {
+          const call = connect(o, who);
+          let made = NONE;
+          for (const [index, [tool, args]] of asked.entries()) {
+            const sent = args(made);
+            const got = await answer(call, tool, sent);
+            // The new task's id: in its JSON, or in the sentence saying so.
+            if (index === 0 && tool === "create_task") {
+              made = JSON.stringify(got).match(/t_[0-9a-f]{8}/)?.[0] ?? NONE;
+            }
+            entries[`${who} :: ${index} ${tool}`] = world().mask({
+              args: sent,
+              ...got,
+            });
+          }
+        } finally {
+          o.close();
+        }
+      }
+      const first = world().open();
+      const tasks = first.store.tasks.list({
+        limit: 1000,
+        allUnfinished: true,
+      });
+      first.close();
+      const done = tasks.find((t) =>
+        t.input.startsWith("Compare durable queues"),
+      );
+      const ofTeam = tasks.find((t) => t.team);
+      const child = tasks.find((t) => t.parentTaskId);
+      if (!done || !ofTeam || !child) throw new Error("no such seeded task");
+      const seeded = { done: done.id, ofTeam: ofTeam.id, child: child.id };
+      await ask("approver", asCaller, OUTSIDE_TASK_CALLS);
+      for (const [id, asked] of Object.entries(agentTaskCalls(seeded))) {
+        await ask(id, asAgent, asked);
+      }
+      snapshot("mcp-task-calls", entries);
     });
   });
 }
