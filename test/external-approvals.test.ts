@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { external } from "../src/adapters/in/cli/commands.ts";
+import { external } from "../src/adapters/in/cli/external-caller/external-caller.commands.ts";
 import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
 import { decideApprovalTool } from "../src/adapters/in/mcp/approval/decide-approval.tool.ts";
 import { listApprovalsTool } from "../src/adapters/in/mcp/approval/list-approvals.tool.ts";
@@ -20,9 +20,9 @@ import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
-import { addExternal } from "./support/externals.ts";
+import { addExternal, grantExternal } from "./support/externals.ts";
 import { spendApproval } from "./support/seed-approval.ts";
-import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, externalCallerApi, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -229,12 +229,12 @@ describe("approval tools", () => {
     ).toContain("may not decide approvals");
     expect(await bridged()).toContain("may not decide approvals");
 
-    h.store.externals.setCanApprove("term", true);
+    grantExternal(h.store, "term", true);
     expect(await http("tools/list", {})).toContain("decide_approval");
     expect(await overHttp()).toContain("approvals");
     expect(await bridged()).not.toContain("may not");
 
-    h.store.externals.setCanApprove("term", false);
+    grantExternal(h.store, "term", false);
     expect(await overHttp()).toContain("may not decide approvals");
   });
 });
@@ -246,6 +246,7 @@ describe("CLI grant", () => {
       store: h.store,
       tasks: taskPorts(h.store),
       approvals: approvalApi({ store: h.store }),
+      externalCallers: externalCallerApi(h.store),
       ...projectDeps(fsProject(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
@@ -269,6 +270,7 @@ describe("CLI grant", () => {
       store: h.store,
       tasks: taskPorts(h.store),
       approvals: approvalApi({ store: h.store }),
+      externalCallers: externalCallerApi(h.store),
       ...projectDeps(fsProject(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };

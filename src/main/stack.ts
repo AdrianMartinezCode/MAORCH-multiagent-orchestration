@@ -256,6 +256,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const app = createApp({
     store,
     tasks,
+    authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
     worktreesDir,
     token,
@@ -371,6 +372,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       store,
       tasks,
       approvals,
+      authenticateExternalCaller: externalCallers.authenticate,
       gate,
       ...entities,
       workspace,

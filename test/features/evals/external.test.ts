@@ -13,7 +13,7 @@ import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import type { RunRecord } from "../../../src/features/evals/domain/run-view.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { registry } from "../../../src/features/registry.ts";
-import { addExternal } from "../../support/externals.ts";
+import { addExternal, grantExternal } from "../../support/externals.ts";
 import { approvalApi } from "../../support/tasks.ts";
 
 let root: string;
@@ -125,7 +125,7 @@ describe("run_eval", () => {
   it("follows the grant on each call", async () => {
     addExternal(store.externals, "term", { canApprove: true });
     await call("external:term", "run_eval", { target: "builder" });
-    store.externals.setCanApprove("term", false);
+    grantExternal(store, "term", false);
     await expect(
       call("external:term", "run_eval", { target: "builder" }),
     ).rejects.toThrow(/may not start/);

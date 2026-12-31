@@ -4,6 +4,7 @@
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type { ApprovalUseCases, EntityDeps } from "../core/app/act.ts";
 import type { CancelRegistry } from "../core/app/cancel.ts";
+import type { AuthenticateExternalCallerPort } from "../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
@@ -81,10 +82,7 @@ export type FeatureStore = Pick<
   Transactional &
   AuditLog &
   Pick<ThreadReader, "threadMessages"> &
-  Pick<
-    Repositories,
-    "tasks" | "approvals" | "questions" | "subscriptions" | "externals"
-  > &
+  Pick<Repositories, "tasks" | "approvals" | "questions" | "subscriptions"> &
   FeatureRepositories;
 
 export type FeatureDeps = {
@@ -93,6 +91,8 @@ export type FeatureDeps = {
   tasks: FeatureTasks;
   /** The approval's use cases (ADR 0206). */
   approvals: ApprovalUseCases;
+  /** Checks an outside caller's token (ADR 0066). */
+  authenticateExternalCaller: AuthenticateExternalCallerPort;
   gate: Gate;
   /** Normalises the folder a new task names (ADR 0073). */
   workspace: Workspace;

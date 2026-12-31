@@ -4,7 +4,6 @@ import type Database from "better-sqlite3";
 import { ExternalCallerExistsError } from "../../../core/external-caller/domain/errors/external-caller-exists.error.ts";
 import type { ExternalCaller } from "../../../core/external-caller/domain/model/external-caller.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
-import { now } from "./rows.ts";
 
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -72,22 +71,6 @@ export class SqliteExternalCallerRepository
       );
   }
 
-  setCanApprove(name: string, on: boolean): boolean {
-    return (
-      this.db
-        .prepare("UPDATE externals SET can_approve = ? WHERE name = ?")
-        .run(on ? 1 : 0, name).changes > 0
-    );
-  }
-
-  setTrustAnswers(name: string, on: boolean): boolean {
-    return (
-      this.db
-        .prepare("UPDATE externals SET trust_answers = ? WHERE name = ?")
-        .run(on ? 1 : 0, name).changes > 0
-    );
-  }
-
   list(): ExternalCaller[] {
     return (
       this.db.prepare("SELECT * FROM externals ORDER BY name").all() as Row[]
@@ -101,17 +84,11 @@ export class SqliteExternalCallerRepository
     );
   }
 
-  byToken(token: string | undefined): ExternalCaller | null {
-    if (!token) return null;
+  byToken(token: string): ExternalCaller | null {
     // A lookup by hash: comparing digests leaks nothing useful about the token.
     const row = this.db
       .prepare("SELECT * FROM externals WHERE token_hash = ?")
       .get(hash(token)) as Row | undefined;
-    if (!row) return null;
-    const seen = now();
-    this.db
-      .prepare("UPDATE externals SET last_seen_at = ? WHERE name = ?")
-      .run(seen, row.name);
-    return toExternal({ ...row, last_seen_at: seen });
+    return row ? toExternal(row) : null;
   }
 }

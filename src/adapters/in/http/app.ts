@@ -15,6 +15,7 @@ import {
   stateAfter,
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
@@ -41,7 +42,7 @@ import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
 import { agentRoutes } from "./agent/agent.routes.ts";
 import { antigravityGateHook } from "./antigravity-gate-route.ts";
-import { bearer, localAccess } from "./auth.ts";
+import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
 import { externalRoutes } from "./external-route.ts";
@@ -80,6 +81,8 @@ export type AppDeps = {
   gate: Gate;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
+  /** Checks an outside caller's token, for its own routes (ADR 0066). */
+  authenticateExternalCaller: AuthenticateExternalCallerPort;
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
@@ -291,6 +294,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   externalRoutes(app, {
     store,
+    authenticateExternalCaller: deps.authenticateExternalCaller,
     tasks: deps.tasks,
     ...entities,
     clock: deps.clock,
@@ -305,6 +309,7 @@ export function createApp(deps: AppDeps): Hono {
         store,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
         ...entities,
         workspace,
@@ -370,7 +375,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.all("/mcp/external", async (c) => {
-    const external = store.externals.byToken(bearer(c));
+    const external = externalCaller(c, deps.authenticateExternalCaller);
     if (!external) return c.json({ error: "missing or bad token" }, 401);
     // The Claude session behind the call, so notices reach only it (ADR 0118).
     const session = c.req.header("x-agentbus-session") ?? "";
@@ -384,6 +389,7 @@ export function createApp(deps: AppDeps): Hono {
         store,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
         ...entities,
         workspace,

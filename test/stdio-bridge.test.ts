@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { desktopEntry } from "../src/adapters/in/cli/commands.ts";
+import { desktopEntry } from "../src/adapters/in/cli/external-caller/add-external-caller.cli.ts";
 import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
 import { externalTools } from "../src/adapters/in/mcp/external.ts";
 import { NOTICE_TOOLS } from "../src/adapters/in/mcp/external-notices.ts";

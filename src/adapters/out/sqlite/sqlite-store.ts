@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
+import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import type {
   ActiveMessage,
   Message,
@@ -33,11 +34,7 @@ import type {
 import type { Session, SessionTotals } from "../../../ports/store/session.ts";
 import type { GateTraceSettings } from "../../../ports/store/settings.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
-import type {
-  FeatureRepositories,
-  Repositories,
-  Store,
-} from "../../../ports/store/store.ts";
+import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 import { repairSteps } from "./compact-steps.ts";
 import { SqliteGateQueries } from "./gate-queries.ts";
@@ -113,7 +110,7 @@ export class SqliteStore implements Store {
   readonly schedules: ScheduleRepository;
   readonly steps: StepStore;
   readonly tasks: TaskRepository;
-  readonly externals: Repositories["externals"];
+  readonly externals: ExternalCallerRepository;
   readonly subscriptions: SubscriptionRepository;
   readonly traceSettings: GateTraceSettings;
   readonly gateTraces: SqliteGateTraces;

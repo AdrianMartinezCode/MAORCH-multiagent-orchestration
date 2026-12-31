@@ -11,11 +11,12 @@ import {
   type NoticeStore,
   waitNotices,
 } from "../../../core/app/notices.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { ReadTaskFeedPort } from "../../../core/task/ports/in/read-task-feed.port.ts";
 import { ReadTaskFeedQuery } from "../../../core/task/queries/read-task-feed/read-task-feed.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import { bearer } from "./auth.ts";
+import { externalCaller } from "./auth.ts";
 import { pause, TASK_POLL_MS } from "./sse.ts";
 
 async function body(c: Context): Promise<Record<string, unknown>> {
@@ -28,7 +29,8 @@ async function body(c: Context): Promise<Record<string, unknown>> {
 export function externalRoutes(
   app: Hono,
   deps: {
-    store: NoticeStore & Pick<Repositories, "externals" | "tasks">;
+    store: NoticeStore & Pick<Repositories, "tasks">;
+    authenticateExternalCaller: AuthenticateExternalCallerPort;
     tasks: { readTaskFeed: ReadTaskFeedPort };
     clock: Clock;
     pollMs?: number;
@@ -43,7 +45,7 @@ export function externalRoutes(
    * `curl -N` on it; each line reaches the session as a notification.
    */
   app.get("/external/stream", (c) => {
-    const external = store.externals.byToken(bearer(c));
+    const external = externalCaller(c, deps.authenticateExternalCaller);
     if (!external) return c.json({ error: "missing or bad token" }, 401);
     const caller = `external:${external.name}` as const;
     c.header("content-type", "text/plain; charset=utf-8");
@@ -72,7 +74,7 @@ export function externalRoutes(
    * (ADR 0118). `pnpm cli wait-notices` calls it from a Stop hook.
    */
   app.get("/external/notices", async (c) => {
-    const external = store.externals.byToken(bearer(c));
+    const external = externalCaller(c, deps.authenticateExternalCaller);
     if (!external) return c.json({ error: "missing or bad token" }, 401);
     const session = c.req.query("session") ?? "";
     if (session && !isSessionId(session)) {
@@ -102,7 +104,7 @@ export function externalRoutes(
    * session id (ADR 0124).
    */
   app.post("/external/subscriptions", async (c) => {
-    const external = store.externals.byToken(bearer(c));
+    const external = externalCaller(c, deps.authenticateExternalCaller);
     if (!external) return c.json({ error: "missing or bad token" }, 401);
     const b = await body(c);
     const session = typeof b.session === "string" ? b.session : "";
