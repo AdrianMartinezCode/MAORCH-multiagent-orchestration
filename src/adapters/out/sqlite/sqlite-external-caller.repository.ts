@@ -1,13 +1,10 @@
 // Named outside callers `external:<name>` with lasting tokens (ADR 0066).
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
+import { ExternalCallerExistsError } from "../../../core/external-caller/domain/errors/external-caller-exists.error.ts";
 import type { ExternalCaller } from "../../../core/external-caller/domain/model/external-caller.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import { now } from "./rows.ts";
-
-const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
-
-export const isExternalName = (name: string) => NAME.test(name);
 
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -33,29 +30,26 @@ export class SqliteExternalCallerRepository
 {
   constructor(private readonly db: Database.Database) {}
 
-  add(
-    name: string,
-    opts: { canApprove?: boolean } = {},
-  ): { external: ExternalCaller; token: string } {
-    if (!isExternalName(name)) {
-      throw new Error(
-        `bad name '${name}': lowercase letters, digits and -, up to 32`,
-      );
-    }
-    const token = randomBytes(32).toString("base64url");
+  add(caller: ExternalCaller, token: string): void {
     try {
       this.db
         .prepare(
-          "INSERT INTO externals (name, token_hash, created_at, can_approve) VALUES (?, ?, ?, ?)",
+          "INSERT INTO externals (name, token_hash, created_at, last_seen_at, can_approve, trust_answers) VALUES (?, ?, ?, ?, ?, ?)",
         )
-        .run(name, hash(token), now(), opts.canApprove ? 1 : 0);
+        .run(
+          caller.name,
+          hash(token),
+          caller.createdAt,
+          caller.lastSeenAt ?? null,
+          caller.canApprove ? 1 : 0,
+          caller.trustsAnswers ? 1 : 0,
+        );
     } catch (e) {
       if (String(e).includes("UNIQUE")) {
-        throw new Error(`external:${name} exists; remove it first`);
+        throw new ExternalCallerExistsError(caller.name);
       }
       throw e;
     }
-    return { external: this.get(name) as ExternalCaller, token };
   }
 
   get(name: string): ExternalCaller | null {
@@ -63,6 +57,19 @@ export class SqliteExternalCallerRepository
       .prepare("SELECT * FROM externals WHERE name = ?")
       .get(name) as Row | undefined;
     return row ? toExternal(row) : null;
+  }
+
+  save(caller: ExternalCaller): void {
+    this.db
+      .prepare(
+        "UPDATE externals SET last_seen_at = ?, can_approve = ?, trust_answers = ? WHERE name = ?",
+      )
+      .run(
+        caller.lastSeenAt ?? null,
+        caller.canApprove ? 1 : 0,
+        caller.trustsAnswers ? 1 : 0,
+        caller.name,
+      );
   }
 
   setCanApprove(name: string, on: boolean): boolean {

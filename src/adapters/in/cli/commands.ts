@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { rmSync } from "node:fs";
+import { ExternalCaller } from "../../../core/external-caller/domain/model/external-caller.ts";
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
@@ -166,7 +168,11 @@ export function external(
       `unknown external action '${action}' (add, list, remove, grant, revoke, trust-answers, untrust-answers, hook)`,
     );
   }
-  const { token } = externals.add(name, { canApprove });
+  const token = randomBytes(32).toString("base64url");
+  externals.add(
+    ExternalCaller.create({ name, canApprove, at: new Date().toISOString() }),
+    token,
+  );
   if (save) {
     ctx.out(
       `added external:${name}; its token is in ${saveToken(name, token)}`,

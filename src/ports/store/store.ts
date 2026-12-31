@@ -9,6 +9,7 @@
 // repositories. `Store` is all of them, for the composition root and tests.
 
 import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
+import type { ExternalCaller } from "../../core/external-caller/domain/model/external-caller.ts";
 import type { ExternalCallerRepository } from "../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { MessageQueue } from "../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
@@ -46,7 +47,12 @@ export interface Repositories {
   /** Tasks and their stored event log (ADR 0064). */
   readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
-  readonly externals: ExternalCallerRepository;
+  readonly externals: ExternalCallerRepository & {
+    // Until the entry points ask the use cases (E5 slice 2).
+    setCanApprove(name: string, on: boolean): boolean;
+    setTrustAnswers(name: string, on: boolean): boolean;
+    byToken(token: string | undefined): ExternalCaller | null;
+  };
   /** What outside sessions follow (ADR 0118). */
   readonly subscriptions: SubscriptionRepository;
   /** Which decisions keep a trace (ADR 0153). */
