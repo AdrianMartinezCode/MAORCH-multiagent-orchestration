@@ -39,7 +39,7 @@ import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
-import { modeFor } from "../core/gate/domain/model/trace-settings.ts";
+import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import {
   corePluginRoot,
@@ -226,7 +226,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     plugins: pluginRoots,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
     // Read on each decision, so a changed setting applies to the next one (ADR 0153).
-    traceMode: (agent) => modeFor(store.traceSettings.get(), agent),
+    traceMode: (agent) =>
+      TraceSettings.modeFor(store.traceSettings.get(), agent),
   });
   const tasks = {
     ...taskModule({

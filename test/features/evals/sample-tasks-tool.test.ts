@@ -2,6 +2,7 @@
 // weighted to failure signals, from the stored tasks; never a held-out trial.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
@@ -16,7 +17,7 @@ let seq = 0;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db);
+  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
   seq = 0;
 });
 afterEach(() => db.close());

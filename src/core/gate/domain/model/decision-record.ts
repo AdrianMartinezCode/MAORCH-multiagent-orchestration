@@ -1,6 +1,16 @@
 // The gate's decisions as they are kept (ADR 0153).
 
 import type { GateDecision, GateLayer } from "./gate-result.ts";
+import type { Trace } from "./gate-trace.ts";
+import type { Mode } from "./trace-settings.ts";
+
+/** Newest first; `next` is the cursor for the page after, when there is one. */
+export type DecisionPage = { rows: DecisionRecord[]; next?: number };
+
+/** A decision's trace, or the agent's recording mode when none is kept. */
+export type DecisionTrace =
+  | { kind: "recorded"; trace: Trace & { decisionId: number } }
+  | { kind: "not_recorded"; mode: Mode };
 
 /** One audited gate decision as stored; older rows lack the detail columns. */
 export type DecisionRecord = {

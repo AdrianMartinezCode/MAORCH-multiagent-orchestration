@@ -22,7 +22,7 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { CancelRegistry } from "../../src/core/app/cancel.ts";
 import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import { modeFor } from "../../src/core/gate/domain/model/trace-settings.ts";
+import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
 import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
@@ -343,7 +343,8 @@ export async function buildWorld(): Promise<World> {
     plugins: pluginRoots,
     granted: (agent: string, key: string) =>
       current.approvals.grantFor(agent, key) !== null,
-    traceMode: (agent: string) => modeFor(current.traceSettings.get(), agent),
+    traceMode: (agent: string) =>
+      TraceSettings.modeFor(current.traceSettings.get(), agent),
   };
   const prolog = prologDeps(prologOpts);
   const sources = loadSources(join(root, "config", "events.json"), {

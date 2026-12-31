@@ -4,7 +4,7 @@
 // and `@since IS NULL OR ...` filters. What the numbers mean is decided in
 // app/scorecard.ts; this file only selects and counts.
 import type Database from "better-sqlite3";
-import { SqliteDecisionReader } from "../../../../../adapters/out/sqlite/sqlite-decision.reader.ts";
+import type { DecisionReader } from "../../../../../core/gate/ports/out/decision.reader.ts";
 import { isHumanLabel } from "../../../domain/calibration.ts";
 import { splitOf, type TrajectoryStep } from "../../../domain/judge.ts";
 import { stepArgs } from "../../../domain/step-args.ts";
@@ -462,7 +462,10 @@ const toReport = (r: ReportRow): ReportRecord => ({
 });
 
 export class SqliteEvals implements EvalsStore {
-  constructor(private readonly db: Database.Database) {}
+  constructor(
+    private readonly db: Database.Database,
+    private readonly decisions: Pick<DecisionReader, "list">,
+  ) {}
 
   createRun(r: RunRecord): void {
     this.db
@@ -969,7 +972,7 @@ export class SqliteEvals implements EvalsStore {
   // The Gate view's read (ADR 0153): the audited decisions of the thread, so a
   // judge sees what the gate allowed and denied. The turn checks are not tool calls.
   trajectory(thread: string): TrajectoryStep[] {
-    const { rows } = new SqliteDecisionReader(this.db).list({
+    const { rows } = this.decisions.list({
       thread,
       limit: TRAJECTORY_LIMIT,
     });

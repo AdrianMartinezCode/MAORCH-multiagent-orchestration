@@ -2,6 +2,7 @@
 // also while the trial's task is still running and has no result row yet.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 
 type Db = ReturnType<typeof openDatabase>;
@@ -11,7 +12,7 @@ let store: SqliteEvals;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 

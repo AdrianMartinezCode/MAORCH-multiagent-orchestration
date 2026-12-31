@@ -9,10 +9,8 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import {
-  DEFAULT_TRACE_SETTINGS,
-  modeFor,
-  parseTraceSettings,
   shouldTrace,
+  TraceSettings,
 } from "../src/core/gate/domain/model/trace-settings.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 
@@ -25,12 +23,12 @@ const bash = (command: string): Action => ({
 describe("parseTraceSettings", () => {
   it("accepts a default and per-agent modes", () => {
     expect(
-      parseTraceSettings({ default: "all", agents: { builder: "off" } }),
+      TraceSettings.parse({ default: "all", agents: { builder: "off" } }),
     ).toEqual({ default: "all", agents: { builder: "off" } });
   });
 
   it("fills a missing default and agents", () => {
-    expect(parseTraceSettings({})).toEqual(DEFAULT_TRACE_SETTINGS);
+    expect(TraceSettings.parse({})).toEqual(TraceSettings.default);
   });
 
   it.each([
@@ -40,7 +38,7 @@ describe("parseTraceSettings", () => {
     ["not an object", "all"],
     ["null", null],
   ])("rejects %s", (_, value) => {
-    expect(() => parseTraceSettings(value)).toThrow();
+    expect(() => TraceSettings.parse(value)).toThrow();
   });
 });
 
@@ -48,8 +46,8 @@ describe("modeFor and shouldTrace", () => {
   const settings = { default: "non_allow", agents: { lead: "all" } } as const;
 
   it("gives an agent its own mode, else the default", () => {
-    expect(modeFor(settings, "lead")).toBe("all");
-    expect(modeFor(settings, "builder")).toBe("non_allow");
+    expect(TraceSettings.modeFor(settings, "lead")).toBe("all");
+    expect(TraceSettings.modeFor(settings, "builder")).toBe("non_allow");
   });
 
   it("traces by mode and decision", () => {
@@ -107,7 +105,7 @@ describe("the setting in the store", () => {
       )
       .run("{not json");
     raw.close();
-    expect(store.traceSettings.get()).toEqual(DEFAULT_TRACE_SETTINGS);
+    expect(store.traceSettings.get()).toEqual(TraceSettings.default);
   });
 });
 
@@ -125,7 +123,7 @@ describe("recording by the stored setting", () => {
   });
 
   const record = async (action: Action) => {
-    const mode = modeFor(store.traceSettings.get(), "builder");
+    const mode = TraceSettings.modeFor(store.traceSettings.get(), "builder");
     const result = await fx.gateResult("builder", action, { mode });
     store.audit({
       agent: "builder",

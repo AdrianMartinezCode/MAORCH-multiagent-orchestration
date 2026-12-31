@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type {
@@ -140,7 +141,7 @@ const results = [
 describe("calibratedBy", () => {
   it("marks a tile calibrated on agent labels only, and the scorecard says so", () => {
     const db = openDatabase(":memory:");
-    const store = new SqliteEvals(db);
+    const store = new SqliteEvals(db, new SqliteDecisionReader(db));
     agentCalibrated(db, store, "writer");
     const card = scorecardFor(store, "writer", profile);
     db.close();
