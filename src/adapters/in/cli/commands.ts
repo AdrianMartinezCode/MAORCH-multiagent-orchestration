@@ -1,11 +1,9 @@
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
-import { PostHumanMessageCommand } from "../../../core/message/commands/post-human-message/post-human-message.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../../../core/message/ports/in/end-thread.port.ts";
-import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-question.port.ts";
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
@@ -16,7 +14,6 @@ import type { SweepEntry } from "../../out/git/sweep-apply.ts";
 import { ghCli } from "../../out/git/sweep-facts.ts";
 import { planSweep, type SweepStore } from "../../out/git/sweep-plan.ts";
 import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
-import { formatLogRow } from "./format.ts";
 
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
@@ -46,31 +43,6 @@ export type CommandContext = {
 
 /** A bad command line: the usage text follows the message, exit code 2. */
 export class UsageError extends Error {}
-
-/** Enqueues a message from the human and prints its id and thread. */
-export function send(
-  ctx: CommandContext,
-  postHumanMessage: PostHumanMessagePort,
-  agent: string,
-  body: string,
-  thread?: string,
-): void {
-  const msg = postHumanMessage.execute(
-    new PostHumanMessageCommand(agent, body, thread),
-  );
-  ctx.out(`${msg.id}  thread ${msg.thread}`);
-}
-
-/** Prints messages, gate decisions and final turn texts, oldest first. */
-export function log(
-  ctx: CommandContext,
-  opts: { thread?: string; limit?: number } = {},
-): void {
-  for (const row of ctx.store.log(opts)) {
-    const line = formatLogRow(row);
-    if (line) ctx.out(line);
-  }
-}
 
 /**
  * Cancels a thread's queued and running messages (ADR 0058). From the CLI a
