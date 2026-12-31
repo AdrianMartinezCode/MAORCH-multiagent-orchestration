@@ -853,6 +853,22 @@ it("a store import can be listed as an old name until it is gone", () => {
   ]);
 });
 
+it("only main and adapters/out import an adapter's repository", () => {
+  const repository = "src/adapters/out/definitions/fs-agent.repository.ts";
+  const from = (file: string) =>
+    findViolations({ [file]: importing(file, [repository]) }).filter((v) =>
+      v.startsWith("repository:"),
+    );
+  for (const file of [
+    "src/adapters/in/cli/commands.ts",
+    "src/features/evals/adapters/in/cli/cli.ts",
+  ]) {
+    expect(from(file)).toEqual([`repository: ${file} -> ${repository}`]);
+  }
+  expect(from("src/main/agent.module.ts")).toEqual([]);
+  expect(from("src/adapters/out/definitions/agents.ts")).toEqual([]);
+});
+
 it("no mcp file answers a question as the human", () => {
   const question = "src/core/question";
   const files3 = (useCase: string) => [
