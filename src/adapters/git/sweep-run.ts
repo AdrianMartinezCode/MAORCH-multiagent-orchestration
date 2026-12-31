@@ -6,6 +6,7 @@ import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import {
   applySweep,
+  reportEntries,
   type SweepEntry,
   type SweepReport,
 } from "./sweep-apply.ts";
@@ -108,28 +109,15 @@ async function rememberNoPr(
   await rename(`${path}.tmp`, path);
 }
 
-/** Every line of the report in `dataDir`. */
-async function reportEntries(dataDir: string): Promise<SweepEntry[]> {
-  const text = await textOf(sweepReportPath(dataDir));
-  return text.split("\n").flatMap((line) => {
-    try {
-      return [JSON.parse(line) as SweepEntry];
-    } catch {
-      // The empty last line, or one a killed process left half written.
-      return [];
-    }
-  });
-}
-
 /** The repos in which a sweep recorded in `dataDir` saved commits. */
 export async function reposWithSaved(dataDir: string): Promise<string[]> {
-  const entries = await reportEntries(dataDir);
+  const entries = await reportEntries(sweepReportPath(dataDir));
   return [...new Set(entries.flatMap((e) => (e.saved ? (e.repo ?? []) : [])))];
 }
 
 /** The report lines of the last sweep recorded in `dataDir`; empty when none. */
 export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
-  const entries = await reportEntries(dataDir);
+  const entries = await reportEntries(sweepReportPath(dataDir));
   const last = entries.at(-1)?.sweep;
   return entries.filter((entry) => entry.sweep === last);
 }

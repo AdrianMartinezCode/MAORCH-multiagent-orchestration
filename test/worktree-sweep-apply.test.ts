@@ -406,6 +406,9 @@ describe("applySweep removal", () => {
 
   it("removes at most 100 items of a repo in one sweep", async () => {
     for (let i = 0; i < 101; i++) git(repo, "branch", `agent/res@t${i}`, base);
+    // Not the repo's first sweep, which removes fewer.
+    const line = JSON.stringify({ repo: join(repo, ".git") });
+    writeFileSync(reportPath, `${line}\n`);
     const { entries, totals } = await apply(await plan());
     expect(totals.removed).toBe(100);
     expect(entries.filter((e) => e.action === "waiting")).toHaveLength(1);

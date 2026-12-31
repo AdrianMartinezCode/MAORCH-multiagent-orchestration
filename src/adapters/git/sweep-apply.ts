@@ -3,7 +3,7 @@
 // the plan read is read again right before each change; any doubt or error
 // keeps the item, with the reason.
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, rename } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type { AgentId } from "../../core/domain/types.ts";
@@ -107,6 +107,26 @@ export type SweepReport = {
 type Result = Omit<SweepEntry, "sweep" | "at" | "repo" | "folder">;
 
 const MAX_REMOVALS = 100;
+/** The first sweep of a repo takes few, so that a wrong rule costs little. */
+const FIRST_REMOVALS = 10;
+
+/** Every line of the report at `path`; none when there is no report. */
+export async function reportEntries(path: string): Promise<SweepEntry[]> {
+  const text = await readFile(path, "utf8").catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    },
+  );
+  return text.split("\n").flatMap((line) => {
+    try {
+      return [JSON.parse(line) as SweepEntry];
+    } catch {
+      // The empty last line, or one a killed process left half written.
+      return [];
+    }
+  });
+}
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -529,6 +549,7 @@ async function applyItem(
   item: SweepItem,
   plan: SweepPlan,
   removals: Map<string, number>,
+  swept: ReadonlySet<string>,
 ): Promise<Result[]> {
   const { repo } = item;
   try {
@@ -547,8 +568,11 @@ async function applyItem(
     }
     if (item.action === "remove" && repo !== null) {
       const count = removals.get(repo) ?? 0;
-      if (count >= MAX_REMOVALS) {
-        const reason = `over the limit of ${MAX_REMOVALS} removals in one sweep`;
+      const first = !swept.has(repo);
+      const limit = first ? FIRST_REMOVALS : MAX_REMOVALS;
+      if (count >= limit) {
+        const which = first ? "this repository's first sweep" : "one sweep";
+        const reason = `over the limit of ${limit} removals in ${which}`;
         return [{ action: "waiting", reason }];
       }
       const result = await removeItem(deps, item, repo, plan.agents);
@@ -577,12 +601,14 @@ export async function applySweep(
   await mkdir(dirname(deps.reportPath), { recursive: true });
   await appendFile(deps.reportPath, "");
 
+  const earlier = await reportEntries(deps.reportPath);
+  const swept = new Set(earlier.flatMap((e) => e.repo ?? []));
   const removals = new Map<string, number>();
   for (const item of plan.items) {
     // The holds are sync database reads, and a kept item awaits nothing else.
     await yieldToEvents();
     if (deps.signal?.aborted) break;
-    const results = await applyItem(deps, item, plan, removals);
+    const results = await applyItem(deps, item, plan, removals, swept);
     for (const result of results) {
       const entry: SweepEntry = {
         sweep: report.sweep,
