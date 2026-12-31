@@ -1,33 +1,39 @@
 import type Database from "better-sqlite3";
-import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
-import type { AgentActivity } from "../../../../core/turn/domain/model/agent-activity.ts";
-import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
-import type { TurnStep } from "../../../../core/turn/domain/model/turn-step.ts";
-import type { TurnRepository } from "../../../../core/turn/ports/out/turn.repository.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentActivity } from "../../../core/turn/domain/model/agent-activity.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
+import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import {
   type AuditRow,
   type MessageRow,
   toAuditEntry,
   toStored,
-} from "../rows.ts";
+} from "./rows.ts";
 
-/** The steps of a turn of `agent`, or undefined when the message is not that agent's turn. */
-export function turnSteps(
-  db: Database.Database,
-  turns: Pick<TurnRepository, "steps">,
-  agent: AgentId,
-  messageId: string,
-): TurnStep[] | undefined {
-  const turn = db
-    .prepare("SELECT 1 FROM turns WHERE message_id = ? AND agent = ?")
-    .get(messageId, agent);
-  return turn ? turns.steps(messageId) : undefined;
+export class SqliteTurnReader implements TurnReader {
+  constructor(
+    private readonly db: Database.Database,
+    private readonly turns: Pick<TurnRepository, "steps">,
+  ) {}
+
+  activity(agent: AgentId, turnLimit = 20): AgentActivity {
+    return agentActivity(this.db, agent, turnLimit);
+  }
+
+  turnSteps(agent: AgentId, messageId: string): TurnStep[] | undefined {
+    const turn = this.db
+      .prepare("SELECT 1 FROM turns WHERE message_id = ? AND agent = ?")
+      .get(messageId, agent);
+    return turn ? this.turns.steps(messageId) : undefined;
+  }
 }
 
-export function agentActivity(
+function agentActivity(
   db: Database.Database,
   agent: AgentId,
-  turnLimit = 20,
+  turnLimit: number,
 ): AgentActivity {
   const sessions = (
     db

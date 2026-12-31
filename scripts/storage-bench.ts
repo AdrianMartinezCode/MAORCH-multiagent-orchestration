@@ -29,9 +29,9 @@ import os from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import Database from "better-sqlite3";
-import { agentActivity } from "../src/adapters/out/sqlite/queries/agent-details.ts";
 import { readFacts } from "../src/adapters/out/sqlite/queries/metrics-facts.ts";
 import { type MessageRow, toStored } from "../src/adapters/out/sqlite/rows.ts";
+import { SqliteTurnReader } from "../src/adapters/out/sqlite/sqlite-turn.reader.ts";
 import { SqliteTurnRepository } from "../src/adapters/out/sqlite/sqlite-turn.repository.ts";
 import { SCORECARD_FACTS_SQL } from "../src/features/evals/adapters/out/sqlite/sqlite.ts";
 
@@ -685,7 +685,8 @@ const WORKLOADS: Workload[] = [
       if (c.kind === "sqlite") {
         // The page read every step of these turns when this was measured (before ADR 0177).
         const turns = new SqliteTurnRepository(c.db);
-        for (const turn of agentActivity(c.db, "builder", 20).turns)
+        const reader = new SqliteTurnReader(c.db, turns);
+        for (const turn of reader.activity("builder", 20).turns)
           turns.steps(turn.messageId);
         return;
       }

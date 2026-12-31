@@ -466,7 +466,9 @@ describe("schema upgrade", () => {
       },
       [],
     );
-    expect(store.activity("planner").turns[0]).not.toHaveProperty("metrics");
+    expect(store.turnReader.activity("planner").turns[0]).not.toHaveProperty(
+      "metrics",
+    );
     const next = enqueue(store, tell("planner", "new"));
     const metrics = {
       inputTokens: 1,
@@ -485,8 +487,9 @@ describe("schema upgrade", () => {
       [],
     );
     expect(
-      store.activity("planner").turns.find((t) => t.messageId === next.id)
-        ?.metrics,
+      store.turnReader
+        .activity("planner")
+        .turns.find((t) => t.messageId === next.id)?.metrics,
     ).toEqual(metrics);
     store.close();
   });

@@ -27,7 +27,6 @@ import {
   stateAfter,
   trackLiveTurns,
 } from "../../../core/turn/domain/model/live-turn.ts";
-import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -68,10 +67,9 @@ import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
 export type AppStore = FeatureStore &
-  Pick<Repositories, "turns"> &
+  Pick<Repositories, "turns" | "turnReader"> &
   ThreadReader &
   MetricsQueries &
-  TurnReader &
   DbBrowser &
   LogQueries;
 

@@ -289,7 +289,7 @@ describe("AntigravityRunner with a fake agy", () => {
     expect(committed()).toMatchObject([
       { turn: { agent: "coder", outputText: "All done." } },
     ]);
-    const metrics = store.activity("coder").turns[0]?.metrics;
+    const metrics = store.turnReader.activity("coder").turns[0]?.metrics;
     expect(metrics).toMatchObject({
       inputTokens: 100,
       cachedTokens: 40,
@@ -492,7 +492,7 @@ describe("AntigravityRunner with a fake agy", () => {
     task();
     await dispatcher.runOnce();
     // The last step is the final reply: 100 in, 20 out, 40 read from the cache.
-    expect(store.activity("coder").turns[0]?.metrics).toMatchObject({
+    expect(store.turnReader.activity("coder").turns[0]?.metrics).toMatchObject({
       inputTokens: 18643,
       outputTokens: 101,
       cachedTokens: 17040,
@@ -504,7 +504,7 @@ describe("AntigravityRunner with a fake agy", () => {
     const { dispatcher } = setup({ usage: false });
     task();
     await dispatcher.runOnce();
-    const metrics = store.activity("coder").turns[0]?.metrics;
+    const metrics = store.turnReader.activity("coder").turns[0]?.metrics;
     expect(metrics).toMatchObject({
       inputTokens: 0,
       cachedTokens: 0,

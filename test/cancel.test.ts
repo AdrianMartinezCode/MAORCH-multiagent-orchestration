@@ -107,7 +107,7 @@ describe("cancelling a native turn", () => {
       lastError: CANCELLED,
     });
     expect(toWriter()).toEqual([]);
-    expect(h.store.activity("planner").turns).toEqual([]);
+    expect(h.store.turnReader.activity("planner").turns).toEqual([]);
     expect(seen.find((e) => e.type === "thread_cancelled")).toMatchObject({
       thread: "t1",
       messageIds: [msg.id],

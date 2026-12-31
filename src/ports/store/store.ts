@@ -45,6 +45,8 @@ export interface Repositories {
   readonly turns: TurnRepository;
   /** Claude Code sessions per agent and thread (ADR 0025). */
   readonly sessions: SessionRepository;
+  /** An agent's activity and one turn's steps (ADR 0045). */
+  readonly turnReader: TurnReader;
   /** Tasks and their stored event log (ADR 0064). */
   readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
@@ -75,7 +77,6 @@ export interface Store
     Transactional,
     ThreadReader,
     MetricsQueries,
-    TurnReader,
     DbBrowser,
     LogQueries,
     Repositories,

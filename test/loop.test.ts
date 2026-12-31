@@ -286,7 +286,7 @@ describe("NativeRunner", () => {
     });
     const trigger = h.fromHuman("planner", "go");
     await runner.runOnce();
-    const turn = h.store
+    const turn = h.store.turnReader
       .activity("planner")
       .turns.find((t) => t.messageId === trigger.id);
     expect(turn?.metrics).toMatchObject({

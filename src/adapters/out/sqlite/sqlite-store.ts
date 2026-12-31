@@ -20,9 +20,8 @@ import type { QuestionRepository } from "../../../core/question/ports/out/questi
 import type { ScheduleRepository } from "../../../core/schedule/ports/out/schedule.repository.ts";
 import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
-import type { AgentActivity } from "../../../core/turn/domain/model/agent-activity.ts";
-import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
+import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
@@ -35,7 +34,6 @@ import type {
 } from "../../../ports/store/metrics.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { agentActivity, turnSteps } from "./queries/agent-details.ts";
 import { readTable, tableCounts } from "./queries/browse.ts";
 import { readLog } from "./queries/log.ts";
 import { metricsRollup, metricsTurns } from "./queries/metrics-rollup.ts";
@@ -60,6 +58,7 @@ import { SqliteSessionRepository } from "./sqlite-session.repository.ts";
 import { SqliteSubscriptionRepository } from "./sqlite-subscription.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteTraceSettingsRepository } from "./sqlite-trace-settings.repository.ts";
+import { SqliteTurnReader } from "./sqlite-turn.reader.ts";
 import { SqliteTurnRepository } from "./sqlite-turn.repository.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
@@ -103,6 +102,7 @@ export class SqliteStore implements Store {
   readonly schedules: ScheduleRepository;
   readonly turns: TurnRepository;
   readonly sessions: SessionRepository;
+  readonly turnReader: TurnReader;
   readonly tasks: TaskRepository;
   readonly externals: ExternalCallerRepository;
   readonly subscriptions: SubscriptionRepository;
@@ -123,6 +123,7 @@ export class SqliteStore implements Store {
     this.schedules = new SqliteScheduleRepository(this.db);
     this.turns = new SqliteTurnRepository(this.db);
     this.sessions = new SqliteSessionRepository(this.db);
+    this.turnReader = new SqliteTurnReader(this.db, this.turns);
     this.tasks = new SqliteTaskRepository(this.db);
     this.externals = new SqliteExternalCallerRepository(this.db);
     this.subscriptions = new SqliteSubscriptionRepository(this.db);
@@ -153,14 +154,6 @@ export class SqliteStore implements Store {
     opts: { before: number | null; limit: number },
   ): TablePage {
     return readTable(this.db, table, opts);
-  }
-
-  activity(agent: AgentId, turnLimit?: number): AgentActivity {
-    return agentActivity(this.db, agent, turnLimit);
-  }
-
-  turnSteps(agent: AgentId, messageId: string): TurnStep[] | undefined {
-    return turnSteps(this.db, this.turns, agent, messageId);
   }
 
   enqueue(message: Message): void {

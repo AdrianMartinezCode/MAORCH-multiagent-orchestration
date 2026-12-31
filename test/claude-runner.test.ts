@@ -505,7 +505,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const live = events.filter((e) => e.type === "turn_metrics");
     expect(live.length).toBeGreaterThan(0);
     expect(live.at(-1)).toMatchObject({ agent: "coder", messageId: msg.id });
-    const [turn] = store.activity("coder").turns;
+    const [turn] = store.turnReader.activity("coder").turns;
     // The fake prints usage per reply and modelUsage on the result, like the real CLI.
     expect(turn?.metrics).toMatchObject({
       contextTokens: 1200,

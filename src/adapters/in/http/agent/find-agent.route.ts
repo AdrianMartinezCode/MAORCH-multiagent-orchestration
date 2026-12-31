@@ -29,8 +29,9 @@ import {
 
 export type FindAgentRouteDeps = {
   /** Its activity, and what the instances list reads. */
-  store: Pick<TurnReader, "activity"> &
-    Parameters<typeof listInstances>[0]["store"];
+  store: { turnReader: Pick<TurnReader, "activity"> } & Parameters<
+    typeof listInstances
+  >[0]["store"];
   findListing: FindAgentListingPort;
   /** For the instances list. */
   listSpecs: ListAgentSpecsPort;
@@ -96,7 +97,7 @@ export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
         `agent:${id}`,
         ...(team ? [`team:${team}`] : []),
       ]),
-      ...deps.store.activity(id),
+      ...deps.store.turnReader.activity(id),
     };
     return c.json(details);
   });
