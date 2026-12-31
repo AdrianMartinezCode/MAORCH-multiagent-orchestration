@@ -3,10 +3,10 @@
 // skills are checked where they are read; the rules: entries are E4's.
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { AgentConfig } from "../../../core/domain/agent-config/config.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { PluginScope } from "../../../core/domain/plugin-ids.ts";
-import type { PluginRoot } from "../../../core/domain/plugin-root.ts";
+import type { AgentConfig } from "../../../core/agent/domain/model/agent-config.ts";
+import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
+import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { agentCode, plFiles, pluginCodeHash } from "./plugin-code.ts";
 
 /** Keys a plugin agent may not set: they act on the whole server, not the plugin's repo. */

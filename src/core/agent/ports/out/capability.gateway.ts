@@ -4,12 +4,13 @@
 // Claude agents get the server in their MCP config, native agents through an
 // MCP client in the turn. Every call goes through the gate as the Claude tool
 // `mcp__<name>__<tool>`, with the action info `capability(Name, Tool, Target)`.
+
+import type { ToolSpec } from "../../../domain/tool.ts";
+import type { AgentId } from "../../domain/model/agent-id.ts";
 import type {
-  AgentId,
   AgentSpec,
   CapabilityUse,
-  ToolSpec,
-} from "../core/domain/types.ts";
+} from "../../domain/model/agent-spec.ts";
 
 // Defined in the domain, where `AgentSpec` needs it; reused here (ADR 0100).
 export type { CapabilityUse };

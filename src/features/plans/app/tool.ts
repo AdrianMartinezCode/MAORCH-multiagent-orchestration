@@ -4,7 +4,8 @@
 // the planner hears what is wrong with it in the same turn; storing the same
 // version twice (a replayed turn) changes nothing.
 import { isDeepStrictEqual } from "node:util";
-import type { AgentSpec, ToolSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { ToolSpec } from "../../../core/domain/tool.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,

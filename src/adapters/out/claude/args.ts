@@ -1,7 +1,8 @@
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { promptFileSections } from "../../../core/agent/domain/model/prompt-files.ts";
+import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import { incoming, systemMessage } from "../../../core/app/context.ts";
-import { promptFileSections } from "../../../core/domain/prompt-files.ts";
-import { qualifiedSkill } from "../../../core/domain/skills.ts";
-import type { AgentSpec, Envelope } from "../../../core/domain/types.ts";
+import type { Envelope } from "../../../core/domain/message.ts";
 import { isMemoryless, isToolless } from "../../../features/context.ts";
 import {
   capabilityPrompt,

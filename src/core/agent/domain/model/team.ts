@@ -3,17 +3,17 @@
 // every problem an AgentConfigError. One team's error never stops another.
 // The folders are read in adapters/out/definitions/teams.ts.
 import { dirname, join } from "node:path";
-import { AgentConfigError } from "./agent-config/errors.ts";
-import type { FieldSpec } from "./agent-config/field-spec.ts";
-import { fieldProblem } from "./agent-config/fields.ts";
 import {
   type AgentNames,
   localName,
   qualified,
   qualify,
-} from "./plugin-ids.ts";
-import { corePluginRoot } from "./plugin-root.ts";
-import type { AgentId, TeamId, TeamRole } from "./types.ts";
+} from "../../../plugin/domain/model/plugin-id.ts";
+import { corePluginRoot } from "../../../plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
+import { fieldProblem } from "./agent-fields.ts";
+import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
+import type { FieldSpec } from "./field-spec.ts";
 
 export type Team = {
   id: TeamId;

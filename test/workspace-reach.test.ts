@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
 

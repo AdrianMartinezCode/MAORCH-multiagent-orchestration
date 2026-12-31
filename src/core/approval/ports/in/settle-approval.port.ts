@@ -1,4 +1,4 @@
-import type { GateResult } from "../../../domain/types.ts";
+import type { GateResult } from "../../../domain/gate.ts";
 import type { UseCase } from "../../../shared/use-case.ts";
 import type { SettleApprovalCommand } from "../../commands/settle-approval/settle-approval.command.ts";
 

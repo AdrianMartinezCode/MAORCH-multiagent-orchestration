@@ -21,10 +21,10 @@ import {
 } from "../src/adapters/out/claude/args.ts";
 import { sdkOptions } from "../src/adapters/out/claude/sdk-runner.ts";
 import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { StdioServer } from "../src/core/agent/ports/out/capability.gateway.ts";
 import { parseAgentConfig } from "../src/core/app/agent-config.ts";
 import type { OpenTurn } from "../src/core/app/turns.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import type { StdioServer } from "../src/ports/capabilities.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 
 const fail = (problem: string): never => {

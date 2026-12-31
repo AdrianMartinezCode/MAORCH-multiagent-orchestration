@@ -1,15 +1,15 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import type { TeamLoad } from "../../../core/agent/domain/model/team.ts";
 import {
   type PluginScope,
   qualified,
-} from "../../../core/domain/plugin-ids.ts";
-import type { LoadedPlugin } from "../../../core/domain/plugin-manifest.ts";
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 import {
   corePluginRoot,
   type PluginRoots,
-} from "../../../core/domain/plugin-root.ts";
-import type { TeamLoad } from "../../../core/domain/team.ts";
+} from "../../../core/plugin/domain/model/plugin-root.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import { scopeOf } from "./agent-names.ts";
 import { FsAgent, loadAllSpecs, specsAt } from "./agents.ts";

@@ -16,14 +16,14 @@ import {
   type Reaches,
 } from "../adapters/out/swipl/reach.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
+import { teamsDirFor } from "../core/agent/domain/model/team.ts";
 import type { Mode } from "../core/domain/gate-traces.ts";
+import type { Catalogue } from "../core/domain/rule-assignments.ts";
 import {
   corePluginRoot,
   type PluginRoots,
   rootsNow,
-} from "../core/domain/plugin-root.ts";
-import type { Catalogue } from "../core/domain/rule-assignments.ts";
-import { teamsDirFor } from "../core/domain/team.ts";
+} from "../core/plugin/domain/model/plugin-root.ts";
 import type { Gate } from "../ports/gate.ts";
 
 export type PrologDeps = {

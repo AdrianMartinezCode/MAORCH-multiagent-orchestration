@@ -21,7 +21,7 @@ import {
   snapshotDirOf,
   snapshotPluginCode,
 } from "../src/adapters/out/definitions/plugin-snapshot.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
 

@@ -2,9 +2,9 @@
 // (docs/plan/worktree-sweep/spec.md): what agentbus made, what may happen to a
 // commit, and what a push may carry. Reading and changing git are adapters.
 
+import type { AgentId } from "../agent/domain/model/agent-id.ts";
+import { qualified } from "../plugin/domain/model/plugin-id.ts";
 import { Task } from "../task/domain/model/task.ts";
-import { qualified } from "./plugin-ids.ts";
-import type { AgentId } from "./types.ts";
 
 /** An instance worktree or its branch, by name. */
 export type InstanceName = {

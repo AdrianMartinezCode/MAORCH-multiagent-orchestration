@@ -3,20 +3,12 @@
 // core/domain/workflows/.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import {
-  type AgentNames,
-  folderName,
-  type PluginScope,
-  qualify,
-} from "../../../core/domain/plugin-ids.ts";
-import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
 import type {
   AgentId,
   TeamId,
   TeamRole,
-  WorkflowDef,
-} from "../../../core/domain/types.ts";
+} from "../../../core/agent/domain/model/agent-id.ts";
+import type { WorkflowDef } from "../../../core/agent/domain/model/agent-spec.ts";
 import {
   stepsOf,
   type WorkflowStep,
@@ -39,6 +31,14 @@ import {
   type Workflow,
   type WorkflowFile,
 } from "../../../core/domain/workflows/workflow.ts";
+import {
+  type AgentNames,
+  folderName,
+  type PluginScope,
+  qualify,
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { agentNamesFor } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 

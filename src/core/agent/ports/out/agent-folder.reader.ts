@@ -1,5 +1,6 @@
-import type { AgentCode, AgentTool } from "./agent-code.ts";
-import type { AgentId, AgentSpec } from "./types.ts";
+import type { AgentCode, AgentTool } from "../../domain/model/agent-code.ts";
+import type { AgentId } from "../../domain/model/agent-id.ts";
+import type { AgentSpec } from "../../domain/model/agent-spec.ts";
 
 /**
  * An agent is a folder. Nothing is cached: `load()` reads the files every time,

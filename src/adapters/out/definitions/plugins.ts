@@ -2,13 +2,13 @@
 // or the registry's loadable roots read on every call.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import { within } from "../../../core/domain/plugin-code.ts";
-import type { PluginLoad } from "../../../core/domain/plugin-manifest.ts";
+import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
+import type { PluginLoad } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 import {
   type PluginRoots,
   rootsNow,
-} from "../../../core/domain/plugin-root.ts";
+} from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { plFiles } from "./plugin-code.ts";
 import { readPluginManifest } from "./plugin-manifest.ts";
 

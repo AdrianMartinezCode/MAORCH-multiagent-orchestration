@@ -3,7 +3,7 @@
 
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { AgentEntry } from "../../agent/domain/model/agent-entry.ts";
-import type { AgentId, TeamId } from "../../domain/types.ts";
+import type { AgentId, TeamId } from "../../agent/domain/model/agent-id.ts";
 
 export type TeamEntry = {
   id: TeamId;

@@ -16,7 +16,7 @@ import {
   addAgentSources,
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { landingInput } from "../src/features/evals/app/proposals.ts";
 import { LANDING_TESTS } from "../src/features/evals/domain/landing-tests.ts";
 import type { FeatureAction } from "../src/features/types.ts";

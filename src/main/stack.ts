@@ -34,6 +34,7 @@ import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
+import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { CancelRegistry } from "../core/app/cancel.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
@@ -43,13 +44,12 @@ import { fireDueSchedules } from "../core/app/schedules.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { modeFor } from "../core/domain/gate-traces.ts";
+import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import {
   corePluginRoot,
   type PluginRoot,
   type PluginRoots,
-} from "../core/domain/plugin-root.ts";
-import type { RunnerName } from "../core/domain/types.ts";
-import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
+} from "../core/plugin/domain/model/plugin-root.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";

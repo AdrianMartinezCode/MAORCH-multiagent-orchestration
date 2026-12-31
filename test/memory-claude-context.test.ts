@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
 import { bindClaudeNotes } from "../src/features/memory/app/claude.ts";
 import { claudeMemoryFacts } from "../src/features/memory/app/claude-field.ts";

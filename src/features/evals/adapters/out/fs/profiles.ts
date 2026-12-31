@@ -3,8 +3,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
-import { AgentConfigError } from "../../../../../core/domain/agent-config/errors.ts";
-import { corePluginRoot } from "../../../../../core/domain/plugin-root.ts";
+import { corePluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import {
   checkRubricNames,
   type Profile,

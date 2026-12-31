@@ -1,7 +1,7 @@
 import type { Definitions } from "../../../../ports/definitions.ts";
 import type { Caller } from "../../../domain/caller.ts";
-import type { AgentSpec } from "../../../domain/types.ts";
 import type { AgentEntry } from "../../domain/model/agent-entry.ts";
+import type { AgentSpec } from "../../domain/model/agent-spec.ts";
 import type { ListAgentsPort } from "../../ports/in/list-agents.port.ts";
 import type { ListAgentsQuery } from "./list-agents.query.ts";
 

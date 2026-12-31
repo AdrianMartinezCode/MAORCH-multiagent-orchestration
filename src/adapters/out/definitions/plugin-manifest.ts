@@ -2,11 +2,11 @@
 // core/domain/plugin-manifest.ts.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import {
   type PluginManifest,
   parsePluginManifest,
-} from "../../../core/domain/plugin-manifest.ts";
+} from "../../../core/plugin/domain/model/plugin-manifest.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
 /** The manifest of the plugin whose `.agentbus/` folder is `definitionsDir`; throws `AgentConfigError`. */

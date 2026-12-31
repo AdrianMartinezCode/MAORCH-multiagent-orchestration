@@ -1,7 +1,8 @@
 // A task (ADR 0064, 0065): what it holds, the moves it allows and the `task:<id>`
 // thread its messages run in.
+
+import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
 import type { Caller } from "../../../domain/caller.ts";
-import type { AgentId, TeamId } from "../../../domain/types.ts";
 import { InvalidTaskError } from "../errors/invalid-task.error.ts";
 import { FINAL_STATES, MOVES, type TaskState } from "./task-state.ts";
 

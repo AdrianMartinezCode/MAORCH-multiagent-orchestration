@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 

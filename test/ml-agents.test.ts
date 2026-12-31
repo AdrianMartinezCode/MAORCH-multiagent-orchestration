@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
 

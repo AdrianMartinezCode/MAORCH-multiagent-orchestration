@@ -1,6 +1,6 @@
 // What a plugin's `.agentbus/plugin.md` says (ADR 0154, decision 3). Pure: the
 // adapter reads the file and splits the frontmatter, this checks the values.
-import { AgentConfigError } from "./agent-config/errors.ts";
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import type { PluginRoot } from "./plugin-root.ts";
 
 /** Ids a plugin may not take: they are prefixes or schemes the system uses. */

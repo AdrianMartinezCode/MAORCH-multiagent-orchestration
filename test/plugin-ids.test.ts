@@ -8,14 +8,14 @@ import { afterAll, describe, expect, it } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { addAgentSources } from "../src/adapters/out/definitions/sources.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
-import type { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import {
   parseSources,
   type Sources,
   splitEventName,
 } from "../src/core/domain/sources.ts";
 import { readAdaptive } from "../src/core/domain/workflows/adaptive-settings.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 

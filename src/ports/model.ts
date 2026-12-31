@@ -1,4 +1,4 @@
-import type { TurnEvent, TurnRequest, Usage } from "../core/domain/types.ts";
+import type { TurnEvent, TurnRequest, Usage } from "../core/domain/turn.ts";
 
 /** The only way the loop talks to a model (ADR 0001). */
 export interface ModelAdapter {

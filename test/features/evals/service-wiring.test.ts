@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import type { PluginRoot } from "../../../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../../../src/core/plugin/domain/model/plugin-root.ts";
 import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import {
   caseSources,

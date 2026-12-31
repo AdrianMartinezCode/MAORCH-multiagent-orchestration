@@ -12,7 +12,7 @@ import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import { main } from "../src/main/cli-main.ts";
 import type { MetricsResult } from "../src/ports/store/metrics.ts";

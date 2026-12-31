@@ -6,8 +6,8 @@ import {
   type AgentNames,
   localName,
   type PluginScope,
-} from "../../../core/domain/plugin-ids.ts";
-import type { LoadedPlugin } from "../../../core/domain/plugin-manifest.ts";
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 
 const hasAgentFolder = (agentsDir: string, folder: string): boolean =>
   existsSync(join(agentsDir, folder, "agent.md"));

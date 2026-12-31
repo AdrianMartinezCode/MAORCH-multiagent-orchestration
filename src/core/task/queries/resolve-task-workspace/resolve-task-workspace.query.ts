@@ -1,4 +1,4 @@
-import type { AgentId } from "../../../domain/types.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 
 export class ResolveTaskWorkspaceQuery {
   constructor(

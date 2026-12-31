@@ -10,10 +10,15 @@ import type { AuditLog } from "../../ports/store/audit.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
-import type { Agent, LoadedAgent } from "../domain/agent.ts";
-import { turnInfo } from "../domain/agent-code.ts";
+import { turnInfo } from "../agent/domain/model/agent-code.ts";
+import type { AgentId } from "../agent/domain/model/agent-id.ts";
+import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
+import type {
+  Agent,
+  LoadedAgent,
+} from "../agent/ports/out/agent-folder.reader.ts";
 import { auditDetail, describeDecision } from "../domain/gate.ts";
-import type { AgentId, Envelope, RunnerName } from "../domain/types.ts";
+import type { Envelope } from "../domain/message.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
 import { StartTaskRunCommand } from "../task/commands/start-task-run/start-task-run.command.ts";
 import { overBudget } from "../task/domain/model/task-budget.ts";

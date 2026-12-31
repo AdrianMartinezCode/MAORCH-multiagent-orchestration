@@ -188,7 +188,9 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
   );
   const { PrologRules } = await import("../../src/adapters/out/swipl/rules.ts");
   const { auditDetail } = await import("../../src/core/domain/gate.ts");
-  const { teamsDirFor } = await import("../../src/core/domain/team.ts");
+  const { teamsDirFor } = await import(
+    "../../src/core/agent/domain/model/team.ts"
+  );
   const rules = new PrologRules(
     await PrologEngine.start(),
     RULES,

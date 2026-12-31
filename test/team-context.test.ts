@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { teamFields } from "../src/adapters/out/definitions/teams.ts";
+import type { Team } from "../src/core/agent/domain/model/team.ts";
+import { teamContext } from "../src/core/agent/domain/model/team-context.ts";
 import { systemMessage } from "../src/core/app/context.ts";
-import { teamContext } from "../src/core/app/team-context.ts";
-import type { Team } from "../src/core/domain/team.ts";
 
 const DEV: Team = {
   id: "dev",

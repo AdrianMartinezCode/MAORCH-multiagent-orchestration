@@ -1,9 +1,9 @@
 // `teamsFor` reads the teams only for a `team:<id>` address, so what names a
 // plain agent never touches the teams folder.
 import { describe, expect, it } from "vitest";
-import { AgentConfigError } from "../../../src/core/domain/agent-config/errors.ts";
-import type { TeamLoad } from "../../../src/core/domain/team.ts";
-import type { Action } from "../../../src/core/domain/types.ts";
+import type { TeamLoad } from "../../../src/core/agent/domain/model/team.ts";
+import type { Action } from "../../../src/core/domain/action.ts";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { teamsFor } from "../../../src/core/shared/teams-for.ts";
 
 const LOAD: TeamLoad = {

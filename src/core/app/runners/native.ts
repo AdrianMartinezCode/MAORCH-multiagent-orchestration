@@ -1,8 +1,4 @@
 import { withTurnContext } from "../../../features/context.ts";
-import type {
-  CapabilityHost,
-  CapabilitySession,
-} from "../../../ports/capabilities.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -12,21 +8,28 @@ import type { ModelAdapter } from "../../../ports/model.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Agent } from "../../domain/agent.ts";
-import { type AgentTool, contextText } from "../../domain/agent-code.ts";
+import {
+  type AgentTool,
+  contextText,
+} from "../../agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
+import type { Agent } from "../../agent/ports/out/agent-folder.reader.ts";
+import type {
+  CapabilityHost,
+  CapabilitySession,
+} from "../../agent/ports/out/capability.gateway.ts";
 import { stepDecision } from "../../domain/gate.ts";
+import type { Envelope } from "../../domain/message.ts";
 import { MetricsTracker } from "../../domain/metrics.ts";
 import type { TurnStep } from "../../domain/steps.ts";
+import type { ToolCall } from "../../domain/tool.ts";
 import type {
-  AgentSpec,
   Attempt,
   ChatMessage,
-  Envelope,
   Served,
-  ToolCall,
   TurnEvent,
   Usage,
-} from "../../domain/types.ts";
+} from "../../domain/turn.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";

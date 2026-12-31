@@ -1,16 +1,16 @@
 import { registry } from "../../features/registry.ts";
-import type { AgentConfig } from "../domain/agent-config/config.ts";
-import { AgentConfigError } from "../domain/agent-config/errors.ts";
+import type { AgentConfig } from "../agent/domain/model/agent-config.ts";
 import {
   commonFields,
   type ParseCapabilities,
-} from "../domain/agent-config/fields.ts";
+} from "../agent/domain/model/agent-fields.ts";
 import {
   type Fail,
   kindsReading,
   RUNNER_KINDS,
   resolveRunner,
-} from "../domain/agent-config/runners.ts";
+} from "../agent/domain/model/runner-kind.ts";
+import { AgentConfigError } from "../shared/agent-config.error.ts";
 
 /**
  * Reads the keys in use: the runner kind first, then the common fields and

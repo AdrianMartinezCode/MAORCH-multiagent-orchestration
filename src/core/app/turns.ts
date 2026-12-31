@@ -1,7 +1,8 @@
 import type { Ids } from "../../ports/ids.ts";
-import type { Agent } from "../domain/agent.ts";
+import type { Agent } from "../agent/ports/out/agent-folder.reader.ts";
+import type { Envelope } from "../domain/message.ts";
 import type { TurnStep } from "../domain/steps.ts";
-import type { Envelope, ToolCall } from "../domain/types.ts";
+import type { ToolCall } from "../domain/tool.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { Outgoing } from "./act.ts";

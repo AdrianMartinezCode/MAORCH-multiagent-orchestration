@@ -9,8 +9,8 @@ import {
   resolveAction,
   resolveTarget,
   TEAM_PREFIX,
-} from "../src/core/domain/address.ts";
-import type { Action } from "../src/core/domain/types.ts";
+} from "../src/core/agent/domain/model/team-address.ts";
+import type { Action } from "../src/core/domain/action.ts";
 
 const AGENT_MD = "---\nrunner: native\nmodel: fake\n---\nYou are an agent.\n";
 

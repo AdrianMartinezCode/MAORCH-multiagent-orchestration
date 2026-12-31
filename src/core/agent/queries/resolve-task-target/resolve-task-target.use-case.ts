@@ -1,8 +1,8 @@
 import type { Definitions } from "../../../../ports/definitions.ts";
-import { resolveTarget } from "../../../domain/address.ts";
-import type { AgentId, TeamId } from "../../../domain/types.ts";
 import { teamsFor } from "../../../shared/teams-for.ts";
 import { AgentNotFoundError } from "../../domain/errors/agent-not-found.error.ts";
+import type { AgentId, TeamId } from "../../domain/model/agent-id.ts";
+import { resolveTarget } from "../../domain/model/team-address.ts";
 import type { ResolveTaskTargetPort } from "../../ports/in/resolve-task-target.port.ts";
 import type { ResolveTaskTargetQuery } from "./resolve-task-target.query.ts";
 

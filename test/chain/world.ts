@@ -17,7 +17,8 @@ import {
 } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Envelope, GateResult } from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
+import type { Envelope } from "../../src/core/domain/message.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";

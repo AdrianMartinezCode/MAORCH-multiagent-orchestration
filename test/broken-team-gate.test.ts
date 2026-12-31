@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { prolog } from "./prolog.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 

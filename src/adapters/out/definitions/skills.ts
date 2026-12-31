@@ -4,14 +4,14 @@
 // Claude loads a skill's body when it uses the skill.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { PluginScope } from "../../../core/domain/plugin-ids.ts";
-import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
+import type { SkillDef } from "../../../core/agent/domain/model/agent-spec.ts";
 import {
   SHARED_SKILL_PREFIX as SHARED,
   sharedSkillsPlugin,
-} from "../../../core/domain/skills.ts";
-import type { SkillDef } from "../../../core/domain/types.ts";
+} from "../../../core/agent/domain/model/skill.ts";
+import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
 /**

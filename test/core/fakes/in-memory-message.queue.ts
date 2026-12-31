@@ -1,4 +1,5 @@
-import type { AgentId, Envelope } from "../../../src/core/domain/types.ts";
+import type { AgentId } from "../../../src/core/agent/domain/model/agent-id.ts";
+import type { Envelope } from "../../../src/core/domain/message.ts";
 import type {
   MessageQueue,
   StoredMessage,

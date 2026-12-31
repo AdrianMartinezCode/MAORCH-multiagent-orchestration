@@ -6,7 +6,7 @@ import {
   FsAgent as Agent,
   loadAgents,
 } from "../src/adapters/out/definitions/agents.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
 let root: string;
 

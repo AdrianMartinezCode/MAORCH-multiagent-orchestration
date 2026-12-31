@@ -1,8 +1,9 @@
 // Whether a task may be handed, updated, answered or cancelled, by the task's
 // own state: why not, or null. Which task a reply, cancel or read names goes to
 // the gate as a relation (ADR 0090, 0114).
+
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import type { Caller } from "../../../domain/caller.ts";
-import type { AgentId } from "../../../domain/types.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";
 import { NotTaskAgentError } from "../errors/not-task-agent.error.ts";
 import { SelfTaskError } from "../errors/self-task.error.ts";

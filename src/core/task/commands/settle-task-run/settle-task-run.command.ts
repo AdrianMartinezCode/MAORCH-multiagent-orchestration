@@ -1,4 +1,5 @@
-import type { AgentId, Envelope } from "../../../domain/types.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
+import type { Envelope } from "../../../domain/message.ts";
 
 export class SettleTaskRunCommand {
   constructor(

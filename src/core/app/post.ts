@@ -1,8 +1,8 @@
 import type { Definitions } from "../../ports/definitions.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
-import { resolveTarget } from "../domain/address.ts";
-import type { Envelope } from "../domain/types.ts";
+import { resolveTarget } from "../agent/domain/model/team-address.ts";
+import type { Envelope } from "../domain/message.ts";
 import { teamsFor } from "../shared/teams-for.ts";
 
 export class UnknownAgentError extends Error {}

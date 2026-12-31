@@ -7,8 +7,9 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Envelope } from "../src/core/domain/message.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
-import type { Attempt, Envelope } from "../src/core/domain/types.ts";
+import type { Attempt } from "../src/core/domain/turn.ts";
 import type {
   MetricsResult,
   MetricsTurnRow,

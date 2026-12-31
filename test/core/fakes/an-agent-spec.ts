@@ -1,4 +1,4 @@
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 
 export function anAgentSpec(over: Partial<AgentSpec> = {}): AgentSpec {
   return {

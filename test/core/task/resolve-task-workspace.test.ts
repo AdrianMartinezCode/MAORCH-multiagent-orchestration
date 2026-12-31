@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { WorkspaceRefusedError } from "../../../src/core/task/domain/errors/workspace-refused.error.ts";
 import { ResolveTaskWorkspaceQuery } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import { ResolveTaskWorkspaceUseCase } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";

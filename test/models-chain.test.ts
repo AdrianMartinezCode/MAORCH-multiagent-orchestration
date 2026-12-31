@@ -15,7 +15,7 @@ import type {
   RouteContext,
   TurnEvent,
   TurnRequest,
-} from "../src/core/domain/types.ts";
+} from "../src/core/domain/turn.ts";
 import type { ModelAdapter } from "../src/ports/model.ts";
 import { systemClock, testClock } from "./clock.ts";
 

@@ -1,9 +1,11 @@
 // Reads `teams/<id>/team.md` (ADR 0096); the rules are in core/domain/team.ts.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { teamContext } from "../../../core/app/team-context.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { PluginScope } from "../../../core/domain/plugin-ids.ts";
+import type {
+  AgentId,
+  TeamId,
+  TeamRole,
+} from "../../../core/agent/domain/model/agent-id.ts";
 import {
   frontmatterOpen,
   namedInBrokenTeam,
@@ -11,8 +13,10 @@ import {
   type TeamLoad,
   teamRoles,
   teamsDirFor,
-} from "../../../core/domain/team.ts";
-import type { AgentId, TeamId, TeamRole } from "../../../core/domain/types.ts";
+} from "../../../core/agent/domain/model/team.ts";
+import { teamContext } from "../../../core/agent/domain/model/team-context.ts";
+import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import { agentDirOf, agentNamesFor } from "./agent-names.ts";

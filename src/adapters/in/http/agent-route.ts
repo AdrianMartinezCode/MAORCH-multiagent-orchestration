@@ -1,9 +1,9 @@
 import type { Hono } from "hono";
 import type { AgentDetails } from "../../../contract/views.ts";
+import { teamRoles } from "../../../core/agent/domain/model/team.ts";
 import type { ListPendingApprovalsPort } from "../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { LiveTurn } from "../../../core/domain/events.ts";
-import { teamRoles } from "../../../core/domain/team.ts";
 import { attachedNames } from "../../../core/domain/workflows/listing.ts";
 import { registry } from "../../../features/registry.ts";
 import type { Definitions } from "../../../ports/definitions.ts";

@@ -5,7 +5,7 @@ import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");

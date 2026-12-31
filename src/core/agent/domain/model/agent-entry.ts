@@ -1,4 +1,4 @@
-import type { AgentId, TeamId, TeamRole } from "../../../domain/types.ts";
+import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
 
 export type AgentEntry = {
   id: AgentId;

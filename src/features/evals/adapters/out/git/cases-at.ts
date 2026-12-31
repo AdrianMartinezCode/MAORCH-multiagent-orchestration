@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
-import { AgentConfigError } from "../../../../../core/domain/agent-config/errors.ts";
+import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import { HOLDOUT_FOLDER, parseCase, SUITES } from "../../../domain/case.ts";
 import { parseRubric } from "../../../domain/rubric.ts";
 import type { CasesAt } from "../../../ports/runner.ts";

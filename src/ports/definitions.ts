@@ -1,12 +1,13 @@
-import type { PluginLoad } from "../core/domain/plugin-manifest.ts";
-import type { PluginRoot } from "../core/domain/plugin-root.ts";
-import type { TeamLoad } from "../core/domain/team.ts";
-import type { AgentId, AgentSpec } from "../core/domain/types.ts";
+import type { AgentId } from "../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
+import type { TeamLoad } from "../core/agent/domain/model/team.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
 } from "../core/domain/workflows/listing.ts";
 import type { Workflow } from "../core/domain/workflows/workflow.ts";
+import type { PluginLoad } from "../core/plugin/domain/model/plugin-manifest.ts";
+import type { PluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 
 /**
  * What the project's definition files say, read fresh on every call so an edit

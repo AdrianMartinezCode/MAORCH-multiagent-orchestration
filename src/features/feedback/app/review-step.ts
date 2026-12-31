@@ -3,6 +3,7 @@
 // accept is a one-shot grant for that exact note, a reject is a deny, and
 // anything else goes to the human as before.
 
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type {
   BaseContext,
   ChainContext,
@@ -11,7 +12,6 @@ import type {
 } from "../../../core/app/chain/types.ts";
 import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
 import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import {

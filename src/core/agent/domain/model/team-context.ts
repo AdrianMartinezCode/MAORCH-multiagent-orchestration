@@ -1,8 +1,9 @@
 // The team block of an agent's instructions (ADR 0096): the lead sees its team,
 // charter and members; a member sees one line. Built by `Agent.load()` from the
 // folders on every turn, so an edit to `team.md` applies on the next turn.
-import type { Team } from "../domain/team.ts";
-import type { AgentId } from "../domain/types.ts";
+
+import type { AgentId } from "./agent-id.ts";
+import type { Team } from "./team.ts";
 
 /** The block for `self`, a member of `team`; `describe` gives a member's description. */
 export function teamContext(

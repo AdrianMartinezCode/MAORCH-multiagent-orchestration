@@ -1,7 +1,8 @@
 // What callers read of tasks (ADR 0090): one shape for outside sessions
 // (`/mcp/external`) and agents (their `get_task` and `list_tasks` tools).
+
+import type { AgentId } from "../../agent/domain/model/agent-id.ts";
 import type { Caller } from "../../domain/caller.ts";
-import type { AgentId } from "../../domain/types.ts";
 import type { Task } from "../../task/domain/model/task.ts";
 import type { TaskState } from "../../task/domain/model/task-state.ts";
 

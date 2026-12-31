@@ -1,6 +1,6 @@
-import type { Agent } from "../core/domain/agent.ts";
+import type { Agent } from "../core/agent/ports/out/agent-folder.reader.ts";
+import type { Envelope } from "../core/domain/message.ts";
 import type { TurnStatus } from "../core/domain/turn.ts";
-import type { Envelope } from "../core/domain/types.ts";
 
 export type { TurnStatus };
 

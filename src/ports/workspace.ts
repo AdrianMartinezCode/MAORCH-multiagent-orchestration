@@ -1,7 +1,7 @@
 // The folder a task names for its Claude agent (ADR 0073): git decides which
 // repo it belongs to, so core asks through this port. Whether the agent may work
 // there is the gate's call.
-import type { AgentSpec } from "../core/domain/types.ts";
+import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 
 export type Workspace = {
   /**

@@ -1,26 +1,33 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { toolDefs } from "../../../core/agent/domain/model/agent-code.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import {
+  RUNNER_KINDS,
+  worksInFolder,
+} from "../../../core/agent/domain/model/runner-kind.ts";
+import type {
+  Agent,
+  LoadedAgent,
+} from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import {
   checkAgentConfig,
   parseAgentConfig,
 } from "../../../core/app/agent-config.ts";
-import type { Agent, LoadedAgent } from "../../../core/domain/agent.ts";
-import { toolDefs } from "../../../core/domain/agent-code.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
+import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import {
-  RUNNER_KINDS,
-  worksInFolder,
-} from "../../../core/domain/agent-config/runners.ts";
-import { within } from "../../../core/domain/plugin-code.ts";
-import { type PluginScope, qualify } from "../../../core/domain/plugin-ids.ts";
-import type { LoadedPlugin } from "../../../core/domain/plugin-manifest.ts";
+  type PluginScope,
+  qualify,
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 import {
   agentsDirOf,
   type PluginRoot,
   type PluginRoots,
   pluginRootOfAgent,
-} from "../../../core/domain/plugin-root.ts";
-import type { AgentId, AgentSpec } from "../../../core/domain/types.ts";
+} from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { featureContext } from "../../../features/context.ts";
 import { parseCapabilities } from "../capabilities/registry.ts";
 import { projectPath, realPath } from "../git/workspace.ts";

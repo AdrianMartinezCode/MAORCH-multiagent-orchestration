@@ -10,8 +10,8 @@ import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { agentToolSpecs, toAction } from "../src/core/app/tools.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
 import {
   type PlanAction,
   runPlanTool,

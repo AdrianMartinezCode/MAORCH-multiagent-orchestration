@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { InstanceInfo } from "../../../contract/views.ts";
-import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
-import type { AgentId, AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";

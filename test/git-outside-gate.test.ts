@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
+import type { FeatureAction } from "../src/core/domain/action.ts";
 import { describeDecision } from "../src/core/domain/gate.ts";
-import type { FeatureAction } from "../src/core/domain/types.ts";
 import { prolog } from "./prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");

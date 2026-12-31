@@ -1,8 +1,8 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import type { GateInput } from "../../../ports/gate.ts";
+import type { TeamId } from "../../agent/domain/model/agent-id.ts";
+import { resolveAction } from "../../agent/domain/model/team-address.ts";
 import type { ChainContext } from "../../app/chain/types.ts";
-import { resolveAction } from "../../domain/address.ts";
-import type { TeamId } from "../../domain/types.ts";
 import { teamsFor } from "../../shared/teams-for.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { pluginMarks } from "../../task/domain/model/task-event.ts";

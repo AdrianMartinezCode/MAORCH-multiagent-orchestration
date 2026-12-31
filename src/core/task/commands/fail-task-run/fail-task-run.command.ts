@@ -1,4 +1,4 @@
-import type { Envelope } from "../../../domain/types.ts";
+import type { Envelope } from "../../../domain/message.ts";
 
 export class FailTaskRunCommand {
   constructor(

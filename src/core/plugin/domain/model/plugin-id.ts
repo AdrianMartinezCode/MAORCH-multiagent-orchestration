@@ -1,7 +1,7 @@
 // How a plugin's things are named (ADR 0154): `<plugin>.<name>` for an agent, a
 // team (`team:audio.dev`) and a workflow, bare names for core's. Pure: the
 // loaders in adapters/out/definitions/ say which folders exist.
-import type { AgentId } from "./types.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 
 /** The plugin an entity belongs to and where core's agents are, for short names to resolve against. */
 export type PluginScope = {

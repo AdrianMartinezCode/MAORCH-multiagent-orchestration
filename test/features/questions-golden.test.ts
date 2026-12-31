@@ -16,7 +16,7 @@ import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { type OpenTurn, TurnRegistry } from "../../src/core/app/turns.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
 import { main } from "../../src/main/cli-main.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";

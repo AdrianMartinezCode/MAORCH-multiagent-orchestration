@@ -3,8 +3,8 @@
 // something (not a plain good rating) becomes a triage task for the agent
 // with handles_feedback, in the giver's own task tree, so the giver follows it.
 
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { CreateTaskCommand } from "../../../core/task/commands/create-task/create-task.command.ts";

@@ -1,10 +1,10 @@
+import type { AgentId } from "./agent-id.ts";
 import type {
-  AgentId,
   AgentKind,
   CapabilityUse,
   Effort,
   RunnerName,
-} from "../types.ts";
+} from "./agent-spec.ts";
 
 /** The `agent.md` frontmatter keys in use (fields in `agent-config/`). Keys no runner kind reads are ignored. */
 export type AgentConfig = {

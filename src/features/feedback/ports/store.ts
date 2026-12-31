@@ -3,8 +3,8 @@
 // did about it. Deciding what to do is not done here (src/features/feedback/).
 // The allowed values and their lists (`RATINGS`, ...) are in ../domain/values.ts.
 
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
 
 import type {
   FeedbackCategory,

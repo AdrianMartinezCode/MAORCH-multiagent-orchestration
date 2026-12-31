@@ -2,8 +2,8 @@
 // tool and no feature context, so a model such as groq-oss cannot turn its
 // JSON verdict into a call to a `json` tool the provider then rejects.
 import { describe, expect, it } from "vitest";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { agentToolSpecs, toAction } from "../../../src/core/app/tools.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import { featureContext, isToolless } from "../../../src/features/context.ts";
 
 const judge = { id: "eval-judge", judgesEvals: true } as unknown as AgentSpec;

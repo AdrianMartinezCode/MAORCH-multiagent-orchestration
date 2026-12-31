@@ -16,9 +16,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import type { AgentCode } from "../../../core/domain/agent-code.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { PluginRoot } from "../../../core/domain/plugin-root.ts";
+import type { AgentCode } from "../../../core/agent/domain/model/agent-code.ts";
+import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { loadAgentCode } from "./agent-code.ts";
 import {
   linkProblems,

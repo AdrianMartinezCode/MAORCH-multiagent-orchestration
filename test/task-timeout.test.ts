@@ -21,7 +21,7 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
     new ReadTaskFeedQuery(caller, cursor),
   );
 
-import type { Envelope } from "../src/core/domain/types.ts";
+import type { Envelope } from "../src/core/domain/message.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";

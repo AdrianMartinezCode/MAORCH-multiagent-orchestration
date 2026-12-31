@@ -1,5 +1,5 @@
 import { parse } from "yaml";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 
 /** More distinct frontmatter blocks than a server reads; past it the oldest go. */
 const MAX_PARSED = 2000;

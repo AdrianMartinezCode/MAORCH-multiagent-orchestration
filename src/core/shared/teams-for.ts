@@ -2,8 +2,12 @@
 // `resolveTarget` and `resolveAction` load them here, only for an address that
 // names a team.
 import type { Definitions } from "../../ports/definitions.ts";
-import { addressOf, namesTeam, type Teams } from "../domain/address.ts";
-import type { Action } from "../domain/types.ts";
+import {
+  addressOf,
+  namesTeam,
+  type Teams,
+} from "../agent/domain/model/team-address.ts";
+import type { Action } from "../domain/action.ts";
 
 /** The teams to resolve `named` over: an address, or the action that names one. */
 export function teamsFor(

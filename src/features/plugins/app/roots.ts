@@ -1,4 +1,4 @@
-import type { PluginRoot } from "../../../core/domain/plugin-root.ts";
+import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { definitionsDirOf, type PluginEntry } from "../domain/plugin.ts";
 import type { PluginsDeps } from "./deps.ts";
 

@@ -2,7 +2,7 @@
 // (ADR 0116). The note the runners give the resumed turn.
 
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Envelope } from "../domain/types.ts";
+import type { Envelope } from "../domain/message.ts";
 import { Task } from "../task/domain/model/task.ts";
 
 /** Told to the agent on the one resumed turn after a timeout. */

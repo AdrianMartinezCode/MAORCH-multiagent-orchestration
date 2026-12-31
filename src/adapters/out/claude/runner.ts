@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
+import type { Agent } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ActStore } from "../../../core/app/act.ts";
 import {
   type CommitStore,
@@ -9,10 +11,8 @@ import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
-import type { Agent } from "../../../core/domain/agent.ts";
-import { contextText } from "../../../core/domain/agent-code.ts";
+import type { Envelope } from "../../../core/domain/message.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
-import type { Envelope } from "../../../core/domain/types.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";

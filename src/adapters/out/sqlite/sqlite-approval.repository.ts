@@ -1,11 +1,11 @@
 import type Database from "better-sqlite3";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type {
   Approval,
   ApprovalStatus,
 } from "../../../core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
 
 type Row = {
   id: string;

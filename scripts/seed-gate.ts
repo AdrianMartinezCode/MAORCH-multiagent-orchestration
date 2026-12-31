@@ -9,8 +9,8 @@ import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
+import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
-import { teamsDirFor } from "../src/core/domain/team.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 

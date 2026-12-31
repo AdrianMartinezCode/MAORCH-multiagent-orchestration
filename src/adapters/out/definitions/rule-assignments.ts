@@ -5,14 +5,14 @@
 // problem, named by file and field. Nothing is cached: every call rereads.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { PluginRoot } from "../../../core/domain/plugin-root.ts";
 import {
   type Catalogue,
   parseRuleAssignments,
   type RuleAssignment,
   usesClause,
 } from "../../../core/domain/rule-assignments.ts";
+import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { agentNamesFor, scopeOf } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadPlugins } from "./plugins.ts";

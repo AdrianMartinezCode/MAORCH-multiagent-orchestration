@@ -17,8 +17,8 @@ import Database from "better-sqlite3";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
+import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import type { GateDecision } from "../src/core/domain/gate.ts";
-import { teamsDirFor } from "../src/core/domain/team.ts";
 import { AGENTS, casesFor, specs } from "../test/rules-golden-cases.ts";
 
 const ROOT = join(import.meta.dirname, "..");

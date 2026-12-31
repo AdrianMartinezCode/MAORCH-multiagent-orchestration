@@ -1,6 +1,6 @@
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { fsDefinitions } from "../../../../../adapters/out/definitions/definitions.ts";
-import { corePluginRoot } from "../../../../../core/domain/plugin-root.ts";
+import { corePluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import {

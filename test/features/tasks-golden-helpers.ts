@@ -31,7 +31,7 @@ import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Envelope } from "../../src/core/domain/types.ts";
+import type { Envelope } from "../../src/core/domain/message.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import { StartTaskRunCommand } from "../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";

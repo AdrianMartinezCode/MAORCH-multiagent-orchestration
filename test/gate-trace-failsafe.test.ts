@@ -3,7 +3,7 @@
 // error in the plain path is rules_error/0 as before.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runTrace } from "../src/adapters/out/swipl/trace-query.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/domain/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 import { probeRules } from "./trace-gate.ts";
 

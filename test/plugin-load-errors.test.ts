@@ -16,8 +16,8 @@ import { capabilityOutputDir } from "../src/adapters/out/capabilities/registry.t
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");

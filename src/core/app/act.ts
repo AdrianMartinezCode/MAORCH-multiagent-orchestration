@@ -1,5 +1,4 @@
 import { registry } from "../../features/registry.ts";
-import type { CapabilitySession } from "../../ports/capabilities.ts";
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
@@ -13,6 +12,10 @@ import type {
   Transactional,
 } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
+import type { AgentTool } from "../agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
+import type { Agent } from "../agent/ports/out/agent-folder.reader.ts";
+import type { CapabilitySession } from "../agent/ports/out/capability.gateway.ts";
 import type { CheckApprovalGrantPort } from "../approval/ports/in/check-approval-grant.port.ts";
 import type { DecideApprovalPort } from "../approval/ports/in/decide-approval.port.ts";
 import type { GrantApprovalPort } from "../approval/ports/in/grant-approval.port.ts";
@@ -21,14 +24,9 @@ import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending
 import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-rejected-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
-import type { Agent } from "../domain/agent.ts";
-import type { AgentTool } from "../domain/agent-code.ts";
-import type {
-  AgentSpec,
-  Envelope,
-  GateResult,
-  ToolCall,
-} from "../domain/types.ts";
+import type { GateResult } from "../domain/gate.ts";
+import type { Envelope } from "../domain/message.ts";
+import type { ToolCall } from "../domain/tool.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";

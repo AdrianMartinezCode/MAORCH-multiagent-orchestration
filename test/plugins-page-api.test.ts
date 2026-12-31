@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";

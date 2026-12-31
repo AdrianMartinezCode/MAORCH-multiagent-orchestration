@@ -9,8 +9,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import { skillPlugins } from "../src/core/domain/skills.ts";
+import { skillPlugins } from "../src/core/agent/domain/model/skill.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");

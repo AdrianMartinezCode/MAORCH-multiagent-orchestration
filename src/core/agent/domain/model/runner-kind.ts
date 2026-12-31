@@ -2,8 +2,7 @@
 // it belongs to (the `route/2` gate fact), the frontmatter fields only it
 // reads, and its checks across fields.
 
-import type { Route, RunnerName } from "../types.ts";
-import type { AgentConfig } from "./config.ts";
+import type { AgentConfig } from "./agent-config.ts";
 import {
   CAPABILITIES,
   CLAUDE_FIELDS,
@@ -12,7 +11,8 @@ import {
   FOLDER_FIELDS,
   SKILLS,
   TAGS,
-} from "./fields.ts";
+} from "./agent-fields.ts";
+import type { Route, RunnerName } from "./agent-spec.ts";
 
 /** Stops parsing with a problem for `field`. */
 export type Fail = (field: string | null, problem: string) => never;

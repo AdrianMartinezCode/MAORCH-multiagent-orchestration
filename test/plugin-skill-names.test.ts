@@ -22,9 +22,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { claudeSkillPlugins } from "../src/adapters/out/claude/skill-plugins.ts";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import { qualifiedSkill } from "../src/core/domain/skills.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { qualifiedSkill } from "../src/core/agent/domain/model/skill.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
 

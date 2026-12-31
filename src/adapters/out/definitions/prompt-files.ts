@@ -7,7 +7,7 @@ import {
   cutUser,
   promptText,
   USER_FILE,
-} from "../../../core/domain/prompt-files.ts";
+} from "../../../core/agent/domain/model/prompt-files.ts";
 
 function readText(file: string): string {
   return existsSync(file) ? promptText(readFileSync(file, "utf8")) : "";

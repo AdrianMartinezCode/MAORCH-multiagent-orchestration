@@ -1,5 +1,5 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
-import type { AgentId } from "../../../domain/types.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import { InvalidAnswerError } from "../errors/invalid-answer.error.ts";
 import { InvalidQuestionError } from "../errors/invalid-question.error.ts";
 import { ProposalChangedError } from "../errors/proposal-changed.error.ts";

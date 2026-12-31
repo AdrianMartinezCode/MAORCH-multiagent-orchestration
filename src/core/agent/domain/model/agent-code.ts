@@ -2,9 +2,11 @@
 // hooks and its own runner (ADR 0084). Agent packages import them through
 // `src/sdk/agent.ts`; core reads them from here (core never imports the sdk).
 // Loading the file is `adapters/out/definitions/agent-code.ts`.
+
+import type { Envelope } from "../../../domain/message.ts";
+import type { TurnStatus } from "../../../domain/turn.ts";
+import type { AgentId } from "./agent-id.ts";
 import type { AgentSpec, CodeToolDef } from "./agent-spec.ts";
-import type { AgentId, Envelope } from "./message.ts";
-import type { TurnStatus } from "./turn.ts";
 
 /** What a tool's `run` gets besides its arguments. */
 export type ToolContext = {

@@ -1,5 +1,6 @@
-import type { PluginRoot } from "../../../src/core/domain/plugin-root.ts";
-import type { AgentId, AgentSpec } from "../../../src/core/domain/types.ts";
+import type { AgentId } from "../../../src/core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { PluginRoot } from "../../../src/core/plugin/domain/model/plugin-root.ts";
 import type { Definitions } from "../../../src/ports/definitions.ts";
 
 /** Agents and teams from the lists a test gives; plugins and workflows throw. */

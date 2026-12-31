@@ -1,6 +1,6 @@
 import type { ThreadContext } from "../../ports/gate.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
-import type { Envelope } from "../domain/types.ts";
+import type { Envelope } from "../domain/message.ts";
 
 /** The gate's view of the thread a message belongs to (ADR 0035). */
 export function threadContext(

@@ -15,7 +15,7 @@ import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   corePluginRoot,
   pluginRootOfAgent,
-} from "../src/core/domain/plugin-root.ts";
+} from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const repo = join(import.meta.dirname, "..");
 const only = (root: string) => ({
@@ -55,7 +55,7 @@ it("fsDefinitions carries the core plugin root of its agents dir", () => {
 });
 
 it("only plugin-root.ts derives a root with dirname of an agents or agent dir", () => {
-  const owner = "src/core/domain/plugin-root.ts";
+  const owner = "src/core/plugin/domain/model/plugin-root.ts";
   const pattern = /dirname\([^)]*(agentsDir|agentDir|spec\.dir|this\.dir)/;
   const offenders: string[] = [];
   for (const rel of readdirSync(join(repo, "src"), { recursive: true })) {

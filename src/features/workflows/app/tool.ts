@@ -1,7 +1,7 @@
 // `read_workflow(workflow, file?)` (ADR 0108): the router of a workflow the
 // agent may read, or one of its files. The folder is reloaded on every call, so
 // an edit shows at once. The gate has already allowed the path.
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { renderRouter } from "../../../core/domain/workflows/router.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";

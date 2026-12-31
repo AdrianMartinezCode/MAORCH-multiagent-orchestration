@@ -22,7 +22,7 @@ const listAgents = (
     new ListAgentsQuery(caller, opts.workspace),
   );
 
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { withTurnContext } from "../src/features/context.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");

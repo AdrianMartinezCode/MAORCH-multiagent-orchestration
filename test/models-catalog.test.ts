@@ -9,7 +9,7 @@ import { ModelCatalog } from "../src/core/app/models/catalog.ts";
 import { ChainModel } from "../src/core/app/models/chain.ts";
 import { RouterModel } from "../src/core/app/models/router.ts";
 import { parseModelsConfig } from "../src/core/domain/models/config.ts";
-import type { TurnEvent } from "../src/core/domain/types.ts";
+import type { TurnEvent } from "../src/core/domain/turn.ts";
 import type { ModelAdapter } from "../src/ports/model.ts";
 import type { ModelFactory, ModelSpec } from "../src/ports/models.ts";
 import { systemClock } from "./clock.ts";

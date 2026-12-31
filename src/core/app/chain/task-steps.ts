@@ -1,6 +1,7 @@
 import type { TaskFacts } from "../../../ports/gate.ts";
+import type { TeamId } from "../../agent/domain/model/agent-id.ts";
+import type { Action } from "../../domain/action.ts";
 import { describeDecision } from "../../domain/gate.ts";
-import type { Action, TeamId } from "../../domain/types.ts";
 import { audit, gate } from "./core-steps.ts";
 import type { BaseContext, ChainState, Interceptor } from "./types.ts";
 

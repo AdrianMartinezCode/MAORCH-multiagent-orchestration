@@ -7,7 +7,7 @@ import {
   pluginAgents,
 } from "../../../../../adapters/out/definitions/agents.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import type { LoadedPlugin } from "../../../../../core/domain/plugin-manifest.ts";
+import type { LoadedPlugin } from "../../../../../core/plugin/domain/model/plugin-manifest.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
 import { knownRepos } from "../../../app/import.ts";
 import { type MemoryOverview, memoryOverview } from "../../../app/overview.ts";

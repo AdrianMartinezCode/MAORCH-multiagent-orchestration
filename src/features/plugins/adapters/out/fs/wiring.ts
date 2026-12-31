@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { systemClock } from "../../../../../adapters/out/system/clock.ts";
-import type { PluginRoot } from "../../../../../core/domain/plugin-root.ts";
+import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { PluginsDeps } from "../../../app/deps.ts";

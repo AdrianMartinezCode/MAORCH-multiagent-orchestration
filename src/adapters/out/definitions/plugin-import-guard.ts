@@ -7,7 +7,7 @@
 // rest of the server resolve as before.
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
-import { within } from "../../../core/domain/plugin-code.ts";
+import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 
 const SNAPSHOT =
   /[/\\]data[/\\]plugin-code[/\\][a-z0-9-]+[/\\][0-9a-f]{64}(?=[/\\])/;

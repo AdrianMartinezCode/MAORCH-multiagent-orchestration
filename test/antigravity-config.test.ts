@@ -17,7 +17,7 @@ import {
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { startStack } from "../src/main/stack.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";

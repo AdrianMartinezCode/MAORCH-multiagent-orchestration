@@ -1,7 +1,8 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import type { GateInput } from "../../../ports/gate.ts";
+import type { Action } from "../../domain/action.ts";
 import type { PlValue } from "../../domain/gate.ts";
-import type { Action, ToolCall } from "../../domain/types.ts";
+import type { ToolCall } from "../../domain/tool.ts";
 
 /** The task variants of the core `Action`; they stay core (ADR 0137). */
 export type TaskAction = Extract<

@@ -19,7 +19,7 @@ import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
 import type { LiveEvent } from "../../src/core/domain/events.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
+import type { GateResult } from "../../src/core/domain/gate.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";

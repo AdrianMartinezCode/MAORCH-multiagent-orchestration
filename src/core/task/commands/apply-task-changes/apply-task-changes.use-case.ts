@@ -1,6 +1,6 @@
 import type { Clock } from "../../../../ports/clock.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/types.ts";
+import type { Envelope } from "../../../domain/message.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";

@@ -12,10 +12,11 @@ import {
   type FakeScript,
 } from "../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import type { CancelRegistry } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
-import type { AgentId, ChatMessage } from "../src/core/domain/types.ts";
+import type { ChatMessage } from "../src/core/domain/turn.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
 import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";

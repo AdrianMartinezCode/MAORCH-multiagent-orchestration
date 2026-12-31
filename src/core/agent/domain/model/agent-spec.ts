@@ -1,5 +1,5 @@
-import type { AgentId, TeamId, TeamRole } from "./message.ts";
-import type { ToolSpec } from "./tool.ts";
+import type { ToolSpec } from "../../../domain/tool.ts";
+import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
 
 /** The family a runner kind belongs to (ADR 0020, 0081); a gate fact. */
 export type Route = "provider" | "claude-code" | "antigravity" | "code";

@@ -1,5 +1,5 @@
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import type { Envelope } from "../../../domain/types.ts";
+import type { Envelope } from "../../../domain/message.ts";
 import { callerBody, hasInbox } from "../../domain/model/task-notice.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";

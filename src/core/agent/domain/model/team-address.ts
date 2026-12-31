@@ -1,8 +1,9 @@
 // Addresses: `team:<id>` names a team wherever an agent id is accepted, and
 // resolves to the team's lead before the gate sees anything (ADR 0096).
 import { join } from "node:path";
+import type { Action } from "../../../domain/action.ts";
+import type { AgentId, TeamId } from "./agent-id.ts";
 import type { TeamLoad } from "./team.ts";
-import type { Action, AgentId, TeamId } from "./types.ts";
 
 export const TEAM_PREFIX = "team:";
 

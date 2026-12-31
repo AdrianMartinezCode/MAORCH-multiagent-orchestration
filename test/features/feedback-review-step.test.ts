@@ -10,7 +10,7 @@ import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import type { PluginRoot } from "../../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type {
   NoteReview,
   NoteReviewInput,

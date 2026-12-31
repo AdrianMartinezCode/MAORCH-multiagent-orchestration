@@ -16,11 +16,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type {
   PluginRoot,
   PluginRoots,
-} from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+} from "../src/core/plugin/domain/model/plugin-root.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";

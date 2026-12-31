@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
+import type { Envelope } from "../src/core/domain/message.ts";
 import {
   requestApproval,
   resolveApproval,

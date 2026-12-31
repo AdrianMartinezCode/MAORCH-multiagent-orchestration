@@ -6,7 +6,7 @@ import {
 } from "../../../../../adapters/in/cli/commands.ts";
 import { loadAgents } from "../../../../../adapters/out/definitions/agents.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import type { AgentSpec } from "../../../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { confirmChange, rejectChange } from "../../../app/changes.ts";
 import { applyImport, knownKeys, planImport } from "../../../app/import.ts";

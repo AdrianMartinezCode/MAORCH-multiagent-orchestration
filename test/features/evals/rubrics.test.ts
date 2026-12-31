@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { splitFrontmatter } from "../../../src/adapters/out/definitions/frontmatter.ts";
-import { AgentConfigError } from "../../../src/core/domain/agent-config/errors.ts";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
 import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { blobSha } from "../../../src/features/evals/domain/judge.ts";

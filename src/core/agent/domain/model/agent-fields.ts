@@ -2,9 +2,9 @@
 // reads its key into an `AgentConfig`; runner kinds (runners.ts) say which
 // fields they read beyond the common ones.
 
-import { qualified } from "../plugin-ids.ts";
-import type { AgentKind, CapabilityUse, Effort } from "../types.ts";
-import type { AgentConfig } from "./config.ts";
+import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
+import type { AgentConfig } from "./agent-config.ts";
+import type { AgentKind, CapabilityUse, Effort } from "./agent-spec.ts";
 import type { FieldSpec } from "./field-spec.ts";
 
 export const KINDS: readonly AgentKind[] = ["static", "instantiated"];

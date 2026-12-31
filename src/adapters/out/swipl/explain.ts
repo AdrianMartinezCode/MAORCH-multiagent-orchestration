@@ -5,7 +5,7 @@
 // before the block ends; the next live decision asserts its own full set.
 
 import type { D, Explanation, Matrix, Trace } from "../../../contract/gate.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { checkAction, DECISION_FACTS, parseFact } from "./action-parse.ts";
 import type { Fact } from "./engine.ts";
 import { agentFactPreds, RulesBrowser } from "./entities.ts";

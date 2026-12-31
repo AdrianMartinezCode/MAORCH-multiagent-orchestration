@@ -1,4 +1,4 @@
-import type { Envelope } from "../../../domain/types.ts";
+import type { Envelope } from "../../../domain/message.ts";
 import type { UseCase } from "../../../shared/use-case.ts";
 import type { DecideApprovalCommand } from "../../commands/decide-approval/decide-approval.command.ts";
 import type { Approval } from "../../domain/model/approval.ts";

@@ -5,6 +5,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { LoadedAgent } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import { runTool, type TaskReads } from "../../../core/app/act.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
@@ -12,11 +13,10 @@ import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
 import { agentToolSpecs } from "../../../core/app/tools.ts";
 import type { OpenTurn } from "../../../core/app/turns.ts";
-import type { LoadedAgent } from "../../../core/domain/agent.ts";
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { stepDecision } from "../../../core/domain/gate.ts";
-import type { ToolCall } from "../../../core/domain/types.ts";
+import type { ToolCall } from "../../../core/domain/tool.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
