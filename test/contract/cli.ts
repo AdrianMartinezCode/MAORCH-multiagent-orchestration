@@ -67,7 +67,7 @@ const RUNS: Args[] = [
   ["gate", "explain", "nobody", "list_agents"],
   ["gate", "trace", "999999"],
   ["gate", "explain", "builder", GIT_STATUS],
-  ["gate", "explain", "builder", GIT_STATUS, "--fact", "tainted", "--json"],
+  ["gate", "explain", "builder", GIT_STATUS, "--fact", "tainted"],
   ["questions"],
   ["answer"],
   ["answer", "none", "Yes."],
