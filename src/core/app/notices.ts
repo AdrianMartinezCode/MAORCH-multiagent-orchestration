@@ -17,8 +17,8 @@ import { DomainError } from "../shared/domain.error.ts";
 import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
+import { milestoneLine } from "../task/domain/model/task-milestone.ts";
 import { summarize } from "./approvals.ts";
-import { milestoneLine } from "./task-feed.ts";
 
 /** Every notice line starts with this, so a session can tell them apart. */
 export const NOTICE_PREFIX = "[agentbus]";

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { milestoneLine } from "../src/core/app/task-feed.ts";
 import {
   MILESTONES,
   pluginMarks,
 } from "../src/core/task/domain/model/task-event.ts";
+import { milestoneLine } from "../src/core/task/domain/model/task-milestone.ts";
 import { Harness } from "./harness.ts";
 
 let h: Harness;
