@@ -143,3 +143,4 @@ After a change to the page or anything it shows, check it in a real browser, not
 2. **Keep it simple and iterative.** Build only what the current iteration needs. Items on the deferred list stay deferred until a real need appears.
 3. **Small commits.** One logical change per commit.
 4. **Every design choice gets an ADR.** Add a new file in `docs/decisions/` using the template in `docs/decisions/README.md`. To change a past decision, write a new ADR that supersedes it rather than rewriting the old one.
+5. **Follow the code standards** in [docs/standards](docs/standards/README.md) for any code in `src/`: where a file goes, what kind of component it is, how it is named and written. New and migrated entities follow them fully; an entity not migrated yet keeps its current layout until its migration. If a standard does not fit, stop and propose a change to it instead of working around it.

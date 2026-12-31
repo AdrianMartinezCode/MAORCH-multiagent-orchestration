@@ -1,0 +1,49 @@
+# Plan: entity-first `src/`
+
+Decision: [ADR 0206](../../decisions/0206-entity-first-code-standards.md). Rules: [docs/standards](../../standards/README.md). Where every file goes: [file-map.md](file-map.md).
+
+## Requirements
+
+1. **The standards win.** Every migrated file follows `docs/standards` fully: folder, file name, class name, component kind, imports. If one does not fit, the agent stops and asks; the orchestrator changes the standard (and says so in [Changes to the standards](#changes-to-the-standards)) or the design.
+2. **No behaviour change.** Same API responses and statuses, tool names, schemas and texts, prompts, rules, CLI output, database schema. The goldens and the existing tests prove it. One exception: the wording of a 400 for a body of the wrong shape may change where zod replaces a hand-written check.
+3. **No test is weakened, skipped or deleted** to get green. A test may change its imports and how it builds the thing under test; what it asserts stays. A test of a function that became a use case calls the use case.
+4. **No half-moved entity.** An entity's epic ends with nothing of it left in the old folders, no re-export left behind for old import paths, and its paths removed from the legacy list of the layer test.
+5. **Out of scope:** new features, rule changes, renaming database tables or API fields, `web/src` beyond the types it imports, fixing unrelated bugs (note them in [Found on the way](#found-on-the-way)).
+
+## How an epic runs
+
+The orchestrator is the outside Claude session that wrote this plan. It works on one integration branch per epic, `claude/entity-first-e<N>`, and does not write the code itself.
+
+1. **Slice** the epic into tasks one agent can finish in a few short turns, with no file shared between tasks that run at the same time.
+2. **Moves first**, alone in a commit, with `pnpm move-files`. Reshaping comes in later commits, so a review can read it.
+3. **Build:** `builder` tasks. The workspace is the integration checkout, so branches start from the epic's current state.
+4. **Merge** the slices into the integration branch.
+5. **Check, by agents that did not build it:** `reviewer` for correctness and lost behaviour, `verifier` for the standards and requirements above. Findings go back to a builder.
+6. **Gate, by the orchestrator:** the full `pnpm check`, the goldens unchanged, and `pnpm test:e2e` when an adapter or the page's types changed.
+7. **PR and merge** to `main`, then the next epic starts from it.
+
+The live server runs from the main checkout, which is not updated until the last epic is merged: a running process that loads files on demand must not see half of a move.
+
+## Epics
+
+| # | Epic | Contents | State |
+| --- | --- | --- | --- |
+| E0 | Ground | Standards land; `core/shared` base types; zod as a dependency; the layer test learns the new layout, names and kinds, with a list of legacy paths that only shrinks; a golden of the HTTP API and the MCP tool lists | |
+| E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | |
+| E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | |
+| E3 | Approval and question | `core/approval`, `core/question`, both features merged in | |
+| E4 | Agent, team, plugin ids | `core/agent`, `core/plugin`, `Definitions` split | |
+| E5 | Message, schedule, subscription | `core/message`, `core/schedule`, `core/subscription` | |
+| E6 | Gate | `core/gate`, `ActionPolicy` | |
+| E7 | Turn and engine | `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | |
+| E8 | Small features | `memory`, `feedback`, `plans`, `workflows`, `plugins` | |
+| E9 | Evals | `features/evals` | |
+| E10 | Close | Readers, `main` modules, the legacy list and `core/{domain,app}`, `ports/` gone, docs, a full audit, the page checked in a browser | |
+
+## Changes to the standards
+
+None yet.
+
+## Found on the way
+
+None yet.

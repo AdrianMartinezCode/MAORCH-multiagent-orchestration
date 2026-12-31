@@ -26,6 +26,10 @@ How to use it.
 
 The `agentbus` Claude Code plugin has its own setup notes in [plugin/README.md](../plugin/README.md).
 
+## Code standards
+
+[Code standards](standards/README.md): layout, component kinds and names, and code patterns for `src/`. Read them before writing server code ([ADR 0206](decisions/0206-entity-first-code-standards.md)).
+
 ## Architecture
 
 [architecture.md](architecture.md) is the design as a whole: the agent contract, the agent definition, components, messaging, persistence and recovery, model routing, the UI, conversations and instances, and the logic programming.
