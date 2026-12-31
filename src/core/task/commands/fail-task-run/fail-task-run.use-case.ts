@@ -20,7 +20,10 @@ import type { FailTaskRunCommand } from "./fail-task-run.command.ts";
  */
 export class FailTaskRunUseCase implements FailTaskRunPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<
+      TaskRepository,
+      "ofThread" | "eventsOfType" | "append" | "get"
+    >,
     private readonly queue: Pick<MessageQueue, "maxAttempts" | "get" | "fail">,
     private readonly threads: Pick<ThreadQueries, "threadMessages">,
     private readonly unitOfWork: UnitOfWork,

@@ -10,7 +10,7 @@ import type { ChargeTaskCommand } from "./charge-task.command.ts";
  */
 export class ChargeTaskUseCase implements ChargeTaskPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<TaskRepository, "chain" | "addCost">,
     private readonly unitOfWork: UnitOfWork,
   ) {}
 

@@ -26,7 +26,7 @@ import type { ApplyTaskChangesCommand } from "./apply-task-changes.command.ts";
  */
 export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<TaskRepository, "get" | "add" | "append">,
     private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "enqueue" | "cancelThread">,
     private readonly approvals: ApprovalStore,

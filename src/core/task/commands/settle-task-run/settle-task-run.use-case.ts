@@ -27,11 +27,14 @@ import type { SettleTaskRunCommand } from "./settle-task-run.command.ts";
  */
 export class SettleTaskRunUseCase implements SettleTaskRunPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<
+      TaskRepository,
+      "ofThread" | "append" | "get" | "children"
+    >,
     private readonly moveTask: MoveTaskPort,
     private readonly threads: Pick<ThreadQueries, "threadMessages">,
-    private readonly approvals: ApprovalStore,
-    private readonly questions: QuestionStore,
+    private readonly approvals: Pick<ApprovalStore, "pending">,
+    private readonly questions: Pick<QuestionStore, "pending">,
     private readonly holds: TaskHoldReader,
     private readonly chargeTask: ChargeTaskPort,
     private readonly failTask: FailTaskPort,

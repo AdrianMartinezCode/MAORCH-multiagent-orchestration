@@ -24,7 +24,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
   constructor(
     private readonly resolveTaskTarget: ResolveTaskTargetPort,
     private readonly checkTaskAction: CheckTaskActionPort,
-    private readonly definitions: Definitions,
+    private readonly definitions: Pick<Definitions, "spec">,
     /** Normalises the folder a new task names (ADR 0073). */
     private readonly resolveTaskWorkspace: ResolveTaskWorkspacePort,
     private readonly findDelegationFacts: FindDelegationFactsPort,
