@@ -23,9 +23,9 @@ Dismissing an approval is still the approval's business and dismissing a questio
 | `commands/end-thread` (`thread`, `reason`): `EndedThread` | `endThread` |
 | `commands/dismiss-thread-waits` (`thread`, `reason`): `DismissedWaits` | `dismissThread` |
 | `commands/dismiss-stale-waits` (`thread?`): one thread, or every thread at server start | `dismissIfStale`, `dismissStale` |
-| `commands/announce-ended-threads` (`ended`): aborts the running turns, then emits | `emitCancelled`, `emitDismissed` |
+| `commands/announce-ended-threads` (`ended`): emits, for each thread `thread_cancelled` when messages stopped, then its approvals, then its questions | `emitCancelled`, `emitDismissed` |
 
-The first three run inside the caller's transaction and emit nothing, except `dismiss-stale-waits` without a thread, which opens its own. `announce-ended-threads` is called after the commit. Where today's caller passes no `cancels`, no turn is aborted: keep that, as the table in the pilot's spec says.
+The first three run inside the caller's transaction and emit nothing, except `dismiss-stale-waits` without a thread, which opens its own. `announce-ended-threads` is called after the commit. It stops no turn itself: `CancelRegistry.follow` aborts the turns of every `thread_cancelled` on the same synchronous bus (`main/stack.ts`), so passing `cancels` along was a second way to do the same. `cancelThread` and the watchdog keep the aborts they make themselves, which return a count or carry a reason.
 
 `staleThread` asks about a task: query `core/task/queries/check-thread-ended` (`thread`): the reason, or null.
 
