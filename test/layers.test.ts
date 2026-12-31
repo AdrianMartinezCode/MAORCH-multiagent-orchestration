@@ -726,3 +726,28 @@ it("an entity folder in core is singular", () => {
     "folder: src/core/tasks/domain/model/a.ts -> singular",
   ]);
 });
+
+it("a port in ports/out names no technology", () => {
+  const sqlite = `${TASK}/ports/out/sqlite-task.repository.ts`;
+  const openai = `${TASK}/ports/out/model.gateway.ts`;
+  const prolog = `${GATE}/ports/out/prolog.gateway.ts`;
+  const files = {
+    "src/adapters/out/sqlite/a.ts": "",
+    "src/adapters/out/openai/a.ts": "",
+    [sqlite]: "export interface SqliteTaskRepository {}",
+    [openai]:
+      "export interface ModelGateway {}\nexport type OpenAiOptions = string;",
+    [prolog]: "export interface PrologGateway {}",
+    [OUT]: "export interface TaskRepository {}",
+    // An adapter may name its technology.
+    "src/adapters/out/sqlite/sqlite-task.repository.ts":
+      "export class SqliteTaskRepository {}",
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      `banned: ${sqlite} -> sqlite`,
+      `banned: ${openai} -> openai`,
+      `banned: ${prolog} -> prolog`,
+    ].sort(),
+  );
+});

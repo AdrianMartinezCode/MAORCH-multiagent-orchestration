@@ -617,11 +617,29 @@ function requiredExport(
   return typed.includes(suffix) ? [pascal(name), type] : undefined;
 }
 
+/** The technologies an out port may not name: one per out adapter folder. */
+function technologies(files: Record<string, string>): string[] {
+  const folders = Object.keys(files).flatMap(
+    (file) => /^src\/adapters\/out\/([^/]+)\//.exec(file)?.[1] ?? [],
+  );
+  return [...new Set([...folders, "prolog"])];
+}
+
+/** Whether a run of words in `name` spells `tech` (`OpenAi`, `SQLite`). */
+function namesTech(name: string, tech: string): boolean {
+  const parts = words(name);
+  const wanted = tech.replaceAll("-", "");
+  return parts.some((_, i) =>
+    parts.slice(i).some((_, n) => parts.slice(i, i + n + 1).join("") === wanted),
+  );
+}
+
 /** Suffix, folder, export name and banned words of a migrated file. */
 function namingViolations(
   file: string,
   place: Place,
   source: string,
+  techs: readonly string[],
 ): string[] {
   const name = posix.basename(file, ".ts");
   const dot = name.lastIndexOf(".");
@@ -672,6 +690,14 @@ function namingViolations(
   if (types.some(([, n]) => /^I[A-Z][a-z]/.test(n))) {
     out.push(`banned: ${file} -> I prefix`);
   }
+  if (place.layer === "ports" && place.side === "out") {
+    const names = [name, ...types.map(([, n]) => n)];
+    for (const tech of techs) {
+      if (names.some((n) => namesTech(n, tech))) {
+        out.push(`banned: ${file} -> ${tech}`);
+      }
+    }
+  }
   return out;
 }
 
@@ -689,6 +715,7 @@ function srcViolations(
   source: string,
   deps: Map<string, string[]>,
   pairs: readonly AppPair[],
+  techs: readonly string[],
 ): string[] {
   const from = classify(file);
   if (from.layer === "unplaced") return [`unplaced: ${file}`];
@@ -711,7 +738,7 @@ function srcViolations(
   }
   // main is not migrated file by file; only its new modules are named here.
   if (from.entityFirst || /^src\/main\/.*\.module\.ts$/.test(file)) {
-    out.push(...namingViolations(file, from, source));
+    out.push(...namingViolations(file, from, source, techs));
   }
   return out;
 }
@@ -733,11 +760,12 @@ export function findViolations(
   pairs: readonly AppPair[] = LEGACY_APP_IMPORTS,
 ): string[] {
   const deps = featureDeps(files);
+  const techs = technologies(files);
   const out = new Set<string>();
   for (const [file, source] of Object.entries(files)) {
     const found = file.startsWith("web/src/")
       ? webViolations(file, source)
-      : srcViolations(file, source, deps, pairs);
+      : srcViolations(file, source, deps, pairs, techs);
     for (const v of found) out.add(v);
   }
   return [...out].sort();
