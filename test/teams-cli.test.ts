@@ -107,7 +107,10 @@ describe("cli teams", () => {
     );
     const plain = await cli("teams");
     expect(plain.code).toBe(0);
-    expect(plain.out).toEqual(["teams: none", "no team: a, b, broken, c, solo"]);
+    expect(plain.out).toEqual([
+      "teams: none",
+      "no team: a, b, broken, c, solo",
+    ]);
     const json = await cli("teams", "--json");
     expect(json.code).toBe(0);
     expect(json.out).toEqual([
