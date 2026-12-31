@@ -1,4 +1,5 @@
 import type { Repositories } from "../../../../ports/store/store.ts";
+import { externalName } from "../../../shared/external-name.ts";
 import type { CheckApprovalGrantPort } from "../../ports/in/check-approval-grant.port.ts";
 import type { CheckApprovalGrantQuery } from "./check-approval-grant.query.ts";
 
@@ -8,8 +9,8 @@ export class CheckApprovalGrantUseCase implements CheckApprovalGrantPort {
   ) {}
 
   execute({ caller }: CheckApprovalGrantQuery): boolean {
-    if (!caller.startsWith("external:")) return false;
-    const name = caller.slice("external:".length);
+    const name = externalName(caller);
+    if (name === null) return false;
     return this.externals.get(name)?.canApprove === true;
   }
 }
