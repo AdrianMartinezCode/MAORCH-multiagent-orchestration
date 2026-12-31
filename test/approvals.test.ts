@@ -2,7 +2,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -13,6 +12,8 @@ import { systemClock } from "./clock.ts";
 import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
+import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 // One rules folder for this file: `git status` and sends to writer ask.
 const RULES = rulesWithFirst(
@@ -146,7 +147,7 @@ describe("two tasks that ask for the same action (ADR 0191)", () => {
       { rulesDir: RULES, events: bus },
     );
     for (const id of ["t_a", "t_b"]) {
-      const { thread } = h.store.tasks.create({
+      const { thread } = seedTask(h.store.tasks, {
         id,
         agent: "planner",
         requestedBy: "human",

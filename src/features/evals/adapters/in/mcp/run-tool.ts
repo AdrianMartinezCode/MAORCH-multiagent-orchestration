@@ -3,9 +3,9 @@
 // context has no task service, which the evals service needs; so the feature's
 // `onStart` stores a starter built from the server's deps in the holder below.
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
-import { applyTaskOps } from "../../../../../core/app/tasks.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../app/field.ts";
 import { lostRunMessage, runEndMessage } from "../../../app/run-end.ts";
@@ -42,17 +42,19 @@ export const liveRuns = new Map<string, () => void>();
  * is not a task's, or a task already over, gets nothing.
  */
 export function tellThread(
-  deps: Pick<TaskServiceDeps, "store" | "events">,
+  deps: Pick<FeatureDeps, "store" | "tasks" | "events">,
   thread: string,
   source: string,
   message: string,
 ) {
-  const taskId = taskIdOf(thread);
+  const taskId = Task.idOf(thread);
   if (!taskId) return;
   const { queued } = deps.store.transaction(() =>
-    applyTaskOps(deps.store, [
-      { op: "reply", taskId, from: `evals:${source}`, message },
-    ]),
+    deps.tasks.applyTaskChanges.execute(
+      new ApplyTaskChangesCommand([
+        { op: "reply", taskId, from: `evals:${source}`, message },
+      ]),
+    ),
   );
   for (const m of queued)
     deps.events?.emit({ type: "message_queued", message: m });
@@ -65,7 +67,7 @@ export function tellThread(
  * schedule's, gets the message for the agent that started the run.
  */
 export function tellStarter(
-  deps: Pick<TaskServiceDeps, "store" | "events">,
+  deps: Pick<FeatureDeps, "store" | "tasks" | "events">,
   runId: string,
   message: string,
 ) {
@@ -74,10 +76,11 @@ export function tellStarter(
     const wait = store.evals.takeRunWait(runId);
     if (!wait) return [];
     const from = `evals:${runId}`;
-    const taskId = taskIdOf(wait.thread);
+    const taskId = Task.idOf(wait.thread);
     if (taskId) {
-      return applyTaskOps(store, [{ op: "reply", taskId, from, message }])
-        .queued;
+      return deps.tasks.applyTaskChanges.execute(
+        new ApplyTaskChangesCommand([{ op: "reply", taskId, from, message }]),
+      ).queued;
     }
     const { thread, agent: to } = wait;
     return [
@@ -101,7 +104,7 @@ export function tellStarter(
  * re-queued the same way). So its run is over, whatever its pid says now.
  */
 export function tellLostRuns(
-  deps: Pick<TaskServiceDeps, "store" | "events" | "clock">,
+  deps: Pick<FeatureDeps, "store" | "tasks" | "events" | "clock">,
 ) {
   const { evals } = deps.store;
   for (const { runId } of evals.runWaits()) {
@@ -113,8 +116,8 @@ export function tellLostRuns(
 
 /** A starter over the real evals service of a server. */
 export function runStarterFor(
-  deps: TaskServiceDeps,
-  service: (deps: TaskServiceDeps) => EvalsService = evalsService,
+  deps: FeatureDeps,
+  service: (deps: FeatureDeps) => EvalsService = evalsService,
 ): RunStarter {
   return (target, opts) => {
     const { replyThread, ...rest } = opts;

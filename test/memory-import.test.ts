@@ -18,6 +18,7 @@ import {
   planImport,
 } from "../src/features/memory/app/import.ts";
 import { memoryDir } from "../src/features/memory/app/names.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let root: string;
 let agentDir: string;
@@ -37,7 +38,7 @@ afterEach(() => {
 });
 
 const task = (workspace: string) =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "coder",
     requestedBy: "human",
     input: "x",

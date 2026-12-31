@@ -4,10 +4,10 @@ import type {
   ChainState,
   Interceptor,
 } from "../core/app/chain/types.ts";
-import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
 import type { Agent } from "../core/domain/agent.ts";
 import type { FieldSpec } from "../core/domain/agent-config/field-spec.ts";
+import type { Caller } from "../core/domain/caller.ts";
 import type { PlValue, Fact as PrologFact } from "../core/domain/gate.ts";
 import type {
   AgentSpec,
@@ -16,9 +16,10 @@ import type {
   TeamId,
   ToolCall,
 } from "../core/domain/types.ts";
+import type { Task } from "../core/task/domain/model/task.ts";
 import type { GateInput } from "../ports/gate.ts";
 import type { Repositories, Store } from "../ports/store/store.ts";
-import type { Caller, Task } from "../ports/store/task.ts";
+import type { FeatureDeps } from "./feature-deps.ts";
 
 export type { FieldSpec };
 
@@ -74,9 +75,9 @@ export type ExternalTool = {
    * Whether `caller` sees the tool, read on each list (ADR 0134). Such tools
    * follow the notice tools; all callers see the tool when unset.
    */
-  offered?: (deps: TaskServiceDeps, caller: Caller) => boolean;
+  offered?: (deps: FeatureDeps, caller: Caller) => boolean;
   call: (
-    deps: TaskServiceDeps,
+    deps: FeatureDeps,
     caller: Caller,
     args: Record<string, unknown>,
     /** The calling session ("" without one), for subscriptions (ADR 0118). */
@@ -93,7 +94,7 @@ export type ExternalPart = {
   instructions?: string;
   /** Extra keys `get_task` shows for a task. */
   taskView?: (
-    deps: TaskServiceDeps,
+    deps: FeatureDeps,
     caller: Caller,
     taskId: string,
   ) => Record<string, unknown>;

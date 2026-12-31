@@ -3,8 +3,6 @@
 // `Workflow: <name>`.
 
 import type { Definitions } from "../../../ports/definitions.ts";
-import type { Task, TaskStore } from "../../../ports/store/task.ts";
-import { isFinal } from "../../domain/task.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
@@ -14,6 +12,8 @@ import {
   workflowRequest,
 } from "../../domain/workflows/title.ts";
 import type { Workflow } from "../../domain/workflows/workflow.ts";
+import { Task } from "../../task/domain/model/task.ts";
+import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import {
   type KindRunStep,
   type KindStore,
@@ -49,7 +49,7 @@ export class RunReader {
   private readonly wfByName = new Map<string, Workflow | null>();
 
   constructor(
-    private readonly store: KindStore & { tasks: TaskStore },
+    private readonly store: KindStore & { tasks: TaskRepository },
     private readonly defs: Definitions,
     listing?: WorkflowListing,
   ) {
@@ -96,7 +96,7 @@ export class RunReader {
    * (ADR 0123), else the root-file rule of `stepOf`.
    */
   private runStepOf(name: string, task: Task): KindRunStep | undefined {
-    if (isFinal(task.state)) return undefined;
+    if (Task.isFinal(task.state)) return undefined;
     const wf = this.workflowOf(name);
     const own = wf ? kindRuntime(wf.kind)?.runStep : undefined;
     if (wf && own) return own(wf, task, this.store);
@@ -118,10 +118,10 @@ export class RunReader {
    * `fix` can share an agent, and the task cannot say which).
    */
   stepOf(task: Task, steps: WorkflowStep[]): WorkflowStep | undefined {
-    if (isFinal(task.state)) return undefined;
+    if (Task.isFinal(task.state)) return undefined;
     const open = this.store.tasks
       .children(task.id)
-      .filter((c) => !isFinal(c.state));
+      .filter((c) => !Task.isFinal(c.state));
     const agent = (open[open.length - 1] ?? task).agent;
     const named = steps.filter((s) => s.agent === agent);
     return named.length === 1 ? named[0] : undefined;
@@ -186,7 +186,7 @@ export class RunReader {
     for (const { name, task } of this.runTasks()) {
       const c = out.get(name) ?? { runs: 0, running: 0 };
       c.runs += 1;
-      if (!isFinal(task.state)) c.running += 1;
+      if (!Task.isFinal(task.state)) c.running += 1;
       out.set(name, c);
     }
     return out;

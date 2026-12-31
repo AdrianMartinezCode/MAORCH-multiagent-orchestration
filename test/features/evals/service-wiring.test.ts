@@ -21,6 +21,7 @@ import type { Definitions } from "../../../src/ports/definitions.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { withTasks } from "../../support/tasks.ts";
 
 const repo = resolve(".");
 const FIXTURE = join(repo, "test", "fixtures", "plugins", "audio");
@@ -119,14 +120,16 @@ describe("evalsService", () => {
   it("is built from a server's task service deps and reads its store", () => {
     const store = new SqliteStore(join(tmp, "agents.db"));
     try {
-      const service = evalsService({
-        clock: systemClock,
-        ids: systemIds,
-        store,
-        definitions: fsDefinitions(agentsDir, [pluginRoot()]),
-        workspace: hostPorts.workspace,
-        ...prolog(agentsDir),
-      });
+      const service = evalsService(
+        withTasks({
+          clock: systemClock,
+          ids: systemIds,
+          store,
+          definitions: fsDefinitions(agentsDir, [pluginRoot()]),
+          workspace: hostPorts.workspace,
+          ...prolog(agentsDir),
+        }),
+      );
       expect(service.listRuns()).toEqual([]);
       expect(service.getRun("e_nope")).toBeNull();
       expect(service.startRun("nobody", { createdBy: "human" })).toEqual({

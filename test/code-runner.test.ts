@@ -17,6 +17,7 @@ import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -41,6 +42,7 @@ beforeEach(() => {
   dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: {
       code: new CodeRunner({
@@ -49,9 +51,16 @@ beforeEach(() => {
         store,
         gate,
         actionKey: hostPorts.actionKey,
-        workspace: hostPorts.workspace,
         definitions: fsDefinitions(agentsDir),
         events: bus,
+        tasks: taskApi({
+          store,
+          gate,
+          definitions: fsDefinitions(agentsDir),
+          clock: systemClock,
+          events: bus,
+          ...hostPorts,
+        }),
       }),
     },
     gate,

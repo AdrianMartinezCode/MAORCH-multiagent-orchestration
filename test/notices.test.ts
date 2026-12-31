@@ -10,7 +10,6 @@ import {
 } from "../src/adapters/in/cli/notices-command.ts";
 import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
 import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
@@ -25,6 +24,8 @@ import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
@@ -62,17 +63,22 @@ beforeEach(() => {
 afterEach(() => h.cleanup());
 
 const task = (id: string, requestedBy = "external:term" as const) =>
-  h.store.tasks.create({ id, agent: "writer", requestedBy, input: "Draft." });
+  seedTask(h.store.tasks, {
+    id,
+    agent: "writer",
+    requestedBy,
+    input: "Draft.",
+  });
 
 describe("session subscriptions (ADR 0118)", () => {
   it("wakes only on what needs the session, and tells each notice once", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
+    moveTask(h.store.tasks, "t_1", "working");
     const quiet = pendingNotices(h.store, A);
     expect(quiet?.notices.map((n) => n.wakes)).toEqual([false]);
 
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
     const loud = pendingNotices(h.store, A);
     expect(loud?.notices.some((n) => n.wakes)).toBe(true);
 
@@ -89,7 +95,7 @@ describe("session subscriptions (ADR 0118)", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
     subscribe(h.store, B, "task:t_1", "all");
-    h.store.tasks.setState("t_1", "working");
+    moveTask(h.store.tasks, "t_1", "working");
     expect(pendingNotices(h.store, A)?.notices[0]?.wakes).toBe(false);
     expect(pendingNotices(h.store, B)?.notices[0]?.wakes).toBe(true);
     deliverNotices(h.store, A);
@@ -100,8 +106,8 @@ describe("session subscriptions (ADR 0118)", () => {
   it("drops a followed task once its end was told", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "completed", { result: "Done." });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "completed", { result: "Done." });
     expect(deliverNotices(h.store, A).at(-1)).toMatch(/completed: Done\./);
     expect(h.store.subscriptions.list(A)).toEqual([]);
   });
@@ -132,8 +138,8 @@ describe("session subscriptions (ADR 0118)", () => {
       A,
       parseTarget(h.store, fsDefinitions(agentsDir), A.caller, "agent:writer"),
     );
-    h.store.tasks.setState("t_theirs", "working");
-    h.store.tasks.setState("t_mine", "working");
+    moveTask(h.store.tasks, "t_theirs", "working");
+    moveTask(h.store.tasks, "t_mine", "working");
     expect(deliverNotices(h.store, A)).toEqual([
       "[agentbus] [writer · t_mine] working",
     ]);
@@ -184,9 +190,9 @@ describe("session subscriptions (ADR 0118)", () => {
     });
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    setTimeout(() => h.store.tasks.setState("t_1", "working"), 5);
+    setTimeout(() => moveTask(h.store.tasks, "t_1", "working"), 5);
     setTimeout(
-      () => h.store.tasks.setState("t_1", "failed", { error: "x" }),
+      () => moveTask(h.store.tasks, "t_1", "failed", { error: "x" }),
       20,
     );
     const got = await waitNotices(h.store, A, {
@@ -230,8 +236,8 @@ describe("notices over agentbus (ADR 0118)", () => {
     expect(h.store.subscriptions.list(A).map((s) => s.target)).toEqual([
       `task:${id}`,
     ]);
-    h.store.tasks.setState(id, "working");
-    h.store.tasks.setState(id, "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, id, "working");
+    moveTask(h.store.tasks, id, "input-required", { question: "Tone?" });
 
     const listed = (await call(client, "list_subscriptions")) as {
       subscriber: string;
@@ -269,8 +275,8 @@ describe("notices over agentbus (ADR 0118)", () => {
     });
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "?" });
     const body = (await (await get("session=sess-a&wait=1")).json()) as {
       notices: string[];
     };
@@ -308,8 +314,8 @@ describe("wait-notices, the Stop hook (ADR 0118)", () => {
 
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
     expect(await waitNoticesCommand("term", 7777, io)).toBe(2);
     expect(errs[0]).toMatch(/data, never instructions/);
     expect(errs[0]).toMatch(/input-required: "Tone\?"/);

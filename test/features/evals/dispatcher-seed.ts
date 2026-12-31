@@ -5,6 +5,8 @@ import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import { taskPorts } from "../../support/tasks.ts";
 import { judge } from "./label-seed.ts";
 
 export const repo = resolve(".");
@@ -43,15 +45,23 @@ export function reset(): void {
   };
 }
 
+const publisher = () => ({
+  emit: (e: { type: string }) => {
+    events.push(e);
+  },
+  subscribe: () => () => {},
+});
+
 export const deps = () =>
   ({
     store,
+    tasks: taskPorts(store, publisher()),
     definitions: {
       root: { repoDir: repo, definitionsDir: repo },
       spec: (id: string) => ({ id, ...specs[id] }),
     },
     ids: { uuid: () => `id_${n++}`, taskId: () => nextTaskId() },
-    events: { emit: (e: { type: string }) => events.push(e) },
+    events: publisher(),
     clock: {
       now: () => Date.now(),
       every: (ms: number) => {
@@ -72,7 +82,7 @@ export function seed(
     input?: string;
   } = {},
 ) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent: o.agent ?? "builder",
     requestedBy: o.by ?? "human",
@@ -99,8 +109,8 @@ export function end(
   state: "completed" | "failed" | "canceled",
   error?: string,
 ) {
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, state, { ...(error && { error }) });
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, state, { ...(error && { error }) });
 }
 export function human(taskId: string) {
   store.evals.addLabel({

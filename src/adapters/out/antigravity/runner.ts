@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { commitTurn } from "../../../core/app/commit.ts";
+import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
@@ -38,6 +38,8 @@ const PREFLIGHT_TOOL = "agentbus_preflight";
 
 export type AntigravityRunnerDeps = {
   store: ClaudeStore;
+  /** What the turn's commit asks of the task entity. */
+  tasks: CommitTasks;
   turns: TurnRegistry;
   /** Port of the server that serves `/gate/antigravity` and `/mcp`. */
   port: number;
@@ -185,7 +187,7 @@ export class AntigravityRunner implements AgentRunner {
             metrics,
           };
           await whenFree(systemClock, "commit turn", () =>
-            commitTurn(store, commit, this.deps.events),
+            commitTurn(store, commit, this.deps.tasks, this.deps.events),
           );
           return { status: "done", output: result.response };
         }

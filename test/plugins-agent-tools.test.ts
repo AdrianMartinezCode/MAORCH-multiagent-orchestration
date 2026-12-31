@@ -10,12 +10,14 @@ import { runTool } from "../src/core/app/act.ts";
 import { newEffectSink } from "../src/core/app/chain/run.ts";
 import { taskOfThread } from "../src/core/app/plugins-env.ts";
 import { agentToolSpecs } from "../src/core/app/tools.ts";
+import { taskGateFacts } from "../src/core/engine/task-tools/prepare-task.ts";
 import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/mcp/tools.ts";
-import { taskGateFacts } from "../src/features/tasks/app/guards.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { ALLOW, World } from "./chain/world.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+import { seedTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const SIX = [
   "land_plugin",
@@ -65,11 +67,12 @@ function onb(workspace?: string, id = "t_onb00001") {
     file: join(world.root, "plugins.json"),
     serverRoot: world.root,
     store: world.store,
+    tasks: taskPorts(world.store),
     clock: made.ctx.clock,
   };
   made.ctx.task = { id, ...(workspace && { workspace }) };
   if (!world.store.tasks.get(id)) {
-    world.store.tasks.create({
+    seedTask(world.store.tasks, {
       id,
       agent: "onb",
       requestedBy: "human",
@@ -105,7 +108,7 @@ describe("which agents are offered the plugin tools", () => {
 
 describe("the task a call works on", () => {
   it("is read from the task of the thread, with its stored workspace", () => {
-    const task = world.store.tasks.create({
+    const task = seedTask(world.store.tasks, {
       agent: "onb",
       requestedBy: "human",
       input: "Set up the plugin",

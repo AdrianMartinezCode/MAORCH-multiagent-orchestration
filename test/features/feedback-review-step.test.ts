@@ -5,7 +5,6 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
@@ -24,6 +23,9 @@ import { gitRepo } from "../git.ts";
 import { Harness, text, toolCall } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { seedTask } from "../support/seed-task.ts";
+import { taskApi } from "../support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const NOTE = "End every intro with a one-line summary.";
@@ -153,6 +155,10 @@ function propose(
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
   const definitions = fsDefinitions(agentsDir, plugins);
+  const gate = prolog(agentsDir, {
+    plugins,
+    granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
+  }).gate;
   const ctx: ActContext = {
     trigger: h.store.enqueue({
       thread,
@@ -167,12 +173,15 @@ function propose(
       dir: join(agentsDir, agent),
       memoryRoot: join(h.root, "data", "memory"),
     }),
-    gate: prolog(agentsDir, {
-      plugins,
-      granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
-    }).gate,
-    workspace: hostPorts.workspace,
+    gate,
     definitions,
+    tasks: taskApi({
+      store: h.store,
+      gate,
+      definitions,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
@@ -294,7 +303,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
 
   it("adds the review's cost to the triage task's parent too", async () => {
     const { triage, note } = await setup();
-    const parent = h.store.tasks.create({
+    const parent = seedTask(h.store.tasks, {
       agent: "curator",
       requestedBy: "human",
       input: "Parent.",

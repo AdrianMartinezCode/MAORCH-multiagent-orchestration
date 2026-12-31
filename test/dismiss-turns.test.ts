@@ -4,18 +4,20 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { commitTurn, type TurnCommit } from "../src/core/app/commit.ts";
-import type { TaskOp } from "../src/core/app/tasks.ts";
 import { modelTools, TOOL_SPECS } from "../src/core/app/tools.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { TaskChange } from "../src/core/task/domain/model/task-change.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -58,12 +60,13 @@ function commit(agent: string, extra: Partial<TurnCommit> = {}) {
   commitTurn(
     h.store,
     { trigger, agent, output: "", toolCalls: [], outgoing: [], ...extra },
+    taskPorts(h.store, bus),
     bus,
   );
   return trigger;
 }
 
-const giveUp: TaskOp = {
+const giveUp: TaskChange = {
   op: "update",
   taskId: "t_a",
   state: "failed",
@@ -153,7 +156,7 @@ describe("a task whose thread went quiet", () => {
   it("voids its grants and cancels what still runs below it", () => {
     waitingTask(h.store, "t_a", "external:term");
     waitingTask(h.store, "t_b", "agent-t_a", "t_a");
-    h.store.tasks.setState("t_b", "completed");
+    moveTask(h.store.tasks, "t_b", "completed");
     waitingTask(h.store, "t_c", "agent-t_b", "t_b");
     const a = granted("task:t_a");
 

@@ -3,11 +3,10 @@
 // edit or a delete. A proposal changes nothing; the human confirms it on the
 // Memory page or with `pnpm cli memory confirm`. There is no tool that adds a
 // note or that confirms a change, and the gate denies these names to agents.
+
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../../../core/app/task-service.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { proposeChange } from "../../../app/changes.ts";
 import { findNote, listNotes, type NotesCtx } from "../../../app/notes.ts";
@@ -17,14 +16,14 @@ const DATA =
 const PROPOSES =
   "It changes nothing until the human confirms that one change on the Memory page or with `pnpm cli memory confirm <id>`.";
 
-const ctxOf = (deps: TaskServiceDeps): NotesCtx => ({
+const ctxOf = (deps: FeatureDeps): NotesCtx => ({
   store: deps.store,
   memoryRoot: deps.memoryRoot ?? defaultMemoryRoot(),
   definitions: deps.definitions,
 });
 
 const bad = (message: string): never => {
-  throw new TaskError(message, "bad_request");
+  throw new RefusedError(message, "invalid");
 };
 
 const str = (args: Record<string, unknown>, key: string): string => {
@@ -89,7 +88,7 @@ const READ_MEMORY: ExternalTool = {
     const agent = str(args, "agent");
     const found = findNote(ctxOf(deps), agent, str(args, "note_id"));
     if (!found) {
-      throw new TaskError(
+      throw new RefusedError(
         `note ${args.note_id} not found in the memory of ${agent}`,
         "not_found",
       );

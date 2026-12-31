@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -23,9 +22,11 @@ import {
   loopSettings,
 } from "../src/core/domain/workflows/kinds/verification-loop.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
 /** Where `loop()` writes the workflow, below `root`. */
@@ -486,21 +487,21 @@ describe("GET /api/workflows/:name for a loop", () => {
       port: 7777,
       ...prolog(agentsDir),
     });
-    const runTask = store.tasks.create({
+    const runTask = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Workflow: w\n\nAdd a flag",
     });
-    store.tasks.setState(runTask.id, "working");
+    moveTask(store.tasks, runTask.id, "working");
     const child = (agent: string, head: string, result?: string) => {
-      const c = store.tasks.create({
+      const c = seedTask(store.tasks, {
         agent,
         requestedBy: "lead",
         parentTaskId: runTask.id,
         input: `${head}\n\nDo it`,
       });
-      store.tasks.setState(c.id, "working");
-      if (result) store.tasks.setState(c.id, "completed", { result });
+      moveTask(store.tasks, c.id, "working");
+      if (result) moveTask(store.tasks, c.id, "completed", { result });
     };
     child("builder", "Workflow: w, file: make.md, iteration: 1/3", "Branch b");
     child(

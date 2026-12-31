@@ -7,8 +7,13 @@ import type { Gate, ThreadContext } from "../../ports/gate.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { AuditEntry } from "../../ports/store/audit.ts";
 import type { NewQuestion } from "../../ports/store/question.ts";
-import type { FeatureRepositories } from "../../ports/store/store.ts";
-import type { Workspace } from "../../ports/workspace.ts";
+import type { MessageQueue } from "../../ports/store/queue.ts";
+import type {
+  FeatureRepositories,
+  Repositories,
+  Transactional,
+} from "../../ports/store/store.ts";
+import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Agent } from "../domain/agent.ts";
 import type { AgentTool } from "../domain/agent-code.ts";
 import type {
@@ -17,18 +22,27 @@ import type {
   GateResult,
   ToolCall,
 } from "../domain/types.ts";
+import type { TaskChange } from "../task/domain/model/task-change.ts";
+import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
+import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";
+import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-facts.port.ts";
+import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
+import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
+import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
 import type { ApprovalPorts, SettleDeps } from "./approvals.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import type { ChainState, EffectSink, ToolPath } from "./chain/types.ts";
-import type { TaskOp, TaskOpsStore } from "./tasks.ts";
 
 /**
  * What a tool call reaches through its context: approvals, the task
  * operations, and the repositories features own.
  */
-export type ActStore = ApprovalPorts & TaskOpsStore & FeatureRepositories;
+export type ActStore = ApprovalPorts &
+  Pick<MessageQueue, "maxAttempts" | "fail" | "cancelThread"> &
+  Pick<ThreadQueries, "threadMessages"> &
+  FeatureRepositories;
 
 /** A message a turn wants to send; enqueued only when the turn commits. */
 export type Outgoing = Omit<Envelope, "id" | "createdAt">;
@@ -41,7 +55,9 @@ export type Outgoing = Omit<Envelope, "id" | "createdAt">;
 export type PluginsEnv = {
   file: string;
   serverRoot: string;
-  store: TaskOpsStore;
+  /** What `plugins remove` reads and commits in (ADR 0154). */
+  store: Transactional & Pick<Repositories, "tasks">;
+  tasks: { applyTaskChanges: ApplyTaskChangesPort };
   clock: Clock;
   events?: EventPublisher;
   cancels?: CancelRegistry;
@@ -50,13 +66,20 @@ export type PluginsEnv = {
 /** The task of the trigger's thread, read from the store (ADR 0160). */
 export type TaskContext = { id: string; workspace?: string };
 
+/** What a turn's tools ask of the task entity before and while they run (ADR 0206). */
+export type TaskReads = {
+  checkTaskAction: CheckTaskActionPort;
+  findDelegationFacts: FindDelegationFactsPort;
+  listTasks: ListTasksPort;
+  listSubtasks: ListSubtasksPort;
+  resolveTaskWorkspace: ResolveTaskWorkspacePort;
+};
+
 export type ActContext = {
   trigger: Envelope;
   spec: AgentSpec;
   agent: Agent;
   gate: Gate;
-  /** Normalises the folder a `create_task` names (ADR 0073). */
-  workspace: Workspace;
   /** Teams, for `team:<id>` addresses (ADR 0096); agents and workflows for the feature tools. */
   definitions: Definitions;
   /** Fresh ids for what the call creates, such as a task (ADR 0142). */
@@ -67,13 +90,15 @@ export type ActContext = {
   thread: ThreadContext;
   /** Where an `ask` is recorded and a grant used (ADR 0037). */
   approvals: SettleDeps & { store: ActStore };
+  /** The task reads the task and feedback tools use. */
+  tasks: TaskReads;
   /** Native turns buffer audit rows for the commit; agentbus writes them at once. */
   audit: (entry: AuditEntry) => void;
   outgoing: Outgoing[];
   /** Questions to the human, held like `outgoing` until the turn commits (ADR 0055). */
   questions: NewQuestion[];
   /** Task changes, held like `outgoing` until the turn commits (ADR 0065). */
-  taskOps: TaskOp[];
+  taskOps: TaskChange[];
   /** Tools from the agent's `agent.ts` (ADR 0082). */
   tools?: Map<string, AgentTool>;
   /** The native turn's capability servers (ADR 0100). */

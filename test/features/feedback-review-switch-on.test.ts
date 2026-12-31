@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
@@ -21,6 +20,8 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
@@ -120,6 +121,10 @@ function propose(fb: string, triage: string) {
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
   const definitions = fsDefinitions(agentsDir, []);
+  const gate = prolog(agentsDir, {
+    plugins: [],
+    granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
+  }).gate;
   const ctx: ActContext = {
     trigger: h.store.enqueue({
       thread,
@@ -134,12 +139,15 @@ function propose(fb: string, triage: string) {
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
     }),
-    gate: prolog(agentsDir, {
-      plugins: [],
-      granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
-    }).gate,
-    workspace: hostPorts.workspace,
+    gate,
     definitions,
+    tasks: taskApi({
+      store: h.store,
+      gate,
+      definitions,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },

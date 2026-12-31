@@ -15,7 +15,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { mapAgyCall } from "../src/adapters/out/antigravity/tool-map.ts";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
@@ -24,6 +23,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const PAGE_TOKEN = "page-token";
 const PORT = 7777;

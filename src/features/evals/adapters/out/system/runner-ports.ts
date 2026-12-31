@@ -1,21 +1,20 @@
 // The runner's task and command ports over the real task service and gate
 // (ADR 0162 §2, §4). A trial is a task created as `evals:<run>`; a case's
 // command goes through the gate as `eval_check(Target, Cmd)` before it runs.
+
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
-import {
-  cancelTask,
-  createTask,
-  TaskError,
-  type TaskServiceDeps,
-  waitForFinal,
-} from "../../../../../core/app/task-service.ts";
 import { describeDecision } from "../../../../../core/domain/gate.ts";
-import { isFinal } from "../../../../../core/domain/task.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { CancelTaskCommand } from "../../../../../core/task/commands/cancel-task/cancel-task.command.ts";
+import { CreateTaskCommand } from "../../../../../core/task/commands/create-task/create-task.command.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
+import { WaitForTaskQuery } from "../../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type { Gate } from "../../../../../ports/gate.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
 import type {
   CommandOutcome,
@@ -26,26 +25,27 @@ import type {
 /** How long one wait on a task lasts before the runner looks at the deadline again. */
 const WAIT_SLICE_SECONDS = 20;
 
-/** The service's reasons come as `TaskError`; anything else is a bug and goes up. */
+/** The service's reasons come as `RefusedError`; anything else is a bug and goes up. */
 const reason = (err: unknown) => {
-  if (err instanceof TaskError) return err.message;
+  if (err instanceof DomainError) return err.message;
   throw err;
 };
 
-export function evalTasks(
-  deps: TaskServiceDeps,
-  worktreesDir: string,
-): EvalTasks {
+export function evalTasks(deps: FeatureDeps, worktreesDir: string): EvalTasks {
   const requester = (id: string) => deps.store.tasks.get(id)?.requestedBy ?? "";
   return {
     async create(req) {
       try {
-        const task = await createTask(deps, req.requestedBy, {
-          agent: req.target,
-          input: req.input,
-          ...(req.workspace !== undefined && { workspace: req.workspace }),
-          ...(req.budgetUsd !== undefined && { budgetUsd: req.budgetUsd }),
-        });
+        const task = await deps.tasks.createTask.execute(
+          new CreateTaskCommand(
+            req.requestedBy,
+            req.target,
+            req.input,
+            "external",
+            req.workspace,
+            req.budgetUsd,
+          ),
+        );
         return {
           id: task.id,
           ...(task.budgetUsd !== undefined && { budgetUsd: task.budgetUsd }),
@@ -60,13 +60,14 @@ export function evalTasks(
       const caller = requester(id);
       for (;;) {
         const left = Math.ceil((deadline - deps.clock.now()) / 1000);
-        const task = await waitForFinal(
-          deps,
-          caller,
-          id,
-          Math.max(0, Math.min(WAIT_SLICE_SECONDS, left)),
+        const task = await deps.tasks.waitForTask.execute(
+          new WaitForTaskQuery(
+            caller,
+            id,
+            Math.max(0, Math.min(WAIT_SLICE_SECONDS, left)),
+          ),
         );
-        if (isFinal(task.state) || deps.clock.now() >= deadline) {
+        if (Task.isFinal(task.state) || deps.clock.now() >= deadline) {
           return {
             state: task.state,
             result: task.result ?? null,
@@ -78,7 +79,9 @@ export function evalTasks(
 
     async cancel(id) {
       try {
-        await cancelTask(deps, requester(id), id);
+        await deps.tasks.cancelTask.execute(
+          new CancelTaskCommand(requester(id), id, "external"),
+        );
       } catch (err) {
         reason(err);
       }

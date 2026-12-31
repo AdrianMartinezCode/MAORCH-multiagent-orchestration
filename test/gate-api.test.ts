@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Decision, Trace } from "../src/contract/gate.ts";
@@ -14,6 +13,7 @@ import type { GateInput } from "../src/ports/gate.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
+import { createApp } from "./support/app.ts";
 
 const AUTH = { authorization: "Bearer t" };
 const spec = (id: string) => specs.find((s) => s.id === id) as never;

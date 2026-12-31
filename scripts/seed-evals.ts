@@ -7,6 +7,7 @@
 import Database from "better-sqlite3";
 import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { splitOf } from "../src/features/evals/domain/judge.ts";
+import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const DAY = 86_400_000;
 const at = (daysAgo: number, hour = 10) =>
@@ -127,7 +128,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
   const made: { id: string; agent: string; state: Spec["state"] }[] = [];
   const add = (s: Spec): string => {
     seq += 1;
-    const task = t.create({
+    const task = seedTask(t, {
       agent: s.agent,
       ...(s.team && { team: s.team }),
       requestedBy: s.parent ? "lead" : "human",
@@ -135,9 +136,10 @@ export function seedEvals(store: SqliteStore, path: string): void {
       input: `Demo task ${seq} for ${s.agent}`,
       budgetUsd: 2,
     });
-    t.setState(task.id, "working");
+    moveTask(t, task.id, "working");
     t.addCost(task.id, s.cost);
-    t.setState(
+    moveTask(
+      t,
       task.id,
       s.state,
       s.state === "completed"
@@ -298,15 +300,15 @@ export function seedEvals(store: SqliteStore, path: string): void {
     });
     for (const [caseId, passes] of Object.entries(cases)) {
       passes.forEach((pass, i) => {
-        const task = t.create({
+        const task = seedTask(t, {
           agent: target,
           requestedBy: `evals:${id}`,
           input: `Trial ${i + 1} of ${caseId}`,
           budgetUsd: 1,
         });
-        t.setState(task.id, "working");
+        moveTask(t, task.id, "working");
         t.addCost(task.id, 0.15);
-        t.setState(task.id, "completed", { result: "Done." });
+        moveTask(t, task.id, "completed", { result: "Done." });
         cost += 0.15;
         const row = (
           dimension: string,

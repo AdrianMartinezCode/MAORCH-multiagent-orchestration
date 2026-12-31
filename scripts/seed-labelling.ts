@@ -7,6 +7,7 @@ import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { loadRubrics } from "../src/features/evals/adapters/out/fs/rubrics.ts";
 import { splitOf } from "../src/features/evals/domain/judge.ts";
 import type { LabelJob } from "../src/features/evals/ports/store.ts";
+import { moveTask, seedTask } from "../test/support/seed-task.ts";
 import { JUDGE_MODEL, SHA_OVERALL } from "./seed-evals.ts";
 
 const REPO = join(fileURLToPath(import.meta.url), "..", "..");
@@ -47,15 +48,15 @@ export function seedLabelling(store: SqliteStore): void {
     });
   };
   const labellingTask = (taskId: string, cost: number, done: boolean) => {
-    const task = tasks.create({
+    const task = seedTask(tasks, {
       agent: LABELLER,
       requestedBy: "evals:label",
       input: `Label overall of ${taskId}`,
       budgetUsd: 1,
     });
-    tasks.setState(task.id, "working");
+    moveTask(tasks, task.id, "working");
     tasks.addCost(task.id, cost);
-    if (done) tasks.setState(task.id, "completed", { result: "Labelled." });
+    if (done) moveTask(tasks, task.id, "completed", { result: "Labelled." });
     return task.id;
   };
   const job = (
@@ -194,14 +195,14 @@ export function seedLabelling(store: SqliteStore): void {
     pid: null,
     host: null,
   });
-  const held = tasks.create({
+  const held = seedTask(tasks, {
     agent: "architect",
     requestedBy: `evals:${run}`,
     input: "Held-out trial",
     budgetUsd: 1,
   });
-  tasks.setState(held.id, "working");
-  tasks.setState(held.id, "completed", { result: "Done." });
+  moveTask(tasks, held.id, "working");
+  moveTask(tasks, held.id, "completed", { result: "Done." });
   // Its trial row: a task of a run stays out of the scorecards.
   evals.addResult({
     id: `${run}-trial`,

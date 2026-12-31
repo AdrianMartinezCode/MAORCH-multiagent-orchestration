@@ -9,6 +9,7 @@ import {
 import { splitOf } from "../../../src/features/evals/domain/judge.ts";
 import { itemState } from "../../../src/features/evals/domain/labelling.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import { moveTask } from "../../support/seed-task.ts";
 import {
   CURRENT,
   deps,
@@ -133,7 +134,7 @@ describe("labellingTick across rubric versions", () => {
   it("makes no task for an item with a working job at another version", async () => {
     queue("t_a");
     job(SHA, "working");
-    store.tasks.setState("t_old", "working");
+    moveTask(store.tasks, "t_old", "working");
     settings({ maxRunning: 5 });
     await tick();
     expect(made()).toEqual([]);

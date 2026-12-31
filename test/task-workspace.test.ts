@@ -18,12 +18,35 @@ import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
 import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { createTask, listAgents } from "../src/core/app/task-service.ts";
+import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
+import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
+import type { TaskModule } from "../src/main/task.module.ts";
+
+type Deps = { tasks: TaskModule };
+const createTask = (
+  { tasks }: Deps,
+  caller: Caller,
+  req: { agent: string; input: string; workspace?: string },
+) =>
+  tasks.createTask.execute(
+    new CreateTaskCommand(
+      caller,
+      req.agent,
+      req.input,
+      "external",
+      req.workspace,
+    ),
+  );
+const listAgents = ({ tasks }: Deps, caller: Caller) =>
+  tasks.listAgents.execute(new ListAgentsQuery(caller));
+
 import { toAction } from "../src/core/app/tools.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { withTasks } from "./support/tasks.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -81,14 +104,15 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const deps = () => ({
-  clock: systemClock,
-  ids: systemIds,
-  store,
-  definitions: fsDefinitions(agentsDir),
-  workspace: hostPorts.workspace,
-  ...prolog(agentsDir),
-});
+const deps = () =>
+  withTasks({
+    clock: systemClock,
+    ids: systemIds,
+    store,
+    definitions: fsDefinitions(agentsDir),
+    workspace: hostPorts.workspace,
+    ...prolog(agentsDir),
+  });
 const term = "external:term" as const;
 
 describe("taskWorkspace", () => {

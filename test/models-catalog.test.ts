@@ -211,6 +211,7 @@ describe("pnpm cli models", () => {
       modelsCommand(
         {
           store: undefined as never,
+          tasks: undefined as never,
           agentsDir: join(root, "agents"),
           definitions: fsDefinitions(join(root, "agents")),
           out: (l) => lines.push(l),
@@ -263,6 +264,7 @@ describe("pnpm cli models", () => {
       modelsCommand(
         {
           store: undefined as never,
+          tasks: undefined as never,
           agentsDir: join(root, "agents"),
           definitions: fsDefinitions(join(root, "agents")),
           out: (l) => lines.push(l),

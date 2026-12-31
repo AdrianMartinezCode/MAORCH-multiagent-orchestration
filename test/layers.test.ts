@@ -14,6 +14,7 @@ import {
   classify,
   findViolations,
   legacyViolations,
+  missingTests,
   type OldNames,
   PORT_KINDS,
   pruneLegacy,
@@ -54,6 +55,13 @@ it("the legacy files are exactly the listed ones", () => {
     legacyViolations(sources(), listed),
     "new code follows docs/standards; `pnpm layers:prune` drops moved files",
   ).toEqual([]);
+});
+
+it("every use case has a test under its entity", () => {
+  const tests = readdirSync(join(root, "test/core"), { recursive: true }).map(
+    (rel) => `test/core/${String(rel).replaceAll("\\", "/")}`,
+  );
+  expect(missingTests(sources(), tests)).toEqual([]);
 });
 
 it("every listed legacy app import is still used", () => {
@@ -263,7 +271,7 @@ it("new-layout files import only what their layer may", () => {
       ],
       [
         USE_CASE,
-        "export class CreateTaskUseCase {}",
+        "export class CreateTaskUseCase implements CreateTaskPort {}",
         [SHARED, MODEL, IN, OUT, COMMAND, PRIVATE, registry, G_MODEL].concat([
           G_IN,
           G_COMMAND,
@@ -314,6 +322,37 @@ it("new-layout files import only what their layer may", () => {
     ],
     { [`${DEMO}/index.ts`]: 'export const f = { dependsOn: ["other"] };' },
   );
+});
+
+/**
+ * Expects a file of `domain` to be refused every port, those of src/ports and
+ * those of an entity, imported as a value or as a type only.
+ */
+function expectNoPorts(domain: string) {
+  const file = `${domain}/model/x.ts`;
+  const typed = `${domain}/model/y.ts`;
+  const gate = "src/ports/gate.ts";
+  const rel = posix.relative(posix.dirname(typed), gate);
+  const files = {
+    [file]: importing(file, [gate, IN, OUT]),
+    [typed]: `import type { Gate } from "${rel}";`,
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      `import: ${file} -> ${gate}`,
+      `import: ${file} -> ${IN}`,
+      `import: ${file} -> ${OUT}`,
+      `import: ${typed} -> ${gate}`,
+    ].sort(),
+  );
+}
+
+it("a migrated entity's domain imports no port", () => {
+  expectNoPorts(`${TASK}/domain`);
+});
+
+it("a migrated feature's domain imports no port", () => {
+  expectNoPorts(`${DEMO}/domain`);
 });
 
 it("legacy and outer layers reach only the new files they may", () => {
@@ -485,6 +524,7 @@ it("a suffix must be known and sit in its folder", () => {
     ["src/core/shared/a.module.ts", "const aModule = 1", "module"],
     ["src/core/engine/a.error.ts", "class AError", "error"],
     ["src/core/engine/a.route.ts", "", "route"],
+    ["src/core/engine/a.routes.ts", "", "routes"],
     ["src/core/engine/a.use-case.ts", "class AUseCase", "use-case"],
     [
       `${TASK}/queries/create-task/create-task.command.ts`,
@@ -511,11 +551,16 @@ it("a suffix must be known and sit in its folder", () => {
     ["src/adapters/out/sqlite/a.mapper.ts", "", ""],
     ["src/adapters/in/http/a.route.ts", "", ""],
     ["src/adapters/in/http/a.tool.ts", "", ""],
+    ["src/adapters/in/http/a/a.routes.ts", "", ""],
+    ["src/adapters/in/mcp/a/a.tools.ts", "", ""],
     ["src/adapters/in/http/a.cli.ts", "", ""],
     ["src/adapters/in/http/a.request.ts", "class ARequest", ""],
     ["src/adapters/in/http/a.response.ts", "type AResponse = 1", ""],
     ["src/main/task.module.ts", "const taskModule = 1", ""],
     ["src/main/demo.module.ts", "function demoModule() {}", ""],
+    ["src/adapters/in/mcp/a.args.ts", "", ""],
+    ["src/core/shared/a.args.ts", "", "args"],
+    ["src/core/engine/a.response.ts", "type AResponse = 1", ""],
   ]);
 });
 
@@ -530,7 +575,11 @@ it("a folder requires its kind of file, reported instead of the suffix", () => {
     [`${TASK}/domain/model/b.error.ts`, "class BError", "no suffix"],
     [`${TASK}/domain/model/c.thing.ts`, "", "no suffix"],
     [`${UC}/close-task.command.ts`, "class CloseTaskCommand", "create-task"],
-    [`${UC}/other.use-case.ts`, "class OtherUseCase", "create-task"],
+    [
+      `${UC}/other.use-case.ts`,
+      "class OtherUseCase implements OtherPort {}",
+      "create-task",
+    ],
     [
       `${TASK}/queries/find-task/list-task.query.ts`,
       "class ListTaskQuery",
@@ -546,7 +595,7 @@ it("a folder requires its kind of file, reported instead of the suffix", () => {
 
 it("a file exports the name its basename says", () => {
   const files = {
-    [USE_CASE]: "export class CreateTask {}",
+    [USE_CASE]: "export class CreateTask implements CreateTaskPort {}",
     [OUT]: "export class Other {}",
     [`${TASK}/ports/out/unit-of-work.ts`]: "export {};",
     [`${TASK}/domain/errors/a.error.ts`]: "export type AError = string;",
@@ -754,6 +803,146 @@ it("a port in ports/out names no technology", () => {
       `banned: ${prolog} -> prolog`,
     ].sort(),
   );
+});
+
+const STORE_PORT = "src/ports/store/store.ts";
+
+it("an entry point in an entity folder imports no store", () => {
+  const route = "src/adapters/in/http/task/a.ts";
+  const tool = "src/adapters/in/mcp/task/b.ts";
+  const reader = "src/adapters/in/http/task/c.ts";
+  const flat = "src/adapters/in/http/x-route.ts";
+  const files = {
+    [route]: importing(route, [STORE_PORT]),
+    [tool]: importing(tool, [STORE_PORT]),
+    [reader]: importing(reader, ["src/ports/definitions.ts"]),
+    [flat]: importing(flat, [STORE_PORT]),
+  };
+  expect(findViolations(files)).toEqual([
+    `store: ${route} -> ${STORE_PORT}`,
+    `store: ${tool} -> ${STORE_PORT}`,
+  ]);
+});
+
+it("a store import can be listed as an old name until it is gone", () => {
+  const file = "src/adapters/in/http/task/a.ts";
+  const listed = { [file]: [`store: ${STORE_PORT}`] };
+  const using = { [file]: importing(file, [STORE_PORT]) };
+  expect(applyOldNames(findViolations(using), listed)).toEqual([]);
+  expect(applyOldNames(findViolations({ [file]: "" }), listed)).toEqual([
+    `old-name-gone: ${file} -> store: ${STORE_PORT}`,
+  ]);
+});
+
+it("an entry point sits in the folder of the entity that owns it", () => {
+  const http = "src/adapters/in/http";
+  const mcp = "src/adapters/in/mcp";
+  const cli = "src/adapters/in/cli";
+  // [entry point, its owner when it sits elsewhere, "" when it is fine]
+  const rows: [string, string][] = [
+    [`${http}/task/list-agents.route.ts`, "agent"],
+    [`${mcp}/agent/list-agents.tool.ts`, ""],
+    // The use case of that name wins over the word `task`.
+    [`${mcp}/agent/resolve-task-target.tool.ts`, ""],
+    [`${http}/agent/stream-task.route.ts`, "task"],
+    [`${http}/task/stream-task.route.ts`, ""],
+    [`${http}/agent/stream-tasks.route.ts`, "task"],
+    [`${http}/agent/task.routes.ts`, "task"],
+    [`${mcp}/task/agent.tools.ts`, "agent"],
+    [`${cli}/task/list-agents.cli.ts`, "agent"],
+    [`${http}/agent/health.route.ts`, ""], // names no entity
+    [`${http}/gate/agent-task.route.ts`, ""], // names two: undecided
+  ];
+  const request = `${http}/task/list-agents.request.ts`; // no entry point
+  const files: Record<string, string> = {
+    [`${TASK}/queries/list-tasks/a.ts`]: "",
+    "src/core/agent/queries/list-agents/a.ts": "",
+    "src/core/agent/queries/resolve-task-target/a.ts": "",
+    [request]: "export class ListAgentsRequest {}",
+  };
+  for (const [file] of rows) files[file] = "";
+  const expected = rows.flatMap(([file, owner]) =>
+    owner ? [`entity: ${file} -> ${owner}`] : [],
+  );
+  expect(findViolations(files)).toEqual(expected.sort());
+});
+
+it("a use case implements its in port", () => {
+  expectNames("implements", [
+    [USE_CASE, "class CreateTaskUseCase {}", "Port"],
+    [
+      `${TASK}/commands/drop-task/drop-task.use-case.ts`,
+      "class DropTaskUseCase implements Disposable {}",
+      "Port",
+    ],
+    [
+      `${TASK}/commands/close-task/close-task.use-case.ts`,
+      "class CloseTaskUseCase implements CloseTaskPort {}",
+      "",
+    ],
+    [
+      `${TASK}/queries/find-task/find-task.use-case.ts`,
+      "class FindTaskUseCase\n  implements\n    FindTaskPort\n{}",
+      "",
+    ],
+  ]);
+});
+
+it("an in port extends UseCase of a command or a query", () => {
+  const port = (name: string) => `${TASK}/ports/in/${name}.port.ts`;
+  expectNames("extends", [
+    [IN, "interface CreateTaskPort {}", "UseCase"],
+    [
+      port("drop-task"),
+      "interface DropTaskPort extends UseCase<string, void> {}",
+      "UseCase",
+    ],
+    [
+      port("close-task"),
+      "interface CloseTaskPort extends UseCase<CloseTaskCommand, void> {}",
+      "",
+    ],
+    [
+      port("find-task"),
+      "interface FindTaskPort extends UseCase<FindTaskQuery, Task> {}",
+      "",
+    ],
+    [
+      port("list-tasks"),
+      "interface ListTasksPort\n  extends UseCase<\n    ListTasksQuery,\n    Task[]\n  > {}",
+      "",
+    ],
+  ]);
+});
+
+it("a use case without a test is reported", () => {
+  const query = `${TASK}/queries/find-task/find-task.use-case.ts`;
+  const files = { [USE_CASE]: "", [query]: "", [COMMAND]: "" };
+  expect(missingTests(files, [])).toEqual([
+    `untested: ${USE_CASE} -> test/core/task/create-task.test.ts`,
+    `untested: ${query} -> test/core/task/find-task.test.ts`,
+  ]);
+});
+
+it("a use case with a test under its entity is not reported", () => {
+  const tests = ["test/core/task/create-task.test.ts"];
+  expect(missingTests({ [USE_CASE]: "" }, tests)).toEqual([]);
+});
+
+it("a test in another entity's folder does not count", () => {
+  const tests = ["test/core/gate/create-task.test.ts"];
+  expect(missingTests({ [USE_CASE]: "" }, tests)).toEqual([
+    `untested: ${USE_CASE} -> test/core/task/create-task.test.ts`,
+  ]);
+});
+
+it("a feature's use case is tested under the feature's id", () => {
+  const file = `${DEMO}/commands/run-demo/run-demo.use-case.ts`;
+  expect(missingTests({ [file]: "" }, [])).toEqual([
+    `untested: ${file} -> test/core/demo/run-demo.test.ts`,
+  ]);
+  const tests = ["test/core/demo/run-demo.test.ts"];
+  expect(missingTests({ [file]: "" }, tests)).toEqual([]);
 });
 
 it("core does not call performance.now()", () => {

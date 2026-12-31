@@ -1,22 +1,15 @@
 // Feedback over HTTP (ADR 0126): the human rates a finished task from the
 // page or a script, and reads all feedback with what was done about it.
+
 import type { Context, Hono } from "hono";
 import { bearer } from "../../../../../adapters/in/http/auth.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../../../core/app/task-service.ts";
+import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { parseReactionsBody, readReactions } from "../../../app/reactions.ts";
 import { giveFeedback, listFeedback } from "../../../app/service.ts";
 import { feedbackView } from "../../../app/view.ts";
 import type { ReactionReader } from "../../../ports/reader.ts";
-
-const STATUS = {
-  not_found: 404,
-  denied: 403,
-  bad_request: 400,
-  conflict: 409,
-} as const;
 
 let reader: ReactionReader | null = null;
 
@@ -30,12 +23,11 @@ export function setReactionReader(next: ReactionReader | null): void {
 }
 
 function fail(c: Context, e: unknown) {
-  if (e instanceof TaskError)
-    return c.json({ error: e.message }, STATUS[e.code]);
+  if (e instanceof DomainError) return refusal(c, e);
   throw e;
 }
 
-export function feedbackRoutes(app: Hono, deps: TaskServiceDeps): void {
+export function feedbackRoutes(app: Hono, deps: FeatureDeps): void {
   app.get("/api/feedback", (c) => {
     const limit = Number(c.req.query("limit") ?? 50);
     if (!Number.isInteger(limit) || limit <= 0) {
@@ -83,7 +75,12 @@ export function feedbackRoutes(app: Hono, deps: TaskServiceDeps): void {
       );
     } else {
       void readReactions(
-        { store: deps.store, reader: read, clock: deps.clock },
+        {
+          store: deps.store,
+          tasks: deps.tasks,
+          reader: read,
+          clock: deps.clock,
+        },
         caller,
         body,
       );

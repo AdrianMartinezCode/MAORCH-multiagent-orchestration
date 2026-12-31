@@ -29,10 +29,10 @@ The live server runs from the main checkout, which is not updated until the last
 
 | # | Epic | Contents | State |
 | --- | --- | --- | --- |
-| E0 | Ground | Standards land; `core/shared` base types; zod as a dependency; the layer test learns the new layout, names and kinds, with a list of legacy paths that only shrinks; a golden of the HTTP API and the MCP tool lists | built, reviewed and verified |
-| E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | built, reviewed and verified |
-| E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | in progress ([plan](e2-task.md)) |
-| E3 | Approval and question | `core/approval`, `core/question`, both features merged in | |
+| E0 | Ground | Standards land; `core/shared` base types; zod as a dependency; the layer test learns the new layout, names and kinds, with a list of legacy paths that only shrinks; a golden of the HTTP API and the MCP tool lists | on `main` (PR 273) |
+| E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | on `main` (PR 273) |
+| E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | done ([plan](e2-task.md)) |
+| E3 | Approval and question | Spec: [e3-approval-question.md](e3-approval-question.md). `core/approval`, `core/question`, both features merged in | |
 | E4 | Agent, team, plugin ids | `core/agent`, `core/plugin`, `Definitions` split | |
 | E5 | Message, schedule, subscription | `core/message`, `core/schedule`, `core/subscription` | |
 | E6 | Gate | `core/gate`, `ActionPolicy` | |
@@ -46,7 +46,13 @@ The live server runs from the main checkout, which is not updated until the last
 - E0: a feature's `index.ts` is its module and may build its own use cases; `contract` and `sdk` may not import `ports/out`, so shared row types live in `domain/model/`; domain services keep a suffix.
 - E1: an out port may not name a technology, checked against the folders of `adapters/out/`; `memory` is excepted, since the feature has that name. The port that reads the human's Claude Code notes is named after the notes, not after Claude (E8).
 
+- E2, from the pilot's review: commands inside a larger transaction; what is a step and what is a rule; changes of state in the domain (`Task.move`), not in the repository; queries return entities and a `Response` shapes them; entry points know in ports only; the tools of a turn; narrow dependencies; fakes of in ports.
+
 ## Found on the way
 
 - The contract golden can only show a change where time passes the same way: each generated id moves its clock by one second, so generating one id more or fewer shifts times. If only times shift, count the ids before re-recording.
+- `accepts_tasks_from` is decided twice: by `list-agents` for the listing and by `rules/features/tasks.pl` for the decision. They differ for a caller such as `evals:label`. E6 (gate) makes it one.
+- `cancel-task.route.ts` reads the repository until `cancelThread` is a use case (E7); it is the one entry point on the layer test's list. `ChangeTasks` takes the whole `CancelRegistry`, a class, until then too.
+- `core/shared/teams-for.ts` loads teams for an address. It belongs with teams, and goes there in E4.
+- Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.

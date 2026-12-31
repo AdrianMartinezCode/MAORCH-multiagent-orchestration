@@ -11,14 +11,13 @@ import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
 import type { Agent } from "../../domain/agent.ts";
 import { turnInfo } from "../../domain/agent-code.ts";
 import type { Envelope } from "../../domain/types.ts";
-import type { ActStore } from "../act.ts";
+import type { ActStore, TaskReads } from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, commitTurn } from "../commit.ts";
+import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
 import { threadContext } from "../thread-context.ts";
 import { whenFree } from "../when-free.ts";
@@ -30,11 +29,12 @@ export type CodeRunnerDeps = {
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  /** What the turn's commit and its tools ask of the task entity. */
+  tasks: CommitTasks & TaskReads;
   gate: Gate;
   actionKey: ActionKey;
   ids: Ids;
   clock: Clock;
-  workspace: Workspace;
   definitions: Definitions;
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */
@@ -98,7 +98,7 @@ export class CodeRunner implements AgentRunner {
         taskOps: fx.taskOps,
       };
       await whenFree(clock, "commit turn", () =>
-        commitTurn(store, commit, events),
+        commitTurn(store, commit, this.deps.tasks, events),
       );
       return { status: "done", output };
     } catch (err) {

@@ -15,19 +15,19 @@ import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import {
-  cancelTask,
-  createTask,
-  replyTask,
-  type TaskServiceDeps,
-} from "../../src/core/app/task-service.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
+import type { ActionOrigin } from "../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
+import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
+import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
+import type { TaskModule } from "../../src/main/task.module.ts";
 import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
+import { taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
 const world = new World();
@@ -126,13 +126,21 @@ async function viaAgentbus(
     message: world.trigger(thread),
     workdir: world.root,
   });
+  const definitions = fsDefinitions(world.agentsDir);
   const deps = {
     store: world.store,
+    tasks: taskApi({
+      store: world.store,
+      gate,
+      definitions,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     gate,
     events: new EventBus(),
     actionKey: hostPorts.actionKey,
     workspace: hostPorts.workspace,
-    definitions: fsDefinitions(world.agentsDir),
+    definitions,
     ids: hostPorts.ids,
     clock: systemClock,
   };
@@ -215,11 +223,16 @@ it.each([
 });
 
 const taskCalls = {
-  createTask: (deps: TaskServiceDeps) =>
-    createTask(deps, "external:cli", { agent: "writer", input: "Write it" }),
-  replyTask: (deps: TaskServiceDeps) =>
-    replyTask(deps, "lead", T.child, "README.md"),
-  cancelTask: (deps: TaskServiceDeps) => cancelTask(deps, "lead", T.open),
+  createTask: (tasks: TaskModule, origin: ActionOrigin) =>
+    tasks.createTask.execute(
+      new CreateTaskCommand("external:cli", "writer", "Write it", origin),
+    ),
+  replyTask: (tasks: TaskModule, origin: ActionOrigin) =>
+    tasks.replyTask.execute(
+      new ReplyTaskCommand("lead", T.child, "README.md", origin),
+    ),
+  cancelTask: (tasks: TaskModule, origin: ActionOrigin) =>
+    tasks.cancelTask.execute(new CancelTaskCommand("lead", T.open, origin)),
 };
 const allTasks = () => world.store.tasks.list({ limit: 10_000 });
 
@@ -234,8 +247,8 @@ it.each(
   const effects = newEffectSink();
   const before = allTasks();
   await expect(
-    taskCalls[name]({ ...deps, path, effects }),
-  ).rejects.toMatchObject({ code: "denied" });
+    taskCalls[name](taskApi({ ...deps, effects }), path),
+  ).rejects.toMatchObject({ kind: "denied" });
   expect(effects.effects).toEqual([]);
   expect(allTasks()).toEqual(before);
 });
@@ -246,7 +259,7 @@ it.each([
 ] as const)("%s %s: an allow records one effect", async (path, name, kind) => {
   const { deps } = world.taskDeps(ALLOW);
   const effects = newEffectSink();
-  await taskCalls[name]({ ...deps, path, effects });
+  await taskCalls[name](taskApi({ ...deps, effects }), path);
   expect(effects.effects).toEqual([{ kind }]);
 });
 
@@ -268,11 +281,16 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the code tool's handler, called by core:execute",
   "src/core/app/capability-tool.ts":
     "the capability tool's handler, called by core:execute",
-  "src/core/app/task-service.ts":
-    "apply, reached only from the gated effect thunk",
-  "src/core/app/tasks.ts": "where applyTaskOps is defined",
   "src/core/app/commit.ts": "commits a turn's held effects",
-  "src/features/tasks/app/execute.ts":
+  "src/core/task/commands/change-tasks/change-tasks.use-case.ts":
+    "applies and announces; its callers are listed here too",
+  "src/core/task/commands/create-task/create-task.use-case.ts":
+    "after authorize-action resolves, which throws unless the gate allows",
+  "src/core/task/commands/reply-task/reply-task.use-case.ts":
+    "after authorize-action resolves, which throws unless the gate allows",
+  "src/core/task/commands/cancel-task/cancel-task.use-case.ts":
+    "after authorize-action resolves, which throws unless the gate allows",
+  "src/core/engine/task-tools/execute-task.ts":
     "the task tools' effect, called only by core:execute",
   "src/features/evals/adapters/in/mcp/team-tools.ts":
     "propose_change's effect, run only after the human's grant (ADR 0162)",
@@ -286,7 +304,7 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
 };
 const EFFECT_WRITE =
-  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|applyTaskOps\(|session\.call\(|tool\.run\(/;
+  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;
 
 it("effects are written only where the allow-list says", () => {
   const root = join(import.meta.dirname, "..", "..");

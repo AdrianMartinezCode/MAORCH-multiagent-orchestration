@@ -14,6 +14,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UsageError } from "../../src/adapters/in/cli/commands.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { Task } from "../../src/core/task/domain/model/task.ts";
 import {
   dryRunCommand,
   FEEDBACK_CLI,
@@ -30,7 +31,7 @@ import type {
   ReaderOutput,
 } from "../../src/features/feedback/ports/reader.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Task } from "../../src/ports/store/task.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 
 const T_END = "2026-03-01T10:00:00.000Z";
 const T_AFTER = "2026-03-01T10:05:00.000Z";
@@ -353,14 +354,14 @@ describe("pnpm cli feedback reactions dry-run", () => {
   /** A migrated DB holding t_1, finished at T_END, closed again. */
   function fixtureDb() {
     const store = new SqliteStore(dbPath);
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_1",
       agent: "writer",
       requestedBy: "external:term",
       input: "Draft the intro.",
     });
-    store.tasks.setState("t_1", "working");
-    store.tasks.setState("t_1", "completed", { result: "The draft." });
+    moveTask(store.tasks, "t_1", "working");
+    moveTask(store.tasks, "t_1", "completed", { result: "The draft." });
     const db = new Database(dbPath);
     db.prepare("UPDATE tasks SET updated_at = ? WHERE id = ?").run(
       T_END,

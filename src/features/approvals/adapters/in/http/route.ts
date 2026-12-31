@@ -7,13 +7,13 @@ import {
   dismissIfStale,
   emitDismissed,
 } from "../../../../../core/app/dismiss.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 /**
  * `GET /api/approvals` lists pending requests; `POST /api/approvals/:id`
  * with `{ approve, reason? }` decides one (ADR 0037).
  */
-export function approvalRoutes(app: Hono, deps: TaskServiceDeps): void {
+export function approvalRoutes(app: Hono, deps: FeatureDeps): void {
   app.get("/api/approvals", (c) => c.json(deps.store.approvals.pending()));
 
   app.post("/api/approvals/:id", async (c) => {

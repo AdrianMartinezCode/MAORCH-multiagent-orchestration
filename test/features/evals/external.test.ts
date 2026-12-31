@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import { evalsExternal } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import { SAMPLE_MAX_ITEMS } from "../../../src/features/evals/app/sample.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import type { RunRecord } from "../../../src/features/evals/domain/run-view.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { registry } from "../../../src/features/registry.ts";
 
 let root: string;
@@ -75,7 +75,7 @@ const tool = (name: string) => {
   if (!t) throw new Error(`no tool ${name}`);
   return t;
 };
-const deps = () => ({ store }) as unknown as TaskServiceDeps;
+const deps = () => ({ store }) as unknown as FeatureDeps;
 const call = (caller: string, name: string, args: Record<string, unknown>) =>
   tool(name).call(deps(), caller, args, "");
 

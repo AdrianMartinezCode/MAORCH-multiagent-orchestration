@@ -142,7 +142,7 @@ describe("the Claude notes block of a turn", () => {
     }) as AgentSpec;
   const turn = () => ({
     memoryRoot: join(root, "mem"),
-    store: { tasks: { get: () => null } } as unknown as Store,
+    store: { tasks: { ofThread: () => null } } as unknown as Store,
     thread: "t-main",
     pluginAgentsOf: () => null,
   });

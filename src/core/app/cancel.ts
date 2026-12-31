@@ -3,8 +3,11 @@
 
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
+import type { MessageQueue } from "../../ports/store/queue.ts";
+import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import { CancelThreadTaskCommand } from "../task/commands/cancel-thread-task/cancel-thread-task.command.ts";
+import type { CancelThreadTaskPort } from "../task/ports/in/cancel-thread-task.port.ts";
 import { emitCancelled, endThread } from "./dismiss.ts";
-import { type TaskOpsStore, taskThreadCancelled } from "./tasks.ts";
 
 export const CANCELLED = "cancelled by the human";
 
@@ -86,7 +89,10 @@ export class CancelRegistry {
  */
 export function cancelThread(
   deps: {
-    store: TaskOpsStore;
+    store: Transactional &
+      Pick<MessageQueue, "cancelThread"> &
+      Pick<Repositories, "approvals" | "questions">;
+    tasks: { cancelThreadTask: CancelThreadTaskPort };
     cancels?: CancelRegistry;
     events?: EventPublisher;
   },
@@ -97,7 +103,9 @@ export function cancelThread(
   );
   const stopped = deps.cancels?.abort(own.ids) ?? 0;
   // Tasks below this one stop too (ADR 0090).
-  const subtasks = taskThreadCancelled(deps.store, thread, deps.events);
+  const subtasks = deps.tasks.cancelThreadTask.execute(
+    new CancelThreadTaskCommand(thread),
+  );
   const ended = [own, ...subtasks];
   emitCancelled(deps, ended);
   const dismissed = ended.reduce(

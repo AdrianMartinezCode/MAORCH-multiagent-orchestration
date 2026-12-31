@@ -18,6 +18,7 @@ import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
 import { teams } from "../adapters/in/cli/teams-command.ts";
 import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";
 import {
   openReadOnlyStore,
@@ -25,15 +26,17 @@ import {
 } from "../adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
-import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
+import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
 import {
   registeredRoots,
   registryFileFor,
 } from "../features/plugins/adapters/out/fs/wiring.ts";
+import { agentModule } from "./agent.module.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
+import { gateModule } from "./gate.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -42,6 +45,11 @@ import {
   systemClock,
   systemIds,
 } from "./run.ts";
+import { taskModule } from "./task.module.ts";
+import {
+  type TaskLifecycleModule,
+  taskLifecycleModule,
+} from "./task-lifecycle.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -214,8 +222,15 @@ export async function main(
     return 2;
   }
   const store = new SqliteStore(values.db, limits);
+  // No listeners here: a command's events reach nobody.
+  const tasks = taskLifecycleModule({
+    store,
+    events: new EventBus(),
+    clock: systemClock,
+  });
   const ctx: CommandContext = {
     store,
+    tasks,
     db: values.db,
     agentsDir: values.agents,
     definitions: definitionsOf(values.agents, values.db, io),
@@ -338,7 +353,7 @@ export async function main(
             flags: { ...values, fact: undefined },
             err: io.err,
             taskDeps: () =>
-              taskDeps(store, values.agents, values.db, values.worktrees),
+              taskDeps({ ...ctx, tasks }, values.db, values.worktrees),
           },
           rest,
         );
@@ -429,11 +444,16 @@ function definitionsOf(agentsDir: string, db: string, io: MainIO) {
  * that starts tasks. The tasks run in a `serve` on the same database.
  */
 async function taskDeps(
-  store: SqliteStore,
-  agentsDir: string,
+  {
+    store,
+    tasks,
+    agentsDir,
+  }: Pick<CommandContext, "store" | "agentsDir"> & {
+    tasks: TaskLifecycleModule;
+  },
   db: string,
   worktreesDir?: string,
-): Promise<TaskServiceDeps> {
+): Promise<FeatureDeps> {
   const { serverRoot } = corePluginRoot(agentsDir);
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
   const { gate } = prologDeps({
@@ -443,10 +463,23 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
+  const definitions = fsDefinitions(agentsDir, plugins);
   return {
     store,
+    // No listeners here, as above.
+    tasks: taskModule({
+      lifecycle: tasks,
+      store,
+      ...gateModule({ gate, store }),
+      ...agentModule({ definitions }),
+      definitions,
+      workspace: gitWorkspace,
+      clock: systemClock,
+      ids: systemIds,
+      events: new EventBus(),
+    }),
     gate,
-    definitions: fsDefinitions(agentsDir, plugins),
+    definitions,
     workspace: gitWorkspace,
     clock: systemClock,
     ids: systemIds,

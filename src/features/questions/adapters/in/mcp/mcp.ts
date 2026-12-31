@@ -3,7 +3,7 @@
 // or applies at once when the human trusts the session (ADR 0146). This file
 // never imports `answerQuestion`; agents are never offered the tool.
 
-import { TaskError } from "../../../../../core/app/task-service.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { relayAnswer } from "../../../app/relay.ts";
 
@@ -34,9 +34,9 @@ const ANSWER_QUESTION: ExternalTool = {
       (choices !== undefined && !strings(choices)) ||
       (text !== undefined && typeof text !== "string")
     ) {
-      throw new TaskError(
+      throw new RefusedError(
         "expected question_id (string), choices? (string[]), text? (string)",
-        "bad_request",
+        "invalid",
       );
     }
     const { question, taskId, applied } = relayAnswer(deps, caller, id, {

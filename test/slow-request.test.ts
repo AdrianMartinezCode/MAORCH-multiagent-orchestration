@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { slowRequests } from "../src/adapters/in/http/slow-request.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

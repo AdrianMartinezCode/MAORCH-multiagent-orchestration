@@ -12,7 +12,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
@@ -26,13 +25,15 @@ import {
   cancelThread,
 } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { createTask } from "../src/core/app/task-service.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
+import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
@@ -118,6 +119,7 @@ function setup(
     port: opts.port ?? port,
     worktreesDir: join(root, "worktrees"),
     events: bus,
+    tasks: taskPorts(store, bus),
     bin: opts.bin ?? FAKE,
     home,
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
@@ -131,6 +133,7 @@ function setup(
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(join(root, "agents")).find((a) => a.id === id),
     runners: { "antigravity-cli": runner },
     gate: prolog(join(root, "agents")).gate,
@@ -794,7 +797,7 @@ describe("AntigravityRunner with a fake agy", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    cancelThread({ store, cancels }, "t1");
+    cancelThread({ store, tasks: taskPorts(store), cancels }, "t1");
     await run;
     expect(outcomes[0]).toMatchObject({
       status: "cancelled",
@@ -843,17 +846,15 @@ describe("AntigravityRunner on agy errors", () => {
   it("fails a task for good with the clear error when agy is signed out", async () => {
     writeCoder("Prompt.", 'accepts_tasks_from: ["*"]\n');
     const agents = join(root, "agents");
-    const created = await createTask(
-      {
-        clock: systemClock,
-        ids: systemIds,
-        store,
-        definitions: fsDefinitions(agents),
-        workspace: hostPorts.workspace,
-        ...prolog(agents),
-      },
-      "external:term",
-      { agent: "coder", input: "Fix it." },
+    const created = await taskApi({
+      clock: systemClock,
+      ids: systemIds,
+      store,
+      definitions: fsDefinitions(agents),
+      workspace: hostPorts.workspace,
+      ...prolog(agents),
+    }).createTask.execute(
+      new CreateTaskCommand("external:term", "coder", "Fix it.", "external"),
     );
     const { dispatcher } = setup(signedOut);
     await dispatcher.runOnce();

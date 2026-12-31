@@ -14,11 +14,13 @@ import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import { taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -31,10 +33,11 @@ beforeEach(() => {
   store = new SqliteStore(join(dir, "agents.db"));
   setReportDeps({
     store,
+    tasks: taskPorts(store),
     definitions: fsDefinitions(AGENTS),
     ids: { taskId: () => "t_inv1" },
     events: { emit: () => {} },
-  } as unknown as TaskServiceDeps);
+  } as unknown as FeatureDeps);
 });
 afterEach(() => {
   setReportDeps(null);
@@ -74,6 +77,13 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
+    tasks: taskApi({
+      store,
+      gate,
+      definitions: fsDefinitions(AGENTS),
+      clock: systemClock,
+      ...hostPorts,
+    }),
     definitions: fsDefinitions(AGENTS),
   });
   const agent = new Agent({
@@ -83,6 +93,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     // The real agents run on claude-sdk; the dry run answers for it.
     runners: { "claude-sdk": native },
@@ -110,22 +121,22 @@ const decisions = (action: string) =>
 
 describe("a dry eval-investigate turn of eval-lead", () => {
   it("reads the report and a trace, closes it as one-off, and tells the builder", async () => {
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_b1",
       agent: "builder",
       requestedBy: "human",
       input: "Add slugify",
     });
-    store.tasks.setState("t_b1", "working");
+    moveTask(store.tasks, "t_b1", "working");
     // The builder's task stays open while a subtask runs, so it can hear.
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_sub",
       agent: "ops",
       requestedBy: "builder",
       input: "Check the server",
       parentTaskId: "t_b1",
     });
-    store.tasks.setState("t_sub", "working");
+    moveTask(store.tasks, "t_sub", "working");
 
     const first = setup("builder", [
       toolCall("report_behaviour", {

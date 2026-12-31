@@ -8,12 +8,15 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemClock } from "../src/adapters/out/system/clock.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
 import type { AgentId, Envelope } from "../src/core/domain/types.ts";
 import { wireFeatures } from "../src/main/features.ts";
+import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
 import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
 import { seedLabelling } from "./seed-labelling.ts";
@@ -91,83 +94,87 @@ function turn(
   const claimed = store.claimNext(msg.to);
   if (claimed?.id !== msg.id) throw new Error(`expected to claim ${msg.id}`);
   const sends = opts.sends ?? [];
-  return commitTurn(store, {
-    trigger: msg,
-    agent: msg.to,
-    output,
-    toolCalls: [],
-    outgoing: sends.map((s) => ({
-      thread: msg.thread,
-      from: msg.to,
-      to: s.to,
-      kind: "tell" as const,
-      body: s.body,
-      hops: msg.hops + 1,
-    })),
-    steps: [
-      ...(opts.steps ?? []),
-      ...sends.map(
-        (s): TurnStep => ({
-          kind: "tool_call",
-          name: "send_message",
+  return commitTurn(
+    store,
+    {
+      trigger: msg,
+      agent: msg.to,
+      output,
+      toolCalls: [],
+      outgoing: sends.map((s) => ({
+        thread: msg.thread,
+        from: msg.to,
+        to: s.to,
+        kind: "tell" as const,
+        body: s.body,
+        hops: msg.hops + 1,
+      })),
+      steps: [
+        ...(opts.steps ?? []),
+        ...sends.map(
+          (s): TurnStep => ({
+            kind: "tool_call",
+            name: "send_message",
+            args: { to: s.to, body: s.body },
+            decision: { decision: "allow", rule: "can_message/2" },
+          }),
+        ),
+      ],
+      // Gate decisions, as the runners write them while the turn runs.
+      audit: [
+        ...(opts.steps ?? []).flatMap((s) =>
+          s.kind === "tool_call" && !s.parent
+            ? [
+                {
+                  agent: msg.to,
+                  action: `tool:${s.name}`,
+                  args: s.args,
+                  decision: s.decision?.decision ?? ("allow" as const),
+                  rule: s.decision?.rule ?? "read_only_tool/1",
+                  messageId: msg.id,
+                },
+              ]
+            : [],
+        ),
+        ...sends.map((s) => ({
+          agent: msg.to,
+          action: "send_message",
           args: { to: s.to, body: s.body },
-          decision: { decision: "allow", rule: "can_message/2" },
-        }),
-      ),
-    ],
-    // Gate decisions, as the runners write them while the turn runs.
-    audit: [
-      ...(opts.steps ?? []).flatMap((s) =>
-        s.kind === "tool_call" && !s.parent
+          decision: "allow" as const,
+          rule: "can_message/2",
+          messageId: msg.id,
+        })),
+        ...(opts.question
           ? [
               {
                 agent: msg.to,
-                action: `tool:${s.name}`,
-                args: s.args,
-                decision: s.decision?.decision ?? ("allow" as const),
-                rule: s.decision?.rule ?? "read_only_tool/1",
+                action: "ask_human",
+                args: {
+                  question: opts.question.question,
+                  options: opts.question.options,
+                },
+                decision: "allow" as const,
+                rule: "ask_human_any/0",
                 messageId: msg.id,
               },
             ]
-          : [],
-      ),
-      ...sends.map((s) => ({
-        agent: msg.to,
-        action: "send_message",
-        args: { to: s.to, body: s.body },
-        decision: "allow" as const,
-        rule: "can_message/2",
-        messageId: msg.id,
-      })),
-      ...(opts.question
-        ? [
-            {
-              agent: msg.to,
-              action: "ask_human",
-              args: {
-                question: opts.question.question,
-                options: opts.question.options,
-              },
-              decision: "allow" as const,
-              rule: "ask_human_any/0",
-              messageId: msg.id,
-            },
-          ]
-        : []),
-    ],
-    ...(opts.metrics && { metrics: opts.metrics }),
-    ...(opts.question && {
-      questions: [
-        {
-          ...opts.question,
-          agent: msg.to,
-          thread: msg.thread,
-          messageId: msg.id,
-          multiple: false,
-        },
+          : []),
       ],
-    }),
-  });
+      ...(opts.metrics && { metrics: opts.metrics }),
+      ...(opts.question && {
+        questions: [
+          {
+            ...opts.question,
+            agent: msg.to,
+            thread: msg.thread,
+            messageId: msg.id,
+            multiple: false,
+          },
+        ],
+      }),
+    },
+    taskLifecycleModule({ store, events: new EventBus(), clock: systemClock }),
+  );
 }
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.

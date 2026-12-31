@@ -5,16 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import {
-  applyTaskOps,
-  settleAfterCommit,
-  taskRunStarted,
-} from "../../../src/core/app/tasks.ts";
 import { findStalled } from "../../../src/core/app/watchdog.ts";
+import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
+import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import {
   liveRuns,
   runStarterFor,
@@ -24,6 +21,7 @@ import { runEndMessage } from "../../../src/features/evals/app/run-end.ts";
 import type { RunReport } from "../../../src/features/evals/app/runner.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import { summarizeRun } from "../../../src/features/evals/domain/summary.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 
 const report = (o: Partial<RunReport> = {}): RunReport => ({
@@ -92,7 +90,7 @@ describe("the run starter's end message", () => {
   const world = () => {
     const store = new SqliteStore(join(tmp, `${Math.random()}.db`));
     store.transaction(() =>
-      applyTaskOps(store, [
+      applyChanges(store, [
         {
           op: "create",
           id: "t_lead",
@@ -105,10 +103,11 @@ describe("the run starter's end message", () => {
     const events: unknown[] = [];
     const deps = {
       store,
+      tasks: taskPorts(store),
       events: { emit: (e: unknown) => void events.push(e) },
-    } as unknown as TaskServiceDeps;
+    } as unknown as FeatureDeps;
     const fake =
-      (done: Promise<RunReport>): ((d: TaskServiceDeps) => EvalsService) =>
+      (done: Promise<RunReport>): ((d: FeatureDeps) => EvalsService) =>
       () =>
         ({
           startRun: () => ({ runId: "e_1", done, cancel: () => {} }),
@@ -162,14 +161,16 @@ describe("the run starter's end message", () => {
   const leadTurn = (w: ReturnType<typeof world>, done: Promise<RunReport>) => {
     const message = w.store.claimNext("eval-lead");
     if (!message) throw new Error("nothing to claim");
-    taskRunStarted(w.store, message);
+    taskPorts(w.store).startTaskRun.execute(new StartTaskRunCommand(message));
     runStarterFor(w.deps, w.fake(done))("builder", {
       createdBy: "eval-lead",
       replyThread: message.thread,
     });
     w.store.transaction(() => {
       w.store.complete(message.id);
-      settleAfterCommit(w.store, message, "eval-lead", "Run e_1 started.");
+      taskPorts(w.store).settleTaskRun.execute(
+        new SettleTaskRunCommand(message, "eval-lead", "Run e_1 started."),
+      );
     });
   };
   const state = (w: ReturnType<typeof world>) =>
@@ -191,6 +192,7 @@ describe("the run starter's end message", () => {
         findStalled(
           {
             store: w.store,
+            tasks: taskPorts(w.store),
             cancels: new CancelRegistry(systemClock),
             stallMs: 1,
             parallel: 1,
@@ -207,7 +209,9 @@ describe("the run starter's end message", () => {
       const woken = w.store.claimNext("eval-lead");
       if (!woken) throw new Error("the lead was not woken");
       w.store.complete(woken.id);
-      settleAfterCommit(w.store, woken, "eval-lead", "Report.");
+      taskPorts(w.store).settleTaskRun.execute(
+        new SettleTaskRunCommand(woken, "eval-lead", "Report."),
+      );
       expect(w.store.tasks.get("t_lead")).toMatchObject({
         state: "completed",
         result: "Report.",
@@ -230,7 +234,7 @@ describe("the run starter's end message", () => {
     let finish: (r: RunReport) => void = () => {};
     leadTurn(w, new Promise<RunReport>((r) => (finish = r)));
     w.store.transaction(() =>
-      applyTaskOps(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
+      applyChanges(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
     );
     finish(report());
     await settle();
@@ -297,7 +301,7 @@ describe("the run starter's end message", () => {
   it("posts nothing to a task that is already over", async () => {
     const w = world();
     w.store.transaction(() =>
-      applyTaskOps(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
+      applyChanges(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
     );
     runStarterFor(w.deps, w.fake(Promise.resolve(report())))("builder", {
       createdBy: "eval-lead",

@@ -41,7 +41,6 @@ import { NativeRunner } from "../core/app/loop.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { fireDueSchedules } from "../core/app/schedules.ts";
-import { recordTaskToolCalls } from "../core/app/tasks.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { modeFor } from "../core/domain/gate-traces.ts";
@@ -51,6 +50,8 @@ import {
   type PluginRoots,
 } from "../core/domain/plugin-root.ts";
 import type { RunnerName } from "../core/domain/types.ts";
+import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
@@ -60,8 +61,12 @@ import type { Ids } from "../ports/ids.ts";
 import type { ModelAdapter } from "../ports/model.ts";
 import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
+import { agentModule } from "./agent.module.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
+import { gateModule } from "./gate.module.ts";
+import { taskModule } from "./task.module.ts";
+import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -141,6 +146,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const ids = opts.ids ?? systemIds;
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
+  const events = new EventBus();
+  const lifecycle = taskLifecycleModule({ store, events, clock });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({
@@ -148,6 +155,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     file: opts.pluginsFile,
     serverRoot: corePluginRoot(agentsDir).serverRoot,
     store,
+    tasks: lifecycle,
     clock,
     warn,
   });
@@ -155,8 +163,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const workspace = gitWorkspace;
   const capabilities = capabilityHost();
   const port = opts.port === 0 ? await freePort() : opts.port;
-  const events = new EventBus();
-  recordTaskToolCalls(store, events);
+  events.subscribe((e) => {
+    if (e.type !== "tool_result") return;
+    lifecycle.recordTaskToolCall.execute(
+      new RecordTaskToolCallCommand(
+        e.messageId,
+        e.agent,
+        e.call,
+        e.decision,
+        e.parent,
+      ),
+    );
+  });
   const turns = new TurnRegistry(ids);
   const cancels = new CancelRegistry(clock);
   cancels.follow(events);
@@ -204,10 +222,23 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     // Read on each decision, so a changed setting applies to the next one (ADR 0153).
     traceMode: (agent) => modeFor(store.traceSettings.get(), agent),
   });
+  const tasks = taskModule({
+    lifecycle,
+    store,
+    ...gateModule({ gate, store }),
+    ...agentModule({ definitions }),
+    definitions,
+    workspace,
+    clock,
+    ids,
+    events,
+    cancels,
+  });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
   const app = createApp({
     store,
+    tasks,
     agentsDir,
     worktreesDir,
     token,
@@ -239,9 +270,9 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
 
   const native = new NativeRunner({
     store,
+    tasks,
     gate,
     actionKey,
-    workspace,
     definitions,
     ids,
     capabilities,
@@ -254,6 +285,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   const claudeDeps = {
     store,
+    tasks,
     turns,
     port,
     events,
@@ -266,6 +298,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     "claude-cli": new ClaudeCodeRunner(claudeDeps),
     "antigravity-cli": new AntigravityRunner({
       store,
+      tasks,
       turns,
       port,
       events,
@@ -274,11 +307,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     }),
     code: new CodeRunner({
       store,
+      tasks,
       gate,
       actionKey,
       ids,
       clock,
-      workspace,
       definitions,
       events,
       cancels,
@@ -293,6 +326,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   };
   const dispatcher = new Dispatcher({
     store,
+    tasks,
     agents: (id) =>
       loadAllAgents(agentsDir, pluginRoots, opts.memoryDir).find(
         (a) => a.id === id,
@@ -316,6 +350,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   for (const { run } of adapterRegistry.starts) {
     run({
       store,
+      tasks,
       gate,
       definitions,
       workspace,
@@ -330,6 +365,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   // Tasks whose work stopped moving are resumed once or failed (ADR 0117).
   const stopWatchdog = startWatchdog({
     store,
+    tasks,
     cancels,
     clock,
     events,
@@ -377,6 +413,7 @@ function registryRoots(opts: {
   file: string | undefined;
   serverRoot: string;
   store: Store;
+  tasks: { applyTaskChanges: ApplyTaskChangesPort };
   clock: Clock;
   warn: (line: string) => void;
 }): () => readonly PluginRoot[] {
@@ -386,6 +423,7 @@ function registryRoots(opts: {
     file,
     serverRoot: opts.serverRoot,
     store: opts.store,
+    tasks: opts.tasks,
     clock: opts.clock,
   });
   let reported = "";

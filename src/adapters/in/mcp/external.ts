@@ -1,18 +1,17 @@
 // The MCP server outside Claude sessions use to hand agents tasks (ADR 0066).
+
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../core/app/task-service.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
+import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 import type { ExternalTool } from "../../../features/types.ts";
 import type { Subscriber } from "../../../ports/store/subscription.ts";
-import type { Caller } from "../../../ports/store/task.ts";
 import {
   callNoticeTool,
   isNoticeTool,
@@ -41,7 +40,7 @@ export const externalTools = () =>
     .map(def);
 
 /** The feature tools only some callers see, for `caller` (ADR 0134). */
-export const grantedTools = (deps: TaskServiceDeps, caller: Caller) =>
+export const grantedTools = (deps: FeatureDeps, caller: Caller) =>
   featureTools()
     .filter((t) => t.offered?.(deps, caller))
     .map(def);
@@ -57,7 +56,7 @@ export const grantedToolDefs = () =>
  * result carries the session's unseen notices (ADR 0118).
  */
 export async function callExternalTool(
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   caller: Caller,
   name: string,
   args: Record<string, unknown>,
@@ -75,19 +74,19 @@ export async function callExternalTool(
 
 /** A feature's external tool, by name (ADR 0128, 0138). */
 async function callFeatureTool(
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   who: Subscriber,
   name: string,
   args: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<unknown> {
   const feature = registry.external.get(name);
-  if (!feature) throw new TaskError(`unknown tool '${name}'`, "bad_request");
+  if (!feature) throw new RefusedError(`unknown tool '${name}'`, "invalid");
   return feature.call(deps, who.caller, args, who.session, signal);
 }
 
 function externalServer(
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   caller: Caller,
   session: string,
 ): Server {
@@ -134,7 +133,7 @@ function externalServer(
 export async function handleExternal(
   req: Request,
   caller: Caller,
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   session = "",
 ): Promise<Response> {
   const server = externalServer(deps, caller, session);

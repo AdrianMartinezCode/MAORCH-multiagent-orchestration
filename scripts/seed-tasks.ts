@@ -2,18 +2,19 @@
 // run with its workers, one working, one waiting on the human. Event logs
 // only; their threads hold no messages, so nothing runs.
 import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 export function seedTasks(store: Store): void {
   const t = store.tasks;
 
-  const done = t.create({
+  const done = seedTask(t, {
     agent: "researcher",
     requestedBy: "external:term",
     input:
       "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
     budgetUsd: 3,
   });
-  t.setState(done.id, "working");
+  moveTask(t, done.id, "working");
   t.append(done.id, "run.started", {
     messageId: "m-demo-r1",
     agent: "researcher",
@@ -54,20 +55,20 @@ export function seedTasks(store: Store): void {
     status: "done",
   });
   t.addCost(done.id, 1.84);
-  t.setState(done.id, "completed", {
+  moveTask(t, done.id, "completed", {
     result:
       "Report: `runs/" +
       done.id +
       "/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
   });
 
-  const working = t.create({
+  const working = seedTask(t, {
     agent: "researcher",
     requestedBy: "human",
     input: "What do A2A task states map to in our queue?",
     budgetUsd: 3,
   });
-  t.setState(working.id, "working");
+  moveTask(t, working.id, "working");
   t.append(working.id, "run.started", {
     messageId: "m-demo-r2",
     agent: "researcher",
@@ -79,13 +80,13 @@ export function seedTasks(store: Store): void {
   });
   t.addCost(working.id, 0.42);
 
-  const asking = t.create({
+  const asking = seedTask(t, {
     agent: "researcher",
     requestedBy: "human",
     input: "Research model routers.",
     budgetUsd: 3,
   });
-  t.setState(asking.id, "working");
+  moveTask(t, asking.id, "working");
   t.append(asking.id, "run.started", {
     messageId: "m-demo-r3",
     agent: "researcher",
@@ -96,33 +97,33 @@ export function seedTasks(store: Store): void {
     status: "done",
   });
   t.addCost(asking.id, 0.05);
-  t.setState(asking.id, "input-required", {
+  moveTask(t, asking.id, "input-required", {
     question:
       "Routers for what: cost, latency, or task type? And open-source only?",
   });
 
   // A task sent to team:dev lands on its lead, which hands a piece to architect.
-  const team = t.create({
+  const team = seedTask(t, {
     agent: "lead",
     team: "dev",
     requestedBy: "external:term",
     input: "Add a team filter to the task list.",
     budgetUsd: 3,
   });
-  t.setState(team.id, "working");
+  moveTask(t, team.id, "working");
   t.append(team.id, "run.started", {
     messageId: "m-demo-r4",
     agent: "lead",
   });
   t.addCost(team.id, 0.18);
-  const spec = t.create({
+  const spec = seedTask(t, {
     agent: "architect",
     requestedBy: "lead",
     parentTaskId: team.id,
     input: "Spec a `team` filter for the Tasks view.",
     budgetUsd: 1,
   });
-  t.setState(spec.id, "working");
+  moveTask(t, spec.id, "working");
   t.append(spec.id, "run.started", {
     messageId: "m-demo-r5",
     agent: "architect",

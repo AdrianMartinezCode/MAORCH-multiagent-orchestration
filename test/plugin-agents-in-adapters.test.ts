@@ -7,7 +7,6 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
@@ -21,6 +20,8 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -359,7 +360,7 @@ describe("pnpm cli with a registered plugin", () => {
       "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
     );
     const db = new SqliteStore(join(root, "data", "agents.db"));
-    const task = db.tasks.create({
+    const task = seedTask(db.tasks, {
       agent: "audio.mixer",
       requestedBy: "human",
       input: "Workflow: audio.flow\n\nAdd a filter",

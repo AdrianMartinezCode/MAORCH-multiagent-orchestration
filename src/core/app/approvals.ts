@@ -7,7 +7,7 @@ import type { GateInput } from "../../ports/gate.ts";
 import type { Approval } from "../../ports/store/approval.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import type { Caller } from "../../ports/store/task.ts";
+import type { Caller } from "../domain/caller.ts";
 import { describeDecision } from "../domain/gate.ts";
 import type { Envelope, GateResult } from "../domain/types.ts";
 import { dismissIfStale, emitDismissed } from "./dismiss.ts";

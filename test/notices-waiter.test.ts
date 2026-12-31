@@ -16,13 +16,14 @@ import {
   logWaiter,
 } from "../src/adapters/in/cli/notices-log.ts";
 import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { subscribe } from "../src/core/app/notices.ts";
 import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
 const STDIN = '{"session_id":"sess-a","hook_event_name":"Stop"}';
@@ -59,15 +60,15 @@ const fetchVia: typeof fetch = async (url, init) =>
 
 /** A followed task whose last notice wakes the session. */
 const followWithWakingNotice = () => {
-  h.store.tasks.create({
+  seedTask(h.store.tasks, {
     id: "t_1",
     agent: "writer",
     requestedBy: "external:term",
     input: "Draft.",
   });
   subscribe(h.store, A, "task:t_1");
-  h.store.tasks.setState("t_1", "working");
-  h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+  moveTask(h.store.tasks, "t_1", "working");
+  moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 };
 
 const run = (fetchImpl: typeof fetch = fetchVia) => {

@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import type { RouteEnv } from "../../../../adapter-types.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { list, type PluginView } from "../../../app/list.ts";
 import { pluginsDeps } from "../../out/fs/wiring.ts";
 
@@ -14,7 +14,7 @@ export type PluginListingView = { plugins: PluginView[] };
  */
 export function pluginsRoutes(
   app: Hono,
-  deps: Pick<TaskServiceDeps, "definitions" | "store" | "clock">,
+  deps: Pick<FeatureDeps, "definitions" | "store" | "tasks" | "clock">,
   env: RouteEnv,
 ): void {
   app.get("/api/plugins", (c) => {
@@ -27,6 +27,7 @@ export function pluginsRoutes(
           file: env.pluginsFile,
           serverRoot: deps.definitions.root.serverRoot,
           store: deps.store,
+          tasks: deps.tasks,
           clock: deps.clock,
         }),
       );

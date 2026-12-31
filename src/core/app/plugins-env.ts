@@ -4,15 +4,16 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
+import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { PluginsEnv, TaskContext } from "./act.ts";
 import type { CancelRegistry } from "./cancel.ts";
-import type { TaskOpsStore } from "./tasks.ts";
 
 /** What a server has that the registry's inputs come from. */
 export type PluginsEnvSource = {
   pluginsFile?: string | undefined;
   definitions: Definitions;
-  store: TaskOpsStore;
+  store: PluginsEnv["store"];
+  tasks: { applyTaskChanges: ApplyTaskChangesPort };
   clock: Clock;
   events?: EventPublisher | undefined;
   cancels?: CancelRegistry | undefined;
@@ -25,6 +26,7 @@ export function pluginsEnv(from: PluginsEnvSource): PluginsEnv | undefined {
     file: from.pluginsFile,
     serverRoot: from.definitions.root.serverRoot,
     store: from.store,
+    tasks: from.tasks,
     clock: from.clock,
     ...(from.events && { events: from.events }),
     ...(from.cancels && { cancels: from.cancels }),
@@ -33,7 +35,7 @@ export function pluginsEnv(from: PluginsEnvSource): PluginsEnv | undefined {
 
 /** The task whose thread this is (`task:<id>`), with the workspace stored at create time. */
 export function taskOfThread(
-  store: Pick<TaskOpsStore, "tasks">,
+  store: Pick<PluginsEnv["store"], "tasks">,
   thread: string,
 ): TaskContext | undefined {
   if (!thread.startsWith("task:")) return undefined;

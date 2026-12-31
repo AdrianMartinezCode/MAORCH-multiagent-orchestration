@@ -9,7 +9,6 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
@@ -19,14 +18,16 @@ import { runTool } from "../../src/core/app/act.ts";
 import { decideApproval } from "../../src/core/app/approvals.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
+import type { Caller } from "../../src/core/domain/caller.ts";
 import type { LiveEvent } from "../../src/core/domain/events.ts";
 import type { GateResult } from "../../src/core/domain/types.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
-import type { Caller } from "../../src/ports/store/task.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -109,14 +110,14 @@ function task(
   states = ["working"],
   parent?: string,
 ) {
-  w.store.tasks.create({
+  seedTask(w.store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Draft the docs",
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
-  for (const s of states) w.store.tasks.setState(id, s as "working");
+  for (const s of states) moveTask(w.store.tasks, id, s as "working");
 }
 
 /** The human decides: the approval, the wake message and the events. */

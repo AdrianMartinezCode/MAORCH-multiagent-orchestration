@@ -6,7 +6,6 @@ import { existsSync, statSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
-import { FINAL_STATES, taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
 import {
   agentbusBranch,
@@ -24,9 +23,10 @@ import {
   scanPublished,
   tipOutcome,
 } from "../../../core/domain/worktree-sweep.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Task } from "../../../ports/store/task.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
@@ -366,7 +366,7 @@ function huntOrigins(store: SweepStore) {
   return ({ agent, thread }: InstanceName): string | null => {
     const found = "its work is a bug hunt's";
     if (fromBugHunt({ agent, text: "" })) return found;
-    const id = taskIdOf(thread);
+    const id = Task.idOf(thread);
     if (id) {
       const task = store.tasks.get(id);
       if (!task) return "its task is unknown, so it may be a bug hunt's";
@@ -440,8 +440,7 @@ export function holds(store: SweepStore, now: number) {
 
   /** Why nothing of the item may be pushed or removed, or null. */
   return (name: InstanceName, lastWrite: number): string | null => {
-    const id = taskIdOf(name.thread);
-    const task = id ? store.tasks.get(id) : null;
+    const task = store.tasks.ofThread(name.thread);
     const tree = task ? treeOf(task) : [];
     const evals = tree.find((t) => t.requestedBy.startsWith(EVAL_CALLER));
     if (evals) return `its task tree was started by ${evals.requestedBy}`;

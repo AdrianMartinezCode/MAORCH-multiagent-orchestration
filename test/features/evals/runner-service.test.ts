@@ -22,6 +22,8 @@ import { systemClock } from "../../clock.ts";
 import { gitRepo } from "../../git.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask } from "../../support/seed-task.ts";
+import { withTasks } from "../../support/tasks.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -61,14 +63,15 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const deps = () => ({
-  clock: systemClock,
-  ids: systemIds,
-  store,
-  definitions: fsDefinitions(agentsDir),
-  workspace: hostPorts.workspace,
-  ...prolog(agentsDir),
-});
+const deps = () =>
+  withTasks({
+    clock: systemClock,
+    ids: systemIds,
+    store,
+    definitions: fsDefinitions(agentsDir),
+    workspace: hostPorts.workspace,
+    ...prolog(agentsDir),
+  });
 const trial = () => join(root, "data", "evals", "workspaces", "e_1", "case-1");
 
 describe("evalTasks", () => {
@@ -126,8 +129,8 @@ describe("evalTasks", () => {
       requestedBy: "evals:e_1",
     })) as { id: string };
     expect(tasks.workdir(made.id)).toBeNull();
-    store.tasks.setState(made.id, "working");
-    store.tasks.setState(made.id, "completed", { result: "all done" });
+    moveTask(store.tasks, made.id, "working");
+    moveTask(store.tasks, made.id, "completed", { result: "all done" });
     store.tasks.addCost(made.id, 0.25);
     const snap = await tasks.waitFinal(made.id, 1000);
     expect(snap).toEqual({

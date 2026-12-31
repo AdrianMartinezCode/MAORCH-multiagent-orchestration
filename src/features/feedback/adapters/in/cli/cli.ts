@@ -6,7 +6,7 @@ import {
 } from "../../../../../adapters/in/cli/commands.ts";
 import { claimsFrom } from "../../../../../adapters/in/cli/transcript-claims.ts";
 import { humanMessages } from "../../../../../adapters/in/cli/transcript-reactions.ts";
-import { SqliteTasks } from "../../../../../adapters/out/sqlite/tasks.ts";
+import { SqliteTaskRepository } from "../../../../../adapters/out/sqlite/sqlite-task.repository.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import {
   type DryRunTranscript,
@@ -165,7 +165,7 @@ export async function dryRunCommand(
   const transcripts = files.map(readTranscript);
   const db = new Database(io.db, { readonly: true, fileMustExist: true });
   try {
-    const tasks = new SqliteTasks(db);
+    const tasks = new SqliteTaskRepository(db);
     const report = await dryRun(
       {
         taskOf: (id) => tasks.get(id),

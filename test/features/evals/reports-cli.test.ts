@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../../../src/main/cli-main.ts";
+import { seedTask } from "../../support/seed-task.ts";
 
 const agentsDir = resolve("agents");
 
@@ -17,14 +18,14 @@ beforeEach(() => {
   dbFile = join(root, "agents.db");
   const store = new SqliteStore(dbFile);
   for (const id of ["t_1", "t_2"]) {
-    store.tasks.create({
+    seedTask(store.tasks, {
       id,
       agent: "builder",
       requestedBy: "human",
       input: "Add slugify",
     });
   }
-  store.tasks.create({
+  seedTask(store.tasks, {
     id: "t_trial",
     agent: "builder",
     requestedBy: "evals:e_1",

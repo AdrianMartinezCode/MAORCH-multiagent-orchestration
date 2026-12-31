@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Envelope } from "../src/core/domain/types.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
@@ -620,7 +621,7 @@ describe("the team a message or task was addressed to (ADR 0096)", () => {
     const plain = store.enqueue(tell("lead", "plain"));
     expect(store.get(plain.id)).not.toHaveProperty("team");
 
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "boss",
       input: "do it",

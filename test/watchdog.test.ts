@@ -12,14 +12,17 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { settleAfterFailure, taskBody } from "../src/core/app/tasks.ts";
 import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
+import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
+import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
-import type { Caller } from "../src/ports/store/task.ts";
 import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -42,6 +45,7 @@ const PAST = N + 1;
 function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
   return {
     store: h.store,
+    tasks: taskPorts(h.store, over.events),
     clock: systemClock,
     cancels: new CancelRegistry(systemClock),
     stallMs: STALL,
@@ -52,7 +56,7 @@ function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
 
 /** A task for the writer with its first message queued in its thread. */
 function startTask(by: Caller = "human", working = true) {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "Draft the intro.",
@@ -66,7 +70,7 @@ function startTask(by: Caller = "human", working = true) {
     body: taskBody(task),
     hops: 0,
   });
-  if (working) h.store.tasks.setState(task.id, "working");
+  if (working) moveTask(h.store.tasks, task.id, "working");
   return { task, message };
 }
 
@@ -97,6 +101,7 @@ describe("a task that stalls after a timeout and a resume", () => {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store: h.store,
+      tasks: taskPorts(h.store),
       agents: (id) => agents.get(id),
       runners: { native },
       gate: prolog(join(h.root, "agents")).gate,
@@ -302,7 +307,9 @@ describe("the heartbeat of a running turn", () => {
       (signal.reason as Error).message,
     );
     expect(result.status).toBe("released");
-    settleAfterFailure(h.store, r.message, "released", result.error ?? "x");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(r.message, "released", result.error ?? "x"),
+    );
 
     expect(h.store.get(r.message.id)?.status).toBe("queued");
     expect(inbox("lead")).toHaveLength(before);
@@ -327,7 +334,9 @@ describe("the heartbeat of a running turn", () => {
     const newSignal = r.registry.start(r.message.id);
 
     // The old turn's cleanup runs after the new turn began.
-    settleAfterFailure(h.store, r.message, "released", "stalled");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(r.message, "released", "stalled"),
+    );
     r.registry.done(r.message.id, oldSignal);
 
     expect(h.store.get(r.message.id)).toMatchObject({
@@ -374,7 +383,7 @@ describe("work that is not stuck is left alone", () => {
     untouched(message.id, "queued", task.id);
     expect(h.store.tasks.get(task.id)?.state).toBe("submitted");
 
-    h.store.tasks.setState(task.id, "working");
+    moveTask(h.store.tasks, task.id, "working");
     expect(checkStalled(deps(), later(PAST))).toHaveLength(1);
   });
 
@@ -623,6 +632,7 @@ describe("work that is not stuck is left alone", () => {
     cancelThread(
       {
         store: h.store,
+        tasks: taskPorts(h.store),
         cancels: new CancelRegistry(systemClock),
         events: new EventBus(),
       },
@@ -640,6 +650,7 @@ describe("work that is not stuck is left alone", () => {
     const runner = new Dispatcher({
       clock: systemClock,
       store: h.store,
+      tasks: taskPorts(h.store),
       agents: (id) => agents.get(id),
       runners: {},
       gate: () => Promise.resolve(rulesError),
@@ -716,13 +727,13 @@ describe("the worktree of a task that stalled is kept", () => {
     );
     const worktrees = join(h.root, "data", "worktrees");
     ensureWorktree("res", join(h.root, "repo"), worktrees, `task:${id}`);
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id,
       agent: "res",
       requestedBy: "human",
       input: "x",
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     h.store.tasks.append(id, "run.stalled", {
       messageId: "m1",
       agent: "res",
@@ -731,7 +742,7 @@ describe("the worktree of a task that stalled is kept", () => {
       minutes: 21,
       resumed: false,
     });
-    h.store.tasks.setState(id, "failed", { error: "stalled: queued 21 min" });
+    moveTask(h.store.tasks, id, "failed", { error: "stalled: queued 21 min" });
 
     const found = listInstances({
       store: h.store,

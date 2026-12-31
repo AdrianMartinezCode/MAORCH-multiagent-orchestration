@@ -14,7 +14,6 @@ import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import {
   REPORT_BEHAVIOUR,
@@ -22,9 +21,12 @@ import {
   setReportDeps,
 } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
 import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import { taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -40,10 +42,11 @@ beforeEach(() => {
   let n = 0;
   setReportDeps({
     store,
+    tasks: taskPorts(store),
     definitions: fsDefinitions(AGENTS),
     ids: { taskId: () => `t_inv${++n}` },
     events: { emit: (e: unknown) => void events.push(e) },
-  } as unknown as TaskServiceDeps);
+  } as unknown as FeatureDeps);
 });
 afterEach(() => {
   setReportDeps(null);
@@ -53,14 +56,14 @@ afterEach(() => {
 
 /** A task of `agent` asked by `by`, working. */
 function task(id: string, agent: string, by: string, parent?: string) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Add slugify",
     ...(parent !== undefined && { parentTaskId: parent }),
   });
-  store.tasks.setState(id, "working");
+  moveTask(store.tasks, id, "working");
 }
 
 /** One script step per model request, in order; text once it is spent. */
@@ -75,6 +78,13 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
+    tasks: taskApi({
+      store,
+      gate,
+      definitions: fsDefinitions(AGENTS),
+      clock: systemClock,
+      ...hostPorts,
+    }),
     definitions: fsDefinitions(AGENTS),
   });
   const agent = new Agent({
@@ -84,6 +94,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     // The real agents run on claude-sdk; the dry run answers for it.
     runners: { "claude-sdk": native },
@@ -261,11 +272,12 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
   const deps = () =>
     ({
       store,
+      tasks: taskPorts(store),
       definitions: fsDefinitions(AGENTS),
       clock: systemClock,
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
-    }) as unknown as TaskServiceDeps;
+    }) as unknown as FeatureDeps;
   const call = (
     caller: string,
     name: string,
@@ -390,11 +402,12 @@ describe("the automatic trigger: the daily signal check", () => {
   const deps = (now: number) =>
     ({
       store,
+      tasks: taskPorts(store),
       definitions: fsDefinitions(AGENTS),
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },
-    }) as unknown as TaskServiceDeps;
+    }) as unknown as FeatureDeps;
 
   it("opens one system report for two bad ratings in a week, and none the second time", () => {
     task("t_b1", "builder", "human");

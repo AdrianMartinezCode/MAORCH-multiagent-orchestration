@@ -26,10 +26,20 @@
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
 //   for the pairs in LEGACY_APP_IMPORTS, which only shrinks.
 // - Migrated commands, queries and engine may import the feature bridge.
+// - A migrated domain/ imports no port: nothing from src/ports/ or from a
+//   ports/ folder. A domain rule takes data the caller has read
+//   (patterns.md).
 // - No file but main imports a *.use-case.ts, except a feature's index.ts, its
 //   module, which may import its own.
+// - An entry point in adapters/in/<tech>/<entity>/ imports no store, and sits
+//   in the folder of the entity that owns it, as far as its file name says.
+// - A *.use-case.ts class implements a …Port, a port in ports/in extends
+//   UseCase of a command or a query, and every use case has a test
+//   (test/core/<entity>/<use-case>.test.ts).
 // - A moved adapter keeps its old names until its entity's epic renames them:
-//   test/layers-old-names.json lists them per file and only shrinks.
+//   test/layers-old-names.json lists them per file, with any other violation
+//   waiting for a later epic, and only shrinks. cancel-task.route.ts imports
+//   the store until E7.
 import { posix } from "node:path";
 import { findSpecifiers, maskComments } from "../../scripts/lib/specifiers.ts";
 
@@ -108,8 +118,6 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/features/plugins/domain",
   "src/features/plugins/ports",
   "src/features/questions/app",
-  "src/features/tasks/app",
-  "src/features/tasks/domain",
   "src/features/workflows/app",
 ];
 
@@ -120,12 +128,63 @@ export type AppPair = readonly [from: string, to: string];
  * import. Add one only while a slice needs it; the test fails on a pair no
  * import uses.
  */
-export const LEGACY_APP_IMPORTS: readonly AppPair[] = [];
+export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
+  // What ends a thread and what it dismissed stay in core/app/dismiss.ts until
+  // E3 (approvals) and E5 (questions) move them; those epics remove these.
+  [
+    "src/core/task/domain/model/task-change.ts",
+    "src/core/app/dismiss.ts", // the CancelledThread type only
+  ],
+  [
+    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/fail-task/fail-task.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts",
+    "src/core/app/dismiss.ts",
+  ],
+  [
+    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
+    "src/core/app/dismiss.ts", // emitCancelled
+  ],
+  // The running turns stay in core/app/cancel.ts until E7 (engine) moves them.
+  [
+    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
+    "src/core/app/cancel.ts", // the CancelRegistry type only
+  ],
+  // The turn's task tools run on today's chain and read its context; E6
+  // removes these two.
+  ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],
+  ["src/core/engine/task-tools/prepare-task.ts", "src/core/app/chain/types.ts"],
+  // The gate runs today's chain until E6 replaces it with a policy and a log;
+  // E6 removes these three.
+  [
+    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
+    "src/core/app/chain/run.ts",
+  ],
+  [
+    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
+    "src/core/app/chain/task-steps.ts",
+  ],
+  [
+    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
+    "src/core/app/chain/types.ts",
+  ],
+];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
 const BRIDGE = new Set([
   "src/features/registry.ts",
   "src/features/types.ts",
+  "src/features/feature-deps.ts",
   "src/features/context.ts",
 ]);
 
@@ -259,6 +318,8 @@ function coreMayImport(
   ) {
     return false;
   }
+  // The domain takes data, never something to read it with (patterns.md).
+  if (from.layer === "domain" && to.layer === "ports") return false;
   if (!to.entityFirst) {
     if (to.layer === "domain" || to.layer === "ports") return true;
     return (
@@ -574,10 +635,15 @@ function suffixFits(suffix: string, place: Place): boolean {
       return layer === "ports" && side === "in";
     case "error":
       return layer === "domain" || layer === "shared";
-    case "request":
+    // The tools of a turn answer with the same shapes as the MCP tools.
     case "response":
+      return layer === "engine" || (layer === "adapters" && side === "in");
+    case "args":
+    case "request":
     case "route":
+    case "routes":
     case "tool":
+    case "tools":
     case "cli":
       return layer === "adapters" && side === "in";
     case "mapper":
@@ -630,10 +696,10 @@ function technologies(files: Record<string, string>): string[] {
   return [...new Set([...folders, "prolog"])].filter((t) => t !== "memory");
 }
 
-/** Whether a run of words in `name` spells `tech` (`OpenAi`, `SQLite`). */
-function namesTech(name: string, tech: string): boolean {
+/** Whether a run of words in `name` spells `word` (`OpenAi`, `SQLite`). */
+function spells(name: string, word: string): boolean {
   const parts = words(name);
-  const wanted = tech.replaceAll("-", "");
+  const wanted = word.replaceAll("-", "");
   return parts.some((_, i) =>
     parts
       .slice(i)
@@ -641,7 +707,77 @@ function namesTech(name: string, tech: string): boolean {
   );
 }
 
-/** Suffix, folder, export name and banned words of a migrated file. */
+/**
+ * What the heading of a use case or of an in port does not say: which port it
+ * is, and that the port takes a command or a query.
+ */
+function missingContract(
+  code: string,
+  suffix: string | undefined,
+  name: string,
+): [kind: string, needs: string] | undefined {
+  if (suffix === "use-case") {
+    const says = `\\bclass\\s+${name}\\b[^{]*\\bimplements\\b[^{]*Port\\b`;
+    return new RegExp(says).test(code) ? undefined : ["implements", "Port"];
+  }
+  if (suffix === "port") {
+    const says = `\\binterface\\s+${name}\\b[^{]*\\bextends\\b[^{]*\\bUseCase<\\s*\\w*(Command|Query)\\s*,`;
+    return new RegExp(says).test(code) ? undefined : ["extends", "UseCase"];
+  }
+  return undefined;
+}
+
+/** An entry point of an entity: `adapters/in/<tech>/<entity>/`. */
+const ENTITY_FOLDER = /^src\/adapters\/in\/[^/]+\/([^/]+)\//;
+/** The kinds of file that are entry points (layout.md, "File names"). */
+const ENTRY_KIND = /\.(route|routes|tool|tools|cli)$/;
+/** Every repository at once: an entry point asks an in port instead. */
+const STORE_PORT = "src/ports/store/store.ts";
+
+/** The entities of src/core, and those that have each use case. */
+type Entities = {
+  names: Set<string>;
+  useCases: Map<string, Set<string>>;
+};
+
+function entitiesOf(files: Record<string, string>): Entities {
+  const out: Entities = { names: new Set(), useCases: new Map() };
+  for (const file of Object.keys(files)) {
+    const { entity, useCase } = classify(file);
+    if (!entity) continue;
+    out.names.add(entity);
+    if (!useCase) continue;
+    const having = out.useCases.get(useCase) ?? new Set();
+    out.useCases.set(useCase, having.add(entity));
+  }
+  return out;
+}
+
+/**
+ * The entities an entry point called `name` may belong to: those with a use case
+ * of that name, else the one whose name is a word of it. None when the name does
+ * not say: it names no entity, or several.
+ */
+function ownersOf(name: string, { names, useCases }: Entities): string[] {
+  const used = useCases.get(name);
+  if (used) return [...used];
+  const named = [...names].filter(
+    (entity) => spells(name, entity) || spells(name, `${entity}s`),
+  );
+  return named.length === 1 ? named : [];
+}
+
+/** An entry point in the folder of an entity that does not own it. */
+function entityViolations(file: string, entities: Entities): string[] {
+  const folder = ENTITY_FOLDER.exec(file)?.[1];
+  const name = posix.basename(file, ".ts");
+  if (!folder || !ENTRY_KIND.test(name)) return [];
+  const owners = ownersOf(name.replace(ENTRY_KIND, ""), entities);
+  if (owners.length === 0 || owners.includes(folder)) return [];
+  return [`entity: ${file} -> ${owners.join(", ")}`];
+}
+
+/** Suffix, folder, export name, contract and banned words of a migrated file. */
 function namingViolations(
   file: string,
   place: Place,
@@ -651,7 +787,8 @@ function namingViolations(
   const name = posix.basename(file, ".ts");
   const dot = name.lastIndexOf(".");
   const suffix = dot < 0 ? undefined : name.slice(dot + 1);
-  const declared = [...maskComments(source).matchAll(DECLARATION)].map(
+  const code = maskComments(source);
+  const declared = [...code.matchAll(DECLARATION)].map(
     (m) => [m[1] ?? "", m[2] ?? ""] as const,
   );
   const out: string[] = [];
@@ -665,7 +802,7 @@ function namingViolations(
   const kindless =
     !suffix &&
     ["commands", "queries", "engine"].includes(place.layer) &&
-    EXPORTED_CLASS.test(maskComments(source));
+    EXPORTED_CLASS.test(code);
   if (kindless) {
     out.push(`suffix: ${file} -> none`);
   } else if (needs) {
@@ -674,11 +811,14 @@ function namingViolations(
     out.push(`suffix: ${file} -> ${suffix}`);
   } else {
     const required = requiredExport(name, suffix);
-    if (
-      required &&
-      !declared.some(([k, n]) => n === required[0] && required[1].includes(k))
-    ) {
-      out.push(`naming: ${file} -> ${required[0]}`);
+    if (required) {
+      const [wanted, kinds] = required;
+      if (!declared.some(([k, n]) => n === wanted && kinds.includes(k))) {
+        out.push(`naming: ${file} -> ${wanted}`);
+      } else {
+        const missing = missingContract(code, suffix, wanted);
+        if (missing) out.push(`${missing[0]}: ${file} -> ${missing[1]}`);
+      }
     }
   }
 
@@ -700,7 +840,7 @@ function namingViolations(
   if (place.layer === "ports" && place.side === "out") {
     const names = [name, ...types.map(([, n]) => n)];
     for (const tech of techs) {
-      if (names.some((n) => namesTech(n, tech))) {
+      if (names.some((n) => spells(n, tech))) {
         out.push(`banned: ${file} -> ${tech}`);
       }
     }
@@ -732,6 +872,9 @@ function srcViolations(
     if (target !== undefined) {
       if (!mayImport(file, from, target, mine, pairs)) {
         out.push(`import: ${file} -> ${target}`);
+      }
+      if (target === STORE_PORT && ENTITY_FOLDER.test(file)) {
+        out.push(`store: ${file} -> ${target}`);
       }
     } else if (!externalAllowed(from, external)) {
       out.push(`external: ${file} -> ${external}`);
@@ -768,24 +911,52 @@ export function findViolations(
 ): string[] {
   const deps = featureDeps(files);
   const techs = technologies(files);
+  const entities = entitiesOf(files);
   const out = new Set<string>();
   for (const [file, source] of Object.entries(files)) {
     const found = file.startsWith("web/src/")
       ? webViolations(file, source)
-      : srcViolations(file, source, deps, pairs, techs);
+      : [
+          ...srcViolations(file, source, deps, pairs, techs),
+          ...entityViolations(file, entities),
+        ];
     for (const v of found) out.add(v);
   }
   return [...out].sort();
 }
 
+/** The use cases with no `test/core/<entity>/<use-case>.test.ts` in `tests`. */
+export function missingTests(
+  files: Record<string, string>,
+  tests: readonly string[],
+): string[] {
+  const written = new Set(tests);
+  const out = Object.keys(files).flatMap((file) => {
+    const { entity, feature, useCase } = classify(file);
+    if (!useCase || !file.endsWith(".use-case.ts")) return [];
+    const test = `test/core/${entity ?? feature}/${useCase}.test.ts`;
+    return written.has(test) ? [] : [`untested: ${file} -> ${test}`];
+  });
+  return out.sort();
+}
+
 /**
- * The naming violations each file may still have, as `"<kind>: <detail>"` of
- * its `<kind>: <file> -> <detail>` line.
+ * The violations each file may still have, as `"<kind>: <detail>"` of its
+ * `<kind>: <file> -> <detail>` line.
  */
 export type OldNames = Readonly<Record<string, readonly string[]>>;
 
-/** Only names may be listed: never an import, external or call violation. */
-const NAME_KINDS = ["banned", "naming", "suffix", "folder"];
+/** What may be listed: never an import, external or call violation. */
+const LISTABLE_KINDS = [
+  "banned",
+  "naming",
+  "suffix",
+  "folder",
+  "store",
+  "entity",
+  "implements",
+  "extends",
+];
 
 const oldName = (kind: string, file: string, detail: string) =>
   `${kind}: ${file} -> ${detail}`;
@@ -793,7 +964,7 @@ const oldName = (kind: string, file: string, detail: string) =>
 /** The violation line `entry` of `file` allows; none for another kind. */
 function allowedLine(file: string, entry: string): string | undefined {
   const [, kind, detail] = /^([^:]+): (.+)$/.exec(entry) ?? [];
-  return kind && detail && NAME_KINDS.includes(kind)
+  return kind && detail && LISTABLE_KINDS.includes(kind)
     ? oldName(kind, file, detail)
     : undefined;
 }

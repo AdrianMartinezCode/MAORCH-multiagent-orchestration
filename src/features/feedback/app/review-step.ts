@@ -9,9 +9,8 @@ import type {
   ChainState,
   Interceptor,
 } from "../../../core/app/chain/types.ts";
-import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { isFinal } from "../../../core/domain/task.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import {
   listTopics,
@@ -108,7 +107,7 @@ async function review(
       a.kind === "review" && a.task === task,
   );
   const rejected = reviews.filter((r) => r.verdict === "reject").length;
-  const spec = siblingSpec(ctx.definitions, feedback.agent);
+  const spec = ctx.definitions.spec(feedback.agent);
   const topic = spec ? topicOf(ctx, spec, feedback, action) : undefined;
   // A forget may quote any fragment, so it is compared, reviewed and recorded
   // as the whole note it matches.
@@ -205,7 +204,7 @@ async function review(
   };
 
   const now = store.tasks.get(task);
-  if (!now || isFinal(now.state)) {
+  if (!now || Task.isFinal(now.state)) {
     store.transaction(record);
     const text = `error: task ${task} has ended; the note was not saved`;
     return refuse(state, next, text);

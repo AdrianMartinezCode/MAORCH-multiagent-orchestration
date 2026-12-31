@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { vi } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
@@ -29,6 +28,8 @@ import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
 import { Masker } from "../features/golden.ts";
+import { createApp } from "../support/app.ts";
+import { taskPorts } from "../support/tasks.ts";
 
 export const TOKEN = "test-token";
 export const PORT = 7777;
@@ -325,6 +326,7 @@ export async function buildWorld(): Promise<World> {
         file: pluginsFile,
         serverRoot: root,
         store: current,
+        tasks: taskPorts(current),
         clock: systemClock,
       }),
     );

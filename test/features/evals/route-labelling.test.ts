@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../../../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
+import { createApp } from "../../support/app.ts";
+import { seedTask } from "../../support/seed-task.ts";
 import { judge } from "./label-seed.ts";
 
 const TOKEN = "test-token";
@@ -65,7 +66,7 @@ const put = (body: unknown) =>
   });
 
 function task(id: string, requestedBy = "human") {
-  store.tasks.create({ id, agent: "builder", requestedBy, input: "do it" });
+  seedTask(store.tasks, { id, agent: "builder", requestedBy, input: "do it" });
 }
 function judged(id: string, hour = 10, rubric = "overall") {
   task(id);

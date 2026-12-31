@@ -1,12 +1,13 @@
 // The argument helpers both plugin tool sets share: the outside sessions'
-// (`mcp.ts`) and the agents' (`tools.ts`, ADR 0160). Refusals are `TaskError`s,
+// (`mcp.ts`) and the agents' (`tools.ts`, ADR 0160). Refusals are `RefusedError`s,
 // which each side shows as its own error text.
+
 import { isAbsolute } from "node:path";
-import { TaskError } from "../../../../../core/app/task-service.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { PluginError } from "../../../domain/plugin.ts";
 
 export const bad = (message: string): never => {
-  throw new TaskError(message, "bad_request");
+  throw new RefusedError(message, "invalid");
 };
 
 /** A required string argument. */
@@ -43,7 +44,7 @@ export function refusing<T>(run: () => T): T {
   try {
     return run();
   } catch (e) {
-    if (e instanceof PluginError) throw new TaskError(e.message, "bad_request");
+    if (e instanceof PluginError) throw new RefusedError(e.message, "invalid");
     throw e;
   }
 }

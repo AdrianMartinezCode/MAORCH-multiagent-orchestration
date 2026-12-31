@@ -1,0 +1,97 @@
+import type { EventPublisher } from "../../../../ports/events.ts";
+import type { MessageQueue } from "../../../../ports/store/queue.ts";
+import type { ThreadQueries } from "../../../../ports/store/thread.ts";
+import { emitCancelled } from "../../../app/dismiss.ts";
+import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
+import type { CancelledThread } from "../../domain/model/task-change.ts";
+import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
+import { stoppedRun, threadBusy } from "../../domain/model/task-run.ts";
+import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
+import type { FailTaskRunPort } from "../../ports/in/fail-task-run.port.ts";
+import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
+import type { TaskRepository } from "../../ports/out/task.repository.ts";
+import { FailTaskCommand } from "../fail-task/fail-task.command.ts";
+import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-caller.command.ts";
+import type { FailTaskRunCommand } from "./fail-task-run.command.ts";
+
+/**
+ * When a turn in a task's thread did not commit: does what `stoppedRun` says of
+ * its message and task. When the thread has nothing left, the task fails.
+ */
+export class FailTaskRunUseCase implements FailTaskRunPort {
+  constructor(
+    private readonly tasks: Pick<
+      TaskRepository,
+      "ofThread" | "eventsOfType" | "append" | "get"
+    >,
+    private readonly queue: Pick<MessageQueue, "maxAttempts" | "get" | "fail">,
+    private readonly threads: Pick<ThreadQueries, "threadMessages">,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly events: EventPublisher,
+    private readonly failTask: FailTaskPort,
+    private readonly notifyTaskCaller: NotifyTaskCallerPort,
+  ) {}
+
+  execute({
+    message,
+    status,
+    error,
+    timedOut = false,
+  }: FailTaskRunCommand): void {
+    const task = this.tasks.ofThread(message.thread);
+    if (!task) return;
+    const ended: CancelledThread[] = [];
+    const notice = this.unitOfWork.run(() => {
+      const run = stoppedRun({
+        status,
+        timedOut,
+        earlierTimeouts: this.tasks.eventsOfType(task.id, "run.timeout").length,
+        stored: this.queue.get(message.id),
+        maxAttempts: this.queue.maxAttempts,
+      });
+      // Written resumed or not: a failed task with one keeps its worktree.
+      if (run.timeouts > 0) {
+        this.tasks.append(task.id, "run.timeout", {
+          messageId: message.id,
+          agent: message.to,
+          error,
+          count: run.timeouts,
+          resumed: run.resumed,
+        });
+      }
+      if (run.failMessage) this.queue.fail(message.id, error);
+      this.tasks.append(task.id, "run.done", {
+        messageId: message.id,
+        agent: message.to,
+        status,
+        error,
+      });
+      if (run.failTask) {
+        const out = this.failTask.execute(
+          new FailTaskCommand(task, timedOutTwice(error)),
+        );
+        ended.push(...out.ended);
+        return out.notice;
+      }
+      if (
+        status === "cancelled" ||
+        threadBusy(this.threads.threadMessages(task.thread))
+      ) {
+        return run.resumed && this.tasks.get(task.id)?.state === "working"
+          ? this.notifyTaskCaller.execute(
+              new NotifyTaskCallerCommand(
+                task,
+                undefined,
+                resumedBody(task, error),
+              ),
+            )
+          : null;
+      }
+      const out = this.failTask.execute(new FailTaskCommand(task, error, true));
+      ended.push(...out.ended);
+      return out.notice;
+    });
+    emitCancelled({ events: this.events }, ended);
+    if (notice) this.events.emit({ type: "message_queued", message: notice });
+  }
+}

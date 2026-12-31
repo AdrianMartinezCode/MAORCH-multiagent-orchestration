@@ -1,10 +1,10 @@
 import { Hono } from "hono";
+import type { TaskReads } from "../../../core/app/act.ts";
 import type { ActionKey } from "../../../core/app/approvals.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
 import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
-import type { ServiceStore } from "../../../core/app/task-service.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import {
   type AgentRun,
@@ -18,6 +18,10 @@ import {
 import type { Webhook } from "../../../core/domain/sources.ts";
 import { agentSteps } from "../../../core/domain/workflows/listing.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
+import type {
+  FeatureDeps,
+  FeatureStore,
+} from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -43,6 +47,7 @@ import { agentRoutes } from "./agent-route.ts";
 import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
+import { mapErrors } from "./error.mapper.ts";
 import { externalRoutes } from "./external-route.ts";
 import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
 import { gateHook } from "./gate-route.ts";
@@ -55,7 +60,7 @@ import { threadRoutes } from "./threads-route.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
-export type AppStore = ServiceStore &
+export type AppStore = FeatureStore &
   Pick<MessageQueue, "queuedCounts"> &
   Pick<Repositories, "steps"> &
   ThreadQueries &
@@ -67,6 +72,8 @@ export type AppStore = ServiceStore &
 
 export type AppDeps = {
   store: AppStore;
+  /** The features' task ports, and the reads the tools of an agentbus turn use. */
+  tasks: FeatureDeps["tasks"] & TaskReads;
   agentsDir: string;
   token: string;
   port: number;
@@ -155,6 +162,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   const stateOf = (id: string): AgentState => runState(runs.get(id));
   const app = new Hono();
+  mapErrors(app);
   app.use(
     "*",
     slowRequests({
@@ -340,7 +348,12 @@ export function createApp(deps: AppDeps): Hono {
     }
     return c.json(
       cancelThread(
-        { store, events, ...(deps.cancels && { cancels: deps.cancels }) },
+        {
+          store,
+          tasks: deps.tasks,
+          events,
+          ...(deps.cancels && { cancels: deps.cancels }),
+        },
         id,
       ),
     );
@@ -353,6 +366,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   externalRoutes(app, {
     store,
+    tasks: deps.tasks,
     definitions,
     clock: deps.clock,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
@@ -364,6 +378,7 @@ export function createApp(deps: AppDeps): Hono {
       app,
       {
         store,
+        tasks: deps.tasks,
         gate,
         definitions,
         workspace,
@@ -414,10 +429,10 @@ export function createApp(deps: AppDeps): Hono {
     }
     return handleAgentbus(c.req.raw, turn, {
       store,
+      tasks: deps.tasks,
       gate,
       actionKey: deps.actionKey,
       events,
-      workspace,
       definitions,
       ids: deps.ids,
       clock: deps.clock,
@@ -441,6 +456,7 @@ export function createApp(deps: AppDeps): Hono {
       `external:${external.name}`,
       {
         store,
+        tasks: deps.tasks,
         gate,
         definitions,
         workspace,

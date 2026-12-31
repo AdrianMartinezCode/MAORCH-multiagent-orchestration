@@ -6,11 +6,8 @@
 // app/self-measures.ts; this file wires them to a call.
 import { APPROVED_RULE } from "../../../../../core/app/approvals.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
-import {
-  newTaskBudget,
-  siblingSpec,
-} from "../../../../../core/app/task-guards.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
+import { newTaskBudget } from "../../../../../core/task/domain/model/task-budget.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../app/field.ts";
 import {
@@ -638,7 +635,7 @@ function execute(
       return "error" in made ? `error: ${made.error}` : json(made);
     }
     case "propose_change": {
-      const parent = taskIdOf(ctx.trigger.thread);
+      const parent = Task.idOf(ctx.trigger.thread);
       const { proposalIds, ops, landingTask, landingState } = executeProposals(
         {
           store: evals,
@@ -658,7 +655,10 @@ function execute(
           cause: ctx.trigger.id,
         },
         (agent) =>
-          newTaskBudget(siblingSpec(ctx.definitions, agent), state.facts ?? {}),
+          newTaskBudget(
+            ctx.definitions.spec(agent)?.maxBudgetUsd,
+            state.facts ?? {},
+          ),
         approved,
       );
       ctx.taskOps.push(...ops);

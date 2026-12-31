@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
@@ -26,6 +25,8 @@ import {
 } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { taskApi } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -121,12 +122,22 @@ describe("a native agent asks", () => {
   it("a turn that fails before commit leaves no question", async () => {
     h.writeAgent("planner", []);
     const trigger = h.fromHuman("planner", "go");
+    const gate = prolog(join(h.root, "agents")).gate;
+    const definitions = fsDefinitions(join(h.root, "agents"));
+    const clock = systemClock;
     const deps = {
-      clock: systemClock,
+      clock,
       store: crashOnNextCommit(h.store),
-      gate: prolog(join(h.root, "agents")).gate,
+      gate,
       ...hostPorts,
-      definitions: fsDefinitions(join(h.root, "agents")),
+      definitions,
+      tasks: taskApi({
+        store: h.store,
+        gate,
+        definitions,
+        clock,
+        ...hostPorts,
+      }),
       models: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
     };
     await expect(

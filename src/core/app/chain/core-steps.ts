@@ -4,11 +4,12 @@ import type { GateInput } from "../../../ports/gate.ts";
 import { resolveAction } from "../../domain/address.ts";
 import { auditDetail } from "../../domain/gate.ts";
 import type { Action, Envelope, GateResult } from "../../domain/types.ts";
+import { teamsFor } from "../../shared/teams-for.ts";
+import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
 import { type SettleDeps, settle } from "../approvals.ts";
 import { runCapabilityTool } from "../capability-tool.ts";
 import { runCodeTool } from "../code-tool.ts";
-import { actingWorkspace } from "../task-guards.ts";
 import { toAction } from "../tools.ts";
 import type {
   BaseContext,
@@ -67,7 +68,8 @@ const resolve: Interceptor = {
       state.action = parsed.action;
       return next();
     }
-    const addressed = resolveAction(state.ctx.definitions, parsed.action);
+    const teams = teamsFor(state.ctx.definitions, parsed.action);
+    const addressed = resolveAction(teams, parsed.action);
     if ("error" in addressed) return stop(state, addressed.error);
     state.action = addressed.action;
     if (addressed.team) state.team = addressed.team;
@@ -88,7 +90,8 @@ const guards: Interceptor = {
     // A message to a plugin's agent needs the task's workspace (ADR 0164).
     if (action.kind === "send_message") {
       const { spec, trigger, approvals } = state.ctx;
-      const workspace = actingWorkspace(approvals.store, trigger.thread, spec);
+      const task = approvals.store.tasks.ofThread(trigger.thread);
+      const workspace = actingWorkspace(task, spec);
       if (workspace) state.facts = { workspace };
     }
     await next();

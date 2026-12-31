@@ -2,7 +2,7 @@
 // only when the human confirms that one change (ADR 0169). The change record
 // holds the exact note id and texts, and confirm applies exactly that, once:
 // it is not an approval (ADR 0037), which an agent's retried call would use up.
-import { TaskError } from "../../../core/app/task-service.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import type { MemoryChange } from "../ports/changes.ts";
 import { noteText, writeTopic } from "./files.ts";
 import { findNote, type NotesCtx } from "./notes.ts";
@@ -19,7 +19,7 @@ const TAG = /\s*<!-- msg:[^>]*-->\s*$/;
 
 /**
  * Stores a proposal and changes nothing on disk. `not_found` for an unknown
- * agent or note, `bad_request` for a read-only topic or a text that may not be
+ * agent or note, `invalid` for a read-only topic or a text that may not be
  * a note. A newer proposal for the same note replaces the earlier one.
  */
 export function proposeChange(
@@ -29,26 +29,26 @@ export function proposeChange(
 ): MemoryChange {
   const found = findNote(ctx, input.agent, input.noteId);
   if (!found) {
-    throw new TaskError(
+    throw new RefusedError(
       `note ${input.noteId} not found in the memory of ${input.agent}`,
       "not_found",
     );
   }
   const { note, topic } = found;
   if (note.read_only) {
-    throw new TaskError(
+    throw new RefusedError(
       `topic '${note.topic}' is read-only (the old MEMORY.md)`,
-      "bad_request",
+      "invalid",
     );
   }
   let newText: string | null = null;
   if (input.op === "edit") {
     newText = input.text.replace(/\s+/g, " ").trim();
-    if (newText === "") throw new TaskError("text is empty", "bad_request");
+    if (newText === "") throw new RefusedError("text is empty", "invalid");
     if (newText.length > NOTE_MAX) {
-      throw new TaskError(
+      throw new RefusedError(
         `the text has ${newText.length} characters; keep it to ${NOTE_MAX}`,
-        "bad_request",
+        "invalid",
       );
     }
     if (
@@ -56,15 +56,15 @@ export function proposeChange(
       newText.includes("-->") ||
       noteText(newText) !== newText
     ) {
-      throw new TaskError("text may not hold a msg tag", "bad_request");
+      throw new RefusedError("text may not hold a msg tag", "invalid");
     }
     if (newText === note.text) {
-      throw new TaskError("text is the note's current text", "bad_request");
+      throw new RefusedError("text is the note's current text", "invalid");
     }
     if (topic.notes.some((n) => noteText(n) === newText)) {
-      throw new TaskError(
+      throw new RefusedError(
         `another note in topic '${note.topic}' already says that`,
-        "bad_request",
+        "invalid",
       );
     }
   }
@@ -93,7 +93,7 @@ export function confirmChange(ctx: NotesCtx, id: string): MemoryChange {
   const out = ctx.store.transaction(() => {
     const { memoryChanges } = ctx.store;
     const change = memoryChanges.get(id);
-    if (!change) throw new TaskError(`change ${id} not found`, "not_found");
+    if (!change) throw new RefusedError(`change ${id} not found`, "not_found");
     if (change.status !== "pending") throw notPending(change);
     const found = findNote(ctx, change.agent, change.noteId);
     const stale = (why: string) => ({
@@ -134,7 +134,7 @@ export function rejectChange(
   return ctx.store.transaction(() => {
     const { memoryChanges } = ctx.store;
     const change = memoryChanges.get(id);
-    if (!change) throw new TaskError(`change ${id} not found`, "not_found");
+    if (!change) throw new RefusedError(`change ${id} not found`, "not_found");
     if (change.status !== "pending") throw notPending(change);
     return memoryChanges.decide(id, "rejected", "human", reason);
   });

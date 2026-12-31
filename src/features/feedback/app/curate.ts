@@ -2,10 +2,14 @@
 // A memory note and a resolution touch only the feedback the turn's own task
 // triages, so every change traces back to one feedback; reads see any.
 
-import { shownTask, subtasksOf } from "../../../core/app/queries/task-views.ts";
-import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
+import {
+  taskLineResponse,
+  taskResponse,
+} from "../../../core/engine/task-tools/task.response.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import type { ListSubtasksPort } from "../../../core/task/ports/in/list-subtasks.port.ts";
+import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
@@ -28,6 +32,7 @@ import { feedbackView } from "./view.ts";
 
 export type CurateContext = {
   store: Transactional & FeedbackRepos & Pick<Repositories, "tasks">;
+  tasks: { listSubtasks: ListSubtasksPort };
   /** The curator. */
   agent: AgentId;
   /** The trigger's thread: its task is the triage task. */
@@ -48,7 +53,7 @@ function triaged(
 ): { feedback: Feedback } | { error: string } {
   const feedback = store.feedback.get(id);
   if (!feedback) return { error: `no feedback ${id}` };
-  const task = taskIdOf(thread);
+  const task = Task.idOf(thread);
   if (!task || feedback.triageTaskId !== task) {
     return {
       error: `feedback ${id} is not the one your task triages${
@@ -120,7 +125,7 @@ function details(f: Feedback, ctx: CurateContext) {
   const { store } = ctx;
   const task = store.tasks.get(f.taskId);
   const events = task ? store.tasks.events(task.id, 0, 100_000).slice(-15) : [];
-  const spec = siblingSpec(ctx.definitions, f.agent);
+  const spec = ctx.definitions.spec(f.agent);
   const mem = memoryDir(ctx.memoryRoot, f.agent);
   const repo = spec
     ? projectOf(store, spec, task?.thread ?? `task:${f.taskId}`)
@@ -135,9 +140,11 @@ function details(f: Feedback, ctx: CurateContext) {
     feedback: feedbackView(store, f),
     task: task
       ? {
-          ...shownTask(task),
+          ...taskResponse(task),
           input: task.input,
-          subtasks: subtasksOf(store, task.id),
+          subtasks: ctx.tasks.listSubtasks
+            .execute(new ListSubtasksQuery(task.id))
+            .map(taskLineResponse),
           events,
         }
       : null,
@@ -167,7 +174,7 @@ function amend(
   const { store } = ctx;
   const f = store.feedback.get(action.feedbackId);
   if (!f) return `error: no feedback ${action.feedbackId}`;
-  const spec = siblingSpec(ctx.definitions, f.agent);
+  const spec = ctx.definitions.spec(f.agent);
   if (!spec) return `error: agent ${f.agent} no longer exists`;
   const thread = store.tasks.get(f.taskId)?.thread ?? `task:${f.taskId}`;
   const base = { scope: action.scope, topic: action.topic, note: action.note };

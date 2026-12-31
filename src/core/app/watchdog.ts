@@ -5,23 +5,30 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { ActiveMessage, MessageQueue } from "../../ports/store/queue.ts";
-import type { Repositories } from "../../ports/store/store.ts";
-import type { Task } from "../../ports/store/task.ts";
-import { taskIdOf } from "../domain/task.ts";
+import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import { FailTaskCommand } from "../task/commands/fail-task/fail-task.command.ts";
+import { NotifyTaskCallerCommand } from "../task/commands/notify-task-caller/notify-task-caller.command.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import type { FailTaskPort } from "../task/ports/in/fail-task.port.ts";
+import type { NotifyTaskCallerPort } from "../task/ports/in/notify-task-caller.port.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { emitCancelled } from "./dismiss.ts";
-import { endFailedTask, notifyResumed, type TaskOpsStore } from "./tasks.ts";
 
 /** Minutes without progress before a task counts as stalled; above the runners' 15-minute turn timer (ADR 0116). */
 export const STALL_MINUTES_DEFAULT = 20;
 
 const MINUTE = 60_000;
 
-type WatchdogStore = TaskOpsStore &
-  Pick<MessageQueue, "activeBefore" | "release">;
+type WatchdogStore = Transactional &
+  Pick<
+    MessageQueue,
+    "activeBefore" | "fail" | "get" | "maxAttempts" | "release"
+  > &
+  Pick<Repositories, "tasks">;
 
 export type WatchdogDeps = {
   store: WatchdogStore;
+  tasks: { failTask: FailTaskPort; notifyTaskCaller: NotifyTaskCallerPort };
   cancels: CancelRegistry;
   events?: EventPublisher;
   /** The limit in ms; 0 turns the watchdog off. */
@@ -86,8 +93,7 @@ export function findStalled(deps: WatchdogDeps, nowMs: number): Stalled[] {
   const holding = deps.holding?.() ?? false;
   const out: Stalled[] = [];
   for (const message of active) {
-    const id = taskIdOf(message.thread);
-    const task = id ? store.tasks.get(id) : null;
+    const task = store.tasks.ofThread(message.thread);
     if (task?.state !== "working") continue;
     if (message.status === "claimed") {
       // A claim with no turn in this process counts as silent from its claim.
@@ -125,13 +131,13 @@ export function findStalled(deps: WatchdogDeps, nowMs: number): Stalled[] {
  * caller. The worktree is kept (ADR 0117).
  */
 export function actOnStalled(deps: WatchdogDeps, stalled: Stalled[]): void {
-  const { store, cancels, events } = deps;
+  const { store, tasks, cancels, events } = deps;
   for (const { message, kind, minutes } of stalled) {
     const error = stalledError(kind, minutes);
     const outcome = store.transaction(() => {
       // An earlier stall in this list may have ended this one.
       const current = store.get(message.id);
-      const task = store.tasks.get(taskIdOf(message.thread) ?? "");
+      const task = store.tasks.ofThread(message.thread);
       if (current?.status !== message.status || task?.state !== "working") {
         return null;
       }
@@ -157,13 +163,24 @@ export function actOnStalled(deps: WatchdogDeps, stalled: Stalled[]): void {
         }
         store.tasks.append(task.id, "run.stalled", event);
         return {
-          notice: notifyResumed(store, task, stalledResumedBody(task, error)),
+          notice:
+            task.state === "working"
+              ? tasks.notifyTaskCaller.execute(
+                  new NotifyTaskCallerCommand(
+                    task,
+                    undefined,
+                    stalledResumedBody(task, error),
+                  ),
+                )
+              : null,
           ended: [],
         };
       }
       store.tasks.append(task.id, "run.stalled", event);
       store.fail(message.id, error);
-      return endFailedTask(store, task, `stalled: ${error}`);
+      return tasks.failTask.execute(
+        new FailTaskCommand(task, `stalled: ${error}`),
+      );
     });
     if (!outcome) continue;
     // A resumed turn's runner releases its claim; a failed one finds the

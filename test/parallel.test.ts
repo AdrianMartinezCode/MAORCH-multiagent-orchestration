@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
@@ -17,6 +16,8 @@ import type { EventPublisher } from "../src/ports/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 
 // Parallel turns (ADR 0050) and the instance rule (ADR 0049) with models that wait.
 
@@ -66,6 +67,7 @@ function dispatcher(events?: EventPublisher) {
   return new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, events),
     agents: (id) => loadAgents(dir).find((a) => a.id === id),
     instantiated: () =>
       loadAgents(dir).flatMap((a: Agent) =>
@@ -80,6 +82,14 @@ function dispatcher(events?: EventPublisher) {
         gate,
         models: () => model,
         ...(events && { events }),
+        tasks: taskApi({
+          store,
+          gate,
+          definitions: fsDefinitions(dir),
+          clock: systemClock,
+          events,
+          ...hostPorts,
+        }),
       }),
     },
     gate,

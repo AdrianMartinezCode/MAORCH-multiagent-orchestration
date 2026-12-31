@@ -7,16 +7,16 @@ import {
   summarize,
 } from "../../../../../core/app/approvals.ts";
 import { staleThread } from "../../../../../core/app/dismiss.ts";
-import {
-  readableTask,
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import type { Caller } from "../../../../../core/domain/caller.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { GetTaskPort } from "../../../../../core/task/ports/in/get-task.port.ts";
+import { GetTaskQuery } from "../../../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { Approval } from "../../../../../ports/store/approval.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
-import type { Caller } from "../../../../../ports/store/task.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 
 const GRANTED = "Works only if the human granted this to you.";
@@ -37,7 +37,7 @@ function requireGrant(
 ): void {
   if (mayApprove(store, caller)) return;
   const name = caller.replace(/^external:/, "");
-  throw new TaskError(
+  throw new RefusedError(
     `${caller} may not decide approvals; the human grants it with pnpm cli external grant ${name}`,
     "denied",
   );
@@ -45,15 +45,15 @@ function requireGrant(
 
 /** Whether the task is the caller's, or below one of the caller's. */
 function inTreeOf(
-  store: Pick<Repositories, "tasks">,
+  getTask: GetTaskPort,
   caller: Caller,
   taskId: string,
 ): boolean {
   try {
-    readableTask(store, caller, taskId);
+    getTask.execute(new GetTaskQuery(caller, taskId, 0));
     return true;
   } catch (e) {
-    if (e instanceof TaskError) return false;
+    if (e instanceof DomainError) return false;
     throw e;
   }
 }
@@ -72,11 +72,12 @@ const shown = (a: Approval, taskId: string) => ({
 /** Pending approvals of live tasks in the caller's trees, oldest first. */
 export function approvalsOf(
   store: Pick<Repositories, "approvals" | "tasks">,
+  getTask: GetTaskPort,
   caller: Caller,
 ) {
   return store.approvals.pending().flatMap((a) => {
-    const id = taskIdOf(a.thread);
-    return id && !staleThread(store, a.thread) && inTreeOf(store, caller, id)
+    const id = Task.idOf(a.thread);
+    return id && !staleThread(store, a.thread) && inTreeOf(getTask, caller, id)
       ? [shown(a, id)]
       : [];
   });
@@ -85,6 +86,7 @@ export function approvalsOf(
 export function callApprovalTool(
   deps: {
     store: ApprovalPorts & Pick<Repositories, "externals" | "tasks">;
+    tasks: { getTask: GetTaskPort };
     events?: EventPublisher;
   },
   caller: Caller,
@@ -93,10 +95,10 @@ export function callApprovalTool(
 ): unknown {
   requireGrant(deps.store, caller);
   if (name === "list_approvals") {
-    return { approvals: approvalsOf(deps.store, caller) };
+    return { approvals: approvalsOf(deps.store, deps.tasks.getTask, caller) };
   }
   if (name !== "decide_approval") {
-    throw new TaskError(`unknown tool '${name}'`, "bad_request");
+    throw new RefusedError(`unknown tool '${name}'`, "invalid");
   }
   const { approval_id: id, approve, reason } = args;
   if (
@@ -104,20 +106,21 @@ export function callApprovalTool(
     typeof approve !== "boolean" ||
     (reason !== undefined && typeof reason !== "string")
   ) {
-    throw new TaskError(
+    throw new RefusedError(
       "expected approval_id (string), approve (true or false), reason? (string)",
-      "bad_request",
+      "invalid",
     );
   }
-  if (!approvalsOf(deps.store, caller).some((a) => a.id === id)) {
-    throw new TaskError(`no pending approval ${id} of yours`, "not_found");
+  const mine = approvalsOf(deps.store, deps.tasks.getTask, caller);
+  if (!mine.some((a) => a.id === id)) {
+    throw new RefusedError(`no pending approval ${id} of yours`, "not_found");
   }
   const { approval } = decideApproval(deps, id, approve, reason, caller);
   return { id: approval.id, status: approval.status };
 }
 
 /** Only callers the human granted approvals see these tools (ADR 0134). */
-const offered = (deps: TaskServiceDeps, caller: Caller) =>
+const offered = (deps: FeatureDeps, caller: Caller) =>
   mayApprove(deps.store, caller);
 
 const tool = (

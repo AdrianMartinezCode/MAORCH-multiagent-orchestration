@@ -24,6 +24,8 @@ import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -131,12 +133,14 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     port: 7777,
     worktreesDir: join(root, "worktrees"),
     query: fn,
+    tasks: taskPorts(store),
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
   });
   const outcomes: TurnOutcome[] = [];
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: { "claude-sdk": runner },
     gate,
@@ -293,7 +297,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 
   it("logs a task run's subagents as task events and tags their steps", async () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "research",
@@ -365,7 +369,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 
   it("asks a task's run stopped at its soft limit to finish, on the rest of its budget (ADR 0079)", async () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "research",
@@ -517,7 +521,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 
   it("puts the resume note before the prompt of a message that already timed out once", async () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "build it",
@@ -574,19 +578,19 @@ describe("Agent SDK runner (ADR 0068)", () => {
 
   /** A working task for the coder under a parent task, its message queued. */
   function subtask(budgetUsd?: number) {
-    const parent = store.tasks.create({
+    const parent = seedTask(store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "work",
     });
-    const child = store.tasks.create({
+    const child = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "planner",
       input: "work",
       parentTaskId: parent.id,
       ...(budgetUsd !== undefined && { budgetUsd }),
     });
-    store.tasks.setState(child.id, "working");
+    moveTask(store.tasks, child.id, "working");
     const message = store.enqueue({
       thread: child.thread,
       from: "planner",
@@ -663,6 +667,7 @@ describe("runner kinds", () => {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store),
       agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
       runners: { "claude-cli": fake("cli"), "claude-sdk": fake("sdk") },
       gate: prolog(agentsDir).gate,

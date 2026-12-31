@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const FIXTURES = join("test", "fixtures", "plugins");
 const REPO = join(import.meta.dirname, "..");
@@ -33,26 +34,26 @@ export function seedPlugins(store: Store, db: string): void {
   ]);
 
   const t = store.tasks;
-  const mix = t.create({
+  const mix = seedTask(t, {
     agent: "audio.mixer",
     requestedBy: "human",
     input: "Ramp the master gain over 20 ms when a clip starts.",
     budgetUsd: 2,
   });
-  t.setState(mix.id, "working");
+  moveTask(t, mix.id, "working");
   t.append(mix.id, "run.started", {
     messageId: "m-demo-p1",
     agent: "audio.mixer",
   });
   t.addCost(mix.id, 0.12);
-  const review = t.create({
+  const review = seedTask(t, {
     agent: "audio.reviewer",
     requestedBy: "audio.mixer",
     parentTaskId: mix.id,
     input: "Review the gain ramp for clicks at the clip edges.",
     budgetUsd: 1,
   });
-  t.setState(review.id, "working");
+  moveTask(t, review.id, "working");
   t.append(review.id, "run.started", {
     messageId: "m-demo-p2",
     agent: "audio.reviewer",

@@ -9,7 +9,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import { ClaudeCodeRunner } from "../src/adapters/out/claude/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
@@ -28,6 +27,9 @@ import type { TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
@@ -102,6 +104,7 @@ function setup(
     port,
     worktreesDir: join(root, "worktrees"),
     events: bus,
+    tasks: taskPorts(store, bus),
     bin: FAKE,
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
     ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
@@ -115,6 +118,7 @@ function setup(
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) =>
       loadAgents(join(root, "agents"), opts.memoryRoot).find(
         (a) => a.id === id,
@@ -187,18 +191,18 @@ describe("ClaudeCodeRunner with a fake claude", () => {
 
   /** A working coder task under a parent task, its message queued. */
   function subtask() {
-    const parent = store.tasks.create({
+    const parent = seedTask(store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "work",
     });
-    const child = store.tasks.create({
+    const child = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "planner",
       input: "work",
       parentTaskId: parent.id,
     });
-    store.tasks.setState(child.id, "working");
+    moveTask(store.tasks, child.id, "working");
     const message = store.enqueue({
       thread: child.thread,
       from: "planner",
@@ -670,7 +674,9 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    expect(cancelThread({ store, cancels }, "t1")).toMatchObject({
+    expect(
+      cancelThread({ store, tasks: taskPorts(store), cancels }, "t1"),
+    ).toMatchObject({
       messageIds: [msg.id],
       stopped: 1,
     });
@@ -727,7 +733,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    cancelThread({ store, cancels }, "t2");
+    cancelThread({ store, tasks: taskPorts(store), cancels }, "t2");
     await run;
     expect(stopped.outcomes[0]).toMatchObject({ status: "cancelled" });
     expect(stopped.outcomes[0]).not.toHaveProperty("timedOut");

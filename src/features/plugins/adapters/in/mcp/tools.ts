@@ -8,8 +8,8 @@
 // They are in `adapters/` and not `app/` because the registry's files are
 // built there (`wiring.ts`), and an `app/` file may not import its own adapters.
 import { resolve } from "node:path";
-import { pluginMarks } from "../../../../../core/app/task-guards.ts";
-import { TaskError } from "../../../../../core/app/task-service.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { pluginMarks } from "../../../../../core/task/domain/model/task-event.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { managesPlugins } from "../../../app/field.ts";
 import { type LandArgs, land, prepareLand } from "../../out/git/land.ts";
@@ -166,7 +166,11 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
   // landed (ADR 0161): the gate reads the landings the task recorded.
   facts(action, ctx) {
     if (asPlugin(action).op !== "register_plugin" || !ctx.task) return {};
-    const { landedCheckouts } = pluginMarks(ctx.approvals.store, ctx.task.id);
+    const { tasks } = ctx.approvals.store;
+    const { landedCheckouts } = pluginMarks(
+      tasks.eventsOfType(ctx.task.id, "plugin.landed"),
+      tasks.eventsOfType(ctx.task.id, "plugin.registered"),
+    );
     return landedCheckouts ? { landedCheckouts } : {};
   },
   execute(action, ctx) {
@@ -207,7 +211,7 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
         }
       }
     } catch (e) {
-      if (e instanceof TaskError) return `error: ${e.message}`;
+      if (e instanceof DomainError) return `error: ${e.message}`;
       throw e;
     }
   },

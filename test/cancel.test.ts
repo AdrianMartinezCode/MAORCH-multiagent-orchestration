@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -14,6 +13,8 @@ import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, send, text } from "./harness.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -78,7 +79,15 @@ describe("cancelling a native turn", () => {
         planner: (_req, call) => {
           if (call === 0) {
             // The human presses Stop while the first reply comes back.
-            cancelThread({ store: h.store, cancels, events }, "t1");
+            cancelThread(
+              {
+                store: h.store,
+                tasks: taskPorts(h.store, events),
+                cancels,
+                events,
+              },
+              "t1",
+            );
             return [send("writer", "draft")];
           }
           return [text("ok")];
@@ -126,7 +135,7 @@ describe("cancelling a native turn", () => {
       planner: [[text("should not run")]],
     });
     h.fromHuman("planner", "oops, wrong message");
-    cancelThread({ store: h.store }, "t1");
+    cancelThread({ store: h.store, tasks: taskPorts(h.store) }, "t1");
     await runner.runOnce();
     expect(outcomes).toEqual([]);
   });

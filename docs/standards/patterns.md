@@ -17,6 +17,9 @@ export interface UseCase<Input, Output> {
 - The input is always **one** object: a `Command` if it changes something (an audit row counts), a `Query` if it only reads.
 - A use case throws a `DomainError` when it refuses. It never returns an error value.
 - `Output` is a `Promise` only when the work waits for something.
+- Commands and queries carry data only: no functions, no ports. The one exception is `signal`, an `AbortSignal`, on a query that waits.
+- A query returns entities, or a type of the domain. The shape an API shows (`task_id`, `cost_usd`) is a `Response`, made at the edge.
+- A use case asks for no more than it uses: `Pick<TaskRepository, "get" | "chain">` when it needs two methods of many. The samples here show the whole port to stay short.
 - The in port gives this shape a name, so others depend on it and not on the class:
 
 ```ts
@@ -97,6 +100,8 @@ The tool calls an agent makes during a turn still go through the tool-call chain
 3. State read before an `await` is read again inside the unit of work if the decision depends on it.
 4. Events are published after the commit, never inside it ([ADR 0017](../decisions/0017-live-events.md)).
 
+**A command that is part of a larger write** (`FailTask`, `ApplyTaskChanges`) runs inside its caller's unit of work. It is synchronous, publishes nothing, and returns what the caller must publish after the commit. Its doc comment says "Runs inside the caller's transaction". A unit of work inside another joins it, so a command may open one and still be called from a larger one.
+
 ## Entities
 
 A `readonly` type, plus an object of the same name with its functions. It stays plain data, so SQLite rows and JSON need no conversion, and new ones are made only with `create`, which checks the rules. The type system does not stop someone writing the object by hand, so review does:
@@ -120,6 +125,12 @@ export const Task = {
   threadOf: (task: Task) => `task:${task.id}`,
 };
 ```
+
+A change of state is a rule too: `Task.move(task, state, ...)` returns the changed task, or null when the move is not allowed, and the repository only stores it. The time and the id are passed in, from `Clock` and `IdGenerator`.
+
+**A step or a rule?** If it can be decided from data already loaded, it is a rule and goes to the domain. The use case loads, asks the rule, writes. A condition that only chooses the next step ("no such task: throw") stays in the use case. A rule is written once: search for it before writing it.
+
+The companion object holds the rules that need one entity and nothing else (`Task.isFinal`). A rule over several loaded things, such as a task and its children, is a plain exported function in a file named after its subject (`task-budget.ts`: `budgetLeft(parent, children)`). Neither ever receives a repository, nor any object it would read with, however it is typed: the caller reads first and passes the data.
 
 ## Validation: two places, two questions
 
@@ -152,13 +163,15 @@ export class CreateTaskRequest {
 }
 ```
 
+When clients already know a 400's text, `parse` keeps it: it uses `safeParse` and throws `wrongShape(text)` from `error.mapper.ts`. The contract golden records those texts.
+
 `toCommand` is on the request, not `CreateTaskCommand.from(request)`: the adapter knows the core, never the other way round. `caller` is a parameter because it comes from authentication, never from the body.
 
 MCP tools use the same idea; `z.toJSONSchema()` gives the tool's input schema, so it is not written twice.
 
 ## Entry point
 
-Parse, execute, answer. No `try`/`catch`:
+Parse, execute, answer. No `try`/`catch`. Entry points know in ports only: a route that needs data the core has asks a query for it, never a repository. One use case does the work; a second call may only read what the answer shows.
 
 ```ts
 // adapters/in/http/task/create-task.route.ts
@@ -191,11 +204,20 @@ export function mapErrors(app: Hono) {
   app.onError((e, c) => {
     if (e instanceof ZodError) return c.json({ error: z.prettifyError(e) }, 400);
     if (e instanceof DomainError) return c.json({ error: e.message }, STATUS[e.kind]);
+    if (e instanceof HTTPException) return e.getResponse();
     console.error(e);
-    return c.json({ error: "internal error" }, 500);
+    return c.text("Internal Server Error", 500);
   });
 }
 ```
+
+### The tools of a turn
+
+The tools an agent calls inside a turn are entry points that live in the core, in `engine/<entity>-tools/`, because the tool-call chain runs them. So they differ in three ways:
+
+- They parse by hand, and write their schema by hand: zod stays out of the core. An MCP tool for outside sessions with the same name is another tool, with its own texts, so the two schemas are not a copy.
+- They answer with text. A `DomainError` becomes the tool's error text in one place, not in each tool.
+- They return the same shapes as the MCP tools. The `Response` of an entity that both use is in `engine/<entity>-tools/<entity>.response.ts`, and the MCP tools import it from there.
 
 ## Dependency injection
 
@@ -229,4 +251,6 @@ Reconsider if the modules in `main/` become a real burden. The first candidate i
 
 ## Tests
 
-A use case is tested through its in port, with small fakes of its out ports: no database, server or mocking library. An adapter is tested against the real thing it adapts.
+A use case is tested through its in port, with small fakes of its out ports: no database, server or mocking library. The other use cases it calls are the real ones over the same fakes, or a small typed stub when only the answer matters. An adapter is tested against the real thing it adapts.
+
+A fake is a typed class that implements its port, such as `InMemoryTaskRepository implements TaskRepository`, so it stops compiling when the port changes. No `any` in tests: a port the use case takes narrow (`Pick<Clock, "now">`) needs a small fake only.

@@ -2,7 +2,7 @@
 // its answer is checked (ADR 0184). Pure: the call itself is in
 // ../adapters/out/claude/claude-reviewer.ts.
 
-import type { Caller } from "../../../ports/store/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
 import type {
   FeedbackCategory,
   FeedbackSource,

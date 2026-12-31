@@ -1,8 +1,9 @@
 // Notes of any agent as an outside session sees them (ADR 0169): a stable id per
 // note, where it came from, and a lookup by id inside one agent's folder.
+
 import { join } from "node:path";
-import { TaskError } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Transactional } from "../../../ports/store/store.ts";
@@ -82,7 +83,7 @@ export function agentFolders(
   agent: string,
 ): { memDir: string; agentDir: string } {
   if (!ctx.definitions.hasAgent(agent)) {
-    throw new TaskError(`no agent '${agent}'`, "not_found");
+    throw new RefusedError(`no agent '${agent}'`, "not_found");
   }
   return {
     memDir: memoryDir(ctx.memoryRoot, agent),
@@ -105,7 +106,7 @@ function origin(
   }
   const msg = store.get(tag);
   return msg
-    ? { task: taskIdOf(msg.thread), created: msg.createdAt }
+    ? { task: Task.idOf(msg.thread), created: msg.createdAt }
     : { task: null, created: null };
 }
 

@@ -117,15 +117,17 @@ Other features throw `TaskError` for their own refusals. They get `core/shared/r
 
 ## Wiring
 
-- `main/task.module.ts`: `taskModule(deps)` returns every in port by name.
+- `main/task-lifecycle.module.ts`: `taskLifecycleModule({ store, events })`, the commands inside a transaction, `cancel-thread-task` and `fail-task-run`. The server needs them before the gate and the definitions exist.
+- `main/task.module.ts`: `taskModule(deps)` takes the lifecycle ports, the gate, the definitions and the rest, and returns every in port by name.
 - `TaskServiceDeps` becomes `FeatureDeps` in `features/types.ts`, without `path`, and with `tasks`: the ports the features need. This bag is how features get anything today; E10 removes it.
 - `commitTurn`, `Dispatcher`, the runners, the watchdog, `cancelThread` and `createApp` receive the ports they use as named dependencies.
 - Tests: `test/support/tasks.ts` builds the module over a store, and `test/support/app.ts` exports a `createApp` with the same signature as today's that adds it, so about 70 test files change only an import. No assertion changes, with one exception: `test/chain/pep-coverage.test.ts` checks that nothing applies task changes outside the gate, by file path and by the text `applyTaskOps(`. It must learn the new paths **and the new call** (`applyTaskChanges.execute(`), or it would pass while checking nothing. Prove it by planting a forbidden call.
 
 ## Accepted differences
 
-1. The wording of a 400 for a body of the wrong shape.
-2. `create_task` on `/mcp/external` with a wrong `wait_seconds` now refuses before creating the task. Today it creates the task and then answers with an error.
+1. None in HTTP: the texts of a 400 stay, since the contract golden records them.
+2. `create_task` on `/mcp/external` with a wrong `wait_seconds` now refuses before creating the task. Today it creates the task and then answers with an error. `tasks-external-golden.json` was recorded again for this call.
+3. In the listed schemas of the MCP task tools, `description` comes before `type` inside a property. The schemas mean the same.
 
 ## Slices
 

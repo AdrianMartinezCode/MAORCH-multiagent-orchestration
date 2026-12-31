@@ -9,7 +9,7 @@ import {
   query,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { ActionKey } from "../../../core/app/approvals.ts";
-import { commitTurn } from "../../../core/app/commit.ts";
+import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
@@ -17,8 +17,8 @@ import { whenFree } from "../../../core/app/when-free.ts";
 import type { Agent } from "../../../core/domain/agent.ts";
 import { contextText } from "../../../core/domain/agent-code.ts";
 import { qualifiedSkill } from "../../../core/domain/skills.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentSpec, Envelope } from "../../../core/domain/types.ts";
+import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
@@ -43,6 +43,8 @@ export type QueryFn = typeof query;
 
 export type SdkRunnerDeps = {
   store: ClaudeStore;
+  /** What the turn's commit asks of the task entity. */
+  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
   turns: TurnRegistry;
   gate: Gate;
   actionKey: ActionKey;
@@ -90,8 +92,7 @@ function budgetLeft(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): number | undefined {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   if (task?.budgetUsd === undefined) return undefined;
   return Math.max(0, task.budgetUsd - task.costUsd);
 }
@@ -374,7 +375,12 @@ export class ClaudeSdkRunner implements AgentRunner {
           chargedUsd: events.chargedUsd,
         };
         await whenFree(systemClock, "commit turn", () =>
-          commitTurn(this.deps.store, commit, this.deps.events),
+          commitTurn(
+            this.deps.store,
+            commit,
+            this.deps.tasks,
+            this.deps.events,
+          ),
         );
         await whenFree(systemClock, "save session", () => events.saveTotals());
         return { status: "done", output: result.text };

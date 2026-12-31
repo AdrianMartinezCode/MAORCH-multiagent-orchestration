@@ -7,8 +7,21 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
+import { ListAgentsUseCase } from "../src/core/agent/queries/list-agents/list-agents.use-case.ts";
 import { listTeams } from "../src/core/app/queries/team-list.ts";
-import { listAgents } from "../src/core/app/task-service.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
+import type { Definitions } from "../src/ports/definitions.ts";
+
+const listAgents = (
+  deps: { definitions: Definitions },
+  caller: Caller,
+  opts: { workspace?: string } = {},
+) =>
+  new ListAgentsUseCase(deps.definitions).execute(
+    new ListAgentsQuery(caller, opts.workspace),
+  );
+
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import { withTurnContext } from "../src/features/context.ts";
 
@@ -51,8 +64,8 @@ function contextOf(id: string, workspace: string | undefined): string {
   if (!agent) throw new Error(`no agent ${id}`);
   const store = {
     tasks: {
-      get: (taskId: string) => ({
-        id: taskId,
+      ofThread: (thread: string) => ({
+        id: thread.slice("task:".length),
         agent: id,
         ...(workspace && { workspace }),
       }),

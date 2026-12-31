@@ -1,6 +1,7 @@
 // A labelling task that asks a question has nobody to answer it: the dispatcher
 // cancels it and treats it as ended without an answer.
 import { beforeEach, describe, expect, it } from "vitest";
+import { moveTask } from "../../support/seed-task.ts";
 import {
   jobs,
   made,
@@ -16,8 +17,8 @@ beforeEach(reset);
 /** The labelling task of the job at `index` stops to ask something. */
 function ask(index: number): string {
   const id = jobs()[index]?.labelTaskId as string;
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "input-required");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "input-required");
   return id;
 }
 

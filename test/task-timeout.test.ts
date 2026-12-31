@@ -10,15 +10,25 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { feedSince } from "../src/core/app/task-feed.ts";
-import { taskBody } from "../src/core/app/tasks.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
+import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
+import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+
+const feedSince = (store: Store, caller: Caller, cursor: number) =>
+  new ReadTaskFeedUseCase(store.tasks).execute(
+    new ReadTaskFeedQuery(caller, cursor),
+  );
+
 import type { Envelope } from "../src/core/domain/types.ts";
+import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
-import type { Caller } from "../src/ports/store/task.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -45,13 +55,17 @@ const releases =
   (m) =>
     releaseOrCancelled(h.store, m, error);
 const finishes: Step = (m) => {
-  commitTurn(h.store, {
-    trigger: m,
-    agent: m.to,
-    output: "All done.",
-    toolCalls: [],
-    outgoing: [],
-  });
+  commitTurn(
+    h.store,
+    {
+      trigger: m,
+      agent: m.to,
+      output: "All done.",
+      toolCalls: [],
+      outgoing: [],
+    },
+    taskPorts(h.store),
+  );
   return { status: "done", output: "All done." };
 };
 
@@ -81,6 +95,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store: h.store,
+    tasks: taskPorts(h.store),
     agents: (id) => agents.get(id),
     runners: { native },
     gate: prolog(join(h.root, "agents")).gate,
@@ -91,7 +106,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
 
 /** A task for the writer, with its first message queued in its thread. */
 function startTask(by: Caller = "human") {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "Draft the intro.",
@@ -193,14 +208,14 @@ describe("a timed-out turn is resumed once", () => {
       body: "also this",
       hops: 0,
     });
-    const sub = h.store.tasks.create({
+    const sub = seedTask(h.store.tasks, {
       agent: "helper",
       requestedBy: "writer",
       input: "look it up",
       parentTaskId: task.id,
       replyThread: task.thread,
     });
-    h.store.tasks.setState(sub.id, "working");
+    moveTask(h.store.tasks, sub.id, "working");
     await dispatcher.runUntilIdle();
 
     expect(h.store.tasks.get(task.id)?.state).toBe("failed");
@@ -312,13 +327,13 @@ describe("the worktree of a task that timed out twice is kept", () => {
   function failedTask(id: string, timedOut: boolean) {
     const worktrees = join(h.root, "data", "worktrees");
     ensureWorktree("res", join(h.root, "repo"), worktrees, `task:${id}`);
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id,
       agent: "res",
       requestedBy: "human",
       input: "x",
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     if (timedOut) {
       h.store.tasks.append(id, "run.timeout", {
         messageId: "m1",
@@ -333,7 +348,7 @@ describe("the worktree of a task that timed out twice is kept", () => {
         count: 2,
       });
     }
-    h.store.tasks.setState(id, "failed", { error: "boom" });
+    moveTask(h.store.tasks, id, "failed", { error: "boom" });
   }
 
   const instance = (id: string) => {

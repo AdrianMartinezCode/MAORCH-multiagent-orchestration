@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { resolveSince } from "../src/adapters/in/http/metrics-route.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -14,6 +13,8 @@ import type { Attempt, Envelope } from "../src/core/domain/types.ts";
 import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
 
@@ -293,7 +294,7 @@ describe("metrics scope", () => {
   });
 
   it("limits to a task's thread", () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey",
@@ -317,7 +318,7 @@ describe("metrics by thread, task and model", () => {
 
   it("uses the task's cost when it is larger than its turns, never both", () => {
     at("2026-12-09T10:00:00.000Z");
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey",
@@ -340,7 +341,7 @@ describe("metrics by thread, task and model", () => {
 
   it("keeps the turns' sum when the task's cost is smaller", () => {
     at("2026-12-09T10:00:00.000Z");
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey",

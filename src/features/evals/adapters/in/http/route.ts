@@ -1,6 +1,6 @@
 // Scorecards over HTTP (ADR 0162 §2): one target's, or every agent's and team's.
 import type { Hono } from "hono";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { labellingView } from "../../../app/labelling.ts";
 import {
   calibrationRows,
@@ -58,7 +58,7 @@ function wholeQuery(
   return raw.trim() !== "" && Number.isInteger(n) && n >= min ? n : null;
 }
 
-export function evalsRoutes(app: Hono, deps: TaskServiceDeps): void {
+export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
   // The git history of each target's folder is read first, with async `git log`
   // calls, so the server answers other requests meanwhile (ADR 0171).
   app.get("/api/evals/scorecards", async (c) => {

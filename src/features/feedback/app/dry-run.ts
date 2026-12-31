@@ -2,7 +2,7 @@
 // transcripts, with the real reader, without writing anything. Pure: the
 // transcripts and the database are read by the adapter that calls it.
 
-import type { Task } from "../../../ports/store/task.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
 import type { ReactionReader, ReadRating } from "../ports/reader.ts";
 import { candidatesAmong } from "./reactions.ts";
 

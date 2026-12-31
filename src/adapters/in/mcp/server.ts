@@ -5,11 +5,10 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { runTool } from "../../../core/app/act.ts";
+import { runTool, type TaskReads } from "../../../core/app/act.ts";
 import type { ActionKey } from "../../../core/app/approvals.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
-import type { ServiceStore } from "../../../core/app/task-service.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
 import { agentToolSpecs } from "../../../core/app/tools.ts";
 import type { OpenTurn } from "../../../core/app/turns.ts";
@@ -17,6 +16,8 @@ import type { LoadedAgent } from "../../../core/domain/agent.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { stepDecision } from "../../../core/domain/gate.ts";
 import type { ToolCall } from "../../../core/domain/types.ts";
+import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
+import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -24,14 +25,13 @@ import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
 
 export type AgentbusDeps = {
-  store: ServiceStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  store: FeatureStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  tasks: TaskReads & { applyTaskChanges: ApplyTaskChangesPort };
   gate: Gate;
   actionKey: ActionKey;
   events: EventPublisher;
-  workspace: Workspace;
   definitions: Definitions;
   ids: Ids;
   clock: Clock;
@@ -91,12 +91,12 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       spec,
       agent: turn.agent,
       gate: deps.gate,
-      workspace: deps.workspace,
       definitions: deps.definitions,
       ids: deps.ids,
       clock: deps.clock,
       thread: threadContext(deps.store, turn.message),
       approvals: deps,
+      tasks: deps.tasks,
       // The call already happened; write its decision now, like the hook does.
       audit: (entry) => {
         audited = entry;

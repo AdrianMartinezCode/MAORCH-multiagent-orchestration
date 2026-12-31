@@ -5,12 +5,15 @@
 // trusted caller.
 
 import { staleThread } from "../../../core/app/dismiss.ts";
-import { readableTask, TaskError } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import { DomainError } from "../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
+import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Question } from "../../../ports/store/question.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Caller } from "../../../ports/store/task.ts";
 import {
   AnswerError,
   type AnswerPorts,
@@ -28,23 +31,27 @@ export type ProposePorts = Pick<Repositories, "questions" | "tasks">;
  * nothing is sent; a new proposal replaces the old one.
  */
 export function proposeAnswer(
-  deps: { store: ProposePorts; events?: EventPublisher },
+  deps: {
+    store: ProposePorts;
+    tasks: { getTask: GetTaskPort };
+    events?: EventPublisher;
+  },
   caller: Caller,
   id: string,
   answer: QuestionAnswer,
 ): { question: Question; taskId: string } {
   const { store } = deps;
   const q = store.questions.get(id);
-  const refused = new TaskError(
+  const refused = new RefusedError(
     `no pending question ${id} of yours`,
     "not_found",
   );
   if (q?.status !== "pending") throw refused;
-  const taskId = taskIdOf(q.thread);
+  const taskId = Task.idOf(q.thread);
   if (
     !taskId ||
     staleThread(store, q.thread) ||
-    !inTreeOf(store, caller, taskId)
+    !inTreeOf(deps.tasks.getTask, caller, taskId)
   ) {
     throw refused;
   }
@@ -52,7 +59,7 @@ export function proposeAnswer(
   try {
     line = answerText(q, answer);
   } catch (e) {
-    if (e instanceof AnswerError) throw new TaskError(e.message, "bad_request");
+    if (e instanceof AnswerError) throw new RefusedError(e.message, "invalid");
     throw e;
   }
   const text = answer.text?.trim();
@@ -84,6 +91,7 @@ export function trustsAnswers(
 export function relayAnswer(
   deps: {
     store: ProposePorts & AnswerPorts & Pick<Repositories, "externals">;
+    tasks: { getTask: GetTaskPort };
     events?: EventPublisher;
   },
   caller: Caller,
@@ -137,15 +145,15 @@ export function confirmProposal(
 
 /** Whether the task is the caller's, or below one of the caller's. */
 function inTreeOf(
-  store: Pick<Repositories, "tasks">,
+  getTask: GetTaskPort,
   caller: Caller,
   taskId: string,
 ): boolean {
   try {
-    readableTask(store, caller, taskId);
+    getTask.execute(new GetTaskQuery(caller, taskId, 0));
     return true;
   } catch (e) {
-    if (e instanceof TaskError) return false;
+    if (e instanceof DomainError) return false;
     throw e;
   }
 }

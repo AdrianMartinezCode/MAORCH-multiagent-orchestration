@@ -24,6 +24,7 @@ import {
   markRemoving,
 } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The apply step of the worktree and branch sweep, removal only
 // (docs/plan/worktree-sweep/spec.md).
@@ -154,7 +155,7 @@ const apply = (
 ) => applySweep({ store, gh, filesDir, reportPath, now }, planned);
 
 const newTask = () =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -164,8 +165,8 @@ const newTask = () =>
 /** A completed task and its worktree. */
 function done() {
   const id = newTask();
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   const folder = `res@task@${id}`;
   return { id, wt, folder, branch: `agent/${folder}` };
@@ -342,9 +343,9 @@ describe("applySweep removal", () => {
 
   it("keeps the branch without a worktree of a timed out task", async () => {
     const id = newTask();
-    store.tasks.setState(id, "working");
+    moveTask(store.tasks, id, "working");
     store.tasks.append(id, "run.timeout", {});
-    store.tasks.setState(id, "failed");
+    moveTask(store.tasks, id, "failed");
     const folder = `res@task@${id}`;
     git(repo, "branch", `agent/${folder}`, base);
     const planned = await plan();

@@ -1,10 +1,9 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { InstanceInfo } from "../../../contract/views.ts";
-import { workspaceOf } from "../../../core/app/task-workspace.ts";
 import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentId, AgentSpec } from "../../../core/domain/types.ts";
+import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
@@ -21,8 +20,7 @@ export function keptAfterTimeout(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): boolean {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   return (
     task?.state === "failed" &&
     (store.tasks.eventsOfType(task.id, "run.timeout").length > 0 ||
@@ -73,7 +71,7 @@ export function listInstances(deps: {
     // The task's repo when it named one (ADR 0073), else the agent's default.
     const spec = specs.get(w.agent);
     const workspace = spec
-      ? (workspaceOf(deps.store, spec, w.thread)?.repo ?? null)
+      ? (workspaceOf(deps.store.tasks.ofThread(w.thread), spec)?.repo ?? null)
       : null;
     const { head, dirty } = existsSync(w.path)
       ? headAndStatus(w.path)

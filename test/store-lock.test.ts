@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { holdWriteLock } from "./db-lock.ts";
+import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let root: string;
@@ -32,7 +33,7 @@ describe("a transaction that reads before it writes, while another process write
           agent: "a",
         }),
     ],
-    ["tasks.setState", () => store.tasks.setState("t_1", "completed")],
+    ["tasks.setState", () => moveTask(store.tasks, "t_1", "completed")],
     ["approvals.request", () => pendingApproval(store, "t1")],
     [
       "store.transaction",

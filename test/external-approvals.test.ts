@@ -5,21 +5,23 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { external } from "../src/adapters/in/cli/commands.ts";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
+import { TASKS_EXTERNAL } from "../src/adapters/in/mcp/task/task.tools.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
 import {
   APPROVAL_TOOL_DEFS,
   callApprovalTool,
 } from "../src/features/approvals/adapters/in/mcp/mcp.ts";
-import { TASKS_EXTERNAL } from "../src/features/tasks/app/external.ts";
-import type { Caller } from "../src/ports/store/task.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -40,7 +42,11 @@ type Listed = { approvals: { id: string; task_id: string; summary: string }[] };
 
 const call = (caller: Caller, name: string, args = {}) =>
   callApprovalTool(
-    { store: h.store, events: bus },
+    {
+      store: h.store,
+      tasks: { getTask: new GetTaskUseCase(h.store.tasks) },
+      events: bus,
+    },
     caller,
     name,
     args as Record<string, unknown>,
@@ -207,6 +213,7 @@ describe("CLI grant", () => {
     const lines: string[] = [];
     const ctx = {
       store: h.store,
+      tasks: taskPorts(h.store),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),
@@ -229,6 +236,7 @@ describe("CLI grant", () => {
     const lines: string[] = [];
     const ctx = {
       store: h.store,
+      tasks: taskPorts(h.store),
       agentsDir: join(h.root, "agents"),
       definitions: fsDefinitions(join(h.root, "agents")),
       out: (l: string) => lines.push(l),

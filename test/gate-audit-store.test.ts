@@ -9,6 +9,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
 import type { GateResult } from "../src/core/domain/types.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let dir: string;
 let path: string;
@@ -105,14 +106,18 @@ describe("auditing a decision with detail", () => {
     });
     const trigger = store.claimNext();
     if (!trigger) throw new Error("no message");
-    commitTurn(store, {
-      trigger,
-      agent: "builder",
-      output: "",
-      toolCalls: [],
-      outgoing: [],
-      audit: [entry(denied)],
-    });
+    commitTurn(
+      store,
+      {
+        trigger,
+        agent: "builder",
+        output: "",
+        toolCalls: [],
+        outgoing: [],
+        audit: [entry(denied)],
+      },
+      taskPorts(store),
+    );
     const [row] = rows();
     expect(row?.layer).toBe("team");
     expect(store.gateTraces.read(row?.trace_id as number)).toBe(TRACE);

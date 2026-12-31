@@ -23,8 +23,12 @@ for (const rel of readdirSync(join(root, "src"), { recursive: true })) {
     files[file] = readFileSync(join(root, file), "utf8");
   }
 }
-const write = (path: string, value: unknown) =>
+/** Unchanged content is left alone: Biome formats these files its own way. */
+const write = (path: string, value: unknown) => {
+  const before = JSON.stringify(JSON.parse(readFileSync(path, "utf8")));
+  if (before === JSON.stringify(value)) return;
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+};
 
 const listed: string[] = JSON.parse(readFileSync(list, "utf8"));
 const kept = pruneLegacy(files, listed);

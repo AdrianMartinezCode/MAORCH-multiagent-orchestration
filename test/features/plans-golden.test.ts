@@ -12,7 +12,6 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/in/http/app.ts";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
@@ -25,6 +24,8 @@ import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { T, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -66,13 +67,13 @@ beforeEach(() => {
     "agents/architect/agent.md",
     "---\nmodel: default\n---\nYou are architect.\n",
   );
-  w.store.tasks.create({
+  seedTask(w.store.tasks, {
     id: BUS,
     agent: "lead",
     requestedBy: "human",
     input: "Workflow: x\n\nAdd a metrics endpoint",
   });
-  w.store.tasks.setState(BUS, "working");
+  moveTask(w.store.tasks, BUS, "working");
 });
 afterEach(() => w.cleanup());
 
@@ -281,7 +282,7 @@ describe("plans golden (before plans become a feature module)", () => {
   });
 
   it("2. the planner plans its caller's run", async () => {
-    w.store.tasks.create({
+    seedTask(w.store.tasks, {
       id: "t_plan0001",
       agent: "planner",
       requestedBy: "lead",
@@ -289,7 +290,7 @@ describe("plans golden (before plans become a feature module)", () => {
       parentTaskId: T.lead,
       replyThread: `task:${T.lead}`,
     });
-    w.store.tasks.setState("t_plan0001", "working");
+    moveTask(w.store.tasks, "t_plan0001", "working");
     const thread = "task:t_plan0001";
     check(
       "native.planner",

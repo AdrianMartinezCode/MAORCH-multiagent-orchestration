@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
@@ -16,6 +15,8 @@ import type {
 } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
 
@@ -260,21 +261,21 @@ describe("metrics failures", () => {
 describe("metrics budgets", () => {
   it("lists the tasks in range that have a budget, by cost", () => {
     at("2026-12-09T10:00:00.000Z");
-    const a = store.tasks.create({
+    const a = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "A",
       budgetUsd: 2,
     });
     store.tasks.addCost(a.id, 0.5);
-    const b = store.tasks.create({
+    const b = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "B",
       budgetUsd: 1,
     });
     store.tasks.addCost(b.id, 0.9);
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "No budget",

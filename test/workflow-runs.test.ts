@@ -6,13 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { runWorkflowName } from "../src/core/app/queries/workflow-runs.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const TOKEN = "test-token";
 const BASE = "http://127.0.0.1:7777";
@@ -92,21 +93,21 @@ const INPUT = "Workflow: dev-change, file: spec.md\nWorkspace: /repo\n\n";
 
 /** An open run for `lead`, with its subtasks in the order given (oldest first). */
 const run = (children: { agent: string; final?: boolean }[] = []): Task => {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
     input: `${INPUT}Add a login page`,
   });
-  store.tasks.setState(task.id, "working");
+  moveTask(store.tasks, task.id, "working");
   for (const c of children) {
-    const child = store.tasks.create({
+    const child = seedTask(store.tasks, {
       agent: c.agent,
       requestedBy: "lead",
       parentTaskId: task.id,
       input: "Workflow: dev-change, file: x.md\n\nDo it",
     });
-    store.tasks.setState(child.id, "working");
-    if (c.final) store.tasks.setState(child.id, "completed", { result: "ok" });
+    moveTask(store.tasks, child.id, "working");
+    if (c.final) moveTask(store.tasks, child.id, "completed", { result: "ok" });
   }
   return task;
 };
@@ -177,14 +178,14 @@ describe("the step of a task", () => {
 
   it("is no step once the run is over", async () => {
     const t = run();
-    store.tasks.setState(t.id, "completed", { result: "done" });
+    moveTask(store.tasks, t.id, "completed", { result: "done" });
     const view = await taskView(t.id);
     expect(view.workflow).toBe("dev-change");
     expect("step" in view).toBe(false);
   });
 
   it("names the workflow even when it does not exist, with no step", async () => {
-    const t = store.tasks.create({
+    const t = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Workflow: ghost\n\nx",
@@ -195,7 +196,7 @@ describe("the step of a task", () => {
   });
 
   it("leaves a task that is not a workflow run alone", async () => {
-    const t = store.tasks.create({
+    const t = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Fix the login page",
@@ -226,28 +227,28 @@ describe("GET /api/workflows/:name runs", () => {
     (await get<{ runs: Run[] }>(`/api/workflows/${name}`)).runs;
 
   it("lists the runs newest first with step, position and cost", async () => {
-    const old = store.tasks.create({
+    const old = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: `${INPUT}Old request`,
     });
-    store.tasks.setState(old.id, "working");
-    store.tasks.setState(old.id, "completed", { result: "done" });
-    const t = store.tasks.create({
+    moveTask(store.tasks, old.id, "working");
+    moveTask(store.tasks, old.id, "completed", { result: "done" });
+    const t = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: `${INPUT}Add a login page\nmore`,
       budgetUsd: 2,
     });
-    store.tasks.setState(t.id, "working");
+    moveTask(store.tasks, t.id, "working");
     store.tasks.addCost(t.id, 0.5);
-    const child = store.tasks.create({
+    const child = seedTask(store.tasks, {
       agent: "reviewer",
       requestedBy: "lead",
       parentTaskId: t.id,
       input: "Workflow: dev-change, file: review.md\n\nReview",
     });
-    store.tasks.setState(child.id, "working");
+    moveTask(store.tasks, child.id, "working");
     const list = await runs();
     expect(list).toHaveLength(2);
     expect(list[0]).toStrictEqual({
@@ -280,12 +281,12 @@ describe("GET /api/workflows/:name runs", () => {
 
   it("leaves out tasks of other workflows and plain tasks", async () => {
     run();
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Workflow: server-health\n\nx",
     });
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Hello",
@@ -312,14 +313,14 @@ describe("GET /api/workflows run counts", () => {
   it("counts runs and the ones still open, not a step's own subtask", async () => {
     run([{ agent: "reviewer" }, { agent: "builder" }]);
     const done = run();
-    store.tasks.setState(done.id, "completed", { result: "ok" });
-    const waiting = store.tasks.create({
+    moveTask(store.tasks, done.id, "completed", { result: "ok" });
+    const waiting = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: `${INPUT}Queued`,
     });
     expect(store.tasks.get(waiting.id)?.state).toBe("submitted");
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Workflow: server-health\n\nx",
@@ -331,24 +332,24 @@ describe("GET /api/workflows run counts", () => {
   it("counts a prose request's task as the run of its steps, open while it is", async () => {
     // The lead's task names the workflow in its body, not on its first line:
     // its steps are one run, open while the lead's task is, even between steps.
-    const lead = store.tasks.create({
+    const lead = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "external:desktop",
       input: "# Reorganise the rules\n\n**Workflow:** use `dev-change`.",
     });
-    store.tasks.setState(lead.id, "working");
+    moveTask(store.tasks, lead.id, "working");
     for (const [agent, file] of [
       ["builder", "build.md"],
       ["reviewer", "review.md"],
     ] as const) {
-      const step = store.tasks.create({
+      const step = seedTask(store.tasks, {
         agent,
         requestedBy: "lead",
         parentTaskId: lead.id,
         input: `Workflow: dev-change, file: ${file}\n\nDo it`,
       });
-      store.tasks.setState(step.id, "working");
-      store.tasks.setState(step.id, "completed", { result: "ok" });
+      moveTask(store.tasks, step.id, "working");
+      moveTask(store.tasks, step.id, "completed", { result: "ok" });
     }
     const row = (await rows()).find((r) => r.name === "dev-change");
     expect(row).toMatchObject({ runs: 1, running: 1 });

@@ -1,0 +1,132 @@
+import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
+import { CancelSubtasksUseCase } from "../../../src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
+import { CancelThreadTaskUseCase } from "../../../src/core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
+import { ChargeTaskUseCase } from "../../../src/core/task/commands/charge-task/charge-task.use-case.ts";
+import { FailTaskUseCase } from "../../../src/core/task/commands/fail-task/fail-task.use-case.ts";
+import { FailTaskRunUseCase } from "../../../src/core/task/commands/fail-task-run/fail-task-run.use-case.ts";
+import { MoveTaskUseCase } from "../../../src/core/task/commands/move-task/move-task.use-case.ts";
+import { NotifyTaskCallerUseCase } from "../../../src/core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
+import { RecordTaskToolCallUseCase } from "../../../src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
+import { SettleTaskRunUseCase } from "../../../src/core/task/commands/settle-task-run/settle-task-run.use-case.ts";
+import { StartTaskRunUseCase } from "../../../src/core/task/commands/start-task-run/start-task-run.use-case.ts";
+import { Task } from "../../../src/core/task/domain/model/task.ts";
+import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
+import type { StoredMessage } from "../../../src/ports/store/queue.ts";
+import { aTask } from "../fakes/a-task.ts";
+import { FakeApprovalStore } from "../fakes/fake-approval.store.ts";
+import { FakeClock } from "../fakes/fake-clock.ts";
+import { FakeQuestionStore } from "../fakes/fake-question.store.ts";
+import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
+import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
+import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
+import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
+import { RecordingEvents } from "../fakes/recording-events.ts";
+
+export function setup() {
+  const tasks = new InMemoryTaskRepository();
+  const queue = new InMemoryMessageQueue();
+  const approvals = new FakeApprovalStore();
+  const questions = new FakeQuestionStore();
+  const events = new RecordingEvents();
+  const holds = new FakeTaskHoldReader();
+  const unitOfWork = new ImmediateUnitOfWork();
+
+  const clock = new FakeClock();
+  const moveTask = new MoveTaskUseCase(tasks, clock);
+
+  const notify = new NotifyTaskCallerUseCase(queue);
+  const cancelSubtasks = new CancelSubtasksUseCase(
+    tasks,
+    moveTask,
+    queue,
+    approvals,
+    questions,
+  );
+  const fail = new FailTaskUseCase(
+    moveTask,
+    queue,
+    approvals,
+    questions,
+    cancelSubtasks,
+    notify,
+  );
+  const charge = new ChargeTaskUseCase(tasks, unitOfWork);
+
+  /** A task in `state`, asked for by the agent `boss` from thread `chat`. */
+  const task = (
+    id: string,
+    state: TaskState = "working",
+    more: Partial<Task> = {},
+  ) => tasks.seed(aTask({ id, replyThread: "chat", state, ...more }));
+
+  /** A message in the task's thread, already in the queue. */
+  const message = (id: string, more: Partial<StoredMessage> = {}) => {
+    const { id: messageId } = queue.enqueue({
+      thread: Task.threadOf(id),
+      from: "boss",
+      to: "worker",
+      kind: "task",
+      body: "go",
+      hops: 0,
+    });
+    const stored = queue.get(messageId);
+    if (!stored) throw new Error(`no message ${messageId}`);
+    return Object.assign(stored, more);
+  };
+
+  return {
+    tasks,
+    queue,
+    approvals,
+    questions,
+    events,
+    holds,
+    clock,
+    task,
+    message,
+    moveTask,
+    notify,
+    cancelSubtasks,
+    fail,
+    charge,
+    apply: new ApplyTaskChangesUseCase(
+      tasks,
+      moveTask,
+      queue,
+      approvals,
+      questions,
+      cancelSubtasks,
+      notify,
+      clock,
+    ),
+    start: new StartTaskRunUseCase(tasks, moveTask),
+    settle: new SettleTaskRunUseCase(
+      tasks,
+      moveTask,
+      queue,
+      approvals,
+      questions,
+      holds,
+      charge,
+      fail,
+      notify,
+    ),
+    failRun: new FailTaskRunUseCase(
+      tasks,
+      queue,
+      queue,
+      unitOfWork,
+      events,
+      fail,
+      notify,
+    ),
+    cancelThread: new CancelThreadTaskUseCase(
+      moveTask,
+      unitOfWork,
+      events,
+      cancelSubtasks,
+      notify,
+    ),
+    record: new RecordTaskToolCallUseCase(tasks, queue),
+  };
+}

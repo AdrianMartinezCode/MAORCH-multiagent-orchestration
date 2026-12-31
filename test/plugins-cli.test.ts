@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
 let home: string;
@@ -216,7 +217,7 @@ describe("plugins remove", () => {
         ["t_open", "audio.mixer", undefined],
         ["t_sub", "planner", "t_open"],
       ] as const) {
-        const t = store.tasks.create({
+        const t = seedTask(store.tasks, {
           id,
           agent,
           requestedBy: parent ? "audio.mixer" : "external:desk",
@@ -226,7 +227,7 @@ describe("plugins remove", () => {
             replyThread: `task:${parent}`,
           }),
         });
-        store.tasks.setState(id, "working");
+        moveTask(store.tasks, id, "working");
         store.enqueue({
           thread: t.thread,
           from: "external:desk",

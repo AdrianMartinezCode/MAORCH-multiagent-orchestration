@@ -1,11 +1,12 @@
 // A tool call whose arguments are not a JSON object goes back to the model as a
 // failed call, and the loop goes on within its round limit.
+
 import type { ChatCompletion } from "openai/resources/chat/completions";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { OpenAICompatibleModel } from "../src/adapters/out/openai/openai-model.ts";
-import { applyTaskOps } from "../src/core/app/tasks.ts";
 import type { TurnRequest } from "../src/core/domain/types.ts";
 import { Harness } from "./harness.ts";
+import { applyChanges } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -50,7 +51,7 @@ async function run(
     return model.complete(req);
   };
   h.store.transaction(() =>
-    applyTaskOps(h.store, [
+    applyChanges(h.store, [
       {
         op: "create",
         id: "t_1",

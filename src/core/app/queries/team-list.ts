@@ -2,8 +2,8 @@
 // session picks a team (`team:<id>`) or one agent.
 
 import type { Definitions } from "../../../ports/definitions.ts";
+import type { AgentEntry } from "../../agent/domain/model/agent-entry.ts";
 import type { AgentId, TeamId } from "../../domain/types.ts";
-import type { AgentEntry } from "../task-service.ts";
 
 export type TeamEntry = {
   id: TeamId;

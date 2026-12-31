@@ -1,12 +1,12 @@
 // Memory over HTTP (ADR 0151): every agent's notes by project, and the human's
 // Claude Code notes for a repo. Both read only.
+
 import type { Context, Hono } from "hono";
+import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../../../core/app/task-service.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { RouteEnv } from "../../../../adapter-types.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import {
   ChangeConflictError,
   confirmChange,
@@ -18,7 +18,7 @@ import { loadOverview } from "../../out/fs/load-overview.ts";
 
 export function memoryRoutes(
   app: Hono,
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   env: RouteEnv,
 ): void {
   app.get("/api/memory", (c) =>
@@ -51,8 +51,8 @@ export function memoryRoutes(
     if (e instanceof ChangeConflictError) {
       return c.json({ error: e.message }, 409);
     }
-    if (e instanceof TaskError) {
-      return c.json({ error: e.message }, e.code === "not_found" ? 404 : 400);
+    if (e instanceof DomainError) {
+      return refusal(c, e);
     }
     throw e;
   };
