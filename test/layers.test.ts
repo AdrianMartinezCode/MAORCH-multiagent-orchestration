@@ -714,3 +714,15 @@ it("a feature's index imports only the features in its dependsOn", () => {
     ["src/features/list.ts", "", [`${DEMO}/index.ts`, `${THIRD}/index.ts`], []],
   ]);
 });
+
+it("an entity folder in core is singular", () => {
+  const files = {
+    "src/core/tasks/domain/model/a.ts": "",
+    "src/core/metrics/domain/model/a.ts": "", // the exception
+    "src/core/access/domain/model/a.ts": "", // ends in ss
+    "src/core/task/domain/model/a.ts": "",
+  };
+  expect(findViolations(files)).toEqual([
+    "folder: src/core/tasks/domain/model/a.ts -> singular",
+  ]);
+});

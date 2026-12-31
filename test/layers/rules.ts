@@ -81,6 +81,9 @@ export const PORT_KINDS: readonly string[] = [
   "Factory",
 ];
 
+/** Entities whose singular name ends in one `s`. */
+const PLURAL_ENTITIES = ["metrics"];
+
 /**
  * The folders that still hold legacy files. Remove one when its last file
  * moves (the test fails on an empty one); never add one.
@@ -628,6 +631,10 @@ function namingViolations(
   );
   const out: string[] = [];
 
+  const { entity } = place;
+  if (entity && /[^s]s$/.test(entity) && !PLURAL_ENTITIES.includes(entity)) {
+    out.push(`folder: ${file} -> singular`);
+  }
   const needs = folderNeeds(file, place, name, suffix);
   // A class there is a building block, so its file says which kind.
   const kindless =
