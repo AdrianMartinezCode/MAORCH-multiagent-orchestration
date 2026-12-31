@@ -160,7 +160,7 @@ const later = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh, now = later) =>
   planSweep({
     store,
-    definitions: definitions(),
+    specs: definitions().specs,
     worktreesDir: trees,
     gh,
     fetch: true,

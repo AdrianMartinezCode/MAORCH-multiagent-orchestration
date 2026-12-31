@@ -4,12 +4,14 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
+import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { PluginsEnv, TaskContext } from "./act.ts";
 
 /** What a server has that the registry's inputs come from. */
 export type PluginsEnvSource = {
   pluginsFile?: string | undefined;
   definitions: Definitions;
+  projectRoot: PluginRoot;
   store: PluginsEnv["store"];
   tasks: PluginsEnv["tasks"];
   /** The server's clock. */
@@ -22,7 +24,7 @@ export function pluginsEnv(from: PluginsEnvSource): PluginsEnv | undefined {
   if (from.pluginsFile === undefined) return undefined;
   return {
     file: from.pluginsFile,
-    serverRoot: from.definitions.root.serverRoot,
+    serverRoot: from.projectRoot.serverRoot,
     store: from.store,
     tasks: from.tasks,
     clock: from.clock,

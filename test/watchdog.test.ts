@@ -746,7 +746,7 @@ describe("the worktree of a task that stalled is kept", () => {
 
     const found = listInstances({
       store: h.store,
-      definitions: fsDefinitions(join(h.root, "agents")),
+      specs: fsDefinitions(join(h.root, "agents")).specs(),
       worktreesDir: worktrees,
     }).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error("no instance");

@@ -1,4 +1,5 @@
 import type { FeatureAction } from "../../../features/types.ts";
+import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext, ChainState } from "../../app/chain/types.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
@@ -25,10 +26,8 @@ export function executeTask(
     case "create_task": {
       const id = ctx.ids.taskId();
       const parent = Task.idOf(trigger.thread);
-      const budgetUsd = newTaskBudget(
-        ctx.definitions.spec(task.agent)?.maxBudgetUsd,
-        facts ?? {},
-      );
+      const to = ctx.agents.find.execute(new FindAgentQuery(task.agent));
+      const budgetUsd = newTaskBudget(to?.maxBudgetUsd, facts ?? {});
       ctx.taskOps.push({
         op: "create",
         id,

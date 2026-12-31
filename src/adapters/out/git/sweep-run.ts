@@ -2,8 +2,8 @@
 // server's hourly timer.
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
@@ -19,7 +19,8 @@ export const sweepReportPath = (dataDir: string) =>
 
 export type SweepRunDeps = {
   store: SweepStore;
-  definitions: Definitions;
+  /** Every agent's spec, read again on each call. */
+  specs: () => readonly AgentSpec[];
   worktreesDir: string;
   /** Where the report and the kept `runs/` folders go: the database's folder. */
   dataDir: string;
@@ -33,7 +34,7 @@ export type SweepRunDeps = {
 
 /** Plans, with a fetch, and applies the plan. */
 export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
-  const { store, definitions, worktreesDir, dataDir, now, signal } = deps;
+  const { store, specs, worktreesDir, dataDir, now, signal } = deps;
   const shared = {
     store,
     gh: deps.gh ?? ghCli(),
@@ -43,7 +44,7 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
   const noPr = await noPrAttempts(dataDir);
   const plan = await planSweep({
     ...shared,
-    definitions,
+    specs,
     worktreesDir,
     fetch: true,
     noPr,

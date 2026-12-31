@@ -6,8 +6,9 @@ import type { EventPublisher } from "../../ports/events.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import type { Schedule } from "../domain/sources.ts";
-import type { EntityDeps } from "./act.ts";
+import type { AgentUseCases } from "./act.ts";
 import { newThread } from "./post.ts";
 
 const MINUTE = 60_000;
@@ -38,11 +39,12 @@ export type FireDeps = {
     Transactional &
     Pick<Repositories, "schedules">;
   definitions: Definitions;
+  agents: Pick<AgentUseCases, "exists">;
   events?: EventPublisher;
   warn: (line: string) => void;
   clock: Clock;
   ids: Ids;
-} & EntityDeps;
+};
 
 /**
  * Fires every due schedule once, as a `tell` from `schedule:<name>` in a new
@@ -64,7 +66,8 @@ export function fireDueSchedules(
       continue;
     }
     if (now < nextDue(schedule, new Date(last))) continue;
-    if (!deps.definitions.hasAgent(schedule.to)) {
+    const known = new CheckAgentExistsQuery(schedule.to);
+    if (!deps.agents.exists.execute(known)) {
       deps.warn(
         `schedule ${schedule.name}: unknown agent '${schedule.to}', skipped`,
       );

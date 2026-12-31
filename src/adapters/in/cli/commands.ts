@@ -215,7 +215,7 @@ export async function worktreesPlan(
 ): Promise<void> {
   const plan = await planSweep({
     store: ctx.store,
-    definitions: ctx.definitions,
+    specs: () => ctx.definitions.specs(),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     gh: ghCli(),
     fetch: false,
@@ -275,7 +275,7 @@ export async function worktreesPrune(
 ): Promise<void> {
   const { entries } = await runSweep({
     store: ctx.store,
-    definitions: ctx.definitions,
+    specs: () => ctx.definitions.specs(),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     dataDir,
   });

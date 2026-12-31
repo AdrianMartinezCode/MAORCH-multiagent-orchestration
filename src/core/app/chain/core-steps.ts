@@ -2,14 +2,19 @@ import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import { resolveAction } from "../../agent/domain/model/team-address.ts";
+import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
+import {
+  addressedTo,
+  addressOf,
+  type Target,
+} from "../../agent/domain/model/team-address.ts";
+import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import { SettleApprovalCommand } from "../../approval/commands/settle-approval/settle-approval.command.ts";
 import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
 import type { Action } from "../../domain/action.ts";
 import type { GateResult } from "../../domain/gate.ts";
 import { auditDetail } from "../../domain/gate.ts";
 import type { Envelope } from "../../domain/message.ts";
-import { teamsFor } from "../../shared/teams-for.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
 import { runCapabilityTool } from "../capability-tool.ts";
@@ -72,11 +77,21 @@ const resolve: Interceptor = {
       state.action = parsed.action;
       return next();
     }
-    const teams = teamsFor(state.ctx.definitions, parsed.action);
-    const addressed = resolveAction(teams, parsed.action);
-    if ("error" in addressed) return stop(state, addressed.error);
-    state.action = addressed.action;
-    if (addressed.team) state.team = addressed.team;
+    const address = addressOf(parsed.action);
+    if (address === undefined) {
+      state.action = parsed.action;
+      return next();
+    }
+    let target: Target;
+    try {
+      const query = new ResolveAddressQuery(address);
+      target = ctx.agents.resolveAddress.execute(query);
+    } catch (e) {
+      if (!(e instanceof UnknownTeamError)) throw e;
+      return stop(state, e.message);
+    }
+    state.action = addressedTo(parsed.action, target);
+    if (target.team) state.team = target.team;
     await next();
   },
 };

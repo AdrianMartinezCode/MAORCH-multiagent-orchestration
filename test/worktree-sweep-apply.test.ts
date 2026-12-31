@@ -142,7 +142,7 @@ const now = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh = fakeGh().gh) =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: fsDefinitions(agents).specs,
     worktreesDir: trees,
     gh,
     fetch: true,

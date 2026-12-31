@@ -122,7 +122,7 @@ const now = () => Date.now() + 30 * DAY;
 async function sweep(removeTimeoutMs?: number) {
   const planned = await planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: fsDefinitions(agents).specs,
     worktreesDir: trees,
     gh,
     fetch: true,
