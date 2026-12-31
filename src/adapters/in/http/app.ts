@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { cancelThread } from "../../../core/app/cancel.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
@@ -54,6 +53,7 @@ import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
 import { type GatePorts, gateRoutes } from "./gate/gate.routes.ts";
 import { gateHook } from "./gate-route.ts";
+import { cancelThreadRoute } from "./message/cancel-thread.route.ts";
 import {
   postMessageRoute,
   postWebhookMessageRoute,
@@ -246,23 +246,9 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/api/events", (c) => liveEvents(c, events));
 
-  // Stop a thread's flow: queued messages never run, running turns stop (ADR 0058).
-  app.post("/api/threads/:id/cancel", (c) => {
-    const id = c.req.param("id");
-    if (store.threadMessages(id).length === 0) {
-      return c.json({ error: `no thread '${id}'` }, 404);
-    }
-    return c.json(
-      cancelThread(
-        {
-          store,
-          tasks: deps.tasks,
-          events,
-          ...(deps.cancels && { cancels: deps.cancels }),
-        },
-        id,
-      ),
-    );
+  cancelThreadRoute(app, {
+    readThreadMessages: deps.messages.readThreadMessages,
+    cancelThread: deps.tasks.cancelThread,
   });
   threadRoutes(app, deps.messages, [store, deps.workflows]);
   metricsRoutes(app, { store, agents: deps.agents });

@@ -4,7 +4,6 @@ import { listTeamsCli } from "../adapters/in/cli/agent/list-teams.cli.ts";
 import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
-  cancel,
   UsageError,
   worktreesPlan,
   worktreesPrune,
@@ -13,7 +12,11 @@ import {
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
 import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
-import { log, send } from "../adapters/in/cli/message/message.commands.ts";
+import {
+  cancel,
+  log,
+  send,
+} from "../adapters/in/cli/message/message.commands.ts";
 import { listModelsCli } from "../adapters/in/cli/model/list-models.cli.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
@@ -35,6 +38,7 @@ import {
 } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
+import { type CancellingModule, cancellingModule } from "./engine.module.ts";
 import {
   type ExternalCallerModule,
   externalCallerModule,
@@ -249,14 +253,16 @@ export async function main(
     message,
     externalCallers,
   });
+  const lifecycle = taskLifecycleModule({
+    store,
+    events,
+    clock: systemClock,
+    message,
+  });
   const tasks = {
-    ...taskLifecycleModule({
-      store,
-      events,
-      clock: systemClock,
-      message,
-    }),
+    ...lifecycle,
     ...question,
+    ...cancellingModule({ ...lifecycle, store }),
   };
   const approvals = approvalModule({
     store,
@@ -391,7 +397,7 @@ export async function main(
         if (!thread || rest.length > 1) {
           throw new UsageError("cancel needs <thread>");
         }
-        cancel(ctx, thread);
+        cancel(ctx.tasks.cancelThread, thread, ctx.out);
         break;
       }
       case "external": {
@@ -533,7 +539,7 @@ async function taskDeps(
   }: Pick<CommandContext, "store"> & {
     approvals: FeatureDeps["approvals"];
     externalCallers: ExternalCallerModule;
-    tasks: TaskLifecycleModule & QuestionModule;
+    tasks: TaskLifecycleModule & QuestionModule & CancellingModule;
     entities: ReturnType<typeof entitiesOf>;
   },
   db: string,
@@ -581,6 +587,8 @@ async function taskDeps(
     ...entities,
     tasks: {
       ...taskUseCases,
+      cancelThread: tasks.cancelThread,
+      stopTask: tasks.stopTask,
       answerQuestion: tasks.answerQuestion,
       confirmAnswer: tasks.confirmAnswer,
       relayAnswer: tasks.relayAnswer,

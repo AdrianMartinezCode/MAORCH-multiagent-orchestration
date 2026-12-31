@@ -18,6 +18,7 @@ import type {
 } from "../../src/core/engine/entity-use-cases.ts";
 import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-turn.command.ts";
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
+import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
@@ -39,6 +40,8 @@ import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
 import {
+  type CancellingModule,
+  cancellingModule,
   type EngineModule,
   engineModule,
 } from "../../src/main/engine.module.ts";
@@ -69,7 +72,7 @@ export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
-): TaskLifecycleModule & QuestionModule & EngineModule => {
+): TaskLifecycleModule & QuestionModule & EngineModule & CancellingModule => {
   const message = messageModule({ store, events, clock, ids: systemIds });
   const externalCallers = externalCallerModule({
     store,
@@ -80,7 +83,11 @@ export const taskPorts = (
     ...taskLifecycleModule({ store, events, clock, message }),
     ...questionModule({ store, events, clock, message, externalCallers }),
   };
-  return { ...tasks, ...engineModule({ ...tasks, store, events }) };
+  return {
+    ...tasks,
+    ...engineModule({ ...tasks, store, events }),
+    ...cancellingModule({ ...tasks, store }),
+  };
 };
 
 /** `port`, recording in `sink` each action it allowed: the caller applies it next. */
@@ -100,6 +107,7 @@ export const taskApi = ({
   gate,
   effects,
   project,
+  cancels,
   ...deps
 }: Omit<
   Parameters<typeof taskModule>[0],
@@ -118,7 +126,9 @@ export const taskApi = ({
     events?: EventPublisher | undefined;
     /** Records an effect for each action the gate allowed. */
     effects?: EffectSink | undefined;
-  }): TaskModule & QuestionModule & EngineModule => {
+    /** The running turns a cancel stops. */
+    cancels?: RunningTurnRegistry | undefined;
+  }): TaskModule & QuestionModule & EngineModule & CancellingModule => {
   const lifecycle = taskPorts(whole(deps.store), events, deps.clock);
   const agents = agentModule(project);
   const { authorizeAction } = gateModule({ gate, store: deps.store });
@@ -142,7 +152,11 @@ export const taskApi = ({
     listPendingQuestions: lifecycle.listPendingQuestions,
   };
   const store = whole(deps.store);
-  return { ...tasks, ...engineModule({ ...tasks, store, events }) };
+  return {
+    ...tasks,
+    ...engineModule({ ...tasks, store, events }),
+    ...cancellingModule({ ...lifecycle, store, cancels }),
+  };
 };
 
 // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
@@ -299,7 +313,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
 ): D &
   EntityDeps & {
-    tasks: TaskModule & QuestionModule;
+    tasks: TaskModule & QuestionModule & CancellingModule;
     approvals: ApprovalUseCases;
     subscriptions: SubscriptionModule;
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];

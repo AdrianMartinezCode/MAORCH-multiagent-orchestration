@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cancel } from "../src/adapters/in/cli/commands.ts";
+import { cancel } from "../src/adapters/in/cli/message/message.commands.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -118,12 +118,12 @@ describe("dismissal on cancel", () => {
       ...projectDeps(fsProject(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
-    cancel(ctx, "chat-1");
+    cancel(ctx.tasks.cancelThread, "chat-1", ctx.out);
     expect(approval(a.id)?.status).toBe("rejected");
     expect(lines[0]).toBe(
       "cancelled 0 message(s) and dismissed 1 approval(s) or question(s) in thread chat-1",
     );
-    cancel(ctx, "chat-1");
+    cancel(ctx.tasks.cancelThread, "chat-1", ctx.out);
     expect(lines[1]).toBe("nothing to cancel in thread chat-1");
   });
 

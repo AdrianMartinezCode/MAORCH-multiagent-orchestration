@@ -1,19 +1,30 @@
 // The engine's use cases, built by hand (ADR 0206).
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
+import { CancelThreadUseCase } from "../core/engine/cancel-thread/cancel-thread.use-case.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
+import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
+import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
+import { StopTaskUseCase } from "../core/engine/stop-task/stop-task.use-case.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.port.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
+import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
-import type { Store } from "../ports/store/store.ts";
+import type {
+  Repositories,
+  Store,
+  Transactional,
+} from "../ports/store/store.ts";
 
 export type EngineModuleDeps = {
   store: Store & AuditLog & Pick<MessageQueue, "complete" | "get" | "release">;
@@ -30,6 +41,35 @@ export type EngineModule = {
   commitTurn: CommitTurnPort;
   releaseTurn: ReleaseTurnPort;
 };
+
+export type CancellingModuleDeps = {
+  store: Transactional & Pick<Repositories, "tasks">;
+  endThread: EndThreadPort;
+  cancelThreadTask: CancelThreadTaskPort;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+  /** The turns this process runs; none in the CLI. */
+  cancels?: RunningTurnRegistry | undefined;
+};
+
+export type CancellingModule = {
+  cancelThread: CancelThreadPort;
+  stopTask: StopTaskPort;
+};
+
+/** Cancelling apart: the CLI has it and lacks what a commit needs. */
+export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
+  const cancelThread = new CancelThreadUseCase(
+    new SqliteUnitOfWork(d.store),
+    d.endThread,
+    d.cancelThreadTask,
+    d.announceEndedThreads,
+    d.cancels,
+  );
+  return {
+    cancelThread,
+    stopTask: new StopTaskUseCase(d.store.tasks, cancelThread),
+  };
+}
 
 export function engineModule(d: EngineModuleDeps): EngineModule {
   return {

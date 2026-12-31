@@ -9,9 +9,6 @@
     "import: src/core/gate/ports/out/action.policy.ts",
     "import: src/core/gate/ports/out/audit.log.ts"
   ],
-  "src/adapters/in/http/task/cancel-task.route.ts": [
-    "store: src/ports/store/store.ts"
-  ],
   "src/adapters/in/mcp/server.ts": [
     "import: src/core/message/ports/out/thread.reader.ts",
     "import: src/core/gate/ports/out/action.policy.ts"
