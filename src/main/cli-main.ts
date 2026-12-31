@@ -510,7 +510,7 @@ async function taskDeps(
           agents: new FsAgentRepository(agentsDir, plugins, memoryDir),
           teams: new FsTeamRepository(agentsDir, plugins),
         }),
-        definitions,
+        projectRoot: definitions.root,
         workspace: gitWorkspace,
         clock: systemClock,
         ids: systemIds,

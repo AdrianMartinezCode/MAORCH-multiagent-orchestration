@@ -30,6 +30,7 @@ import {
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
 import type { Clock } from "../../src/ports/clock.ts";
+import type { Definitions } from "../../src/ports/definitions.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Ids } from "../../src/ports/ids.ts";
 import type { Store } from "../../src/ports/store/store.ts";
@@ -61,8 +62,11 @@ export const taskApi = ({
   | "authorizeAction"
   | "listAgents"
   | "resolveTaskTarget"
+  | "findAgent"
+  | "projectRoot"
 > &
   Omit<Parameters<typeof gateModule>[0], "store"> & {
+    definitions: Definitions;
     store: FeatureDeps["store"];
     events?: EventPublisher | undefined;
   }): TaskModule & QuestionModule => {
@@ -72,6 +76,7 @@ export const taskApi = ({
       ...deps,
       ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
       ...agentModule(definitionsRepositories(deps.definitions)),
+      projectRoot: deps.definitions.root,
       events,
       lifecycle,
     }),

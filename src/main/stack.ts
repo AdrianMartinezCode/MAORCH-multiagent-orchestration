@@ -241,7 +241,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
         agents: new FsAgentRepository(agentsDir, pluginRoots, opts.memoryDir),
         teams: new FsTeamRepository(agentsDir, pluginRoots),
       }),
-      definitions,
+      projectRoot: definitions.root,
       workspace,
       clock,
       ids,
