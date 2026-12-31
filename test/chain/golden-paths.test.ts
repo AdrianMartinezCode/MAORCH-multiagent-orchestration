@@ -9,15 +9,11 @@ import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { runTool } from "../../src/core/app/act.ts";
-import {
-  cancelTask,
-  createTask,
-  replyTask,
-} from "../../src/core/app/task-service.ts";
 import type { GateResult } from "../../src/core/domain/types.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
+import { cancelTask, createTask, replyTask } from "../support/tasks.ts";
 import { ALLOW, ASK, DENY, T, World } from "./world.ts";
 
 const world = new World();

@@ -5,11 +5,12 @@
 // trusted caller.
 
 import { staleThread } from "../../../core/app/dismiss.ts";
-import { readableTask } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
+import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Question } from "../../../ports/store/question.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
@@ -30,7 +31,11 @@ export type ProposePorts = Pick<Repositories, "questions" | "tasks">;
  * nothing is sent; a new proposal replaces the old one.
  */
 export function proposeAnswer(
-  deps: { store: ProposePorts; events?: EventPublisher },
+  deps: {
+    store: ProposePorts;
+    tasks: { getTask: GetTaskPort };
+    events?: EventPublisher;
+  },
   caller: Caller,
   id: string,
   answer: QuestionAnswer,
@@ -46,7 +51,7 @@ export function proposeAnswer(
   if (
     !taskId ||
     staleThread(store, q.thread) ||
-    !inTreeOf(store, caller, taskId)
+    !inTreeOf(deps.tasks.getTask, caller, taskId)
   ) {
     throw refused;
   }
@@ -86,6 +91,7 @@ export function trustsAnswers(
 export function relayAnswer(
   deps: {
     store: ProposePorts & AnswerPorts & Pick<Repositories, "externals">;
+    tasks: { getTask: GetTaskPort };
     events?: EventPublisher;
   },
   caller: Caller,
@@ -139,12 +145,12 @@ export function confirmProposal(
 
 /** Whether the task is the caller's, or below one of the caller's. */
 function inTreeOf(
-  store: Pick<Repositories, "tasks">,
+  getTask: GetTaskPort,
   caller: Caller,
   taskId: string,
 ): boolean {
   try {
-    readableTask(store, caller, taskId);
+    getTask.execute(new GetTaskQuery(caller, taskId, 0));
     return true;
   } catch (e) {
     if (e instanceof DomainError) return false;

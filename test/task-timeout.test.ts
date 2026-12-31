@@ -10,8 +10,16 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { feedSince } from "../src/core/app/task-feed.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
+import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
+import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import type { Store } from "../src/ports/store/store.ts";
+
+const feedSince = (store: Store, caller: Caller, cursor: number) =>
+  new ReadTaskFeedUseCase(store.tasks).execute(
+    new ReadTaskFeedQuery(caller, cursor),
+  );
+
 import type { Envelope } from "../src/core/domain/types.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";

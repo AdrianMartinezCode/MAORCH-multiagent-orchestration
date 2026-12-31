@@ -364,6 +364,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   externalRoutes(app, {
     store,
+    tasks: deps.tasks,
     definitions,
     clock: deps.clock,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),

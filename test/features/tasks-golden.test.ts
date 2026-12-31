@@ -9,12 +9,8 @@
 import { join } from "node:path";
 import { describe, it } from "vitest";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
-import {
-  cancelTask,
-  createTask,
-  replyTask,
-} from "../../src/core/app/task-service.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
+import { cancelTask, createTask, replyTask } from "../support/tasks.ts";
 import { golden } from "./golden.ts";
 import {
   type Call,

@@ -1,30 +1,14 @@
-// The reads of tasks that need the store: listings, subtasks and what features
-// add to a task's view.
+// The reads of tasks that need the store: listings and subtasks.
 
-import { registry } from "../../../features/registry.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { Caller } from "../../domain/caller.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { taskRelation } from "../../task/domain/model/task-relation.ts";
 import { taskLine } from "../../task/domain/model/task-view.ts";
-import type { TaskServiceDeps } from "../task-service.ts";
 
 /** The tasks a task created, oldest first. */
 export const subtasksOf = (store: Pick<Repositories, "tasks">, id: string) =>
   store.tasks.children(id).map(taskLine);
-
-/** What features show for a task in `get_task` (ADR 0128), merged in load order. */
-export const featureTaskView = (
-  deps: TaskServiceDeps,
-  caller: Caller,
-  taskId: string,
-): Record<string, unknown> =>
-  Object.assign(
-    {},
-    ...registry.externalParts.map(
-      (p) => p.taskView?.(deps, caller, taskId) ?? {},
-    ),
-  );
 
 /** How many tasks a listing looks at. */
 const LIST_LIMIT = 500;

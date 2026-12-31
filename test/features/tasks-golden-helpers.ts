@@ -47,7 +47,7 @@ import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
-import { taskPorts } from "../support/tasks.ts";
+import { taskPorts, withTasks } from "../support/tasks.ts";
 import { Masker } from "./golden.ts";
 
 export type Args = Record<string, unknown>;
@@ -423,15 +423,14 @@ export class TasksWorld {
   /** Task-service deps with the recording gate and audit (ADR 0066). */
   serviceDeps(): TaskServiceDeps {
     const store = this.auditedStore();
-    return {
+    return withTasks({
       clock: systemClock,
       ids: systemIds,
       store,
-      tasks: taskPorts(store),
       gate: this.gate,
       workspace: hostPorts.workspace,
       definitions: fsDefinitions(this.agentsDir),
-    };
+    });
   }
 
   /** One task-service call: its task or its error, the gate and audit rows, what changed. */

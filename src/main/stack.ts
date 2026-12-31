@@ -64,6 +64,7 @@ import type { Store } from "../ports/store/store.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { taskModule } from "./task.module.ts";
+import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -144,7 +145,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const tasks = taskModule({ store, events });
+  const lifecycle = taskLifecycleModule({ store, events });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({
@@ -152,7 +153,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     file: opts.pluginsFile,
     serverRoot: corePluginRoot(agentsDir).serverRoot,
     store,
-    tasks,
+    tasks: lifecycle,
     clock,
     warn,
   });
@@ -162,7 +163,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const port = opts.port === 0 ? await freePort() : opts.port;
   events.subscribe((e) => {
     if (e.type !== "tool_result") return;
-    tasks.recordTaskToolCall.execute(
+    lifecycle.recordTaskToolCall.execute(
       new RecordTaskToolCallCommand(
         e.messageId,
         e.agent,
@@ -218,6 +219,17 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
     // Read on each decision, so a changed setting applies to the next one (ADR 0153).
     traceMode: (agent) => modeFor(store.traceSettings.get(), agent),
+  });
+  const tasks = taskModule({
+    lifecycle,
+    store,
+    gate,
+    definitions,
+    workspace,
+    clock,
+    ids,
+    events,
+    cancels,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);

@@ -44,6 +44,10 @@ import {
   systemIds,
 } from "./run.ts";
 import { taskModule } from "./task.module.ts";
+import {
+  type TaskLifecycleModule,
+  taskLifecycleModule,
+} from "./task-lifecycle.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -217,7 +221,7 @@ export async function main(
   }
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
-  const tasks = taskModule({ store, events: new EventBus() });
+  const tasks = taskLifecycleModule({ store, events: new EventBus() });
   const ctx: CommandContext = {
     store,
     tasks,
@@ -342,7 +346,8 @@ export async function main(
             // --fact is the gate command's, a list; features read single flags.
             flags: { ...values, fact: undefined },
             err: io.err,
-            taskDeps: () => taskDeps(ctx, values.db, values.worktrees),
+            taskDeps: () =>
+              taskDeps({ ...ctx, tasks }, values.db, values.worktrees),
           },
           rest,
         );
@@ -437,7 +442,9 @@ async function taskDeps(
     store,
     tasks,
     agentsDir,
-  }: Pick<CommandContext, "store" | "tasks" | "agentsDir">,
+  }: Pick<CommandContext, "store" | "agentsDir"> & {
+    tasks: TaskLifecycleModule;
+  },
   db: string,
   worktreesDir?: string,
 ): Promise<TaskServiceDeps> {
@@ -450,11 +457,22 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
+  const definitions = fsDefinitions(agentsDir, plugins);
   return {
     store,
-    tasks,
+    // No listeners here, as above.
+    tasks: taskModule({
+      lifecycle: tasks,
+      store,
+      gate,
+      definitions,
+      workspace: gitWorkspace,
+      clock: systemClock,
+      ids: systemIds,
+      events: new EventBus(),
+    }),
     gate,
-    definitions: fsDefinitions(agentsDir, plugins),
+    definitions,
     workspace: gitWorkspace,
     clock: systemClock,
     ids: systemIds,

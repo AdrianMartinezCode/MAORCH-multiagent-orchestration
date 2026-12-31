@@ -1,3 +1,4 @@
+import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type {
   BaseContext,
   ChainContext,
@@ -18,6 +19,17 @@ import type {
   ToolCall,
 } from "../core/domain/types.ts";
 import type { Task } from "../core/task/domain/model/task.ts";
+import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
+import type { CancelTaskPort } from "../core/task/ports/in/cancel-task.port.ts";
+import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
+import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
+import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
+import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
+import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port.ts";
+import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
+import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
+import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import type { GateInput } from "../ports/gate.ts";
 import type { Repositories, Store } from "../ports/store/store.ts";
 
@@ -28,6 +40,22 @@ export type Fact = PrologFact;
 
 /** Defined in `core/domain/action.ts`, so the gate's input type needs no feature file. */
 export type { FeatureAction };
+
+/** The task's use cases that features and entry points call (ADR 0206). */
+export type FeatureTasks = {
+  applyTaskChanges: ApplyTaskChangesPort;
+  cancelThreadTask: CancelThreadTaskPort;
+  createTask: CreateTaskPort;
+  replyTask: ReplyTaskPort;
+  cancelTask: CancelTaskPort;
+  getTask: GetTaskPort;
+  listTasks: ListTasksPort;
+  listSubtasks: ListSubtasksPort;
+  watchTask: WatchTaskPort;
+  waitForTask: WaitForTaskPort;
+  listAgents: ListAgentsPort;
+  readTaskFeed: ReadTaskFeedPort;
+};
 
 /** A tool a feature offers agents; `execute` runs only after the chain allows it. */
 export type FeatureTool = {

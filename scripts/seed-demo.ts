@@ -15,7 +15,7 @@ import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
 import type { AgentId, Envelope } from "../src/core/domain/types.ts";
 import { wireFeatures } from "../src/main/features.ts";
-import { taskModule } from "../src/main/task.module.ts";
+import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
 import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
 import { seedLabelling } from "./seed-labelling.ts";
@@ -172,7 +172,7 @@ function turn(
         ],
       }),
     },
-    taskModule({ store, events: new EventBus() }),
+    taskLifecycleModule({ store, events: new EventBus() }),
   );
 }
 

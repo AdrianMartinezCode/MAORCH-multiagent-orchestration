@@ -7,15 +7,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
-import {
-  cancelTask,
-  createTask,
-  type TaskServiceDeps,
-  waitForFinal,
-} from "../../../../../core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { describeDecision } from "../../../../../core/domain/gate.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { CancelTaskCommand } from "../../../../../core/task/commands/cancel-task/cancel-task.command.ts";
+import { CreateTaskCommand } from "../../../../../core/task/commands/create-task/create-task.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import { WaitForTaskQuery } from "../../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type { Gate } from "../../../../../ports/gate.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
 import type {
@@ -41,12 +39,16 @@ export function evalTasks(
   return {
     async create(req) {
       try {
-        const task = await createTask(deps, req.requestedBy, {
-          agent: req.target,
-          input: req.input,
-          ...(req.workspace !== undefined && { workspace: req.workspace }),
-          ...(req.budgetUsd !== undefined && { budgetUsd: req.budgetUsd }),
-        });
+        const task = await deps.tasks.createTask.execute(
+          new CreateTaskCommand(
+            req.requestedBy,
+            req.target,
+            req.input,
+            "external",
+            req.workspace,
+            req.budgetUsd,
+          ),
+        );
         return {
           id: task.id,
           ...(task.budgetUsd !== undefined && { budgetUsd: task.budgetUsd }),
@@ -61,11 +63,12 @@ export function evalTasks(
       const caller = requester(id);
       for (;;) {
         const left = Math.ceil((deadline - deps.clock.now()) / 1000);
-        const task = await waitForFinal(
-          deps,
-          caller,
-          id,
-          Math.max(0, Math.min(WAIT_SLICE_SECONDS, left)),
+        const task = await deps.tasks.waitForTask.execute(
+          new WaitForTaskQuery(
+            caller,
+            id,
+            Math.max(0, Math.min(WAIT_SLICE_SECONDS, left)),
+          ),
         );
         if (Task.isFinal(task.state) || deps.clock.now() >= deadline) {
           return {
@@ -79,7 +82,9 @@ export function evalTasks(
 
     async cancel(id) {
       try {
-        await cancelTask(deps, requester(id), id);
+        await deps.tasks.cancelTask.execute(
+          new CancelTaskCommand(requester(id), id, "external"),
+        );
       } catch (err) {
         reason(err);
       }

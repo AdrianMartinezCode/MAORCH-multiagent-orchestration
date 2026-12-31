@@ -12,7 +12,7 @@ export class ChangeTasksUseCase implements ChangeTasksPort {
   constructor(
     private readonly unitOfWork: UnitOfWork,
     private readonly applyTaskChanges: ApplyTaskChangesPort,
-    private readonly events?: EventPublisher,
+    private readonly events: EventPublisher,
     /** Running turns, so a cancel stops them (ADR 0058). */
     private readonly cancels?: CancelRegistry,
   ) {}
@@ -23,13 +23,13 @@ export class ChangeTasksUseCase implements ChangeTasksPort {
     );
     emitCancelled(
       {
-        ...(this.events && { events: this.events }),
+        events: this.events,
         ...(this.cancels && { cancels: this.cancels }),
       },
       cancelled,
     );
     for (const message of queued) {
-      this.events?.emit({ type: "message_queued", message });
+      this.events.emit({ type: "message_queued", message });
     }
   }
 }

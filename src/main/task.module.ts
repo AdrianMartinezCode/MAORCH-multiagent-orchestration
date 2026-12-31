@@ -1,109 +1,150 @@
-// The task entity's use cases, built by hand over one store and event bus
-// (ADR 0206). Whoever needs one receives its in port.
+// Every use case a task's callers need, built by hand over the lifecycle module
+// (ADR 0206): creating, answering, cancelling and reading tasks from outside a
+// turn. It needs the gate and the definitions, so it is built after them.
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
-import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
-import { CancelSubtasksUseCase } from "../core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
-import { CancelThreadTaskUseCase } from "../core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
-import { ChargeTaskUseCase } from "../core/task/commands/charge-task/charge-task.use-case.ts";
-import { FailTaskUseCase } from "../core/task/commands/fail-task/fail-task.use-case.ts";
-import { FailTaskRunUseCase } from "../core/task/commands/fail-task-run/fail-task-run.use-case.ts";
-import { NotifyTaskCallerUseCase } from "../core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
-import { RecordTaskToolCallUseCase } from "../core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
-import { SettleTaskRunUseCase } from "../core/task/commands/settle-task-run/settle-task-run.use-case.ts";
-import { StartTaskRunUseCase } from "../core/task/commands/start-task-run/start-task-run.use-case.ts";
-import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
-import type { CancelSubtasksPort } from "../core/task/ports/in/cancel-subtasks.port.ts";
-import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
-import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
-import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
-import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
-import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
-import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
-import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
-import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
+import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
+import { ListAgentsUseCase } from "../core/agent/queries/list-agents/list-agents.use-case.ts";
+import { ResolveTaskTargetUseCase } from "../core/agent/queries/resolve-task-target/resolve-task-target.use-case.ts";
+import type { CancelRegistry } from "../core/app/cancel.ts";
+import type { EffectSink } from "../core/app/chain/types.ts";
+import { AuthorizeActionUseCase } from "../core/gate/commands/authorize-action/authorize-action.use-case.ts";
+import type { AuthorizeActionPort } from "../core/gate/ports/in/authorize-action.port.ts";
+import { CancelTaskUseCase } from "../core/task/commands/cancel-task/cancel-task.use-case.ts";
+import { ChangeTasksUseCase } from "../core/task/commands/change-tasks/change-tasks.use-case.ts";
+import { CreateTaskUseCase } from "../core/task/commands/create-task/create-task.use-case.ts";
+import { ReplyTaskUseCase } from "../core/task/commands/reply-task/reply-task.use-case.ts";
+import type { CancelTaskPort } from "../core/task/ports/in/cancel-task.port.ts";
+import type { ChangeTasksPort } from "../core/task/ports/in/change-tasks.port.ts";
+import type { CheckTaskActionPort } from "../core/task/ports/in/check-task-action.port.ts";
+import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
+import type { FindDelegationFactsPort } from "../core/task/ports/in/find-delegation-facts.port.ts";
+import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
+import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
+import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port.ts";
+import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
+import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
+import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
+import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
+import { FindDelegationFactsUseCase } from "../core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
+import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
+import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
+import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
+import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
+import type { Clock } from "../ports/clock.ts";
+import type { Definitions } from "../ports/definitions.ts";
 import type { EventPublisher } from "../ports/events.ts";
+import type { Gate } from "../ports/gate.ts";
+import type { Ids } from "../ports/ids.ts";
 import type { Store } from "../ports/store/store.ts";
-import { RegistryTaskHoldReader } from "./registry-task-hold.reader.ts";
+import type { Workspace } from "../ports/workspace.ts";
+import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
 
-export type TaskModule = {
-  applyTaskChanges: ApplyTaskChangesPort;
-  cancelSubtasks: CancelSubtasksPort;
-  cancelThreadTask: CancelThreadTaskPort;
-  chargeTask: ChargeTaskPort;
-  failTask: FailTaskPort;
-  failTaskRun: FailTaskRunPort;
-  notifyTaskCaller: NotifyTaskCallerPort;
-  recordTaskToolCall: RecordTaskToolCallPort;
-  settleTaskRun: SettleTaskRunPort;
-  startTaskRun: StartTaskRunPort;
+export type TaskModule = TaskLifecycleModule & {
+  authorizeAction: AuthorizeActionPort;
+  listAgents: ListAgentsPort;
+  resolveTaskTarget: ResolveTaskTargetPort;
+  changeTasks: ChangeTasksPort;
+  createTask: CreateTaskPort;
+  replyTask: ReplyTaskPort;
+  cancelTask: CancelTaskPort;
+  checkTaskAction: CheckTaskActionPort;
+  findDelegationFacts: FindDelegationFactsPort;
+  getTask: GetTaskPort;
+  listTasks: ListTasksPort;
+  listSubtasks: ListSubtasksPort;
+  watchTask: WatchTaskPort;
+  waitForTask: WaitForTaskPort;
+  readTaskFeed: ReadTaskFeedPort;
 };
 
 export function taskModule({
+  lifecycle,
   store,
+  gate,
+  definitions,
+  workspace,
+  clock,
+  ids,
   events,
+  cancels,
+  pollMs,
+  effects,
 }: {
-  store: Store;
+  lifecycle: TaskLifecycleModule;
+  store: Pick<Store, "tasks" | "approvals" | "questions" | "audit"> &
+    ConstructorParameters<typeof SqliteUnitOfWork>[0];
+  gate: Gate;
+  definitions: Definitions;
+  /** Normalises the folder a new task names (ADR 0073). */
+  workspace: Workspace;
+  clock: Clock;
+  ids: Ids;
   events: EventPublisher;
+  /** Running turns, so a cancel stops them (ADR 0058). */
+  cancels?: CancelRegistry;
+  /** How often a wait looks at the store; 250 ms by default. */
+  pollMs?: number;
+  /** Records the effects the chain applied; tests pass one. */
+  effects?: EffectSink;
 }): TaskModule {
   const { tasks, approvals, questions } = store;
-  const unitOfWork = new SqliteUnitOfWork(store);
-  const notifyTaskCaller = new NotifyTaskCallerUseCase(store);
-  const cancelSubtasks = new CancelSubtasksUseCase(
+  const authorizeAction = new AuthorizeActionUseCase(gate, store, effects);
+  const listAgents = new ListAgentsUseCase(definitions);
+  const resolveTaskTarget = new ResolveTaskTargetUseCase(definitions);
+  const changeTasks = new ChangeTasksUseCase(
+    new SqliteUnitOfWork(store),
+    lifecycle.applyTaskChanges,
+    events,
+    cancels,
+  );
+  const checkTaskAction = new CheckTaskActionUseCase(
     tasks,
-    store,
     approvals,
     questions,
   );
-  const chargeTask = new ChargeTaskUseCase(tasks, unitOfWork);
-  const failTask = new FailTaskUseCase(
-    tasks,
-    store,
-    approvals,
-    questions,
-    cancelSubtasks,
-    notifyTaskCaller,
-  );
+  const findDelegationFacts = new FindDelegationFactsUseCase(tasks);
+  const getTask = new GetTaskUseCase(tasks);
   return {
-    applyTaskChanges: new ApplyTaskChangesUseCase(
+    ...lifecycle,
+    authorizeAction,
+    listAgents,
+    resolveTaskTarget,
+    changeTasks,
+    createTask: new CreateTaskUseCase(
+      resolveTaskTarget,
+      checkTaskAction,
+      definitions,
+      workspace,
+      findDelegationFacts,
+      authorizeAction,
+      ids,
+      changeTasks,
       tasks,
-      store,
-      approvals,
-      questions,
-      cancelSubtasks,
-      notifyTaskCaller,
     ),
-    cancelSubtasks,
-    cancelThreadTask: new CancelThreadTaskUseCase(
+    replyTask: new ReplyTaskUseCase(
+      checkTaskAction,
+      authorizeAction,
+      changeTasks,
       tasks,
-      unitOfWork,
-      events,
-      cancelSubtasks,
-      notifyTaskCaller,
     ),
-    chargeTask,
-    failTask,
-    failTaskRun: new FailTaskRunUseCase(
+    cancelTask: new CancelTaskUseCase(
+      checkTaskAction,
+      authorizeAction,
+      changeTasks,
       tasks,
-      store,
-      store,
-      unitOfWork,
-      events,
-      failTask,
-      notifyTaskCaller,
     ),
-    notifyTaskCaller,
-    recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
-    settleTaskRun: new SettleTaskRunUseCase(
-      tasks,
-      store,
-      approvals,
-      questions,
-      new RegistryTaskHoldReader(store),
-      chargeTask,
-      failTask,
-      notifyTaskCaller,
-    ),
-    startTaskRun: new StartTaskRunUseCase(tasks),
+    checkTaskAction,
+    findDelegationFacts,
+    getTask,
+    listTasks: new ListTasksUseCase(tasks),
+    listSubtasks: new ListSubtasksUseCase(tasks),
+    watchTask: new WatchTaskUseCase(getTask, tasks, clock, pollMs),
+    waitForTask: new WaitForTaskUseCase(getTask, clock, pollMs),
+    readTaskFeed: new ReadTaskFeedUseCase(tasks),
   };
 }

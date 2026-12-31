@@ -25,15 +25,15 @@ import {
   cancelThread,
 } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { createTask } from "../src/core/app/task-service.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
+import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { taskApi, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
@@ -846,18 +846,15 @@ describe("AntigravityRunner on agy errors", () => {
   it("fails a task for good with the clear error when agy is signed out", async () => {
     writeCoder("Prompt.", 'accepts_tasks_from: ["*"]\n');
     const agents = join(root, "agents");
-    const created = await createTask(
-      {
-        clock: systemClock,
-        ids: systemIds,
-        store,
-        tasks: taskPorts(store),
-        definitions: fsDefinitions(agents),
-        workspace: hostPorts.workspace,
-        ...prolog(agents),
-      },
-      "external:term",
-      { agent: "coder", input: "Fix it." },
+    const created = await taskApi({
+      clock: systemClock,
+      ids: systemIds,
+      store,
+      definitions: fsDefinitions(agents),
+      workspace: hostPorts.workspace,
+      ...prolog(agents),
+    }).createTask.execute(
+      new CreateTaskCommand("external:term", "coder", "Fix it.", "external"),
     );
     const { dispatcher } = setup(signedOut);
     await dispatcher.runOnce();

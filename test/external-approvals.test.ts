@@ -11,6 +11,7 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
 import {
   APPROVAL_TOOL_DEFS,
   callApprovalTool,
@@ -41,7 +42,11 @@ type Listed = { approvals: { id: string; task_id: string; summary: string }[] };
 
 const call = (caller: Caller, name: string, args = {}) =>
   callApprovalTool(
-    { store: h.store, events: bus },
+    {
+      store: h.store,
+      tasks: { getTask: new GetTaskUseCase(h.store.tasks) },
+      events: bus,
+    },
     caller,
     name,
     args as Record<string, unknown>,
