@@ -247,14 +247,28 @@ const LOOK_ALIKE = /(?:localhost|127\.0\.0\.1):(?:\d{1,5}|[a-z])@/.source;
 const EXAMPLE_HOST =
   /(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|invalid)(?::\d+)?\.?(?=$|[/?#\s'"`)\]>])/
     .source;
-// A placeholder (`${token}`, `<password>`, `***`) is not a password.
-const PLACEHOLDER = /\$\{|\$[A-Z_]+@|<[\w-]+>@|\{[\w-]+\}@|\*+@/.source;
+// A placeholder (`${token}`, `<password>`, `***`, a format's `{}`) is not a
+// password. A variable name is in capitals, whatever the flags of the whole
+// pattern say.
+const STAND_IN = String.raw`(?-i:\$[A-Z_]+)|<[\w-]+>|#?\{[\w.-]*\}|\*+`;
+// `${PW:-secret}` holds a password, so a `${` passes only when no default is
+// written out. A default that opens another `${` is read in turn.
+const DEFAULT = /\w+:?[-=]/.source;
+const NO_LITERAL = String.raw`\$\{(?!(?:${DEFAULT}\$\{)*${DEFAULT}(?!\}|\$\{\w|(?:${STAND_IN})\}))`;
+const PLACEHOLDER = `${NO_LITERAL}|(?:${STAND_IN})@`;
+
+// The scheme is not read: `${P}://` has none to see, and `curl -x` or a shell's
+// `:-` glued to it must not hide the URL.
+const AUTHORITY = /:\/\//.source;
+// The user may be an e-mail address. Only its first `@` can start the second
+// part, so a long line has one way to be split and stays fast.
+const USER_AND_COLON = /[^\s/:@'"`]*(?:@[^\s/:?#'"`]*)?:/.source;
 
 const URL_PASSWORD = new RegExp(
   [
-    /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\//.source,
+    AUTHORITY,
     `(?!${LOOK_ALIKE}${ONE_AT})`,
-    /[^\s/:@'"`]*:/.source,
+    USER_AND_COLON,
     `(?!${PLACEHOLDER})`,
     /[^\s/@'"`]+@/.source,
     `(?!${EXAMPLE_HOST})`,
@@ -262,11 +276,38 @@ const URL_PASSWORD = new RegExp(
   "i",
 );
 
+// A token as the user, with no password: 20 or more characters holding a letter
+// and a digit. `git` or a person's name is not one.
+const URL_TOKEN = new RegExp(
+  [
+    AUTHORITY,
+    /(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{20,}:?@/.source,
+    `(?!${EXAMPLE_HOST})`,
+  ].join(""),
+  "i",
+);
+
+// A key may follow a word character that is no part of a word: the end of a
+// written escape (`\n`, `\u0022`, `%3D`) or of a shell default (`${K:-`).
+const BEFORE_A_WORD =
+  /\\(?:[nrt]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|:-|\$\{\w+-/
+    .source;
+
+/** `pattern` where it starts a word: no character of `word` is part of it. */
+const startingWord = (word: RegExp, pattern: RegExp) =>
+  new RegExp(
+    `(?:(?<!${word.source})|(?<=${BEFORE_A_WORD}))(?:${pattern.source})`,
+    pattern.flags,
+  );
+
 const SECRETS: readonly [string, RegExp][] = [
   ["a private key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/],
-  ["an AWS key", /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/],
+  [
+    "an AWS key",
+    startingWord(/[A-Z0-9]/, /(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/),
+  ],
   // `sk-` also ends words like "task-", so it must start one.
-  ["an API key", /(?<![\w-])(?:sk-|gsk_)[\w-]{20,}/],
+  ["an API key", startingWord(/[\w-]/, /(?:sk-|gsk_)[\w-]{20,}/)],
   ["a GitHub token", /gh[opusr]_[A-Za-z0-9]{30,}|github_pat_\w{22,}/],
   [
     "an access token",
@@ -274,36 +315,56 @@ const SECRETS: readonly [string, RegExp][] = [
   ],
   [
     "a payment or webhook key",
-    /(?<![A-Za-z0-9])(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{24,})/,
+    startingWord(
+      /[A-Za-z0-9]/,
+      /(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{24,}/,
+    ),
   ],
   [
     "a service token",
     // Hugging Face, PyPI, DigitalOcean, Shopify and SendGrid.
-    /(?<![A-Za-z0-9])(?:hf_[A-Za-z0-9]{30,}|pypi-AgEIcHlwaS5vcmc[\w-]{50,}|dop_v1_[a-f0-9]{64}|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}|SG\.[\w-]{22}\.[\w-]{43})/,
+    startingWord(
+      /[A-Za-z0-9]/,
+      /hf_[A-Za-z0-9]{30,}|pypi-AgEIcHlwaS5vcmc[\w-]{50,}|dop_v1_[a-f0-9]{64}|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}|SG\.[\w-]{22}\.[\w-]{43}/,
+    ),
   ],
   [
     "a Google or Slack credential",
-    /(?<![A-Za-z0-9])(?:GOCSPX-[\w-]{28}|ya29\.[\w-]{30,}|xapp-\d-[A-Z0-9]+-\d+-[a-f0-9]{32,})/,
+    startingWord(
+      /[A-Za-z0-9]/,
+      /GOCSPX-[\w-]{28}|ya29\.[\w-]{30,}|xapp-\d-[A-Z0-9]+-\d+-[a-f0-9]{32,}/,
+    ),
   ],
   [
     "a chat webhook or bot token",
-    /hooks\.slack\.com\/services\/T\w+\/B\w+\/\w{20,}|discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]{60,}|(?<!\d)\d{8,10}:AA[\w-]{33}/,
+    /hooks\.slack\.com\/services\/T\w+\/B\w+\/\w{20,}|discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]{60,}/,
   ],
+  ["a chat webhook or bot token", startingWord(/\d/, /\d{8,10}:AA[\w-]{33}/)],
   [
     "a cloud storage key",
-    /aws_secret_access_key["']?\s*[:=]\s*["']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
+    // `:-`, `:=`, `-` and `=` give a value too, and so does a shell default.
+    /aws_secret_access_key["']?\s*(?::?[-=]|:)\s*["']?(?:\$\{\w+:?[-=])?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=(?:\$\{\w+:?[-=])?[A-Za-z0-9+/]{86}==/i,
   ],
-  ["a signed token (JWT)", /(?<![\w-])eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{20,}/],
+  [
+    "a signed token (JWT)",
+    startingWord(/[\w-]/, /eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{20,}/),
+  ],
   ["a password in a URL", URL_PASSWORD],
+  ["a token in a URL", URL_TOKEN],
 ];
 
+// An environment file is `.env`, `.env.<name>` or `<name>.env`; an example is
+// not one.
 const SECRET_FILE =
-  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|credentials\.json|secrets\.(?:json|ya?ml))$/i;
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.env|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|(?:[^/]*(?<!(?<![a-z])(?:example|sample|template|dist))\.)?(?:credentials\.json|secrets\.(?:json|ya?ml)))$/i;
 
 const wholeName = (name: string) =>
-  new RegExp(
-    `(?<![A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`,
-    "i",
+  startingWord(
+    /[A-Za-z0-9]/,
+    new RegExp(
+      `${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`,
+      "i",
+    ),
   );
 
 /** Where a push goes: what it must not publish depends on it. */
