@@ -14,7 +14,7 @@ The lenses in the reviewer's prompt say where to look; this says how to look and
 
 ## Checks beyond the obvious
 
-Each belongs to the lens named; a hunter on another lens skips it.
+Each belongs to the lens named; on another lens, skip it.
 
 **correctness**
 - Edge input: empty, one, many, huge, null or missing, repeated, unicode, a second call with the same input.
@@ -33,6 +33,17 @@ Each belongs to the lens named; a hunter on another lens skips it.
 - Edge cases and the error path the code handles are covered, not only the happy path.
 - Mutation thought: change one condition in the code; does any test notice?
 - Tests with loops or branches that can pass without asserting anything.
+
+## Candidates
+
+- A candidate names a concrete input or state that makes the code wrong; if you cannot find one, it is not a finding. A `scope-and-abstraction` candidate names instead the element or change (a file, interface, layer, option, dependency, a copy, an edited test, lines beyond the request) and the tier rule or written repo convention it breaks; something the tier allows, or the task needed, is not a finding.
+- Confidence is 0 to 100 that it is a real defect a careful author would fix. Be strict: most code is correct.
+
+## Disproving one
+
+- Read the cited line, its callers and whatever guards it: earlier validation, types, tests, framework behaviour.
+- Follow the failing input or state. Does the code really reach the bad result, and can the case happen in practice?
+- A scope finding survives only if the element is in the diff, the task or spec did not need it, and the rule really says so for the repo's tier.
 
 ## Before you conclude
 

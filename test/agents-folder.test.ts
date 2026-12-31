@@ -2,7 +2,7 @@
 // `agents/` folder (ADR 0074) and over the agents of the fixture plugin
 // (ADR 0154). The server leaves a broken agent out without failing, so a
 // mistake in a new agent would otherwise go unnoticed.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -183,6 +183,28 @@ describe("agents/ onboarding", () => {
     expect(team?.members).toEqual(
       expect.arrayContaining(["advocate", "onboard-researcher"]),
     );
+  });
+});
+
+describe("agents/ reviewer", () => {
+  const reviewer = loadable(agents).find((s) => s.id === "reviewer");
+
+  it("works alone: no subagents in its spec, folder, prompt or review method", () => {
+    const dir = join(AGENTS, "reviewer");
+    const method = readFileSync(
+      join(dir, "skills", "review-method", "SKILL.md"),
+      "utf8",
+    );
+    const helpers = /subagent|bug-hunter|finding-validator|hunter/i;
+    expect(reviewer?.subagents ?? false).toBe(false);
+    expect(reviewer?.subagentDefs ?? []).toEqual([]);
+    expect(existsSync(join(dir, "subagents"))).toBe(false);
+    expect(reviewer?.systemPrompt).not.toMatch(helpers);
+    expect(method).not.toMatch(helpers);
+  });
+
+  it("can run two reviews at once", () => {
+    expect(reviewer?.maxConcurrentTasks).toBeGreaterThanOrEqual(2);
   });
 });
 
