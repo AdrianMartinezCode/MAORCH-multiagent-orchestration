@@ -80,6 +80,7 @@ export function taskLifecycleModule({
       questions,
       cancelSubtasks,
       notifyTaskCaller,
+      clock,
     ),
     cancelSubtasks,
     cancelThreadTask: new CancelThreadTaskUseCase(

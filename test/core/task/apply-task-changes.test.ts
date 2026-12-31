@@ -2,6 +2,27 @@ import { expect, it } from "vitest";
 import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { setup } from "./setup.ts";
 
+it("creates a task at the clock's time, recording it as submitted", () => {
+  const s = setup();
+  const at = "2030-01-01T00:00:00.000Z";
+  s.clock.time = Date.parse(at);
+  s.apply.execute(
+    new ApplyTaskChangesCommand([
+      {
+        op: "create",
+        id: "b",
+        agent: "helper",
+        requestedBy: "worker",
+        input: "sub",
+      },
+    ]),
+  );
+  expect(s.tasks.get("b")).toMatchObject({ createdAt: at, updatedAt: at });
+  expect(
+    s.tasks.events("b").map((e) => ({ type: e.type, data: e.data })),
+  ).toEqual([{ type: "task.state", data: { state: "submitted" } }]);
+});
+
 it("ends failed tasks after all changes, with the notice last", () => {
   const s = setup();
   s.task("a");

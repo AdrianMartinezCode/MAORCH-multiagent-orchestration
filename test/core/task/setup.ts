@@ -97,6 +97,7 @@ export function setup() {
       questions,
       cancelSubtasks,
       notify,
+      clock,
     ),
     start: new StartTaskRunUseCase(tasks, moveTask),
     settle: new SettleTaskRunUseCase(

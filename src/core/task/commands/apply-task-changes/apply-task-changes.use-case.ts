@@ -1,9 +1,10 @@
+import type { Clock } from "../../../../ports/clock.ts";
 import type { ApprovalStore } from "../../../../ports/store/approval.ts";
 import type { QuestionStore } from "../../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import { changed, endThread } from "../../../app/dismiss.ts";
 import type { Envelope } from "../../../domain/types.ts";
-import type { Task } from "../../domain/model/task.ts";
+import { Task } from "../../domain/model/task.ts";
 import type {
   CancelledThread,
   TaskChangeResult,
@@ -32,6 +33,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     private readonly questions: QuestionStore,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ changes }: ApplyTaskChangesCommand): TaskChangeResult {
@@ -55,18 +57,23 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     const failed: Task[] = [];
     for (const op of changes) {
       if (op.op === "create") {
-        const task = this.tasks.create({
-          id: op.id,
-          agent: op.agent,
-          requestedBy: op.requestedBy,
-          input: op.input,
-          ...(op.replyThread && { replyThread: op.replyThread }),
-          ...(op.cause && { cause: op.cause }),
-          ...(op.parentTaskId && { parentTaskId: op.parentTaskId }),
-          ...(op.budgetUsd !== undefined && { budgetUsd: op.budgetUsd }),
-          ...(op.workspace && { workspace: op.workspace }),
-          ...(op.team && { team: op.team }),
-        });
+        const task = Task.create(
+          {
+            id: op.id,
+            agent: op.agent,
+            requestedBy: op.requestedBy,
+            input: op.input,
+            ...(op.replyThread && { replyThread: op.replyThread }),
+            ...(op.cause && { cause: op.cause }),
+            ...(op.parentTaskId && { parentTaskId: op.parentTaskId }),
+            ...(op.budgetUsd !== undefined && { budgetUsd: op.budgetUsd }),
+            ...(op.workspace && { workspace: op.workspace }),
+            ...(op.team && { team: op.team }),
+          },
+          new Date(this.clock.now()).toISOString(),
+        );
+        this.tasks.add(task);
+        this.tasks.append(task.id, "task.state", { state: task.state });
         push(
           this.queue.enqueue({
             thread: task.thread,
