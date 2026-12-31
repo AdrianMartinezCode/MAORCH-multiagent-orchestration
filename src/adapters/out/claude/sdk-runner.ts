@@ -18,6 +18,7 @@ import type { Agent } from "../../../core/domain/agent.ts";
 import { contextText } from "../../../core/domain/agent-code.ts";
 import { qualifiedSkill } from "../../../core/domain/skills.ts";
 import type { AgentSpec, Envelope } from "../../../core/domain/types.ts";
+import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Gate } from "../../../ports/gate.ts";
@@ -43,7 +44,7 @@ export type QueryFn = typeof query;
 export type SdkRunnerDeps = {
   store: ClaudeStore;
   /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks;
+  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
   turns: TurnRegistry;
   gate: Gate;
   actionKey: ActionKey;

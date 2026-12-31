@@ -1,14 +1,15 @@
 // What a Claude turn's events do, for both runners (ADR 0068): the CLI
 // runner reads them from stream-json lines, the SDK runner from query().
 
-import { chargeTask } from "../../../core/app/tasks.ts";
 import { type OpenTurn, TASK_PREFIX } from "../../../core/app/turns.ts";
 import {
   MetricsTracker,
   type TurnMetrics,
 } from "../../../core/domain/metrics.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
+import { ChargeTaskCommand } from "../../../core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type {
   SessionRepo,
@@ -65,6 +66,7 @@ export class TurnStream {
       > &
         Pick<Repositories, "tasks"> &
         Transactional;
+      tasks: { chargeTask: ChargeTaskPort };
       events?: EventPublisher;
     },
     private readonly promptHash: string,
@@ -180,7 +182,9 @@ export class TurnStream {
     const { agent, message } = this.turn;
     store.transaction(() => {
       if (spent <= this.chargedUsd) return;
-      chargeTask(store, message.thread, spent - this.chargedUsd);
+      this.deps.tasks.chargeTask.execute(
+        new ChargeTaskCommand(message.thread, spent - this.chargedUsd),
+      );
       if (this.latest) {
         const { sessionId } = this.latest;
         store.saveSessionTotals(agent.id, message.thread, {

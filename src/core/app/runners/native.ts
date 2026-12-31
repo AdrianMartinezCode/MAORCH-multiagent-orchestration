@@ -29,14 +29,15 @@ import type {
   TurnEvent,
   Usage,
 } from "../../domain/types.ts";
+import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
+import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import { type ActStore, type Outgoing, runTool } from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
 import { pluginsEnv, taskOfThread } from "../plugins-env.ts";
-import { chargeTask } from "../tasks.ts";
 import { threadContext } from "../thread-context.ts";
 import { agentToolSpecs } from "../tools.ts";
 import { whenFree } from "../when-free.ts";
@@ -52,7 +53,7 @@ export type TurnDeps = {
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
   /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks;
+  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
   gate: Gate;
   /** The key a grant matches, from the Prolog action term (ADR 0037). */
   actionKey: ActionKey;
@@ -283,7 +284,9 @@ export async function runTurn(
   // A run that does not commit still spent its model calls (ADR 0192).
   const charged = async (err: unknown): Promise<never> => {
     await whenFree(deps.clock, "charge run", () =>
-      chargeTask(deps.store, trigger.thread, tracker.snapshot().costUsd),
+      deps.tasks.chargeTask.execute(
+        new ChargeTaskCommand(trigger.thread, tracker.snapshot().costUsd),
+      ),
     );
     throw err;
   };

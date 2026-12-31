@@ -13,6 +13,7 @@ import type { Agent } from "../../../core/domain/agent.ts";
 import { contextText } from "../../../core/domain/agent-code.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
 import type { Envelope } from "../../../core/domain/types.ts";
+import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
@@ -46,7 +47,7 @@ export type ClaudeStore = CommitStore &
 export type ClaudeRunnerDeps = {
   store: ClaudeStore;
   /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks;
+  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
   turns: TurnRegistry;
   /** Port of the server that serves `/gate` and `/mcp`. */
   port: number;
