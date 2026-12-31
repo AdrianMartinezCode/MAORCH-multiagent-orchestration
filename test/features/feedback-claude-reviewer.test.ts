@@ -1,15 +1,15 @@
 // The note reviewer on the `claude` CLI (ADR 0184): the adapter that calls it
-// through an injected runner (adapters/claude-reviewer.ts). No real `claude` is
+// through an injected runner (adapters/out/claude/claude-reviewer.ts). No real `claude` is
 // ever run.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Runner } from "../../src/features/feedback/adapters/claude-reader.ts";
+import type { Runner } from "../../src/features/feedback/adapters/out/claude/claude-reader.ts";
 import {
   createClaudeReviewer,
   REVIEW_BUDGET_USD,
   REVIEW_MODEL,
   REVIEW_TIMEOUT_MS,
-} from "../../src/features/feedback/adapters/claude-reviewer.ts";
+} from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
 import {
   buildReviewPrompt,
   type NoteReviewInput,

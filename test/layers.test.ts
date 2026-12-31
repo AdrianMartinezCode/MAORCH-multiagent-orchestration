@@ -1,14 +1,25 @@
-// The layer rules of docs/plan/hexagonal/README.md (ADR 0142). Every
-// `src/**/*.ts` is classified by its path (core/domain, ports, core/app,
-// features/<id>/{domain,ports,app,adapters}, adapters/<tech>, contract, sdk,
-// main) and `web/src` may import only `src/contract/`. Any violation fails,
-// an unplaced file included.
+// The layer and naming rules of docs/standards (ADR 0206) and, for the files
+// not migrated yet, of ADR 0142; test/layers/rules.ts describes both. Every
+// `src/**/*.ts` is classified by its path and `web/src` may import only
+// `src/contract/`. Any violation fails, an unplaced file included.
 // Scan limits: static specifiers only (scripts/lib/specifiers.ts), banned
-// calls by text with comments removed; computed imports need review.
+// calls and exported names by text with comments removed; computed imports
+// need review.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { expect, it } from "vitest";
-import { classify, findViolations } from "./layers/rules.ts";
+import {
+  type AppPair,
+  applyOldNames,
+  classify,
+  findViolations,
+  legacyViolations,
+  type OldNames,
+  PORT_KINDS,
+  pruneLegacy,
+  pruneOldNames,
+  stalePairs,
+} from "./layers/rules.ts";
 
 const root = join(import.meta.dirname, "..");
 
@@ -28,7 +39,27 @@ function sources(): Record<string, string> {
 }
 
 it("no file breaks a layer rule", () => {
-  expect(findViolations(sources()), "layer violations").toEqual([]);
+  const list = join(root, "test/layers-old-names.json");
+  const listed: OldNames = JSON.parse(readFileSync(list, "utf8"));
+  expect(
+    applyOldNames(findViolations(sources()), listed),
+    "layer violations; `pnpm layers:prune` drops fixed entries",
+  ).toEqual([]);
+});
+
+it("the legacy files are exactly the listed ones", () => {
+  const list = join(root, "test/layers-legacy.json");
+  const listed: string[] = JSON.parse(readFileSync(list, "utf8"));
+  expect(
+    legacyViolations(sources(), listed),
+    "new code follows docs/standards; `pnpm layers:prune` drops moved files",
+  ).toEqual([]);
+});
+
+it("every listed legacy app import is still used", () => {
+  expect(stalePairs(sources()), "remove it from LEGACY_APP_IMPORTS").toEqual(
+    [],
+  );
 });
 
 it("the scanner applies the rules table, comments and externals", () => {
@@ -130,7 +161,610 @@ it("classifies paths into layers", () => {
   expect(layer("src/features/list.ts")).toBe("feature-index");
   expect(layer("src/features/memory/files.ts")).toBe("unplaced");
   expect(layer("src/ports/store/store.ts")).toBe("ports");
-  expect(layer("src/adapters/sqlite/rows.ts")).toBe("adapters");
+  expect(layer("src/adapters/out/sqlite/rows.ts")).toBe("adapters");
   expect(layer("src/act.ts")).toBe("unplaced");
   expect(layer("src/core/app/act.ts")).toBe("app");
+});
+
+const TASK = "src/core/task";
+const GATE = "src/core/gate";
+const DEMO = "src/features/demo";
+const OTHER = "src/features/other"; // in demo's dependsOn
+const THIRD = "src/features/third"; // not in it
+
+const SHARED = "src/core/shared/a.ts";
+const ENGINE = "src/core/engine/a.ts";
+const MODEL = `${TASK}/domain/model/task.ts`;
+const IN = `${TASK}/ports/in/create-task.port.ts`;
+const OUT = `${TASK}/ports/out/task.repository.ts`;
+const UC = `${TASK}/commands/create-task`;
+const COMMAND = `${UC}/create-task.command.ts`;
+const USE_CASE = `${UC}/create-task.use-case.ts`;
+const PRIVATE = `${UC}/a.ts`;
+const G_MODEL = `${GATE}/domain/model/gate.ts`;
+const G_IN = `${GATE}/ports/in/open-gate.port.ts`;
+const G_OUT = `${GATE}/ports/out/gate.repository.ts`;
+const G_COMMAND = `${GATE}/commands/open-gate/open-gate.command.ts`;
+const G_QUERY = `${GATE}/queries/find-gate/find-gate.query.ts`;
+const G_PRIVATE = `${GATE}/commands/open-gate/a.ts`;
+
+/** A source that imports each of `targets`, written as `file` would. */
+function importing(file: string, targets: string[]): string {
+  return targets
+    .map((target) => {
+      const rel = posix.relative(posix.dirname(file), target);
+      return `import "${rel.startsWith(".") ? rel : `./${rel}`}";`;
+    })
+    .join("\n");
+}
+
+/** `[importer, its export, targets it may import, targets it may not]`. */
+type Row = [string, string, string[], string[]];
+
+/** Expects exactly the refused imports of `rows` to be reported. */
+function expectImports(rows: Row[], extra: Record<string, string> = {}) {
+  const files = { ...extra };
+  for (const [file, decl, may, mayNot] of rows) {
+    files[file] = `${importing(file, [...may, ...mayNot])}\n${decl}`;
+  }
+  const refused = rows.flatMap(([file, , , mayNot]) =>
+    mayNot.map((target) => `import: ${file} -> ${target}`),
+  );
+  expect(findViolations(files)).toEqual(refused.sort());
+}
+
+/** Files that each export `decl`, and the `kind:` lines for the refused ones. */
+function expectNames(kind: string, rows: [string, string, string][]) {
+  const files = Object.fromEntries(
+    rows.map(([file, decl]) => [file, decl && `export ${decl};`]),
+  );
+  const expected = rows.flatMap(([file, , detail]) =>
+    detail ? [`${kind}: ${file} -> ${detail}`] : [],
+  );
+  expect(findViolations(files)).toEqual(expected.sort());
+}
+
+it("classifies entity-first paths into layers", () => {
+  const cases = {
+    [SHARED]: "shared",
+    [ENGINE]: "engine",
+    [MODEL]: "domain",
+    [OUT]: "ports",
+    [USE_CASE]: "commands",
+    [G_QUERY]: "queries",
+    [`${DEMO}/commands/run-demo/a.ts`]: "commands",
+    [`${DEMO}/adapters/out/sqlite/a.ts`]: "adapters",
+    "src/adapters/in/http/a.ts": "adapters",
+    "src/core/task/x.ts": "unplaced",
+  };
+  const got = Object.keys(cases).map((file) => [file, classify(file).layer]);
+  expect(Object.fromEntries(got)).toEqual(cases);
+});
+
+it("new-layout files import only what their layer may", () => {
+  const registry = "src/features/registry.ts";
+  const demoModel = `${DEMO}/domain/model/demo.ts`;
+  const adapter = "src/adapters/out/sqlite/a.ts";
+  const main = "src/main/a.ts";
+  expectImports(
+    [
+      ["src/core/shared/b.ts", "", [SHARED, MODEL], [IN, OUT, ENGINE, adapter]],
+      [
+        `${TASK}/domain/model/a.ts`,
+        "",
+        [SHARED, MODEL, G_MODEL],
+        [IN, COMMAND, ENGINE],
+      ],
+      [
+        OUT,
+        "export interface TaskRepository {}",
+        [SHARED, G_MODEL, COMMAND],
+        [G_COMMAND, G_OUT, USE_CASE, adapter],
+      ],
+      [
+        USE_CASE,
+        "export class CreateTaskUseCase {}",
+        [SHARED, MODEL, IN, OUT, COMMAND, PRIVATE, registry, G_MODEL].concat([
+          G_IN,
+          G_COMMAND,
+          G_QUERY,
+        ]),
+        [G_OUT, G_PRIVATE, `${TASK}/commands/close-task/a.ts`, ENGINE].concat([
+          adapter,
+          demoModel,
+        ]),
+      ],
+      [`${TASK}/queries/find-task/a.ts`, "", [OUT, G_IN], [G_OUT]],
+      [
+        "src/core/engine/b.ts",
+        "",
+        [ENGINE, SHARED, G_MODEL, G_OUT, G_COMMAND, registry],
+        [G_PRIVATE, USE_CASE, adapter, demoModel],
+      ],
+      [
+        `${DEMO}/commands/run-demo/a.ts`,
+        "",
+        [demoModel, G_IN, `${OTHER}/domain/model/a.ts`],
+        [
+          G_OUT,
+          `${OTHER}/ports/out/a.gateway.ts`,
+          `${THIRD}/domain/model/a.ts`,
+          `${DEMO}/adapters/out/sqlite/a.ts`,
+        ],
+      ],
+      [
+        `${DEMO}/adapters/out/sqlite/b.ts`,
+        "",
+        [OUT, ENGINE, demoModel],
+        [USE_CASE, main],
+      ],
+      [
+        "src/adapters/in/http/a.ts",
+        "",
+        [PRIVATE, demoModel, IN, "src/ports/a.ts"],
+        [USE_CASE, main, OUT],
+      ],
+      [
+        `${DEMO}/adapters/in/http/c.ts`,
+        "",
+        [IN, "src/ports/a.ts", `${DEMO}/ports/legacy.ts`],
+        [OUT, `${DEMO}/ports/out/a.gateway.ts`],
+      ],
+      [main, "", [USE_CASE, OUT], []],
+    ],
+    { [`${DEMO}/index.ts`]: 'export const f = { dependsOn: ["other"] };' },
+  );
+});
+
+it("legacy and outer layers reach only the new files they may", () => {
+  expectImports([
+    ["src/core/domain/a.ts", "", [MODEL, IN, OUT, SHARED], [USE_CASE, ENGINE]],
+    ["src/core/app/a.ts", "", [IN, OUT, SHARED, ENGINE], [USE_CASE, PRIVATE]],
+    ["src/ports/a.ts", "", [MODEL, OUT], [USE_CASE, ENGINE]],
+    [`${DEMO}/app/a.ts`, "", [IN, OUT, SHARED], [USE_CASE, PRIVATE]],
+    ["src/features/types.ts", "", [MODEL, OUT, SHARED], [USE_CASE]],
+    ["src/features/adapter-types.ts", "", ["src/adapters/in/cli/a.ts"], []],
+    ["src/adapters/sqlite/a.ts", "", [ENGINE, PRIVATE, OUT], [USE_CASE]],
+    ["src/contract/a.ts", "", [MODEL, IN, COMMAND, SHARED], [OUT, USE_CASE]],
+    ["src/sdk/a.ts", "", [MODEL, IN, SHARED], [OUT, USE_CASE]],
+  ]);
+});
+
+it("a feature's index imports its own use cases, and no others", () => {
+  const own = `${DEMO}/commands/run-demo/run-demo.use-case.ts`;
+  const dep = `${OTHER}/commands/run-other/run-other.use-case.ts`;
+  expectImports([
+    [
+      `${DEMO}/index.ts`,
+      'export const f = { dependsOn: ["other"] };',
+      [own],
+      [dep, USE_CASE],
+    ],
+    ["src/features/list.ts", "", [], [own, USE_CASE]],
+    ["src/main/a.ts", "", [own, dep, USE_CASE], []],
+  ]);
+});
+
+const STORE = "src/adapters/out/sqlite/sqlite-store.ts";
+const CLOCK = "src/adapters/out/system/clock.ts";
+/** Two moved adapters that keep their old names. */
+const MOVED = {
+  [STORE]: "export class SqliteStore {}",
+  [CLOCK]: "export class SystemClock {}",
+};
+
+it("an old name listed for its file is not reported", () => {
+  const response = "src/adapters/out/sqlite/a.response.ts";
+  const port = `${TASK}/ports/in/a.ts`;
+  const files = { ...MOVED, [response]: "", [port]: "" };
+  const listed = {
+    [STORE]: ["banned: store"],
+    [CLOCK]: ["naming: Clock"],
+    [response]: ["suffix: response"],
+    [port]: ["folder: port"],
+  };
+  expect(applyOldNames(findViolations(files), listed)).toEqual([]);
+});
+
+it("a violation that is not listed is still reported, in a listed file too", () => {
+  const files = {
+    ...MOVED,
+    [STORE]: "export class SqliteStore {}\nexport class RowManager {}",
+  };
+  const listed = { [STORE]: ["banned: store"] };
+  expect(applyOldNames(findViolations(files), listed)).toEqual([
+    `banned: ${STORE} -> manager`,
+    `naming: ${CLOCK} -> Clock`,
+  ]);
+});
+
+it("a listed old name that no violation matches is reported as gone", () => {
+  const listed = {
+    [STORE]: ["banned: store", "banned: manager"],
+    [CLOCK]: ["naming: Clock"],
+    "src/adapters/out/sqlite/gone.ts": ["banned: store"],
+  };
+  const files = { ...MOVED, [CLOCK]: "export class Clock {}" };
+  expect(applyOldNames(findViolations(files), listed)).toEqual([
+    "old-name-gone: src/adapters/out/sqlite/gone.ts -> banned: store",
+    `old-name-gone: ${STORE} -> banned: manager`,
+    `old-name-gone: ${CLOCK} -> naming: Clock`,
+  ]);
+});
+
+it("a listed import, external or call does not hide the violation", () => {
+  const file = `${TASK}/domain/model/a.ts`;
+  const source =
+    'import "../../ports/in/b.port.ts";\nimport "zod";\nDate.now();';
+  const files = { [file]: source };
+  const entries = [
+    "call: Date.now()",
+    "external: zod",
+    `import: ${TASK}/ports/in/b.port.ts`,
+  ];
+  const violations = findViolations(files);
+  expect(violations).toHaveLength(entries.length);
+  expect(applyOldNames(violations, { [file]: entries })).toEqual(
+    [
+      ...violations,
+      ...entries.map((entry) => `old-name-gone: ${file} -> ${entry}`),
+    ].sort(),
+  );
+});
+
+it("pruning old names keeps only the entries that still match", () => {
+  const listed = {
+    [STORE]: ["banned: store", "banned: manager"],
+    [CLOCK]: ["naming: OldClock"],
+    "src/adapters/out/sqlite/gone.ts": ["banned: store"],
+  };
+  expect(pruneOldNames(findViolations(MOVED), listed)).toEqual({
+    [STORE]: ["banned: store"],
+  });
+});
+
+it("pruning old names never adds one", () => {
+  const listed = { [STORE]: ["banned: store"] };
+  expect(pruneOldNames(findViolations(MOVED), listed)).toEqual(listed);
+  expect(pruneOldNames(findViolations(MOVED), {})).toEqual({});
+});
+
+it("pruning old names drops the kinds that cannot be allowed", () => {
+  const file = `${TASK}/domain/model/a.ts`;
+  const violations = findViolations({ [file]: 'import "zod";\nDate.now();' });
+  const listed = { [file]: ["call: Date.now()", "external: zod"] };
+  expect(pruneOldNames(violations, listed)).toEqual({});
+});
+
+it("new core imports legacy app only through a listed pair", () => {
+  const listed = "src/core/app/listed.ts";
+  const unlisted = "src/core/app/unlisted.ts";
+  const targets = ["src/core/domain/a.ts", "src/ports/a.ts", listed, unlisted];
+  const files = { [PRIVATE]: importing(PRIVATE, targets) };
+  expect(findViolations(files, [[PRIVATE, listed]])).toEqual([
+    `import: ${PRIVATE} -> ${unlisted}`,
+  ]);
+});
+
+it("new core folders take no impure externals or calls", () => {
+  const source = 'import "node:path";\nimport "zod";\nDate.now();';
+  const port = `${TASK}/ports/out/unit-of-work.ts`;
+  const core = [
+    SHARED,
+    ENGINE,
+    MODEL,
+    PRIVATE,
+    `${TASK}/queries/find-task/a.ts`,
+    `${DEMO}/domain/model/a.ts`,
+  ];
+  const files: Record<string, string> = {
+    "src/adapters/in/http/a.ts": source,
+    [port]: `${source}\nexport interface UnitOfWork {}`,
+  };
+  for (const file of core) files[file] = source;
+  const expected = [...core, port].flatMap((file) => [
+    `call: ${file} -> Date.now()`,
+    `external: ${file} -> zod`,
+  ]);
+  expect(findViolations(files)).toEqual(expected.sort());
+});
+
+it("a suffix must be known and sit in its folder", () => {
+  // [file, its export, the refused suffix or "" when the file is fine]
+  expectNames("suffix", [
+    ["src/core/shared/a.thing.ts", "", "thing"],
+    ["src/core/shared/a.port.ts", "interface APort", "port"],
+    ["src/core/shared/a.request.ts", "class ARequest", "request"],
+    ["src/core/shared/a.mapper.ts", "", "mapper"],
+    ["src/core/shared/a.process.ts", "class AProcess", "process"],
+    [
+      "src/core/shared/a.domain-service.ts",
+      "class ADomainService",
+      "domain-service",
+    ],
+    ["src/core/shared/a.module.ts", "const aModule = 1", "module"],
+    ["src/core/engine/a.error.ts", "class AError", "error"],
+    ["src/core/engine/a.route.ts", "", "route"],
+    ["src/core/engine/a.use-case.ts", "class AUseCase", "use-case"],
+    [
+      `${TASK}/queries/create-task/create-task.command.ts`,
+      "class CreateTaskCommand",
+      "command",
+    ],
+    [
+      `${TASK}/commands/find-task/find-task.query.ts`,
+      "class FindTaskQuery",
+      "query",
+    ],
+    [
+      `${TASK}/queries/find-task/task.repository.ts`,
+      "interface TaskRepository",
+      "repository",
+    ],
+    ["src/adapters/out/sqlite/b.response.ts", "type BResponse = 1", "response"],
+    ["src/core/shared/b.error.ts", "class BError", ""],
+    ["src/core/shared/b.clock.ts", "interface BClock", ""],
+    ["src/core/engine/b.process.ts", "class BProcess", ""],
+    ["src/core/engine/b.gateway.ts", "interface BGateway", ""],
+    [`${TASK}/domain/model/a.domain-service.ts`, "class ADomainService", ""],
+    ["src/adapters/out/sqlite/a.repository.ts", "class ARepository", ""],
+    ["src/adapters/out/sqlite/a.mapper.ts", "", ""],
+    ["src/adapters/in/http/a.route.ts", "", ""],
+    ["src/adapters/in/http/a.tool.ts", "", ""],
+    ["src/adapters/in/http/a.cli.ts", "", ""],
+    ["src/adapters/in/http/a.request.ts", "class ARequest", ""],
+    ["src/adapters/in/http/a.response.ts", "type AResponse = 1", ""],
+    ["src/main/task.module.ts", "const taskModule = 1", ""],
+    ["src/main/demo.module.ts", "function demoModule() {}", ""],
+  ]);
+});
+
+it("a folder requires its kind of file, reported instead of the suffix", () => {
+  // [file, its export, what the folder needs or "" when the file is fine]
+  expectNames("folder", [
+    [`${TASK}/ports/in/a.ts`, "", "port"],
+    [`${TASK}/ports/in/b.repository.ts`, "interface BRepository", "port"],
+    [`${TASK}/ports/out/a.ts`, "", "port kind"],
+    [`${TASK}/ports/out/b.port.ts`, "interface BPort", "port kind"],
+    [`${TASK}/domain/errors/a.ts`, "", "error"],
+    [`${TASK}/domain/model/b.error.ts`, "class BError", "no suffix"],
+    [`${TASK}/domain/model/c.thing.ts`, "", "no suffix"],
+    [`${UC}/close-task.command.ts`, "class CloseTaskCommand", "create-task"],
+    [`${UC}/other.use-case.ts`, "class OtherUseCase", "create-task"],
+    [
+      `${TASK}/queries/find-task/list-task.query.ts`,
+      "class ListTaskQuery",
+      "find-task",
+    ],
+    [`${TASK}/ports/out/unit-of-work.ts`, "interface UnitOfWork", ""],
+    [`${TASK}/ports/out/clock.ts`, "interface Clock", ""],
+    [`${TASK}/domain/errors/c.error.ts`, "class CError", ""],
+    [MODEL, "", ""],
+    [COMMAND, "class CreateTaskCommand", ""],
+  ]);
+});
+
+it("a file exports the name its basename says", () => {
+  const files = {
+    [USE_CASE]: "export class CreateTask {}",
+    [OUT]: "export class Other {}",
+    [`${TASK}/ports/out/unit-of-work.ts`]: "export {};",
+    [`${TASK}/domain/errors/a.error.ts`]: "export type AError = string;",
+    "src/main/task.module.ts": "export class TaskModule {}",
+    "src/adapters/in/http/a.route.ts": "export {};",
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      `naming: ${USE_CASE} -> CreateTaskUseCase`,
+      `naming: ${TASK}/domain/errors/a.error.ts -> AError`,
+      `naming: ${OUT} -> TaskRepository`,
+      `naming: ${TASK}/ports/out/unit-of-work.ts -> UnitOfWork`,
+      "naming: src/main/task.module.ts -> taskModule",
+    ].sort(),
+  );
+});
+
+it("banned words are reported in files, folders and exported types", () => {
+  const files = {
+    "src/core/shared/task-manager.ts": "",
+    "src/core/shared/utils.ts": "",
+    "src/core/shared/helpers/a.ts": "",
+    "src/core/shared/handlers/task-handler.ts": "export class TaskHandler {}",
+    "src/adapters/out/sqlite/task-store.ts": "",
+    [SHARED]: [
+      "export class TaskStarter {}",
+      "export interface GateProcessor {}",
+      "export type TaskServiceImpl = string;",
+      "export interface ITaskRepository {}",
+      "export class IdGenerator {}", // no I prefix
+      "export class LimitsDomainService {}", // a domain service
+    ].join("\n"),
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      "banned: src/adapters/out/sqlite/task-store.ts -> store",
+      `banned: ${SHARED} -> I prefix`,
+      `banned: ${SHARED} -> impl`,
+      `banned: ${SHARED} -> processor`,
+      `banned: ${SHARED} -> service`,
+      `banned: ${SHARED} -> starter`,
+      "banned: src/core/shared/handlers/task-handler.ts -> handler",
+      "banned: src/core/shared/helpers/a.ts -> helper",
+      "banned: src/core/shared/task-manager.ts -> manager",
+      "banned: src/core/shared/utils.ts -> util",
+    ].sort(),
+  );
+});
+
+it("the port kinds are the ones components.md lists for out ports", () => {
+  const doc = readFileSync(join(root, "docs/standards/components.md"), "utf8");
+  const section = doc.split("\n## Out ports")[1]?.split("\n## ")[0] ?? "";
+  const kinds = section
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .flatMap((line) => [
+      ...(line.split("|")[1] ?? "").matchAll(/\*\*(\w+)\*\*/g),
+    ])
+    .map((match) => match[1]);
+  expect(PORT_KINDS).toEqual(kinds);
+});
+
+it("the legacy list matches the legacy-layout files and their roots", () => {
+  const files = {
+    "src/core/domain/a.ts": "",
+    "src/core/app/a.ts": "",
+    "src/ports/a.ts": "",
+    "src/adapters/sqlite/a.ts": "",
+    [`${DEMO}/domain/a.ts`]: "",
+    [`${DEMO}/adapters/out/x/y.ts`]: "",
+    [MODEL]: "",
+  };
+  const listed = [
+    "src/core/domain/a.ts",
+    "src/core/app/a.ts",
+    "src/adapters/sqlite/a.ts",
+    "src/core/domain/gone.ts",
+    MODEL,
+  ];
+  const roots = [
+    "src/core/domain",
+    "src/core/app",
+    "src/ports",
+    `${DEMO}/domain`,
+    `${DEMO}/adapters`,
+  ];
+  expect(legacyViolations(files, listed, roots)).toEqual([
+    "legacy-gone: src/core/domain/gone.ts",
+    `legacy-gone: ${MODEL}`,
+    `legacy-new: ${DEMO}/domain/a.ts`,
+    "legacy-new: src/ports/a.ts",
+    `legacy-root-empty: ${DEMO}/adapters`,
+    "legacy-root-missing: src/adapters/sqlite/a.ts",
+  ]);
+});
+
+it("a pair that no new file needs for legacy app is stale", () => {
+  const used = "src/core/app/used.ts";
+  const unused = "src/core/app/unused.ts";
+  const legacy = "src/core/app/old.ts";
+  const demo = `${DEMO}/commands/run-demo/a.ts`;
+  const demoApp = `${DEMO}/app/used.ts`;
+  const files = {
+    [PRIVATE]: importing(PRIVATE, [used, "src/core/domain/a.ts"]),
+    [demo]: importing(demo, [demoApp]),
+    [legacy]: importing(legacy, [used]),
+  };
+  const pairs: AppPair[] = [
+    [PRIVATE, used],
+    [demo, demoApp],
+    [PRIVATE, unused], // not imported
+    [PRIVATE, "src/core/domain/a.ts"], // not app
+    [legacy, used], // not from a new file
+    [G_PRIVATE, used], // no such file
+  ];
+  expect(stalePairs(files, pairs)).toEqual(
+    [
+      `stale-pair: ${G_PRIVATE} -> ${used}`,
+      `stale-pair: ${legacy} -> ${used}`,
+      `stale-pair: ${PRIVATE} -> ${unused}`,
+      `stale-pair: ${PRIVATE} -> src/core/domain/a.ts`,
+    ].sort(),
+  );
+});
+
+it("pruning keeps only the listed files that are still legacy", () => {
+  const files = {
+    "src/ports/a.ts": "",
+    "src/core/domain/unlisted.ts": "",
+    [MODEL]: "",
+  };
+  const listed = ["src/ports/a.ts", "src/core/domain/gone.ts", MODEL];
+  expect(pruneLegacy(files, listed)).toEqual(["src/ports/a.ts"]);
+});
+
+it("a class in commands, queries or engine needs a kind suffix", () => {
+  expectNames("suffix", [
+    [`${UC}/create-task.ts`, "class CreateTask {}", "none"],
+    ["src/core/engine/dispatcher.ts", "class Dispatcher {}", "none"],
+    [
+      `${TASK}/queries/find-task/find-task.ts`,
+      "default abstract class {}",
+      "none",
+    ],
+    [`${DEMO}/commands/run-demo/run-demo.ts`, "class RunDemo {}", "none"],
+    [`${UC}/a.ts`, "function run() {}", ""],
+    ["src/core/engine/b.ts", "type B = string", ""],
+    [`${TASK}/queries/find-task/c.ts`, "const c = 1", ""],
+  ]);
+});
+
+it("a feature's index imports only the features in its dependsOn", () => {
+  expectImports([
+    [
+      `${DEMO}/index.ts`,
+      'export const f = { dependsOn: ["other"] };',
+      [`${DEMO}/app/a.ts`, `${OTHER}/app/a.ts`],
+      [
+        `${THIRD}/app/a.ts`,
+        `${THIRD}/adapters/out/sqlite/a.ts`,
+        `${THIRD}/domain/model/a.ts`,
+        `${THIRD}/index.ts`,
+      ],
+    ],
+    ["src/features/list.ts", "", [`${DEMO}/index.ts`, `${THIRD}/index.ts`], []],
+  ]);
+});
+
+it("an entity folder in core is singular", () => {
+  const files = {
+    "src/core/tasks/domain/model/a.ts": "",
+    "src/core/metrics/domain/model/a.ts": "", // the exception
+    "src/core/access/domain/model/a.ts": "", // ends in ss
+    "src/core/task/domain/model/a.ts": "",
+  };
+  expect(findViolations(files)).toEqual([
+    "folder: src/core/tasks/domain/model/a.ts -> singular",
+  ]);
+});
+
+it("a port in ports/out names no technology", () => {
+  const sqlite = `${TASK}/ports/out/sqlite-task.repository.ts`;
+  const openai = `${TASK}/ports/out/model.gateway.ts`;
+  const prolog = `${GATE}/ports/out/prolog.gateway.ts`;
+  const files = {
+    "src/adapters/out/sqlite/a.ts": "",
+    "src/adapters/out/openai/a.ts": "",
+    [sqlite]: "export interface SqliteTaskRepository {}",
+    [openai]:
+      "export interface ModelGateway {}\nexport type OpenAiOptions = string;",
+    [prolog]: "export interface PrologGateway {}",
+    [OUT]: "export interface TaskRepository {}",
+    // `memory` is the feature's name too.
+    "src/adapters/out/memory/a.ts": "",
+    "src/features/memory/ports/out/memory-change.repository.ts":
+      "export interface MemoryChangeRepository {}",
+    // An adapter may name its technology.
+    "src/adapters/out/sqlite/sqlite-task.repository.ts":
+      "export class SqliteTaskRepository {}",
+  };
+  expect(findViolations(files)).toEqual(
+    [
+      `banned: ${sqlite} -> sqlite`,
+      `banned: ${openai} -> openai`,
+      `banned: ${prolog} -> prolog`,
+    ].sort(),
+  );
+});
+
+it("core does not call performance.now()", () => {
+  const core = [MODEL, ENGINE, "src/core/domain/a.ts"];
+  const files = Object.fromEntries(
+    [...core, "src/adapters/in/http/a.ts"].map((file) => [
+      file,
+      "performance.now();",
+    ]),
+  );
+  expect(findViolations(files)).toEqual(
+    core.map((file) => `call: ${file} -> performance.now()`).sort(),
+  );
 });

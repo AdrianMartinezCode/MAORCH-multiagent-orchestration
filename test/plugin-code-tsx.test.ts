@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 
 const repo = join(import.meta.dirname, "..");
 const tmp = mkdtempSync(join(tmpdir(), "plugin-tsx-"));

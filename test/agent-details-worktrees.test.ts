@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AgentDetails } from "../src/adapters/http/agent-route.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import type { AgentDetails } from "../src/adapters/in/http/agent-route.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { RULES_DIR } from "./prolog.ts";
 

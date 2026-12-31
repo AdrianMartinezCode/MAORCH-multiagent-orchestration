@@ -2,12 +2,12 @@
 // jobs table, the settings row and the spend of labelling tasks.
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V27,
-} from "../../../src/features/evals/adapters/migration.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+} from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
 import { seedTask } from "./label-seed.ts";
 

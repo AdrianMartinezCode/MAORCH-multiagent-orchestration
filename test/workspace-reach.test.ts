@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import type { Action } from "../src/core/domain/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";

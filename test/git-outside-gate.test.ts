@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { describeDecision } from "../src/core/domain/gate.ts";
 import type { FeatureAction } from "../src/core/domain/types.ts";
 import { prolog } from "./prolog.ts";

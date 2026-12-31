@@ -2,7 +2,7 @@
 // failed call, and the loop goes on within its round limit.
 import type { ChatCompletion } from "openai/resources/chat/completions";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { OpenAICompatibleModel } from "../src/adapters/openai/openai-model.ts";
+import { OpenAICompatibleModel } from "../src/adapters/out/openai/openai-model.ts";
 import { applyTaskOps } from "../src/core/app/tasks.ts";
 import type { TurnRequest } from "../src/core/domain/types.ts";
 import { Harness } from "./harness.ts";

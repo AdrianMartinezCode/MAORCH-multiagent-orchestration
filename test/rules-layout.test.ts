@@ -11,9 +11,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { PrologEngine } from "../src/adapters/swipl/engine.ts";
-import { createPrologGate } from "../src/adapters/swipl/gate.ts";
-import { PrologRules, readRules } from "../src/adapters/swipl/rules.ts";
+import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
+import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 

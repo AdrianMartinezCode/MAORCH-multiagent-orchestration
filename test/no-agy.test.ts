@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runProcess } from "../src/adapters/headless/process.ts";
+import { runProcess } from "../src/adapters/out/headless/process.ts";
 
 const STUB = join(import.meta.dirname, "fixtures", "no-agy", "agy");
 

@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type {
   Affected,
   Entity,

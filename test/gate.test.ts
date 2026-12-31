@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createPrologGate } from "../src/adapters/swipl/gate.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
+import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import {
   describeDecision,
   loosenedRule,

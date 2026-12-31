@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AuditEntry } from "../src/ports/store/audit.ts";
 
 let dir: string;

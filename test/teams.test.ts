@@ -4,9 +4,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { loadTeams, teamFields } from "../src/adapters/definitions/teams.ts";
-import { agentFacts } from "../src/adapters/swipl/facts.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import {
+  loadTeams,
+  teamFields,
+} from "../src/adapters/out/definitions/teams.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import { teamRoles, teamsDirFor } from "../src/core/domain/team.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";

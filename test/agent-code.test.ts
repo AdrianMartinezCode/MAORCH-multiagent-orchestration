@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   loadAgentCode,
   loadAgentTools,
-} from "../src/adapters/definitions/agent-code.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
+} from "../src/adapters/out/definitions/agent-code.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 

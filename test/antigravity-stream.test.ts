@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   type AgyEvent,
   parseLine,
-} from "../src/adapters/antigravity/stream.ts";
-import { keyArgument } from "../src/adapters/antigravity/tool-map.ts";
+} from "../src/adapters/out/antigravity/stream.ts";
+import { keyArgument } from "../src/adapters/out/antigravity/tool-map.ts";
 
 const json = JSON.stringify;
 const update = (step: unknown) =>

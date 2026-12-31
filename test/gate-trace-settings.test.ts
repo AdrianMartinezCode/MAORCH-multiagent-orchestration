@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
 import {
   DEFAULT_TRACE_SETTINGS,

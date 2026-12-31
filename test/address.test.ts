@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { teamSource } from "../src/adapters/definitions/teams.ts";
+import { teamSource } from "../src/adapters/out/definitions/teams.ts";
 import {
   resolveAction,
   resolveTarget,

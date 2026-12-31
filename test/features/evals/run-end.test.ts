@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";
@@ -19,7 +19,7 @@ import {
   liveRuns,
   runStarterFor,
   tellLostRuns,
-} from "../../../src/features/evals/adapters/run-tool.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
 import { runEndMessage } from "../../../src/features/evals/app/run-end.ts";
 import type { RunReport } from "../../../src/features/evals/app/runner.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";

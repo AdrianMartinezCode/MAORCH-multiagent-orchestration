@@ -6,14 +6,14 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultWorktreesDir } from "../src/adapters/claude/instances.ts";
-import { loadAllAgents } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import { defaultWorktreesDir } from "../src/adapters/out/claude/instances.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import {
   ensureWorktree,
   git,
   instanceWorktrees,
-} from "../src/adapters/git/worktree.ts";
+} from "../src/adapters/out/git/worktree.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import { memoryDir } from "../src/features/memory/app/names.ts";
 import { gitRepo } from "./git.ts";

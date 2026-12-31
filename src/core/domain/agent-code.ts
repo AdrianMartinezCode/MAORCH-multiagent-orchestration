@@ -1,7 +1,7 @@
 // The shapes of an agent's own code, `agents/<id>/agent.ts`: tools (ADR 0082),
 // hooks and its own runner (ADR 0084). Agent packages import them through
 // `src/sdk/agent.ts`; core reads them from here (core never imports the sdk).
-// Loading the file is `adapters/definitions/agent-code.ts`.
+// Loading the file is `adapters/out/definitions/agent-code.ts`.
 import type { AgentSpec, CodeToolDef } from "./agent-spec.ts";
 import type { AgentId, Envelope } from "./message.ts";
 import type { TurnStatus } from "./turn.ts";

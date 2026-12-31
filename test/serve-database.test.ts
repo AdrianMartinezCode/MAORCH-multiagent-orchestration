@@ -14,8 +14,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { freePort } from "../src/adapters/http/start.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { freePort } from "../src/adapters/in/http/start.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { exited, holdWriteLock } from "./db-lock.ts";
 
 let root: string;

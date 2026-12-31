@@ -1,19 +1,19 @@
 // Feedback on task results (ADR 0126) as a feature module (ADR 0128).
 import { defineFeature } from "../adapter-types.ts";
-import { createClaudeReader } from "./adapters/claude-reader.ts";
-import { createClaudeReviewer } from "./adapters/claude-reviewer.ts";
-import { FEEDBACK_CLI } from "./adapters/cli.ts";
+import { FEEDBACK_CLI } from "./adapters/in/cli/cli.ts";
+import { feedbackRoutes, setReactionReader } from "./adapters/in/http/route.ts";
+import { createClaudeReader } from "./adapters/out/claude/claude-reader.ts";
+import { createClaudeReviewer } from "./adapters/out/claude/claude-reviewer.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V25,
   FEEDBACK_MIGRATION_V26,
-} from "./adapters/migration.ts";
-import { feedbackRoutes, setReactionReader } from "./adapters/route.ts";
+} from "./adapters/out/sqlite/migration.ts";
 import {
   SqliteFeedback,
   SqliteReactionReads,
   SqliteReactionSettings,
-} from "./adapters/sqlite.ts";
+} from "./adapters/out/sqlite/sqlite.ts";
 import { GIVE_FEEDBACK } from "./app/agent-tool.ts";
 import { FEEDBACK_EXTERNAL } from "./app/external.ts";
 import { feedbackFacts, HANDLES_FEEDBACK } from "./app/field.ts";

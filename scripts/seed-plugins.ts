@@ -4,8 +4,8 @@
 // agent with a subtask. `audio` loads, `video` has code that is not trusted
 // (code off) and `faulty` has an agent with an error.
 import { dirname, join } from "node:path";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import type { Store } from "../src/ports/store/store.ts";
 
 const FIXTURES = join("test", "fixtures", "plugins");

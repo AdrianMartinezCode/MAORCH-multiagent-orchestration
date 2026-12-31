@@ -1,7 +1,7 @@
 // The eval-labeller agent file, and the check that reads its verdict line.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import { labelsEvals } from "../../../src/features/evals/app/field.ts";
 import type { Check } from "../../../src/features/evals/domain/case.ts";

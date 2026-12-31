@@ -9,12 +9,12 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { runStdioBridge } from "../../src/adapters/mcp/stdio-bridge.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { actionKey } from "../../src/adapters/swipl/facts.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { createApp } from "../../src/adapters/in/http/app.ts";
+import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
+import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { actionKey } from "../../src/adapters/out/swipl/facts.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
 import { decideApproval } from "../../src/core/app/approvals.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";

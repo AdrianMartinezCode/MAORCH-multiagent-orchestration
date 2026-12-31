@@ -1,5 +1,5 @@
 // The human's Claude Code notes for a repo, read-only (ADR 0151). The feature
-// code holds no `node:fs`; `adapters/claude-fs.ts` implements this and `main/`
+// code holds no `node:fs`; `adapters/out/fs/claude-fs.ts` implements this and `main/`
 // wires it. The note types are in `domain/claude.ts`, which builds them.
 import type { ClaudeNotes } from "../domain/claude.ts";
 

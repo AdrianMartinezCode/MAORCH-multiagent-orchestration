@@ -2,7 +2,7 @@
 // the oldest queued items, within the settings' limits, and retries a failed one.
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { gitWorkspace } from "../../../src/adapters/git/workspace.ts";
+import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
 import {
   deps,
   end,

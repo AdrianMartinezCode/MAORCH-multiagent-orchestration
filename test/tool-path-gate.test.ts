@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { prolog } from "./prolog.ts";
 

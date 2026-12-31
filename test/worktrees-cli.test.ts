@@ -13,10 +13,10 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SweepPlan } from "../src/adapters/git/sweep-plan.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { freePort } from "../src/adapters/http/start.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { freePort } from "../src/adapters/in/http/start.ts";
+import type { SweepPlan } from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import { exited } from "./db-lock.ts";
 import { gitRepo } from "./git.ts";

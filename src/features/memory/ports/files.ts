@@ -1,6 +1,6 @@
 // The memory feature's file access (ADR 0125, 0142): what the topic files, the
 // project folders and the legacy MEMORY.md need from the disk. The feature code
-// holds no `node:fs`; `adapters/fs.ts` implements this and `main/` wires it.
+// holds no `node:fs`; `adapters/out/fs/fs.ts` implements this and `main/` wires it.
 
 export type Topic = {
   name: string;

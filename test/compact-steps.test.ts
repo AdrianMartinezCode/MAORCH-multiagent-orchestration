@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { repairSteps } from "../src/adapters/sqlite/compact-steps.ts";
-import { openDatabase } from "../src/adapters/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { repairSteps } from "../src/adapters/out/sqlite/compact-steps.ts";
+import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 
 let dir: string;
 let path: string;

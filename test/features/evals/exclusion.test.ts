@@ -1,8 +1,8 @@
 // Eval trials stay out of scorecards and out of feedback hints (ADR 0162 §2),
 // also while the trial's task is still running and has no result row yet.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 

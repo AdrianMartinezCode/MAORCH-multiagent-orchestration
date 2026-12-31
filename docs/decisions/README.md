@@ -201,6 +201,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0203](0203-worktree-and-branch-sweep.md) | `serve --sweep-worktrees` sweeps worktrees and `agent/*` branches at start and hourly (extends 0051, 0116, 0117): it removes only what the live remote confirms, and pushes unpushed commits to new `agentbus/*` branches as draft PRs without asking; `cli worktrees` is the dry run, `--prune` one sweep, `--report` the last one |
 | [0204](0204-sweep-scan-fewer-false-alarms.md) | The sweep's scan stops more key and token formats; another repo's name already on the target's default branch, a reserved example host and a URL-check test string no longer stop a push (extends 0203) |
 | [0205](0205-sweep-gaps-before-switching-on.md) | The sweep keeps a bug hunt's commits (or any that may be) off a repository not confirmed private, gives PR slots to commits that can use them, gives a removal 10 minutes and repairs a cut short one, treats tool caches as rebuildable, moves `data/browser/` aside and takes loose `agent/<id>-…` branches as agentbus's (extends 0203, 0199) |
+| [0206](0206-entity-first-code-standards.md) | Entity-first layout (supersedes the folder layout of 0142), one class per use case behind an in port, ports named by kind, zod at the edge, injection by hand; the standards are in [docs/standards](../standards/README.md) |
 
 ## Template
 

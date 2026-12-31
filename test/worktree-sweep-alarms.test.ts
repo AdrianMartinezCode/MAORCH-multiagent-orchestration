@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { unpublishedNames } from "../src/adapters/git/sweep-facts.ts";
+import { unpublishedNames } from "../src/adapters/out/git/sweep-facts.ts";
 import { scanOutgoing } from "../src/core/domain/worktree-sweep.ts";
 
 // What must not stop a push of the sweep (docs/plan/worktree-sweep/spec.md).

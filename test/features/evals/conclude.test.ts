@@ -1,7 +1,7 @@
 // conclude_run, record_finding and list_findings over the store (ADR 0162 §6, E4).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   concludeRun,
   listFindings,

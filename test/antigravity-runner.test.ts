@@ -12,14 +12,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AntigravityRunner } from "../src/adapters/antigravity/runner.ts";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { freePort, listenLocal } from "../src/adapters/http/start.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
+import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   CANCELLED,
   CancelRegistry,

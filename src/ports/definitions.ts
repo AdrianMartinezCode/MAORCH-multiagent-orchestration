@@ -11,7 +11,7 @@ import type { Workflow } from "../core/domain/workflows/workflow.ts";
 /**
  * What the project's definition files say, read fresh on every call so an edit
  * applies on the next turn: agents, teams and workflows (ADR 0082, 0096, 0108).
- * Shaped by what core calls. `adapters/definitions` reads the folders; a test
+ * Shaped by what core calls. `adapters/out/definitions` reads the folders; a test
  * can use it on a fixture folder or a fake.
  */
 export interface Definitions extends TeamSource {

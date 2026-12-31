@@ -3,7 +3,7 @@
 // status of each step. Checking a plan is not done here: the plans feature
 // does it (src/features/plans/app/check.ts, ADR 0136). The list of step
 // statuses is here, so the plan tool reads it without the adapter; the other
-// lists of allowed values stay in src/features/plans/adapters/sqlite.ts.
+// lists of allowed values stay in src/features/plans/adapters/out/sqlite/sqlite.ts.
 
 export const STEP_STATUSES = [
   "pending",

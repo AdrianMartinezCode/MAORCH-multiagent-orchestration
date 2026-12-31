@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   offsetFile,
   waitNoticesCommand,
-} from "../src/adapters/cli/notices-command.ts";
+} from "../src/adapters/in/cli/notices-command.ts";
 import {
   humanMessages,
   reactionsFile,
   readReactionState,
   writeReactionState,
-} from "../src/adapters/cli/transcript-reactions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/in/cli/transcript-reactions.ts";
+import { createApp } from "../src/adapters/in/http/app.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { subscribe } from "../src/core/app/notices.ts";
 import type { Subscriber } from "../src/ports/store/subscription.ts";
 import { systemClock } from "./clock.ts";

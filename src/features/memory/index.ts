@@ -1,10 +1,10 @@
 // Scoped agent memory (ADR 0125) as a feature module (ADR 0128, 0132).
 import { defineFeature } from "../adapter-types.ts";
-import { MEMORY_CLI } from "./adapters/cli.ts";
-import { MEMORY_EXTERNAL } from "./adapters/mcp.ts";
-import { MEMORY_MIGRATION } from "./adapters/migration.ts";
-import { memoryRoutes } from "./adapters/route.ts";
-import { SqliteMemoryChanges } from "./adapters/sqlite-changes.ts";
+import { MEMORY_CLI } from "./adapters/in/cli/cli.ts";
+import { memoryRoutes } from "./adapters/in/http/route.ts";
+import { MEMORY_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { MEMORY_MIGRATION } from "./adapters/out/sqlite/migration.ts";
+import { SqliteMemoryChanges } from "./adapters/out/sqlite/sqlite-changes.ts";
 import { CLAUDE_MEMORY, claudeMemoryFacts } from "./app/claude-field.ts";
 import { memoryContext } from "./app/context.ts";
 import { memoryDir } from "./app/names.ts";

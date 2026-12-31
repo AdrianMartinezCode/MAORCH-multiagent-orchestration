@@ -1,9 +1,9 @@
 // What the dispatcher tests start from: an in-memory store, the deps of a
 // labelling tick and the rows they seed. Call `reset` before each test.
 import { resolve } from "node:path";
-import { gitWorkspace } from "../../../src/adapters/git/workspace.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { loadRubrics } from "../../../src/features/evals/adapters/rubrics.ts";
+import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { splitOf } from "../../../src/features/evals/domain/judge.ts";
 import { judge } from "./label-seed.ts";
 
@@ -13,7 +13,7 @@ export const MISSING = "/nonexistent/project";
 export const CURRENT = loadRubrics(repo).rubrics.get("overall")?.sha as string;
 // Loaded per call, so each test reports the missing module on its own.
 export const mod = () =>
-  import("../../../src/features/evals/adapters/labelling.ts");
+  import("../../../src/features/evals/adapters/in/timer/labelling.ts");
 type Deps = Parameters<Awaited<ReturnType<typeof mod>>["labellingTick"]>[0];
 
 export let store: SqliteStore;

@@ -3,10 +3,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/definitions/agents.ts";
-import { loadTeams } from "../../../src/adapters/definitions/teams.ts";
+import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
+import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
-import { loadProfiles } from "../../../src/features/evals/adapters/profiles.ts";
+import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
 import { profileErrors } from "../../../src/features/evals/app/profiles.ts";
 import type { GateInput } from "../../../src/ports/gate.ts";
 import { prolog } from "../../prolog.ts";

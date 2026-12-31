@@ -1,6 +1,6 @@
 // One rubric, `evals/rubrics/<name>.md` (ADR 0162 §5): what a judge applies to
 // one item. Parsing follows ADR 0011 like case.ts: every problem is an
-// AgentConfigError naming the file. The folder is read in adapters/rubrics.ts.
+// AgentConfigError naming the file. The folder is read in adapters/out/fs/rubrics.ts.
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { blobSha } from "./judge.ts";
 

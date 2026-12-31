@@ -1,7 +1,7 @@
 % The layer steps of the gate trace (docs/design/gate-view/SPEC.md). The
 % interpreter in trace.pl calls tr_hook/5 when a clause of one of these
 % predicates exits, and each hook logs a structured step row for
-% src/adapters/swipl/trace.ts: the answer of decide_rule/4, the candidates and
+% src/adapters/out/swipl/trace.ts: the answer of decide_rule/4, the candidates and
 % the outcome of each level (apply_level/5), taint/6 and the grant at the end
 % of decide_steps/5. A hook only reads; one that fails or throws is ignored.
 % The names tie this file to rules/core/gate.pl: the golden test over every

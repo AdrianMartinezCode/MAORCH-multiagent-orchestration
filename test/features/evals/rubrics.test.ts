@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { splitFrontmatter } from "../../../src/adapters/definitions/frontmatter.ts";
+import { splitFrontmatter } from "../../../src/adapters/out/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../src/core/domain/agent-config/errors.ts";
-import { loadProfiles } from "../../../src/features/evals/adapters/profiles.ts";
-import { loadRubrics } from "../../../src/features/evals/adapters/rubrics.ts";
+import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profiles.ts";
+import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { blobSha } from "../../../src/features/evals/domain/judge.ts";
 import { parseRubric } from "../../../src/features/evals/domain/rubric.ts";
 

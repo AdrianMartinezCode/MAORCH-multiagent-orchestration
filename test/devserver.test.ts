@@ -9,14 +9,14 @@ import {
   devserver,
   freePort,
   RESERVED_PORTS,
-} from "../src/adapters/capabilities/devserver.ts";
+} from "../src/adapters/out/capabilities/devserver.ts";
 import {
   capabilityPrompt,
   capabilityServers,
   parseCapabilities,
-} from "../src/adapters/capabilities/registry.ts";
-import { stdioConnector } from "../src/adapters/capabilities/session.ts";
-import { actionTerm } from "../src/adapters/swipl/facts.ts";
+} from "../src/adapters/out/capabilities/registry.ts";
+import { stdioConnector } from "../src/adapters/out/capabilities/session.ts";
+import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 
 const fail = (problem: string): never => {
   throw new Error(problem);
@@ -98,7 +98,7 @@ describe("devserver options", () => {
     expect(args[0]).toBe("--import");
     expect(args[1]).toMatch(/tsx/);
     expect(args[2]).toMatch(
-      /src[/\\]adapters[/\\]capabilities[/\\]devserver\.ts$/,
+      /src[/\\]adapters[/\\]out[/\\]capabilities[/\\]devserver\.ts$/,
     );
     expect(JSON.parse(args[3] as string)).toEqual(parsed);
   });

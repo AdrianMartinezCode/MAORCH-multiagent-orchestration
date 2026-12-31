@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import {
   type AdaptiveSettings,

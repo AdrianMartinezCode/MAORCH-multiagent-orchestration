@@ -1,10 +1,10 @@
 // The adapter slots of a feature module (ADR 0142). Read only by
-// `adapters/http`, `adapters/sqlite`, `adapters/cli` and `main`, through
+// `adapters/in/http`, `adapters/out/sqlite`, `adapters/in/cli` and `main`, through
 // `adapter-registry.ts`; core never imports this file. The core slots are in
 // `types.ts`.
 import type Database from "better-sqlite3";
 import type { Hono } from "hono";
-import type { CommandContext } from "../adapters/cli/commands.ts";
+import type { CommandContext } from "../adapters/in/cli/commands.ts";
 import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import type { FeatureRepositories } from "../ports/store/store.ts";
 import type { Feature } from "./types.ts";

@@ -2,7 +2,7 @@
 // agent's repo, acting_workspace/1 from the task facts, and the workspace a
 // caller acts in.
 import { describe, expect, it } from "vitest";
-import { agentFacts, contextFacts } from "../src/adapters/swipl/facts.ts";
+import { agentFacts, contextFacts } from "../src/adapters/out/swipl/facts.ts";
 import { actingWorkspace, taskFacts } from "../src/core/app/task-guards.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import type { Repositories } from "../src/ports/store/store.ts";

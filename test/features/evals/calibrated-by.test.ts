@@ -4,15 +4,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../../../src/adapters/http/app.ts";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { createApp } from "../../../src/adapters/in/http/app.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type {
   EvalRunView,
   ScorecardsView,
 } from "../../../src/contract/evals.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { calibrationBasisLookup } from "../../../src/features/evals/app/labels.ts";
 import {
   runLines,

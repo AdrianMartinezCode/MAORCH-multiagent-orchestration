@@ -1,5 +1,5 @@
 // Durable store (ADR 0002, ADR 0010): the ports. The SQLite implementation is
-// `SqliteStore` in src/adapters/sqlite/sqlite-store.ts, one object built in
+// `SqliteStore` in src/adapters/out/sqlite/sqlite-store.ts, one object built in
 // `main/` that implements every port below. Each repository and query port, and
 // the data types it names, sit in a file of this folder, one per entity.
 //

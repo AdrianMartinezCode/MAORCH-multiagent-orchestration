@@ -4,11 +4,14 @@ import { join } from "node:path";
 import {
   type CapabilityConnector,
   capabilityHost,
-} from "../src/adapters/capabilities/session.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { FakeModel, type FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/capabilities/session.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import {
+  FakeModel,
+  type FakeScript,
+} from "../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { CancelRegistry } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";

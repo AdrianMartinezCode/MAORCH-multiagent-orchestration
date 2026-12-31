@@ -5,9 +5,9 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { addAgentSources } from "../src/adapters/definitions/sources.ts";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
+import { addAgentSources } from "../src/adapters/out/definitions/sources.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import type { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 import {

@@ -4,11 +4,11 @@
 // filter has a tree, and one ask ran with recording off, so the page shows
 // "Trace not recorded" and Re-evaluate.
 import { join } from "node:path";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
-import type { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { PrologEngine } from "../src/adapters/swipl/engine.ts";
-import { createPrologGate } from "../src/adapters/swipl/gate.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
+import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
+import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
 import { teamsDirFor } from "../src/core/domain/team.ts";
 

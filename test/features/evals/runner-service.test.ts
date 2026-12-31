@@ -11,13 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import {
   evalCommands,
   evalTasks,
-} from "../../../src/features/evals/adapters/runner-ports.ts";
+} from "../../../src/features/evals/adapters/out/system/runner-ports.ts";
 import { systemClock } from "../../clock.ts";
 import { gitRepo } from "../../git.ts";
 import { hostPorts } from "../../ports.ts";

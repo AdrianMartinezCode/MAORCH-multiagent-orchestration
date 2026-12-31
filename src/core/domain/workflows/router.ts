@@ -1,6 +1,6 @@
 // The router of a workflow, built from frontmatter on every call and never
 // stored (ADR 0108), the prompt block listing an agent's workflows, and the
-// checks on reading one file (the reading is in adapters/definitions/workflows.ts).
+// checks on reading one file (the reading is in adapters/out/definitions/workflows.ts).
 import { isAbsolute } from "node:path";
 import type { WorkflowDef } from "../types.ts";
 import { kindDef } from "./kinds/index.ts";

@@ -11,11 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
+import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import {
   addAgentSources,
   loadSources,
-} from "../src/adapters/definitions/sources.ts";
+} from "../src/adapters/out/definitions/sources.ts";
 import type { Action } from "../src/core/domain/types.ts";
 import { landingInput } from "../src/features/evals/app/proposals.ts";
 import { LANDING_TESTS } from "../src/features/evals/domain/landing-tests.ts";

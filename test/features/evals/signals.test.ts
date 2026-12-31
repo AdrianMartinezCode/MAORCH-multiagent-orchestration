@@ -4,14 +4,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import {
   readSignalInput,
   reportSignals,
   startSignalCheck,
-} from "../../../src/features/evals/adapters/signal-check.ts";
+} from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import {
   findSignals,
   INVESTIGATIONS_PER_DAY,

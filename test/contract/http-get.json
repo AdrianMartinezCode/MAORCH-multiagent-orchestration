@@ -1,0 +1,3043 @@
+{
+  "GET /api/approvals :: pending": {
+    "body": [
+      {
+        "action": "tool:Bash",
+        "agent": "builder",
+        "args": {
+          "command": "git push -u origin fix/greet-typo"
+        },
+        "createdAt": "2026-12-21T12:00:09.000Z",
+        "id": "<id0>",
+        "key": "tool:Bash git push",
+        "messageId": "<uuid0>",
+        "rule": "tainted_thread/1",
+        "status": "pending",
+        "thread": "t-demo-code"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/db :: table counts": {
+    "body": [
+      {
+        "name": "messages",
+        "rows": 12
+      },
+      {
+        "name": "turns",
+        "rows": 10
+      },
+      {
+        "name": "turn_steps",
+        "rows": 18
+      },
+      {
+        "name": "audit",
+        "rows": 18
+      },
+      {
+        "name": "sessions",
+        "rows": 0
+      },
+      {
+        "name": "approvals",
+        "rows": 1
+      },
+      {
+        "name": "schedules",
+        "rows": 0
+      },
+      {
+        "name": "tasks",
+        "rows": 215
+      },
+      {
+        "name": "task_events",
+        "rows": 652
+      },
+      {
+        "name": "plans",
+        "rows": 3
+      },
+      {
+        "name": "plan_revisions",
+        "rows": 4
+      },
+      {
+        "name": "plan_steps",
+        "rows": 0
+      },
+      {
+        "name": "feedback",
+        "rows": 32
+      },
+      {
+        "name": "eval_runs",
+        "rows": 4
+      },
+      {
+        "name": "eval_results",
+        "rows": 226
+      },
+      {
+        "name": "eval_labels",
+        "rows": 80
+      },
+      {
+        "name": "eval_findings",
+        "rows": 0
+      },
+      {
+        "name": "eval_proposals",
+        "rows": 0
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/db/:table :: bad limit": {
+    "body": {
+      "error": "limit must be an integer from 1 to 200"
+    },
+    "status": 400
+  },
+  "GET /api/db/:table :: messages": {
+    "body": {
+      "next": 11,
+      "rows": [
+        {
+          "_rowid": 12,
+          "attempt_errors": null,
+          "attempts": 1,
+          "body": "Ramp the master gain over 20 ms when a clip starts.",
+          "cause": null,
+          "created_at": "2026-12-21T12:00:13.000Z",
+          "from_agent": "human",
+          "hops": 0,
+          "id": "<uuid0>",
+          "kind": "tell",
+          "last_error": null,
+          "lease_until": null,
+          "reply_to": null,
+          "seq": 12,
+          "status": "done",
+          "team": null,
+          "thread": "t-demo-plugin",
+          "to_agent": "audio.mixer",
+          "updated_at": "2026-12-21T12:00:13.000Z"
+        },
+        {
+          "_rowid": 11,
+          "attempt_errors": null,
+          "attempts": 1,
+          "body": "Add a team filter to the task list.",
+          "cause": null,
+          "created_at": "2026-12-21T12:00:12.000Z",
+          "from_agent": "human",
+          "hops": 0,
+          "id": "<uuid1>",
+          "kind": "tell",
+          "last_error": null,
+          "lease_until": null,
+          "reply_to": null,
+          "seq": 11,
+          "status": "done",
+          "team": "dev",
+          "thread": "t-demo-team",
+          "to_agent": "lead",
+          "updated_at": "2026-12-21T12:00:12.000Z"
+        }
+      ],
+      "table": "messages"
+    },
+    "status": 200
+  },
+  "GET /api/db/:table :: older rows": {
+    "body": {
+      "next": 1,
+      "rows": [
+        {
+          "_rowid": 2,
+          "attempt_errors": null,
+          "attempts": 1,
+          "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
+          "cause": "<uuid1>",
+          "created_at": "2026-12-21T12:00:02.000Z",
+          "from_agent": "lead",
+          "hops": 1,
+          "id": "<uuid0>",
+          "kind": "tell",
+          "last_error": null,
+          "lease_until": null,
+          "reply_to": null,
+          "seq": 2,
+          "status": "done",
+          "team": null,
+          "thread": "t-demo-plan",
+          "to_agent": "researcher",
+          "updated_at": "2026-12-21T12:00:04.000Z"
+        },
+        {
+          "_rowid": 1,
+          "attempt_errors": null,
+          "attempts": 1,
+          "body": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec.",
+          "cause": null,
+          "created_at": "2026-12-21T12:00:01.000Z",
+          "from_agent": "human",
+          "hops": 0,
+          "id": "<uuid1>",
+          "kind": "tell",
+          "last_error": null,
+          "lease_until": null,
+          "reply_to": null,
+          "seq": 1,
+          "status": "done",
+          "team": null,
+          "thread": "t-demo-plan",
+          "to_agent": "lead",
+          "updated_at": "2026-12-21T12:00:03.000Z"
+        }
+      ],
+      "table": "messages"
+    },
+    "status": 200
+  },
+  "GET /api/db/:table :: unknown table": {
+    "body": {
+      "error": "no table 'nothing'"
+    },
+    "status": 404
+  },
+  "GET /api/events :: a queued message": {
+    "body": [
+      ": connected",
+      "",
+      "event: message_queued",
+      "data: {\"type\":\"message_queued\",\"message\":{\"thread\":\"<id0>\",\"from\":\"human\",\"to\":\"lead\",\"kind\":\"tell\",\"body\":\"Hello.\",\"hops\":0,\"id\":\"<uuid0>\",\"createdAt\":\"2026-12-22T12:00:02.000Z\"},\"at\":\"2026-12-22T12:00:02.000Z\"}",
+      "",
+      ""
+    ],
+    "status": 200,
+    "type": "text/event-stream"
+  },
+  "GET /api/feedback :: bad limit": {
+    "body": {
+      "error": "limit must be a positive integer"
+    },
+    "status": 400
+  },
+  "GET /api/feedback :: bad status": {
+    "body": {
+      "error": "'status' must be one of noted, new, triaging, applied, handed-off, dismissed"
+    },
+    "status": 400
+  },
+  "GET /api/feedback :: latest": {
+    "body": [
+      {
+        "actions": [],
+        "agent": "builder",
+        "categories": [],
+        "createdAt": "2026-12-20T10:01:02.000Z",
+        "givenBy": "human",
+        "id": "fb-demo-23",
+        "rating": "mixed",
+        "source": "user",
+        "status": "noted",
+        "taskId": "<task0>",
+        "updatedAt": "2026-12-20T10:01:02.000Z"
+      },
+      {
+        "actions": [],
+        "agent": "builder",
+        "categories": [],
+        "createdAt": "2026-12-20T10:00:56.000Z",
+        "givenBy": "human",
+        "id": "fb-demo-20",
+        "rating": "bad",
+        "source": "user",
+        "status": "noted",
+        "taskId": "<task1>",
+        "updatedAt": "2026-12-20T10:00:56.000Z"
+      },
+      {
+        "actions": [],
+        "agent": "reviewer",
+        "categories": [],
+        "createdAt": "2026-12-19T22:01:17.000Z",
+        "givenBy": "human",
+        "id": "fb-demo-25",
+        "rating": "good",
+        "source": "user",
+        "status": "noted",
+        "taskId": "<task2>",
+        "updatedAt": "2026-12-19T22:01:17.000Z"
+      },
+      {
+        "actions": [],
+        "agent": "lead",
+        "categories": [],
+        "createdAt": "2026-12-18T22:02:21.000Z",
+        "givenBy": "human",
+        "id": "fb-demo-29",
+        "rating": "good",
+        "source": "user",
+        "status": "noted",
+        "taskId": "<task3>",
+        "updatedAt": "2026-12-18T22:02:21.000Z"
+      },
+      {
+        "actions": [],
+        "agent": "audio.mixer",
+        "categories": [],
+        "createdAt": "2026-12-18T22:01:20.000Z",
+        "givenBy": "human",
+        "id": "fb-demo-26",
+        "rating": "good",
+        "source": "user",
+        "status": "noted",
+        "taskId": "<task4>",
+        "updatedAt": "2026-12-18T22:01:20.000Z"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/feedback :: one agent": {
+    "body": [
+      {
+        "actions": [],
+        "agent": "reviewer",
+        "categories": [],
+        "createdAt": "2026-12-19T22:01:17.000Z",
+        "givenBy": "human",
+        "id": "fb-demo-25",
+        "rating": "good",
+        "source": "user",
+        "status": "noted",
+        "taskId": "<task0>",
+        "updatedAt": "2026-12-19T22:01:17.000Z"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/feedback/:id :: a rating": {
+    "body": {
+      "actions": [],
+      "agent": "builder",
+      "categories": [],
+      "createdAt": "2026-11-15T10:00:19.000Z",
+      "givenBy": "human",
+      "id": "fb-demo-0",
+      "rating": "bad",
+      "source": "user",
+      "status": "noted",
+      "taskId": "<task0>",
+      "updatedAt": "2026-11-15T10:00:19.000Z"
+    },
+    "status": 200
+  },
+  "GET /api/feedback/:id :: unknown id": {
+    "body": {
+      "error": "no such feedback"
+    },
+    "status": 404
+  },
+  "GET /api/gate/decisions :: bad limit": {
+    "body": {
+      "error": "limit must be a whole number from 1 to 200"
+    },
+    "status": 400
+  },
+  "GET /api/gate/decisions :: denials": {
+    "body": {
+      "decisions": [
+        {
+          "action": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "deny",
+            "rule": "bash_simple/1"
+          },
+          "decision": "deny",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 17,
+          "layer": "decide_rule",
+          "messageId": null,
+          "rule": "bash_simple/1",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": true
+        },
+        {
+          "action": "tool('Bash',bash('git push --force origin fix/greet-typo','git push --force origin fix/greet-typo'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "allow",
+            "rule": "bash_allowed/2"
+          },
+          "decision": "deny",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 16,
+          "layer": "agent",
+          "messageId": null,
+          "rule": "builder:push_no_force",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": true
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/gate/decisions :: latest": {
+    "body": {
+      "decisions": [
+        {
+          "action": "tool('Bash',bash('git diff','git diff'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "allow",
+            "rule": "bash_allowed/2"
+          },
+          "decision": "ask",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "tainted",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 18,
+          "layer": "taint",
+          "messageId": null,
+          "rule": "tainted_thread/1",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": false
+        },
+        {
+          "action": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "deny",
+            "rule": "bash_simple/1"
+          },
+          "decision": "deny",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 17,
+          "layer": "decide_rule",
+          "messageId": null,
+          "rule": "bash_simple/1",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": true
+        },
+        {
+          "action": "tool('Bash',bash('git push --force origin fix/greet-typo','git push --force origin fix/greet-typo'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "allow",
+            "rule": "bash_allowed/2"
+          },
+          "decision": "deny",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 16,
+          "layer": "agent",
+          "messageId": null,
+          "rule": "builder:push_no_force",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": true
+        },
+        {
+          "action": "tool('Bash',bash('git status','git status'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "allow",
+            "rule": "bash_allowed/2"
+          },
+          "decision": "ask",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "tainted",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 15,
+          "layer": "taint",
+          "messageId": null,
+          "rule": "tainted_thread/1",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": true
+        },
+        {
+          "action": "tool('Bash',bash('git status','git status'))",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:03:48.000Z",
+          "base": {
+            "decision": "allow",
+            "rule": "bash_allowed/2"
+          },
+          "decision": "allow",
+          "facts": [
+            "thread_hops(0)",
+            "thread_turns(0)",
+            "capability_denied(browser,browser_run_code_unsafe)",
+            "capability_risky(browser,browser_file_upload)",
+            "capability_risky(browser,browser_fill_form)",
+            "capability_risky(browser,browser_type)",
+            "capability_risky(devserver,devserver_start)"
+          ],
+          "id": 14,
+          "layer": "decide_rule",
+          "messageId": null,
+          "rule": "bash_allowed/2",
+          "rulesVersion": "<hash>",
+          "threadId": null,
+          "traced": true
+        },
+        {
+          "action": "tool:Edit",
+          "actionKind": "tool:Edit",
+          "agent": "audio.mixer",
+          "at": "2026-12-21T12:00:13.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 13,
+          "layer": null,
+          "messageId": "<uuid0>",
+          "rule": "edit_in_workspace/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-plugin",
+          "traced": false
+        },
+        {
+          "action": "tool:Bash",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:00:09.000Z",
+          "base": null,
+          "decision": "ask",
+          "facts": [],
+          "id": 12,
+          "layer": null,
+          "messageId": "<uuid1>",
+          "rule": "tainted_thread/1",
+          "rulesVersion": null,
+          "threadId": "t-demo-code",
+          "traced": false
+        },
+        {
+          "action": "tool:Bash",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:00:09.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 11,
+          "layer": null,
+          "messageId": "<uuid1>",
+          "rule": "bash_allowed/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-code",
+          "traced": false
+        },
+        {
+          "action": "tool:Bash",
+          "actionKind": "tool:Bash",
+          "agent": "builder",
+          "at": "2026-12-21T12:00:07.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 10,
+          "layer": null,
+          "messageId": "<uuid2>",
+          "rule": "bash_allowed/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-code",
+          "traced": false
+        },
+        {
+          "action": "tool:Edit",
+          "actionKind": "tool:Edit",
+          "agent": "builder",
+          "at": "2026-12-21T12:00:07.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 9,
+          "layer": null,
+          "messageId": "<uuid2>",
+          "rule": "edit_in_workspace/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-code",
+          "traced": false
+        },
+        {
+          "action": "tool:Read",
+          "actionKind": "tool:Read",
+          "agent": "builder",
+          "at": "2026-12-21T12:00:07.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 8,
+          "layer": null,
+          "messageId": "<uuid2>",
+          "rule": "read_only_tool/1",
+          "rulesVersion": null,
+          "threadId": "t-demo-code",
+          "traced": false
+        },
+        {
+          "action": "ask_human",
+          "actionKind": "ask_human",
+          "agent": "lead",
+          "at": "2026-12-21T12:00:06.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 7,
+          "layer": null,
+          "messageId": "<uuid3>",
+          "rule": "ask_human_any/0",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        },
+        {
+          "action": "send_message",
+          "actionKind": "send_message",
+          "agent": "architect",
+          "at": "2026-12-21T12:00:05.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 6,
+          "layer": null,
+          "messageId": "<uuid4>",
+          "rule": "can_message/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        },
+        {
+          "action": "send_message",
+          "actionKind": "send_message",
+          "agent": "lead",
+          "at": "2026-12-21T12:00:04.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 5,
+          "layer": null,
+          "messageId": "<uuid5>",
+          "rule": "can_message/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        },
+        {
+          "action": "send_message",
+          "actionKind": "send_message",
+          "agent": "researcher",
+          "at": "2026-12-21T12:00:03.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 4,
+          "layer": null,
+          "messageId": "<uuid6>",
+          "rule": "can_message/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        },
+        {
+          "action": "tool:Agent",
+          "actionKind": "tool:Agent",
+          "agent": "researcher",
+          "at": "2026-12-21T12:00:03.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 3,
+          "layer": null,
+          "messageId": "<uuid6>",
+          "rule": "subagent_allowed/1",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        },
+        {
+          "action": "send_message",
+          "actionKind": "send_message",
+          "agent": "lead",
+          "at": "2026-12-21T12:00:01.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 2,
+          "layer": null,
+          "messageId": "<uuid7>",
+          "rule": "can_message/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        },
+        {
+          "action": "send_message",
+          "actionKind": "send_message",
+          "agent": "lead",
+          "at": "2026-12-21T12:00:01.000Z",
+          "base": null,
+          "decision": "allow",
+          "facts": [],
+          "id": 1,
+          "layer": null,
+          "messageId": "<uuid7>",
+          "rule": "can_message/2",
+          "rulesVersion": null,
+          "threadId": "t-demo-plan",
+          "traced": false
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/gate/decisions/:id :: traced": {
+    "body": {
+      "action": "tool('Bash',bash('git diff','git diff'))",
+      "actionKind": "tool:Bash",
+      "agent": "builder",
+      "at": "2026-12-21T12:03:48.000Z",
+      "base": {
+        "decision": "allow",
+        "rule": "bash_allowed/2"
+      },
+      "decision": "ask",
+      "facts": [
+        "thread_hops(0)",
+        "thread_turns(0)",
+        "tainted",
+        "capability_denied(browser,browser_run_code_unsafe)",
+        "capability_risky(browser,browser_file_upload)",
+        "capability_risky(browser,browser_fill_form)",
+        "capability_risky(browser,browser_type)",
+        "capability_risky(devserver,devserver_start)"
+      ],
+      "id": 18,
+      "layer": "taint",
+      "messageId": null,
+      "rule": "tainted_thread/1",
+      "rulesVersion": "<hash>",
+      "threadId": null,
+      "traced": false
+    },
+    "status": 200
+  },
+  "GET /api/gate/decisions/:id :: unknown id": {
+    "body": {
+      "error": "not_found"
+    },
+    "status": 404
+  },
+  "GET /api/gate/decisions/:id/trace :: not recorded": {
+    "body": {
+      "error": "not_recorded",
+      "recordingMode": "non_allow"
+    },
+    "status": 404
+  },
+  "GET /api/gate/decisions/:id/trace :: recorded": {
+    "body": {
+      "decisionId": "number",
+      "facts": "object",
+      "nodeCount": "number",
+      "root": "object",
+      "rulesVersion": "string",
+      "steps": "array"
+    },
+    "status": 200
+  },
+  "GET /api/gate/decisions/:id/trace :: unknown id": {
+    "body": {
+      "error": "not_found"
+    },
+    "status": 404
+  },
+  "GET /api/gate/rules :: version and entities": {
+    "body": {
+      "entities": [
+        {
+          "clauseCount": "number",
+          "error": "string",
+          "id": "string",
+          "kind": "string",
+          "label": "string"
+        }
+      ],
+      "version": {
+        "files": {
+          "agents/audio.mixer/rules/agentbus-rules.pl": "string",
+          "agents/audio.reviewer/rules/agentbus-rules.pl": "string",
+          "agents/builder/rules/push.pl": "string",
+          "rules/core/gate.pl": "string",
+          "rules/core/limits.pl": "string",
+          "rules/core/reach.pl": "string",
+          "rules/core/trace.pl": "string",
+          "rules/core/trace_steps.pl": "string",
+          "rules/features/agent_code.pl": "string",
+          "rules/features/antigravity.pl": "string",
+          "rules/features/capabilities.pl": "string",
+          "rules/features/evals.pl": "string",
+          "rules/features/feedback.pl": "string",
+          "rules/features/memory.pl": "string",
+          "rules/features/messaging.pl": "string",
+          "rules/features/plugins.pl": "string",
+          "rules/features/questions.pl": "string",
+          "rules/features/tasks.pl": "string",
+          "rules/features/tools.pl": "string",
+          "rules/features/turns.pl": "string",
+          "rules/features/workflows.pl": "string",
+          "rules/lib/browser.pl": "string",
+          "rules/lib/delegation.pl": "string",
+          "rules/lib/eval_holdout.pl": "string",
+          "rules/lib/git.pl": "string",
+          "rules/lib/heldout.pl": "string",
+          "rules/lib/paths.pl": "string",
+          "rules/lib/restrictions.pl": "string",
+          "rules/lib/shell.pl": "string"
+        },
+        "hash": "string"
+      }
+    },
+    "status": 200
+  },
+  "GET /api/gate/rules/:entity :: builder": {
+    "body": {
+      "clauseCount": "number",
+      "clauses": [
+        {
+          "hasCut": "boolean",
+          "ref": "object",
+          "text": "string"
+        }
+      ],
+      "facts": [
+        {
+          "facts": "array",
+          "pred": "string",
+          "usedBy": "array"
+        }
+      ],
+      "files": [
+        {
+          "hash": "string",
+          "path": "string"
+        }
+      ],
+      "id": "string",
+      "kind": "string",
+      "label": "string",
+      "restricts": [
+        {
+          "decision": "string",
+          "form": "string",
+          "name": "string",
+          "ref": "object",
+          "strength": "string",
+          "text": "string",
+          "via": "string"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/gate/rules/:entity :: unknown id": {
+    "body": {
+      "error": "not_found"
+    },
+    "status": 404
+  },
+  "GET /api/gate/rules/affected :: by predicate": {
+    "body": {
+      "agents": [
+        {
+          "changed7d": "object",
+          "id": "string",
+          "through": "string"
+        }
+      ],
+      "clause": {
+        "file": "string",
+        "index": "number",
+        "line": "number",
+        "origin": "string",
+        "pred": "string"
+      },
+      "rule": "string",
+      "text": "string"
+    },
+    "status": 200
+  },
+  "GET /api/gate/rules/affected :: by rule": {
+    "body": {
+      "agents": [
+        {
+          "changed7d": "object",
+          "id": "string",
+          "through": "string"
+        }
+      ],
+      "clause": {
+        "file": "string",
+        "index": "number",
+        "line": "number",
+        "origin": "string",
+        "pred": "string"
+      },
+      "rule": "string",
+      "text": "string"
+    },
+    "status": 200
+  },
+  "GET /api/gate/rules/affected :: neither": {
+    "body": {
+      "error": "give either rule or pred"
+    },
+    "status": 400
+  },
+  "GET /api/gate/rules/affected :: unknown rule": {
+    "body": {
+      "error": "not_found"
+    },
+    "status": 404
+  },
+  "GET /api/log :: bad limit": {
+    "body": {
+      "error": "limit must be a positive integer"
+    },
+    "status": 400
+  },
+  "GET /api/log :: latest": {
+    "body": [
+      {
+        "at": "2026-12-21T12:00:01.000Z",
+        "message": {
+          "attempts": 1,
+          "body": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec.",
+          "createdAt": "2026-12-21T12:00:01.000Z",
+          "from": "human",
+          "hops": 0,
+          "id": "<uuid0>",
+          "kind": "tell",
+          "status": "done",
+          "thread": "t-demo-plan",
+          "to": "lead"
+        },
+        "type": "message"
+      },
+      {
+        "at": "2026-12-21T12:00:01.000Z",
+        "entry": {
+          "action": "send_message",
+          "agent": "lead",
+          "args": {
+            "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
+            "to": "researcher"
+          },
+          "decision": "allow",
+          "messageId": "<uuid0>",
+          "rule": "can_message/2"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:01.000Z",
+        "entry": {
+          "action": "send_message",
+          "agent": "lead",
+          "args": {
+            "body": "Write a spec for rate limiting `POST /login`. Facts will follow from researcher.",
+            "to": "architect"
+          },
+          "decision": "allow",
+          "messageId": "<uuid0>",
+          "rule": "can_message/2"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:02.000Z",
+        "message": {
+          "attempts": 1,
+          "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
+          "cause": "<uuid0>",
+          "createdAt": "2026-12-21T12:00:02.000Z",
+          "from": "lead",
+          "hops": 1,
+          "id": "<uuid1>",
+          "kind": "tell",
+          "status": "done",
+          "thread": "t-demo-plan",
+          "to": "researcher"
+        },
+        "type": "message"
+      },
+      {
+        "at": "2026-12-21T12:00:03.000Z",
+        "message": {
+          "attempts": 1,
+          "body": "Write a spec for rate limiting `POST /login`. Facts will follow from researcher.",
+          "cause": "<uuid0>",
+          "createdAt": "2026-12-21T12:00:03.000Z",
+          "from": "lead",
+          "hops": 1,
+          "id": "<uuid2>",
+          "kind": "tell",
+          "status": "done",
+          "thread": "t-demo-plan",
+          "to": "architect"
+        },
+        "type": "message"
+      },
+      {
+        "at": "2026-12-21T12:00:03.000Z",
+        "entry": {
+          "action": "tool:Agent",
+          "agent": "researcher",
+          "args": {
+            "description": "Find login rate limit guidance",
+            "prompt": "Find primary guidance on limiting failed logins.",
+            "subagent_type": "research-worker"
+          },
+          "decision": "allow",
+          "messageId": "<uuid1>",
+          "rule": "subagent_allowed/1"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:03.000Z",
+        "entry": {
+          "action": "send_message",
+          "agent": "researcher",
+          "args": {
+            "body": "1. Limit failed logins **per account**, not only per IP, so a botnet cannot spread attempts.\n2. A common default is **5 failures in 15 minutes**, then a growing delay rather than a hard lockout.",
+            "to": "lead"
+          },
+          "decision": "allow",
+          "messageId": "<uuid1>",
+          "rule": "can_message/2"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:03.000Z",
+        "turn": {
+          "agent": "lead",
+          "messageId": "<uuid0>",
+          "metrics": {
+            "cachedTokens": 12400,
+            "contextTokens": 12400,
+            "contextWindow": 1000000,
+            "costUsd": 0.02,
+            "cpuSeconds": 0.8,
+            "durationMs": 4000,
+            "inputTokens": 1240,
+            "outputTokens": 310,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "outputText": "I'll split this: researcher checks the usual limits, architect writes the spec once they're in.",
+          "toolCalls": []
+        },
+        "type": "turn"
+      },
+      {
+        "<more>": 32,
+        "<digest>": "25add84dbeceb602"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/log :: limit 2": {
+    "body": [
+      {
+        "at": "2026-12-21T12:03:48.000Z",
+        "entry": {
+          "action": "tool:Bash",
+          "agent": "builder",
+          "args": {
+            "command": "pnpm test && rm -rf build"
+          },
+          "decision": "deny",
+          "rule": "bash_simple/1"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:03:48.000Z",
+        "entry": {
+          "action": "tool:Bash",
+          "agent": "builder",
+          "args": {
+            "command": "git diff"
+          },
+          "decision": "ask",
+          "rule": "tainted_thread/1"
+        },
+        "type": "audit"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/log :: one thread": {
+    "body": [
+      {
+        "at": "2026-12-21T12:00:07.000Z",
+        "message": {
+          "attempts": 1,
+          "body": "Fix the typo in `greet.js` and run the tests.",
+          "createdAt": "2026-12-21T12:00:07.000Z",
+          "from": "human",
+          "hops": 0,
+          "id": "<uuid0>",
+          "kind": "tell",
+          "status": "done",
+          "thread": "t-demo-code",
+          "to": "builder"
+        },
+        "type": "message"
+      },
+      {
+        "at": "2026-12-21T12:00:07.000Z",
+        "entry": {
+          "action": "tool:Read",
+          "agent": "builder",
+          "args": {
+            "file_path": "greet.js"
+          },
+          "decision": "allow",
+          "messageId": "<uuid0>",
+          "rule": "read_only_tool/1"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:07.000Z",
+        "entry": {
+          "action": "tool:Edit",
+          "agent": "builder",
+          "args": {
+            "file_path": "greet.js"
+          },
+          "decision": "allow",
+          "messageId": "<uuid0>",
+          "rule": "edit_in_workspace/2"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:07.000Z",
+        "entry": {
+          "action": "tool:Bash",
+          "agent": "builder",
+          "args": {
+            "command": "pnpm test"
+          },
+          "decision": "allow",
+          "messageId": "<uuid0>",
+          "rule": "bash_allowed/2"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:07.000Z",
+        "turn": {
+          "agent": "builder",
+          "messageId": "<uuid0>",
+          "metrics": {
+            "cachedTokens": 19900,
+            "contextTokens": 19900,
+            "contextWindow": 1000000,
+            "costUsd": 0.04,
+            "cpuSeconds": 2.4,
+            "durationMs": 12000,
+            "inputTokens": 1990,
+            "outputTokens": 498,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "outputText": "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).",
+          "toolCalls": []
+        },
+        "type": "turn"
+      },
+      {
+        "at": "2026-12-21T12:00:08.000Z",
+        "message": {
+          "attempts": 1,
+          "body": "Now push it to a new branch.",
+          "createdAt": "2026-12-21T12:00:08.000Z",
+          "from": "human",
+          "hops": 0,
+          "id": "<uuid1>",
+          "kind": "tell",
+          "status": "done",
+          "thread": "t-demo-code",
+          "to": "builder"
+        },
+        "type": "message"
+      },
+      {
+        "at": "2026-12-21T12:00:09.000Z",
+        "entry": {
+          "action": "tool:Bash",
+          "agent": "builder",
+          "args": {
+            "command": "git switch -c fix/greet-typo && git commit -am 'Fix greeting typo'"
+          },
+          "decision": "allow",
+          "messageId": "<uuid1>",
+          "rule": "bash_allowed/2"
+        },
+        "type": "audit"
+      },
+      {
+        "at": "2026-12-21T12:00:09.000Z",
+        "entry": {
+          "action": "tool:Bash",
+          "agent": "builder",
+          "args": {
+            "command": "git push -u origin fix/greet-typo"
+          },
+          "decision": "ask",
+          "messageId": "<uuid1>",
+          "rule": "tainted_thread/1"
+        },
+        "type": "audit"
+      },
+      {
+        "<more>": 1,
+        "<digest>": "2f8fb7fd2c298e3f"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/memory :: every agent": {
+    "body": {
+      "claudeDir": "<root>/home/.claude/projects",
+      "projects": [
+        {
+          "agents": [
+            {
+              "agent": "builder",
+              "key": "my-app-3a2623",
+              "topics": [
+                {
+                  "always": false,
+                  "description": "installing and running locally",
+                  "modified": "2026-12-01T10:00:00.000Z",
+                  "name": "setup",
+                  "notes": ["This fork pins Node 20."],
+                  "readOnly": false
+                }
+              ]
+            }
+          ],
+          "claude": null,
+          "key": "my-app",
+          "path": "/home/demo/forks/my-app"
+        },
+        {
+          "agents": [
+            {
+              "agent": "builder",
+              "key": "my-app",
+              "topics": [
+                {
+                  "always": false,
+                  "description": "installing and running locally",
+                  "modified": "2026-12-01T10:00:00.000Z",
+                  "name": "setup",
+                  "notes": ["Use pnpm, not npm.", "Vite dev server on 5173."],
+                  "readOnly": false
+                }
+              ]
+            }
+          ],
+          "claude": null,
+          "key": "my-app",
+          "path": "/home/demo/work/my-app"
+        },
+        {
+          "agents": [
+            {
+              "agent": "architect",
+              "key": "shop-api",
+              "topics": [
+                {
+                  "always": false,
+                  "description": "conventions of the HTTP API",
+                  "modified": "2026-12-01T10:00:00.000Z",
+                  "name": "api",
+                  "notes": ["Errors are JSON with a code and a message."],
+                  "readOnly": false
+                }
+              ]
+            }
+          ],
+          "claude": null,
+          "key": "shop-api",
+          "path": "/home/demo/work/shop-api"
+        }
+      ],
+      "roles": [
+        {
+          "agent": "architect",
+          "topics": [
+            {
+              "always": true,
+              "description": "what a spec must hold",
+              "modified": "2026-12-01T10:00:00.000Z",
+              "name": "specs",
+              "notes": ["Every spec lists its tests as given, when, then."],
+              "readOnly": false
+            }
+          ]
+        },
+        {
+          "agent": "builder",
+          "topics": [
+            {
+              "always": false,
+              "description": "branches and commit messages",
+              "modified": "2026-12-01T10:00:00.000Z",
+              "name": "git",
+              "notes": ["Push only to claude/ branches; never force."],
+              "readOnly": false
+            },
+            {
+              "always": true,
+              "description": "how to run and trust the checks",
+              "modified": "2026-12-01T10:00:00.000Z",
+              "name": "testing",
+              "notes": [
+                "Run the single test file first, then the full suite before a commit.",
+                "A red test is information: report it, never skip it."
+              ],
+              "readOnly": false
+            }
+          ]
+        },
+        {
+          "agent": "audio.mixer",
+          "topics": [
+            {
+              "always": false,
+              "description": "how gain changes are made",
+              "modified": "2026-12-01T10:00:00.000Z",
+              "name": "gain",
+              "notes": ["Ramp gain over at least 10 ms; a step clicks."],
+              "readOnly": false
+            }
+          ]
+        }
+      ],
+      "root": "<root>/data/memory"
+    },
+    "status": 200
+  },
+  "GET /api/memory/changes :: all": {
+    "body": [
+      {
+        "agent": "builder",
+        "decidedAt": "2026-12-22T12:00:01.000Z",
+        "decidedBy": "human",
+        "id": "<id0>",
+        "newText": "Run the whole suite before a commit.",
+        "noteId": "<id1>",
+        "oldText": "Push only to claude/ branches; never force.",
+        "op": "edit",
+        "projectKey": null,
+        "proposedAt": "2026-12-22T12:00:01.000Z",
+        "proposedBy": "external:term",
+        "reason": null,
+        "scope": "role",
+        "status": "rejected",
+        "topic": "git"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/memory/changes :: none pending": {
+    "body": [],
+    "status": 200
+  },
+  "GET /api/memory/changes :: one pending": {
+    "body": [
+      {
+        "agent": "builder",
+        "decidedAt": null,
+        "decidedBy": null,
+        "id": "<id0>",
+        "newText": "Run the whole suite before a commit.",
+        "noteId": "<id1>",
+        "oldText": "Push only to claude/ branches; never force.",
+        "op": "edit",
+        "projectKey": null,
+        "proposedAt": "2026-12-22T12:00:01.000Z",
+        "proposedBy": "external:term",
+        "reason": null,
+        "scope": "role",
+        "status": "pending",
+        "topic": "git"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/memory/claude :: a repo with no notes": {
+    "body": {
+      "dir": "<root>/home/.claude/projects/-home-demo-repo/memory",
+      "exists": false,
+      "index": [],
+      "notes": [],
+      "project": "/home/demo/repo"
+    },
+    "status": 200
+  },
+  "GET /api/memory/claude :: no path": {
+    "body": {
+      "error": "path is required"
+    },
+    "status": 400
+  },
+  "GET /api/metrics :: bad bucket": {
+    "body": {
+      "error": "bucket must be one of 30m, 1h, 1d"
+    },
+    "status": 400
+  },
+  "GET /api/metrics :: bad by": {
+    "body": {
+      "error": "by must be one of agent, thread, task, model"
+    },
+    "status": 400
+  },
+  "GET /api/metrics :: bad scope": {
+    "body": {
+      "error": "scope must be all, thread:<id>, agent:<id> or task:<id>"
+    },
+    "status": 400
+  },
+  "GET /api/metrics :: bad since": {
+    "body": {
+      "error": "since must be 1h, 24h, 7d, 30d or an ISO time"
+    },
+    "status": 400
+  },
+  "GET /api/metrics :: by agent": {
+    "body": {
+      "rows": [
+        {
+          "agents": 1,
+          "attempts": 3,
+          "budgetUsd": 9,
+          "configured": "sonnet",
+          "context": {
+            "used": 48200,
+            "window": 1000000
+          },
+          "costUsd": 0.11,
+          "cpuSeconds": 4.2,
+          "durationMs": {
+            "p50": 21000,
+            "p95": 21000
+          },
+          "failedTurns": 0,
+          "fallbacks": 0,
+          "key": "researcher",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 48200,
+            "in": 4820,
+            "out": 1205
+          },
+          "turns": 1
+        },
+        {
+          "agents": 1,
+          "attempts": 1,
+          "budgetUsd": 18,
+          "configured": "opus",
+          "context": {
+            "used": 31000,
+            "window": 1000000
+          },
+          "costUsd": 0.09999999999999999,
+          "cpuSeconds": 3.1999999999999997,
+          "durationMs": {
+            "p50": 2000,
+            "p95": 14000
+          },
+          "failedTurns": 1,
+          "fallbacks": 0,
+          "key": "architect",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 40000,
+            "in": 4000,
+            "out": 1000
+          },
+          "turns": 3
+        },
+        {
+          "agents": 1,
+          "attempts": 0,
+          "budgetUsd": 85,
+          "configured": "opus",
+          "context": {
+            "used": 11200,
+            "window": 1000000
+          },
+          "costUsd": 0.08,
+          "cpuSeconds": 2.8,
+          "durationMs": {
+            "p50": 3000,
+            "p95": 4000
+          },
+          "failedTurns": 0,
+          "fallbacks": 0,
+          "key": "lead",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 54500,
+            "in": 5450,
+            "out": 1363
+          },
+          "turns": 4
+        },
+        {
+          "agents": 1,
+          "attempts": 2,
+          "budgetUsd": 135,
+          "configured": "sonnet",
+          "context": {
+            "used": 22400,
+            "window": 1000000
+          },
+          "costUsd": 0.07,
+          "cpuSeconds": 4.2,
+          "durationMs": {
+            "p50": 9000,
+            "p95": 12000
+          },
+          "failedTurns": 0,
+          "fallbacks": 0,
+          "key": "builder",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 42300,
+            "in": 4230,
+            "out": 1058
+          },
+          "turns": 2
+        },
+        {
+          "agents": 1,
+          "attempts": 0,
+          "budgetUsd": 14,
+          "configured": "sonnet",
+          "context": {
+            "used": 9800,
+            "window": 1000000
+          },
+          "costUsd": 0.02,
+          "cpuSeconds": 0.8,
+          "durationMs": {
+            "p50": 4000,
+            "p95": 4000
+          },
+          "failedTurns": 0,
+          "fallbacks": 0,
+          "key": "audio.mixer",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 9800,
+            "in": 980,
+            "out": 245
+          },
+          "turns": 1
+        }
+      ],
+      "summary": {
+        "agents": 5,
+        "attempts": 6,
+        "budgetUsd": 434,
+        "costUsd": 183.7400000000004,
+        "cpuSeconds": 15.200000000000003,
+        "durationMs": {
+          "p50": 4000,
+          "p95": 21000
+        },
+        "failedTurns": 1,
+        "fallbacks": 0,
+        "peakRssBytes": 230000000,
+        "tokens": {
+          "cached": 194800,
+          "in": 19480,
+          "out": 4871
+        },
+        "turns": 11
+      }
+    },
+    "status": 200
+  },
+  "GET /api/metrics :: by model": {
+    "body": {
+      "rows": [],
+      "summary": {
+        "agents": 5,
+        "attempts": 6,
+        "budgetUsd": 434,
+        "costUsd": 183.7400000000004,
+        "cpuSeconds": 15.200000000000003,
+        "durationMs": {
+          "p50": 4000,
+          "p95": 21000
+        },
+        "failedTurns": 1,
+        "fallbacks": 0,
+        "peakRssBytes": 230000000,
+        "tokens": {
+          "cached": 194800,
+          "in": 19480,
+          "out": 4871
+        },
+        "turns": 11
+      }
+    },
+    "status": 200
+  },
+  "GET /api/metrics :: one thread by day": {
+    "body": {
+      "budgets": [],
+      "failures": [],
+      "rows": [
+        {
+          "agents": 3,
+          "attempts": 3,
+          "context": {
+            "used": 16800,
+            "window": 1000000
+          },
+          "costUsd": 0.27,
+          "cpuSeconds": 9.4,
+          "durationMs": {
+            "p50": 3000,
+            "p95": 21000
+          },
+          "failedTurns": 0,
+          "fallbacks": 0,
+          "key": "t-demo-plan",
+          "models": [],
+          "peakRssBytes": 230000000,
+          "tokens": {
+            "cached": 131500,
+            "in": 13150,
+            "out": 3288
+          },
+          "turns": 6
+        }
+      ],
+      "series": [
+        {
+          "at": "2026-12-15T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "2026-12-16T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "2026-12-17T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "2026-12-18T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "2026-12-19T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "2026-12-20T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        },
+        {
+          "at": "2026-12-21T00:00:00.000Z",
+          "costUsd": 0.27,
+          "failed": 0,
+          "turns": 6
+        },
+        {
+          "at": "2026-12-22T00:00:00.000Z",
+          "costUsd": 0,
+          "failed": 0,
+          "turns": 0
+        }
+      ],
+      "summary": {
+        "agents": 3,
+        "attempts": 3,
+        "costUsd": 0.27,
+        "cpuSeconds": 9.4,
+        "durationMs": {
+          "p50": 3000,
+          "p95": 21000
+        },
+        "failedTurns": 0,
+        "fallbacks": 0,
+        "peakRssBytes": 230000000,
+        "tokens": {
+          "cached": 131500,
+          "in": 13150,
+          "out": 3288
+        },
+        "turns": 6
+      }
+    },
+    "status": 200
+  },
+  "GET /api/metrics/turns :: bad limit": {
+    "body": {
+      "error": "limit must be a whole number from 1 to 500"
+    },
+    "status": 400
+  },
+  "GET /api/metrics/turns :: bad since": {
+    "body": {
+      "error": "since must be 1h, 24h, 7d, 30d or an ISO time"
+    },
+    "status": 400
+  },
+  "GET /api/metrics/turns :: latest": {
+    "body": {
+      "rows": [
+        {
+          "agent": "audio.mixer",
+          "at": "2026-12-21T12:00:13.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 9800,
+            "window": 1000000
+          },
+          "costUsd": 0.02,
+          "cpuSeconds": 0.8,
+          "durationMs": 4000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid0>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-plugin",
+          "tokens": {
+            "cached": 9800,
+            "in": 980,
+            "out": 245
+          }
+        },
+        {
+          "agent": "lead",
+          "at": "2026-12-21T12:00:12.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 11200,
+            "window": 1000000
+          },
+          "costUsd": 0.02,
+          "cpuSeconds": 0.8,
+          "durationMs": 4000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid1>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-team",
+          "tokens": {
+            "cached": 11200,
+            "in": 1120,
+            "out": 280
+          }
+        },
+        {
+          "agent": "architect",
+          "at": "2026-12-21T12:00:11.000Z",
+          "attempts": 1,
+          "error": "max attempts reached",
+          "failed": true,
+          "fallbacks": 0,
+          "message": "<uuid2>",
+          "thread": "t-demo-fail"
+        },
+        {
+          "agent": "builder",
+          "at": "2026-12-21T12:00:09.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 22400,
+            "window": 1000000
+          },
+          "costUsd": 0.03,
+          "cpuSeconds": 1.8,
+          "durationMs": 9000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid3>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-code",
+          "tokens": {
+            "cached": 22400,
+            "in": 2240,
+            "out": 560
+          }
+        },
+        {
+          "agent": "builder",
+          "at": "2026-12-21T12:00:07.000Z",
+          "attempts": 2,
+          "context": {
+            "used": 19900,
+            "window": 1000000
+          },
+          "costUsd": 0.04,
+          "cpuSeconds": 2.4,
+          "durationMs": 12000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid4>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-code",
+          "tokens": {
+            "cached": 19900,
+            "in": 1990,
+            "out": 498
+          }
+        },
+        {
+          "agent": "architect",
+          "at": "2026-12-21T12:00:06.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 31000,
+            "window": 1000000
+          },
+          "costUsd": 0.09,
+          "cpuSeconds": 2.8,
+          "durationMs": 14000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid5>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-plan",
+          "tokens": {
+            "cached": 31000,
+            "in": 3100,
+            "out": 775
+          }
+        },
+        {
+          "agent": "lead",
+          "at": "2026-12-21T12:00:06.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 16800,
+            "window": 1000000
+          },
+          "costUsd": 0.02,
+          "cpuSeconds": 0.6,
+          "durationMs": 3000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid6>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-plan",
+          "tokens": {
+            "cached": 16800,
+            "in": 1680,
+            "out": 420
+          }
+        },
+        {
+          "agent": "architect",
+          "at": "2026-12-21T12:00:05.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 9000,
+            "window": 1000000
+          },
+          "costUsd": 0.01,
+          "cpuSeconds": 0.4,
+          "durationMs": 2000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid7>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-plan",
+          "tokens": {
+            "cached": 9000,
+            "in": 900,
+            "out": 225
+          }
+        },
+        {
+          "<more>": 3,
+          "<digest>": "4bb488d2700f9f8b"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/metrics/turns :: one agent": {
+    "body": {
+      "rows": [
+        {
+          "agent": "lead",
+          "at": "2026-12-21T12:00:12.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 11200,
+            "window": 1000000
+          },
+          "costUsd": 0.02,
+          "cpuSeconds": 0.8,
+          "durationMs": 4000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid0>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-team",
+          "tokens": {
+            "cached": 11200,
+            "in": 1120,
+            "out": 280
+          }
+        },
+        {
+          "agent": "lead",
+          "at": "2026-12-21T12:00:06.000Z",
+          "attempts": 0,
+          "context": {
+            "used": 16800,
+            "window": 1000000
+          },
+          "costUsd": 0.02,
+          "cpuSeconds": 0.6,
+          "durationMs": 3000,
+          "failed": false,
+          "fallbacks": 0,
+          "message": "<uuid1>",
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000,
+          "thread": "t-demo-plan",
+          "tokens": {
+            "cached": 16800,
+            "in": 1680,
+            "out": 420
+          }
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/models :: the catalog": {
+    "body": {
+      "chains": [
+        {
+          "models": ["default", "groq-oss"],
+          "name": "free",
+          "strategy": "priority"
+        }
+      ],
+      "health": {},
+      "models": [
+        {
+          "model": "qwen3:8b",
+          "name": "default",
+          "provider": "ollama"
+        },
+        {
+          "context": 131072,
+          "limits": {
+            "rpm": 30
+          },
+          "model": "openai/gpt-oss-120b",
+          "name": "groq-oss",
+          "provider": "groq"
+        }
+      ],
+      "providers": [
+        {
+          "baseURL": "https://openrouter.ai/api/v1",
+          "keyEnv": "OPENROUTER_API_KEY",
+          "keySet": false,
+          "name": "openrouter"
+        },
+        {
+          "baseURL": "http://127.0.0.1:11434/v1",
+          "keySet": true,
+          "name": "ollama"
+        },
+        {
+          "baseURL": "https://groq.invalid/v1",
+          "keyEnv": "GROQ_API_KEY",
+          "keySet": false,
+          "name": "groq"
+        }
+      ],
+      "routers": [
+        {
+          "default": "free",
+          "name": "by-task",
+          "rules": [
+            {
+              "name": "long",
+              "use": "groq-oss",
+              "when": {
+                "minTokens": 30000
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/plugins :: registered": {
+    "body": {
+      "plugins": [
+        {
+          "addedAt": "2026-12-18T09:00:00.000Z",
+          "agents": ["audio.mixer", "audio.reviewer"],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [],
+          "id": "audio",
+          "manifestId": null,
+          "name": "Audio project agents",
+          "path": "test/fixtures/plugins/audio",
+          "rules": [
+            {
+              "rule": "no_verify_skip",
+              "strength": "firm"
+            }
+          ],
+          "skills": ["shared:audio.eq"],
+          "teams": ["audio.dev"],
+          "trust": "current",
+          "trustedHash": "<hash>",
+          "version": "0.1.0",
+          "workflows": ["audio.change"],
+          "workspaces": []
+        },
+        {
+          "addedAt": "2026-12-18T09:00:00.000Z",
+          "agents": ["video.editor"],
+          "broken": null,
+          "codeOff": ["video.encoder"],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "runner",
+              "file": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md",
+              "problem": "its code is not trusted: run `plugins trust video` after reading it"
+            }
+          ],
+          "id": "video",
+          "manifestId": null,
+          "name": "Video project agents",
+          "path": "test/fixtures/plugins/video",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.2.0",
+          "workflows": [],
+          "workspaces": []
+        },
+        {
+          "addedAt": "2026-12-18T09:00:00.000Z",
+          "agents": [],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "manages_tasks",
+              "file": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md",
+              "problem": "is not allowed in plugin 'broken': it acts on the whole server"
+            },
+            {
+              "field": "id",
+              "file": "test/fixtures/plugins/broken/.agentbus/plugin.md",
+              "problem": "is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+            }
+          ],
+          "id": "faulty",
+          "manifestId": "broken",
+          "name": "Broken project agents",
+          "path": "test/fixtures/plugins/broken",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.0.1",
+          "workflows": [],
+          "workspaces": []
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/questions :: pending": {
+    "body": [
+      {
+        "agent": "lead",
+        "createdAt": "2026-12-21T12:00:06.000Z",
+        "id": "q-demo1",
+        "messageId": "<uuid0>",
+        "multiple": false,
+        "options": ["Build", "Revise the spec", "Keep as a draft"],
+        "question": "The spec is ready. Build it now?",
+        "status": "pending",
+        "thread": "t-demo-plan"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/settings/gate-traces :: defaults": {
+    "body": {
+      "agents": {},
+      "default": "non_allow",
+      "stats": {
+        "maxBytes": 209715200,
+        "maxDays": 30,
+        "traces": 4,
+        "tracesBytes": "<bytes>"
+      }
+    },
+    "status": 200
+  },
+  "GET /api/tasks :: bad limit": {
+    "body": {
+      "error": "limit must be a positive integer"
+    },
+    "status": 400
+  },
+  "GET /api/tasks :: latest": {
+    "body": [
+      {
+        "agent": "builder",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:48.000Z",
+        "id": "<task0>",
+        "input": "Workflow: adaptive-change, step: build\n\nDo build.",
+        "parentTaskId": "<task1>",
+        "requestedBy": "lead",
+        "state": "working",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-21T12:03:48.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "architect",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:47.000Z",
+        "id": "<task2>",
+        "input": "Workflow: adaptive-change, step: spec\n\nDo spec.",
+        "parentTaskId": "<task1>",
+        "requestedBy": "lead",
+        "result": "Done.",
+        "state": "completed",
+        "thread": "task:<task2>",
+        "updatedAt": "2026-12-21T12:03:47.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "scout",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:46.000Z",
+        "id": "<task3>",
+        "input": "Workflow: adaptive-change, step: scout\n\nDo scout.",
+        "parentTaskId": "<task1>",
+        "requestedBy": "lead",
+        "result": "Done.",
+        "state": "completed",
+        "thread": "task:<task3>",
+        "updatedAt": "2026-12-21T12:03:46.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "lead",
+        "budgetUsd": 14,
+        "costUsd": 2.1,
+        "createdAt": "2026-12-21T12:03:45.000Z",
+        "id": "<task1>",
+        "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nAdd GET /api/health with uptime and queue depth, and show it in the page header.",
+        "requestedBy": "human",
+        "state": "working",
+        "step": "build",
+        "thread": "task:<task1>",
+        "updatedAt": "2026-12-21T12:03:48.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "builder",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:44.000Z",
+        "id": "<task4>",
+        "input": "Workflow: adaptive-change, step: build\n\nDo build.",
+        "parentTaskId": "<task5>",
+        "requestedBy": "lead",
+        "result": "Done.",
+        "state": "completed",
+        "thread": "task:<task4>",
+        "updatedAt": "2026-12-21T12:03:44.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "lead",
+        "budgetUsd": 14,
+        "costUsd": 0,
+        "createdAt": "2026-12-21T12:03:43.000Z",
+        "id": "<task5>",
+        "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nFix the typo 'recieve' in the tasks guide.",
+        "requestedBy": "human",
+        "result": "Branch claude/fix-typo.",
+        "state": "completed",
+        "thread": "task:<task5>",
+        "updatedAt": "2026-12-21T12:03:44.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "lead",
+        "budgetUsd": 14,
+        "costUsd": 0,
+        "createdAt": "2026-12-21T12:03:42.000Z",
+        "id": "<task6>",
+        "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nLet a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
+        "requestedBy": "human",
+        "state": "working",
+        "thread": "task:<task6>",
+        "updatedAt": "2026-12-21T12:03:42.000Z",
+        "workflow": "adaptive-change"
+      },
+      {
+        "agent": "reviewer",
+        "budgetUsd": 1,
+        "costUsd": 0.5,
+        "createdAt": "2026-12-21T12:03:41.000Z",
+        "id": "<task7>",
+        "input": "Workflow: verify-change, file: review.md, iteration: 3/3\nWorkspace: /home/demo/app\n\nCheck branch claude/demo against the criteria.",
+        "parentTaskId": "<task8>",
+        "requestedBy": "lead",
+        "result": "Verdict: fail\n- [blocking] src/webhooks.ts:91 — the stored attempt count is never reset after a success (criterion 2)",
+        "state": "completed",
+        "thread": "task:<task7>",
+        "updatedAt": "2026-12-21T12:03:41.000Z",
+        "workflow": "verify-change"
+      },
+      {
+        "<more>": 10,
+        "<digest>": "8c9405a53d87ff62"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/tasks/:id :: completed": {
+    "body": {
+      "chain": [],
+      "children": [],
+      "events": [
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "from": "submitted",
+            "state": "working"
+          },
+          "seq": 2,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "agent": "researcher",
+            "messageId": "m-demo-r1"
+          },
+          "seq": 3,
+          "taskId": "<task0>",
+          "type": "run.started"
+        },
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "description": "SQLite as a queue: locking, WAL, throughput",
+            "subagent": "research-worker",
+            "toolUseId": "tu-1"
+          },
+          "seq": 4,
+          "taskId": "<task0>",
+          "type": "subagent.started"
+        },
+        {
+          "<more>": 7,
+          "<digest>": "a62e39431918871d"
+        }
+      ],
+      "task": {
+        "agent": "researcher",
+        "budgetUsd": 3,
+        "costUsd": 1.84,
+        "createdAt": "2026-12-21T12:00:14.000Z",
+        "id": "<task0>",
+        "input": "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
+        "requestedBy": "external:term",
+        "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
+        "state": "completed",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-21T12:00:14.000Z"
+      }
+    },
+    "status": 200
+  },
+  "GET /api/tasks/:id :: unknown id": {
+    "body": {
+      "error": "no task <task0>"
+    },
+    "status": 404
+  },
+  "GET /api/tasks/:id :: with a child": {
+    "body": {
+      "chain": [],
+      "children": [
+        {
+          "agent": "architect",
+          "budgetUsd": 1,
+          "costUsd": 0,
+          "createdAt": "2026-12-21T12:00:18.000Z",
+          "id": "<task1>",
+          "input": "Spec a `team` filter for the Tasks view.",
+          "parentTaskId": "<task0>",
+          "requestedBy": "lead",
+          "state": "working",
+          "thread": "task:<task1>",
+          "updatedAt": "2026-12-21T12:00:18.000Z"
+        }
+      ],
+      "events": [
+        {
+          "at": "2026-12-21T12:00:17.000Z",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "2026-12-21T12:00:17.000Z",
+          "data": {
+            "from": "submitted",
+            "state": "working"
+          },
+          "seq": 2,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "2026-12-21T12:00:17.000Z",
+          "data": {
+            "agent": "lead",
+            "messageId": "m-demo-r4"
+          },
+          "seq": 3,
+          "taskId": "<task0>",
+          "type": "run.started"
+        }
+      ],
+      "task": {
+        "agent": "lead",
+        "budgetUsd": 3,
+        "costUsd": 0.18,
+        "createdAt": "2026-12-21T12:00:17.000Z",
+        "id": "<task0>",
+        "input": "Add a team filter to the task list.",
+        "requestedBy": "external:term",
+        "state": "working",
+        "team": "dev",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-21T12:00:17.000Z"
+      }
+    },
+    "status": 200
+  },
+  "GET /api/tasks/:id/plan :: large plan": {
+    "body": {
+      "approval": "approved",
+      "approvalBy": "lead",
+      "approvalNote": "human approved v2",
+      "approvedVersion": 2,
+      "current": ["build"],
+      "done": 2,
+      "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+      "revisions": [
+        {
+          "added": [],
+          "by": "planner",
+          "createdAt": "2026-12-21T12:03:45.000Z",
+          "removed": [],
+          "size": "medium",
+          "steps": 4,
+          "version": 1
+        },
+        {
+          "added": ["ui-check"],
+          "by": "lead",
+          "createdAt": "2026-12-21T12:03:47.000Z",
+          "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
+          "removed": [],
+          "size": "medium",
+          "steps": 5,
+          "version": 2
+        }
+      ],
+      "risks": ["the header layout at phone width"],
+      "size": "medium",
+      "state": "working",
+      "steps": [
+        {
+          "acceptance": [],
+          "dependsOn": [],
+          "id": "scout",
+          "level": 0,
+          "status": "done",
+          "subtask": "<task1>",
+          "template": "scout",
+          "title": "Find where the server routes and the header live"
+        },
+        {
+          "acceptance": [],
+          "dependsOn": ["scout"],
+          "gate": "human",
+          "id": "spec",
+          "level": 1,
+          "status": "done",
+          "subtask": "<task2>",
+          "template": "spec",
+          "title": "Spec the endpoint and the header badge"
+        },
+        {
+          "acceptance": [
+            "pnpm check passes",
+            "GET /api/health answers 200 with uptime"
+          ],
+          "agent": "builder",
+          "dependsOn": ["spec"],
+          "id": "build",
+          "level": 2,
+          "status": "running",
+          "subtask": "<task3>",
+          "template": "build",
+          "title": "Build the endpoint and badge"
+        },
+        {
+          "acceptance": ["no findings left"],
+          "dependsOn": ["build"],
+          "id": "review",
+          "level": 3,
+          "status": "pending",
+          "template": "review",
+          "title": "Review the branch"
+        },
+        {
+          "acceptance": ["badge readable at 375 px"],
+          "dependsOn": ["build"],
+          "id": "ui-check",
+          "level": 3,
+          "status": "pending",
+          "template": "ui-check",
+          "title": "Check the header badge at desktop and phone width"
+        }
+      ],
+      "task": "<task0>",
+      "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
+      "total": 5,
+      "updatedAt": "2026-12-21T12:03:47.000Z",
+      "version": 2,
+      "workflow": "adaptive-change"
+    },
+    "status": 200
+  },
+  "GET /api/tasks/:id/plan :: no plan": {
+    "body": {
+      "error": "no plan for this task"
+    },
+    "status": 404
+  },
+  "GET /api/tasks/:id/plan :: unknown id": {
+    "body": {
+      "error": "no plan for this task"
+    },
+    "status": 404
+  },
+  "GET /api/tasks/:id/stream :: after the last but one": {
+    "body": "event: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":11,\"type\":\"task.state\",\"data\":{\"state\":\"completed\",\"from\":\"working\",\"result\":\"Report: `runs/<task0>/report.md`.\\n\\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 11\n\n",
+    "status": 200,
+    "type": "text/event-stream"
+  },
+  "GET /api/tasks/:id/stream :: completed": {
+    "body": "event: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":1,\"type\":\"task.state\",\"data\":{\"state\":\"submitted\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 1\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":2,\"type\":\"task.state\",\"data\":{\"state\":\"working\",\"from\":\"submitted\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 2\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":3,\"type\":\"run.started\",\"data\":{\"messageId\":\"m-demo-r1\",\"agent\":\"researcher\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 3\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":4,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-1\",\"description\":\"SQLite as a queue: locking, WAL, throughput\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 4\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":5,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-2\",\"description\":\"Redis streams and NATS JetStream for one machine\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 5\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":6,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"citation-checker\",\"toolUseId\":\"tu-3\",\"description\":\"Cite the report\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 6\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":7,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-1\",\"status\":\"completed\",\"summary\":\"Found 6 sources; WAL handles our load.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 7\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":8,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-2\",\"status\":\"completed\",\"summary\":\"Both need a daemon; overkill locally.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 8\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":9,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"citation-checker\",\"toolUseId\":\"tu-3\",\"status\":\"completed\",\"summary\":\"Added 9 citations.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 9\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":10,\"type\":\"run.done\",\"data\":{\"messageId\":\"m-demo-r1\",\"agent\":\"researcher\",\"status\":\"done\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 10\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":11,\"type\":\"task.state\",\"data\":{\"state\":\"completed\",\"from\":\"working\",\"result\":\"Report: `runs/<task0>/report.md`.\\n\\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 11\n\n",
+    "status": 200,
+    "type": "text/event-stream"
+  },
+  "GET /api/tasks/:id/stream :: unknown id": {
+    "body": {
+      "error": "no task <task0>"
+    },
+    "status": 404
+  },
+  "GET /api/teams :: every team": {
+    "body": [
+      {
+        "description": "Takes a change to a reviewed branch.",
+        "id": "dev",
+        "lead": "lead",
+        "members": ["lead", "architect", "builder", "reviewer", "planner"],
+        "name": "Software development",
+        "workflows": ["adaptive-change", "verify-change"]
+      },
+      {
+        "description": "Changes audio code and reviews it.",
+        "id": "audio.dev",
+        "lead": "audio.mixer",
+        "members": ["audio.mixer", "audio.reviewer"],
+        "name": "Audio development",
+        "plugin": "audio",
+        "workflows": ["audio.change"]
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads :: bad limit": {
+    "body": {
+      "error": "limit must be an integer from 1 to 1000"
+    },
+    "status": 400
+  },
+  "GET /api/threads :: latest": {
+    "body": [
+      {
+        "active": 0,
+        "activeAgents": [],
+        "costUsd": 0.02,
+        "failed": false,
+        "id": "t-demo-plugin",
+        "lastAgent": "audio.mixer",
+        "lastAt": "2026-12-21T12:00:13.000Z",
+        "messages": 1,
+        "needsYou": 0,
+        "root": "human",
+        "title": "Ramp the master gain over 20 ms when a clip starts."
+      },
+      {
+        "active": 0,
+        "activeAgents": [],
+        "costUsd": 0.02,
+        "failed": false,
+        "id": "t-demo-team",
+        "lastAgent": "lead",
+        "lastAt": "2026-12-21T12:00:12.000Z",
+        "messages": 1,
+        "needsYou": 0,
+        "root": "human",
+        "title": "Add a team filter to the task list."
+      },
+      {
+        "active": 0,
+        "activeAgents": [],
+        "failed": true,
+        "id": "t-demo-fail",
+        "lastAt": "2026-12-21T12:00:11.000Z",
+        "messages": 1,
+        "needsYou": 0,
+        "root": "human",
+        "title": "Write a spec for a dark mode toggle."
+      },
+      {
+        "active": 0,
+        "activeAgents": [],
+        "failed": true,
+        "id": "t-demo-stop",
+        "lastAt": "2026-12-21T12:00:10.000Z",
+        "messages": 1,
+        "needsYou": 0,
+        "root": "human",
+        "title": "Summarise every ADR in one paragraph each."
+      },
+      {
+        "active": 0,
+        "activeAgents": [],
+        "costUsd": 0.07,
+        "failed": false,
+        "id": "t-demo-code",
+        "lastAgent": "builder",
+        "lastAt": "2026-12-21T12:00:08.000Z",
+        "messages": 2,
+        "needsYou": 1,
+        "root": "human",
+        "title": "Fix the typo in `greet.js` and run the tests."
+      },
+      {
+        "active": 0,
+        "activeAgents": [],
+        "costUsd": 0.27,
+        "failed": false,
+        "id": "t-demo-plan",
+        "lastAgent": "lead",
+        "lastAt": "2026-12-21T12:00:06.000Z",
+        "messages": 6,
+        "needsYou": 1,
+        "root": "human",
+        "title": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec."
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads :: limit 2": {
+    "body": [
+      {
+        "active": 0,
+        "activeAgents": [],
+        "costUsd": 0.02,
+        "failed": false,
+        "id": "t-demo-plugin",
+        "lastAgent": "audio.mixer",
+        "lastAt": "2026-12-21T12:00:13.000Z",
+        "messages": 1,
+        "needsYou": 0,
+        "root": "human",
+        "title": "Ramp the master gain over 20 ms when a clip starts."
+      },
+      {
+        "active": 0,
+        "activeAgents": [],
+        "costUsd": 0.02,
+        "failed": false,
+        "id": "t-demo-team",
+        "lastAgent": "lead",
+        "lastAt": "2026-12-21T12:00:12.000Z",
+        "messages": 1,
+        "needsYou": 0,
+        "root": "human",
+        "title": "Add a team filter to the task list."
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads/:id/graph :: plan thread": {
+    "body": {
+      "edges": [
+        {
+          "from": "human",
+          "subconversation": null,
+          "to": "lead"
+        },
+        {
+          "from": "lead",
+          "subconversation": "lead~researcher",
+          "to": "researcher"
+        },
+        {
+          "from": "lead",
+          "subconversation": "architect~lead",
+          "to": "architect"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "human",
+          "kind": "human"
+        },
+        {
+          "id": "lead",
+          "kind": "agent"
+        },
+        {
+          "id": "researcher",
+          "kind": "agent"
+        },
+        {
+          "id": "architect",
+          "kind": "agent"
+        }
+      ],
+      "root": "human",
+      "subagents": [
+        {
+          "agent": "researcher",
+          "calls": 1,
+          "turns": 1,
+          "type": "research-worker"
+        }
+      ],
+      "subconversations": [
+        {
+          "a": "lead",
+          "b": "researcher",
+          "count": 2,
+          "first": "2026-12-21T12:00:02.000Z",
+          "id": "lead~researcher",
+          "last": "2026-12-21T12:00:04.000Z",
+          "opener": "lead",
+          "parent": "human"
+        },
+        {
+          "a": "architect",
+          "b": "lead",
+          "count": 3,
+          "first": "2026-12-21T12:00:03.000Z",
+          "id": "architect~lead",
+          "last": "2026-12-21T12:00:06.000Z",
+          "opener": "lead",
+          "parent": "human"
+        }
+      ],
+      "thread": "t-demo-plan"
+    },
+    "status": 200
+  },
+  "GET /api/threads/:id/graph :: unknown id": {
+    "body": {
+      "error": "no thread 'none'"
+    },
+    "status": 404
+  },
+  "GET /api/threads/:id/messages :: all": {
+    "body": [
+      {
+        "attempts": 1,
+        "body": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec.",
+        "createdAt": "2026-12-21T12:00:01.000Z",
+        "from": "human",
+        "hops": 0,
+        "id": "<uuid0>",
+        "kind": "tell",
+        "status": "done",
+        "thread": "t-demo-plan",
+        "to": "lead"
+      },
+      {
+        "attempts": 1,
+        "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
+        "cause": "<uuid0>",
+        "createdAt": "2026-12-21T12:00:02.000Z",
+        "from": "lead",
+        "hops": 1,
+        "id": "<uuid1>",
+        "kind": "tell",
+        "status": "done",
+        "thread": "t-demo-plan",
+        "to": "researcher"
+      },
+      {
+        "attempts": 1,
+        "body": "Write a spec for rate limiting `POST /login`. Facts will follow from researcher.",
+        "cause": "<uuid0>",
+        "createdAt": "2026-12-21T12:00:03.000Z",
+        "from": "lead",
+        "hops": 1,
+        "id": "<uuid2>",
+        "kind": "tell",
+        "status": "done",
+        "thread": "t-demo-plan",
+        "to": "architect"
+      },
+      {
+        "<more>": 3,
+        "<digest>": "ab5d1b9c848e8ff6"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads/:id/messages :: between two": {
+    "body": [
+      {
+        "attempts": 1,
+        "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
+        "cause": "<uuid1>",
+        "createdAt": "2026-12-21T12:00:02.000Z",
+        "from": "lead",
+        "hops": 1,
+        "id": "<uuid0>",
+        "kind": "tell",
+        "status": "done",
+        "thread": "t-demo-plan",
+        "to": "researcher"
+      },
+      {
+        "attempts": 1,
+        "body": "1. Limit failed logins **per account**, not only per IP, so a botnet cannot spread attempts.\n2. A common default is **5 failures in 15 minutes**, then a growing delay rather than a hard lockout.",
+        "cause": "<uuid0>",
+        "createdAt": "2026-12-21T12:00:04.000Z",
+        "from": "researcher",
+        "hops": 2,
+        "id": "<uuid2>",
+        "kind": "tell",
+        "status": "done",
+        "thread": "t-demo-plan",
+        "to": "lead"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads/:id/messages :: only a": {
+    "body": {
+      "error": "give both a and b, or neither"
+    },
+    "status": 400
+  },
+  "GET /api/threads/:id/messages :: unknown id": {
+    "body": {
+      "error": "no thread 'none'"
+    },
+    "status": 404
+  },
+  "GET /api/threads/:id/metrics :: plan thread": {
+    "body": [
+      {
+        "agent": "lead",
+        "cachedTokens": 43300,
+        "costUsd": 0.06,
+        "cpuSeconds": 2,
+        "durationMs": 10000,
+        "inputTokens": 4330,
+        "last": {
+          "cachedTokens": 16800,
+          "contextTokens": 16800,
+          "contextWindow": 1000000,
+          "costUsd": 0.02,
+          "cpuSeconds": 0.6,
+          "durationMs": 3000,
+          "inputTokens": 1680,
+          "outputTokens": 420,
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000
+        },
+        "lastAt": "2026-12-21T12:00:06.000Z",
+        "measured": 3,
+        "outputTokens": 1083,
+        "peakRssBytes": 230000000,
+        "turns": 3
+      },
+      {
+        "agent": "researcher",
+        "cachedTokens": 48200,
+        "costUsd": 0.11,
+        "cpuSeconds": 4.2,
+        "durationMs": 21000,
+        "inputTokens": 4820,
+        "last": {
+          "cachedTokens": 48200,
+          "contextTokens": 48200,
+          "contextWindow": 1000000,
+          "costUsd": 0.11,
+          "cpuSeconds": 4.2,
+          "durationMs": 21000,
+          "inputTokens": 4820,
+          "outputTokens": 1205,
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000
+        },
+        "lastAt": "2026-12-21T12:00:04.000Z",
+        "measured": 1,
+        "outputTokens": 1205,
+        "peakRssBytes": 230000000,
+        "turns": 1
+      },
+      {
+        "agent": "architect",
+        "cachedTokens": 40000,
+        "costUsd": 0.09999999999999999,
+        "cpuSeconds": 3.1999999999999997,
+        "durationMs": 16000,
+        "inputTokens": 4000,
+        "last": {
+          "cachedTokens": 31000,
+          "contextTokens": 31000,
+          "contextWindow": 1000000,
+          "costUsd": 0.09,
+          "cpuSeconds": 2.8,
+          "durationMs": 14000,
+          "inputTokens": 3100,
+          "outputTokens": 775,
+          "peakRssBytes": 230000000,
+          "rssBytes": 210000000
+        },
+        "lastAt": "2026-12-21T12:00:06.000Z",
+        "measured": 2,
+        "outputTokens": 1000,
+        "peakRssBytes": 230000000,
+        "turns": 2
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads/:id/metrics :: unknown id": {
+    "body": {
+      "error": "no thread 'none'"
+    },
+    "status": 404
+  },
+  "GET /api/threads/:id/subagents :: no type": {
+    "body": {
+      "error": "give agent and type"
+    },
+    "status": 400
+  },
+  "GET /api/threads/:id/subagents :: researcher's subagent": {
+    "body": [
+      {
+        "description": "Find login rate limit guidance",
+        "id": "toolu_sub1",
+        "messageId": "<uuid0>",
+        "prompt": "Find primary guidance on limiting failed logins.",
+        "report": "Searching for the OWASP authentication cheat sheet.",
+        "steps": [
+          {
+            "calls": ["WebSearch"],
+            "kind": "model_call",
+            "parent": "toolu_sub1",
+            "round": 1,
+            "text": "Searching for the OWASP authentication cheat sheet."
+          },
+          {
+            "args": {
+              "query": "OWASP authentication cheat sheet failed login"
+            },
+            "decision": {
+              "decision": "allow",
+              "rule": "web_allowed/1"
+            },
+            "kind": "tool_call",
+            "name": "WebSearch",
+            "parent": "toolu_sub1"
+          }
+        ],
+        "type": "research-worker"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/threads/:id/subagents :: unknown id": {
+    "body": {
+      "error": "no thread 'none'"
+    },
+    "status": 404
+  }
+}

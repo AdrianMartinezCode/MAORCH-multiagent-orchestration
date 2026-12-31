@@ -4,7 +4,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
 
 const repo = join(import.meta.dirname, "..");

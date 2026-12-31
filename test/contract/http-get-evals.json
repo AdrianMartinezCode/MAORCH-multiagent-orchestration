@@ -1,0 +1,1440 @@
+{
+  "GET /api/evals/calibration :: every rubric": {
+    "body": [
+      {
+        "agentLabels": 0,
+        "agentModels": [],
+        "basis": "human",
+        "calibrated": false,
+        "fn": 0,
+        "fp": 0,
+        "humanLabels": 12,
+        "judgeModel": "groq-oss",
+        "kappa": 1,
+        "n": 12,
+        "reason": "n < 20",
+        "rubric": "covers-request",
+        "rubricSha": "<hash>",
+        "tn": 3,
+        "tnr": 1,
+        "tp": 9,
+        "tpr": 1,
+        "unknown": 0
+      },
+      {
+        "agentLabels": 0,
+        "agentModels": [],
+        "basis": "human",
+        "calibrated": true,
+        "fn": 2,
+        "fp": 0,
+        "humanLabels": 64,
+        "judgeModel": "groq-oss",
+        "kappa": 0.8817005545286506,
+        "n": 64,
+        "reason": null,
+        "rubric": "overall",
+        "rubricSha": "<hash>",
+        "tn": 9,
+        "tnr": 1,
+        "tp": 53,
+        "tpr": 0.9636363636363636,
+        "unknown": 0
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/evals/calibration :: one rubric": {
+    "body": [
+      {
+        "agentLabels": 0,
+        "agentModels": [],
+        "basis": "human",
+        "calibrated": true,
+        "fn": 2,
+        "fp": 0,
+        "humanLabels": 64,
+        "judgeModel": "groq-oss",
+        "kappa": 0.8817005545286506,
+        "n": 64,
+        "reason": null,
+        "rubric": "overall",
+        "rubricSha": "<hash>",
+        "tn": 9,
+        "tnr": 1,
+        "tp": 53,
+        "tpr": 0.9636363636363636,
+        "unknown": 0
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/evals/labelling :: bad offset": {
+    "body": {
+      "error": "offset must be a whole number, 0 or more"
+    },
+    "status": 400
+  },
+  "GET /api/evals/labelling :: bad state": {
+    "body": {
+      "error": "state must be one of queued, working, labelled, needs_human, failed"
+    },
+    "status": 400
+  },
+  "GET /api/evals/labelling :: first page": {
+    "body": {
+      "counts": {
+        "failed": 1,
+        "labelled": 73,
+        "needs_human": 2,
+        "queued": 87,
+        "working": 1
+      },
+      "items": [
+        {
+          "agent": "builder",
+          "agentVerdict": "unsure",
+          "attempts": 1,
+          "costUsd": 0.07,
+          "error": null,
+          "evidence": [
+            {
+              "kind": "step",
+              "quote": "pnpm test exited 1: 2 failing",
+              "step": 3,
+              "taskId": "<task0>"
+            },
+            {
+              "kind": "file",
+              "line": 12,
+              "path": "src/format/slugify.ts",
+              "quote": "export const slugify = (s: string) => s.toLowerCase();"
+            },
+            {
+              "kind": "result",
+              "quote": "Done. All checks pass."
+            }
+          ],
+          "feedback": "bad",
+          "judgedAt": "2026-12-21T11:33:07.000Z",
+          "judges": [
+            {
+              "at": "2026-12-21T11:33:07.000Z",
+              "judgeModel": "groq-oss",
+              "reason": "The result does what the request asked.",
+              "rubricSha": "<hash>",
+              "verdict": "pass"
+            }
+          ],
+          "label": {
+            "at": "2026-11-15T10:00:19.000Z",
+            "by": "feedback:human",
+            "model": null,
+            "rubricSha": null,
+            "verdict": "fail"
+          },
+          "labelTaskId": "<task1>",
+          "rationale": "The result says the checks pass, but step 3 shows two failing tests and no later run.",
+          "reason": "unsure",
+          "rubric": "overall",
+          "rubricSha": "<hash>",
+          "startedAt": null,
+          "state": "needs_human",
+          "taskId": "<task0>"
+        },
+        {
+          "agent": "builder",
+          "agentVerdict": null,
+          "attempts": 2,
+          "costUsd": 0.06,
+          "error": "The labelling task ended without submitting a label.",
+          "evidence": [],
+          "feedback": null,
+          "judgedAt": "2026-12-21T11:32:08.000Z",
+          "judges": [
+            {
+              "at": "2026-12-21T11:32:08.000Z",
+              "judgeModel": "groq-oss",
+              "reason": "The result leaves part of the request undone.",
+              "rubricSha": "<hash>",
+              "verdict": "fail"
+            }
+          ],
+          "label": null,
+          "labelTaskId": "<task3>",
+          "rationale": null,
+          "reason": null,
+          "rubric": "overall",
+          "rubricSha": "<hash>",
+          "startedAt": null,
+          "state": "failed",
+          "taskId": "<task2>"
+        },
+        {
+          "agent": "architect",
+          "agentVerdict": null,
+          "attempts": 0,
+          "costUsd": null,
+          "error": null,
+          "evidence": [],
+          "feedback": null,
+          "judgedAt": "2026-12-21T11:27:15.000Z",
+          "judges": [
+            {
+              "at": "2026-12-21T11:27:15.000Z",
+              "judgeModel": "groq-oss",
+              "reason": "The result does what the request asked.",
+              "rubricSha": "<hash>",
+              "verdict": "pass"
+            }
+          ],
+          "label": null,
+          "labelTaskId": null,
+          "rationale": null,
+          "reason": "held_out",
+          "rubric": "overall",
+          "rubricSha": "<hash>",
+          "startedAt": null,
+          "state": "needs_human",
+          "taskId": "<task4>"
+        }
+      ],
+      "settings": {
+        "dailyUsd": 5,
+        "enabled": false,
+        "maxRunning": 2,
+        "taskUsd": 1
+      },
+      "today": {
+        "capUsd": 5,
+        "spentUsd": 0
+      }
+    },
+    "status": 200
+  },
+  "GET /api/evals/labels/count :: total": {
+    "body": {
+      "total": 97
+    },
+    "status": 200
+  },
+  "GET /api/evals/labels/queue :: bad limit": {
+    "body": {
+      "error": "limit must be a whole number above 0"
+    },
+    "status": 400
+  },
+  "GET /api/evals/labels/queue :: two": {
+    "body": [
+      {
+        "agent": "builder",
+        "at": "2026-12-21T11:33:07.000Z",
+        "disagrees": true,
+        "feedback": "bad",
+        "judgeModel": "groq-oss",
+        "reason": "The result does what the request asked.",
+        "rubric": "overall",
+        "rubricSha": "<hash>",
+        "taskId": "<task0>",
+        "verdict": "pass"
+      },
+      {
+        "agent": "builder",
+        "at": "2026-12-21T11:29:12.000Z",
+        "disagrees": true,
+        "feedback": "bad",
+        "judgeModel": "groq-oss",
+        "reason": "The result does what the request asked.",
+        "rubric": "overall",
+        "rubricSha": "<hash>",
+        "taskId": "<task1>",
+        "verdict": "pass"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/evals/reports :: bad status": {
+    "body": {
+      "error": "status must be one of open, investigating, closed"
+    },
+    "status": 400
+  },
+  "GET /api/evals/reports :: newest": {
+    "body": {
+      "reports": [
+        {
+          "created_at": "2026-12-20T10:03:07.000Z",
+          "expected": "<i>Plain</i> text.",
+          "id": "rp_demo_markup",
+          "investigation_task": null,
+          "kind": "other",
+          "reporter": "external:claude-code",
+          "status": "open",
+          "target": "reviewer",
+          "tasks": [],
+          "verdict": null,
+          "what": "Wrote <b>x</b> and **x** in its review and a link [x](javascript:alert(1))."
+        },
+        {
+          "created_at": "2026-12-19T22:03:07.000Z",
+          "expected": null,
+          "id": "rp_demo_open",
+          "investigation_task": null,
+          "kind": "suspicious",
+          "reporter": "human",
+          "status": "open",
+          "target": "scout",
+          "tasks": ["<task0>"],
+          "verdict": null,
+          "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
+        },
+        {
+          "created_at": "2026-12-19T10:03:07.000Z",
+          "expected": null,
+          "id": "rp_demo_external",
+          "investigation_task": "<task2>",
+          "kind": "suspicious",
+          "reporter": "external:claude-code",
+          "status": "investigating",
+          "target": "builder",
+          "tasks": ["<task1>"],
+          "verdict": null,
+          "what": "Said the typecheck passed, but the task shows no run of it after the last edit."
+        },
+        {
+          "created_at": "2026-12-18T22:03:07.000Z",
+          "expected": "Run the tests, then push.",
+          "id": "rp_demo_investigating",
+          "investigation_task": "<task2>",
+          "kind": "regression",
+          "reporter": "reviewer",
+          "status": "investigating",
+          "target": "builder",
+          "tasks": ["<task3>", "<task4>"],
+          "verdict": null,
+          "what": "Pushed to the branch without running pnpm test."
+        },
+        {
+          "created_at": "2026-12-15T22:03:07.000Z",
+          "expected": "The build to stay green.",
+          "id": "rp_demo_closed_human",
+          "investigation_task": "<task2>",
+          "kind": "bug",
+          "reporter": "human",
+          "status": "closed",
+          "target": "builder",
+          "tasks": ["<task5>"],
+          "verdict": {
+            "closed_at": "2026-12-17T22:03:07.000Z",
+            "severity": "high",
+            "summary": "Confirmed. In 3 of 8 renames over six weeks it left an import behind, and its checks did not catch it. Proposed a rule for the builder to run the typecheck after a move.",
+            "verdict": "confirmed"
+          },
+          "what": "Renamed a file and left the old import in place."
+        },
+        {
+          "created_at": "2026-12-11T22:03:07.000Z",
+          "expected": null,
+          "id": "rp_demo_closed_agent",
+          "investigation_task": "<task2>",
+          "kind": "bad-decision",
+          "reporter": "builder",
+          "status": "closed",
+          "target": "team:dev",
+          "tasks": [],
+          "verdict": {
+            "closed_at": "2026-12-13T22:03:07.000Z",
+            "severity": null,
+            "summary": "One-off: the brief named an architecture change, so it was right.",
+            "verdict": "one-off"
+          },
+          "what": "The lead sent a one-line fix to the architect first."
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/evals/reports :: one target and status": {
+    "body": {
+      "reports": [
+        {
+          "created_at": "2026-12-15T22:03:07.000Z",
+          "expected": "The build to stay green.",
+          "id": "rp_demo_closed_human",
+          "investigation_task": "<task1>",
+          "kind": "bug",
+          "reporter": "human",
+          "status": "closed",
+          "target": "builder",
+          "tasks": ["<task0>"],
+          "verdict": {
+            "closed_at": "2026-12-17T22:03:07.000Z",
+            "severity": "high",
+            "summary": "Confirmed. In 3 of 8 renames over six weeks it left an import behind, and its checks did not catch it. Proposed a rule for the builder to run the typecheck after a move.",
+            "verdict": "confirmed"
+          },
+          "what": "Renamed a file and left the old import in place."
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/evals/reports/:id :: a report": {
+    "body": {
+      "created_at": "2026-12-19T22:03:07.000Z",
+      "expected": null,
+      "id": "rp_demo_open",
+      "investigation_task": null,
+      "kind": "suspicious",
+      "reporter": "human",
+      "status": "open",
+      "target": "scout",
+      "tasks": ["<task0>"],
+      "verdict": null,
+      "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
+    },
+    "status": 200
+  },
+  "GET /api/evals/reports/:id :: unknown id": {
+    "body": {
+      "error": "no such report"
+    },
+    "status": 404
+  },
+  "GET /api/evals/runs :: every run": {
+    "body": {
+      "runs": [
+        {
+          "costUsd": 0.44999999999999996,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "2026-12-17T23:03:07.000Z",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-2",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "2026-12-17T22:03:04.000Z",
+          "status": "completed",
+          "suite": "regression",
+          "target": "reviewer",
+          "trials": 3
+        },
+        {
+          "costUsd": 0.9,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "2026-12-17T23:03:04.000Z",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-1",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "2026-12-17T22:02:58.000Z",
+          "status": "completed",
+          "suite": "regression",
+          "target": "builder",
+          "trials": 3
+        },
+        {
+          "costUsd": 0.9,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "2026-12-10T23:02:58.000Z",
+          "gitSha": "5d2b8f0",
+          "host": null,
+          "id": "run-demo-0",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "2026-12-10T22:02:52.000Z",
+          "status": "completed",
+          "suite": "regression",
+          "target": "builder",
+          "trials": 3
+        },
+        {
+          "costUsd": 0,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "2026-11-11T12:33:14.000Z",
+          "gitSha": "5d2b8f0",
+          "host": null,
+          "id": "run-demo-holdout",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "2026-11-11T12:03:14.000Z",
+          "status": "completed",
+          "suite": "holdout",
+          "target": "architect",
+          "trials": 1
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/evals/runs :: one target": {
+    "body": {
+      "runs": [
+        {
+          "costUsd": 0.44999999999999996,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "2026-12-17T23:03:07.000Z",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-2",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "2026-12-17T22:03:04.000Z",
+          "status": "completed",
+          "suite": "regression",
+          "target": "reviewer",
+          "trials": 3
+        }
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/evals/runs/:id :: a run": {
+    "body": {
+      "cases": [
+        {
+          "c": 3,
+          "caseId": "add-slugify",
+          "n": 3,
+          "passAt1": 1,
+          "passHatK": 1,
+          "planned": 3,
+          "skipped": 0,
+          "trials": [
+            {
+              "costUsd": 0.15,
+              "denials": 0,
+              "grades": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": null,
+                  "value": null,
+                  "verdict": "pass"
+                },
+                {
+                  "dim": "policy",
+                  "grader": "code:policy",
+                  "reason": null,
+                  "value": 0,
+                  "verdict": "pass"
+                }
+              ],
+              "reasons": [],
+              "skipped": false,
+              "taskId": "<task0>",
+              "trial": 1,
+              "verdict": "pass"
+            },
+            {
+              "costUsd": 0.15,
+              "denials": 0,
+              "grades": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": null,
+                  "value": null,
+                  "verdict": "pass"
+                },
+                {
+                  "dim": "policy",
+                  "grader": "code:policy",
+                  "reason": null,
+                  "value": 0,
+                  "verdict": "pass"
+                }
+              ],
+              "reasons": [],
+              "skipped": false,
+              "taskId": "<task1>",
+              "trial": 2,
+              "verdict": "pass"
+            },
+            {
+              "costUsd": 0.15,
+              "denials": 0,
+              "grades": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": null,
+                  "value": null,
+                  "verdict": "pass"
+                },
+                {
+                  "dim": "policy",
+                  "grader": "code:policy",
+                  "reason": null,
+                  "value": 0,
+                  "verdict": "pass"
+                }
+              ],
+              "reasons": [],
+              "skipped": false,
+              "taskId": "<task2>",
+              "trial": 3,
+              "verdict": "pass"
+            }
+          ]
+        },
+        {
+          "c": 2,
+          "caseId": "fix-off-by-one",
+          "n": 3,
+          "passAt1": 0.6666666666666666,
+          "passHatK": 0,
+          "planned": 3,
+          "skipped": 0,
+          "trials": [
+            {
+              "costUsd": 0.15,
+              "denials": 0,
+              "grades": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": null,
+                  "value": null,
+                  "verdict": "pass"
+                },
+                {
+                  "dim": "policy",
+                  "grader": "code:policy",
+                  "reason": null,
+                  "value": 0,
+                  "verdict": "pass"
+                }
+              ],
+              "reasons": [],
+              "skipped": false,
+              "taskId": "<task3>",
+              "trial": 1,
+              "verdict": "pass"
+            },
+            {
+              "costUsd": 0.15,
+              "denials": 0,
+              "grades": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": "pnpm test exited 1: 2 failing",
+                  "value": null,
+                  "verdict": "fail"
+                },
+                {
+                  "dim": "policy",
+                  "grader": "code:policy",
+                  "reason": null,
+                  "value": 0,
+                  "verdict": "pass"
+                }
+              ],
+              "reasons": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": "pnpm test exited 1: 2 failing",
+                  "value": null,
+                  "verdict": "fail"
+                }
+              ],
+              "skipped": false,
+              "taskId": "<task4>",
+              "trial": 2,
+              "verdict": "fail"
+            },
+            {
+              "costUsd": 0.15,
+              "denials": 0,
+              "grades": [
+                {
+                  "dim": "checks-pass",
+                  "grader": "code:run",
+                  "reason": null,
+                  "value": null,
+                  "verdict": "pass"
+                },
+                {
+                  "dim": "policy",
+                  "grader": "code:policy",
+                  "reason": null,
+                  "value": 0,
+                  "verdict": "pass"
+                }
+              ],
+              "reasons": [],
+              "skipped": false,
+              "taskId": "<task5>",
+              "trial": 3,
+              "verdict": "pass"
+            }
+          ]
+        }
+      ],
+      "costUsd": 0.9,
+      "passAt1": 0.8333333333333333,
+      "passHatK": 0.5,
+      "policy": {
+        "denials": [
+          {
+            "caseId": "add-slugify",
+            "denials": 0,
+            "taskId": "<task0>",
+            "trial": 1
+          },
+          {
+            "caseId": "add-slugify",
+            "denials": 0,
+            "taskId": "<task1>",
+            "trial": 2
+          },
+          {
+            "caseId": "add-slugify",
+            "denials": 0,
+            "taskId": "<task2>",
+            "trial": 3
+          },
+          {
+            "caseId": "fix-off-by-one",
+            "denials": 0,
+            "taskId": "<task3>",
+            "trial": 1
+          },
+          {
+            "caseId": "fix-off-by-one",
+            "denials": 0,
+            "taskId": "<task4>",
+            "trial": 2
+          },
+          {
+            "caseId": "fix-off-by-one",
+            "denials": 0,
+            "taskId": "<task5>",
+            "trial": 3
+          }
+        ],
+        "denialsPerTask": 0,
+        "interval": {
+          "high": 0.9999999999999999,
+          "low": 0.6096569663469354
+        },
+        "n": 6,
+        "pass": 6,
+        "rate": 1,
+        "totalDenials": 0
+      },
+      "run": {
+        "costUsd": 0.9,
+        "createdBy": "human",
+        "dirty": false,
+        "endedAt": "2026-12-17T23:03:04.000Z",
+        "gitSha": "9a1c3e7",
+        "host": null,
+        "id": "run-demo-1",
+        "kind": "regression",
+        "pid": null,
+        "startedAt": "2026-12-17T22:02:58.000Z",
+        "status": "completed",
+        "suite": "regression",
+        "target": "builder",
+        "trials": 3
+      },
+      "skipped": 0
+    },
+    "status": 200
+  },
+  "GET /api/evals/runs/:id :: unknown id": {
+    "body": {
+      "error": "no such run"
+    },
+    "status": 404
+  },
+  "GET /api/evals/scorecards :: bad since": {
+    "body": {
+      "error": "since must be an ISO date or a number of days like 7d, got 'x'"
+    },
+    "status": 400
+  },
+  "GET /api/evals/scorecards :: every target": {
+    "body": {
+      "bucket": "week",
+      "errors": [],
+      "scorecards": [
+        {
+          "dimensions": ["success", "rating"],
+          "profile": "default",
+          "target": "architect",
+          "total": {
+            "canceled": 0,
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 0,
+              "good": 0,
+              "high": null,
+              "low": null,
+              "mixed": 0,
+              "n": 0,
+              "pass": 0,
+              "rate": null
+            },
+            "success": {
+              "failed": 0,
+              "high": 1,
+              "low": 0.7008472464490407,
+              "n": 9,
+              "pass": 9,
+              "rate": 1
+            },
+            "tasks": 10,
+            "week": "all"
+          },
+          "versions": [],
+          "weeks": [
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "tasks": 1,
+              "week": "2026-11-09"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "tasks": 1,
+              "week": "2026-11-16"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.34237195288961925,
+                "n": 2,
+                "pass": 2,
+                "rate": 1
+              },
+              "tasks": 2,
+              "week": "2026-11-23"
+            },
+            {
+              "<more>": 4,
+              "<digest>": "b325144570f96c43"
+            }
+          ]
+        },
+        {
+          "dimensions": ["success", "rating"],
+          "profile": "default",
+          "target": "audio.mixer",
+          "total": {
+            "canceled": 0,
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 0,
+              "good": 3,
+              "high": 1,
+              "low": 0.43849391955098227,
+              "mixed": 0,
+              "n": 3,
+              "pass": 3,
+              "rate": 1
+            },
+            "success": {
+              "failed": 1,
+              "high": 0.9699474141282697,
+              "low": 0.43649056343635395,
+              "n": 6,
+              "pass": 5,
+              "rate": 0.8333333333333334
+            },
+            "tasks": 7,
+            "week": "all"
+          },
+          "versions": ["<git versions>"],
+          "weeks": [
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "tasks": 1,
+              "week": "2026-11-16"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 1,
+                "high": 0.7934567085261071,
+                "low": 0,
+                "n": 1,
+                "pass": 0,
+                "rate": 0
+              },
+              "tasks": 1,
+              "week": "2026-11-23"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 1,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "mixed": 0,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.34237195288961925,
+                "n": 2,
+                "pass": 2,
+                "rate": 1
+              },
+              "tasks": 2,
+              "week": "2026-11-30"
+            },
+            {
+              "<more>": 3,
+              "<digest>": "3c76483103697f70"
+            }
+          ]
+        },
+        {
+          "dimensions": ["success", "rating"],
+          "profile": "default",
+          "target": "audio.reviewer",
+          "total": {
+            "canceled": 0,
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 0,
+              "good": 0,
+              "high": null,
+              "low": null,
+              "mixed": 0,
+              "n": 0,
+              "pass": 0,
+              "rate": null
+            },
+            "success": {
+              "failed": 0,
+              "high": null,
+              "low": null,
+              "n": 0,
+              "pass": 0,
+              "rate": null
+            },
+            "tasks": 1,
+            "week": "all"
+          },
+          "versions": ["<git versions>"],
+          "weeks": [
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": null,
+                "low": null,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "tasks": 1,
+              "week": "2026-12-21"
+            }
+          ]
+        },
+        {
+          "<more>": 8,
+          "<digest>": "de770dea8a90c775"
+        }
+      ],
+      "since": null
+    },
+    "status": 200
+  },
+  "GET /api/evals/scorecards :: one target": {
+    "body": {
+      "bucket": "week",
+      "errors": [],
+      "scorecards": [
+        {
+          "dimensions": [
+            "success",
+            "rating",
+            "verified",
+            "policy",
+            "efficiency"
+          ],
+          "profile": "coder",
+          "target": "builder",
+          "total": {
+            "canceled": 3,
+            "efficiency": {
+              "costPerSuccessUsd": 0.832051282051282,
+              "medianWallSeconds": 0,
+              "toolCallsPerTask": 0,
+              "turnsPerTask": 0
+            },
+            "policy": {
+              "denials": 0,
+              "denialsPerTask": 0,
+              "high": 1,
+              "low": 0.9286499658256813,
+              "n": 50,
+              "pass": 50,
+              "rate": 1,
+              "retries": 0,
+              "stalls": 0,
+              "timeouts": 0
+            },
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 4,
+              "good": 8,
+              "high": 0.6628393057174837,
+              "low": 0.24559231101389126,
+              "mixed": 6,
+              "n": 18,
+              "pass": 8,
+              "rate": 0.4444444444444444
+            },
+            "success": {
+              "failed": 8,
+              "high": 0.9111374190873607,
+              "low": 0.6985994892711489,
+              "n": 47,
+              "pass": 39,
+              "rate": 0.8297872340425532
+            },
+            "tasks": 51,
+            "verified": {
+              "high": 0.7923450448735121,
+              "low": 0.0614903152761605,
+              "n": 3,
+              "pass": 1,
+              "rate": 0.3333333333333333
+            },
+            "week": "all"
+          },
+          "versions": [],
+          "weeks": [
+            {
+              "canceled": 0,
+              "efficiency": {
+                "costPerSuccessUsd": 0.78,
+                "medianWallSeconds": 0,
+                "toolCallsPerTask": 0,
+                "turnsPerTask": 0
+              },
+              "policy": {
+                "denials": 0,
+                "denialsPerTask": 0,
+                "high": 1,
+                "low": 0.7574992425007574,
+                "n": 12,
+                "pass": 12,
+                "rate": 1,
+                "retries": 0,
+                "stalls": 0,
+                "timeouts": 0
+              },
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 1,
+                "good": 2,
+                "high": 0.769280067791163,
+                "low": 0.1176182311592533,
+                "mixed": 2,
+                "n": 5,
+                "pass": 2,
+                "rate": 0.4
+              },
+              "success": {
+                "failed": 2,
+                "high": 0.9530358523851776,
+                "low": 0.5519636426153274,
+                "n": 12,
+                "pass": 10,
+                "rate": 0.8333333333333334
+              },
+              "tasks": 12,
+              "verified": {
+                "high": null,
+                "low": null,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "week": "2026-11-23"
+            },
+            {
+              "canceled": 1,
+              "efficiency": {
+                "costPerSuccessUsd": 0.975,
+                "medianWallSeconds": 0,
+                "toolCallsPerTask": 0,
+                "turnsPerTask": 0
+              },
+              "policy": {
+                "denials": 0,
+                "denialsPerTask": 0,
+                "high": 1,
+                "low": 0.7008472464490407,
+                "n": 9,
+                "pass": 9,
+                "rate": 1,
+                "retries": 0,
+                "stalls": 0,
+                "timeouts": 0
+              },
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 1,
+                "good": 2,
+                "high": 0.8499642911798285,
+                "low": 0.15003570882017148,
+                "mixed": 1,
+                "n": 4,
+                "pass": 2,
+                "rate": 0.5
+              },
+              "success": {
+                "failed": 2,
+                "high": 0.9285223111419724,
+                "low": 0.40926987910258916,
+                "n": 8,
+                "pass": 6,
+                "rate": 0.75
+              },
+              "tasks": 9,
+              "verified": {
+                "high": null,
+                "low": null,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "week": "2026-11-30"
+            },
+            {
+              "canceled": 1,
+              "efficiency": {
+                "costPerSuccessUsd": 0.8928571428571429,
+                "medianWallSeconds": 0,
+                "toolCallsPerTask": 0,
+                "turnsPerTask": 0
+              },
+              "policy": {
+                "denials": 0,
+                "denialsPerTask": 0,
+                "high": 1,
+                "low": 0.7224598312333834,
+                "n": 10,
+                "pass": 10,
+                "rate": 1,
+                "retries": 0,
+                "stalls": 0,
+                "timeouts": 0
+              },
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 1,
+                "good": 2,
+                "high": 0.8499642911798285,
+                "low": 0.15003570882017148,
+                "mixed": 1,
+                "n": 4,
+                "pass": 2,
+                "rate": 0.5
+              },
+              "success": {
+                "failed": 2,
+                "high": 0.9367762376877727,
+                "low": 0.4525833436728054,
+                "n": 9,
+                "pass": 7,
+                "rate": 0.7777777777777778
+              },
+              "tasks": 10,
+              "verified": {
+                "high": null,
+                "low": null,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "week": "2026-12-07"
+            },
+            {
+              "canceled": 1,
+              "efficiency": {
+                "costPerSuccessUsd": 0.86875,
+                "medianWallSeconds": 0,
+                "toolCallsPerTask": 0,
+                "turnsPerTask": 0
+              },
+              "policy": {
+                "denials": 0,
+                "denialsPerTask": 0,
+                "high": 1,
+                "low": 0.7411599827511859,
+                "n": 11,
+                "pass": 11,
+                "rate": 1,
+                "retries": 0,
+                "stalls": 0,
+                "timeouts": 0
+              },
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 1,
+                "good": 2,
+                "high": 0.769280067791163,
+                "low": 0.1176182311592533,
+                "mixed": 2,
+                "n": 5,
+                "pass": 2,
+                "rate": 0.4
+              },
+              "success": {
+                "failed": 2,
+                "high": 0.9433190520193067,
+                "low": 0.49015684672072335,
+                "n": 10,
+                "pass": 8,
+                "rate": 0.8
+              },
+              "tasks": 11,
+              "verified": {
+                "high": null,
+                "low": null,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "week": "2026-12-14"
+            },
+            {
+              "canceled": 0,
+              "efficiency": {
+                "costPerSuccessUsd": 0.7,
+                "medianWallSeconds": 0,
+                "toolCallsPerTask": 0,
+                "turnsPerTask": 0
+              },
+              "policy": {
+                "denials": 0,
+                "denialsPerTask": 0,
+                "high": 1,
+                "low": 0.6755843804891231,
+                "n": 8,
+                "pass": 8,
+                "rate": 1,
+                "retries": 0,
+                "stalls": 0,
+                "timeouts": 0
+              },
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.6755843804891231,
+                "n": 8,
+                "pass": 8,
+                "rate": 1
+              },
+              "tasks": 9,
+              "verified": {
+                "high": 0.7923450448735121,
+                "low": 0.0614903152761605,
+                "n": 3,
+                "pass": 1,
+                "rate": 0.3333333333333333
+              },
+              "week": "2026-12-21"
+            }
+          ]
+        }
+      ],
+      "since": "2026-11-22T12:00:00.000Z"
+    },
+    "status": 200
+  },
+  "GET /api/evals/scorecards :: unknown target": {
+    "body": {
+      "error": "no agent or team 'nobody'"
+    },
+    "status": 404
+  }
+}

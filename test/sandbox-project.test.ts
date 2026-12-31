@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initRepo, sandboxProject } from "../scripts/lib/sandbox-project.ts";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 
 // `pnpm sandbox:ui` runs share the checkout's git repository unless each gets
 // a project of its own: the second run's `agent/<agent>@<thread>` branch is

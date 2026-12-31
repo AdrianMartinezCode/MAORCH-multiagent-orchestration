@@ -11,6 +11,7 @@
     "golden:record": "tsx scripts/golden-record.ts",
     "inventory:record": "tsx scripts/inventory-record.ts",
     "move-files": "tsx scripts/move-files.ts",
+    "layers:prune": "tsx scripts/layers-legacy-prune.ts",
     "test:e2e": "pnpm build:web && vitest run --config vitest.e2e.config.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm build:web && pnpm test",
     "cli": "tsx src/cli.ts",
@@ -73,6 +74,7 @@
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "swipl-wasm": "8.3.1",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "4.6.7"
   }
 }
