@@ -143,6 +143,35 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
     "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts",
     "src/core/app/dismiss.ts",
   ],
+  [
+    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
+    "src/core/app/dismiss.ts", // emitCancelled
+  ],
+  // The running turns stay in core/app/cancel.ts until E7 (engine) moves them.
+  [
+    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
+    "src/core/app/cancel.ts", // the CancelRegistry type only
+  ],
+  // `withTaskWorkspace` moves when E2 deletes core/app/task-service.ts and
+  // task-guards.ts in its next slices; E2 removes this.
+  [
+    "src/core/task/commands/create-task/create-task.use-case.ts",
+    "src/core/app/task-guards.ts",
+  ],
+  // The gate runs today's chain until E6 replaces it with a policy and a log;
+  // E6 removes these three.
+  [
+    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
+    "src/core/app/chain/run.ts",
+  ],
+  [
+    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
+    "src/core/app/chain/task-steps.ts",
+  ],
+  [
+    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
+    "src/core/app/chain/types.ts",
+  ],
 ];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
