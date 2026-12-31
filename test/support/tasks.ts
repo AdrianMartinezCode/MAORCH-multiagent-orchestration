@@ -14,6 +14,9 @@ import {
   CommitTurnCommand,
   type TurnCommit,
 } from "../../src/core/engine/commit-turn/commit-turn.command.ts";
+import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-turn.command.ts";
+import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
@@ -151,6 +154,17 @@ export const commitTurn = (
 ) =>
   engineModule({ ...tasks, store, events }).commitTurn.execute(
     new CommitTurnCommand(turn),
+  );
+
+/** Ends a turn that did not commit, as a runner does. */
+export const releaseOrCancelled = (
+  store: ConstructorParameters<typeof ReleaseTurnUseCase>[0],
+  message: Message,
+  error: string,
+  opts: { timedOut?: boolean } = {},
+) =>
+  new ReleaseTurnUseCase(store).execute(
+    new ReleaseTurnCommand(message, error, opts.timedOut),
   );
 
 /** The outside caller's use cases, as `main` wires them. */

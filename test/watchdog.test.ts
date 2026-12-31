@@ -11,7 +11,6 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
 import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
@@ -25,7 +24,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { releaseOrCancelled, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {

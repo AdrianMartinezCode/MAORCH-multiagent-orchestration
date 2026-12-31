@@ -27,6 +27,7 @@ import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-reject
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
 import type { CommitTurnPort } from "../engine/commit-turn/commit-turn.port.ts";
+import type { ReleaseTurnPort } from "../engine/release-turn/release-turn.port.ts";
 import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../gate/domain/model/gate-result.ts";
@@ -86,6 +87,7 @@ export type CommitTasks = {
   settleTaskRun: SettleTaskRunPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
   commitTurn: CommitTurnPort;
+  releaseTurn: ReleaseTurnPort;
 };
 
 export type ApprovalUseCases = {

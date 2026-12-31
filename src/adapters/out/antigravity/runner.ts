@@ -4,7 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
+import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
+import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
@@ -41,7 +42,7 @@ const PREFLIGHT_TOOL = "agentbus_preflight";
 export type AntigravityRunnerDeps = {
   store: ClaudeStore;
   /** What ends a turn. */
-  tasks: { commitTurn: CommitTurnPort };
+  tasks: { commitTurn: CommitTurnPort; releaseTurn: ReleaseTurnPort };
   turns: TurnRegistry;
   /** Port of the server that serves `/gate/antigravity` and `/mcp`. */
   port: number;
@@ -285,9 +286,9 @@ export class AntigravityRunner implements AgentRunner {
     timedOut?: boolean,
   ): Promise<TurnResult> {
     return whenFree(systemClock, "release turn", () =>
-      releaseOrCancelled(this.deps.store, message, error, {
-        ...(timedOut && { timedOut }),
-      }),
+      this.deps.tasks.releaseTurn.execute(
+        new ReleaseTurnCommand(message, error, timedOut),
+      ),
     );
   }
 }

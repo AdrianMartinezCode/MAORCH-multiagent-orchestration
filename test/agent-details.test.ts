@@ -59,15 +59,17 @@ describe("turn steps", () => {
     const gate = prolog(join(h.root, "agents")).gate;
     const project = fsProject(join(h.root, "agents"));
     const clock = systemClock;
+    // One store for the runner and its commit, as `main` wires them.
+    const store = crashOnNextCommit(h.store);
     const deps = {
       clock,
-      store: crashOnNextCommit(h.store),
+      store,
       gate,
       ...hostPorts,
       project,
       approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
-        store: h.store,
+        store,
         gate,
         project,
         clock,

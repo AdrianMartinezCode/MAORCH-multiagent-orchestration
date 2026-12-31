@@ -384,7 +384,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     entities.agents.listSpecs.execute(new ListAgentSpecsQuery());
   const dispatcher = new Dispatcher({
     store,
-    tasks,
+    tasks: runnerTasks,
     agents: (id) =>
       loadAllAgents(agentsDir, pluginRoots, opts.memoryDir).find(
         (a) => a.id === id,

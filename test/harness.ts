@@ -175,9 +175,11 @@ export function crashOnNextCommit(s: SqliteStore): Store {
         const turns: Store["turns"] = {
           steps: (id) => target.turns.steps(id),
           subagentSteps: (id) => target.turns.subagentSteps(id),
-          // Written, then lost with the transaction.
+          // Written, then lost with the transaction. A use case keeps this
+          // object, so only its first save crashes.
           save: (turn, steps) => {
             target.turns.save(turn, steps);
+            if (!armed) return;
             armed = false;
             throw new Error("crash before commit");
           },

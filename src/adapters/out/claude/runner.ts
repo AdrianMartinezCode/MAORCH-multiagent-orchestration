@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ActStore, CommitStore } from "../../../core/app/act.ts";
-import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
+import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
+import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
@@ -45,7 +46,11 @@ export type ClaudeStore = CommitStore &
 export type ClaudeRunnerDeps = {
   store: ClaudeStore;
   /** What ends a turn, and what a failed run charges. */
-  tasks: { commitTurn: CommitTurnPort; chargeTask: ChargeTaskPort };
+  tasks: {
+    commitTurn: CommitTurnPort;
+    releaseTurn: ReleaseTurnPort;
+    chargeTask: ChargeTaskPort;
+  };
   turns: TurnRegistry;
   /** Port of the server that serves `/gate` and `/mcp`. */
   port: number;
@@ -215,9 +220,9 @@ export class ClaudeCodeRunner implements AgentRunner {
   ): Promise<TurnResult> {
     // Cancelled while running (ADR 0058), or back to the queue.
     return whenFree(systemClock, "release turn", () =>
-      releaseOrCancelled(this.deps.store, message, error, {
-        ...(timedOut && { timedOut }),
-      }),
+      this.deps.tasks.releaseTurn.execute(
+        new ReleaseTurnCommand(message, error, timedOut),
+      ),
     );
   }
 }

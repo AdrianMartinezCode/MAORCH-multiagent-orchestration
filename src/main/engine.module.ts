@@ -2,6 +2,8 @@
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
+import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
+import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
@@ -14,7 +16,7 @@ import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.po
 import type { Store } from "../ports/store/store.ts";
 
 export type EngineModuleDeps = {
-  store: Store & AuditLog & Pick<MessageQueue, "complete">;
+  store: Store & AuditLog & Pick<MessageQueue, "complete" | "get" | "release">;
   events?: EventPublisher | undefined;
   sendMessage: SendMessagePort;
   askQuestions: AskQuestionsPort;
@@ -26,10 +28,12 @@ export type EngineModuleDeps = {
 /** What a runner asks of the engine to end a turn. */
 export type EngineModule = {
   commitTurn: CommitTurnPort;
+  releaseTurn: ReleaseTurnPort;
 };
 
 export function engineModule(d: EngineModuleDeps): EngineModule {
   return {
+    releaseTurn: new ReleaseTurnUseCase(d.store),
     commitTurn: new CommitTurnUseCase(
       new SqliteUnitOfWork(d.store),
       d.store,
