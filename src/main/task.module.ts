@@ -25,6 +25,7 @@ import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.t
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
+import type { ListTasksWaitingOnHumanPort } from "../core/task/ports/in/list-tasks-waiting-on-human.port.ts";
 import type { ReadTaskEventsPort } from "../core/task/ports/in/read-task-events.port.ts";
 import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port.ts";
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
@@ -38,6 +39,7 @@ import { GetTaskPageUseCase } from "../core/task/queries/get-task-page/get-task-
 import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
+import { ListTasksWaitingOnHumanUseCase } from "../core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts";
 import { ReadTaskEventsUseCase } from "../core/task/queries/read-task-events/read-task-events.use-case.ts";
 import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
@@ -67,6 +69,7 @@ export type TaskModule = TaskLifecycleModule & {
   listTasks: ListTasksPort;
   listSubtasks: ListSubtasksPort;
   listRecentTasks: ListRecentTasksPort;
+  listTasksWaitingOnHuman: ListTasksWaitingOnHumanPort;
   getTaskPage: GetTaskPagePort;
   readTaskEvents: ReadTaskEventsPort;
   watchTask: WatchTaskPort;
@@ -161,6 +164,10 @@ export function taskModule({
     listTasks: new ListTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),
     listRecentTasks: new ListRecentTasksUseCase(tasks),
+    listTasksWaitingOnHuman: new ListTasksWaitingOnHumanUseCase(
+      approvals,
+      questions,
+    ),
     getTaskPage: new GetTaskPageUseCase(tasks),
     readTaskEvents: new ReadTaskEventsUseCase(tasks),
     watchTask: new WatchTaskUseCase(getTask, tasks, clock, pollMs),

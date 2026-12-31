@@ -38,6 +38,14 @@ export const MILESTONES: readonly TaskEventType[] = [
   "run.stalled",
 ];
 
+/** The question a waiting task asks: it is in its last state event. */
+export function askedQuestion(
+  events: readonly TaskEvent[],
+): string | undefined {
+  const asked = events.findLast((e) => e.type === "task.state")?.data.question;
+  return typeof asked === "string" ? asked : undefined;
+}
+
 /**
  * What a task recorded about plugins (ADR 0161): the checkouts an approved
  * `land_plugin` landed and the plugins `register_plugin` added, from its

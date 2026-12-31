@@ -12,6 +12,7 @@ import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.t
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
+import type { ListTasksWaitingOnHumanPort } from "../core/task/ports/in/list-tasks-waiting-on-human.port.ts";
 import type { ReadTaskEventsPort } from "../core/task/ports/in/read-task-events.port.ts";
 import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port.ts";
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
@@ -43,6 +44,7 @@ export type FeatureTasks = {
   listTasks: ListTasksPort;
   listSubtasks: ListSubtasksPort;
   listRecentTasks: ListRecentTasksPort;
+  listTasksWaitingOnHuman: ListTasksWaitingOnHumanPort;
   getTaskPage: GetTaskPagePort;
   readTaskEvents: ReadTaskEventsPort;
   watchTask: WatchTaskPort;
