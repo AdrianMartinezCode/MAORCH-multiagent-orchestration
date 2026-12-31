@@ -38,6 +38,12 @@ export type ApprovalDecision = {
   readonly reason?: string | undefined;
 };
 
+/** The audit-style name and args of a gated action (`tool:Bash`, `send_message`). */
+export type Audited = {
+  readonly action: string;
+  readonly args: Record<string, unknown>;
+};
+
 /** As SQLite's `LIKE`, which ignores the case of ASCII letters only. */
 const DISMISSED_GRANT = /^dismissed after approval: /i;
 
@@ -45,6 +51,19 @@ export const Approval = {
   /** Makes every new approval: it starts pending. */
   create(fields: NewApproval & { id: string }, at: string): Approval {
     return { ...fields, status: "pending", createdAt: at };
+  },
+  /** "Bash `git status`", "send_message to writer". */
+  summarize({ action, args }: Audited): string {
+    if (action === "send_message") return `send_message to ${String(args.to)}`;
+    const name = action.replace(/^tool:/, "");
+    const subject = [
+      "command",
+      "file_path",
+      "notebook_path",
+      "url",
+      "query",
+    ].find((k) => typeof args[k] === "string");
+    return subject ? `${name} \`${String(args[subject])}\`` : name;
   },
   /** pending → approved or rejected, or null when it is not pending. */
   decide(

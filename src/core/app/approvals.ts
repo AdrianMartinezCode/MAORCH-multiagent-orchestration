@@ -6,16 +6,18 @@ import type { EventPublisher } from "../../ports/events.ts";
 import type { GateInput } from "../../ports/gate.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import type { Approval } from "../approval/domain/model/approval.ts";
+import { Approval, type Audited } from "../approval/domain/model/approval.ts";
 import type { Caller } from "../domain/caller.ts";
 import { describeDecision } from "../domain/gate.ts";
 import type { Envelope, GateResult } from "../domain/types.ts";
+import { APPROVED_RULE } from "../gate/domain/model/approved-rule.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../message/ports/in/dismiss-stale-waits.port.ts";
 
-export const APPROVED_RULE = "approved/0";
+export { APPROVED_RULE };
+export const summarize = Approval.summarize;
 
 export const staleApproval = (id: string, why: string) =>
   `approval ${id} belongs to an ended task (${why}); dismissed`;
@@ -43,9 +45,6 @@ export type ActionKey = (input: GateInput) => string;
 
 /** What `settle` needs: the stores and the key of the action it settles. */
 export type SettleDeps = ApprovalDeps & { actionKey: ActionKey };
-
-/** The audit-style name and args of a gated action (`tool:Bash`, `send_message`). */
-export type Audited = { action: string; args: Record<string, unknown> };
 
 export type Settled = {
   /** The decision to record and act on; a lost grant turns back into `ask`. */
@@ -91,20 +90,6 @@ export function settle(
     result: current,
     text: `needs approval (request ${approval.id}); end your turn, you will get a message when it is decided`,
   };
-}
-
-/** "Bash `git status`", "send_message to writer". */
-export function summarize({ action, args }: Audited): string {
-  if (action === "send_message") return `send_message to ${String(args.to)}`;
-  const name = action.replace(/^tool:/, "");
-  const subject = [
-    "command",
-    "file_path",
-    "notebook_path",
-    "url",
-    "query",
-  ].find((k) => typeof args[k] === "string");
-  return subject ? `${name} \`${String(args[subject])}\`` : name;
 }
 
 /**
