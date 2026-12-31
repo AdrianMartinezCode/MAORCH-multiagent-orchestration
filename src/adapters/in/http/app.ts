@@ -43,6 +43,7 @@ import { agentRoutes } from "./agent-route.ts";
 import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
+import { mapErrors } from "./error.mapper.ts";
 import { externalRoutes } from "./external-route.ts";
 import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
 import { gateHook } from "./gate-route.ts";
@@ -155,6 +156,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   const stateOf = (id: string): AgentState => runState(runs.get(id));
   const app = new Hono();
+  mapErrors(app);
   app.use(
     "*",
     slowRequests({

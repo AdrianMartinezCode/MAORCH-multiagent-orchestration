@@ -235,7 +235,7 @@ it.each(
   const before = allTasks();
   await expect(
     taskCalls[name]({ ...deps, path, effects }),
-  ).rejects.toMatchObject({ code: "denied" });
+  ).rejects.toMatchObject({ kind: "denied" });
   expect(effects.effects).toEqual([]);
   expect(allTasks()).toEqual(before);
 });

@@ -5,8 +5,10 @@
 // trusted caller.
 
 import { staleThread } from "../../../core/app/dismiss.ts";
-import { readableTask, TaskError } from "../../../core/app/task-service.ts";
+import { readableTask } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
+import { DomainError } from "../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Question } from "../../../ports/store/question.ts";
@@ -35,7 +37,7 @@ export function proposeAnswer(
 ): { question: Question; taskId: string } {
   const { store } = deps;
   const q = store.questions.get(id);
-  const refused = new TaskError(
+  const refused = new RefusedError(
     `no pending question ${id} of yours`,
     "not_found",
   );
@@ -52,7 +54,7 @@ export function proposeAnswer(
   try {
     line = answerText(q, answer);
   } catch (e) {
-    if (e instanceof AnswerError) throw new TaskError(e.message, "bad_request");
+    if (e instanceof AnswerError) throw new RefusedError(e.message, "invalid");
     throw e;
   }
   const text = answer.text?.trim();
@@ -145,7 +147,7 @@ function inTreeOf(
     readableTask(store, caller, taskId);
     return true;
   } catch (e) {
-    if (e instanceof TaskError) return false;
+    if (e instanceof DomainError) return false;
     throw e;
   }
 }

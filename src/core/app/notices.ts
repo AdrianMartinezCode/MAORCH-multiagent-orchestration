@@ -1,6 +1,7 @@
 // Notices for outside sessions that follow tasks, agents and threads
 // (ADR 0118): read from the stored logs after each subscriber's cursor, so a
 // restart loses nothing. Actionable ones wake the session's Stop hook.
+
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
@@ -12,11 +13,12 @@ import type {
   SubscriptionLevel,
 } from "../../ports/store/subscription.ts";
 import type { Caller } from "../domain/caller.ts";
+import { DomainError } from "../shared/domain.error.ts";
+import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
 import { summarize } from "./approvals.ts";
 import { milestoneLine } from "./task-feed.ts";
-import { TaskError } from "./task-service.ts";
 
 /** Every notice line starts with this, so a session can tell them apart. */
 export const NOTICE_PREFIX = "[agentbus]";
@@ -104,7 +106,7 @@ export function parseTarget(
   const readable = (taskId: string) => {
     const task = store.tasks.get(taskId);
     if (!task || !readableChain(store, caller, task)) {
-      throw new TaskError(`no task ${taskId} of yours`, "not_found");
+      throw new RefusedError(`no task ${taskId} of yours`, "not_found");
     }
   };
   if (kind === "task" && id) {
@@ -113,24 +115,24 @@ export function parseTarget(
   }
   if (kind === "agent" && id) {
     if (!defs.hasAgent(id)) {
-      throw new TaskError(`no agent ${id}`, "not_found");
+      throw new RefusedError(`no agent ${id}`, "not_found");
     }
     return target;
   }
   if (kind === "thread" && id) {
     const taskId = Task.idOf(id);
     if (!taskId) {
-      throw new TaskError(
+      throw new RefusedError(
         "you may follow only the threads of your tasks: thread:task:<id>",
-        "bad_request",
+        "invalid",
       );
     }
     readable(taskId);
     return target;
   }
-  throw new TaskError(
+  throw new RefusedError(
     `bad target '${raw}': task:<id>, agent:<id> or thread:task:<id>`,
-    "bad_request",
+    "invalid",
   );
 }
 
@@ -184,7 +186,7 @@ export function claimSubscriptions(
       try {
         target = parseTarget(store, defs, who.caller, raw);
       } catch (e) {
-        if (!(e instanceof TaskError)) throw e;
+        if (!(e instanceof DomainError)) throw e;
         out.skipped.push(raw);
         continue;
       }

@@ -6,11 +6,12 @@
 import {
   createTask,
   readableTask,
-  TaskError,
   type TaskServiceDeps,
 } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
+import { DomainError } from "../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
@@ -58,7 +59,7 @@ export type GivenFeedback = {
   triageTask?: Task;
 };
 
-const bad = (msg: string) => new TaskError(msg, "bad_request");
+const bad = (msg: string) => new RefusedError(msg, "invalid");
 
 function text(v: unknown, name: string): string | undefined {
   if (v === undefined || v === null) return undefined;
@@ -92,7 +93,7 @@ export function feedbackAgent(
 function ratedTask(deps: TaskServiceDeps, caller: Caller, id: string): Task {
   if (caller !== "human") return readableTask(deps.store, caller, id);
   const task = deps.store.tasks.get(id);
-  if (!task) throw new TaskError(`no task ${id}`, "not_found");
+  if (!task) throw new RefusedError(`no task ${id}`, "not_found");
   return task;
 }
 
@@ -192,7 +193,7 @@ export async function giveFeedback(
       triageTask: triage,
     };
   } catch (e) {
-    if (!(e instanceof TaskError)) throw e;
+    if (!(e instanceof DomainError)) throw e;
     return {
       feedback: feedbackView(store, fb),
       next: `Stored as new, but its triage did not start: ${e.message}. Send it again later to retry.`,
@@ -228,7 +229,7 @@ export function rateSubtask(
   req: Omit<GiveFeedback, "source">,
 ): FeedbackView {
   const task = store.tasks.get(req.taskId);
-  if (!task) throw new TaskError(`no task ${req.taskId}`, "not_found");
+  if (!task) throw new RefusedError(`no task ${req.taskId}`, "not_found");
   if (task.parentTaskId !== currentTask) {
     throw bad(
       `task ${task.id} is not a subtask of your task ${currentTask}; rate only the subtasks you asked for`,

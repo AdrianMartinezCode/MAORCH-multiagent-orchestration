@@ -499,7 +499,7 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
         rating: "good",
         source: "reaction",
       }),
-    ).rejects.toMatchObject({ code: "bad_request" });
+    ).rejects.toMatchObject({ kind: "invalid" });
   });
 });
 

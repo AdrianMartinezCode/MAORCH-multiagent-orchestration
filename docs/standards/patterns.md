@@ -191,8 +191,9 @@ export function mapErrors(app: Hono) {
   app.onError((e, c) => {
     if (e instanceof ZodError) return c.json({ error: z.prettifyError(e) }, 400);
     if (e instanceof DomainError) return c.json({ error: e.message }, STATUS[e.kind]);
+    if (e instanceof HTTPException) return e.getResponse();
     console.error(e);
-    return c.json({ error: "internal error" }, 500);
+    return c.text("Internal Server Error", 500);
   });
 }
 ```

@@ -9,10 +9,11 @@ import {
 import { staleThread } from "../../../../../core/app/dismiss.ts";
 import {
   readableTask,
-  TaskError,
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { Approval } from "../../../../../ports/store/approval.ts";
@@ -37,7 +38,7 @@ function requireGrant(
 ): void {
   if (mayApprove(store, caller)) return;
   const name = caller.replace(/^external:/, "");
-  throw new TaskError(
+  throw new RefusedError(
     `${caller} may not decide approvals; the human grants it with pnpm cli external grant ${name}`,
     "denied",
   );
@@ -53,7 +54,7 @@ function inTreeOf(
     readableTask(store, caller, taskId);
     return true;
   } catch (e) {
-    if (e instanceof TaskError) return false;
+    if (e instanceof DomainError) return false;
     throw e;
   }
 }
@@ -96,7 +97,7 @@ export function callApprovalTool(
     return { approvals: approvalsOf(deps.store, caller) };
   }
   if (name !== "decide_approval") {
-    throw new TaskError(`unknown tool '${name}'`, "bad_request");
+    throw new RefusedError(`unknown tool '${name}'`, "invalid");
   }
   const { approval_id: id, approve, reason } = args;
   if (
@@ -104,13 +105,13 @@ export function callApprovalTool(
     typeof approve !== "boolean" ||
     (reason !== undefined && typeof reason !== "string")
   ) {
-    throw new TaskError(
+    throw new RefusedError(
       "expected approval_id (string), approve (true or false), reason? (string)",
-      "bad_request",
+      "invalid",
     );
   }
   if (!approvalsOf(deps.store, caller).some((a) => a.id === id)) {
-    throw new TaskError(`no pending approval ${id} of yours`, "not_found");
+    throw new RefusedError(`no pending approval ${id} of yours`, "not_found");
   }
   const { approval } = decideApproval(deps, id, approve, reason, caller);
   return { id: approval.id, status: approval.status };

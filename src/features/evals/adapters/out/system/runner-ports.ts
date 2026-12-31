@@ -1,6 +1,7 @@
 // The runner's task and command ports over the real task service and gate
 // (ADR 0162 §2, §4). A trial is a task created as `evals:<run>`; a case's
 // command goes through the gate as `eval_check(Target, Cmd)` before it runs.
+
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -9,11 +10,11 @@ import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import {
   cancelTask,
   createTask,
-  TaskError,
   type TaskServiceDeps,
   waitForFinal,
 } from "../../../../../core/app/task-service.ts";
 import { describeDecision } from "../../../../../core/domain/gate.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { Gate } from "../../../../../ports/gate.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
@@ -26,9 +27,9 @@ import type {
 /** How long one wait on a task lasts before the runner looks at the deadline again. */
 const WAIT_SLICE_SECONDS = 20;
 
-/** The service's reasons come as `TaskError`; anything else is a bug and goes up. */
+/** The service's reasons come as `RefusedError`; anything else is a bug and goes up. */
 const reason = (err: unknown) => {
-  if (err instanceof TaskError) return err.message;
+  if (err instanceof DomainError) return err.message;
   throw err;
 };
 

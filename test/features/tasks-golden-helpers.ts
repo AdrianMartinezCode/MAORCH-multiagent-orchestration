@@ -2,6 +2,7 @@
 // turns run one at a time on the native path (runTool) or the agentbus path
 // (the MCP endpoint), committed as the runner commits them, with a gate that
 // records the action term and task facts it decided on.
+
 import {
   existsSync,
   mkdirSync,
@@ -29,14 +30,12 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../src/core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../src/core/app/task-service.ts";
 import { type TaskOp, taskRunStarted } from "../../src/core/app/tasks.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Envelope } from "../../src/core/domain/types.ts";
+import { DomainError } from "../../src/core/shared/domain.error.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
@@ -435,8 +434,11 @@ export class TasksWorld {
     try {
       result = { task: await run() };
     } catch (err) {
-      if (!(err instanceof TaskError)) throw err;
-      result = { error: err.message, code: err.code };
+      if (!(err instanceof DomainError)) throw err;
+      result = {
+        error: err.message,
+        code: err.kind === "invalid" ? "bad_request" : err.kind,
+      };
     }
     return {
       call: label,

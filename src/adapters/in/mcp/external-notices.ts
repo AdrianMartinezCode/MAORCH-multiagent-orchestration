@@ -10,10 +10,8 @@ import {
   subscribe,
   waitingNow,
 } from "../../../core/app/notices.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { registry } from "../../../features/registry.ts";
 import type {
   Subscriber,
@@ -87,7 +85,7 @@ export function callNoticeTool(
   const raw = args.target;
   const targetOf = () => {
     if (typeof raw !== "string" || raw.trim() === "") {
-      throw new TaskError("'target' must be a non-empty string", "bad_request");
+      throw new RefusedError("'target' must be a non-empty string", "invalid");
     }
     return parseTarget(deps.store, deps.definitions, who.caller, raw);
   };
@@ -95,7 +93,7 @@ export function callNoticeTool(
     case "subscribe": {
       const level = args.level ?? "actionable";
       if (!LEVELS.includes(level as SubscriptionLevel)) {
-        throw new TaskError("'level' must be actionable or all", "bad_request");
+        throw new RefusedError("'level' must be actionable or all", "invalid");
       }
       const sub = subscribe(
         deps.store,
@@ -121,7 +119,7 @@ export function callNoticeTool(
     case "read_notices":
       return { notices: deliverNotices(deps.store, who) };
     default:
-      throw new TaskError(`unknown tool '${name}'`, "bad_request");
+      throw new RefusedError(`unknown tool '${name}'`, "invalid");
   }
 }
 

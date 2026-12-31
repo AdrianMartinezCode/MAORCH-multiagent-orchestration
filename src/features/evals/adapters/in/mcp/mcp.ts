@@ -6,12 +6,11 @@
 // read on every call and checked again when the tool runs. A session cannot pick
 // the run's budget (the default of the runner applies) or the held-out suite.
 // Reading a run needs no grant.
+
 import { subscribe } from "../../../../../core/app/notices.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../../../core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { mayApprove } from "../../../../approvals/adapters/in/mcp/mcp.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
@@ -25,7 +24,7 @@ import { reportDepsFor } from "./reports.ts";
 const REPORT_STATUSES = ["open", "investigating", "closed"] as const;
 
 const bad = (message: string): never => {
-  throw new TaskError(message, "bad_request");
+  throw new RefusedError(message, "invalid");
 };
 
 const text = (args: Record<string, unknown>, name: string): string => {
@@ -70,7 +69,7 @@ export function evalsExternal(
     async call(deps, caller, args) {
       if (!mayRun(deps, caller)) {
         const name = caller.replace(/^external:/, "");
-        throw new TaskError(
+        throw new RefusedError(
           `${caller} may not start eval runs; the human grants it with pnpm cli external grant ${name}`,
           "denied",
         );
@@ -111,7 +110,7 @@ export function evalsExternal(
     async call(deps, _caller, args) {
       const id = text(args, "run_id");
       const view = service(deps).getRun(id);
-      if (!view) throw new TaskError(`no run ${id}`, "not_found");
+      if (!view) throw new RefusedError(`no run ${id}`, "not_found");
       // An outside session may hand text to agents in task inputs: a held-out
       // run shows it totals only, as on the agents' own path (ADR 0167).
       return view.run.suite === "holdout" ? holdoutTotals(view) : view;
@@ -157,7 +156,7 @@ export function evalsExternal(
     async call(deps, caller, args) {
       if (!mayRun(deps, caller)) {
         const name = caller.replace(/^external:/, "");
-        throw new TaskError(
+        throw new RefusedError(
           `${caller} may not start judging; the human grants it with pnpm cli external grant ${name}`,
           "denied",
         );

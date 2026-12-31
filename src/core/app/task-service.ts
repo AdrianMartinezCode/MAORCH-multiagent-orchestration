@@ -28,6 +28,7 @@ import type {
   TeamId,
   TeamRole,
 } from "../domain/types.ts";
+import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type {
   TaskEvent,
@@ -100,15 +101,6 @@ export type TaskServiceDeps = {
   parallel?: number;
 };
 
-export class TaskError extends Error {
-  constructor(
-    message: string,
-    readonly code: "not_found" | "denied" | "bad_request" | "conflict",
-  ) {
-    super(message);
-  }
-}
-
 /** The events an outside watcher gets; tool calls and run starts stay on the page. */
 export const MILESTONES: readonly TaskEventType[] = [
   "task.state",
@@ -162,7 +154,7 @@ async function gated(
 function throwOnDeny(state: ChainState<TaskContext>): void {
   const result = state.result as NonNullable<ChainState["result"]>;
   if (result.decision !== "allow") {
-    throw new TaskError(describeDecision(result), "denied");
+    throw new RefusedError(describeDecision(result), "denied");
   }
 }
 
@@ -180,7 +172,7 @@ function apply(deps: TaskServiceDeps, ops: TaskOp[]): void {
 /** Throws unless the action fits the task (whose it is, its state). */
 function checkTask(deps: TaskServiceDeps, caller: Caller, action: Action) {
   const wrong = taskActionError(deps.store, action, caller);
-  if (wrong) throw new TaskError(wrong, "bad_request");
+  if (wrong) throw new RefusedError(wrong, "invalid");
 }
 
 /** The task, if `caller` created it or a task above it. */
@@ -191,7 +183,7 @@ export function readableTask(
 ): Task {
   const chain = store.tasks.chain(id);
   if (!chain[0] || !chain.some((t) => t.requestedBy === caller)) {
-    throw new TaskError(`no task ${id} of yours`, "not_found");
+    throw new RefusedError(`no task ${id} of yours`, "not_found");
   }
   return chain[0];
 }
@@ -249,13 +241,13 @@ export async function createTask(
     budgetUsd?: number;
   },
 ): Promise<Task> {
-  if (!req.input.trim()) throw new TaskError("input is empty", "bad_request");
+  if (!req.input.trim()) throw new RefusedError("input is empty", "invalid");
   // `team:<id>` becomes the team's lead before anything looks at the target (ADR 0096).
   const target = resolveTarget(deps.definitions, req.agent);
-  if ("error" in target) throw new TaskError(target.error, "not_found");
+  if ("error" in target) throw new RefusedError(target.error, "not_found");
   const { agent, team } = target;
   if (!deps.definitions.hasAgent(agent)) {
-    throw new TaskError(`unknown agent '${agent}'`, "not_found");
+    throw new RefusedError(`unknown agent '${agent}'`, "not_found");
   }
   checkTask(deps, caller, { kind: "create_task", agent, input: req.input });
   const ws = withTaskWorkspace(deps.workspace, deps.definitions, {
@@ -264,7 +256,7 @@ export async function createTask(
     input: req.input,
     ...(req.workspace !== undefined && { workspace: req.workspace }),
   });
-  if ("error" in ws) throw new TaskError(ws.error, "bad_request");
+  if ("error" in ws) throw new RefusedError(ws.error, "invalid");
   const { action } = ws;
   const facts = taskFacts(deps.store, caller);
   let id = "";
@@ -298,7 +290,7 @@ function checkAsked(deps: TaskServiceDeps, taskId: string, asked?: number) {
     .events(taskId, 0, 100_000)
     .findLast((e) => e.type === "task.state");
   if (last?.seq !== asked || last.data.state !== "input-required") {
-    throw new TaskError(
+    throw new RefusedError(
       `task ${taskId} no longer asks the question you answered`,
       "conflict",
     );

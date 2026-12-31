@@ -1,7 +1,9 @@
 // Tasks over HTTP (ADR 0070, 0138): the page lists, creates and watches tasks
 // as the human.
+
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
 import {
   HEARTBEAT_MS,
   pause,
@@ -12,17 +14,10 @@ import { RunReader } from "../../../../../core/app/queries/workflow-runs.ts";
 import {
   createTask,
   replyTask,
-  TaskError,
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
-
-const STATUS = {
-  not_found: 404,
-  denied: 403,
-  bad_request: 400,
-  conflict: 409,
-} as const;
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   const b = await c.req.json().catch(() => null);
@@ -32,8 +27,7 @@ async function body(c: Context): Promise<Record<string, unknown>> {
 }
 
 function fail(c: Context, e: unknown) {
-  if (e instanceof TaskError)
-    return c.json({ error: e.message }, STATUS[e.code]);
+  if (e instanceof DomainError) return refusal(c, e);
   throw e;
 }
 

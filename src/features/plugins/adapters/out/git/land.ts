@@ -127,7 +127,7 @@ function problem(change: Change, pinned: Set<string>): string | undefined {
 
 /**
  * Runs every check again against `args.sha`, then fast-forwards the checkout to
- * it. Throws a `TaskError` naming the cause and changes nothing when a check fails.
+ * it. Throws a `RefusedError` naming the cause and changes nothing when a check fails.
  */
 export function land(
   args: LandArgs,

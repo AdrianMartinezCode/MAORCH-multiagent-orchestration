@@ -9,7 +9,7 @@
 // built there (`wiring.ts`), and an `app/` file may not import its own adapters.
 import { resolve } from "node:path";
 import { pluginMarks } from "../../../../../core/app/task-guards.ts";
-import { TaskError } from "../../../../../core/app/task-service.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { managesPlugins } from "../../../app/field.ts";
 import { type LandArgs, land, prepareLand } from "../../out/git/land.ts";
@@ -207,7 +207,7 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
         }
       }
     } catch (e) {
-      if (e instanceof TaskError) return `error: ${e.message}`;
+      if (e instanceof DomainError) return `error: ${e.message}`;
       throw e;
     }
   },

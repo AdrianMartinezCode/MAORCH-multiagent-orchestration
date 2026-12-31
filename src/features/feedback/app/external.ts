@@ -3,7 +3,7 @@
 
 import { subscribe } from "../../../core/app/notices.ts";
 import { shownTask as shown } from "../../../core/app/queries/task-views.ts";
-import { TaskError } from "../../../core/app/task-service.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
@@ -14,7 +14,7 @@ const taskId = { type: "string", description: "The id create_task returned" };
 
 const str = (v: unknown, name: string): string => {
   if (typeof v !== "string" || v.trim() === "") {
-    throw new TaskError(`'${name}' must be a non-empty string`, "bad_request");
+    throw new RefusedError(`'${name}' must be a non-empty string`, "invalid");
   }
   return v.trim();
 };

@@ -1,15 +1,14 @@
 // The MCP server outside Claude sessions use to hand agents tasks (ADR 0066).
+
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../core/app/task-service.ts";
+import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { registry } from "../../../features/registry.ts";
 import type { ExternalTool } from "../../../features/types.ts";
 import type { Subscriber } from "../../../ports/store/subscription.ts";
@@ -82,7 +81,7 @@ async function callFeatureTool(
   signal?: AbortSignal,
 ): Promise<unknown> {
   const feature = registry.external.get(name);
-  if (!feature) throw new TaskError(`unknown tool '${name}'`, "bad_request");
+  if (!feature) throw new RefusedError(`unknown tool '${name}'`, "invalid");
   return feature.call(deps, who.caller, args, who.session, signal);
 }
 

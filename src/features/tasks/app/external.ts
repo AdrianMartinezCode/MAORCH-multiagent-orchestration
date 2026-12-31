@@ -1,5 +1,6 @@
 // Outside callers' task tools on `/mcp/external` (ADR 0066, 0138): each runs
 // the task service as `caller`; core attaches the session's notices.
+
 import { subscribe } from "../../../core/app/notices.ts";
 import {
   featureTaskView,
@@ -14,10 +15,10 @@ import {
   listAgents,
   listTasks,
   replyTask,
-  TaskError,
   waitForFinal,
   watchTask,
 } from "../../../core/app/task-service.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart, ExternalTool } from "../../types.ts";
 import {
@@ -27,7 +28,7 @@ import {
 
 const str = (v: unknown, name: string): string => {
   if (typeof v !== "string" || v.trim() === "") {
-    throw new TaskError(`'${name}' must be a non-empty string`, "bad_request");
+    throw new RefusedError(`'${name}' must be a non-empty string`, "invalid");
   }
   return v.trim();
 };
@@ -35,7 +36,7 @@ const str = (v: unknown, name: string): string => {
 const num = (v: unknown, name: string): number | undefined => {
   if (v === undefined) return undefined;
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
-    throw new TaskError(`'${name}' must be a number >= 0`, "bad_request");
+    throw new RefusedError(`'${name}' must be a number >= 0`, "invalid");
   }
   return v;
 };
@@ -74,7 +75,7 @@ const CALLS: Record<ExternalTaskName, ExternalTool["call"]> = {
   async list_tasks(deps, caller, args) {
     const open = args.open_only;
     if (open !== undefined && typeof open !== "boolean") {
-      throw new TaskError("'open_only' must be true or false", "bad_request");
+      throw new RefusedError("'open_only' must be true or false", "invalid");
     }
     // A pending question or approval in a task's thread: the task waits on
     // the human, which its state alone does not show (ADR 0174).
