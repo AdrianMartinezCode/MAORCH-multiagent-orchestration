@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -638,5 +639,99 @@ describe("applySweep push and pull request", () => {
     expect(entryOf(entries, item.folder).action).toBe("waiting");
     expect(originHeads()).not.toContain(item.target);
     expect(created).toEqual([]);
+  });
+});
+
+describe("the pre-push hook", () => {
+  const REFUSE = 'echo "no push today" >&2\nexit 1';
+
+  /** An executable shell script, in one of this file's throwaway repositories. */
+  function hook(cwd: string, path: string, script: string) {
+    write(cwd, path, `#!/bin/sh\n${script}\n`);
+    chmodSync(join(cwd, path), 0o755);
+  }
+
+  /** The file a passing hook writes to. */
+  const hookLog = () => join(root, "hook-ran");
+
+  const hookRanIn = () =>
+    existsSync(hookLog()) ? readFileSync(hookLog(), "utf8").trim() : null;
+
+  async function expectNothingPublished(item: Item, reason: RegExp) {
+    const before = originHeads();
+    const { gh, created } = fakeGh();
+    const entry = entryOf((await sweep(gh)).entries, item.folder);
+    expect(originHeads()).toEqual(before);
+    expect(created).toEqual([]);
+    expect(entry.action).toBe("kept");
+    expect(entry.reason).toMatch(reason);
+    expectIntact(item);
+  }
+
+  async function expectPublished(item: Item) {
+    const { gh, created } = fakeGh();
+    const entry = entryOf((await sweep(gh)).entries, item.folder);
+    expect(entry.action, entry.reason).toBe("pr-opened");
+    expect(git(origin, "rev-parse", item.target)).toBe(item.sha);
+    expect(created).toHaveLength(1);
+  }
+
+  it("keeps an item that a hook of a relative core.hooksPath refuses", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    hook(repo, ".husky/_/pre-push", REFUSE);
+    await expectNothingPublished(item, /no push today/);
+  });
+
+  it("runs a hook of a relative core.hooksPath in the main checkout", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    hook(repo, ".husky/_/pre-push", `pwd >> "${hookLog()}"`);
+    await expectPublished(item);
+    expect(hookRanIn()).toBe(repo);
+  });
+
+  it("runs the default hook in the main checkout", async () => {
+    const item = unpushed();
+    hook(
+      repo,
+      ".git/hooks/pre-push",
+      `git rev-parse --show-toplevel >> "${hookLog()}" || exit 1`,
+    );
+    await expectPublished(item);
+    expect(hookRanIn()).toBe(repo);
+  });
+
+  it("keeps an item when the hooks folder is missing in the main checkout", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    await expectNothingPublished(item, /hooks folder .* is missing/);
+  });
+
+  it("keeps an item when only its worktree has a pre-push hook", async () => {
+    const first = unpushed();
+    hook(first.wt, ".githooks/pre-push", REFUSE);
+    const sha = commit(first.wt, {});
+    const target = `agentbus/${first.id}-${sha.slice(0, 7)}`;
+    git(repo, "config", "core.hooksPath", ".githooks");
+    hook(repo, ".githooks/pre-commit", "exit 0");
+    await expectNothingPublished(
+      { ...first, sha, target },
+      /only the item's worktree has a pre-push hook/,
+    );
+  });
+
+  it("keeps an item of a bare repository with a relative hooks path", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.bare", "true");
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    hook(repo, ".husky/_/pre-push", REFUSE);
+    await expectNothingPublished(item, /hooks folder .* is missing/);
+  });
+
+  it("publishes an item of a bare repository without hooks", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.bare", "true");
+    await expectPublished(item);
   });
 });
