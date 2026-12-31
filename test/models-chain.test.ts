@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
-import {
-  ChainError,
-  ChainModel,
-  estimateTokens,
-} from "../src/core/app/models/chain.ts";
-import {
-  pickRoute,
-  RouterModel,
-  ruleMatches,
-} from "../src/core/app/models/router.ts";
+import { ChainModel } from "../src/core/app/models/chain.ts";
+import { RouterModel } from "../src/core/app/models/router.ts";
+import { ChainError } from "../src/core/model/domain/errors/chain.error.ts";
 import type {
   ModelEvent,
   ModelRequest,
   RouteContext,
 } from "../src/core/model/domain/model/model-call.ts";
+import { estimateTokens } from "../src/core/model/domain/model/model-chain.ts";
 import { Health } from "../src/core/model/domain/model/model-health.ts";
+import {
+  pickRoute,
+  ruleMatches,
+} from "../src/core/model/domain/model/model-route.ts";
 import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
 import { systemClock, testClock } from "./clock.ts";
 

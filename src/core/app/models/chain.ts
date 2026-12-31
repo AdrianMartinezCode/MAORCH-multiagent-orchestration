@@ -1,13 +1,19 @@
+import { ChainError } from "../../model/domain/errors/chain.error.ts";
 import type {
   Attempt,
   ModelEvent,
   ModelRequest,
 } from "../../model/domain/model/model-call.ts";
+import {
+  type ChainMember,
+  chainOrder,
+  chainQueue,
+  estimateTokens,
+  type SkipReason,
+  skipReason,
+} from "../../model/domain/model/model-chain.ts";
 import { classify } from "../../model/domain/model/model-error.ts";
-import type {
-  Health,
-  Unavailable,
-} from "../../model/domain/model/model-health.ts";
+import type { Health } from "../../model/domain/model/model-health.ts";
 import type { Strategy } from "../../model/domain/model/models-config.ts";
 import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
 import type { Clock } from "../../shared/clock.ts";
@@ -16,38 +22,7 @@ import type { Clock } from "../../shared/clock.ts";
 // cannot take the call, classify each failure, record every attempt.
 
 /** A chain member and what the chain knows about it. */
-export type Member = {
-  adapter: ModelGateway;
-  /** False: cannot call tools. */
-  tools?: boolean;
-  context?: number;
-};
-
-/** Characters / 4 over messages and tool schemas: rough, but enough to skip small windows. */
-export function estimateTokens(req: ModelRequest): number {
-  let chars = JSON.stringify(req.tools).length;
-  for (const m of req.messages) {
-    chars += m.content.length;
-    if (m.role !== "tool" && m.toolCalls)
-      chars += JSON.stringify(m.toolCalls).length;
-  }
-  return Math.ceil(chars / 4);
-}
-
-/** Every candidate failed, or one failed in a way no other could fix. */
-export class ChainError extends Error {
-  constructor(
-    readonly chain: string,
-    readonly attempts: Attempt[],
-    cause?: unknown,
-  ) {
-    const tried = attempts
-      .map((a) => `${a.model}: ${a.outcome}${a.reason ? ` (${a.reason})` : ""}`)
-      .join("; ");
-    super(`chain ${chain}: no model answered [${tried}]`, { cause });
-    this.name = "ChainError";
-  }
-}
+export type Member = ChainMember & { adapter: ModelGateway };
 
 type Done = Extract<ModelEvent, { type: "done" }>;
 
@@ -62,54 +37,33 @@ export class ChainModel implements ModelGateway {
     private readonly strategy: Strategy = "priority",
   ) {}
 
-  /** Members in the order this call tries them. */
-  private ordered(): Member[] {
-    const start =
-      this.strategy === "round-robin" ? this.calls % this.members.length : 0;
-    this.calls += 1;
-    return [...this.members.slice(start), ...this.members.slice(0, start)];
-  }
-
   /** Why a member is skipped for this request, if it is. */
   private skip(
     m: Member,
     req: ModelRequest,
     tokens: number,
-  ): { reason: string; until?: number } | undefined {
-    if (m.tools === false && req.tools.length > 0)
-      return { reason: "no_tools" };
-    if (m.context !== undefined && tokens > m.context)
-      return { reason: "context" };
-    const u: Unavailable | undefined = this.health.unavailable(m.adapter.id);
-    return u && { reason: u.reason, until: u.until };
+  ): SkipReason | undefined {
+    return skipReason(m, req, tokens, this.health.unavailable(m.adapter.id));
   }
 
   async *complete(req: ModelRequest): AsyncIterable<ModelEvent> {
     const tokens = estimateTokens(req);
     const attempts: Attempt[] = [];
-    const skipped: { m: Member; until: number }[] = [];
-    const ready: Member[] = [];
-    for (const m of this.ordered()) {
-      const s = this.skip(m, req, tokens);
-      if (!s) {
-        ready.push(m);
-        continue;
-      }
+    const ordered = chainOrder(this.members, this.strategy, this.calls++);
+    const verdicts = ordered.map((member) => ({
+      member,
+      skip: this.skip(member, req, tokens),
+    }));
+    for (const { member, skip } of verdicts) {
+      if (!skip) continue;
       attempts.push({
-        model: m.adapter.id,
+        model: member.adapter.id,
         outcome: "skipped",
-        reason: s.reason,
+        reason: skip.reason,
       });
-      // Cooling or over a limit may still answer; missing tools or context will not.
-      if (s.until !== undefined) skipped.push({ m, until: s.until });
     }
-    // Fail open: with nothing ready, try the skipped ones, soonest available first.
-    const queue =
-      ready.length > 0
-        ? ready
-        : skipped.sort((a, b) => a.until - b.until).map((s) => s.m);
 
-    for (const m of queue) {
+    for (const m of chainQueue(verdicts)) {
       const id = m.adapter.id;
       const started = this.clock.now();
       this.health.started(id);

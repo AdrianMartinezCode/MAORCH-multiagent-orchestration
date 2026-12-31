@@ -2,6 +2,10 @@ import type { ModelFactory } from "../../../ports/models.ts";
 import type { ModelEvent } from "../../model/domain/model/model-call.ts";
 import { Health } from "../../model/domain/model/model-health.ts";
 import {
+  type NameKind,
+  nameKind,
+} from "../../model/domain/model/model-name.ts";
+import {
   type ChainEntry,
   type ModelEntry,
   type ModelsConfig,
@@ -18,8 +22,6 @@ import { RouterModel } from "./router.ts";
 // round-robin position and every chain shares one health tracker.
 
 const DEFAULT_TIMEOUT_MS = 120_000;
-
-export type NameKind = "model" | "chain" | "router" | "inline";
 
 /** What the API and the CLI show; never a key, only whether it is set. */
 export type CatalogView = {
@@ -75,14 +77,7 @@ export class ModelCatalog {
   }
 
   kind(name: string): NameKind | undefined {
-    if (name in this.config.models) return "model";
-    if (name in this.config.chains) return "chain";
-    if (name in this.config.routers) return "router";
-    const parts = splitInline(name);
-    if (parts.length > 1 && parts.every((p) => p in this.config.models)) {
-      return "inline";
-    }
-    return undefined;
+    return nameKind(this.config, name);
   }
 
   /** The adapter for a name; throws on an unknown name, or a fixed model without its key. */

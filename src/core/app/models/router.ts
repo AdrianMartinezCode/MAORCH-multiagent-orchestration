@@ -1,50 +1,12 @@
 import type {
   ModelEvent,
   ModelRequest,
-  RouteContext,
 } from "../../model/domain/model/model-call.ts";
-import type {
-  RouterEntry,
-  RuleWhen,
-} from "../../model/domain/model/models-config.ts";
+import { pickRoute } from "../../model/domain/model/model-route.ts";
+import type { RouterEntry } from "../../model/domain/model/models-config.ts";
 import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
-import { estimateTokens } from "./chain.ts";
 
-// A task router (ADR 0062): the first rule whose conditions all hold picks the
-// target, else the default. Rules are evaluated on every model call.
-
-/** Whether every condition `when` gives holds for this call. */
-export function ruleMatches(
-  when: RuleWhen,
-  ctx: RouteContext | undefined,
-  tokens: number,
-): boolean {
-  if (when.agent && !(ctx && when.agent.includes(ctx.agent))) return false;
-  if (when.tags && !(ctx && when.tags.some((t) => ctx.tags.includes(t)))) {
-    return false;
-  }
-  if (when.from && !(ctx && when.from.includes(ctx.from))) return false;
-  if (when.match && !(ctx && new RegExp(when.match, "i").test(ctx.body))) {
-    return false;
-  }
-  if (when.minTokens !== undefined && tokens < when.minTokens) return false;
-  if (when.maxTokens !== undefined && tokens > when.maxTokens) return false;
-  return true;
-}
-
-/** The rule and target for a call. */
-export function pickRoute(
-  router: RouterEntry,
-  req: ModelRequest,
-): { rule: string; target: string } {
-  const tokens = estimateTokens(req);
-  for (const rule of router.rules) {
-    if (ruleMatches(rule.when, req.context, tokens)) {
-      return { rule: rule.name, target: rule.use };
-    }
-  }
-  return { rule: "default", target: router.default };
-}
+// A task router (ADR 0062). Rules are evaluated on every model call.
 
 export class RouterModel implements ModelGateway {
   constructor(
