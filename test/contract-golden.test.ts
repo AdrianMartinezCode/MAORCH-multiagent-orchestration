@@ -1,9 +1,10 @@
 // Characterization of the outside contract (HTTP here, MCP and the CLI in
 // test/contract/) over one seeded world, so a restructure that changes
 // behaviour shows as a diff of test/contract/*.json. Record with
-// `pnpm golden:record test/contract-golden.test.ts`, then `pnpm format`.
+// `pnpm golden:record test/contract-golden.test.ts`.
 // Cases named `[wrong-shape]` are the only ones whose wording may change.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { proposeChange } from "../src/features/memory/app/changes.ts";
@@ -854,12 +855,31 @@ const groups = [
   { file: golds("write"), cases: writes, more: [] },
 ];
 
+/** The writers use `JSON.stringify`; the repo's format is Biome's. */
+function formatGoldens() {
+  const dir = join(import.meta.dirname, "contract");
+  execFileSync(
+    join(import.meta.dirname, "..", "node_modules", ".bin", "biome"),
+    [
+      "format",
+      "--write",
+      ...readdirSync(dir)
+        .filter((f) => f.endsWith(".json"))
+        .map((f) => join(dir, f)),
+    ],
+    { stdio: "pipe" },
+  );
+}
+
 // One world for every area: the seed script runs once per process.
 let world: World;
 beforeAll(async () => {
   world = await buildWorld();
 }, 120_000);
-afterAll(() => world?.dispose());
+afterAll(() => {
+  world?.dispose();
+  if (process.env.GOLDEN_RECORD === "1") formatGoldens();
+});
 
 describe("http", () => {
   async function answer1(c: Case) {
