@@ -16,7 +16,7 @@ import {
   corePluginRoot,
   pluginRootOfAgent,
 } from "../src/core/plugin/domain/model/plugin-root.ts";
-import { fsProject } from "./support/agents.ts";
+import { entityDeps } from "../src/main/deps.ts";
 
 const repo = join(import.meta.dirname, "..");
 const only = (root: string) => ({
@@ -49,10 +49,10 @@ it("pluginRootOfAgent gives the root of the agents dir the agent folder is in", 
   );
 });
 
-it("fsProject carries the core plugin root of its agents dir", () => {
+it("the server's deps carry the core plugin root of its agents dir", () => {
   const agentsDir = join(tmp, "agents");
   mkdirSync(agentsDir);
-  expect(fsProject(agentsDir).root).toEqual(only(tmp));
+  expect(entityDeps(agentsDir, []).projectRoot).toEqual(only(tmp));
 });
 
 it("only plugin-root.ts derives a root with dirname of an agents or agent dir", () => {
