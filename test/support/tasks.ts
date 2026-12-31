@@ -8,6 +8,7 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { CancelThreadCommand } from "../../src/core/engine/cancel-thread/cancel-thread.command.ts";
 import {
   CommitTurnCommand,
   type TurnCommit,
@@ -171,6 +172,23 @@ export const commitTurn = (
 ) =>
   engineModule({ ...tasks, store, events }).commitTurn.execute(
     new CommitTurnCommand(turn),
+  );
+
+/** Cancels a thread with the use case `main` wires; `cancels` are its running turns. */
+export const cancelThread = (
+  {
+    store,
+    tasks,
+    cancels,
+  }: {
+    store: Parameters<typeof cancellingModule>[0]["store"];
+    tasks: Omit<Parameters<typeof cancellingModule>[0], "store" | "cancels">;
+    cancels?: RunningTurnRegistry;
+  },
+  thread: string,
+) =>
+  cancellingModule({ ...tasks, store, cancels }).cancelThread.execute(
+    new CancelThreadCommand(thread),
   );
 
 /** Ends a turn that did not commit, as a runner does. */

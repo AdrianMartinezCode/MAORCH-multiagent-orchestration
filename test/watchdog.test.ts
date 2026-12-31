@@ -9,7 +9,6 @@ import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
 import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
@@ -25,7 +24,11 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { releaseOrCancelled, taskPorts } from "./support/tasks.ts";
+import {
+  cancelThread,
+  releaseOrCancelled,
+  taskPorts,
+} from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -651,7 +654,6 @@ describe("work that is not stuck is left alone", () => {
         store: h.store,
         tasks: taskPorts(h.store),
         cancels: new RunningTurnRegistry(systemClock),
-        events: new EventBus(),
       },
       task.thread,
     );

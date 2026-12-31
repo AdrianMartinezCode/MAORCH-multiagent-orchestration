@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
 import {
   CANCELLED,
   RunningTurnRegistry,
@@ -15,7 +14,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, send, text } from "./harness.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { cancelThread, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -85,7 +84,6 @@ describe("cancelling a native turn", () => {
                 store: h.store,
                 tasks: taskPorts(h.store, events),
                 cancels,
-                events,
               },
               "t1",
             );

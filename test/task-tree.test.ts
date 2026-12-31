@@ -2,7 +2,6 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
 import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
@@ -14,7 +13,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { applyChanges, taskPorts } from "./support/tasks.ts";
+import { applyChanges, cancelThread, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -101,7 +100,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
     cancelThread(
-      { store: h.store, tasks: taskPorts(h.store, events), cancels, events },
+      { store: h.store, tasks: taskPorts(h.store, events), cancels },
       "task:t_a",
     );
     expect(state("t_a")).toBe("canceled");

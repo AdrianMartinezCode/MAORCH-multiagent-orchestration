@@ -8,7 +8,6 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
 import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
@@ -25,6 +24,7 @@ import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
 import {
   approvalApi,
+  cancelThread,
   decideApproval,
   taskApi,
   taskPorts,
@@ -88,7 +88,7 @@ describe("dismissal on cancel", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_c");
     cancelThread(
-      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
+      { store: h.store, tasks: taskPorts(h.store, bus) },
       "task:t_a",
     );
     expect(approval(a.id)?.status).toBe("rejected");
@@ -99,7 +99,7 @@ describe("dismissal on cancel", () => {
     const top = pendingApproval(h.store, "task:t_a", "one");
     const deep = pendingApproval(h.store, "task:t_c", "two");
     const res = cancelThread(
-      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
+      { store: h.store, tasks: taskPorts(h.store, bus) },
       "task:t_a",
     );
     expect(res.dismissed).toBe(2);

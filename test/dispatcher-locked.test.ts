@@ -5,7 +5,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/engine/when-free.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
@@ -17,7 +16,7 @@ import type {
 import { testClock } from "./clock.ts";
 import { enqueue as put } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { cancelThread, taskPorts } from "./support/tasks.ts";
 
 // A locked database around the dispatcher's writes about claimed messages (ADR 0187).
 
