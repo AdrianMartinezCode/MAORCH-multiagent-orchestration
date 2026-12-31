@@ -15,7 +15,8 @@ import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/lis
 import { GetAgentRulesQuery } from "../../../../core/gate/queries/get-agent-rules/get-agent-rules.query.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import type { LiveTurn } from "../../../../core/turn/domain/model/live-turn.ts";
-import type { TurnReader } from "../../../../core/turn/ports/out/turn.reader.ts";
+import type { GetAgentActivityPort } from "../../../../core/turn/ports/in/get-agent-activity.port.ts";
+import { GetAgentActivityQuery } from "../../../../core/turn/queries/get-agent-activity/get-agent-activity.query.ts";
 import { registry } from "../../../../features/registry.ts";
 import {
   defaultWorktreesDir,
@@ -28,10 +29,9 @@ import {
 } from "./agent-details.response.ts";
 
 export type FindAgentRouteDeps = {
-  /** Its activity, and what the instances list reads. */
-  store: { turnReader: Pick<TurnReader, "activity"> } & Parameters<
-    typeof listInstances
-  >[0]["store"];
+  /** What the instances list reads. */
+  store: Parameters<typeof listInstances>[0]["store"];
+  getAgentActivity: GetAgentActivityPort;
   findListing: FindAgentListingPort;
   /** For the instances list. */
   listSpecs: ListAgentSpecsPort;
@@ -97,7 +97,7 @@ export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
         `agent:${id}`,
         ...(team ? [`team:${team}`] : []),
       ]),
-      ...deps.store.turnReader.activity(id),
+      ...deps.getAgentActivity.execute(new GetAgentActivityQuery(id)),
     };
     return c.json(details);
   });

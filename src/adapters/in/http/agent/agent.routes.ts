@@ -15,13 +15,13 @@ export type AgentRoutesDeps = Omit<ListAgentsRouteDeps, "listListings"> &
       AgentUseCases,
       "listListings" | "findListing" | "listSpecs" | "loadTeams"
     >;
-    store: { turnReader: Parameters<typeof listTurnStepsRoute>[1] };
+    listTurnSteps: Parameters<typeof listTurnStepsRoute>[1];
   };
 
 export function agentRoutes(app: Hono, deps: AgentRoutesDeps): void {
   const { listListings, findListing, listSpecs, loadTeams } = deps.agents;
   listAgentsRoute(app, { ...deps, listListings });
   findAgentRoute(app, { ...deps, findListing, listSpecs, loadTeams });
-  listTurnStepsRoute(app, deps.store.turnReader);
+  listTurnStepsRoute(app, deps.listTurnSteps);
   listTeamsRoute(app, { loadTeams, workflows: deps.workflows });
 }

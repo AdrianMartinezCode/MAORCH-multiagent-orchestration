@@ -16,6 +16,7 @@ import {
   agentGateModule,
   gateQueriesModule,
 } from "../../src/main/gate.module.ts";
+import { turnModule } from "../../src/main/turn.module.ts";
 import type { Repositories } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
@@ -30,6 +31,8 @@ import {
 type Filled =
   | "listReachableAgents"
   | "getAgentRules"
+  | "getAgentActivity"
+  | "listTurnSteps"
   | "gateQueries"
   | "messages"
   | "tasks"
@@ -47,7 +50,10 @@ export function createApp({
   ...deps
 }: Omit<AppDeps, Filled> &
   Partial<Pick<AppDeps, Filled>> & {
-    store: Pick<Repositories, "decisions" | "gateTraces" | "traceSettings">;
+    store: Pick<
+      Repositories,
+      "decisions" | "gateTraces" | "traceSettings" | "turnReader"
+    >;
     project?: TestProject;
     /** What `prologDeps` gives; `main` wires the ports over it. */
     reachReader: ReachReader;
@@ -79,6 +85,7 @@ export function createApp({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
+    ...turnModule(deps.store.turnReader),
     gateQueries:
       deps.gateQueries ??
       gateQueriesModule({

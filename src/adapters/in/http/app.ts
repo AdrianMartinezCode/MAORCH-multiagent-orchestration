@@ -27,6 +27,8 @@ import {
   stateAfter,
   trackLiveTurns,
 } from "../../../core/turn/domain/model/live-turn.ts";
+import type { GetAgentActivityPort } from "../../../core/turn/ports/in/get-agent-activity.port.ts";
+import type { ListTurnStepsPort } from "../../../core/turn/ports/in/list-turn-steps.port.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -67,7 +69,7 @@ import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
 export type AppStore = FeatureStore &
-  Pick<Repositories, "turns" | "turnReader"> &
+  Pick<Repositories, "turns"> &
   ThreadReader &
   MetricsQueries &
   DbBrowser &
@@ -108,6 +110,9 @@ export type AppDeps = {
   listReachableAgents: ListReachableAgentsPort;
   /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
   getAgentRules: GetAgentRulesPort;
+  /** An agent's sessions, pending work and recent turns, built in `main/`. */
+  getAgentActivity: GetAgentActivityPort;
+  listTurnSteps: ListTurnStepsPort;
   /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
@@ -201,6 +206,8 @@ export function createApp(deps: AppDeps): Hono {
     workflows: deps.workflows,
     listPendingApprovals: deps.approvals.listPending,
     listPendingQuestions: deps.tasks.listPendingQuestions,
+    getAgentActivity: deps.getAgentActivity,
+    listTurnSteps: deps.listTurnSteps,
     agentsDir,
     listReachableAgents: deps.listReachableAgents,
     getAgentRules: deps.getAgentRules,
