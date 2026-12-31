@@ -5,7 +5,7 @@ import type { GrantApprovalsPort } from "../../../../core/external-caller/ports/
 import type { ListExternalCallersPort } from "../../../../core/external-caller/ports/in/list-external-callers.port.ts";
 import type { RemoveExternalCallerPort } from "../../../../core/external-caller/ports/in/remove-external-caller.port.ts";
 import type { TrustAnswersPort } from "../../../../core/external-caller/ports/in/trust-answers.port.ts";
-import { hookEntry } from "../notices-hook.ts";
+import { hookEntry } from "../subscription/notices-hook.ts";
 import { addExternalCallerCli } from "./add-external-caller.cli.ts";
 import { setGrant } from "./grant-approvals.cli.ts";
 import { listExternalCallersCli } from "./list-external-callers.cli.ts";

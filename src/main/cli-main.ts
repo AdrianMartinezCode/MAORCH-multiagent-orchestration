@@ -14,7 +14,7 @@ import { external } from "../adapters/in/cli/external-caller/external-caller.com
 import { gate } from "../adapters/in/cli/gate-command.ts";
 import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
-import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
+import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/gate-store.ts";

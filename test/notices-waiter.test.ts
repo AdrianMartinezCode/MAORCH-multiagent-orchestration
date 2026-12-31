@@ -9,13 +9,13 @@ import {
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { waitNoticesCommand } from "../src/adapters/in/cli/notices-command.ts";
+import { waitNoticesCommand } from "../src/adapters/in/cli/subscription/notices-command.ts";
 import {
   LOG_MAX_BYTES,
   logFile,
   logWaiter,
-} from "../src/adapters/in/cli/notices-log.ts";
-import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
+} from "../src/adapters/in/cli/subscription/notices-log.ts";
+import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";

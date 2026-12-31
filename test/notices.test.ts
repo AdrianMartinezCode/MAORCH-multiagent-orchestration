@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   sessionFrom,
   waitNoticesCommand,
-} from "../src/adapters/in/cli/notices-command.ts";
-import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
-import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
+} from "../src/adapters/in/cli/subscription/notices-command.ts";
+import { hookEntry } from "../src/adapters/in/cli/subscription/notices-hook.ts";
+import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
