@@ -1,10 +1,6 @@
 {
-  "src/adapters/in/http/agent/list-agents.route.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
   "src/adapters/in/http/app.ts": [
     "banned: store",
-    "import: src/core/message/ports/out/message.queue.ts",
     "import: src/core/message/ports/out/thread.reader.ts"
   ],
   "src/adapters/in/http/gate-api-route.ts": ["banned: store"],

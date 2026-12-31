@@ -15,6 +15,7 @@ import { PostHumanMessageUseCase } from "../core/message/commands/post-human-mes
 import { PostWebhookMessageUseCase } from "../core/message/commands/post-webhook-message/post-webhook-message.use-case.ts";
 import { SendMessageUseCase } from "../core/message/commands/send-message/send-message.use-case.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { CountQueuedMessagesPort } from "../core/message/ports/in/count-queued-messages.port.ts";
 import type { DismissAllStaleWaitsPort } from "../core/message/ports/in/dismiss-all-stale-waits.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { DismissThreadWaitsPort } from "../core/message/ports/in/dismiss-thread-waits.port.ts";
@@ -22,6 +23,8 @@ import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts"
 import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
+import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
@@ -50,6 +53,7 @@ export type MessageModule = {
 export type MessageEntries = {
   postHumanMessage: PostHumanMessagePort;
   postWebhookMessage: PostWebhookMessagePort;
+  countQueuedMessages: CountQueuedMessagesPort;
 };
 
 /** Built apart from `messageModule`, which exists before the agents do. */
@@ -62,7 +66,8 @@ export function messageEntries({
   ids,
 }: {
   message: Pick<MessageModule, "sendMessage">;
-  store: ConstructorParameters<typeof SqliteUnitOfWork>[0];
+  store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
+    Pick<MessageQueue, "queuedCounts">;
   agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
   agentsDir: string;
   events: EventPublisher;
@@ -86,6 +91,7 @@ export function messageEntries({
       unitOfWork,
       events,
     ),
+    countQueuedMessages: new CountQueuedMessagesUseCase(store),
   };
 }
 

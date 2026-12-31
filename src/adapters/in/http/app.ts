@@ -15,9 +15,9 @@ import {
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
 import { PostHumanMessageCommand } from "../../../core/message/commands/post-human-message/post-human-message.command.ts";
+import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
-import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
@@ -58,7 +58,6 @@ import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
 export type AppStore = FeatureStore &
-  Pick<MessageQueue, "queuedCounts"> &
   Pick<Repositories, "steps"> &
   ThreadReader &
   MetricsQueries &
@@ -73,6 +72,7 @@ export type AppDeps = {
   messages: {
     postHumanMessage: PostHumanMessagePort;
     postWebhookMessage: PostWebhookMessagePort;
+    countQueuedMessages: CountQueuedMessagesPort;
   };
   /** The features' task ports, and the reads the tools of an agentbus turn use. */
   tasks: FeatureDeps["tasks"] & TaskReads;
@@ -187,6 +187,7 @@ export function createApp(deps: AppDeps): Hono {
 
   agentRoutes(app, {
     store,
+    countQueuedMessages: deps.messages.countQueuedMessages,
     agents: deps.agents,
     workflows: deps.workflows,
     listPendingApprovals: deps.approvals.listPending,
