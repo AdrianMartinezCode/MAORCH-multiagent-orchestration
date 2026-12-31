@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
-import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
@@ -24,12 +24,12 @@ export async function seedGate(store: SqliteStore): Promise<void> {
     teamsDirFor(agentsDir),
   );
   const specs = loadSpecs(agentsDir);
-  const traced = createPrologGate({
+  const traced = new PrologActionPolicy({
     rules,
     agents: () => specs,
     traceMode: () => "all",
   });
-  const untraced = createPrologGate({
+  const untraced = new PrologActionPolicy({
     rules,
     agents: () => specs,
     traceMode: () => "off",

@@ -11,11 +11,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
-import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
-import {
-  createHandsTasks,
-  createReaches,
-} from "../src/adapters/out/swipl/reach.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
+import { PrologReachReader } from "../src/adapters/out/swipl/prolog-reach.reader.ts";
 import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
@@ -65,7 +62,7 @@ afterEach(() => vi.restoreAllMocks());
 /** A gate on its own engine, so its rules do not replace the shared ones. */
 const gateOn = async (rulesDir: string, agents: AgentSpec[] = []) => {
   const rules = new PrologRules(await PrologEngine.start(), rulesDir);
-  return createPrologGate({ rules, agents: () => agents });
+  return new PrologActionPolicy({ rules, agents: () => agents });
 };
 
 describe("reachable/2", () => {
@@ -110,7 +107,7 @@ describe("reachable/2", () => {
 
 describe("createReaches", () => {
   it("maps every agent to the others it can reach", () => {
-    const reaches = createReaches({
+    const reaches = new PrologReachReader({
       rules: new PrologRules(engine, RULES_DIR),
       agents: () => [
         spec("planner", ["writer"]),
@@ -118,7 +115,7 @@ describe("createReaches", () => {
         spec("coder", []),
       ],
     });
-    expect(reaches()).toEqual({
+    expect(reaches.messages()).toEqual({
       coder: [],
       planner: ["coder", "writer"],
       writer: ["coder", "planner"],
@@ -128,7 +125,7 @@ describe("createReaches", () => {
 
 describe("createHandsTasks (ADR 0104)", () => {
   it("follows accepts_tasks_from, and a lead's team route still needs the member to accept", () => {
-    const hands = createHandsTasks({
+    const hands = new PrologReachReader({
       rules: new PrologRules(engine, RULES_DIR),
       agents: () => [
         spec("lead", [], { team: "dev", teamRole: "lead" }),
@@ -145,7 +142,7 @@ describe("createHandsTasks (ADR 0104)", () => {
         spec("ops", [], { acceptsTasksFrom: ["lead", "external:*"] }),
       ],
     });
-    expect(hands()).toEqual({
+    expect(hands.tasks()).toEqual({
       lead: ["coder", "ops"],
       coder: [],
       tester: ["coder"],
@@ -154,10 +151,10 @@ describe("createHandsTasks (ADR 0104)", () => {
   });
 
   it("applies each agent's own rules: the real roster", async () => {
-    const hands = createHandsTasks({
+    const hands = new PrologReachReader({
       rules: new PrologRules(await PrologEngine.start(), RULES_DIR, "agents"),
       agents: () => loadSpecs("agents"),
-    })();
+    }).tasks();
     expect(hands.lead).toEqual([
       "architect",
       "builder",

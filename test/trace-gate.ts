@@ -4,9 +4,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { specLoader } from "../src/adapters/out/definitions/spec-cache.ts";
 import {
-  createPrologGate,
+  PrologActionPolicy,
   type TraceMode,
-} from "../src/adapters/out/swipl/gate.ts";
+} from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
@@ -34,7 +34,7 @@ export function tracedGate(
     agentsDir,
     opts.teamsDir ?? teamsDirFor(agentsDir),
   );
-  const gate = createPrologGate({
+  const gate = new PrologActionPolicy({
     rules,
     // As the production gate: read again only after a file changes (ADR 0176).
     agents: specLoader(agentsDir, []),

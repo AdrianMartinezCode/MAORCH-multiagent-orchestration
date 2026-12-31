@@ -22,7 +22,7 @@ export const cancelTaskTool = {
     const { task_id } = parseArgs(schema, args);
     return taskResponse(
       await deps.tasks.cancelTask.execute(
-        new CancelTaskCommand(caller, task_id, "external"),
+        new CancelTaskCommand(caller, task_id),
       ),
     );
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import {
   describeDecision,
@@ -10,7 +10,7 @@ import { CASE_AGENTS, GATE_CASES } from "./gate.cases.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 
 describe("gate (rules/gate.pl)", () => {
-  const gate = createPrologGate({
+  const gate = new PrologActionPolicy({
     rules: new PrologRules(engine, RULES_DIR),
     agents: () => CASE_AGENTS,
   });

@@ -17,31 +17,13 @@ import type {
   Affected,
   Entity,
   EntitySummary,
+  RulesVersion,
 } from "../../../core/gate/domain/model/rule-entity.ts";
-import { DECISION_FACTS } from "./action-parse.ts";
+import type { RuleReader } from "../../../core/gate/ports/out/rule.reader.ts";
 import { factText } from "./fact-text.ts";
 import { agentFacts } from "./facts.ts";
 import type { PrologRules } from "./rules.ts";
 import { clauseRefOf } from "./trace.ts";
-
-type Inventory = { name: string; kind: string; file: string }[];
-
-const loadInventory = (rulesDir: string): Inventory => {
-  try {
-    return JSON.parse(readFileSync(join(rulesDir, "inventory.json"), "utf8"));
-  } catch {
-    return [];
-  }
-};
-
-/** `name/arity` of the facts an agent's spec gives (not the decision's own). */
-export function agentFactPreds(rulesDir: string): Set<string> {
-  return new Set(
-    loadInventory(rulesDir)
-      .filter((e) => e.kind === "fact" && !DECISION_FACTS.has(e.name))
-      .map((e) => e.name),
-  );
-}
 
 type Clause = { ref: ClauseRef; text: string };
 type Parsed = { clauses: Clause[]; error?: { line: number; message: string } };
@@ -66,7 +48,7 @@ const entityOf = (repo: string): string => {
 
 const unquote = (s: string) => s.replace(/^'(.*)'$/, "$1");
 
-export class RulesBrowser {
+export class PrologRuleReader implements RuleReader {
   /** Parsed files by repo path, valid while the hash matches. */
   private readonly cache = new Map<string, { hash: string; parsed: Parsed }>();
 
@@ -74,6 +56,15 @@ export class RulesBrowser {
     private readonly rules: PrologRules,
     private readonly agents: () => AgentSpec[],
   ) {}
+
+  version(): RulesVersion {
+    this.rules.load();
+    return this.rules.version();
+  }
+
+  agentIds(): string[] {
+    return this.agents().map((s) => s.id);
+  }
 
   entities(): EntitySummary[] {
     return this.ids().map((id) => this.summary(id));

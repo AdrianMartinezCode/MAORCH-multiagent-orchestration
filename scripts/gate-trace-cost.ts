@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import Database from "better-sqlite3";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
-import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import type { GateDecision } from "../src/core/gate/domain/model/gate-result.ts";
@@ -68,9 +68,9 @@ export async function measure(agentIds?: string[]): Promise<Sample[]> {
   );
   let grant = false;
   const base = { rules, agents: () => specs, granted: () => grant };
-  const plain = createPrologGate(base);
-  const detail = createPrologGate({ ...base, traceMode: () => "off" });
-  const traced = createPrologGate({ ...base, traceMode: () => "all" });
+  const plain = new PrologActionPolicy(base);
+  const detail = new PrologActionPolicy({ ...base, traceMode: () => "off" });
+  const traced = new PrologActionPolicy({ ...base, traceMode: () => "all" });
   const out: Sample[] = [];
   for (const spec of specs) {
     if (agentIds && !agentIds.includes(spec.id)) continue;

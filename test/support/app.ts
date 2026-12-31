@@ -7,7 +7,12 @@ import {
 } from "../../src/adapters/in/http/app.ts";
 import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
 import type { EntityDeps } from "../../src/core/app/act.ts";
+import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
+import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
+import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
+import { agentGateModule, explainerOf } from "../../src/main/gate.module.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
@@ -19,6 +24,9 @@ import {
 
 /** The fields filled in from the project when a test gives none. */
 type Filled =
+  | "listReachableAgents"
+  | "getAgentRules"
+  | "explainer"
   | "messages"
   | "tasks"
   | "approvals"
@@ -28,11 +36,20 @@ type Filled =
 
 export function createApp({
   project: given,
+  reachReader,
+  rulesDir,
+  explainedPolicy,
+  ruleReader,
   ...deps
 }: Omit<AppDeps, Filled> &
-  Partial<Pick<AppDeps, Filled>> & { project?: TestProject }): ReturnType<
-  typeof app
-> {
+  Partial<Pick<AppDeps, Filled>> & {
+    project?: TestProject;
+    /** What `prologDeps` gives; `main` wires the ports over it. */
+    reachReader: ReachReader;
+    rulesDir?: string;
+    explainedPolicy?: ExplainedActionPolicy;
+    ruleReader?: RuleReader;
+  }): ReturnType<typeof app> {
   // One bus for both, or what the use cases announce is lost.
   const events = deps.events ?? new EventBus();
   const project = given ?? fsProject(deps.agentsDir, [], deps.memoryRoot);
@@ -53,6 +70,14 @@ export function createApp({
   return app({
     ...entities,
     events,
+    ...agentGateModule({
+      reachReader,
+      agentRuleReader: new PrologAgentRuleReader(rulesDir),
+    }),
+    ...(explainedPolicy &&
+      ruleReader && {
+        explainer: explainerOf(explainedPolicy, ruleReader),
+      }),
     messages:
       deps.messages ??
       messageApi({

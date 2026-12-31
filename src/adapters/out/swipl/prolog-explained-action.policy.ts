@@ -8,24 +8,22 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
 import { MatrixTooLargeError } from "../../../core/gate/domain/errors/matrix-too-large.error.ts";
 import { UnknownGateAgentError } from "../../../core/gate/domain/errors/unknown-gate-agent.error.ts";
-import type {
-  ExplainRequest,
-  Explanation,
-  Matrix,
-  MatrixRequest,
-} from "../../../core/gate/domain/model/explanation.ts";
-import type { D, Trace } from "../../../core/gate/domain/model/gate-trace.ts";
-import { checkAction, DECISION_FACTS, parseFact } from "./action-parse.ts";
-import type { Fact } from "./engine.ts";
-import { agentFactPreds, RulesBrowser } from "./entities.ts";
-import { factText } from "./fact-text.ts";
-import { agentFacts as specFacts } from "./facts.ts";
-import { plainOf } from "./gate.ts";
 import {
-  type GateExplainer,
+  type ExplainRequest,
+  type Explanation,
   MATRIX_MAX_ACTIONS,
   MATRIX_MAX_AGENTS,
-} from "./gate-explain.ts";
+  type Matrix,
+  type MatrixRequest,
+} from "../../../core/gate/domain/model/explanation.ts";
+import type { D, Trace } from "../../../core/gate/domain/model/gate-trace.ts";
+import type { ExplainedActionPolicy } from "../../../core/gate/ports/out/explained-action.policy.ts";
+import { checkAction, DECISION_FACTS, parseFact } from "./action-parse.ts";
+import type { Fact } from "./engine.ts";
+import { factText } from "./fact-text.ts";
+import { agentFacts as specFacts } from "./facts.ts";
+import { agentFactPreds } from "./inventory.ts";
+import { plainOf } from "./plain-answer.ts";
 import type { PrologRules } from "./rules.ts";
 import { buildTrace, DEFAULT_NODE_CAP, runTraceText } from "./trace-query.ts";
 import type { PlainSteps } from "./trace-steps.ts";
@@ -39,37 +37,14 @@ const RULES_ERROR = { decision: "deny" as D, rule: "rules_error/0" };
 
 const fact = (name: string): Fact => ({ name, args: [] });
 
-export class PrologExplainer implements GateExplainer {
-  private readonly browser: RulesBrowser;
+export class PrologExplainedActionPolicy implements ExplainedActionPolicy {
   private readonly agentPreds: ReadonlySet<string>;
 
   constructor(
     private readonly rules: PrologRules,
     private readonly agents: () => AgentSpec[],
   ) {
-    this.browser = new RulesBrowser(rules, agents);
     this.agentPreds = agentFactPreds(rules.dir);
-  }
-
-  version() {
-    this.rules.load();
-    return this.rules.version();
-  }
-
-  agentIds(): string[] {
-    return this.agents().map((s) => s.id);
-  }
-
-  entities() {
-    return this.browser.entities();
-  }
-
-  entity(id: string) {
-    return this.browser.entity(id);
-  }
-
-  affected(query: { rule?: string; pred?: string }) {
-    return this.browser.affected(query);
   }
 
   explain(req: ExplainRequest): Explanation {
@@ -124,7 +99,7 @@ export class PrologExplainer implements GateExplainer {
     }
   }
 
-  matrix(req: MatrixRequest): Matrix {
+  compare(req: MatrixRequest): Matrix {
     const specs = this.agents();
     const ids = req.agents ?? specs.map((s) => s.id);
     if (

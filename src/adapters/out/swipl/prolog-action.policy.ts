@@ -4,7 +4,6 @@
 // the same synchronous block, and compares the two (rules/core/trace.pl).
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import { RulesLoadError } from "../../../core/gate/domain/errors/rules-load.error.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
 import {
@@ -20,6 +19,8 @@ import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts
 import type { Fact } from "./engine.ts";
 import { factText } from "./fact-text.ts";
 import { actionKey, actionTerm, contextFacts, specFactsOf } from "./facts.ts";
+import { type Answer, plainOf } from "./plain-answer.ts";
+import { reportRulesError } from "./report-rules-error.ts";
 import type { PrologRules } from "./rules.ts";
 import { buildTrace, DEFAULT_NODE_CAP, runTrace } from "./trace-query.ts";
 import type { PlainSteps } from "./trace-steps.ts";
@@ -46,7 +47,6 @@ export type Granted = (agent: string, key: string) => boolean;
 const GRANTED: Fact = { name: "granted", args: [] };
 
 const RULES_ERROR: GateResult = { decision: "deny", rule: "rules_error/0" };
-const DECISIONS = new Set<string>(["allow", "deny", "ask"]);
 
 // decide_steps/5 is decide/4 with the answer after each step. A rules folder
 // without it (a test's stand-in decide/4) still decides, with no steps.
@@ -57,18 +57,14 @@ const DECIDE =
   "; decide(Agent, Action, D, R), Steps = [] ), " +
   "format(atom(Term), '~q', [Action])";
 
-/** Prints an error unless the rules loader already did. */
-export function reportRulesError(err: unknown): void {
-  if (err instanceof RulesLoadError) return;
-  process.stderr.write(`gate: rules_error: ${String(err)}\n`);
-}
+export class PrologActionPolicy implements ActionPolicy {
+  constructor(private readonly options: PrologGateOptions) {}
 
-type Answer = { decision: GateResult["decision"]; rule: string };
-
-export function createPrologGate(options: PrologGateOptions): ActionPolicy {
-  const { rules, agents, granted } = options;
-  const wantDetail = options.detail === true || options.traceMode !== undefined;
-  const decide = async (input: GateInput): Promise<GateResult> => {
+  async decide(input: GateInput): Promise<GateResult> {
+    const options = this.options;
+    const { rules, agents, granted } = options;
+    const wantDetail =
+      options.detail === true || options.traceMode !== undefined;
     // Synchronous from here to the answer, so calls cannot interleave.
     let agentFacts: Fact[] = [];
     let context: Fact[] = [];
@@ -107,31 +103,7 @@ export function createPrologGate(options: PrologGateOptions): ActionPolicy {
         trace: asserted ? { agentFacts, context } : undefined,
       }),
     };
-  };
-  return { decide };
-}
-
-export function plainOf(
-  found: ReturnType<PrologRules["engine"]["once"]>,
-): PlainSteps {
-  const decision = found?.D;
-  const rule = found?.R;
-  if (typeof decision !== "string" || !DECISIONS.has(decision)) {
-    throw new Error(`decide/4 gave no decision: ${JSON.stringify(found)}`);
   }
-  if (typeof rule !== "string") {
-    throw new Error(`decide/4 gave no rule: ${JSON.stringify(found)}`);
-  }
-  const final: Answer = { decision: decision as Answer["decision"], rule };
-  const s = found?.Steps;
-  if (!Array.isArray(s) || s.length !== 6) {
-    return { after: [final, final, final], final };
-  }
-  const at = (i: number): Answer => ({
-    decision: s[i] as Answer["decision"],
-    rule: s[i + 1] as string,
-  });
-  return { after: [at(0), at(2), at(4)], final };
 }
 
 type Outcome = {

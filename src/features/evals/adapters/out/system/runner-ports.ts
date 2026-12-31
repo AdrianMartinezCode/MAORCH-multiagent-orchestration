@@ -41,7 +41,6 @@ export function evalTasks(deps: FeatureDeps, worktreesDir: string): EvalTasks {
             req.requestedBy,
             req.target,
             req.input,
-            "external",
             req.workspace,
             req.budgetUsd,
           ),
@@ -80,7 +79,7 @@ export function evalTasks(deps: FeatureDeps, worktreesDir: string): EvalTasks {
     async cancel(id) {
       try {
         await deps.tasks.cancelTask.execute(
-          new CancelTaskCommand(requester(id), id, "external"),
+          new CancelTaskCommand(requester(id), id),
         );
       } catch (err) {
         reason(err);

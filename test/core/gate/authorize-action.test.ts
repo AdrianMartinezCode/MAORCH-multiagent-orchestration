@@ -3,23 +3,25 @@ import { newEffectSink } from "../../../src/core/app/chain/run.ts";
 import { AuthorizeActionCommand } from "../../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
 import { AuthorizeActionUseCase } from "../../../src/core/gate/commands/authorize-action/authorize-action.use-case.ts";
 import { ActionDeniedError } from "../../../src/core/gate/domain/errors/action-denied.error.ts";
+import { recordingEffects } from "../../support/tasks.ts";
 import { RecordingAuditLog } from "../fakes/recording-audit.log.ts";
 
 function setup(decision: "allow" | "deny") {
   const auditLog = new RecordingAuditLog();
   const effects = newEffectSink();
-  const useCase = new AuthorizeActionUseCase(
-    { decide: async () => ({ decision, rule: "r", reason: "because" }) },
-    auditLog,
+  const useCase = recordingEffects(
+    new AuthorizeActionUseCase(
+      { decide: async () => ({ decision, rule: "r", reason: "because" }) },
+      auditLog,
+    ),
     effects,
   );
   const run = () =>
     useCase.execute(
-      new AuthorizeActionCommand(
-        "boss",
-        { kind: "cancel_task", taskId: "t_1" },
-        "http",
-      ),
+      new AuthorizeActionCommand("boss", {
+        kind: "cancel_task",
+        taskId: "t_1",
+      }),
     );
   return { run, rows: auditLog.rows, effects };
 }

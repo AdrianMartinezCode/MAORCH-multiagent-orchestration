@@ -14,6 +14,8 @@ import {
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
+import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
@@ -39,7 +41,6 @@ import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
-import type { Reaches } from "../../out/swipl/reach.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -106,16 +107,14 @@ export type AppDeps = {
   ids: Ids;
   /** Normalises the folder a new task names; git on this machine by default. */
   workspace?: Workspace;
-  /** Which agents each agent can reach, from `reachable/2`. */
-  reaches: Reaches;
-  /** Which agents each agent may hand a task to, from `hands_task/2` (ADR 0104); none by default. */
-  handsTasks?: Reaches;
+  /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */
+  listReachableAgents: ListReachableAgentsPort;
+  /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
+  getAgentRules: GetAgentRulesPort;
   /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
   webDir?: string;
-  /** The gate's rules folder, listed in agent details (ADR 0045). */
-  rulesDir?: string;
   /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
   worktreesDir?: string;
   /** Running turns, so cancelling a thread stops them (ADR 0058). */
@@ -206,10 +205,9 @@ export function createApp(deps: AppDeps): Hono {
     listPendingApprovals: deps.approvals.listPending,
     listPendingQuestions: deps.tasks.listPendingQuestions,
     agentsDir,
-    reaches: deps.reaches,
-    ...(deps.handsTasks && { handsTasks: deps.handsTasks }),
+    listReachableAgents: deps.listReachableAgents,
+    getAgentRules: deps.getAgentRules,
     ...(deps.models && { models: deps.models }),
-    ...(deps.rulesDir !== undefined && { rulesDir: deps.rulesDir }),
     ...(deps.worktreesDir !== undefined && {
       worktreesDir: deps.worktreesDir,
     }),

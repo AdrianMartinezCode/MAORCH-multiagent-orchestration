@@ -289,7 +289,7 @@ export function gateApiRoutes(
     if (!explainer) return noEngine(c);
     try {
       return c.json(
-        explainer.matrix(matrixBody(await c.req.json().catch(() => null))),
+        explainer.compare(matrixBody(await c.req.json().catch(() => null))),
       );
     } catch (err) {
       return failed(c, err);

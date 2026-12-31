@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
-import { createPrologGate } from "../src/adapters/out/swipl/gate.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
@@ -137,7 +137,7 @@ describe("the project's rules", () => {
     return {
       dir,
       engine,
-      gate: createPrologGate({ rules, agents: () => [spec] }),
+      gate: new PrologActionPolicy({ rules, agents: () => [spec] }),
     };
   }
 

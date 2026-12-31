@@ -1,4 +1,3 @@
-import type { ActionOrigin } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
 import type { Subscriber } from "../../domain/model/subscription.ts";
 
 export class CreateFollowedTaskCommand {
@@ -8,7 +7,6 @@ export class CreateFollowedTaskCommand {
     /** An agent id, or `team:<id>`. */
     readonly agent: string,
     readonly input: string,
-    readonly via: ActionOrigin,
     readonly workspace?: string,
   ) {}
 }

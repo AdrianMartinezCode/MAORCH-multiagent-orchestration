@@ -19,13 +19,13 @@ export class CancelTaskUseCase implements CancelTaskPort {
     private readonly tasks: Pick<TaskRepository, "get" | "chain">,
   ) {}
 
-  async execute({ caller, taskId, origin }: CancelTaskCommand): Promise<Task> {
+  async execute({ caller, taskId }: CancelTaskCommand): Promise<Task> {
     const action: Action = { kind: "cancel_task", taskId };
     this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     // Its own task or one below it; the gate decides on another's (ADR 0090).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(
-      new AuthorizeActionCommand(caller, action, origin, { relation }),
+      new AuthorizeActionCommand(caller, action, { relation }),
     );
     this.changeTasks.execute(
       new ChangeTasksCommand([{ op: "cancel", taskId, by: caller }]),

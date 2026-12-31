@@ -121,7 +121,9 @@ describe("the gate over plugin roots", () => {
   });
 
   it("knows a plugin agent and who it can reach", () => {
-    expect(deps.reaches()["audio.mixer"]).toEqual(["audio.reviewer"]);
+    expect(deps.reachReader.messages()["audio.mixer"]).toEqual([
+      "audio.reviewer",
+    ]);
   });
 
   it("decides a plugin agent's message by its can_message", async () => {

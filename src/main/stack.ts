@@ -28,6 +28,7 @@ import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
@@ -59,7 +60,7 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
-import { gateModule } from "./gate.module.ts";
+import { agentGateModule, explainerOf, gateModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
@@ -219,7 +220,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
           openaiModelFactory,
         ));
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
-  const { gate, reaches, handsTasks, explainer } = prologDeps({
+  const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,
     agentsDir,
@@ -290,10 +291,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     workspace,
     gate,
     approvals,
-    reaches,
-    handsTasks,
-    explainer,
-    rulesDir,
+    ...agentGateModule({
+      reachReader,
+      agentRuleReader: new PrologAgentRuleReader(rulesDir),
+    }),
+    explainer: explainerOf(explainedPolicy, ruleReader),
     webhooks: sources.webhooks,
     ...(catalog && { models: catalog }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),

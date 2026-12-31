@@ -5,7 +5,6 @@
   "src/core/app/chain/core-steps.ts",
   "src/core/app/chain/hook-steps.ts",
   "src/core/app/chain/run.ts",
-  "src/core/app/chain/task-steps.ts",
   "src/core/app/chain/types.ts",
   "src/core/app/code-tool.ts",
   "src/core/app/commit.ts",

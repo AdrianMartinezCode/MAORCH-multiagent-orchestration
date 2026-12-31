@@ -141,20 +141,6 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
   // removes these two.
   ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],
   ["src/core/engine/task-tools/prepare-task.ts", "src/core/app/chain/types.ts"],
-  // The gate runs today's chain until E6 replaces it with a policy and a log;
-  // E6 removes these three.
-  [
-    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
-    "src/core/app/chain/run.ts",
-  ],
-  [
-    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
-    "src/core/app/chain/task-steps.ts",
-  ],
-  [
-    "src/core/gate/commands/authorize-action/authorize-action.use-case.ts",
-    "src/core/app/chain/types.ts",
-  ],
 ];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
