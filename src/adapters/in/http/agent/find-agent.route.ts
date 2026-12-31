@@ -21,7 +21,7 @@ import { agentFacts } from "../../../out/swipl/facts.ts";
 import type { Reaches } from "../../../out/swipl/reach.ts";
 import { ruleNames } from "../../../out/swipl/rules.ts";
 import {
-  type AgentDetails,
+  type AgentDetailsResponse,
   brokenDefinitionResponse,
   definitionResponse,
 } from "./agent-details.response.ts";
@@ -64,21 +64,20 @@ export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
     const id = c.req.param("id");
     const agent = deps.findListing.execute(new FindAgentListingQuery(id));
     if (!agent) return c.json({ error: `no agent '${id}'` }, 404);
-    let definition: AgentDetails["definition"];
+    let definition: AgentDetailsResponse["definition"];
     let facts: string[] = [];
     let specTeam: string | undefined;
-    try {
-      if (!agent.spec) throw agent.error;
+    // A broken agent.md still shows its activity.
+    if (!agent.spec) {
+      definition = brokenDefinitionResponse(agent.error);
+    } else {
       definition = definitionResponse(agent.spec);
       facts = agentFacts([agent.spec]).map(fact);
       specTeam = agent.spec.team;
-    } catch (e) {
-      // A broken agent.md still shows its activity.
-      definition = brokenDefinitionResponse(e);
     }
     const { teams } = deps.loadTeams.execute(new LoadTeamsQuery());
     const team = teamRoles(teams).get(id)?.team ?? specTeam;
-    const details: AgentDetails = {
+    const details: AgentDetailsResponse = {
       id,
       definition,
       // Each feature's view, at this key position (ADR 0132).

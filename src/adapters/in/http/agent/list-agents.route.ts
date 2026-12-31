@@ -16,7 +16,11 @@ import type { ListPendingQuestionsPort } from "../../../../core/question/ports/i
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { Reaches } from "../../../out/swipl/reach.ts";
-import { agentResponse, brokenAgentResponse } from "./agent.response.ts";
+import {
+  type AgentResponse,
+  agentResponse,
+  brokenAgentResponse,
+} from "./agent.response.ts";
 
 export type ListAgentsRouteDeps = {
   store: Pick<MessageQueue, "queuedCounts">;
@@ -51,39 +55,36 @@ export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
       pending: pending[id] ?? 0,
     });
     const listing = deps.workflows.workflows();
-    const row = (agent: AgentListing) => {
+    const row = (agent: AgentListing): AgentResponse => {
       // Absent for core's agents; set for a plugin's, also when it fails to load.
       const plugin = agent.pluginId;
-      try {
-        if (!agent.spec) throw agent.error;
-        const { id, route, model, team } = agent.spec;
-        return agentResponse(agent.spec, {
-          plugin,
-          modelKind:
-            route === "provider" && model
-              ? deps.models?.kind(model)
-              : undefined,
-          workflows: agentSteps(
-            listing,
-            (dir) => deps.workflows.workflow(dir),
-            id,
-            team,
-          ),
-          reaches: reaches[id] ?? [],
-          handsTasksTo: handsTasks[id] ?? [],
-          run: shown(id),
-          queued: queued[id] ?? 0,
-        });
-      } catch (e) {
-        // One broken agent.md must not hide the others.
+      // One broken agent.md must not hide the others.
+      if (!agent.spec) {
+        const { error } = agent;
         return brokenAgentResponse({
           id: agent.id,
           plugin,
-          error: e instanceof Error ? e.message : String(e),
+          error: error instanceof Error ? error.message : String(error),
           run: shown(agent.id),
           queued: queued[agent.id] ?? 0,
         });
       }
+      const { id, route, model, team } = agent.spec;
+      return agentResponse(agent.spec, {
+        plugin,
+        modelKind:
+          route === "provider" && model ? deps.models?.kind(model) : undefined,
+        workflows: agentSteps(
+          listing,
+          (dir) => deps.workflows.workflow(dir),
+          id,
+          team,
+        ),
+        reaches: reaches[id] ?? [],
+        handsTasksTo: handsTasks[id] ?? [],
+        run: shown(id),
+        queued: queued[id] ?? 0,
+      });
     };
     return c.json(
       deps.listListings.execute(new ListAgentListingsQuery()).map(row),
