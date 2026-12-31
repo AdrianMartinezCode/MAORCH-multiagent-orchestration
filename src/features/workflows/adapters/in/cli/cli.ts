@@ -18,7 +18,7 @@ export const WORKFLOWS_CLI: CliCommand[] = [
  * names that resolve nowhere (ADR 0108). It only reports.
  */
 function workflows(ctx: CommandContext, json: boolean): void {
-  const listing = ctx.definitions.workflows();
+  const listing = ctx.workflows.workflows();
   const list = listing.workflows;
   const errors = listing.errors.map(({ file, message }) => ({ file, message }));
   const { unresolved } = listing;

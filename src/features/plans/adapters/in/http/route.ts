@@ -3,8 +3,8 @@ import {
   type AdaptiveSettings,
   readAdaptive,
 } from "../../../../../core/domain/workflows/adaptive-settings.ts";
-import type { Definitions } from "../../../../../ports/definitions.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { planView } from "../../../app/plan-view.ts";
 import type { PlanRepos } from "../../../ports/store.ts";
 
@@ -16,20 +16,20 @@ import type { PlanRepos } from "../../../ports/store.ts";
 export function planRoutes(
   app: Hono,
   deps: {
-    definitions: Definitions;
+    workflows: Pick<FeatureDeps["workflows"], "workflows" | "workflow">;
     store: Pick<Repositories, "tasks"> & PlanRepos;
   },
 ): void {
   app.get("/api/tasks/:id/plan", (c) => {
     const plan = deps.store.plans.get(c.req.param("id"));
     if (!plan) return c.json({ error: "no plan for this task" }, 404);
-    const entry = deps.definitions
+    const entry = deps.workflows
       .workflows()
       .workflows.find((w) => w.name === plan.workflow);
     let settings: AdaptiveSettings | undefined;
     try {
       if (entry) {
-        settings = readAdaptive(deps.definitions.workflow(entry.dir));
+        settings = readAdaptive(deps.workflows.workflow(entry.dir));
       }
     } catch {
       // A broken folder still shows the stored plan, with agents as written.

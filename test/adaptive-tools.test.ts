@@ -19,6 +19,7 @@ import {
 import type { FeatureAction } from "../src/features/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
@@ -97,7 +98,7 @@ const call = (
   if ("error" in parsed) return `error: ${parsed.error}`;
   return runPlanTool(parsed.action as unknown as PlanAction, {
     store,
-    definitions: fsDefinitions(agentsDir),
+    ...agentApi(fsDefinitions(agentsDir)),
     spec: spec(who),
     thread,
   });

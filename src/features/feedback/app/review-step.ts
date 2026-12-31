@@ -4,6 +4,7 @@
 // anything else goes to the human as before.
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { FindAgentQuery } from "../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type {
   BaseContext,
   ChainContext,
@@ -109,7 +110,7 @@ async function review(
       a.kind === "review" && a.task === task,
   );
   const rejected = reviews.filter((r) => r.verdict === "reject").length;
-  const spec = ctx.definitions.spec(feedback.agent);
+  const spec = ctx.agents.find.execute(new FindAgentQuery(feedback.agent));
   const topic = spec ? topicOf(ctx, spec, feedback, action) : undefined;
   // A forget may quote any fragment, so it is compared, reviewed and recorded
   // as the whole note it matches.

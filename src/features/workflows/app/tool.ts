@@ -3,7 +3,7 @@
 // an edit shows at once. The gate has already allowed the path.
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { renderRouter } from "../../../core/domain/workflows/router.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
+import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 
 /** A read of a workflow's router, or of one of its files. */
@@ -21,7 +21,11 @@ const nonEmpty = (v: unknown): v is string =>
 
 /** The router or file text, or `error: ...`. */
 export function readWorkflow(
-  definitions: Pick<Definitions, "agentsDir" | "workflowAt" | "workflowFile">,
+  deps: {
+    workflows: Pick<WorkflowRepository, "workflowAt" | "workflowFile">;
+    /** The `agents/` folder, which shared files resolve against. */
+    agentsDir: string;
+  },
   spec: AgentSpec,
   action: ReadWorkflow,
 ): string {
@@ -29,15 +33,15 @@ export function readWorkflow(
   const def = spec.workflows?.find((w) => w.name === root);
   if (!def) return `error: no workflow '${action.workflow}'`;
   try {
-    const wf = definitions.workflowAt(
+    const wf = deps.workflows.workflowAt(
       def.dir,
       action.workflow,
-      definitions.agentsDir,
+      deps.agentsDir,
     );
     if (!wf) return `error: no workflow '${action.workflow}'`;
     return action.file === undefined
       ? renderRouter(wf, action.workflow)
-      : definitions.workflowFile(wf, action.file);
+      : deps.workflows.workflowFile(wf, action.file);
   } catch (err) {
     return `error: ${(err as Error).message}`;
   }
@@ -81,8 +85,7 @@ export const READ_WORKFLOW: FeatureTool = {
     };
   },
   term: (action) => ["read_workflow", asRead(action).workflow],
-  execute: (action, ctx) =>
-    readWorkflow(ctx.definitions, ctx.spec, asRead(action)),
+  execute: (action, ctx) => readWorkflow(ctx, ctx.spec, asRead(action)),
 };
 
 export const WORKFLOWS_TOOLS: FeatureTool[] = [READ_WORKFLOW];

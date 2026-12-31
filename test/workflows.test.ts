@@ -21,6 +21,7 @@ import { readWorkflow } from "../src/features/workflows/app/tool.ts";
 import { main } from "../src/main/cli-main.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "workflows");
 let root: string;
@@ -416,7 +417,7 @@ describe("gate", () => {
           })
         ).decision;
       const tool = (workflow: string) =>
-        readWorkflow(fsDefinitions(agents), spec, {
+        readWorkflow(agentApi(fsDefinitions(agents)), spec, {
           kind: "read_workflow",
           workflow,
         });
@@ -463,7 +464,7 @@ describe("an agents folder not named agents (--agents ./crew)", () => {
     // Added after the load, as in the sub-workflow tests above.
     md("workflows/flow/a.md", "name: a\ndescription: d\nagent: lead");
     expect(
-      readWorkflow(defs, spec as AgentSpec, {
+      readWorkflow(agentApi(defs), spec as AgentSpec, {
         kind: "read_workflow",
         workflow: "flow",
       }),

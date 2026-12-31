@@ -169,7 +169,7 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
       tasks: ctx.tasks,
       agent: ctx.spec.id,
       thread: ctx.trigger.thread,
-      definitions: ctx.definitions,
+      agents: ctx.agents,
       memoryRoot: ctx.agent.memoryRoot,
       clock: ctx.clock,
     }),

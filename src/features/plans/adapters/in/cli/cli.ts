@@ -36,12 +36,12 @@ export const PLANS_CLI: CliCommand[] = [
 function plan(ctx: CommandContext, taskId: string, json: boolean) {
   const stored = ctx.store.plans.get(taskId);
   if (!stored) return false;
-  const entry = ctx.definitions
+  const entry = ctx.workflows
     .workflows()
     .workflows.find((w) => w.name === stored.workflow);
   let settings: AdaptiveSettings | undefined;
   try {
-    if (entry) settings = readAdaptive(ctx.definitions.workflow(entry.dir));
+    if (entry) settings = readAdaptive(ctx.workflows.workflow(entry.dir));
   } catch {
     // A broken folder still shows the stored plan, with agents as written.
   }
