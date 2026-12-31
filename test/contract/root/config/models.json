@@ -1,0 +1,26 @@
+{
+  "providers": {
+    "groq": {
+      "baseURL": "https://groq.invalid/v1",
+      "apiKeyEnv": "GROQ_API_KEY"
+    }
+  },
+  "models": {
+    "default": { "provider": "ollama", "model": "qwen3:8b" },
+    "groq-oss": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "context": 131072,
+      "limits": { "rpm": 30 }
+    }
+  },
+  "chains": { "free": { "models": ["default", "groq-oss"] } },
+  "routers": {
+    "by-task": {
+      "rules": [
+        { "name": "long", "when": { "minTokens": 30000 }, "use": "groq-oss" }
+      ],
+      "default": "free"
+    }
+  }
+}
