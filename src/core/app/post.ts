@@ -4,13 +4,14 @@ import type { Target } from "../agent/domain/model/team-address.ts";
 import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { ResolveAddressQuery } from "../agent/queries/resolve-address/resolve-address.query.ts";
 import type { Message } from "../message/domain/model/message.ts";
+import { Thread } from "../message/domain/model/thread.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import type { AgentUseCases } from "./act.ts";
 
 export class UnknownAgentError extends Error {}
 
 /** A short id for a new thread. */
-export const newThread = (ids: Ids) => `t-${ids.shortId()}`;
+export const newThread = (ids: Ids) => Thread.idFrom(ids.shortId());
 
 /** What posting a message asks of the agents. */
 export type PostDeps = {
