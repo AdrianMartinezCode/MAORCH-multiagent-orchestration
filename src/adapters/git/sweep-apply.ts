@@ -17,6 +17,7 @@ import {
 } from "../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
+  branchesInOperations,
   CutShort,
   commitTimes,
   type Gh,
@@ -256,6 +257,9 @@ async function recheckLocal(
     ...(recent === null ? [] : [recent]),
   ];
   if (blockers.length > 0) return { keep: blockers.join("; ") };
+  if (item.branch && (await branchesInOperations(dir)).has(name.branch)) {
+    return { keep: `a rebase or bisect is working on ${name.branch}` };
+  }
 
   // The last read: only `heldNow` and the change come after it.
   if (item.path !== null) {
@@ -348,10 +352,49 @@ async function afterFailedRemoval(
   return { intact: true, reason };
 }
 
+/** The commits a reflog names; none when there is no reflog. */
+const reflogOf = async (dir: string, ref: string) =>
+  (await git(dir, ["log", "-g", "--no-show-signature", "--format=%H", ref]))
+    .split("\n")
+    .filter((sha) => sha !== "");
+
+/**
+ * The newest of the commits that only the reflogs of the branch and of the
+ * worktree's HEAD still hold, such as those a reset, amend or rebase left.
+ */
+async function reflogOnly(
+  item: SweepItem,
+  dir: string,
+  tips: readonly string[],
+): Promise<string[]> {
+  const shas = new Set([
+    ...(item.branch
+      ? await reflogOf(dir, `refs/heads/${item.branch.name}`)
+      : []),
+    ...(item.path !== null && existsSync(item.path)
+      ? await reflogOf(item.path, "HEAD")
+      : []),
+  ]);
+  if (shas.size === 0) return [];
+  const input = [...shas, ...tips.map((sha) => `^${sha}`)].join("\n");
+  const args = ["rev-list", "--ignore-missing", "--stdin"];
+  const out = await git(
+    dir,
+    [...args, "--not", "--remotes", "--tags"],
+    `${input}\n`,
+  );
+  const lost = out.split("\n").filter((sha) => shas.has(sha));
+  if (lost.length < 2) return lost;
+  return (await git(dir, ["merge-base", "--independent", ...lost]))
+    .split("\n")
+    .filter((sha) => sha !== "");
+}
+
 /**
  * Saves what removing the item would leave without a hold: the branch to be
- * deleted and a detached HEAD. Rejects when a ref cannot be written and read
- * back. A changed branch or HEAD is found after this, and keeps the item.
+ * deleted, a detached HEAD and what only their reflogs hold. Rejects when a ref
+ * cannot be written and read back. A changed branch or HEAD is found after
+ * this, and keeps the item.
  */
 async function saveDeleted(
   deps: ApplyDeps,
@@ -368,9 +411,16 @@ async function saveDeleted(
     const { sha } = head;
     commits.push({ name: folder, folder, path, sha, detached: true });
   }
+  const tips = commits.map((c) => c.sha);
+  for (const sha of await reflogOnly(item, dir, tips)) {
+    const name = branch?.name ?? folder;
+    const detached = !branch;
+    commits.push({ name, folder, path, sha, detached, reflog: true });
+  }
+  const now = deps.now?.() ?? Date.now();
   const refs: string[] = [];
   for (const commit of commits) {
-    refs.push(await saveCommit(dir, commit, deps.now?.() ?? Date.now()));
+    refs.push(await saveCommit(dir, commit, now));
   }
   return refs;
 }

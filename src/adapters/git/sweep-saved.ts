@@ -19,6 +19,8 @@ export type SavedCommit = {
   path: string | null;
   sha: string;
   detached: boolean;
+  /** Only a reflog held it: a branch's tip is restored before it. */
+  reflog?: boolean;
 };
 
 export type Saved = SavedCommit & {
@@ -33,6 +35,11 @@ const message = (error: unknown) =>
 /** One ref component, so that `a` and `a/b` cannot collide as ref paths. */
 const component = (name: string) =>
   name.replaceAll("%", "%25").replaceAll("/", "%2F");
+
+const refFor = (savedAt: number, name: string, sha: string) => {
+  const day = new Date(savedAt).toISOString().slice(0, 10);
+  return `${SWEPT_REFS}${day}/${component(name)}/${sha}`;
+};
 
 /** The refs the sweep wrote in `repo`, each with the tag object it points to. */
 async function readSaved(
@@ -78,7 +85,7 @@ async function readSaved(
     } catch {
       continue;
     }
-    const { name, folder, path, detached } = data;
+    const { name, folder, path, detached, reflog } = data;
     if (typeof name !== "string" || typeof folder !== "string") continue;
     const entry = {
       ref,
@@ -88,6 +95,7 @@ async function readSaved(
       folder,
       path: typeof path === "string" ? path : null,
       detached: detached === true,
+      ...(reflog === true && { reflog }),
     };
     saved.push({ object, entry });
   }
@@ -105,18 +113,17 @@ export const listSaved = async (repo: string): Promise<Saved[]> =>
  */
 export async function saveCommit(
   repo: string,
-  { name, folder, path, sha, detached }: SavedCommit,
+  { name, folder, path, sha, detached, reflog }: SavedCommit,
   now: number,
 ): Promise<string> {
-  const day = new Date(now).toISOString().slice(0, 10);
-  const ref = `${SWEPT_REFS}${day}/${component(name)}/${sha}`;
+  const ref = refFor(now, name, sha);
   const tag = [
     `object ${sha}`,
     "type commit",
     `tag ${TAG}`,
     `tagger agentbus sweep ${TAGGER_EMAIL} ${Math.floor(now / 1000)} +0000`,
     "",
-    JSON.stringify({ name, folder, path, detached }),
+    JSON.stringify({ name, folder, path, detached, reflog }),
     "",
   ].join("\n");
   const object = (await git(repo, ["mktag"], tag)).trim();
@@ -192,6 +199,9 @@ async function restoreOne(
       ? `restored branch ${branch} ${at}`
       : `branch ${branch} is already ${at}`,
     `add its worktree again: ${inRepo} worktree add ${where} ${quoted(branch)}`,
+    ...(branch.startsWith("agent/")
+      ? [`${branch} can be swept again after its grace period`]
+      : []),
   ];
   return { ok: true, lines };
 }
@@ -221,10 +231,13 @@ export async function restoreSaved(
       .filter((s) =>
         [s.ref, s.name, s.folder, `agent/${s.folder}`].includes(wanted),
       )
-      // Of one sweep, the branch before the detached HEAD.
+      // A tip before what only a reflog held; of one sweep, the branch before
+      // the detached HEAD.
       .sort(
         (a, b) =>
-          b.savedAt - a.savedAt || Number(a.detached) - Number(b.detached),
+          Number(a.reflog ?? false) - Number(b.reflog ?? false) ||
+          b.savedAt - a.savedAt ||
+          Number(a.detached) - Number(b.detached),
       );
     if (!newest) continue;
     found = true;
@@ -244,14 +257,19 @@ export async function restoreSaved(
   return { ok, lines: [...lines, ...unread] };
 }
 
-/** Deletes the sweep's refs saved more than 30 days ago; returns them. */
+/**
+ * Deletes the sweep's refs saved more than 30 days ago; returns them. A ref
+ * whose date is missing or does not match its name stays.
+ */
 export async function expireSaved(
   repo: string,
   now: number,
 ): Promise<string[]> {
   const gone: string[] = [];
   for (const { object, entry } of await readSaved(repo)) {
-    const { ref, savedAt } = entry;
+    const { ref, sha, name, savedAt } = entry;
+    const dated = savedAt > 0 && !Number.isNaN(new Date(savedAt).getTime());
+    if (!dated || ref !== refFor(savedAt, name, sha)) continue;
     if (now - savedAt <= SAVED_DAYS * DAY_MS) continue;
     // Only while it is still what was read; a failure keeps it.
     await git(repo, ["update-ref", "--no-deref", "-d", ref, object]).then(

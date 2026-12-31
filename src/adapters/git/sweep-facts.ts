@@ -2,7 +2,8 @@
 // git and gh, async, one process at a time. Nothing here pushes, deletes or
 // moves a ref. Every failure rejects or reads as unknown, never as empty.
 import { execFile } from "node:child_process";
-import { lstat, readdir, realpath } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   type FileState,
@@ -42,7 +43,66 @@ export type WorktreeState = {
   untracked: string[];
   /** Ignored files; a wholly ignored folder is one entry ending in `/`. */
   ignored: string[];
+  /** What only this worktree holds and would go with it, as reasons to keep. */
+  own: string[];
 };
+
+/** What git keeps in a worktree's git dir while an operation is unfinished. */
+const OPERATIONS = [
+  ["MERGE_HEAD", "merge"],
+  ["CHERRY_PICK_HEAD", "cherry-pick"],
+  ["REVERT_HEAD", "revert"],
+  ["sequencer", "cherry-pick or revert"],
+  ["rebase-merge", "rebase"],
+  ["rebase-apply", "rebase"],
+  ["BISECT_LOG", "bisect"],
+] as const;
+
+const absent =
+  <T>(fallback: T) =>
+  (error: NodeJS.ErrnoException): T => {
+    if (error.code === "ENOENT") return fallback;
+    throw error;
+  };
+
+/** An operation left half done, and refs of the worktree's own. */
+async function ownState(path: string): Promise<string[]> {
+  const gitDir = await line(path, ["rev-parse", "--absolute-git-dir"]);
+  const unfinished = OPERATIONS.flatMap(([file, what]) =>
+    existsSync(join(gitDir, file)) ? [`an unfinished ${what}`] : [],
+  );
+  const refs = await git(path, [
+    "for-each-ref",
+    "--format=%(refname)",
+    "refs/worktree/",
+    "refs/rewritten/",
+  ]);
+  const [first] = refs.split("\n");
+  return [...unfinished, ...(first ? [`it has refs of its own: ${first}`] : [])];
+}
+
+/**
+ * The branches a rebase or bisect in any worktree of the repo works on: git
+ * lists such a worktree as detached, so the branch looks checked out nowhere.
+ */
+export async function branchesInOperations(
+  commonDir: string,
+): Promise<Set<string>> {
+  const linked = join(commonDir, "worktrees");
+  const names = await readdir(linked).catch(absent<string[]>([]));
+  const branches = new Set<string>();
+  for (const dir of [commonDir, ...names.map((n) => join(linked, n))]) {
+    for (const file of [
+      "rebase-merge/head-name",
+      "rebase-apply/head-name",
+      "BISECT_START",
+    ]) {
+      const text = await readFile(join(dir, file), "utf8").catch(absent(""));
+      branches.add(text.trim().replace(/^refs\/heads\//, ""));
+    }
+  }
+  return branches;
+}
 
 export type Pr = {
   number: number;
@@ -269,6 +329,7 @@ export async function readWorktree(path: string): Promise<WorktreeState> {
     changed: [],
     untracked: [],
     ignored: [],
+    own: await ownState(path),
   };
   const after = (entry: string, fields: number) =>
     entry.split(" ").slice(fields).join(" ");

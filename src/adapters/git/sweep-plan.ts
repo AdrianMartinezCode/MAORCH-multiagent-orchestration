@@ -227,6 +227,7 @@ export function folderBlockers(
   );
   return [
     ...(locked ? ["the worktree is locked"] : []),
+    ...status.own,
     ...(status.changed.length > 0
       ? [`uncommitted changes in ${some(status.changed)}`]
       : []),

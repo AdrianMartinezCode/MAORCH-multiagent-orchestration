@@ -2,7 +2,7 @@
 // own files, `node_modules` and tool caches aside. It only reads; a folder
 // that cannot be read counts as changed.
 import { lstat, readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 export const RECENT_MS = 86_400_000;
 
@@ -18,6 +18,11 @@ const SKIPPED = new Set([
   ".turbo",
   ".vite",
 ]);
+
+// Folders removed as rebuildable, where a person can still have left a file.
+const BUILT = new Set(["build", "dist", "coverage"]);
+const ENV_FILE = /^\.env(\..+)?$/;
+const inBuilt = (folder: string) => folder.split(sep).some((f) => BUILT.has(f));
 
 /**
  * Why the folder `dir` must stay: something in it changed within `periodMs`
@@ -44,9 +49,16 @@ export async function recentChange(
     for (const folder of folders) {
       for (const entry of await readdir(folder, { withFileTypes: true })) {
         // git's own: a folder in a repository, a file in a worktree.
-        if (entry.name === ".git") continue;
-        if (entry.isDirectory() && SKIPPED.has(entry.name)) continue;
         const path = join(folder, entry.name);
+        if (entry.name === ".git") {
+          // Elsewhere git status lists it, unless an ignored folder holds it.
+          if (!inBuilt(relative(dir, folder))) continue;
+          return `holds a repository of its own: ${relative(dir, path)}`;
+        }
+        if (entry.isDirectory() && SKIPPED.has(entry.name)) continue;
+        if (ENV_FILE.test(entry.name) && inBuilt(relative(dir, folder))) {
+          return `holds ${relative(dir, path)}, which a build does not make`;
+        }
         if (await recent(path)) return reason(path);
         if (entry.isDirectory()) folders.push(path);
       }
