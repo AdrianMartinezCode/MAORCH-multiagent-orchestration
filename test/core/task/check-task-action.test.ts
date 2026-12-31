@@ -1,21 +1,35 @@
 import { describe, expect, it } from "vitest";
+import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Action } from "../../../src/core/domain/types.ts";
 import { CheckTaskActionQuery } from "../../../src/core/task/queries/check-task-action/check-task-action.query.ts";
 import { CheckTaskActionUseCase } from "../../../src/core/task/queries/check-task-action/check-task-action.use-case.ts";
-import { setup } from "./fakes.ts";
+import { aQuestion } from "../fakes/a-question.ts";
+import { anApproval } from "../fakes/an-approval.ts";
+import { setup } from "./setup.ts";
 
 describe("CheckTaskActionUseCase", () => {
   it("says why an actor may not take a task action", () => {
     const s = setup();
-    const approvals = { pending: () => s.waits.approvals };
-    const questions = { pending: () => s.waits.questions };
-    const useCase = new CheckTaskActionUseCase(s.tasks, approvals, questions);
-    const why = (action: any, actor = "boss", thread?: string) =>
-      useCase.execute(new CheckTaskActionQuery(action, actor as any, thread));
+    const useCase = new CheckTaskActionUseCase(
+      s.tasks,
+      s.approvals,
+      s.questions,
+    );
+    const why = (action: Action, actor: Caller = "boss", thread?: string) =>
+      useCase.execute(new CheckTaskActionQuery(action, actor, thread));
     const mine = s.task("t_1");
     s.task("t_2", "completed");
-    const reply = (taskId: string) => ({ kind: "reply_task", taskId });
+    const reply = (taskId: string): Action => ({
+      kind: "reply_task",
+      taskId,
+      message: "yes",
+    });
 
-    const update = { kind: "update_task" };
+    const update: Action = {
+      kind: "update_task",
+      state: "completed",
+      message: "done",
+    };
     expect(why(update, "worker", mine.thread)).toBeNull();
     expect(why(update, "worker")).toMatch("only on a task you are doing");
     expect(why(update, "boss", mine.thread)).toMatch("only on a task");
@@ -25,11 +39,13 @@ describe("CheckTaskActionUseCase", () => {
     expect(why({ kind: "cancel_task", taskId: "t_2" })).toBe(
       "task t_2 is completed",
     );
-    expect(why({ kind: "create_task", agent: "boss" })).toMatch("to itself");
+    expect(why({ kind: "create_task", agent: "boss", input: "do it" })).toMatch(
+      "to itself",
+    );
 
-    s.waits.approvals.push({ id: "a1", thread: mine.thread });
+    s.approvals.items.push(anApproval({ thread: mine.thread }));
     expect(why(reply("t_1"))).toMatch("waits on an approval (a1)");
-    s.waits.questions.push({ id: "q1", thread: mine.thread });
+    s.questions.items.push(aQuestion({ thread: mine.thread }));
     expect(why(reply("t_1"))).toMatch("human question (q1)");
     expect(why(reply("t_1"), "external:x")).toMatch("answer_question q1");
   });

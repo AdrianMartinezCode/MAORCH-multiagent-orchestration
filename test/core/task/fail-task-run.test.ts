@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { FailTaskRunCommand } from "../../../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
-import { setup } from "./fakes.ts";
+import { setup } from "./setup.ts";
 
 const arrange = (attempts: number) => {
   const s = setup();
@@ -14,9 +14,12 @@ const arrange = (attempts: number) => {
 it("tells the caller the task resumed after the first timeout", () => {
   const { s, timeout } = arrange(1);
   timeout();
-  expect(s.tasks.get("a").state).toBe("working");
-  expect(s.emitted).toHaveLength(1);
-  expect(s.emitted[0].message.body).toContain("was resumed once");
+  expect(s.tasks.get("a")?.state).toBe("working");
+  expect(s.events.emitted).toHaveLength(1);
+  const [first] = s.events.emitted;
+  expect(first?.type === "message_queued" && first.message.body).toContain(
+    "was resumed once",
+  );
 });
 
 it("fails the task on the second timeout, emitting cancels before the notice", () => {
@@ -25,10 +28,10 @@ it("fails the task on the second timeout, emitting cancels before the notice", (
   s.task("b", "working", { parentTaskId: "a" });
   s.message("b");
   s.message("a");
-  s.emitted.length = 0;
+  s.events.emitted.length = 0;
   timeout();
-  expect(s.tasks.get("a").error).toBe("timed out twice: slow");
-  expect(s.emitted.map((e) => e.type)).toEqual([
+  expect(s.tasks.get("a")?.error).toBe("timed out twice: slow");
+  expect(s.events.emitted.map((e) => e.type)).toEqual([
     "thread_cancelled",
     "thread_cancelled",
     "message_queued",

@@ -1,39 +1,51 @@
 import { describe, expect, it } from "vitest";
+import type { AuthorizeActionCommand } from "../../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
 import { ReplyTaskCommand } from "../../../src/core/task/commands/reply-task/reply-task.command.ts";
 import { ReplyTaskUseCase } from "../../../src/core/task/commands/reply-task/reply-task.use-case.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
 import { TaskQuestionClosedError } from "../../../src/core/task/domain/errors/task-question-closed.error.ts";
+import type { TaskChange } from "../../../src/core/task/domain/model/task-change.ts";
+import { aTask } from "../fakes/a-task.ts";
+import { aTaskEvent } from "../fakes/a-task-event.ts";
 
 function setup(
   over: { reason?: string; deny?: boolean; moves?: boolean } = {},
 ) {
   const events = [
-    { seq: 4, type: "task.state", data: { state: "input-required" } },
+    aTaskEvent({
+      seq: 4,
+      type: "task.state",
+      data: { state: "input-required" },
+    }),
   ];
-  const changes: any[] = [];
-  const authorized: any[] = [];
-  const task = { id: "t_1", requestedBy: "boss" };
+  const changes: TaskChange[] = [];
+  const authorized: AuthorizeActionCommand[] = [];
+  const task = aTask({ id: "t_1" });
   const useCase = new ReplyTaskUseCase(
-    { execute: () => over.reason ?? null } as any,
+    { execute: () => over.reason ?? null },
     {
-      execute: async (c: any) => {
+      execute: async (c) => {
         authorized.push(c);
         if (over.moves)
-          events.push({
-            seq: 5,
-            type: "task.state",
-            data: { state: "working" },
-          });
+          events.push(
+            aTaskEvent({
+              seq: 5,
+              type: "task.state",
+              data: { state: "working" },
+            }),
+          );
         if (over.deny) throw new Error("denied");
       },
-    } as any,
-    { execute: (c: any) => changes.push(...c.changes) } as any,
-    { get: () => task, events: () => events, chain: () => [task] } as any,
+    },
+    {
+      execute: (c) => {
+        changes.push(...c.changes);
+      },
+    },
+    { get: () => task, events: () => events, chain: () => [task] },
   );
   const run = async (asked?: number) =>
-    useCase.execute(
-      new ReplyTaskCommand("boss" as any, "t_1", "yes", "http", asked),
-    );
+    useCase.execute(new ReplyTaskCommand("boss", "t_1", "yes", "http", asked));
   return { run, changes, authorized };
 }
 
@@ -41,7 +53,7 @@ describe("ReplyTaskUseCase", () => {
   it("authorizes with the relation and applies the reply", async () => {
     const s = setup();
     await s.run(4);
-    expect(s.authorized[0].facts).toEqual({ relation: "own" });
+    expect(s.authorized[0]?.facts).toEqual({ relation: "own" });
     expect(s.changes).toMatchObject([
       { op: "reply", taskId: "t_1", from: "boss", message: "yes" },
     ]);

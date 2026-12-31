@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { NotifyTaskCallerCommand } from "../../../src/core/task/commands/notify-task-caller/notify-task-caller.command.ts";
-import { setup } from "./fakes.ts";
+import { setup } from "./setup.ts";
 
 it("posts the news to an agent caller's reply thread", () => {
   const s = setup();
