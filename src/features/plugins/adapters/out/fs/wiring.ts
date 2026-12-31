@@ -4,7 +4,6 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { systemClock } from "../../../../../adapters/out/system/clock.ts";
-import type { CancelRegistry } from "../../../../../core/app/cancel.ts";
 import type { PluginRoot } from "../../../../../core/domain/plugin-root.ts";
 import type { ApplyTaskChangesPort } from "../../../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { Clock } from "../../../../../ports/clock.ts";
@@ -55,7 +54,6 @@ export function pluginsDeps(opts: {
   clock?: Clock;
   /** Set where the server's event bus is; the CLI has none and the server polls the file instead. */
   events?: EventPublisher;
-  cancels?: CancelRegistry;
 }): PluginsDeps {
   const file: PluginRegistry = new FilePluginRegistry(opts.file);
   return {
@@ -69,7 +67,6 @@ export function pluginsDeps(opts: {
       applyTaskChanges: opts.tasks.applyTaskChanges,
       announceEndedThreads: opts.tasks.announceEndedThreads,
       ...(opts.events && { events: opts.events }),
-      ...(opts.cancels && { cancels: opts.cancels }),
     },
   };
 }

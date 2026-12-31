@@ -46,7 +46,7 @@ The first three run inside the caller's transaction and emit nothing, except `di
 - `domain/model/question.ts`: `Question`, `NewQuestion`, `QuestionAnswer`, and the companion's `Question.answerText`, `Question.fromText`. `AnswerError` splits by status: `InvalidAnswerError` (400), `QuestionNotFoundError` (404), `QuestionClosedError` (409).
 - `Question.create`, `Question.answer`, `Question.propose`, `Question.dismiss`: as for approvals.
 - `ports/out/question.repository.ts`: `add`, `get`, `save`, `pending`, `pendingOfThread`. `SqliteQuestionRepository`.
-- `commands/dismiss-questions` (`thread`), inside the caller's transaction.
+- `commands/dismiss-questions` (`thread`) and `commands/ask-questions` (`questions`, what a turn asked), inside the caller's transaction.
 - `commands/answer-question` (`answerQuestion`), `commands/propose-answer`, `commands/confirm-answer` (`confirmProposal`), `commands/relay-answer`. **`answer-question` must stay out of reach of outside sessions**: their tool gets `RelayAnswerPort` only, and the comment that says so stays.
 - `queries/list-questions`, `queries/check-answer-trust` (`trustsAnswers`).
 - `ask_human` is a tool of a turn: it stays a `FeatureTool` and moves to `core/engine` with the others of its kind.
@@ -66,9 +66,11 @@ The first three run inside the caller's transaction and emit nothing, except `di
 | 2 | `core/message` and `check-thread-ended`; `core/task`, `cancelThread`, the engine and `main` use them; `dismiss.ts` gone | 1 | `dismiss*`, `task-tree`, `watchdog`, `cancel`, `features/tasks-golden` |
 | 3 | `core/approval` use cases; callers switched; `core/app/approvals.ts` gone | 2 | `approvals`, `external-approvals`, `chain/*`, `features/approvals-golden` |
 | 4 | `core/question` use cases; callers switched; `features/questions/app/{answer,relay}.ts` gone | 2 | `questions`, `stdio-bridge`, contract golden |
-| 5 | Entry points of both | 3, 4 | contract golden |
+| 5 | Entry points of both; the three task use cases ask the lists; `notices.ts` and `app.ts` read through queries | 3, 4 | contract golden |
 
-3 and 4 can run in parallel.
+3 and 4 run in parallel: 3 owns everything about approvals, 4 everything about questions, and neither touches the three task use cases that read both.
+
+The feedback review approves its own request without waking the agent, so it does not go through `decide-approval`: `commands/grant-approval` (a new request, already approved by a caller, with a reason) runs inside its transaction.
 
 ## What a reviewer compares by hand
 

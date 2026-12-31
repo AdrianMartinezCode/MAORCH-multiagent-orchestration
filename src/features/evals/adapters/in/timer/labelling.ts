@@ -38,14 +38,7 @@ const NO_WORKSPACE = "/dev/null/no-repo";
 
 export type LabellingHubDeps = Pick<
   FeatureDeps,
-  | "store"
-  | "tasks"
-  | "definitions"
-  | "ids"
-  | "events"
-  | "clock"
-  | "workspace"
-  | "cancels"
+  "store" | "tasks" | "definitions" | "ids" | "events" | "clock" | "workspace"
 >;
 
 /** What the view and the dispatcher read, from a server's task service. */

@@ -31,7 +31,6 @@ import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
 import type { ApprovalPorts, SettleDeps } from "./approvals.ts";
-import type { CancelRegistry } from "./cancel.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import type { ChainState, EffectSink, ToolPath } from "./chain/types.ts";
@@ -64,7 +63,6 @@ export type PluginsEnv = {
   };
   clock: Clock;
   events?: EventPublisher;
-  cancels?: CancelRegistry;
 };
 
 /** The task of the trigger's thread, read from the store (ADR 0160). */

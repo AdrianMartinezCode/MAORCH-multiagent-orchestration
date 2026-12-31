@@ -1,4 +1,3 @@
-import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { Clock } from "../../../ports/clock.ts";
@@ -26,7 +25,6 @@ export type PluginsDeps = {
     applyTaskChanges: ApplyTaskChangesPort;
     announceEndedThreads: AnnounceEndedThreadsPort;
     events?: EventPublisher;
-    cancels?: CancelRegistry;
   };
 };
 
