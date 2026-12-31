@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { vi } from "vitest";
 import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
@@ -74,6 +74,36 @@ function fakeIds() {
       Object.assign(nodeCrypto, real);
       syncBuiltinESMExports();
     },
+  };
+}
+
+/**
+ * Fixes what the cases would otherwise read from the shell: the time zone, the
+ * home folder, git's variables and what the models config names. Returns how to
+ * put the environment back.
+ */
+function fixEnv(root: string) {
+  const saved = { ...process.env };
+  process.env.TZ = "UTC";
+  process.env.HOME = join(root, "home");
+  delete process.env.CLAUDE_CONFIG_DIR;
+  delete process.env.XDG_CONFIG_HOME;
+  // `GIT_DIR` and the like would answer for another repo than the folder asked.
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith("GIT_")) delete process.env[name];
+  }
+  // A temp folder inside a repo of the machine's is still not part of it.
+  process.env.GIT_CEILING_DIRECTORIES = dirname(root);
+  const models = loadModelsConfig(join(root, "config", "models.json"));
+  for (const { apiKeyEnv, baseURLEnv } of Object.values(models.providers)) {
+    if (apiKeyEnv) process.env[apiKeyEnv] = "contract-key";
+    if (baseURLEnv) delete process.env[baseURLEnv];
+  }
+  return () => {
+    for (const name of Object.keys(process.env)) {
+      if (!(name in saved)) delete process.env[name];
+    }
+    Object.assign(process.env, saved);
   };
 }
 
@@ -250,8 +280,6 @@ export type World = {
 
 export async function buildWorld(): Promise<World> {
   wireFeatures();
-  const timezone = process.env.TZ;
-  process.env.TZ = "UTC";
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   const ids = fakeIds();
@@ -259,9 +287,7 @@ export async function buildWorld(): Promise<World> {
   // The plugins of the seeded registry are the repo's test/fixtures/plugins:
   // its paths are relative to the folder the tests run in.
   cpSync(FIXTURE, root, { recursive: true });
-  const env = { HOME: process.env.HOME, CLAUDE: process.env.CLAUDE_CONFIG_DIR };
-  process.env.HOME = join(root, "home");
-  delete process.env.CLAUDE_CONFIG_DIR;
+  const restoreEnv = fixEnv(root);
   mkdirSync(join(root, "home"));
 
   const data = join(root, "data");
@@ -377,10 +403,7 @@ export async function buildWorld(): Promise<World> {
     dispose: () => {
       ids.restore();
       vi.useRealTimers();
-      process.env.HOME = env.HOME;
-      if (timezone === undefined) delete process.env.TZ;
-      else process.env.TZ = timezone;
-      if (env.CLAUDE !== undefined) process.env.CLAUDE_CONFIG_DIR = env.CLAUDE;
+      restoreEnv();
       rmSync(root, { recursive: true, force: true });
     },
   };
