@@ -1,4 +1,6 @@
 // The human may stop any task: the same as cancelling its thread (ADR 0058).
+// It reads the repository and writes its own 404 until `cancelThread` becomes
+// a use case (E7).
 import type { Hono } from "hono";
 import { cancelThread } from "../../../../core/app/cancel.ts";
 import type { RunReader } from "../../../../core/app/queries/workflow-runs.ts";

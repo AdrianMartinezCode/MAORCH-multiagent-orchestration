@@ -1,26 +1,24 @@
 // The page of one task: it, its events, its subtasks and its callers' chain.
 import type { Hono } from "hono";
 import type { RunReader } from "../../../../core/app/queries/workflow-runs.ts";
-import type { Repositories } from "../../../../ports/store/store.ts";
+import type { GetTaskPagePort } from "../../../../core/task/ports/in/get-task-page.port.ts";
+import { GetTaskPageQuery } from "../../../../core/task/queries/get-task-page/get-task-page.query.ts";
 
 export function getTaskRoute(
   app: Hono,
-  tasks: Pick<Repositories["tasks"], "get" | "events" | "children" | "chain">,
+  getTaskPage: GetTaskPagePort,
   reader: () => RunReader,
 ): void {
   app.get("/api/tasks/:id", (c) => {
-    const id = c.req.param("id");
-    const task = tasks.get(id);
-    if (!task) return c.json({ error: `no task ${id}` }, 404);
+    const { task, events, subtasks, above } = getTaskPage.execute(
+      new GetTaskPageQuery(c.req.param("id")),
+    );
     const runs = reader();
     return c.json({
       task: runs.annotate(task),
-      events: tasks.events(id, 0, 10_000),
-      children: tasks.children(id).map((t) => runs.annotate(t)),
-      chain: tasks
-        .chain(id)
-        .slice(1)
-        .map((t) => runs.annotate(t)),
+      events,
+      children: subtasks.map((t) => runs.annotate(t)),
+      chain: above.map((t) => runs.annotate(t)),
     });
   });
 }
