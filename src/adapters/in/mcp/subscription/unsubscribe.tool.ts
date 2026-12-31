@@ -1,7 +1,6 @@
 import type { Caller } from "../../../../core/domain/caller.ts";
 import { UnsubscribeCommand } from "../../../../core/subscription/commands/unsubscribe/unsubscribe.command.ts";
-import type { FeatureSubscriptions } from "../../../../features/feature-deps.ts";
-import type { ExternalTool } from "../../../../features/types.ts";
+import type { UnsubscribePort } from "../../../../core/subscription/ports/in/unsubscribe.port.ts";
 import { subscriberName } from "./subscriber-name.ts";
 import { target, targetOf } from "./subscription.args.ts";
 
@@ -14,7 +13,7 @@ export const unsubscribeTool = {
     required: ["target"],
   },
   async call(
-    deps: { subscriptions: Pick<FeatureSubscriptions, "unsubscribe"> },
+    deps: { subscriptions: { unsubscribe: UnsubscribePort } },
     caller: Caller,
     args: Record<string, unknown>,
     session: string,
@@ -25,4 +24,4 @@ export const unsubscribeTool = {
     );
     return { subscriber: subscriberName(who), unsubscribed };
   },
-} satisfies ExternalTool;
+};

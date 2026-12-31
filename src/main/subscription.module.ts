@@ -3,46 +3,71 @@
 import { RegistryNoticeHintReader } from "../adapters/out/registry/registry-notice-hint.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CheckAgentExistsPort } from "../core/agent/ports/in/check-agent-exists.port.ts";
-import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
+import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import { ClaimSubscriptionsUseCase } from "../core/subscription/commands/claim-subscriptions/claim-subscriptions.use-case.ts";
 import { CreateFollowedTaskUseCase } from "../core/subscription/commands/create-followed-task/create-followed-task.use-case.ts";
 import { DeliverNoticesUseCase } from "../core/subscription/commands/deliver-notices/deliver-notices.use-case.ts";
 import { SubscribeUseCase } from "../core/subscription/commands/subscribe/subscribe.use-case.ts";
 import { UnsubscribeUseCase } from "../core/subscription/commands/unsubscribe/unsubscribe.use-case.ts";
 import { WaitForNoticesUseCase } from "../core/subscription/commands/wait-for-notices/wait-for-notices.use-case.ts";
+import type { ClaimSubscriptionsPort } from "../core/subscription/ports/in/claim-subscriptions.port.ts";
+import type { CreateFollowedTaskPort } from "../core/subscription/ports/in/create-followed-task.port.ts";
+import type { DeliverNoticesPort } from "../core/subscription/ports/in/deliver-notices.port.ts";
+import type { FindPendingNoticesPort } from "../core/subscription/ports/in/find-pending-notices.port.ts";
+import type { ListSubscriptionsPort } from "../core/subscription/ports/in/list-subscriptions.port.ts";
+import type { SubscribePort } from "../core/subscription/ports/in/subscribe.port.ts";
+import type { UnsubscribePort } from "../core/subscription/ports/in/unsubscribe.port.ts";
+import type { WaitForNoticesPort } from "../core/subscription/ports/in/wait-for-notices.port.ts";
 import { CheckTargetUseCase } from "../core/subscription/queries/check-target/check-target.use-case.ts";
 import { FindPendingNoticesUseCase } from "../core/subscription/queries/find-pending-notices/find-pending-notices.use-case.ts";
 import { ListSubscriptionsUseCase } from "../core/subscription/queries/list-subscriptions/list-subscriptions.use-case.ts";
 import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
+import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-cursor.port.ts";
+import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
-import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
-import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { ReadEventsSinceUseCase } from "../core/task/queries/read-events-since/read-events-since.use-case.ts";
-import type { FeatureSubscriptions } from "../features/feature-deps.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { Store } from "../ports/store/store.ts";
+
+export type SubscriptionModule = {
+  subscribe: SubscribePort;
+  unsubscribe: UnsubscribePort;
+  claim: ClaimSubscriptionsPort;
+  findPendingNotices: FindPendingNoticesPort;
+  deliverNotices: DeliverNoticesPort;
+  waitForNotices: WaitForNoticesPort;
+  list: ListSubscriptionsPort;
+  createFollowedTask: CreateFollowedTaskPort;
+};
 
 export function subscriptionModule({
   store,
   clock,
   checkAgentExists,
   createTask,
+  getLatestCursor,
+  listTasks,
+  listPendingApprovals,
+  listPendingQuestions,
 }: {
-  store: Pick<Store, "subscriptions" | "tasks" | "approvals" | "questions"> &
+  store: Pick<Store, "subscriptions" | "tasks"> &
     ConstructorParameters<typeof SqliteUnitOfWork>[0];
   clock: Clock;
   /** From `agentModule`: a followed agent must exist. */
   checkAgentExists: CheckAgentExistsPort;
-  /** From `taskModule`, so it is built first. */
+  /** From `taskModule`, so it is built first, as the two below. */
   createTask: CreateTaskPort;
-}): FeatureSubscriptions {
-  const { subscriptions, tasks, approvals, questions } = store;
+  getLatestCursor: GetLatestCursorPort;
+  listTasks: ListTasksPort;
+  /** From `approvalModule`. */
+  listPendingApprovals: ListPendingApprovalsPort;
+  /** From `questionModule`. */
+  listPendingQuestions: ListPendingQuestionsPort;
+}): SubscriptionModule {
+  const { subscriptions, tasks } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const findTaskChain = new FindTaskChainUseCase(tasks);
-  const getLatestCursor = new GetLatestCursorUseCase(tasks);
-  const listPendingApprovals = new ListPendingApprovalsUseCase(approvals);
-  const listPendingQuestions = new ListPendingQuestionsUseCase(questions);
   const checkTarget = new CheckTargetUseCase(findTaskChain, checkAgentExists);
   const findPendingNotices = new FindPendingNoticesUseCase(
     subscriptions,
@@ -86,7 +111,7 @@ export function subscriptionModule({
     ),
     list: new ListSubscriptionsUseCase(
       subscriptions,
-      new ListTasksUseCase(tasks),
+      listTasks,
       findTaskChain,
       listPendingApprovals,
       listPendingQuestions,

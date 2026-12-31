@@ -13,10 +13,17 @@ import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 import type { ExternalTool } from "../../../features/types.ts";
 import { noticeInstructions } from "./subscription/notice-instructions.ts";
-import { NOTICE_TOOLS } from "./subscription/subscription.tools.ts";
+import {
+  type ExternalDeps,
+  NOTICE_TOOLS,
+} from "./subscription/subscription.tools.ts";
 import { withNotices } from "./subscription/with-notices.ts";
 
-const def = ({ name, description, inputSchema }: ExternalTool) => ({
+const def = ({
+  name,
+  description,
+  inputSchema,
+}: Pick<ExternalTool, "name" | "description" | "inputSchema">) => ({
   name,
   description,
   inputSchema,
@@ -55,7 +62,7 @@ export const grantedToolDefs = () =>
  * result carries the session's unseen notices (ADR 0118).
  */
 export async function callExternalTool(
-  deps: FeatureDeps,
+  deps: ExternalDeps,
   caller: Caller,
   name: string,
   args: Record<string, unknown>,
@@ -86,7 +93,7 @@ async function callFeatureTool(
 }
 
 function externalServer(
-  deps: FeatureDeps,
+  deps: ExternalDeps,
   caller: Caller,
   session: string,
 ): Server {
@@ -133,7 +140,7 @@ function externalServer(
 export async function handleExternal(
   req: Request,
   caller: Caller,
-  deps: FeatureDeps,
+  deps: ExternalDeps,
   session = "",
 ): Promise<Response> {
   const server = externalServer(deps, caller, session);

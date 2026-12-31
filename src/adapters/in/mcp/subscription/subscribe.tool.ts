@@ -5,8 +5,7 @@ import {
   LEVELS,
   type SubscriptionLevel,
 } from "../../../../core/subscription/domain/model/subscription.ts";
-import type { FeatureSubscriptions } from "../../../../features/feature-deps.ts";
-import type { ExternalTool } from "../../../../features/types.ts";
+import type { SubscribePort } from "../../../../core/subscription/ports/in/subscribe.port.ts";
 import { subscriberName } from "./subscriber-name.ts";
 import { target, targetOf } from "./subscription.args.ts";
 
@@ -31,7 +30,7 @@ export const subscribeTool = {
     required: ["target"],
   },
   async call(
-    deps: { subscriptions: Pick<FeatureSubscriptions, "subscribe"> },
+    deps: { subscriptions: { subscribe: SubscribePort } },
     caller: Caller,
     args: Record<string, unknown>,
     session: string,
@@ -46,4 +45,4 @@ export const subscribeTool = {
     );
     return { subscriber: subscriberName(who), subscribed: sub };
   },
-} satisfies ExternalTool;
+};

@@ -244,12 +244,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     }),
     ...questionModule({ store, events, clock, message, externalCallers }),
   };
-  const subscriptions = subscriptionModule({
-    store,
-    clock,
-    checkAgentExists: entities.agents.exists,
-    createTask: tasks.createTask,
-  });
   const approvals = approvalModule({
     store,
     events,
@@ -257,6 +251,16 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     message,
     externalCallers,
+  });
+  const subscriptions = subscriptionModule({
+    store,
+    clock,
+    checkAgentExists: entities.agents.exists,
+    createTask: tasks.createTask,
+    getLatestCursor: tasks.getLatestCursor,
+    listTasks: tasks.listTasks,
+    listPendingApprovals: approvals.listPending,
+    listPendingQuestions: tasks.listPendingQuestions,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);

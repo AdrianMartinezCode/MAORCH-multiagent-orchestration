@@ -1,7 +1,6 @@
 import type { Caller } from "../../../../core/domain/caller.ts";
 import { DeliverNoticesCommand } from "../../../../core/subscription/commands/deliver-notices/deliver-notices.command.ts";
-import type { FeatureSubscriptions } from "../../../../features/feature-deps.ts";
-import type { ExternalTool } from "../../../../features/types.ts";
+import type { DeliverNoticesPort } from "../../../../core/subscription/ports/in/deliver-notices.port.ts";
 
 export const readNoticesTool = {
   name: "read_notices",
@@ -9,7 +8,7 @@ export const readNoticesTool = {
     "Notices this session has not seen yet. Every agentbus result carries them too, under notices.",
   inputSchema: { type: "object", properties: {} },
   async call(
-    deps: { subscriptions: Pick<FeatureSubscriptions, "deliverNotices"> },
+    deps: { subscriptions: { deliverNotices: DeliverNoticesPort } },
     caller: Caller,
     _args: Record<string, unknown>,
     session: string,
@@ -20,4 +19,4 @@ export const readNoticesTool = {
       ),
     };
   },
-} satisfies ExternalTool;
+};
