@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { ruleName } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
   ClauseRef,
   D,
@@ -136,7 +137,7 @@ export class PrologRuleReader implements RuleReader {
     ids: string[],
     specs: AgentSpec[],
   ): Affected | null {
-    const name = rule.replace(/\/\d+$/, "");
+    const name = ruleName(rule);
     // A library rule shows as uses(<name>) or uses(<name>(Args)[, Strength]);
     // the name is compared as text, never built into a pattern.
     const prefix = `uses(${name}`;
