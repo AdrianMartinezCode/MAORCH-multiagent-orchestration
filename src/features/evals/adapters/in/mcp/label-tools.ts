@@ -4,6 +4,7 @@
 // evidence and writes the label with its job; a trial has no job and records
 // nothing. Neither takes the item as an argument: the task's input names it.
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
+import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
@@ -59,7 +60,7 @@ function currentItem(ctx: ChainContext): CurrentItem | { error: string } {
   }
   const parsed = parseItemRef(ref);
   if ("error" in parsed) return parsed;
-  const made = buildItem(itemSource(ctx.approvals.store, ctx.definitions), ref);
+  const made = buildItem(itemSource(ctx.approvals.store, ctx), ref);
   if ("error" in made) return made;
   if (heldOut(traceSource(ctx), made.item.taskId)) {
     return {
@@ -78,7 +79,10 @@ function descendants(ctx: ChainContext, id: string) {
       .filter(
         (t) =>
           t.agent !== JUDGE_AGENT &&
-          !isLabeller(t.agent, ctx.definitions.spec(t.agent)),
+          !isLabeller(
+            t.agent,
+            ctx.agents.find.execute(new FindAgentQuery(t.agent)),
+          ),
       )
       .flatMap((t) => [t, ...under(t.id)]);
   return under(id);
@@ -89,7 +93,8 @@ function branchOf(ctx: ChainContext, taskId: string): string | null {
   const task = ctx.approvals.store.tasks.get(taskId);
   if (!task) return null;
   const instance =
-    ctx.definitions.spec(task.agent)?.kind === "instantiated"
+    ctx.agents.find.execute(new FindAgentQuery(task.agent))?.kind ===
+    "instantiated"
       ? task.thread
       : undefined;
   try {

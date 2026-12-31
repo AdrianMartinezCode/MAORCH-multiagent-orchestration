@@ -159,13 +159,16 @@ function scorecard(ctx: Ctx, args: string[]): number {
   }
   let view: ReturnType<typeof scorecardsView>;
   try {
-    view = scorecardsView(
-      scorecardsInput(definitionsOf(ctx), ctx.store.evals),
-      {
-        ...(target && { target }),
-        since: parseSince(since, Date.now()),
-      },
-    );
+    const definitions = definitionsOf(ctx);
+    const sources = {
+      agentsDir: definitions.agentsDir,
+      specs: definitions.specs(),
+      teams: definitions.teams().teams,
+    };
+    view = scorecardsView(scorecardsInput(sources, ctx.store.evals), {
+      ...(target && { target }),
+      since: parseSince(since, Date.now()),
+    });
   } catch (e) {
     if (e instanceof ScorecardsError && e.code === "bad_request") {
       throw new UsageError(e.message);
@@ -271,7 +274,8 @@ function self(ctx: Ctx, args: string[]): number {
   const measures = readSelfMeasures(
     {
       store: ctx.store.evals,
-      cases: () => loadAllCases(definitions).cases,
+      cases: () =>
+        loadAllCases(definitions.root, definitions.plugins().plugins).cases,
     },
     since === null ? {} : { since },
   );

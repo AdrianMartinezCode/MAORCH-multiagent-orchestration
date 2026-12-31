@@ -3,6 +3,10 @@
 // investigation and tell a reporter. Like `run_eval`'s starter, the hub holds
 // what the task service gives it, set from the feature's `onStart`, because a
 // turn's context has no task service of its own.
+import type { FindAgentPort } from "../../../../../core/agent/ports/in/find-agent.port.ts";
+import type { LoadTeamsPort } from "../../../../../core/agent/ports/in/load-teams.port.ts";
+import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
+import { LoadTeamsQuery } from "../../../../../core/agent/queries/load-teams/load-teams.query.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
@@ -53,11 +57,11 @@ export function investigationInput(report: ReportRecord): string {
  * server applies itself.
  */
 export function reportHubFor(
-  deps: Pick<FeatureDeps, "store" | "tasks" | "definitions" | "ids" | "events">,
+  deps: Pick<FeatureDeps, "store" | "tasks" | "agents" | "ids" | "events">,
 ): ReportHub {
   return {
     startInvestigation(report) {
-      const spec = deps.definitions.spec(INVESTIGATOR);
+      const spec = deps.agents.find.execute(new FindAgentQuery(INVESTIGATOR));
       if (!spec) return { error: `no agent ${INVESTIGATOR} to investigate` };
       const id = deps.ids.taskId();
       const { queued } = deps.store.transaction(() =>
@@ -103,14 +107,16 @@ export function setReportDeps(
 /** The hub, for the tools that close a report; null when none is set. */
 export const currentReportHub = (): ReportHub | null => hub;
 
-/** Whether `target` is an agent id or `team:<id>` the definitions know. */
+/** Whether `target` is an agent id or `team:<id>` that loads. */
 export function knownTarget(
-  ctx: Pick<ChainContext, "definitions">,
+  { agents }: { agents: { find: FindAgentPort; loadTeams: LoadTeamsPort } },
   target: string,
 ): boolean {
   return target.startsWith("team:")
-    ? ctx.definitions.teams().teams.some((t) => `team:${t.id}` === target)
-    : ctx.definitions.spec(target) !== null;
+    ? agents.loadTeams
+        .execute(new LoadTeamsQuery())
+        .teams.some((t) => `team:${t.id}` === target)
+    : agents.find.execute(new FindAgentQuery(target)) !== null;
 }
 
 /**
@@ -121,7 +127,7 @@ export function knownTarget(
 export function reportDepsFor(
   deps: Pick<
     FeatureDeps,
-    "store" | "tasks" | "definitions" | "ids" | "events" | "clock"
+    "store" | "tasks" | "agents" | "ids" | "events" | "clock"
   >,
 ): ReportDeps {
   return {

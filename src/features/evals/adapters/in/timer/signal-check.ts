@@ -18,7 +18,7 @@ import { scorecardsView } from "../../../app/view.ts";
 import { runView } from "../../../domain/run-view.ts";
 import type { ReportRecord } from "../../../ports/store.ts";
 import type { VersionSource } from "../../../ports/versions.ts";
-import { scorecardsInput } from "../../out/fs/scorecards.ts";
+import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { reportDepsFor } from "../mcp/reports.ts";
 
 const HOUR = 3_600_000;
@@ -29,10 +29,10 @@ const HISTORY_MS = 6 * WEEK_MS;
 /** The reporter of every report the check opens. */
 export const SYSTEM_REPORTER = "system";
 
-/** The check needs the store and definitions, the clock and what an investigation task is made from. */
+/** The check needs the store and the agents, the clock and what an investigation task is made from. */
 export type SignalCheckDeps = Pick<
   FeatureDeps,
-  "store" | "tasks" | "definitions" | "ids" | "events" | "clock"
+  "store" | "tasks" | "agents" | "agentsDir" | "ids" | "events" | "clock"
 >;
 
 const NO_VERSIONS: VersionSource = { commits: () => [] };
@@ -45,7 +45,7 @@ export function readSignalInput(
 ): SignalInput {
   const store = deps.store.evals;
   const input = {
-    ...scorecardsInput(deps.definitions, store),
+    ...scorecardsInput(scorecardSources(deps), store),
     versions: NO_VERSIONS,
   };
   const { scorecards } = scorecardsView(input, {

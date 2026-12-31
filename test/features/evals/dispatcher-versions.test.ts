@@ -154,12 +154,13 @@ describe("submit_label from a job at an older version", () => {
       },
     });
     if ("error" in made) throw new Error(made.error);
-    const { definitions, ids, clock } = deps();
+    const { agents, projectRoot, ids, clock } = deps();
     const ctx = {
       spec: { id: "eval-labeller", labelsEvals: true },
       trigger: { thread: "task:t_label" },
       approvals: { store },
-      definitions,
+      agents,
+      projectRoot,
       ids,
       clock,
     } as unknown as ChainContext;
