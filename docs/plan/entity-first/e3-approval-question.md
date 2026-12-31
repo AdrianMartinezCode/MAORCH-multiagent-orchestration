@@ -11,6 +11,7 @@ Dismissing an approval is still the approval's business and dismissing a questio
 ## What the pilot's review taught
 
 - **The domain decides, the repository stores.** `ApprovalStore.request`, `decide`, `use` and `dismissThread`, and `QuestionStore.answer`, `propose` and `dismissThread` give ids and times and refuse moves. All of that becomes rules of the entity; the repositories get `add`, `get`, `save` and the reads.
+- **`save` checks nothing, where the old SQL had `WHERE status = 'pending'`.** So deciding, answering, proposing and using a grant read the entity again, apply the rule and save inside one unit of work, with no `await` between them. Today `answerQuestion` checks the status before its transaction: the check inside is the one that counts.
 - Entry points know in ports only. Queries return entities; what an API shows is a `Response`. Refusals are thrown.
 - Tests and demo seeds make approvals and questions through `test/support/seed-{approval,question}.ts`, which use the domain, like `seed-task.ts`. The builder leaves the old store methods for that; the orchestrator replaces the calls by script and removes the methods before the epic ends.
 
