@@ -879,14 +879,13 @@ async function foldersIn(dir: string): Promise<string[]> {
   }
 }
 
-/** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
-export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
-  const now = deps.now?.() ?? Date.now();
+/** The repos of every worktree folder, of stored tasks and of agents. */
+export async function findRepos(
+  deps: Pick<SweepDeps, "store" | "definitions" | "worktreesDir" | "signal">,
+) {
   const root = await realpath(deps.worktreesDir).catch(() =>
     resolve(deps.worktreesDir),
   );
-
-  // The repos of every worktree, of stored tasks and of agents.
   const folders = await foldersIn(root);
   const folderRepo = new Map<string, string>();
   const unreadable = new Map<string, string>();
@@ -919,7 +918,14 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     }
   }
   const knownRepos = [...repos].sort();
+  return { root, folders, folderRepo, unreadable, knownRepos };
+}
 
+/** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
+export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
+  const now = deps.now?.() ?? Date.now();
+  const found = await findRepos(deps);
+  const { root, folders, folderRepo, unreadable, knownRepos } = found;
   const holdOf = holds(deps.store, now);
   const agents = deps.definitions.specs().map((spec) => spec.id);
   const plan: SweepPlan = {

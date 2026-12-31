@@ -7,8 +7,14 @@ import type { Store } from "../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../claude/instances.ts";
 import type { SweepEntry } from "../git/sweep-apply.ts";
 import { ghCli } from "../git/sweep-facts.ts";
-import { planSweep, type SweepStore } from "../git/sweep-plan.ts";
-import { lastSweep, noPrAttempts, runSweep } from "../git/sweep-run.ts";
+import { findRepos, planSweep, type SweepStore } from "../git/sweep-plan.ts";
+import {
+  lastSweep,
+  noPrAttempts,
+  reposWithSaved,
+  runSweep,
+} from "../git/sweep-run.ts";
+import { restoreSaved } from "../git/sweep-saved.ts";
 import { saveToken, tokenFile } from "./bridge-command.ts";
 import { formatLogRow } from "./format.ts";
 import { hookEntry } from "./notices-hook.ts";
@@ -262,6 +268,30 @@ export async function worktreesPrune(
     dataDir,
   });
   printSweep(ctx.out, entries);
+}
+
+/**
+ * Puts back a branch a sweep removed, in every repo that saved `name`; true
+ * when it is there again. It never overwrites a branch.
+ */
+export async function worktreesRestore(
+  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+    store: SweepStore;
+  },
+  dataDir: string,
+  name: string,
+  opts: { worktreesDir?: string } = {},
+): Promise<boolean> {
+  const { knownRepos } = await findRepos({
+    store: ctx.store,
+    definitions: ctx.definitions,
+    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
+  });
+  // A repo may be known by nothing but the report once its worktree is gone.
+  const repos = new Set([...(await reposWithSaved(dataDir)), ...knownRepos]);
+  const { ok, lines } = await restoreSaved([...repos], name);
+  for (const line of lines) ctx.out(line);
+  return ok;
 }
 
 /** Prints the last sweep recorded in `dataDir`. */

@@ -320,6 +320,37 @@ describe("worktrees", () => {
     expect(existsSync(report())).toBe(false);
   });
 
+  it("brings a pruned branch back with --restore", async () => {
+    sweepable();
+    await cli("worktrees", "--prune");
+    expect(inRepo("branch", "--list", "agent/res@idle")).toBe("");
+    const { code, out } = await cli("worktrees", "--restore", "agent/res@idle");
+    expect(code).toBe(0);
+    expect(out.join("\n")).toContain("worktree add");
+    expect(inRepo("branch", "--list", "agent/res@idle")).toContain(
+      "agent/res@idle",
+    );
+  });
+
+  it("fails --restore of a name nothing was saved by", async () => {
+    const { code } = await cli("worktrees", "--restore", "agent/never");
+    expect(code).toBe(1);
+  });
+
+  it.each(["--prune", "--report"])(
+    "rejects --restore with %s",
+    async (flag) => {
+      sweepable();
+      const args = ["worktrees", "--restore", "agent/res@idle", flag];
+      const { code, err } = await cli(...args);
+      expect(code).toBe(2);
+      expect(err.join("\n")).toContain("--restore");
+      expect(err.join("\n")).not.toContain("Unknown option");
+      expect(existsSync(join(dir(), "res@idle"))).toBe(true);
+      expect(existsSync(report())).toBe(false);
+    },
+  );
+
   // A commit the agent/ branch does not hold, so only HEAD shows the work.
   function commitOffBranch(thread: string, ...leave: string[]) {
     ensureWorktree("res", repo, dir(), thread);

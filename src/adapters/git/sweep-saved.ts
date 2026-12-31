@@ -138,6 +138,112 @@ export async function saveCommit(
   return ref;
 }
 
+const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+
+/** The sha of a local branch, or undefined when there is none. */
+async function branchSha(
+  repo: string,
+  branch: string,
+): Promise<string | undefined> {
+  const ref = `refs/heads/${branch}`;
+  // The pattern also matches the branches below `ref`.
+  const out = await git(repo, [
+    "for-each-ref",
+    "--format=%(objectname) %(refname)",
+    ref,
+  ]);
+  const found = out.split("\n").find((line) => line.split(" ")[1] === ref);
+  return found?.split(" ")[0];
+}
+
+/** Puts one saved commit back as a branch, only where there is no branch. */
+async function restoreOne(
+  repo: string,
+  saved: Saved,
+): Promise<{ ok: boolean; lines: string[] }> {
+  const { ref, sha, path } = saved;
+  const branch = saved.detached ? `agent/${saved.folder}` : saved.name;
+  const inRepo = `git -C ${quoted(repo)}`;
+  const elsewhere = `${inRepo} branch <new-name> ${quoted(`${ref}^{commit}`)}`;
+  const current = await branchSha(repo, branch);
+  const at = `at ${sha.slice(0, 7)} in ${repo}`;
+  if (current !== undefined && current !== sha) {
+    const lines = [
+      `not restored: branch ${branch} already exists at ${current.slice(0, 7)} in ${repo}, and it is not changed`,
+      `the saved commit is ${ref}; to put it on another branch: ${elsewhere}`,
+    ];
+    return { ok: false, lines };
+  }
+  if (current === undefined) {
+    // An empty old value: never over a branch made meanwhile.
+    const args = ["update-ref", "--no-deref", `refs/heads/${branch}`, sha, ""];
+    const failed = await git(repo, args).then(() => null, message);
+    if (failed !== null) {
+      const lines = [
+        `not restored: ${branch} could not be created in ${repo}: ${failed}`,
+        `the saved commit is ${ref}; to put it on another branch: ${elsewhere}`,
+      ];
+      return { ok: false, lines };
+    }
+  }
+  const where = path === null ? "<folder>" : quoted(path);
+  const lines = [
+    current === undefined
+      ? `restored branch ${branch} ${at}`
+      : `branch ${branch} is already ${at}`,
+    `add its worktree again: ${inRepo} worktree add ${where} ${quoted(branch)}`,
+  ];
+  return { ok: true, lines };
+}
+
+/**
+ * Restores, in each of `repos`, the newest commit saved under `wanted`: a
+ * branch name, a worktree folder or a full saved ref. The other commits saved
+ * under it are listed.
+ */
+export async function restoreSaved(
+  repos: readonly string[],
+  wanted: string,
+): Promise<{ ok: boolean; lines: string[] }> {
+  let ok = true;
+  let found = false;
+  const lines: string[] = [];
+  const unread: string[] = [];
+  for (const repo of repos) {
+    let all: Saved[];
+    try {
+      all = await listSaved(repo);
+    } catch (error) {
+      unread.push(`${repo} could not be read: ${message(error)}`);
+      continue;
+    }
+    const [newest, ...older] = all
+      .filter((s) =>
+        [s.ref, s.name, s.folder, `agent/${s.folder}`].includes(wanted),
+      )
+      // Of one sweep, the branch before the detached HEAD.
+      .sort(
+        (a, b) =>
+          b.savedAt - a.savedAt || Number(a.detached) - Number(b.detached),
+      );
+    if (!newest) continue;
+    found = true;
+    const restored = await restoreOne(repo, newest);
+    ok &&= restored.ok;
+    lines.push(...restored.lines);
+    const shown = new Set([newest.sha]);
+    for (const { sha, ref } of older) {
+      if (shown.has(sha)) continue;
+      shown.add(sha);
+      lines.push(`also saved: ${sha.slice(0, 7)} under ${ref}`);
+    }
+  }
+  if (!found) {
+    return { ok: false, lines: [`nothing is saved as ${wanted}`, ...unread] };
+  }
+  return { ok, lines: [...lines, ...unread] };
+}
+
 /** Deletes the sweep's refs saved more than 30 days ago; returns them. */
 export async function expireSaved(
   repo: string,
