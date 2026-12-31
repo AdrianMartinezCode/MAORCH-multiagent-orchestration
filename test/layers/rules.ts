@@ -19,7 +19,8 @@
 //   the two feature bridges may import a migrated entity's public files
 //   (domain/, ports/in/, *.command.ts, *.query.ts), its ports/out and shared.
 //   All but legacy domain and ports may import engine too.
-// - Legacy adapters may import any new file, as adapters may.
+// - Legacy adapters may import any new file, as adapters may, except that an
+//   entry point (adapters/in) never imports a migrated ports/out.
 // - contract and sdk may import public files and shared, never ports/out.
 // - Migrated core may import legacy core/domain and ports (and its own or a
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
