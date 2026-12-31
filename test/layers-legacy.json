@@ -15,7 +15,6 @@
   "src/core/app/models/catalog.ts",
   "src/core/app/models/chain.ts",
   "src/core/app/models/router.ts",
-  "src/core/app/notices.ts",
   "src/core/app/plugins-env.ts",
   "src/core/app/queries/metrics-series.ts",
   "src/core/app/queries/verification-loop-runs.ts",

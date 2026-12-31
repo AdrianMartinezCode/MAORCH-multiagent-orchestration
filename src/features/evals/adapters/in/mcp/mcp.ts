@@ -7,11 +7,11 @@
 // the run's budget (the default of the runner applies) or the held-out suite.
 // Reading a run needs no grant.
 
-import { subscribe } from "../../../../../core/app/notices.ts";
 import { CheckApprovalGrantQuery } from "../../../../../core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
 import { externalName } from "../../../../../core/shared/external-name.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
+import { SubscribeCommand } from "../../../../../core/subscription/commands/subscribe/subscribe.command.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
@@ -228,10 +228,15 @@ export function evalsExternal(
       if ("error" in made) return bad(made.error);
       const { report, outcome, startError } = made;
       if (report.investigationTask !== null) {
-        subscribe(
-          deps.store,
-          { caller, session },
-          `task:${report.investigationTask}`,
+        // `human` asked for the investigation, so the reporter may not follow it
+        // by the check; it hears nothing of it unless the task is its own.
+        deps.subscriptions.subscribe.execute(
+          new SubscribeCommand(
+            { caller, session },
+            `task:${report.investigationTask}`,
+            "actionable",
+            true,
+          ),
         );
       }
       return {

@@ -66,7 +66,7 @@ export async function callExternalTool(
   const who: Subscriber = { caller, session };
   if (isNoticeTool(name)) return callNoticeTool(deps, who, name, args);
   return withNotices(
-    deps.store,
+    deps.subscriptions.deliverNotices,
     who,
     await callFeatureTool(deps, who, name, args, signal),
   );

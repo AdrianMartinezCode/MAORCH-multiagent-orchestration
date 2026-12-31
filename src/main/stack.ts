@@ -63,6 +63,7 @@ import { gateModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
+import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -243,6 +244,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     }),
     ...questionModule({ store, events, clock, message, externalCallers }),
   };
+  const subscriptions = subscriptionModule({
+    store,
+    clock,
+    checkAgentExists: entities.agents.exists,
+  });
   const approvals = approvalModule({
     store,
     events,
@@ -263,6 +269,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
     }),
     tasks,
+    subscriptions,
     authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
     worktreesDir,
@@ -379,6 +386,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       store,
       tasks,
       approvals,
+      subscriptions,
       authenticateExternalCaller: externalCallers.authenticate,
       gate,
       ...entities,

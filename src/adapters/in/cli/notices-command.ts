@@ -5,7 +5,7 @@
 import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { isSessionId } from "../../../core/app/notices.ts";
+import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
 import { tokenFile } from "./bridge-command.ts";
 import { HOOK_TIMEOUT_SECONDS } from "./notices-hook.ts";
 import { logWaiter } from "./notices-log.ts";

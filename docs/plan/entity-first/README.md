@@ -60,5 +60,6 @@ The live server runs from the main checkout, which is not updated until the last
 - Since E3, deciding or answering something that another process decided at the same moment is a 409, no longer a 500: the check and the write are in one transaction.
 - Since E4, `pnpm cli memory` and `memory import` print the warning about an unreadable `data/plugins.json` on stderr, as the other commands do: they list agents with the same query. Their output and exit code are the same.
 - Since E5, `POST /api/messages` answers 500 to an unexpected failure, such as a database error. It answered 400 to any error.
+- `report_behaviour` tells an outside session that the verdict "reaches you as a notice", but `human` asks for the investigation, and a session is only told about its own task trees: the notice never comes. Not changed; the tool still subscribes the session (`SubscribeCommand.unchecked`).
 - A feature's files and the feature registry import each other, so a test that loads one feature file first gets a registry with holes. Every entry point of the program loads them in a good order. E8 should make the features not reach the registry.
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.

@@ -29,6 +29,7 @@ import {
   type QuestionModule,
   questionModule,
 } from "../../src/main/question.module.ts";
+import { subscriptionModule } from "../../src/main/subscription.module.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -110,6 +111,13 @@ export const externalCallerApi = (
   clock: Clock = systemClock,
   ids: Ids = systemIds,
 ) => externalCallerModule({ store: whole(store), clock, ids });
+
+/** The subscription's use cases, as `main` wires them. */
+export const subscriptionsApi = (
+  store: FeatureDeps["store"],
+  checkAgentExists: EntityDeps["agents"]["exists"],
+  clock: Clock = systemClock,
+) => subscriptionModule({ store: whole(store), clock, checkAgentExists });
 
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
 export const approvalApi = ({
@@ -210,12 +218,18 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   EntityDeps & {
     tasks: TaskModule & QuestionModule;
     approvals: ApprovalUseCases;
+    subscriptions: FeatureDeps["subscriptions"];
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
   } => ({
   ...projectDeps(deps.project),
   ...deps,
   tasks: taskApi(deps),
   approvals: approvalApi(deps),
+  subscriptions: subscriptionsApi(
+    deps.store,
+    projectDeps(deps.project).agents.exists,
+    deps.clock,
+  ),
   authenticateExternalCaller: externalCallerApi(deps.store).authenticate,
 });
 

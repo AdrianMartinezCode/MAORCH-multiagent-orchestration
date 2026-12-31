@@ -11,14 +11,6 @@ import {
 import { hookEntry } from "../src/adapters/in/cli/notices-hook.ts";
 import { pidFile } from "../src/adapters/in/cli/notices-pids.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import {
-  deliverNotices,
-  parseTarget,
-  pendingNotices,
-  subscribe,
-  waitingNow,
-  waitNotices,
-} from "../src/core/app/notices.ts";
 import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
@@ -29,6 +21,14 @@ import { addExternal } from "./support/externals.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import {
+  deliverNotices,
+  parseTarget,
+  pendingNotices,
+  subscribe,
+  waitingNow,
+  waitNotices,
+} from "./support/subscriptions.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const A: Subscriber = { caller: "external:term", session: "sess-a" };

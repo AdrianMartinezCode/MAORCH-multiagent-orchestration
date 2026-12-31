@@ -1,6 +1,5 @@
 // What outside sessions follow, and how far each was told (ADR 0118).
 
-import type { Caller } from "../../../domain/caller.ts";
 import type {
   Subscriber,
   SubscriberState,

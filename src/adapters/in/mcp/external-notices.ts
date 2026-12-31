@@ -1,20 +1,18 @@
 // Subscription tools and the contract an outside session is told (ADR 0118).
 // Served by `/mcp/external` and its stdio bridge; agents never get them.
 
-import {
-  deliverNotices,
-  LEVELS,
-  NOTICE_PREFIX,
-  type NoticeStore,
-  parseTarget,
-  subscribe,
-  waitingNow,
-} from "../../../core/app/notices.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
-import type {
-  Subscriber,
-  SubscriptionLevel,
+import { DeliverNoticesCommand } from "../../../core/subscription/commands/deliver-notices/deliver-notices.command.ts";
+import { SubscribeCommand } from "../../../core/subscription/commands/subscribe/subscribe.command.ts";
+import { UnsubscribeCommand } from "../../../core/subscription/commands/unsubscribe/unsubscribe.command.ts";
+import { NOTICE_PREFIX } from "../../../core/subscription/domain/model/notice.ts";
+import {
+  LEVELS,
+  type Subscriber,
+  type SubscriptionLevel,
 } from "../../../core/subscription/domain/model/subscription.ts";
+import type { DeliverNoticesPort } from "../../../core/subscription/ports/in/deliver-notices.port.ts";
+import { ListSubscriptionsQuery } from "../../../core/subscription/queries/list-subscriptions/list-subscriptions.query.ts";
 import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 
@@ -87,7 +85,7 @@ export function callNoticeTool(
     if (typeof raw !== "string" || raw.trim() === "") {
       throw new RefusedError("'target' must be a non-empty string", "invalid");
     }
-    return parseTarget(deps.store, deps, who.caller, raw);
+    return raw;
   };
   switch (name) {
     case "subscribe": {
@@ -95,39 +93,42 @@ export function callNoticeTool(
       if (!LEVELS.includes(level as SubscriptionLevel)) {
         throw new RefusedError("'level' must be actionable or all", "invalid");
       }
-      const sub = subscribe(
-        deps.store,
-        who,
-        targetOf(),
-        level as SubscriptionLevel,
+      const sub = deps.subscriptions.subscribe.execute(
+        new SubscribeCommand(who, targetOf(), level as SubscriptionLevel),
       );
       return { subscriber: subscriberName(who), subscribed: sub };
     }
     case "unsubscribe": {
-      const t = targetOf();
-      return {
-        subscriber: subscriberName(who),
-        unsubscribed: deps.store.subscriptions.unsubscribe(who, t),
-      };
+      const unsubscribed = deps.subscriptions.unsubscribe.execute(
+        new UnsubscribeCommand(who, targetOf()),
+      );
+      return { subscriber: subscriberName(who), unsubscribed };
     }
     case "list_subscriptions":
       return {
         subscriber: subscriberName(who),
-        subscriptions: deps.store.subscriptions.list(who),
-        waiting: waitingNow(deps.store, who),
+        ...deps.subscriptions.list.execute(new ListSubscriptionsQuery(who)),
       };
     case "read_notices":
-      return { notices: deliverNotices(deps.store, who) };
+      return {
+        notices: deps.subscriptions.deliverNotices.execute(
+          new DeliverNoticesCommand(who),
+        ),
+      };
     default:
       throw new RefusedError(`unknown tool '${name}'`, "invalid");
   }
 }
 
 /** Adds the session's unseen notices to a tool result that is an object. */
-export function withNotices(store: NoticeStore, who: Subscriber, out: unknown) {
+export function withNotices(
+  deliverNotices: DeliverNoticesPort,
+  who: Subscriber,
+  out: unknown,
+) {
   if (typeof out !== "object" || out === null || Array.isArray(out)) return out;
   if ("notices" in out) return out;
-  const notices = deliverNotices(store, who);
+  const notices = deliverNotices.execute(new DeliverNoticesCommand(who));
   return notices.length > 0 ? { ...out, notices } : out;
 }
 

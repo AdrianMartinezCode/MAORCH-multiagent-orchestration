@@ -13,6 +13,7 @@ import {
   approvalApi,
   externalCallerApi,
   messageApi,
+  subscriptionsApi,
   taskApi,
 } from "./tasks.ts";
 
@@ -21,6 +22,7 @@ type Filled =
   | "messages"
   | "tasks"
   | "approvals"
+  | "subscriptions"
   | "authenticateExternalCaller"
   | Exclude<keyof EntityDeps, "agentsDir">;
 
@@ -46,6 +48,9 @@ export function createApp({
         clock: deps.clock,
         ids: deps.ids,
       }),
+    subscriptions:
+      deps.subscriptions ??
+      subscriptionsApi(deps.store, entities.agents.exists, deps.clock),
     authenticateExternalCaller:
       deps.authenticateExternalCaller ??
       externalCallerApi(deps.store, deps.clock, deps.ids).authenticate,

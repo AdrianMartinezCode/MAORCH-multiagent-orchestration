@@ -3,19 +3,18 @@
 // The /api/tasks routes are the tasks feature's (ADR 0138).
 import type { Context, Hono } from "hono";
 import { stream as textStream } from "hono/streaming";
-import type { EntityDeps } from "../../../core/app/act.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import { ClaimSubscriptionsCommand } from "../../../core/subscription/commands/claim-subscriptions/claim-subscriptions.command.ts";
+import { WaitForNoticesCommand } from "../../../core/subscription/commands/wait-for-notices/wait-for-notices.command.ts";
 import {
   type Claim,
-  claimSubscriptions,
   isSessionId,
-  type NoticeStore,
-  waitNotices,
-} from "../../../core/app/notices.ts";
-import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+} from "../../../core/subscription/domain/model/subscription.ts";
+import type { GetLatestCursorPort } from "../../../core/task/ports/in/get-latest-cursor.port.ts";
 import type { ReadTaskFeedPort } from "../../../core/task/ports/in/read-task-feed.port.ts";
+import { GetLatestCursorQuery } from "../../../core/task/queries/get-latest-cursor/get-latest-cursor.query.ts";
 import { ReadTaskFeedQuery } from "../../../core/task/queries/read-task-feed/read-task-feed.query.ts";
-import type { Clock } from "../../../ports/clock.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
+import type { FeatureSubscriptions } from "../../../features/feature-deps.ts";
 import { externalCaller } from "./auth.ts";
 import { pause, TASK_POLL_MS } from "./sse.ts";
 
@@ -29,14 +28,15 @@ async function body(c: Context): Promise<Record<string, unknown>> {
 export function externalRoutes(
   app: Hono,
   deps: {
-    store: NoticeStore & Pick<Repositories, "tasks">;
     authenticateExternalCaller: AuthenticateExternalCallerPort;
-    tasks: { readTaskFeed: ReadTaskFeedPort };
-    clock: Clock;
+    subscriptions: Pick<FeatureSubscriptions, "waitForNotices" | "claim">;
+    tasks: {
+      readTaskFeed: ReadTaskFeedPort;
+      getLatestCursor: GetLatestCursorPort;
+    };
     pollMs?: number;
-  } & EntityDeps,
+  },
 ): void {
-  const { store } = deps;
   const pollMs = deps.pollMs ?? TASK_POLL_MS;
 
   /**
@@ -56,7 +56,9 @@ export function externalRoutes(
       void closed.then(() => {
         left = true;
       });
-      let cursor = store.tasks.latestCursor();
+      let cursor = deps.tasks.getLatestCursor.execute(
+        new GetLatestCursorQuery(),
+      );
       while (!left) {
         const feed = deps.tasks.readTaskFeed.execute(
           new ReadTaskFeedQuery(caller, cursor),
@@ -84,15 +86,13 @@ export function externalRoutes(
     if (!Number.isFinite(wait) || wait < 0) {
       return c.json({ error: "wait must be a number >= 0" }, 400);
     }
-    const result = await waitNotices(
-      store,
-      { caller: `external:${external.name}`, session },
-      {
-        waitSeconds: wait,
-        pollMs: Math.max(pollMs, 250),
-        signal: c.req.raw.signal,
-        clock: deps.clock,
-      },
+    const result = await deps.subscriptions.waitForNotices.execute(
+      new WaitForNoticesCommand(
+        { caller: `external:${external.name}`, session },
+        wait,
+        Math.max(pollMs, 250),
+        c.req.raw.signal,
+      ),
     );
     return c.json(result);
   });
@@ -122,11 +122,11 @@ export function externalRoutes(
       unsubscribe: unsubs.filter((t): t is string => typeof t === "string"),
     };
     return c.json(
-      claimSubscriptions(
-        store,
-        deps,
-        { caller: `external:${external.name}`, session },
-        claim,
+      deps.subscriptions.claim.execute(
+        new ClaimSubscriptionsCommand(
+          { caller: `external:${external.name}`, session },
+          claim,
+        ),
       ),
     );
   });
