@@ -233,3 +233,5 @@ Reconsider if the modules in `main/` become a real burden. The first candidate i
 ## Tests
 
 A use case is tested through its in port, with small fakes of its out ports: no database, server or mocking library. An adapter is tested against the real thing it adapts.
+
+A fake is a typed class that implements its port, such as `InMemoryTaskRepository implements TaskRepository`, so it stops compiling when the port changes. No `any` in tests: a port the use case takes narrow (`Pick<Clock, "now">`) needs a small fake only.

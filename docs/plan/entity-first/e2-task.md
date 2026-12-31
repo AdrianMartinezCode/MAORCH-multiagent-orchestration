@@ -117,7 +117,8 @@ Other features throw `TaskError` for their own refusals. They get `core/shared/r
 
 ## Wiring
 
-- `main/task.module.ts`: `taskModule(deps)` returns every in port by name.
+- `main/task-lifecycle.module.ts`: `taskLifecycleModule({ store, events })`, the commands inside a transaction, `cancel-thread-task` and `fail-task-run`. The server needs them before the gate and the definitions exist.
+- `main/task.module.ts`: `taskModule(deps)` takes the lifecycle ports, the gate, the definitions and the rest, and returns every in port by name.
 - `TaskServiceDeps` becomes `FeatureDeps` in `features/types.ts`, without `path`, and with `tasks`: the ports the features need. This bag is how features get anything today; E10 removes it.
 - `commitTurn`, `Dispatcher`, the runners, the watchdog, `cancelThread` and `createApp` receive the ports they use as named dependencies.
 - Tests: `test/support/tasks.ts` builds the module over a store, and `test/support/app.ts` exports a `createApp` with the same signature as today's that adds it, so about 70 test files change only an import. No assertion changes, with one exception: `test/chain/pep-coverage.test.ts` checks that nothing applies task changes outside the gate, by file path and by the text `applyTaskOps(`. It must learn the new paths **and the new call** (`applyTaskChanges.execute(`), or it would pass while checking nothing. Prove it by planting a forbidden call.
