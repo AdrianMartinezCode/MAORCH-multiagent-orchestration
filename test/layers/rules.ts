@@ -631,7 +631,9 @@ function namesTech(name: string, tech: string): boolean {
   const parts = words(name);
   const wanted = tech.replaceAll("-", "");
   return parts.some((_, i) =>
-    parts.slice(i).some((_, n) => parts.slice(i, i + n + 1).join("") === wanted),
+    parts
+      .slice(i)
+      .some((_, n) => parts.slice(i, i + n + 1).join("") === wanted),
   );
 }
 
