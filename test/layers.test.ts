@@ -301,8 +301,14 @@ it("new-layout files import only what their layer may", () => {
       [
         "src/adapters/in/http/a.ts",
         "",
-        [OUT, PRIVATE, demoModel],
-        [USE_CASE, main],
+        [PRIVATE, demoModel, IN, "src/ports/a.ts"],
+        [USE_CASE, main, OUT],
+      ],
+      [
+        `${DEMO}/adapters/in/http/c.ts`,
+        "",
+        [IN, "src/ports/a.ts", `${DEMO}/ports/legacy.ts`],
+        [OUT, `${DEMO}/ports/out/a.gateway.ts`],
       ],
       [main, "", [USE_CASE, OUT], []],
     ],

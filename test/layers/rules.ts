@@ -417,6 +417,16 @@ function mayImport(
       to.feature === from.feature;
     if (!module) return false;
   }
+  // An entry point goes through an in port, never to a migrated out port.
+  if (
+    from.layer === "adapters" &&
+    from.side === "in" &&
+    to.entityFirst &&
+    to.layer === "ports" &&
+    to.side === "out"
+  ) {
+    return false;
+  }
   if (from.entityFirst) {
     if (from.layer === "adapters") return to.layer !== "main";
     return coreMayImport(file, from, target, to, deps, pairs);
