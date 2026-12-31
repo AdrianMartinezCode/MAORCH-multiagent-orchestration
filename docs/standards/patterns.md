@@ -17,7 +17,7 @@ export interface UseCase<Input, Output> {
 - The input is always **one** object: a `Command` if it changes something (an audit row counts), a `Query` if it only reads.
 - A use case throws a `DomainError` when it refuses. It never returns an error value.
 - `Output` is a `Promise` only when the work waits for something.
-- Commands and queries carry data only: no functions, no ports. The one exception is `signal`, an `AbortSignal`, on a query that waits.
+- Commands and queries carry data only: no functions, no ports. The one exception is `signal`, an `AbortSignal`, on one that waits.
 - A query returns entities, or a type of the domain. The shape an API shows (`task_id`, `cost_usd`) is a `Response`, made at the edge.
 - A use case asks for no more than it uses: `Pick<TaskRepository, "get" | "chain">` when it needs two methods of many. The samples here show the whole port to stay short.
 - The in port gives this shape a name, so others depend on it and not on the class:

@@ -50,6 +50,7 @@ The live server runs from the main checkout, which is not updated until the last
 
 - E3, from its review: a factory may build a value; two entities that need each other; a route's own wording for a refusal lives in the error mapper.
 - E4: an out port may return another out port of its entity (a repository of readers). From its review: the layer test refuses a repository, reader or gateway of `adapters/out` anywhere but in `main` and `adapters/out`.
+- E5: a command that waits may carry a `signal`, as a query does. A repository, queue or reader of another entity may wait on the layer test's list while its owner has no use case for it, never in a domain.
 
 ## Found on the way
 

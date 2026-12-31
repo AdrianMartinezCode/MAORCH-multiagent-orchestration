@@ -35,7 +35,7 @@ Same method as [E2](e2-task.md) to [E4](e4-agent-plugin.md). No behaviour change
 
 - `domain/model/schedule.ts`: `Schedule`, `Schedule.nextDue`. `domain/model/event-sources.ts`: `Webhook`, `Sources`, `parseSources`, `splitEventName`.
 - `ports/out/schedule.repository.ts`: `lastFired`, `setFired`. `SqliteScheduleRepository`.
-- `commands/fire-due-schedules` (`now?`): how many fired, and the names skipped because their agent is unknown. Each firing is one transaction, announced after its commit. The caller prints the warnings.
+- `commands/fire-due-schedule` (`schedule`, `now`): `fired`, `skipped` (its agent is unknown) or `not-due`. A firing is one transaction, announced after its commit. The caller goes over the schedules and prints the warnings, so one that fails later does not hide them.
 
 ## `core/external-caller`
 
