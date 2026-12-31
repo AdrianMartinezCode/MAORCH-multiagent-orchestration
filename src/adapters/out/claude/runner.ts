@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { ActStore } from "../../../core/app/act.ts";
-import { type CommitStore, commitTurn } from "../../../core/app/commit.ts";
+import {
+  type CommitStore,
+  type CommitTasks,
+  commitTurn,
+} from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
@@ -9,6 +13,7 @@ import type { Agent } from "../../../core/domain/agent.ts";
 import { contextText } from "../../../core/domain/agent-code.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
 import type { Envelope } from "../../../core/domain/types.ts";
+import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
@@ -41,6 +46,8 @@ export type ClaudeStore = CommitStore &
 
 export type ClaudeRunnerDeps = {
   store: ClaudeStore;
+  /** What the turn's commit asks of the task entity. */
+  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
   turns: TurnRegistry;
   /** Port of the server that serves `/gate` and `/mcp`. */
   port: number;
@@ -135,7 +142,12 @@ export class ClaudeCodeRunner implements AgentRunner {
           chargedUsd: stream.chargedUsd,
         };
         await whenFree(systemClock, "commit turn", () =>
-          commitTurn(this.deps.store, commit, this.deps.events),
+          commitTurn(
+            this.deps.store,
+            commit,
+            this.deps.tasks,
+            this.deps.events,
+          ),
         );
         await whenFree(systemClock, "save session", () => stream.saveTotals());
         return { status: "done", output: result.text };

@@ -4,14 +4,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
-import {
-  recordTaskToolCalls,
-  settleAfterCommit,
-  taskRunStarted,
-} from "../src/core/app/tasks.ts";
+import { settleAfterCommit, taskRunStarted } from "../src/core/app/tasks.ts";
 import { toAction } from "../src/core/app/tools.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { Harness, lastToolResult, send, text, toolCall } from "./harness.ts";
+import { recordToolCalls } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion } from "./waits.ts";
 
 let h: Harness;
@@ -48,7 +45,7 @@ function setup(scripts: { planner: FakeScript; writer: FakeScript }) {
   const events = new EventBus();
   const out = h.setup(scripts, { events });
   writerAccepts(["planner"]);
-  recordTaskToolCalls(h.store, events);
+  recordToolCalls(h.store, events);
   return { ...out, events };
 }
 
@@ -653,7 +650,7 @@ describe("addressing a team from an agent (ADR 0096)", () => {
       },
     });
     writerAccepts(["planner"]);
-    recordTaskToolCalls(h.store, events);
+    recordToolCalls(h.store, events);
     return { ...out, seen };
   }
 

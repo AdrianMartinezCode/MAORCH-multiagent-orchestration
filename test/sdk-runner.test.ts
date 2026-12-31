@@ -24,6 +24,7 @@ import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -131,6 +132,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     port: 7777,
     worktreesDir: join(root, "worktrees"),
     query: fn,
+    tasks: taskPorts(store),
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
   });
   const outcomes: TurnOutcome[] = [];

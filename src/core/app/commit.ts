@@ -7,10 +7,14 @@ import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { TurnMetrics } from "../domain/metrics.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { AgentId, Envelope, ToolCall } from "../domain/types.ts";
+import { ApplyTaskChangesCommand } from "../task/commands/apply-task-changes/apply-task-changes.command.ts";
+import { SettleTaskRunCommand } from "../task/commands/settle-task-run/settle-task-run.command.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
+import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
+import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts";
 import type { Outgoing } from "./act.ts";
 import { emitCancelled } from "./dismiss.ts";
-import { applyTaskOps, settleAfterCommit, type TaskOpsStore } from "./tasks.ts";
+import type { TaskOpsStore } from "./tasks.ts";
 
 export type TurnCommit = {
   trigger: Envelope;
@@ -39,6 +43,12 @@ export type CommitStore = TaskOpsStore &
   TurnRepo &
   Store;
 
+/** What a turn's commit asks of the task entity, inside its transaction. */
+export type CommitTasks = {
+  applyTaskChanges: ApplyTaskChangesPort;
+  settleTaskRun: SettleTaskRunPort;
+};
+
 /**
  * Ends a turn in one transaction (ADR 0014): audit rows, outgoing messages, the
  * turn record and `complete` commit or roll back together. `message_queued` is
@@ -47,6 +57,7 @@ export type CommitStore = TaskOpsStore &
 export function commitTurn(
   store: CommitStore,
   turn: TurnCommit,
+  tasks: CommitTasks,
   events?: EventPublisher,
 ): Envelope[] {
   const queued = store.transaction(() => {
@@ -67,23 +78,26 @@ export function commitTurn(
     store.complete(turn.trigger.id);
     // After complete: a task op that ends this thread must not cancel the
     // message this turn delivered.
-    const tasks = applyTaskOps(store, turn.taskOps ?? []);
+    const applied = tasks.applyTaskChanges.execute(
+      new ApplyTaskChangesCommand(turn.taskOps ?? []),
+    );
     // And the task settles only once its thread is idle.
-    const settled = settleAfterCommit(
-      store,
-      turn.trigger,
-      turn.agent,
-      turn.output,
-      Math.max(0, (turn.metrics?.costUsd ?? 0) - (turn.chargedUsd ?? 0)),
+    const settled = tasks.settleTaskRun.execute(
+      new SettleTaskRunCommand(
+        turn.trigger,
+        turn.agent,
+        turn.output,
+        Math.max(0, (turn.metrics?.costUsd ?? 0) - (turn.chargedUsd ?? 0)),
+      ),
     );
     return {
       sent: [
         ...sent,
-        ...tasks.queued,
+        ...applied.queued,
         ...(settled.notice ? [settled.notice] : []),
       ],
       asked,
-      cancelled: [...tasks.cancelled, ...settled.ended],
+      cancelled: [...applied.cancelled, ...settled.ended],
     };
   });
   // Asked before cancelled: a question the same commit dismissed must not come back.

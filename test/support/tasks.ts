@@ -1,0 +1,30 @@
+// The task use cases as `main` wires them, for tests. Give it the same `events`
+// the class under test gets, or what the use cases announce is lost.
+
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
+import type { EventPublisher } from "../../src/ports/events.ts";
+import type { Store } from "../../src/ports/store/store.ts";
+
+export const taskPorts = (
+  store: Store,
+  events: EventPublisher = new EventBus(),
+): TaskModule => taskModule({ store, events });
+
+/** Records each tool call on its task, as `main/stack.ts` subscribes it. */
+export const recordToolCalls = (store: Store, events: EventPublisher) => {
+  const { recordTaskToolCall } = taskPorts(store, events);
+  return events.subscribe((e) => {
+    if (e.type !== "tool_result") return;
+    recordTaskToolCall.execute(
+      new RecordTaskToolCallCommand(
+        e.messageId,
+        e.agent,
+        e.call,
+        e.decision,
+        e.parent,
+      ),
+    );
+  });
+};
