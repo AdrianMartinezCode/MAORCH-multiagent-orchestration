@@ -21,6 +21,7 @@ import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import type { Clock } from "../src/ports/clock.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The automatic worktree and branch sweep: one run, the hourly timer and the
 // server wiring (docs/plan/worktree-sweep/spec.md, piece 6).
@@ -186,6 +187,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
     dataDir,
     gh,
     now: () => Date.now() + 30 * DAY,
+    readProcesses: noProcesses,
     ...(signal && { signal }),
   });
 }

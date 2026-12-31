@@ -24,6 +24,14 @@ import { gitRepo } from "./git.ts";
 // `pnpm cli worktrees [--prune|--report]` and `serve --sweep-worktrees`
 // (docs/plan/worktree-sweep/spec.md).
 
+// `main` runs in this process: its sweeps must not read the real `/proc`.
+vi.mock("../src/adapters/git/sweep-in-use.ts", async (importActual) => ({
+  ...(await importActual<
+    typeof import("../src/adapters/git/sweep-in-use.ts")
+  >()),
+  readProcesses: async () => ({ processes: [], blind: [] }),
+}));
+
 let root: string;
 let repo: string;
 let agents: string;

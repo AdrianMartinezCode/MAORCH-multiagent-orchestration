@@ -22,6 +22,7 @@ import type { Gh } from "../src/adapters/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // A `git worktree remove` that is cut short or fails half way
 // (docs/plan/worktree-sweep/gaps.md, fix 7).
@@ -126,6 +127,7 @@ async function sweep(removeTimeoutMs?: number) {
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
   return applySweep(
     {
@@ -134,6 +136,7 @@ async function sweep(removeTimeoutMs?: number) {
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),
       now,
+      readProcesses: noProcesses,
       ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),
     },
     planned,

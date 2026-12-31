@@ -21,6 +21,7 @@ import type { Gh } from "../src/adapters/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree, markRemoving } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The apply step of the worktree and branch sweep, removal only
 // (docs/plan/worktree-sweep/spec.md).
@@ -143,12 +144,24 @@ const plan = (gh: Gh = fakeGh().gh) =>
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 const apply = (
   planned: Awaited<ReturnType<typeof plan>>,
   gh: Gh = fakeGh().gh,
-) => applySweep({ store, gh, filesDir, reportPath, now }, planned);
+) =>
+  applySweep(
+    {
+      store,
+      gh,
+      filesDir,
+      reportPath,
+      now,
+      readProcesses: noProcesses,
+    },
+    planned,
+  );
 
 const newTask = () =>
   store.tasks.create({

@@ -48,6 +48,8 @@ import {
   unpublishedNames,
   type WorktreeState,
 } from "./sweep-facts.ts";
+import { type ProcessScan, readProcesses, whyInUse } from "./sweep-in-use.ts";
+import { recentChange } from "./sweep-recent.ts";
 
 export type Action = Outcome["action"];
 
@@ -120,7 +122,13 @@ export type SweepDeps = {
   signal?: AbortSignal;
   /** When a commit was last tried and got no PR, ISO, by `attemptKey`. */
   noPr?: ReadonlyMap<string, string>;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: () => Promise<ProcessScan>;
 };
+
+/** Why a file that changed lately keeps the folder; one not there has none. */
+export const recentIn = async (dir: string, now: number) =>
+  existsSync(dir) ? recentChange(dir, now) : null;
 
 export const attemptKey = (repo: string, folder: string, sha: string) =>
   [repo, folder, sha].join("\0");
@@ -234,6 +242,7 @@ async function findItems(
   root: string,
   folderRepo: ReadonlyMap<string, string>,
   agents: readonly AgentId[],
+  processes: ProcessScan,
 ): Promise<{ instances: Found[]; statics: SweepItem[] }> {
   const registered = new Map(
     repo.worktrees.flatMap((w, index) =>
@@ -297,6 +306,13 @@ async function findItems(
       } else if (w.locked) {
         blockers.push("the worktree is locked");
       }
+    }
+    if (path !== null) {
+      const live = [
+        await whyInUse(processes, path),
+        await recentIn(path, deps.now?.() ?? Date.now()),
+      ];
+      blockers.push(...live.filter((why) => why !== null));
     }
     const elsewhere = repo.worktrees.find(
       (other) => other.branch === name.branch && other.path !== path,
@@ -618,6 +634,7 @@ async function planRepo(
   knownRepos: readonly string[],
   holdOf: ReturnType<typeof holds>,
   agents: readonly AgentId[],
+  processes: ProcessScan,
 ): Promise<{ repo: SweepRepo; items: SweepItem[] }> {
   const { commonDir } = repo;
   const { instances, statics } = await findItems(
@@ -626,6 +643,7 @@ async function planRepo(
     root,
     folderRepo,
     agents,
+    processes,
   );
   const summary: SweepRepo = {
     commonDir,
@@ -911,6 +929,8 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     knownRepos,
     agents,
   };
+  // One reading for the whole plan; every removal reads again.
+  const processes = await (deps.readProcesses ?? readProcesses)();
   for (const commonDir of knownRepos) {
     deps.signal?.throwIfAborted();
     try {
@@ -922,6 +942,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
         knownRepos,
         holdOf,
         agents,
+        processes,
       );
       plan.items.push(...planned.items);
       if (planned.items.length > 0 || planned.repo.evalTrials > 0) {

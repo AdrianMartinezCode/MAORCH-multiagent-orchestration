@@ -18,6 +18,7 @@ import { planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import type { Definitions } from "../src/ports/definitions.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // Local `agent/` branches without the `<agent>@<thread>` form. One named
 // `agent/<agent>-...` or `agent/<agent>/...` is swept; `agent/<agent>` is the
@@ -164,6 +165,7 @@ const plan = (gh: Gh, now = later) =>
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
@@ -174,6 +176,7 @@ const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),
       now: later,
+      readProcesses: noProcesses,
     },
     planned,
   );

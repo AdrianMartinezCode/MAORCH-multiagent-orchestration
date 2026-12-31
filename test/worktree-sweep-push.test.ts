@@ -21,6 +21,7 @@ import { planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md).
@@ -146,6 +147,7 @@ const plan = (gh: Gh) =>
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
@@ -156,6 +158,7 @@ const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),
       now,
+      readProcesses: noProcesses,
     },
     planned,
   );

@@ -29,6 +29,7 @@ import {
   repoOf,
   type WorktreeState,
 } from "./sweep-facts.ts";
+import { type ProcessScan, readProcesses, whyInUse } from "./sweep-in-use.ts";
 import {
   diskTime,
   folderBlockers,
@@ -39,6 +40,7 @@ import {
   movedAside,
   outcomeOf,
   pullRequestFor,
+  recentIn,
   type SweepItem,
   type SweepPlan,
   type SweepStore,
@@ -60,6 +62,8 @@ export type ApplyDeps = {
   signal?: AbortSignal;
   /** The limit of one `git worktree remove`; `REMOVE_TIMEOUT_MS` when not given. */
   removeTimeoutMs?: number;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: () => Promise<ProcessScan>;
 };
 
 /** A large folder takes minutes to delete, and a kill leaves it half removed. */
@@ -186,7 +190,7 @@ async function recheckRemote(
 
 /**
  * Why the item must stay after all, or what to move aside first. All local, so
- * the reads are fresh when the folder goes.
+ * the reads are fresh when the folder goes; the slowest of them comes first.
  */
 async function recheckLocal(
   deps: ApplyDeps,
@@ -195,6 +199,11 @@ async function recheckLocal(
   dir: string,
   times: Map<string, number>,
 ): Promise<{ keep: string } | { aside: string[] }> {
+  // Walks the whole folder, so before git's reads of it, which stay fresh.
+  const recent =
+    item.path === null
+      ? null
+      : await recentIn(item.path, deps.now?.() ?? Date.now());
   const repo = await readRepo(dir);
   const changed = changedSince(repo, item, name);
   if (changed !== null) return { keep: changed };
@@ -221,9 +230,16 @@ async function recheckLocal(
       : entry?.locked
         ? ["the worktree is locked"]
         : []),
+    ...(recent === null ? [] : [recent]),
   ];
   if (blockers.length > 0) return { keep: blockers.join("; ") };
 
+  // The last read: only `heldNow` and the change come after it.
+  if (item.path !== null) {
+    const processes = await (deps.readProcesses ?? readProcesses)();
+    const used = await whyInUse(processes, item.path);
+    if (used !== null) return { keep: used };
+  }
   const held = heldNow(deps, item, name, dir, times);
   if (held !== null) return { keep: held };
   return {

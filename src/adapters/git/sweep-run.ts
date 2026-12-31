@@ -10,6 +10,7 @@ import {
   type SweepReport,
 } from "./sweep-apply.ts";
 import { type Gh, ghCli } from "./sweep-facts.ts";
+import type { ProcessScan } from "./sweep-in-use.ts";
 import { attemptKey, planSweep, type SweepStore } from "./sweep-plan.ts";
 
 export const SWEEP_MS = 3_600_000;
@@ -29,16 +30,20 @@ export type SweepRunDeps = {
   now?: () => number;
   /** Aborted: nothing further is changed. */
   signal?: AbortSignal;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: () => Promise<ProcessScan>;
 };
 
 /** Plans, with a fetch, and applies the plan. */
 export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
   const { store, definitions, worktreesDir, dataDir, now, signal } = deps;
+  const { readProcesses } = deps;
   const shared = {
     store,
     gh: deps.gh ?? ghCli(),
     ...(now && { now }),
     ...(signal && { signal }),
+    ...(readProcesses && { readProcesses }),
   };
   const noPr = await noPrAttempts(dataDir);
   const plan = await planSweep({

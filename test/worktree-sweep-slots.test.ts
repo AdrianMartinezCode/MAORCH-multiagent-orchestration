@@ -18,6 +18,7 @@ import { planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { noPrAttempts, runSweep } from "../src/adapters/git/sweep-run.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The five pull request slots of the worktree and branch sweep
 // (docs/plan/worktree-sweep/gaps.md, fix 4).
@@ -169,6 +170,7 @@ describe("the pull request slots of a sweep", () => {
       gh: fakeGh().gh,
       fetch: true,
       now,
+      readProcesses: noProcesses,
     });
 
     expect(
@@ -197,6 +199,7 @@ describe("the pull request slots of a sweep", () => {
         dataDir: join(root, "data"),
         gh,
         now,
+        readProcesses: noProcesses,
       });
     return { failed, last, heads, tried, sweep };
   }

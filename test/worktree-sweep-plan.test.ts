@@ -20,6 +20,7 @@ import {
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import type { NewTask } from "../src/ports/store/task.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
 
@@ -151,6 +152,7 @@ const plan = (days = 30, gh: Gh = fakeGh()) =>
     gh,
     fetch: false,
     now: () => Date.now() + days * DAY,
+    readProcesses: noProcesses,
   });
 
 function find(result: SweepPlan, folder: string): SweepItem {

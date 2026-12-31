@@ -16,6 +16,7 @@ import type { Gh } from "../src/adapters/git/sweep-facts.ts";
 import { folderBlockers, planSweep } from "../src/adapters/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // Files inside a tool cache that ignores itself do not keep a worktree.
 
@@ -131,6 +132,7 @@ describe("planSweep and tool caches", () => {
       gh,
       fetch: true,
       now: () => Date.now() + 30 * DAY,
+      readProcesses: noProcesses,
     });
 
     expect(
