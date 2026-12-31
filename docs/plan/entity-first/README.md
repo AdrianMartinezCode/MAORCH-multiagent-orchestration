@@ -32,7 +32,7 @@ The live server runs from the main checkout, which is not updated until the last
 | E0 | Ground | Standards land; `core/shared` base types; zod as a dependency; the layer test learns the new layout, names and kinds, with a list of legacy paths that only shrinks; a golden of the HTTP API and the MCP tool lists | on `main` (PR 273) |
 | E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | on `main` (PR 273) |
 | E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | done ([plan](e2-task.md)) |
-| E3 | Approval and question | Spec: [e3-approval-question.md](e3-approval-question.md). `core/approval`, `core/question`, both features merged in | in review |
+| E3 | Approval and question | Spec: [e3-approval-question.md](e3-approval-question.md). `core/approval`, `core/question`, both features merged in | done |
 | E4 | Agent, team, plugin ids | Spec: [e4-agent-plugin.md](e4-agent-plugin.md). `core/agent`, `core/plugin`, `Definitions` split | |
 | E5 | Message, schedule, subscription | `core/message`, `core/schedule`, `core/subscription` | |
 | E6 | Gate | `core/gate`, `ActionPolicy` | |
@@ -57,4 +57,5 @@ The live server runs from the main checkout, which is not updated until the last
 - `cancel-task.route.ts` reads the repository until `cancelThread` is a use case (E7); it is the one entry point on the layer test's list.
 - `core/shared/teams-for.ts` loads teams for an address. It belongs with teams, and goes there in E4.
 - Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
+- Since E3, deciding or answering something that another process decided at the same moment is a 409, no longer a 500: the check and the write are in one transaction.
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.
