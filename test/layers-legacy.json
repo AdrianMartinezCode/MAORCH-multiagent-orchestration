@@ -22,7 +22,6 @@
   "src/core/app/queries/instance-metrics.ts",
   "src/core/app/queries/metrics-series.ts",
   "src/core/app/queries/subagents.ts",
-  "src/core/app/queries/team-list.ts",
   "src/core/app/queries/verification-loop-runs.ts",
   "src/core/app/queries/workflow-runs.ts",
   "src/core/app/runners/code.ts",

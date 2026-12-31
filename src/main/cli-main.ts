@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { listTeamsCli } from "../adapters/in/cli/agent/list-teams.cli.ts";
 import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
@@ -15,7 +16,6 @@ import {
 import { gate } from "../adapters/in/cli/gate-command.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/notices-command.ts";
-import { teams } from "../adapters/in/cli/teams-command.ts";
 import { fsDefinitions } from "../adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
@@ -310,7 +310,11 @@ export async function main(
         models(ctx, systemClock, values.models);
         break;
       case "teams":
-        teams(ctx, values.json);
+        // Built with no plugin roots: this command shows core's alone.
+        listTeamsCli(
+          { agents: entityDeps(ctx.agentsDir, []).agents, out: ctx.out },
+          values.json,
+        );
         break;
       case "gate":
         await gate(

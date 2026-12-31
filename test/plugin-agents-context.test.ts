@@ -9,9 +9,19 @@ import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
 import { ListAgentsUseCase } from "../src/core/agent/queries/list-agents/list-agents.use-case.ts";
-import { listTeams } from "../src/core/app/queries/team-list.ts";
+import { ListTeamsQuery } from "../src/core/agent/queries/list-teams/list-teams.query.ts";
+import { ListTeamsUseCase } from "../src/core/agent/queries/list-teams/list-teams.use-case.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { Definitions } from "../src/ports/definitions.ts";
+
+const listTeams = (
+  definitions: Definitions,
+  agents: ReturnType<ListAgentsUseCase["execute"]>,
+  scoped: boolean,
+) =>
+  new ListTeamsUseCase(definitionsRepositories(definitions).teams).execute(
+    new ListTeamsQuery(agents, scoped),
+  );
 
 const listAgents = (
   deps: { definitions: Definitions },

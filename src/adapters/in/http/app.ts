@@ -9,19 +9,13 @@ import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
 import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
-import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import {
   type AgentRun,
-  type AgentState,
   type LiveTurn,
-  runState,
-  shownState,
   stateAfter,
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
 import type { Webhook } from "../../../core/domain/sources.ts";
-import { agentSteps } from "../../../core/domain/workflows/listing.ts";
-import { ListPendingQuestionsQuery } from "../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -40,7 +34,6 @@ import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
-import { loadAgents, pluginAgents } from "../../out/definitions/agents.ts";
 import { fsDefinitions } from "../../out/definitions/definitions.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
@@ -48,7 +41,7 @@ import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
 import type { Reaches } from "../../out/swipl/reach.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
-import { agentRoutes } from "./agent-route.ts";
+import { agentRoutes } from "./agent/agent.routes.ts";
 import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
@@ -60,7 +53,6 @@ import { hookRoutes } from "./hooks-route.ts";
 import { metricsRoutes } from "./metrics-route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
-import { teamsRoutes } from "./teams-route.ts";
 import { threadRoutes } from "./threads-route.ts";
 import { webRoutes } from "./web.ts";
 
@@ -172,7 +164,6 @@ export function createApp(deps: AppDeps): Hono {
     const change = stateAfter(e, agent ? runs.get(agent) : undefined);
     if (change) runs.set(change.agent, change.run);
   });
-  const stateOf = (id: string): AgentState => runState(runs.get(id));
   const app = new Hono();
   mapErrors(app);
   app.use(
@@ -195,98 +186,22 @@ export function createApp(deps: AppDeps): Hono {
 
   webRoutes(app, deps.webDir);
 
-  app.get("/api/agents", (c) => {
-    const queued = store.queuedCounts();
-    const reaches = deps.reaches();
-    const handsTasks = deps.handsTasks?.() ?? {};
-    const pending: Record<string, number> = {};
-    // Approvals and questions both wait for the human (ADR 0037, 0055).
-    for (const a of [
-      ...deps.approvals.listPending.execute(new ListPendingApprovalsQuery()),
-      ...deps.tasks.listPendingQuestions.execute(
-        new ListPendingQuestionsQuery(),
-      ),
-    ]) {
-      pending[a.agent] = (pending[a.agent] ?? 0) + 1;
-    }
-    const shown = (id: string) => ({
-      state: shownState(stateOf(id), pending[id] ?? 0),
-      running: runs.get(id)?.running ?? 0,
-      pending: pending[id] ?? 0,
-    });
-    const listing = definitions.workflows();
-    return c.json(
-      [
-        ...loadAgents(agentsDir, memoryRoot),
-        ...pluginAgents(definitions.plugins().plugins, agentsDir, memoryRoot),
-      ].map((agent) => {
-        // Absent for core's agents; set for a plugin's, also when it fails to load.
-        const plugin = agent.pluginId;
-        try {
-          const {
-            id,
-            name,
-            route,
-            model,
-            canMessage,
-            acceptsTasksFrom,
-            team,
-            teamRole,
-          } = agent.load();
-          const modelKind =
-            route === "provider" && model
-              ? deps.models?.kind(model)
-              : undefined;
-          const workflows = agentSteps(
-            listing,
-            (dir) => definitions.workflow(dir),
-            id,
-            team,
-          );
-          return {
-            id,
-            ...(plugin && { plugin }),
-            name,
-            route,
-            ...(model && { model }),
-            ...(modelKind && { modelKind }),
-            ...(team && { team, teamRole }),
-            ...(workflows.length > 0 && { workflows }),
-            canMessage,
-            reaches: reaches[id] ?? [],
-            acceptsTasksFrom: acceptsTasksFrom ?? [],
-            handsTasksTo: handsTasks[id] ?? [],
-            ...shown(id),
-            queued: queued[id] ?? 0,
-          };
-        } catch (e) {
-          // One broken agent.md must not hide the others.
-          return {
-            id: agent.id,
-            ...(plugin && { plugin }),
-            error: errorMessage(e),
-            ...shown(agent.id),
-            queued: queued[agent.id] ?? 0,
-          };
-        }
-      }),
-    );
-  });
-
-  teamsRoutes(app, { definitions });
-
   agentRoutes(app, {
     store,
+    agents: deps.agents,
+    workflows: deps.workflows,
     listPendingApprovals: deps.approvals.listPending,
+    listPendingQuestions: deps.tasks.listPendingQuestions,
     agentsDir,
-    definitions,
     reaches: deps.reaches,
+    ...(deps.handsTasks && { handsTasks: deps.handsTasks }),
+    ...(deps.models && { models: deps.models }),
     ...(deps.rulesDir !== undefined && { rulesDir: deps.rulesDir }),
     ...(deps.worktreesDir !== undefined && {
       worktreesDir: deps.worktreesDir,
     }),
+    run: (agent) => runs.get(agent),
     live: (agent) => [...liveTurns.values()].filter((t) => t.agent === agent),
-    ...withMemory,
   });
 
   // The catalog and live health (ADR 0062); never a key, only whether it is set.
@@ -374,7 +289,7 @@ export function createApp(deps: AppDeps): Hono {
     );
   });
   threadRoutes(app, { store, definitions });
-  metricsRoutes(app, { store, definitions });
+  metricsRoutes(app, { store, agents: deps.agents });
   gateApiRoutes(app, {
     store,
     ...(deps.explainer && { explainer: deps.explainer }),
@@ -418,7 +333,7 @@ export function createApp(deps: AppDeps): Hono {
   dbRoutes(app, { store });
   hookRoutes(app, {
     store,
-    definitions,
+    agents: deps.agents,
     events,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),

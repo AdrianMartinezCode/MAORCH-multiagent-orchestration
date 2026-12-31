@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
@@ -208,14 +209,14 @@ export function external(
  * (docs/plan/worktree-sweep/spec.md). It does not fetch and changes nothing.
  */
 export async function worktreesPlan(
-  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
     store: SweepStore;
   },
   opts: { worktreesDir?: string; dataDir?: string; json?: boolean } = {},
 ): Promise<void> {
   const plan = await planSweep({
     store: ctx.store,
-    specs: () => ctx.definitions.specs(),
+    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     gh: ghCli(),
     fetch: false,
@@ -267,7 +268,7 @@ function printSweep(
 
 /** Runs one sweep now: it removes, pushes and opens draft PRs. */
 export async function worktreesPrune(
-  ctx: Pick<CommandContext, "agentsDir" | "definitions" | "out"> & {
+  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
     store: SweepStore;
   },
   dataDir: string,
@@ -275,7 +276,7 @@ export async function worktreesPrune(
 ): Promise<void> {
   const { entries } = await runSweep({
     store: ctx.store,
-    specs: () => ctx.definitions.specs(),
+    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     dataDir,
   });
