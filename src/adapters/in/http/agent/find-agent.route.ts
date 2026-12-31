@@ -77,8 +77,9 @@ export function findAgentRoute(app: Hono, deps: FindAgentRouteDeps): void {
       rules: {
         facts: rules.facts,
         reaches:
-          deps.listReachableAgents.execute(new ListReachableAgentsQuery())
-            .messages[id] ?? [],
+          deps.listReachableAgents.execute(
+            new ListReachableAgentsQuery("messages"),
+          ).messages[id] ?? [],
         files: rules.files,
       },
       approvals: deps.listPendingApprovals
