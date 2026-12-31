@@ -26,6 +26,9 @@
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
 //   for the pairs in LEGACY_APP_IMPORTS, which only shrinks.
 // - Migrated commands, queries and engine may import the feature bridge.
+// - A migrated domain/ imports no port: nothing from src/ports/ or from a
+//   ports/ folder. A domain rule takes data the caller has read
+//   (patterns.md).
 // - No file but main imports a *.use-case.ts, except a feature's index.ts, its
 //   module, which may import its own.
 // - A moved adapter keeps its old names until its entity's epic renames them:
@@ -310,6 +313,8 @@ function coreMayImport(
   ) {
     return false;
   }
+  // The domain takes data, never something to read it with (patterns.md).
+  if (from.layer === "domain" && to.layer === "ports") return false;
   if (!to.entityFirst) {
     if (to.layer === "domain" || to.layer === "ports") return true;
     return (
