@@ -15,7 +15,10 @@ import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-fold
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
-import type { ApprovalUseCases } from "../../../core/engine/entity-use-cases.ts";
+import type {
+  ApprovalUseCases,
+  ThreadContextReads,
+} from "../../../core/engine/entity-use-cases.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
@@ -53,7 +56,7 @@ export type SdkRunnerDeps = {
     commitTurn: CommitTurnPort;
     releaseTurn: ReleaseTurnPort;
     chargeTask: ChargeTaskPort;
-  };
+  } & ThreadContextReads;
   turns: OpenTurnRegistry;
   gate: ActionPolicy;
   approvals: Pick<ApprovalUseCases, "settle">;

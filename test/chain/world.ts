@@ -28,7 +28,12 @@ import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
 import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
-import { approvalApi, taskApi, withTasks } from "../support/tasks.ts";
+import {
+  approvalApi,
+  taskApi,
+  taskPorts,
+  withTasks,
+} from "../support/tasks.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
 export const T = {
@@ -268,11 +273,14 @@ export class World {
       message: this.trigger("t1"),
       workdir: this.root,
     });
-    const publisher = {
-      publish: (e: unknown) => events.push(e),
-    } as unknown as EventPublisher;
+    const publisher: EventPublisher = {
+      publish: (e) => {
+        events.push(e);
+      },
+    };
     const deps = {
       store: this.auditedStore(audit),
+      tasks: taskPorts(this.store),
       gate,
       approvals: approvalApi({ store: this.store, events: publisher }),
       events: publisher,

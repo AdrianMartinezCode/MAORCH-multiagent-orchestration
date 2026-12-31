@@ -1,6 +1,8 @@
 import type { Context } from "hono";
-import { threadContext } from "../../../core/app/thread-context.ts";
-import type { ApprovalUseCases } from "../../../core/engine/entity-use-cases.ts";
+import type {
+  ApprovalUseCases,
+  ThreadContextReads,
+} from "../../../core/engine/entity-use-cases.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import { type OpenTurn, TASK_PREFIX } from "../../../core/engine/open-turn.ts";
 import { HOOK_STEPS } from "../../../core/engine/tool-call/hook-steps.ts";
@@ -21,16 +23,15 @@ import {
 } from "../../../core/gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../../../core/gate/ports/out/audit.log.ts";
-import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import { GetThreadContextQuery } from "../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { registry } from "../../../features/registry.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { bearer } from "./auth.ts";
 
 export type HookDeps = {
-  store: AuditLog &
-    Pick<Repositories, "tasks"> &
-    Pick<ThreadReader, "threadTurns" | "threadTainted">;
+  store: AuditLog & Pick<Repositories, "tasks">;
+  tasks: ThreadContextReads;
   gate: ActionPolicy;
   approvals: Pick<ApprovalUseCases, "settle">;
   events?: EventPublisher;
@@ -100,7 +101,9 @@ export async function decideToolUse(
         agent: spec.id,
         spec,
         workdir: turn.workdir,
-        thread: threadContext(deps.store, turn.message),
+        thread: deps.tasks.getThreadContext.execute(
+          new GetThreadContextQuery(turn.message),
+        ),
       },
     },
   };

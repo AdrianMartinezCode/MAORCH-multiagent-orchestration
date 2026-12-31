@@ -7,11 +7,11 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
-import { threadContext } from "../../../core/app/thread-context.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
   TaskReads,
+  ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
@@ -21,7 +21,7 @@ import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts"
 import { stepDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
-import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import { GetThreadContextQuery } from "../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
@@ -31,11 +31,12 @@ import type { ToolCall } from "../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureStore } from "../../../features/feature-deps.ts";
 
 export type AgentbusDeps = {
-  store: FeatureStore & Pick<ThreadReader, "threadTurns" | "threadTainted">;
-  tasks: TaskReads & {
-    applyTaskChanges: ApplyTaskChangesPort;
-    announceEndedThreads: AnnounceEndedThreadsPort;
-  };
+  store: FeatureStore;
+  tasks: TaskReads &
+    ThreadContextReads & {
+      applyTaskChanges: ApplyTaskChangesPort;
+      announceEndedThreads: AnnounceEndedThreadsPort;
+    };
   gate: ActionPolicy;
   approvals: ApprovalUseCases;
   events: EventPublisher;
@@ -104,7 +105,9 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       agentsDir: deps.agentsDir,
       ids: deps.ids,
       clock: deps.clock,
-      thread: threadContext(deps.store, turn.message),
+      thread: deps.tasks.getThreadContext.execute(
+        new GetThreadContextQuery(turn.message),
+      ),
       approvals: deps.approvals,
       store: deps.store,
       events: deps.events,

@@ -24,13 +24,14 @@ import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
-import { threadContext } from "../../src/core/app/thread-context.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
+import { GetThreadContextQuery } from "../../src/core/message/queries/get-thread-context/get-thread-context.query.ts";
+import { GetThreadContextUseCase } from "../../src/core/message/queries/get-thread-context/get-thread-context.use-case.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import { StartTaskRunCommand } from "../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
@@ -309,7 +310,9 @@ export class TasksWorld {
       spec: a.load(),
       agent: a,
       gate: this.gate,
-      thread: threadContext(this.store, trigger),
+      thread: new GetThreadContextUseCase(this.store).execute(
+        new GetThreadContextQuery(trigger),
+      ),
       ...projectDeps(project),
       tasks: taskApi({
         store: this.store,

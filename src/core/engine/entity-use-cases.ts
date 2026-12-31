@@ -18,6 +18,7 @@ import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-reject
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { GetThreadContextPort } from "../message/ports/in/get-thread-context.port.ts";
 import type { SendMessagePort } from "../message/ports/in/send-message.port.ts";
 import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { ListPluginsPort } from "../plugin/ports/in/list-plugins.port.ts";
@@ -93,6 +94,9 @@ export type TaskReads = {
   listSubtasks: ListSubtasksPort;
   resolveTaskWorkspace: ResolveTaskWorkspacePort;
 };
+
+/** What the gate is told of a turn's thread, asked of the message entity. */
+export type ThreadContextReads = { getThreadContext: GetThreadContextPort };
 
 /**
  * What a runner that can also write through its tools is given to end a turn:

@@ -19,7 +19,7 @@ import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
-import { approvalApi, taskApi } from "../support/tasks.ts";
+import { approvalApi, taskApi, taskPorts } from "../support/tasks.ts";
 import { ALLOW, DENY, World } from "./world.ts";
 
 const world = new World();
@@ -190,7 +190,7 @@ it("an allowed hook call writes its audit row, then publishes tool_result", asyn
   const effects = newEffectSink();
   const approvals = approvalApi({ store: world.store, events });
   await decideToolUse(
-    { store, gate, approvals, events },
+    { store, tasks: taskPorts(world.store), gate, approvals, events },
     turn,
     { tool: "Bash", input: { command: "ls" }, id: "tu1" },
     "hook",

@@ -4,6 +4,7 @@ import { turnInfo } from "../agent/domain/model/agent-code.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
+import type { ThreadContextReads } from "../engine/entity-use-cases.ts";
 import { ReleaseTurnCommand } from "../engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../engine/release-turn/release-turn.port.ts";
 import {
@@ -20,6 +21,7 @@ import type { AuditLog } from "../gate/ports/out/audit.log.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
+import { GetThreadContextQuery } from "../message/queries/get-thread-context/get-thread-context.query.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
@@ -29,7 +31,6 @@ import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
 import type { StartTaskRunPort } from "../task/ports/in/start-task-run.port.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
-import { threadContext } from "./thread-context.ts";
 
 export type DispatcherDeps = {
   store: Transactional &
@@ -51,7 +52,7 @@ export type DispatcherDeps = {
     startTaskRun: StartTaskRunPort;
     failTaskRun: FailTaskRunPort;
     releaseTurn: ReleaseTurnPort;
-  };
+  } & ThreadContextReads;
   /** Looked up on every claim, so an agent folder added while running is found. */
   agents: (id: AgentId) => AgentFolderReader | undefined;
   /** Agents with `kind: instantiated`, read on every claim (ADR 0049). Default: none. */
@@ -293,7 +294,9 @@ export class Dispatcher {
       agent: spec.id,
       action: { kind: "turn" },
       spec,
-      thread: threadContext(store, message),
+      thread: this.deps.tasks.getThreadContext.execute(
+        new GetThreadContextQuery(message),
+      ),
       // A task that spent its budget runs no more turns (ADR 0067).
       ...(overBudget(store.tasks.ofThread(message.thread)) && {
         task: { overBudget: true },

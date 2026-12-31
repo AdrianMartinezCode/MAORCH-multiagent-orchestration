@@ -21,12 +21,14 @@ import type { DismissAllStaleWaitsPort } from "../core/message/ports/in/dismiss-
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { DismissThreadWaitsPort } from "../core/message/ports/in/dismiss-thread-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
 import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import { CheckThreadBusyUseCase } from "../core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
 import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
+import { GetThreadContextUseCase } from "../core/message/queries/get-thread-context/get-thread-context.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
@@ -52,6 +54,8 @@ export type MessageModule = {
   sendMessage: SendMessagePort;
   /** Asked inside the transaction of a task's run. */
   checkThreadBusy: CheckThreadBusyPort;
+  /** What the gate is told about the thread of a message. */
+  getThreadContext: GetThreadContextPort;
 };
 
 /** What the entry points ask about messages and their threads. */
@@ -141,5 +145,6 @@ export function messageModule({
     announceEndedThreads: new AnnounceEndedThreadsUseCase(events),
     sendMessage: new SendMessageUseCase(store, ids, clock),
     checkThreadBusy: new CheckThreadBusyUseCase(store),
+    getThreadContext: new GetThreadContextUseCase(store),
   };
 }

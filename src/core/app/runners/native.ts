@@ -15,6 +15,7 @@ import type {
   CommitTasks,
   EntityDeps,
   TaskReads,
+  ThreadContextReads,
 } from "../../engine/entity-use-cases.ts";
 import type { RunningTurnRegistry } from "../../engine/running-turn.registry.ts";
 import { agentToolSpecs } from "../../engine/tool-call/bus-tools.ts";
@@ -34,6 +35,7 @@ import type {
 } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
 import type {
   Attempt,
   ChatMessage,
@@ -58,7 +60,6 @@ import {
   pluginsEnv,
   taskOfThread,
 } from "../plugins-env.ts";
-import { threadContext } from "../thread-context.ts";
 
 /** Model rounds per turn before the loop stops calling tools. */
 export const MAX_TOOL_ROUNDS = 5;
@@ -71,7 +72,9 @@ export type TurnDeps = {
     Pick<MessageQueue, "release" | "history"> &
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
-  tasks: CommitTasks & TaskReads & { chargeTask: ChargeTaskPort };
+  tasks: CommitTasks &
+    TaskReads &
+    ThreadContextReads & { chargeTask: ChargeTaskPort };
   gate: ActionPolicy;
   /** What settles an `ask` or a grant (ADR 0037). */
   approvals: ApprovalUseCases;
@@ -268,7 +271,9 @@ export async function runTurn(
     deps.capabilities.prompt(spec),
   );
   const fx = newEffects();
-  const thread = threadContext(deps.store, trigger);
+  const thread = deps.tasks.getThreadContext.execute(
+    new GetThreadContextQuery(trigger),
+  );
   // What a router's rules look at (ADR 0062).
   const context = {
     agent: spec.id,
