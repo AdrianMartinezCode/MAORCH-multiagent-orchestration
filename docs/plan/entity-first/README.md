@@ -52,5 +52,6 @@ The live server runs from the main checkout, which is not updated until the last
 
 - The contract golden can only show a change where time passes the same way: each generated id moves its clock by one second, so generating one id more or fewer shifts times. If only times shift, count the ids before re-recording.
 - `accepts_tasks_from` is decided twice: by `list-agents` for the listing and by `rules/features/tasks.pl` for the decision. They differ for a caller such as `evals:label`. E6 (gate) makes it one.
+- `core/shared/teams-for.ts` loads teams for an address. It belongs with teams, and goes there in E4.
 - Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.
