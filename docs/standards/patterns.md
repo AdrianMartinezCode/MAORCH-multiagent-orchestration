@@ -199,7 +199,7 @@ export function mapErrors(app: Hono) {
 
 ## Dependency injection
 
-By constructor, wired by hand: `main/` has one module per entity, and it is the only code that uses `new` on a use case or an adapter.
+By constructor, wired by hand: `main/` has one module per entity, and it is the only code that uses `new` on a use case or an adapter. A feature brings its own module, its `index.ts`, so that it can be added or removed whole.
 
 ```ts
 // main/task.module.ts

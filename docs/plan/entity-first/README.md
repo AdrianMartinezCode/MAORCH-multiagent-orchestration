@@ -42,7 +42,7 @@ The live server runs from the main checkout, which is not updated until the last
 
 ## Changes to the standards
 
-None yet.
+- E0: a feature's `index.ts` is its module and may build its own use cases; `contract` and `sdk` may not import `ports/out`, so shared row types live in `domain/model/`; domain services keep a suffix.
 
 ## Found on the way
 

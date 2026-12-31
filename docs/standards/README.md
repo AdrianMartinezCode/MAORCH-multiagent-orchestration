@@ -24,10 +24,10 @@ How the server code (`src/`) is laid out, named and written. These files are the
 
 | Standard | Enforced by | State |
 | --- | --- | --- |
-| Import rules between folders | `test/layers.test.ts` | exists for the old layout; to change with the first migrated entity |
-| File suffix, class name and folder agree | a new case in the same test | to write, same moment |
-| A port's name ends in a known kind | the same test, from the list in `components.md` | to write, same moment |
-| The rest | review: `CLAUDE.md` sends every session and agent here | in this change |
+| Import rules between folders | `test/layers.test.ts` | on, for the new and the old layout |
+| File suffix, class name and folder agree | the same test | on for migrated files |
+| A port's name ends in a known kind | the same test, against the table in `components.md` | on |
+| The rest | review: `CLAUDE.md` sends every session and agent here | on |
 
 ## Changing a standard
 

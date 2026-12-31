@@ -39,9 +39,11 @@ src/
 | `engine` | any entity's public files and out ports, `shared` |
 | `features/<feature>` | the same as an entity, plus the features in its `dependsOn` |
 | `adapters` | `core` and `features`, except `*.use-case.ts`; their own libraries |
+| `features/<feature>/index.ts` | the feature's own files, its use cases included: it is the feature's module |
+| `contract`, `sdk` | public files and `shared` |
 | `main` | everything |
 
-**Public files** of an entity: `domain/`, `ports/in/`, `*.command.ts` and `*.query.ts`. Another entity may not import the rest. `ports/out/` is open only to `engine`, to the adapters that implement it and to `main`; a `*.use-case.ts` only to `main`.
+**Public files** of an entity: `domain/`, `ports/in/`, `*.command.ts` and `*.query.ts`. Another entity may not import the rest. `ports/out/` is open only to `engine`, to the adapters that implement it and to `main`; a `*.use-case.ts` only to `main`, or to its own feature's `index.ts`. A row type that the page or another entity needs therefore lives in `domain/model/`, not beside the port.
 
 Core never names an optional feature; it reaches features through the registry, as today ([ADR 0139](../decisions/0139-feature-modules-contract.md)). No clock, random id, environment or disk in `core` or in a feature's core folders ([ADR 0142](../decisions/0142-full-hexagonal.md)).
 
@@ -63,4 +65,4 @@ Core never names an optional feature; it reaches features through the registry, 
 | `create-task.route.ts`, `.tool.ts`, `.cli.ts` | the HTTP, MCP or CLI entry point |
 | `task.module.ts` in `main/` | `taskModule` |
 
-Files in `domain/model/` have no suffix: `task.ts`, `task-state.ts`. `unit-of-work.ts` has none either, because the name is the kind.
+Files in `domain/model/` have no suffix: `task.ts`, `task-state.ts`. The exception is a domain service, `delegation-limits.domain-service.ts`. `unit-of-work.ts` has none either, because the name is the kind.
