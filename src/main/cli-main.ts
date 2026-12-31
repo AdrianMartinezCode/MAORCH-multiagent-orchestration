@@ -14,7 +14,7 @@ import { external } from "../adapters/in/cli/external-caller/external-caller.com
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
 import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
 import { log, send } from "../adapters/in/cli/message/message.commands.ts";
-import { models } from "../adapters/in/cli/models-command.ts";
+import { listModelsCli } from "../adapters/in/cli/model/list-models.cli.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
@@ -41,6 +41,7 @@ import {
 } from "./external-caller.module.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
+import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
@@ -339,7 +340,14 @@ export async function main(
         });
         break;
       case "models":
-        models(ctx, systemClock, values.models);
+        // Built with no plugin roots: this command lists core's agents alone.
+        listModelsCli({
+          ...modelModule({
+            catalog: modelCatalogOf(values.models, systemClock),
+          }),
+          agents: entityDeps(ctx.agentsDir, []).agents,
+          out: ctx.out,
+        });
         break;
       case "teams":
         // Built with no plugin roots: this command shows core's alone.

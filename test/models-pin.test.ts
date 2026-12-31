@@ -2,24 +2,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { models as modelsCommand } from "../src/adapters/in/cli/models-command.ts";
+import { listModelsCli } from "../src/adapters/in/cli/model/list-models.cli.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { CatalogModelGatewayFactory } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import type { ModelFactory } from "../src/adapters/out/models/model.factory.ts";
 import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
+import { modelCatalogOf, modelModule } from "../src/main/model.module.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
-
-/** The `models` command asks nothing about approvals. */
-const unused = (): never => {
-  throw new Error("approvals not used");
-};
-const noApprovals = {
-  listPending: { execute: unused },
-  decide: { execute: unused },
-};
 
 const config = parseModelsConfig(
   {
@@ -178,18 +170,15 @@ describe("pnpm cli models, pinned", () => {
         );
       }
       const lines: string[] = [];
-      modelsCommand(
-        {
-          store: undefined as never,
-          tasks: undefined as never,
-          approvals: noApprovals,
-          ...projectDeps(fsProject(join(root, "agents"))),
-          out: (l) => lines.push(l),
-        },
-        systemClock,
-        file,
-        { GROQ_API_KEY: "secret" },
-      );
+      listModelsCli({
+        ...modelModule({
+          catalog: modelCatalogOf(file, systemClock, {
+            GROQ_API_KEY: "secret",
+          }),
+        }),
+        ...projectDeps(fsProject(join(root, "agents"))),
+        out: (l) => lines.push(l),
+      });
       expect(lines).toEqual([
         "providers:",
         "  openrouter  https://openrouter.ai/api/v1  (OPENROUTER_API_KEY NOT SET)",

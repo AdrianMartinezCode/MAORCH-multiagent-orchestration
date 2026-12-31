@@ -10,6 +10,8 @@ import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/lis
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import type { CountQueuedMessagesPort } from "../../../../core/message/ports/in/count-queued-messages.port.ts";
 import { CountQueuedMessagesQuery } from "../../../../core/message/queries/count-queued-messages/count-queued-messages.query.ts";
+import type { FindModelKindPort } from "../../../../core/model/ports/in/find-model-kind.port.ts";
+import { FindModelKindQuery } from "../../../../core/model/queries/find-model-kind/find-model-kind.query.ts";
 import type { ListPendingQuestionsPort } from "../../../../core/question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 import {
@@ -17,7 +19,6 @@ import {
   runState,
   shownState,
 } from "../../../../core/turn/domain/model/live-turn.ts";
-import type { CatalogModelGatewayFactory } from "../../../out/models/catalog-model-gateway.factory.ts";
 import {
   type AgentResponse,
   agentResponse,
@@ -31,7 +32,7 @@ export type ListAgentsRouteDeps = {
   listPendingApprovals: ListPendingApprovalsPort;
   listPendingQuestions: ListPendingQuestionsPort;
   listReachableAgents: ListReachableAgentsPort;
-  models?: Pick<CatalogModelGatewayFactory, "kind">;
+  findModelKind?: FindModelKindPort;
   /** The agent's runs, kept from live events. */
   run: (agent: string) => AgentRun | undefined;
 };
@@ -76,7 +77,9 @@ export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
       return agentResponse(agent.spec, {
         plugin,
         modelKind:
-          route === "provider" && model ? deps.models?.kind(model) : undefined,
+          route === "provider" && model
+            ? deps.findModelKind?.execute(new FindModelKindQuery(model))
+            : undefined,
         workflows: agentSteps(
           listing,
           (dir) => deps.workflows.workflow(dir),

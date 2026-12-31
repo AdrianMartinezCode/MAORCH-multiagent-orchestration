@@ -16,7 +16,6 @@ import {
   type QueryFn,
 } from "../adapters/out/claude/sdk-runner.ts";
 import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
-import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
   addPluginSources,
@@ -26,8 +25,7 @@ import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
-import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
+import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
@@ -67,6 +65,7 @@ import {
   gateQueriesModule,
 } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
+import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -219,12 +218,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.catalog ??
     (opts.models
       ? undefined
-      : new CatalogModelGatewayFactory(
-          loadModelsConfig(opts.modelsConfig),
-          clock,
-          opts.env ?? process.env,
-          openaiModelFactory,
-        ));
+      : modelCatalogOf(opts.modelsConfig, clock, opts.env));
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
   const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
@@ -308,7 +302,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       engine: { explained: explainedPolicy, rules: ruleReader },
     }),
     webhooks: sources.webhooks,
-    ...(catalog && { models: catalog }),
+    ...(catalog && { models: modelModule({ catalog }) }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });

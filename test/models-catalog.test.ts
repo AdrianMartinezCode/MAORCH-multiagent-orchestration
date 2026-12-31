@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { models as modelsCommand } from "../src/adapters/in/cli/models-command.ts";
+import { listModelsCli } from "../src/adapters/in/cli/model/list-models.cli.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { CatalogModelGatewayFactory } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import { ChainModelGateway } from "../src/adapters/out/models/chain-model.gateway.ts";
@@ -14,17 +14,9 @@ import { RouterModelGateway } from "../src/adapters/out/models/router-model.gate
 import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
+import { modelCatalogOf, modelModule } from "../src/main/model.module.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
-
-/** The `models` command asks nothing about approvals. */
-const unused = (): never => {
-  throw new Error("approvals not used");
-};
-const noApprovals = {
-  listPending: { execute: unused },
-  decide: { execute: unused },
-};
 
 const config = parseModelsConfig(
   {
@@ -225,18 +217,15 @@ describe("pnpm cli models", () => {
         );
       }
       const lines: string[] = [];
-      modelsCommand(
-        {
-          store: undefined as never,
-          tasks: undefined as never,
-          approvals: noApprovals,
-          ...projectDeps(fsProject(join(root, "agents"))),
-          out: (l) => lines.push(l),
-        },
-        systemClock,
-        file,
-        { GROQ_API_KEY: "secret" },
-      );
+      listModelsCli({
+        ...modelModule({
+          catalog: modelCatalogOf(file, systemClock, {
+            GROQ_API_KEY: "secret",
+          }),
+        }),
+        ...projectDeps(fsProject(join(root, "agents"))),
+        out: (l) => lines.push(l),
+      });
       const text = lines.join("\n");
       expect(text).not.toContain("secret");
       expect(text).toContain("groq  https://g/v1  (GROQ_API_KEY set)");
@@ -278,18 +267,13 @@ describe("pnpm cli models", () => {
         );
       }
       const lines: string[] = [];
-      modelsCommand(
-        {
-          store: undefined as never,
-          tasks: undefined as never,
-          approvals: noApprovals,
-          ...projectDeps(fsProject(join(root, "agents"))),
-          out: (l) => lines.push(l),
-        },
-        systemClock,
-        file,
-        {},
-      );
+      listModelsCli({
+        ...modelModule({
+          catalog: modelCatalogOf(file, systemClock, {}),
+        }),
+        ...projectDeps(fsProject(join(root, "agents"))),
+        out: (l) => lines.push(l),
+      });
       return lines;
     } finally {
       rmSync(root, { recursive: true, force: true });

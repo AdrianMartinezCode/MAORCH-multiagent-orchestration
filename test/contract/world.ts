@@ -14,8 +14,6 @@ import { vi } from "vitest";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { CatalogModelGatewayFactory } from "../../src/adapters/out/models/catalog-model-gateway.factory.ts";
-import { openaiModelFactory } from "../../src/adapters/out/openai/factory.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../../src/adapters/out/swipl/engine.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
@@ -27,6 +25,7 @@ import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.t
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
+import { modelCatalogOf, modelModule } from "../../src/main/model.module.ts";
 import { Masker } from "../features/golden.ts";
 import { fsProject } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
@@ -387,12 +386,13 @@ export async function buildWorld(): Promise<World> {
       ...over,
       rulesDir: RULES,
       webhooks: sources.webhooks,
-      models: new CatalogModelGatewayFactory(
-        loadModelsConfig(join(root, "config", "models.json")),
-        systemClock,
-        {},
-        openaiModelFactory,
-      ),
+      models: modelModule({
+        catalog: modelCatalogOf(
+          join(root, "config", "models.json"),
+          systemClock,
+          {},
+        ),
+      }),
       memoryRoot,
       pluginsFile,
       taskPollMs: 5,
