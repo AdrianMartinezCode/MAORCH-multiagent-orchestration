@@ -6,15 +6,12 @@
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
-import { MatrixTooLargeError } from "../../../core/gate/domain/errors/matrix-too-large.error.ts";
 import { UnknownGateAgentError } from "../../../core/gate/domain/errors/unknown-gate-agent.error.ts";
-import {
-  type ExplainRequest,
-  type Explanation,
-  MATRIX_MAX_ACTIONS,
-  MATRIX_MAX_AGENTS,
-  type Matrix,
-  type MatrixRequest,
+import type {
+  ExplainRequest,
+  Explanation,
+  Matrix,
+  MatrixRequest,
 } from "../../../core/gate/domain/model/explanation.ts";
 import type { D, Trace } from "../../../core/gate/domain/model/gate-trace.ts";
 import type { ExplainedActionPolicy } from "../../../core/gate/ports/out/explained-action.policy.ts";
@@ -99,18 +96,9 @@ export class PrologExplainedActionPolicy implements ExplainedActionPolicy {
     }
   }
 
-  compare(req: MatrixRequest): Matrix {
+  compare(req: Required<MatrixRequest>): Matrix {
     const specs = this.agents();
-    const ids = req.agents ?? specs.map((s) => s.id);
-    if (
-      ids.length > MATRIX_MAX_AGENTS ||
-      req.actions.length > MATRIX_MAX_ACTIONS
-    ) {
-      throw new MatrixTooLargeError(
-        `a matrix is at most ${MATRIX_MAX_AGENTS} agents by ${MATRIX_MAX_ACTIONS} actions`,
-      );
-    }
-    for (const id of ids) this.knows(specs, id);
+    for (const id of req.agents) this.knows(specs, id);
     this.rules.load();
     const { engine } = this.rules;
     for (const a of req.actions) checkAction(engine, a.term);
@@ -121,7 +109,7 @@ export class PrologExplainedActionPolicy implements ExplainedActionPolicy {
       return {
         rulesVersion: this.rules.version().hash,
         columns: req.actions.map(({ label, term }) => ({ label, term })),
-        rows: ids.map((id) => ({
+        rows: req.agents.map((id) => ({
           agent: id,
           cells: req.actions.map((a) => this.cell(id, a.term, specs)),
         })),

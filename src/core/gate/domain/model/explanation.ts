@@ -1,10 +1,26 @@
 // Answers to questions about the gate that nobody acts on (ADR 0153).
 
+import { MatrixTooLargeError } from "../errors/matrix-too-large.error.ts";
 import type { D, Trace } from "./gate-trace.ts";
 
 /** The most one matrix compares. */
 export const MATRIX_MAX_AGENTS = 50;
 export const MATRIX_MAX_ACTIONS = 40;
+
+/** Throws `MatrixTooLargeError` above the most one matrix compares. */
+export function checkMatrixSize(
+  agents: string[],
+  actions: MatrixRequest["actions"],
+): void {
+  if (
+    agents.length > MATRIX_MAX_AGENTS ||
+    actions.length > MATRIX_MAX_ACTIONS
+  ) {
+    throw new MatrixTooLargeError(
+      `a matrix is at most ${MATRIX_MAX_AGENTS} agents by ${MATRIX_MAX_ACTIONS} actions`,
+    );
+  }
+}
 
 export type Explanation = {
   decision: D;

@@ -12,6 +12,9 @@ import type {
 export interface ExplainedActionPolicy {
   /** Throws `ActionInputError`, `UnknownGateAgentError` or `RulesLoadError`. */
   explain(request: ExplainRequest): Explanation;
-  /** Every action for every agent; also throws `MatrixTooLargeError`. */
-  compare(request: MatrixRequest): Matrix;
+  /**
+   * Every action for every agent of the request, whose size the caller has
+   * checked. Throws as `explain` does.
+   */
+  compare(request: Required<MatrixRequest>): Matrix;
 }

@@ -17,7 +17,7 @@ export class FakeExplainedActionPolicy implements ExplainedActionPolicy {
   /** Thrown by both methods when set. */
   failure: Error | null = null;
   readonly requests: ExplainRequest[] = [];
-  readonly matrixRequests: MatrixRequest[] = [];
+  readonly matrixRequests: Required<MatrixRequest>[] = [];
 
   explain(request: ExplainRequest): Explanation {
     this.requests.push(request);
@@ -25,7 +25,7 @@ export class FakeExplainedActionPolicy implements ExplainedActionPolicy {
     return this.explanation;
   }
 
-  compare(request: MatrixRequest): Matrix {
+  compare(request: Required<MatrixRequest>): Matrix {
     this.matrixRequests.push(request);
     if (this.failure) throw this.failure;
     return this.matrix;
