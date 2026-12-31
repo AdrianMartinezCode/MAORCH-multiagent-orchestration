@@ -10,7 +10,8 @@ import {
   type NoticeStore,
   waitNotices,
 } from "../../../core/app/notices.ts";
-import { feedSince } from "../../../core/app/task-feed.ts";
+import type { ReadTaskFeedPort } from "../../../core/task/ports/in/read-task-feed.port.ts";
+import { ReadTaskFeedQuery } from "../../../core/task/queries/read-task-feed/read-task-feed.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
@@ -28,6 +29,7 @@ export function externalRoutes(
   app: Hono,
   deps: {
     store: NoticeStore & Pick<Repositories, "externals" | "tasks">;
+    tasks: { readTaskFeed: ReadTaskFeedPort };
     definitions: Definitions;
     clock: Clock;
     pollMs?: number;
@@ -55,7 +57,9 @@ export function externalRoutes(
       });
       let cursor = store.tasks.latestCursor();
       while (!left) {
-        const feed = feedSince(store, caller, cursor);
+        const feed = deps.tasks.readTaskFeed.execute(
+          new ReadTaskFeedQuery(caller, cursor),
+        );
         cursor = feed.cursor;
         for (const line of feed.lines) await stream.write(`${line}\n`);
         await pause(pollMs, closed);
