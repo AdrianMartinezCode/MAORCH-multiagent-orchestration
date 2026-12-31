@@ -4404,7 +4404,7 @@
     "WebSearch": "deny web_allowed/1",
     "WebFetch": "deny web_allowed/1",
     "Agent Explore": "deny subagent_allowed/1",
-    "Agent its own subagent": "allow subagent_allowed/1",
+    "Agent its own subagent": "deny subagent_allowed/1",
     "Task Explore": "deny subagent_allowed/1",
     "Skill its own": "allow skill_allowed/1",
     "Skill its own, qualified": "allow skill_allowed/1",
