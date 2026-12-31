@@ -1,6 +1,5 @@
 import type { ChainContext } from "../../../core/app/chain/types.ts";
 import {
-  actingWorkspace,
   pluginMarks,
   taskFacts,
   withTaskWorkspace,
@@ -10,6 +9,7 @@ import { resolveAction } from "../../../core/domain/address.ts";
 import type { TeamId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { taskRelation } from "../../../core/task/domain/model/task-relation.ts";
+import { actingWorkspace } from "../../../core/task/domain/model/task-workspace.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
@@ -67,7 +67,8 @@ export function taskGateFacts(
       facts.budgetLeft -= pending.reduce((n, o) => n + (o.budgetUsd ?? 0), 0);
     }
     const own = Task.idOf(trigger.thread);
-    const workspace = actingWorkspace(store, trigger.thread, spec);
+    const current = store.tasks.ofThread(trigger.thread);
+    const workspace = actingWorkspace(current, spec);
     const withWorkspace = workspace ? { ...facts, workspace } : facts;
     return own
       ? { ...withWorkspace, ...pluginMarks(store, own) }

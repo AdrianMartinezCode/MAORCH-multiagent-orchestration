@@ -29,21 +29,6 @@ export function taskFacts(
 }
 
 /**
- * The workspace an agent acts in (ADR 0164): its current task's, or the
- * agent's default workspace when the task names none. A turn outside any
- * task has none.
- */
-export function actingWorkspace(
-  store: Pick<Repositories, "tasks">,
-  thread: string,
-  spec: Pick<AgentSpec, "workspace">,
-): string | undefined {
-  const task = store.tasks.ofThread(thread);
-  if (!task) return undefined;
-  return task.workspace ?? spec.workspace;
-}
-
-/**
  * What a task recorded about plugins (ADR 0161): the checkouts an approved
  * `land_plugin` landed and the plugins `register_plugin` added. Empty lists
  * are left out.

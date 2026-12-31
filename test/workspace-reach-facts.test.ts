@@ -3,9 +3,10 @@
 // caller acts in.
 import { describe, expect, it } from "vitest";
 import { agentFacts, contextFacts } from "../src/adapters/out/swipl/facts.ts";
-import { actingWorkspace, taskFacts } from "../src/core/app/task-guards.ts";
+import { taskFacts } from "../src/core/app/task-guards.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
+import { actingWorkspace } from "../src/core/task/domain/model/task-workspace.ts";
 import type { Repositories } from "../src/ports/store/store.ts";
 
 const spec = (id: string, extra: Partial<AgentSpec> = {}) =>
@@ -83,9 +84,11 @@ describe("acting_workspace/1", () => {
 describe("the workspace a caller acts in", () => {
   it("is the task's workspace", () => {
     const s = store(task("t_1", "/nowhere/audio"));
-    expect(actingWorkspace(s, "task:t_1", { workspace: "/nowhere/core" })).toBe(
-      "/nowhere/audio",
-    );
+    expect(
+      actingWorkspace(s.tasks.ofThread("task:t_1"), {
+        workspace: "/nowhere/core",
+      }),
+    ).toBe("/nowhere/audio");
     expect(taskFacts(s, "builder", "task:t_1").workspace).toBe(
       "/nowhere/audio",
     );
@@ -93,19 +96,25 @@ describe("the workspace a caller acts in", () => {
 
   it("is the agent's default workspace when the task names none", () => {
     const s = store(task("t_1"));
-    expect(actingWorkspace(s, "task:t_1", { workspace: "/nowhere/core" })).toBe(
-      "/nowhere/core",
-    );
+    expect(
+      actingWorkspace(s.tasks.ofThread("task:t_1"), {
+        workspace: "/nowhere/core",
+      }),
+    ).toBe("/nowhere/core");
     expect(taskFacts(s, "builder", "task:t_1").workspace).toBeUndefined();
   });
 
   it("is none outside any task", () => {
     const s = store(task("t_1", "/nowhere/audio"));
     expect(
-      actingWorkspace(s, "thread-7", { workspace: "/nowhere/core" }),
+      actingWorkspace(s.tasks.ofThread("thread-7"), {
+        workspace: "/nowhere/core",
+      }),
     ).toBeUndefined();
     expect(
-      actingWorkspace(s, "task:t_9", { workspace: "/nowhere/core" }),
+      actingWorkspace(s.tasks.ofThread("task:t_9"), {
+        workspace: "/nowhere/core",
+      }),
     ).toBeUndefined();
   });
 });
