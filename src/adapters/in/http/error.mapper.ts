@@ -18,6 +18,12 @@ const STATUS = {
 export const refusal = (c: Context, e: DomainError) =>
   c.json({ error: e.message }, STATUS[e.kind]);
 
+/** A 400 for a body of the wrong shape, with the route's own text; a request's `parse` throws it. */
+export const wrongShape = (error: string) =>
+  new HTTPException(400, {
+    res: Response.json({ error }, { status: 400 }),
+  });
+
 /** Every route's errors. One the server does not know answers as Hono does by default. */
 export function mapErrors(app: Hono): void {
   app.onError((e, c) => {
