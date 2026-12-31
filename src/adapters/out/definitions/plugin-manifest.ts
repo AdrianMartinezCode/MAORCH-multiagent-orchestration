@@ -1,5 +1,5 @@
 // Reads `<definitionsDir>/plugin.md` (ADR 0154, decision 3); the checks are in
-// core/domain/plugin-manifest.ts.
+// core/plugin/domain/model/plugin-manifest.ts.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {

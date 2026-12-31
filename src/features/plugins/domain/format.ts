@@ -3,7 +3,7 @@
 // outside agent's frontmatter (ADR 0154, decisions 1, 3, 7, 8, 9). The rule
 // catalogue is data in `rules/lib/catalogue.json`, so `app/format.ts` adds it.
 // Keep this beside the loaders' checks: `plugin-checks.ts` and
-// `core/domain/plugin-manifest.ts`.
+// `core/plugin/domain/model/plugin-manifest.ts`.
 
 export type FormatSection = {
   layout: { path: string; what: string }[];

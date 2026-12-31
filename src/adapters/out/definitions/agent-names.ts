@@ -1,5 +1,5 @@
 // Which agent a name in a definitions file means (ADR 0154): a plugin's own
-// first, then core's. The ids are in core/domain/plugin-ids.ts.
+// first, then core's. The ids are in core/plugin/domain/model/plugin-id.ts.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {

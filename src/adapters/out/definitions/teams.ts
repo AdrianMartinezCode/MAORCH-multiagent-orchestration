@@ -1,4 +1,4 @@
-// Reads `teams/<id>/team.md` (ADR 0096); the rules are in core/domain/team.ts.
+// Reads `teams/<id>/team.md` (ADR 0096); the rules are in core/agent/domain/model/team.ts.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
