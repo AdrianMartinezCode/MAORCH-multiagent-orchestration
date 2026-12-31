@@ -1,10 +1,10 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type Database from "better-sqlite3";
-import type { Question } from "../../../core/question/domain/model/question.ts";
 import type {
   NewQuestion,
-  QuestionRepository,
-} from "../../../core/question/ports/out/question.repository.ts";
+  Question,
+} from "../../../core/question/domain/model/question.ts";
+import type { QuestionRepository } from "../../../core/question/ports/out/question.repository.ts";
 import { now } from "./rows.ts";
 
 type Row = {
@@ -49,9 +49,76 @@ const toQuestion = (r: Row): Question => ({
     }),
 });
 
+const proposalColumns = (proposal: Question["proposal"]) => {
+  if (!proposal) {
+    return { proposed_json: null, proposed_by: null, proposed_at: null };
+  }
+  const { by, at, ...rest } = proposal;
+  return {
+    proposed_json: JSON.stringify(rest),
+    proposed_by: by,
+    proposed_at: at,
+  };
+};
+
+const toRow = (q: Question): Row => ({
+  id: q.id,
+  agent: q.agent,
+  thread: q.thread,
+  message_id: q.messageId,
+  question: q.question,
+  options_json: JSON.stringify(q.options),
+  multiple: q.multiple ? 1 : 0,
+  status: q.status,
+  answer: q.answer ?? null,
+  created_at: q.createdAt,
+  answered_at: q.answeredAt ?? null,
+  answered_by: q.answeredBy ?? null,
+  ...proposalColumns(q.proposal),
+});
+
 export class SqliteQuestionRepository implements QuestionRepository {
   constructor(private readonly db: Database.Database) {}
 
+  insert(question: Question): void {
+    this.db
+      .prepare(
+        `INSERT INTO questions (id, agent, thread, message_id, question, options_json, multiple,
+           status, answer, created_at, answered_at, answered_by,
+           proposed_json, proposed_by, proposed_at)
+         VALUES (@id, @agent, @thread, @message_id, @question, @options_json, @multiple,
+           @status, @answer, @created_at, @answered_at, @answered_by,
+           @proposed_json, @proposed_by, @proposed_at)`,
+      )
+      .run(toRow(question));
+  }
+
+  save(question: Question): void {
+    this.db
+      .prepare(
+        `UPDATE questions SET agent = @agent, thread = @thread, message_id = @message_id,
+           question = @question, options_json = @options_json, multiple = @multiple,
+           status = @status, answer = @answer, created_at = @created_at,
+           answered_at = @answered_at, answered_by = @answered_by,
+           proposed_json = @proposed_json, proposed_by = @proposed_by,
+           proposed_at = @proposed_at
+         WHERE id = @id`,
+      )
+      .run(toRow(question));
+  }
+
+  pendingOfThread(thread: string): Question[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT * FROM questions WHERE thread = ? AND status = 'pending' ORDER BY created_at, rowid",
+        )
+        .all(thread) as Row[]
+    ).map(toQuestion);
+  }
+
+  // `add`, `answer`, `propose` and `dismissThread` hold rules that are now the
+  // entity's. They go when the callers are switched.
   add(q: NewQuestion): Question {
     this.db
       .prepare(

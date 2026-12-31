@@ -27,7 +27,7 @@ import type {
   TurnEvent,
   Usage,
 } from "../../domain/types.ts";
-import type { NewQuestion } from "../../question/ports/out/question.repository.ts";
+import type { NewQuestion } from "../../question/domain/model/question.ts";
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";

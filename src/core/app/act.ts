@@ -21,7 +21,7 @@ import type {
   GateResult,
   ToolCall,
 } from "../domain/types.ts";
-import type { NewQuestion } from "../question/ports/out/question.repository.ts";
+import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";
