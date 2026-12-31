@@ -15,11 +15,19 @@ import type { AnswerQuestionPort } from "../core/question/ports/in/answer-questi
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
+import type { ClaimSubscriptionsPort } from "../core/subscription/ports/in/claim-subscriptions.port.ts";
+import type { DeliverNoticesPort } from "../core/subscription/ports/in/deliver-notices.port.ts";
+import type { FindPendingNoticesPort } from "../core/subscription/ports/in/find-pending-notices.port.ts";
+import type { ListSubscriptionsPort } from "../core/subscription/ports/in/list-subscriptions.port.ts";
+import type { SubscribePort } from "../core/subscription/ports/in/subscribe.port.ts";
+import type { UnsubscribePort } from "../core/subscription/ports/in/unsubscribe.port.ts";
+import type { WaitForNoticesPort } from "../core/subscription/ports/in/wait-for-notices.port.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelTaskPort } from "../core/task/ports/in/cancel-task.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
 import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
+import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-cursor.port.ts";
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.ts";
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
@@ -70,6 +78,17 @@ export type FeatureTasks = {
   confirmAnswer: ConfirmAnswerPort;
   relayAnswer: RelayAnswerPort;
   listPendingQuestions: ListPendingQuestionsPort;
+};
+
+/** The use cases of what outside sessions follow (ADR 0118, 0206). */
+export type FeatureSubscriptions = {
+  subscribe: SubscribePort;
+  unsubscribe: UnsubscribePort;
+  claim: ClaimSubscriptionsPort;
+  findPendingNotices: FindPendingNoticesPort;
+  deliverNotices: DeliverNoticesPort;
+  waitForNotices: WaitForNoticesPort;
+  list: ListSubscriptionsPort;
 };
 
 /**

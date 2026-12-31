@@ -39,6 +39,20 @@ export const Subscription = {
     throw new InvalidTargetError(raw);
   },
 
+  /** Whether the caller created the task or one above it. */
+  mayRead: (caller: Caller, chain: readonly Task[]): boolean =>
+    chain.some((t) => t.requestedBy === caller),
+
+  /** The subscriptions covering a task the caller may read; empty otherwise. */
+  matching: (
+    caller: Caller,
+    subs: Subscription[],
+    chain: readonly Task[],
+  ): Subscription[] =>
+    Subscription.mayRead(caller, chain)
+      ? subs.filter((s) => Subscription.covers(s.target, chain))
+      : [],
+
   /** Whether a target covers the task whose chain is given, the task first. */
   covers(target: string, chain: readonly Task[]): boolean {
     const task = chain[0];
