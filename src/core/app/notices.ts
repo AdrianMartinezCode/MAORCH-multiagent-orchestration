@@ -12,6 +12,7 @@ import type {
   Subscription,
   SubscriptionLevel,
 } from "../../ports/store/subscription.ts";
+import { CheckAgentExistsQuery } from "../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { Approval } from "../approval/domain/model/approval.ts";
 import type { Caller } from "../domain/caller.ts";
 import { DomainError } from "../shared/domain.error.ts";
@@ -19,7 +20,7 @@ import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
 import { milestoneLine } from "../task/domain/model/task-milestone.ts";
-import type { EntityDeps } from "./act.ts";
+import type { AgentUseCases } from "./act.ts";
 
 /** Every notice line starts with this, so a session can tell them apart. */
 export const NOTICE_PREFIX = "[agentbus]";
@@ -90,7 +91,10 @@ function actionable(e: TaskEvent): boolean {
 }
 
 /** What checking a target reads of the definitions. */
-export type NoticeDeps = { definitions: Definitions } & EntityDeps;
+export type NoticeDeps = {
+  definitions: Definitions;
+  agents: Pick<AgentUseCases, "exists">;
+};
 
 /**
  * Checks and normalizes a target: `task:<id>` (or a bare `t_…`) the caller
@@ -102,7 +106,6 @@ export function parseTarget(
   caller: Caller,
   raw: string,
 ): string {
-  const defs = deps.definitions;
   const target = raw.trim().startsWith("t_")
     ? `task:${raw.trim()}`
     : raw.trim();
@@ -119,7 +122,7 @@ export function parseTarget(
     return target;
   }
   if (kind === "agent" && id) {
-    if (!defs.hasAgent(id)) {
+    if (!deps.agents.exists.execute(new CheckAgentExistsQuery(id))) {
       throw new RefusedError(`no agent ${id}`, "not_found");
     }
     return target;
