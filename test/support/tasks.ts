@@ -5,14 +5,17 @@ import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
-import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
+import {
+  type TaskLifecycleModule,
+  taskLifecycleModule,
+} from "../../src/main/task-lifecycle.module.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 
 export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
-): TaskModule => taskModule({ store, events });
+): TaskLifecycleModule => taskLifecycleModule({ store, events });
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
 export const recordToolCalls = (store: Store, events: EventPublisher) => {

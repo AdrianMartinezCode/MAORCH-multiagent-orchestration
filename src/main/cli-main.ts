@@ -43,7 +43,7 @@ import {
   systemClock,
   systemIds,
 } from "./run.ts";
-import { taskModule } from "./task.module.ts";
+import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -217,7 +217,7 @@ export async function main(
   }
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
-  const tasks = taskModule({ store, events: new EventBus() });
+  const tasks = taskLifecycleModule({ store, events: new EventBus() });
   const ctx: CommandContext = {
     store,
     tasks,

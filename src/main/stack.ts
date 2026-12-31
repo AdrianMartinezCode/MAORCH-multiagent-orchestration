@@ -63,7 +63,7 @@ import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
-import { taskModule } from "./task.module.ts";
+import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -144,7 +144,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const tasks = taskModule({ store, events });
+  const tasks = taskLifecycleModule({ store, events });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({
