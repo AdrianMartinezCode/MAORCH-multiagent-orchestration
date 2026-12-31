@@ -335,23 +335,23 @@
           },
           "versions": [
             {
-              "date": "<time>+01:00",
+              "date": "2026-12-18T13:35:05+01:00",
               "sha": "<hash>",
               "subject": "Gate traces show an assigned rule at the plugin.md, team.md or agent.md line of its rules: entry"
             },
             {
-              "date": "<time>+01:00",
+              "date": "2026-12-18T12:08:58+01:00",
               "sha": "<hash>",
               "subject": "The audio fixture has a layout test, and agents-folder.test.ts checks core and the fixture plugin's agents"
             },
             {
-              "date": "<time>+01:00",
+              "date": "2026-12-18T11:47:35+01:00",
               "sha": "<hash>",
               "subject": "A plugin shared skills are shared:plugin.name and shared:name is always core, and a plugin agent works in the plugin repo inside the manifest workspaces"
             },
             {
               "<more>": 1,
-              "<digest>": "2e589614fad504c3"
+              "<digest>": "a437d3d501a71ca2"
             }
           ],
           "weeks": [
@@ -479,12 +479,12 @@
           },
           "versions": [
             {
-              "date": "<time>+01:00",
+              "date": "2026-12-18T12:08:58+01:00",
               "sha": "<hash>",
               "subject": "The audio fixture has a layout test, and agents-folder.test.ts checks core and the fixture plugin's agents"
             },
             {
-              "date": "<time>+01:00",
+              "date": "2026-12-18T11:19:46+01:00",
               "sha": "<hash>",
               "subject": "Add the audio fixture plugin for the plugin loader tests"
             }
@@ -522,7 +522,7 @@
         },
         {
           "<more>": 12,
-          "<digest>": "d3a609d109287e36"
+          "<digest>": "cf9e223b415436dd"
         }
       ],
       "since": null
@@ -633,13 +633,13 @@
           "costUsd": 0.44999999999999996,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:07.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-2",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:03:04.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "reviewer",
@@ -649,13 +649,13 @@
           "costUsd": 0.9,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:04.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-1",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:02:58.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "builder",
@@ -665,13 +665,13 @@
           "costUsd": 0.9,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-10T23:02:58.000Z",
           "gitSha": "5d2b8f0",
           "host": null,
           "id": "run-demo-0",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-10T22:02:52.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "builder",
@@ -679,7 +679,7 @@
         },
         {
           "<more>": 1,
-          "<digest>": "21b0ce6d49afd1b3"
+          "<digest>": "c637efc08affd226"
         }
       ]
     }
@@ -698,44 +698,44 @@
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-20T10:01:02.000Z",
           "givenBy": "human",
           "id": "fb-demo-23",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task0>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-20T10:01:02.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-20T10:00:56.000Z",
           "givenBy": "human",
           "id": "fb-demo-20",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task1>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-20T10:00:56.000Z"
         },
         {
           "actions": [],
           "agent": "reviewer",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-19T22:01:17.000Z",
           "givenBy": "human",
           "id": "fb-demo-25",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task2>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-19T22:01:17.000Z"
         },
         {
           "<more>": 17,
-          "<digest>": "c906da3ebeb29aa5"
+          "<digest>": "422550e35659dcaa"
         }
       ]
     }
@@ -776,7 +776,7 @@
       "oldest": [
         {
           "agent": "scout",
-          "at": "<time>",
+          "at": "2026-12-19T22:02:52.000Z",
           "disagrees": false,
           "feedback": null,
           "reason": "The result does what the request asked.",
@@ -786,7 +786,7 @@
         },
         {
           "agent": "scout",
-          "at": "<time>",
+          "at": "2026-12-19T22:02:52.000Z",
           "disagrees": false,
           "feedback": null,
           "reason": "The result does what the request asked.",
@@ -796,7 +796,7 @@
         },
         {
           "agent": "reviewer",
-          "at": "<time>",
+          "at": "2026-12-19T22:02:52.000Z",
           "disagrees": false,
           "feedback": null,
           "reason": "The result does what the request asked.",
@@ -806,7 +806,7 @@
         },
         {
           "<more>": 7,
-          "<digest>": "a81445e969fe3f4f"
+          "<digest>": "9dfaf599306b02ec"
         }
       ],
       "total": 96
@@ -823,7 +823,7 @@
     "json": {
       "plugins": [
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["audio.mixer", "audio.reviewer"],
           "broken": null,
           "codeOff": [],
@@ -848,7 +848,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["video.editor"],
           "broken": null,
           "codeOff": ["video.encoder"],
@@ -874,7 +874,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": [],
           "broken": null,
           "codeOff": [],
@@ -913,7 +913,7 @@
     "json": {
       "plugins": [
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["audio.mixer", "audio.reviewer"],
           "broken": null,
           "codeOff": [],
@@ -938,7 +938,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["video.editor"],
           "broken": null,
           "codeOff": ["video.encoder"],
@@ -964,7 +964,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": [],
           "broken": null,
           "codeOff": [],
@@ -1003,7 +1003,7 @@
     "json": {
       "reports": [
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-20T10:03:07.000Z",
           "expected": "<i>Plain</i> text.",
           "id": "rp_demo_markup",
           "investigation_task": null,
@@ -1016,7 +1016,7 @@
           "what": "Wrote <b>x</b> and **x** in its review and a link [x](javascript:alert(1))."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-19T22:03:07.000Z",
           "expected": null,
           "id": "rp_demo_open",
           "investigation_task": null,
@@ -1029,7 +1029,7 @@
           "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-19T10:03:07.000Z",
           "expected": null,
           "id": "rp_demo_external",
           "investigation_task": "<task2>",
@@ -1043,7 +1043,7 @@
         },
         {
           "<more>": 3,
-          "<digest>": "afd38a600ce9aa8e"
+          "<digest>": "bb53db7c5100e1c4"
         }
       ]
     }
@@ -1065,7 +1065,7 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task0>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:48.000Z"
         },
         {
           "agent": "reviewer",
@@ -1074,7 +1074,7 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task2>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:31.000Z"
         },
         {
           "agent": "architect",
@@ -1083,7 +1083,7 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task4>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:00:18.000Z"
         }
       ]
     }

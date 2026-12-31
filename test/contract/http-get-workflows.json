@@ -80,7 +80,7 @@
               {
                 "added": [],
                 "by": "planner",
-                "createdAt": "<time>",
+                "createdAt": "2026-12-21T12:03:45.000Z",
                 "removed": [],
                 "size": "medium",
                 "steps": 4,
@@ -89,7 +89,7 @@
               {
                 "added": ["ui-check"],
                 "by": "lead",
-                "createdAt": "<time>",
+                "createdAt": "2026-12-21T12:03:47.000Z",
                 "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
                 "removed": [],
                 "size": "medium",
@@ -153,7 +153,7 @@
             "task": "<task0>",
             "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
             "total": 5,
-            "updatedAt": "<time>",
+            "updatedAt": "2026-12-21T12:03:47.000Z",
             "version": 2,
             "workflow": "adaptive-change"
           },
@@ -167,7 +167,7 @@
               {
                 "added": [],
                 "by": "planner",
-                "createdAt": "<time>",
+                "createdAt": "2026-12-21T12:03:43.000Z",
                 "removed": [],
                 "size": "trivial",
                 "steps": 1,
@@ -193,7 +193,7 @@
             "task": "<task1>",
             "title": "Fix the typo 'recieve' in the tasks guide.",
             "total": 1,
-            "updatedAt": "<time>",
+            "updatedAt": "2026-12-21T12:03:43.000Z",
             "version": 1,
             "workflow": "adaptive-change"
           },
@@ -206,7 +206,7 @@
               {
                 "added": [],
                 "by": "planner",
-                "createdAt": "<time>",
+                "createdAt": "2026-12-21T12:03:42.000Z",
                 "removed": [],
                 "size": "large",
                 "steps": 6,
@@ -269,7 +269,7 @@
             "task": "<task2>",
             "title": "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
             "total": 6,
-            "updatedAt": "<time>",
+            "updatedAt": "2026-12-21T12:03:42.000Z",
             "version": 1,
             "workflow": "adaptive-change"
           }
@@ -289,7 +289,7 @@
         {
           "budgetUsd": 14,
           "costUsd": 2.1,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:45.000Z",
           "state": "working",
           "step": "build",
           "stepIndex": 3,
@@ -301,7 +301,7 @@
         {
           "budgetUsd": 14,
           "costUsd": 0,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:43.000Z",
           "state": "completed",
           "steps": 2,
           "task": "<task1>",
@@ -311,7 +311,7 @@
         {
           "budgetUsd": 14,
           "costUsd": 0,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:42.000Z",
           "state": "working",
           "steps": 2,
           "task": "<task2>",
@@ -619,7 +619,7 @@
         {
           "budgetUsd": 8,
           "costUsd": 0.6,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:32.000Z",
           "state": "input-required",
           "step": "verify",
           "stepIndex": 3,
@@ -631,7 +631,7 @@
         {
           "budgetUsd": 8,
           "costUsd": 0.3,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:25.000Z",
           "state": "working",
           "step": "verify",
           "stepIndex": 2,
@@ -643,7 +643,7 @@
         {
           "budgetUsd": 8,
           "costUsd": 0.4,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:18.000Z",
           "state": "completed",
           "steps": 3,
           "task": "<task2>",

@@ -7,7 +7,7 @@
         "args": {
           "command": "git push -u origin fix/greet-typo"
         },
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:09.000Z",
         "id": "<id0>",
         "key": "tool:Bash git push",
         "messageId": "<uuid0>",
@@ -111,7 +111,7 @@
           "attempts": 1,
           "body": "Ramp the master gain over 20 ms when a clip starts.",
           "cause": null,
-          "created_at": "<time>",
+          "created_at": "2026-12-21T12:00:13.000Z",
           "from_agent": "human",
           "hops": 0,
           "id": "<uuid0>",
@@ -124,7 +124,7 @@
           "team": null,
           "thread": "t-demo-plugin",
           "to_agent": "audio.mixer",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:00:13.000Z"
         },
         {
           "_rowid": 11,
@@ -132,7 +132,7 @@
           "attempts": 1,
           "body": "Add a team filter to the task list.",
           "cause": null,
-          "created_at": "<time>",
+          "created_at": "2026-12-21T12:00:12.000Z",
           "from_agent": "human",
           "hops": 0,
           "id": "<uuid1>",
@@ -145,7 +145,7 @@
           "team": "dev",
           "thread": "t-demo-team",
           "to_agent": "lead",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:00:12.000Z"
         }
       ],
       "table": "messages"
@@ -162,7 +162,7 @@
           "attempts": 1,
           "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
           "cause": "<uuid1>",
-          "created_at": "<time>",
+          "created_at": "2026-12-21T12:00:02.000Z",
           "from_agent": "lead",
           "hops": 1,
           "id": "<uuid0>",
@@ -175,7 +175,7 @@
           "team": null,
           "thread": "t-demo-plan",
           "to_agent": "researcher",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:00:04.000Z"
         },
         {
           "_rowid": 1,
@@ -183,7 +183,7 @@
           "attempts": 1,
           "body": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec.",
           "cause": null,
-          "created_at": "<time>",
+          "created_at": "2026-12-21T12:00:01.000Z",
           "from_agent": "human",
           "hops": 0,
           "id": "<uuid1>",
@@ -196,7 +196,7 @@
           "team": null,
           "thread": "t-demo-plan",
           "to_agent": "lead",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:00:03.000Z"
         }
       ],
       "table": "messages"
@@ -214,7 +214,7 @@
       ": connected",
       "",
       "event: message_queued",
-      "data: {\"type\":\"message_queued\",\"message\":{\"thread\":\"<id0>\",\"from\":\"human\",\"to\":\"lead\",\"kind\":\"tell\",\"body\":\"Hello.\",\"hops\":0,\"id\":\"<uuid0>\",\"createdAt\":\"<time>\"},\"at\":\"<time>\"}",
+      "data: {\"type\":\"message_queued\",\"message\":{\"thread\":\"<id0>\",\"from\":\"human\",\"to\":\"lead\",\"kind\":\"tell\",\"body\":\"Hello.\",\"hops\":0,\"id\":\"<uuid0>\",\"createdAt\":\"2026-12-22T12:00:02.000Z\"},\"at\":\"2026-12-22T12:00:02.000Z\"}",
       "",
       ""
     ],
@@ -239,66 +239,66 @@
         "actions": [],
         "agent": "builder",
         "categories": [],
-        "createdAt": "<time>",
+        "createdAt": "2026-12-20T10:01:02.000Z",
         "givenBy": "human",
         "id": "fb-demo-23",
         "rating": "mixed",
         "source": "user",
         "status": "noted",
         "taskId": "<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-20T10:01:02.000Z"
       },
       {
         "actions": [],
         "agent": "builder",
         "categories": [],
-        "createdAt": "<time>",
+        "createdAt": "2026-12-20T10:00:56.000Z",
         "givenBy": "human",
         "id": "fb-demo-20",
         "rating": "bad",
         "source": "user",
         "status": "noted",
         "taskId": "<task1>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-20T10:00:56.000Z"
       },
       {
         "actions": [],
         "agent": "reviewer",
         "categories": [],
-        "createdAt": "<time>",
+        "createdAt": "2026-12-19T22:01:17.000Z",
         "givenBy": "human",
         "id": "fb-demo-25",
         "rating": "good",
         "source": "user",
         "status": "noted",
         "taskId": "<task2>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-19T22:01:17.000Z"
       },
       {
         "actions": [],
         "agent": "lead",
         "categories": [],
-        "createdAt": "<time>",
+        "createdAt": "2026-12-18T22:02:21.000Z",
         "givenBy": "human",
         "id": "fb-demo-29",
         "rating": "good",
         "source": "user",
         "status": "noted",
         "taskId": "<task3>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-18T22:02:21.000Z"
       },
       {
         "actions": [],
         "agent": "audio.mixer",
         "categories": [],
-        "createdAt": "<time>",
+        "createdAt": "2026-12-18T22:01:20.000Z",
         "givenBy": "human",
         "id": "fb-demo-26",
         "rating": "good",
         "source": "user",
         "status": "noted",
         "taskId": "<task4>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-18T22:01:20.000Z"
       }
     ],
     "status": 200
@@ -309,14 +309,14 @@
         "actions": [],
         "agent": "reviewer",
         "categories": [],
-        "createdAt": "<time>",
+        "createdAt": "2026-12-19T22:01:17.000Z",
         "givenBy": "human",
         "id": "fb-demo-25",
         "rating": "good",
         "source": "user",
         "status": "noted",
         "taskId": "<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-19T22:01:17.000Z"
       }
     ],
     "status": 200
@@ -326,14 +326,14 @@
       "actions": [],
       "agent": "builder",
       "categories": [],
-      "createdAt": "<time>",
+      "createdAt": "2026-11-15T10:00:19.000Z",
       "givenBy": "human",
       "id": "fb-demo-0",
       "rating": "bad",
       "source": "user",
       "status": "noted",
       "taskId": "<task0>",
-      "updatedAt": "<time>"
+      "updatedAt": "2026-11-15T10:00:19.000Z"
     },
     "status": 200
   },
@@ -356,7 +356,7 @@
           "action": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "deny",
             "rule": "bash_simple/1"
@@ -383,7 +383,7 @@
           "action": "tool('Bash',bash('git push --force origin fix/greet-typo','git push --force origin fix/greet-typo'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -417,7 +417,7 @@
           "action": "tool('Bash',bash('git diff','git diff'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -445,7 +445,7 @@
           "action": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "deny",
             "rule": "bash_simple/1"
@@ -472,7 +472,7 @@
           "action": "tool('Bash',bash('git push --force origin fix/greet-typo','git push --force origin fix/greet-typo'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -499,7 +499,7 @@
           "action": "tool('Bash',bash('git status','git status'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -527,7 +527,7 @@
           "action": "tool('Bash',bash('git status','git status'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -554,7 +554,7 @@
           "action": "tool:Edit",
           "actionKind": "tool:Edit",
           "agent": "audio.mixer",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:13.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -570,7 +570,7 @@
           "action": "tool:Bash",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:09.000Z",
           "base": null,
           "decision": "ask",
           "facts": [],
@@ -586,7 +586,7 @@
           "action": "tool:Bash",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:09.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -602,7 +602,7 @@
           "action": "tool:Bash",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:07.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -618,7 +618,7 @@
           "action": "tool:Edit",
           "actionKind": "tool:Edit",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:07.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -634,7 +634,7 @@
           "action": "tool:Read",
           "actionKind": "tool:Read",
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:07.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -650,7 +650,7 @@
           "action": "ask_human",
           "actionKind": "ask_human",
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:06.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -666,7 +666,7 @@
           "action": "send_message",
           "actionKind": "send_message",
           "agent": "architect",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:05.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -682,7 +682,7 @@
           "action": "send_message",
           "actionKind": "send_message",
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:04.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -698,7 +698,7 @@
           "action": "send_message",
           "actionKind": "send_message",
           "agent": "researcher",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:03.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -714,7 +714,7 @@
           "action": "tool:Agent",
           "actionKind": "tool:Agent",
           "agent": "researcher",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:03.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -730,7 +730,7 @@
           "action": "send_message",
           "actionKind": "send_message",
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:01.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -746,7 +746,7 @@
           "action": "send_message",
           "actionKind": "send_message",
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:01.000Z",
           "base": null,
           "decision": "allow",
           "facts": [],
@@ -767,7 +767,7 @@
       "action": "tool('Bash',bash('git diff','git diff'))",
       "actionKind": "tool:Bash",
       "agent": "builder",
-      "at": "<time>",
+      "at": "2026-12-21T12:03:48.000Z",
       "base": {
         "decision": "allow",
         "rule": "bash_allowed/2"
@@ -980,11 +980,11 @@
   "GET /api/log :: latest": {
     "body": [
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:01.000Z",
         "message": {
           "attempts": 1,
           "body": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec.",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:01.000Z",
           "from": "human",
           "hops": 0,
           "id": "<uuid0>",
@@ -996,7 +996,7 @@
         "type": "message"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:01.000Z",
         "entry": {
           "action": "send_message",
           "agent": "lead",
@@ -1011,7 +1011,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:01.000Z",
         "entry": {
           "action": "send_message",
           "agent": "lead",
@@ -1026,12 +1026,12 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:02.000Z",
         "message": {
           "attempts": 1,
           "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
           "cause": "<uuid0>",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:02.000Z",
           "from": "lead",
           "hops": 1,
           "id": "<uuid1>",
@@ -1043,12 +1043,12 @@
         "type": "message"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:03.000Z",
         "message": {
           "attempts": 1,
           "body": "Write a spec for rate limiting `POST /login`. Facts will follow from researcher.",
           "cause": "<uuid0>",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:03.000Z",
           "from": "lead",
           "hops": 1,
           "id": "<uuid2>",
@@ -1060,7 +1060,7 @@
         "type": "message"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:03.000Z",
         "entry": {
           "action": "tool:Agent",
           "agent": "researcher",
@@ -1076,7 +1076,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:03.000Z",
         "entry": {
           "action": "send_message",
           "agent": "researcher",
@@ -1091,7 +1091,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:03.000Z",
         "turn": {
           "agent": "lead",
           "messageId": "<uuid0>",
@@ -1101,7 +1101,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.02,
             "cpuSeconds": 0.8,
-            "durationMs": "<ms>",
+            "durationMs": 4000,
             "inputTokens": 1240,
             "outputTokens": 310,
             "peakRssBytes": 230000000,
@@ -1114,7 +1114,7 @@
       },
       {
         "<more>": 32,
-        "<digest>": "54220d0480f0cb69"
+        "<digest>": "25add84dbeceb602"
       }
     ],
     "status": 200
@@ -1122,7 +1122,7 @@
   "GET /api/log :: limit 2": {
     "body": [
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:03:48.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1135,7 +1135,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:03:48.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1153,11 +1153,11 @@
   "GET /api/log :: one thread": {
     "body": [
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:07.000Z",
         "message": {
           "attempts": 1,
           "body": "Fix the typo in `greet.js` and run the tests.",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:07.000Z",
           "from": "human",
           "hops": 0,
           "id": "<uuid0>",
@@ -1169,7 +1169,7 @@
         "type": "message"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:07.000Z",
         "entry": {
           "action": "tool:Read",
           "agent": "builder",
@@ -1183,7 +1183,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:07.000Z",
         "entry": {
           "action": "tool:Edit",
           "agent": "builder",
@@ -1197,7 +1197,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:07.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1211,7 +1211,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:07.000Z",
         "turn": {
           "agent": "builder",
           "messageId": "<uuid0>",
@@ -1221,7 +1221,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.04,
             "cpuSeconds": 2.4,
-            "durationMs": "<ms>",
+            "durationMs": 12000,
             "inputTokens": 1990,
             "outputTokens": 498,
             "peakRssBytes": 230000000,
@@ -1233,11 +1233,11 @@
         "type": "turn"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:08.000Z",
         "message": {
           "attempts": 1,
           "body": "Now push it to a new branch.",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:08.000Z",
           "from": "human",
           "hops": 0,
           "id": "<uuid1>",
@@ -1249,7 +1249,7 @@
         "type": "message"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:09.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1263,7 +1263,7 @@
         "type": "audit"
       },
       {
-        "at": "<time>",
+        "at": "2026-12-21T12:00:09.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1278,7 +1278,7 @@
       },
       {
         "<more>": 1,
-        "<digest>": "0b3050dc7d490770"
+        "<digest>": "2f8fb7fd2c298e3f"
       }
     ],
     "status": 200
@@ -1296,7 +1296,7 @@
                 {
                   "always": false,
                   "description": "installing and running locally",
-                  "modified": "<time>",
+                  "modified": "2026-12-01T10:00:00.000Z",
                   "name": "setup",
                   "notes": ["This fork pins Node 20."],
                   "readOnly": false
@@ -1317,7 +1317,7 @@
                 {
                   "always": false,
                   "description": "installing and running locally",
-                  "modified": "<time>",
+                  "modified": "2026-12-01T10:00:00.000Z",
                   "name": "setup",
                   "notes": ["Use pnpm, not npm.", "Vite dev server on 5173."],
                   "readOnly": false
@@ -1338,7 +1338,7 @@
                 {
                   "always": false,
                   "description": "conventions of the HTTP API",
-                  "modified": "<time>",
+                  "modified": "2026-12-01T10:00:00.000Z",
                   "name": "api",
                   "notes": ["Errors are JSON with a code and a message."],
                   "readOnly": false
@@ -1358,7 +1358,7 @@
             {
               "always": true,
               "description": "what a spec must hold",
-              "modified": "<time>",
+              "modified": "2026-12-01T10:00:00.000Z",
               "name": "specs",
               "notes": ["Every spec lists its tests as given, when, then."],
               "readOnly": false
@@ -1371,7 +1371,7 @@
             {
               "always": false,
               "description": "branches and commit messages",
-              "modified": "<time>",
+              "modified": "2026-12-01T10:00:00.000Z",
               "name": "git",
               "notes": ["Push only to claude/ branches; never force."],
               "readOnly": false
@@ -1379,7 +1379,7 @@
             {
               "always": true,
               "description": "how to run and trust the checks",
-              "modified": "<time>",
+              "modified": "2026-12-01T10:00:00.000Z",
               "name": "testing",
               "notes": [
                 "Run the single test file first, then the full suite before a commit.",
@@ -1395,7 +1395,7 @@
             {
               "always": false,
               "description": "how gain changes are made",
-              "modified": "<time>",
+              "modified": "2026-12-01T10:00:00.000Z",
               "name": "gain",
               "notes": ["Ramp gain over at least 10 ms; a step clicks."],
               "readOnly": false
@@ -1411,7 +1411,7 @@
     "body": [
       {
         "agent": "builder",
-        "decidedAt": "<time>",
+        "decidedAt": "2026-12-22T12:00:01.000Z",
         "decidedBy": "human",
         "id": "<id0>",
         "newText": "Run the whole suite before a commit.",
@@ -1419,7 +1419,7 @@
         "oldText": "Push only to claude/ branches; never force.",
         "op": "edit",
         "projectKey": null,
-        "proposedAt": "<time>",
+        "proposedAt": "2026-12-22T12:00:01.000Z",
         "proposedBy": "external:term",
         "reason": null,
         "scope": "role",
@@ -1445,7 +1445,7 @@
         "oldText": "Push only to claude/ branches; never force.",
         "op": "edit",
         "projectKey": null,
-        "proposedAt": "<time>",
+        "proposedAt": "2026-12-22T12:00:01.000Z",
         "proposedBy": "external:term",
         "reason": null,
         "scope": "role",
@@ -1716,49 +1716,49 @@
       ],
       "series": [
         {
-          "at": "<time>",
+          "at": "2026-12-15T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
         },
         {
-          "at": "<time>",
+          "at": "2026-12-16T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
         },
         {
-          "at": "<time>",
+          "at": "2026-12-17T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
         },
         {
-          "at": "<time>",
+          "at": "2026-12-18T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
         },
         {
-          "at": "<time>",
+          "at": "2026-12-19T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
         },
         {
-          "at": "<time>",
+          "at": "2026-12-20T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T00:00:00.000Z",
           "costUsd": 0.27,
           "failed": 0,
           "turns": 6
         },
         {
-          "at": "<time>",
+          "at": "2026-12-22T00:00:00.000Z",
           "costUsd": 0,
           "failed": 0,
           "turns": 0
@@ -1803,7 +1803,7 @@
       "rows": [
         {
           "agent": "audio.mixer",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:13.000Z",
           "attempts": 0,
           "context": {
             "used": 9800,
@@ -1811,7 +1811,7 @@
           },
           "costUsd": 0.02,
           "cpuSeconds": 0.8,
-          "durationMs": "<ms>",
+          "durationMs": 4000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid0>",
@@ -1826,7 +1826,7 @@
         },
         {
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:12.000Z",
           "attempts": 0,
           "context": {
             "used": 11200,
@@ -1834,7 +1834,7 @@
           },
           "costUsd": 0.02,
           "cpuSeconds": 0.8,
-          "durationMs": "<ms>",
+          "durationMs": 4000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid1>",
@@ -1849,7 +1849,7 @@
         },
         {
           "agent": "architect",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:11.000Z",
           "attempts": 1,
           "error": "max attempts reached",
           "failed": true,
@@ -1859,7 +1859,7 @@
         },
         {
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:09.000Z",
           "attempts": 0,
           "context": {
             "used": 22400,
@@ -1867,7 +1867,7 @@
           },
           "costUsd": 0.03,
           "cpuSeconds": 1.8,
-          "durationMs": "<ms>",
+          "durationMs": 9000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid3>",
@@ -1882,7 +1882,7 @@
         },
         {
           "agent": "builder",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:07.000Z",
           "attempts": 2,
           "context": {
             "used": 19900,
@@ -1890,7 +1890,7 @@
           },
           "costUsd": 0.04,
           "cpuSeconds": 2.4,
-          "durationMs": "<ms>",
+          "durationMs": 12000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid4>",
@@ -1905,7 +1905,7 @@
         },
         {
           "agent": "architect",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:06.000Z",
           "attempts": 0,
           "context": {
             "used": 31000,
@@ -1913,7 +1913,7 @@
           },
           "costUsd": 0.09,
           "cpuSeconds": 2.8,
-          "durationMs": "<ms>",
+          "durationMs": 14000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid5>",
@@ -1928,7 +1928,7 @@
         },
         {
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:06.000Z",
           "attempts": 0,
           "context": {
             "used": 16800,
@@ -1936,7 +1936,7 @@
           },
           "costUsd": 0.02,
           "cpuSeconds": 0.6,
-          "durationMs": "<ms>",
+          "durationMs": 3000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid6>",
@@ -1951,7 +1951,7 @@
         },
         {
           "agent": "architect",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:05.000Z",
           "attempts": 0,
           "context": {
             "used": 9000,
@@ -1959,7 +1959,7 @@
           },
           "costUsd": 0.01,
           "cpuSeconds": 0.4,
-          "durationMs": "<ms>",
+          "durationMs": 2000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid7>",
@@ -1974,7 +1974,7 @@
         },
         {
           "<more>": 3,
-          "<digest>": "037d7cdcf07eb7dd"
+          "<digest>": "4bb488d2700f9f8b"
         }
       ]
     },
@@ -1985,7 +1985,7 @@
       "rows": [
         {
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:12.000Z",
           "attempts": 0,
           "context": {
             "used": 11200,
@@ -1993,7 +1993,7 @@
           },
           "costUsd": 0.02,
           "cpuSeconds": 0.8,
-          "durationMs": "<ms>",
+          "durationMs": 4000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid0>",
@@ -2008,7 +2008,7 @@
         },
         {
           "agent": "lead",
-          "at": "<time>",
+          "at": "2026-12-21T12:00:06.000Z",
           "attempts": 0,
           "context": {
             "used": 16800,
@@ -2016,7 +2016,7 @@
           },
           "costUsd": 0.02,
           "cpuSeconds": 0.6,
-          "durationMs": "<ms>",
+          "durationMs": 3000,
           "failed": false,
           "fallbacks": 0,
           "message": "<uuid1>",
@@ -2100,7 +2100,7 @@
     "body": {
       "plugins": [
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["audio.mixer", "audio.reviewer"],
           "broken": null,
           "codeOff": [],
@@ -2125,7 +2125,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["video.editor"],
           "broken": null,
           "codeOff": ["video.encoder"],
@@ -2151,7 +2151,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": [],
           "broken": null,
           "codeOff": [],
@@ -2189,7 +2189,7 @@
     "body": [
       {
         "agent": "lead",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:06.000Z",
         "id": "q-demo1",
         "messageId": "<uuid0>",
         "multiple": false,
@@ -2225,20 +2225,20 @@
       {
         "agent": "builder",
         "costUsd": 0.4,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:48.000Z",
         "id": "<task0>",
         "input": "Workflow: adaptive-change, step: build\n\nDo build.",
         "parentTaskId": "<task1>",
         "requestedBy": "lead",
         "state": "working",
         "thread": "task:<task0>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:48.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "architect",
         "costUsd": 0.4,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:47.000Z",
         "id": "<task2>",
         "input": "Workflow: adaptive-change, step: spec\n\nDo spec.",
         "parentTaskId": "<task1>",
@@ -2246,13 +2246,13 @@
         "result": "Done.",
         "state": "completed",
         "thread": "task:<task2>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:47.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "scout",
         "costUsd": 0.4,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:46.000Z",
         "id": "<task3>",
         "input": "Workflow: adaptive-change, step: scout\n\nDo scout.",
         "parentTaskId": "<task1>",
@@ -2260,27 +2260,27 @@
         "result": "Done.",
         "state": "completed",
         "thread": "task:<task3>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:46.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "lead",
         "budgetUsd": 14,
         "costUsd": 2.1,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:45.000Z",
         "id": "<task1>",
         "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nAdd GET /api/health with uptime and queue depth, and show it in the page header.",
         "requestedBy": "human",
         "state": "working",
         "step": "build",
         "thread": "task:<task1>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:48.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "builder",
         "costUsd": 0.4,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:44.000Z",
         "id": "<task4>",
         "input": "Workflow: adaptive-change, step: build\n\nDo build.",
         "parentTaskId": "<task5>",
@@ -2288,41 +2288,41 @@
         "result": "Done.",
         "state": "completed",
         "thread": "task:<task4>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:44.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "lead",
         "budgetUsd": 14,
         "costUsd": 0,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:43.000Z",
         "id": "<task5>",
         "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nFix the typo 'recieve' in the tasks guide.",
         "requestedBy": "human",
         "result": "Branch claude/fix-typo.",
         "state": "completed",
         "thread": "task:<task5>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:44.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "lead",
         "budgetUsd": 14,
         "costUsd": 0,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:42.000Z",
         "id": "<task6>",
         "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nLet a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
         "requestedBy": "human",
         "state": "working",
         "thread": "task:<task6>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:42.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "reviewer",
         "budgetUsd": 1,
         "costUsd": 0.5,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:03:41.000Z",
         "id": "<task7>",
         "input": "Workflow: verify-change, file: review.md, iteration: 3/3\nWorkspace: /home/demo/app\n\nCheck branch claude/demo against the criteria.",
         "parentTaskId": "<task8>",
@@ -2330,12 +2330,12 @@
         "result": "Verdict: fail\n- [blocking] src/webhooks.ts:91 — the stored attempt count is never reset after a success (criterion 2)",
         "state": "completed",
         "thread": "task:<task7>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:41.000Z",
         "workflow": "verify-change"
       },
       {
         "<more>": 10,
-        "<digest>": "5bc272b18a071f0b"
+        "<digest>": "8c9405a53d87ff62"
       }
     ],
     "status": 200
@@ -2346,7 +2346,7 @@
       "children": [],
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "state": "submitted"
           },
@@ -2355,7 +2355,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -2365,7 +2365,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "agent": "researcher",
             "messageId": "m-demo-r1"
@@ -2375,7 +2375,7 @@
           "type": "run.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "description": "SQLite as a queue: locking, WAL, throughput",
             "subagent": "research-worker",
@@ -2387,21 +2387,21 @@
         },
         {
           "<more>": 7,
-          "<digest>": "64b3de9576b208b3"
+          "<digest>": "a62e39431918871d"
         }
       ],
       "task": {
         "agent": "researcher",
         "budgetUsd": 3,
         "costUsd": 1.84,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:14.000Z",
         "id": "<task0>",
         "input": "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
         "requestedBy": "external:term",
         "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
         "state": "completed",
         "thread": "task:<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-21T12:00:14.000Z"
       }
     },
     "status": 200
@@ -2420,19 +2420,19 @@
           "agent": "architect",
           "budgetUsd": 1,
           "costUsd": 0,
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:18.000Z",
           "id": "<task1>",
           "input": "Spec a `team` filter for the Tasks view.",
           "parentTaskId": "<task0>",
           "requestedBy": "lead",
           "state": "working",
           "thread": "task:<task1>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-21T12:00:18.000Z"
         }
       ],
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:17.000Z",
           "data": {
             "state": "submitted"
           },
@@ -2441,7 +2441,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:17.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -2451,7 +2451,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:17.000Z",
           "data": {
             "agent": "lead",
             "messageId": "m-demo-r4"
@@ -2465,14 +2465,14 @@
         "agent": "lead",
         "budgetUsd": 3,
         "costUsd": 0.18,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:17.000Z",
         "id": "<task0>",
         "input": "Add a team filter to the task list.",
         "requestedBy": "external:term",
         "state": "working",
         "team": "dev",
         "thread": "task:<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-21T12:00:17.000Z"
       }
     },
     "status": 200
@@ -2490,7 +2490,7 @@
         {
           "added": [],
           "by": "planner",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:45.000Z",
           "removed": [],
           "size": "medium",
           "steps": 4,
@@ -2499,7 +2499,7 @@
         {
           "added": ["ui-check"],
           "by": "lead",
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:03:47.000Z",
           "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
           "removed": [],
           "size": "medium",
@@ -2568,7 +2568,7 @@
       "task": "<task0>",
       "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
       "total": 5,
-      "updatedAt": "<time>",
+      "updatedAt": "2026-12-21T12:03:47.000Z",
       "version": 2,
       "workflow": "adaptive-change"
     },
@@ -2587,12 +2587,12 @@
     "status": 404
   },
   "GET /api/tasks/:id/stream :: after the last but one": {
-    "body": "event: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":11,\"type\":\"task.state\",\"data\":{\"state\":\"completed\",\"from\":\"working\",\"result\":\"Report: `runs/<task0>/report.md`.\\n\\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.\"},\"at\":\"<time>\"}\nid: 11\n\n",
+    "body": "event: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":11,\"type\":\"task.state\",\"data\":{\"state\":\"completed\",\"from\":\"working\",\"result\":\"Report: `runs/<task0>/report.md`.\\n\\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 11\n\n",
     "status": 200,
     "type": "text/event-stream"
   },
   "GET /api/tasks/:id/stream :: completed": {
-    "body": "event: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":1,\"type\":\"task.state\",\"data\":{\"state\":\"submitted\"},\"at\":\"<time>\"}\nid: 1\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":2,\"type\":\"task.state\",\"data\":{\"state\":\"working\",\"from\":\"submitted\"},\"at\":\"<time>\"}\nid: 2\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":3,\"type\":\"run.started\",\"data\":{\"messageId\":\"m-demo-r1\",\"agent\":\"researcher\"},\"at\":\"<time>\"}\nid: 3\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":4,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-1\",\"description\":\"SQLite as a queue: locking, WAL, throughput\"},\"at\":\"<time>\"}\nid: 4\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":5,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-2\",\"description\":\"Redis streams and NATS JetStream for one machine\"},\"at\":\"<time>\"}\nid: 5\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":6,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"citation-checker\",\"toolUseId\":\"tu-3\",\"description\":\"Cite the report\"},\"at\":\"<time>\"}\nid: 6\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":7,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-1\",\"status\":\"completed\",\"summary\":\"Found 6 sources; WAL handles our load.\"},\"at\":\"<time>\"}\nid: 7\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":8,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-2\",\"status\":\"completed\",\"summary\":\"Both need a daemon; overkill locally.\"},\"at\":\"<time>\"}\nid: 8\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":9,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"citation-checker\",\"toolUseId\":\"tu-3\",\"status\":\"completed\",\"summary\":\"Added 9 citations.\"},\"at\":\"<time>\"}\nid: 9\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":10,\"type\":\"run.done\",\"data\":{\"messageId\":\"m-demo-r1\",\"agent\":\"researcher\",\"status\":\"done\"},\"at\":\"<time>\"}\nid: 10\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":11,\"type\":\"task.state\",\"data\":{\"state\":\"completed\",\"from\":\"working\",\"result\":\"Report: `runs/<task0>/report.md`.\\n\\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.\"},\"at\":\"<time>\"}\nid: 11\n\n",
+    "body": "event: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":1,\"type\":\"task.state\",\"data\":{\"state\":\"submitted\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 1\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":2,\"type\":\"task.state\",\"data\":{\"state\":\"working\",\"from\":\"submitted\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 2\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":3,\"type\":\"run.started\",\"data\":{\"messageId\":\"m-demo-r1\",\"agent\":\"researcher\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 3\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":4,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-1\",\"description\":\"SQLite as a queue: locking, WAL, throughput\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 4\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":5,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-2\",\"description\":\"Redis streams and NATS JetStream for one machine\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 5\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":6,\"type\":\"subagent.started\",\"data\":{\"subagent\":\"citation-checker\",\"toolUseId\":\"tu-3\",\"description\":\"Cite the report\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 6\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":7,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-1\",\"status\":\"completed\",\"summary\":\"Found 6 sources; WAL handles our load.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 7\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":8,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"research-worker\",\"toolUseId\":\"tu-2\",\"status\":\"completed\",\"summary\":\"Both need a daemon; overkill locally.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 8\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":9,\"type\":\"subagent.done\",\"data\":{\"subagent\":\"citation-checker\",\"toolUseId\":\"tu-3\",\"status\":\"completed\",\"summary\":\"Added 9 citations.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 9\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":10,\"type\":\"run.done\",\"data\":{\"messageId\":\"m-demo-r1\",\"agent\":\"researcher\",\"status\":\"done\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 10\n\nevent: task_event\ndata: {\"taskId\":\"<task0>\",\"seq\":11,\"type\":\"task.state\",\"data\":{\"state\":\"completed\",\"from\":\"working\",\"result\":\"Report: `runs/<task0>/report.md`.\\n\\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.\"},\"at\":\"2026-12-21T12:00:14.000Z\"}\nid: 11\n\n",
     "status": 200,
     "type": "text/event-stream"
   },
@@ -2639,7 +2639,7 @@
         "failed": false,
         "id": "t-demo-plugin",
         "lastAgent": "audio.mixer",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:13.000Z",
         "messages": 1,
         "needsYou": 0,
         "root": "human",
@@ -2652,7 +2652,7 @@
         "failed": false,
         "id": "t-demo-team",
         "lastAgent": "lead",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:12.000Z",
         "messages": 1,
         "needsYou": 0,
         "root": "human",
@@ -2663,7 +2663,7 @@
         "activeAgents": [],
         "failed": true,
         "id": "t-demo-fail",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:11.000Z",
         "messages": 1,
         "needsYou": 0,
         "root": "human",
@@ -2674,7 +2674,7 @@
         "activeAgents": [],
         "failed": true,
         "id": "t-demo-stop",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:10.000Z",
         "messages": 1,
         "needsYou": 0,
         "root": "human",
@@ -2687,7 +2687,7 @@
         "failed": false,
         "id": "t-demo-code",
         "lastAgent": "builder",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:08.000Z",
         "messages": 2,
         "needsYou": 1,
         "root": "human",
@@ -2700,7 +2700,7 @@
         "failed": false,
         "id": "t-demo-plan",
         "lastAgent": "lead",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:06.000Z",
         "messages": 6,
         "needsYou": 1,
         "root": "human",
@@ -2718,7 +2718,7 @@
         "failed": false,
         "id": "t-demo-plugin",
         "lastAgent": "audio.mixer",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:13.000Z",
         "messages": 1,
         "needsYou": 0,
         "root": "human",
@@ -2731,7 +2731,7 @@
         "failed": false,
         "id": "t-demo-team",
         "lastAgent": "lead",
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:12.000Z",
         "messages": 1,
         "needsYou": 0,
         "root": "human",
@@ -2791,9 +2791,9 @@
           "a": "lead",
           "b": "researcher",
           "count": 2,
-          "first": "<time>",
+          "first": "2026-12-21T12:00:02.000Z",
           "id": "lead~researcher",
-          "last": "<time>",
+          "last": "2026-12-21T12:00:04.000Z",
           "opener": "lead",
           "parent": "human"
         },
@@ -2801,9 +2801,9 @@
           "a": "architect",
           "b": "lead",
           "count": 3,
-          "first": "<time>",
+          "first": "2026-12-21T12:00:03.000Z",
           "id": "architect~lead",
-          "last": "<time>",
+          "last": "2026-12-21T12:00:06.000Z",
           "opener": "lead",
           "parent": "human"
         }
@@ -2823,7 +2823,7 @@
       {
         "attempts": 1,
         "body": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec.",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:01.000Z",
         "from": "human",
         "hops": 0,
         "id": "<uuid0>",
@@ -2836,7 +2836,7 @@
         "attempts": 1,
         "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
         "cause": "<uuid0>",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:02.000Z",
         "from": "lead",
         "hops": 1,
         "id": "<uuid1>",
@@ -2849,7 +2849,7 @@
         "attempts": 1,
         "body": "Write a spec for rate limiting `POST /login`. Facts will follow from researcher.",
         "cause": "<uuid0>",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:03.000Z",
         "from": "lead",
         "hops": 1,
         "id": "<uuid2>",
@@ -2860,7 +2860,7 @@
       },
       {
         "<more>": 3,
-        "<digest>": "b6a08ee71e92f56a"
+        "<digest>": "ab5d1b9c848e8ff6"
       }
     ],
     "status": 200
@@ -2871,7 +2871,7 @@
         "attempts": 1,
         "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
         "cause": "<uuid1>",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:02.000Z",
         "from": "lead",
         "hops": 1,
         "id": "<uuid0>",
@@ -2884,7 +2884,7 @@
         "attempts": 1,
         "body": "1. Limit failed logins **per account**, not only per IP, so a botnet cannot spread attempts.\n2. A common default is **5 failures in 15 minutes**, then a growing delay rather than a hard lockout.",
         "cause": "<uuid0>",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:04.000Z",
         "from": "researcher",
         "hops": 2,
         "id": "<uuid2>",
@@ -2915,7 +2915,7 @@
         "cachedTokens": 43300,
         "costUsd": 0.06,
         "cpuSeconds": 2,
-        "durationMs": "<ms>",
+        "durationMs": 10000,
         "inputTokens": 4330,
         "last": {
           "cachedTokens": 16800,
@@ -2923,13 +2923,13 @@
           "contextWindow": 1000000,
           "costUsd": 0.02,
           "cpuSeconds": 0.6,
-          "durationMs": "<ms>",
+          "durationMs": 3000,
           "inputTokens": 1680,
           "outputTokens": 420,
           "peakRssBytes": 230000000,
           "rssBytes": 210000000
         },
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:06.000Z",
         "measured": 3,
         "outputTokens": 1083,
         "peakRssBytes": 230000000,
@@ -2940,7 +2940,7 @@
         "cachedTokens": 48200,
         "costUsd": 0.11,
         "cpuSeconds": 4.2,
-        "durationMs": "<ms>",
+        "durationMs": 21000,
         "inputTokens": 4820,
         "last": {
           "cachedTokens": 48200,
@@ -2948,13 +2948,13 @@
           "contextWindow": 1000000,
           "costUsd": 0.11,
           "cpuSeconds": 4.2,
-          "durationMs": "<ms>",
+          "durationMs": 21000,
           "inputTokens": 4820,
           "outputTokens": 1205,
           "peakRssBytes": 230000000,
           "rssBytes": 210000000
         },
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:04.000Z",
         "measured": 1,
         "outputTokens": 1205,
         "peakRssBytes": 230000000,
@@ -2965,7 +2965,7 @@
         "cachedTokens": 40000,
         "costUsd": 0.09999999999999999,
         "cpuSeconds": 3.1999999999999997,
-        "durationMs": "<ms>",
+        "durationMs": 16000,
         "inputTokens": 4000,
         "last": {
           "cachedTokens": 31000,
@@ -2973,13 +2973,13 @@
           "contextWindow": 1000000,
           "costUsd": 0.09,
           "cpuSeconds": 2.8,
-          "durationMs": "<ms>",
+          "durationMs": 14000,
           "inputTokens": 3100,
           "outputTokens": 775,
           "peakRssBytes": 230000000,
           "rssBytes": 210000000
         },
-        "lastAt": "<time>",
+        "lastAt": "2026-12-21T12:00:06.000Z",
         "measured": 2,
         "outputTokens": 1000,
         "peakRssBytes": 230000000,

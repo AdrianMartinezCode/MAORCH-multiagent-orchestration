@@ -116,10 +116,10 @@
             }
           ],
           "feedback": "bad",
-          "judgedAt": "<time>",
+          "judgedAt": "2026-12-21T11:33:07.000Z",
           "judges": [
             {
-              "at": "<time>",
+              "at": "2026-12-21T11:33:07.000Z",
               "judgeModel": "groq-oss",
               "reason": "The result does what the request asked.",
               "rubricSha": "<hash>",
@@ -127,7 +127,7 @@
             }
           ],
           "label": {
-            "at": "<time>",
+            "at": "2026-11-15T10:00:19.000Z",
             "by": "feedback:human",
             "model": null,
             "rubricSha": null,
@@ -150,10 +150,10 @@
           "error": "The labelling task ended without submitting a label.",
           "evidence": [],
           "feedback": null,
-          "judgedAt": "<time>",
+          "judgedAt": "2026-12-21T11:32:08.000Z",
           "judges": [
             {
-              "at": "<time>",
+              "at": "2026-12-21T11:32:08.000Z",
               "judgeModel": "groq-oss",
               "reason": "The result leaves part of the request undone.",
               "rubricSha": "<hash>",
@@ -178,10 +178,10 @@
           "error": null,
           "evidence": [],
           "feedback": null,
-          "judgedAt": "<time>",
+          "judgedAt": "2026-12-21T11:27:15.000Z",
           "judges": [
             {
-              "at": "<time>",
+              "at": "2026-12-21T11:27:15.000Z",
               "judgeModel": "groq-oss",
               "reason": "The result does what the request asked.",
               "rubricSha": "<hash>",
@@ -228,7 +228,7 @@
     "body": [
       {
         "agent": "builder",
-        "at": "<time>",
+        "at": "2026-12-21T11:33:07.000Z",
         "disagrees": true,
         "feedback": "bad",
         "judgeModel": "groq-oss",
@@ -240,7 +240,7 @@
       },
       {
         "agent": "builder",
-        "at": "<time>",
+        "at": "2026-12-21T11:29:12.000Z",
         "disagrees": true,
         "feedback": "bad",
         "judgeModel": "groq-oss",
@@ -263,7 +263,7 @@
     "body": {
       "reports": [
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-20T10:03:07.000Z",
           "expected": "<i>Plain</i> text.",
           "id": "rp_demo_markup",
           "investigation_task": null,
@@ -276,7 +276,7 @@
           "what": "Wrote <b>x</b> and **x** in its review and a link [x](javascript:alert(1))."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-19T22:03:07.000Z",
           "expected": null,
           "id": "rp_demo_open",
           "investigation_task": null,
@@ -289,7 +289,7 @@
           "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-19T10:03:07.000Z",
           "expected": null,
           "id": "rp_demo_external",
           "investigation_task": "<task2>",
@@ -302,7 +302,7 @@
           "what": "Said the typecheck passed, but the task shows no run of it after the last edit."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-18T22:03:07.000Z",
           "expected": "Run the tests, then push.",
           "id": "rp_demo_investigating",
           "investigation_task": "<task2>",
@@ -315,7 +315,7 @@
           "what": "Pushed to the branch without running pnpm test."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-15T22:03:07.000Z",
           "expected": "The build to stay green.",
           "id": "rp_demo_closed_human",
           "investigation_task": "<task2>",
@@ -325,7 +325,7 @@
           "target": "builder",
           "tasks": ["<task5>"],
           "verdict": {
-            "closed_at": "<time>",
+            "closed_at": "2026-12-17T22:03:07.000Z",
             "severity": "high",
             "summary": "Confirmed. In 3 of 8 renames over six weeks it left an import behind, and its checks did not catch it. Proposed a rule for the builder to run the typecheck after a move.",
             "verdict": "confirmed"
@@ -333,7 +333,7 @@
           "what": "Renamed a file and left the old import in place."
         },
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-11T22:03:07.000Z",
           "expected": null,
           "id": "rp_demo_closed_agent",
           "investigation_task": "<task2>",
@@ -343,7 +343,7 @@
           "target": "team:dev",
           "tasks": [],
           "verdict": {
-            "closed_at": "<time>",
+            "closed_at": "2026-12-13T22:03:07.000Z",
             "severity": null,
             "summary": "One-off: the brief named an architecture change, so it was right.",
             "verdict": "one-off"
@@ -358,7 +358,7 @@
     "body": {
       "reports": [
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-15T22:03:07.000Z",
           "expected": "The build to stay green.",
           "id": "rp_demo_closed_human",
           "investigation_task": "<task1>",
@@ -368,7 +368,7 @@
           "target": "builder",
           "tasks": ["<task0>"],
           "verdict": {
-            "closed_at": "<time>",
+            "closed_at": "2026-12-17T22:03:07.000Z",
             "severity": "high",
             "summary": "Confirmed. In 3 of 8 renames over six weeks it left an import behind, and its checks did not catch it. Proposed a rule for the builder to run the typecheck after a move.",
             "verdict": "confirmed"
@@ -381,7 +381,7 @@
   },
   "GET /api/evals/reports/:id :: a report": {
     "body": {
-      "created_at": "<time>",
+      "created_at": "2026-12-19T22:03:07.000Z",
       "expected": null,
       "id": "rp_demo_open",
       "investigation_task": null,
@@ -408,13 +408,13 @@
           "costUsd": 0.44999999999999996,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:07.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-2",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:03:04.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "reviewer",
@@ -424,13 +424,13 @@
           "costUsd": 0.9,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:04.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-1",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:02:58.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "builder",
@@ -440,13 +440,13 @@
           "costUsd": 0.9,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-10T23:02:58.000Z",
           "gitSha": "5d2b8f0",
           "host": null,
           "id": "run-demo-0",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-10T22:02:52.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "builder",
@@ -456,13 +456,13 @@
           "costUsd": 0,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-11-11T12:33:14.000Z",
           "gitSha": "5d2b8f0",
           "host": null,
           "id": "run-demo-holdout",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-11-11T12:03:14.000Z",
           "status": "completed",
           "suite": "holdout",
           "target": "architect",
@@ -479,13 +479,13 @@
           "costUsd": 0.44999999999999996,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:07.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-2",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:03:04.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "reviewer",
@@ -735,13 +735,13 @@
         "costUsd": 0.9,
         "createdBy": "human",
         "dirty": false,
-        "endedAt": "<time>",
+        "endedAt": "2026-12-17T23:03:04.000Z",
         "gitSha": "9a1c3e7",
         "host": null,
         "id": "run-demo-1",
         "kind": "regression",
         "pid": null,
-        "startedAt": "<time>",
+        "startedAt": "2026-12-17T22:02:58.000Z",
         "status": "completed",
         "suite": "regression",
         "target": "builder",
@@ -1427,7 +1427,7 @@
           ]
         }
       ],
-      "since": "<time>"
+      "since": "2026-11-22T12:00:00.000Z"
     },
     "status": 200
   },

@@ -196,13 +196,13 @@
           "costUsd": 0.44999999999999996,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:07.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-2",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:03:04.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "reviewer",
@@ -212,13 +212,13 @@
           "costUsd": 0.9,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-17T23:03:04.000Z",
           "gitSha": "9a1c3e7",
           "host": null,
           "id": "run-demo-1",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-17T22:02:58.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "builder",
@@ -228,13 +228,13 @@
           "costUsd": 0.9,
           "createdBy": "human",
           "dirty": false,
-          "endedAt": "<time>",
+          "endedAt": "2026-12-10T23:02:58.000Z",
           "gitSha": "5d2b8f0",
           "host": null,
           "id": "run-demo-0",
           "kind": "regression",
           "pid": null,
-          "startedAt": "<time>",
+          "startedAt": "2026-12-10T22:02:52.000Z",
           "status": "completed",
           "suite": "regression",
           "target": "builder",
@@ -242,7 +242,7 @@
         },
         {
           "<more>": 1,
-          "<digest>": "21b0ce6d49afd1b3"
+          "<digest>": "c637efc08affd226"
         }
       ]
     }
@@ -280,7 +280,7 @@
     "json": {
       "plugins": [
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["audio.mixer", "audio.reviewer"],
           "broken": null,
           "codeOff": [],
@@ -305,7 +305,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["video.editor"],
           "broken": null,
           "codeOff": ["video.encoder"],
@@ -331,7 +331,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": [],
           "broken": null,
           "codeOff": [],
@@ -370,7 +370,7 @@
     "json": {
       "plugins": [
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["audio.mixer", "audio.reviewer"],
           "broken": null,
           "codeOff": [],
@@ -395,7 +395,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": ["video.editor"],
           "broken": null,
           "codeOff": ["video.encoder"],
@@ -421,7 +421,7 @@
           "workspaces": []
         },
         {
-          "addedAt": "<time>",
+          "addedAt": "2026-12-18T09:00:00.000Z",
           "agents": [],
           "broken": null,
           "codeOff": [],

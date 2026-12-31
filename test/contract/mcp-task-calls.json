@@ -8,11 +8,11 @@
     "json": {
       "agent": "researcher",
       "cost_usd": 0,
-      "created_at": "<time>",
+      "created_at": "2026-12-22T12:00:02.000Z",
       "requested_by": "external:contract-approver",
       "state": "submitted",
       "task_id": "<task0>",
-      "updated_at": "<time>"
+      "updated_at": "2026-12-22T12:00:02.000Z"
     }
   },
   "approver :: 1 get_task": {
@@ -23,10 +23,10 @@
     "json": {
       "agent": "researcher",
       "cost_usd": 0,
-      "created_at": "<time>",
+      "created_at": "2026-12-22T12:00:02.000Z",
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:02.000Z",
           "data": {
             "state": "submitted"
           },
@@ -39,7 +39,7 @@
       "state": "submitted",
       "subtasks": [],
       "task_id": "<task0>",
-      "updated_at": "<time>"
+      "updated_at": "2026-12-22T12:00:02.000Z"
     }
   },
   "approver :: 2 watch_task": {
@@ -52,7 +52,7 @@
       "cursor": 1,
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:02.000Z",
           "data": {
             "state": "submitted"
           },
@@ -75,7 +75,7 @@
           "requested_by": "external:contract-approver",
           "state": "submitted",
           "task_id": "<task0>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-22T12:00:02.000Z"
         }
       ]
     }
@@ -96,13 +96,13 @@
     "json": {
       "agent": "researcher",
       "cost_usd": 0,
-      "created_at": "<time>",
+      "created_at": "2026-12-22T12:00:02.000Z",
       "error": "canceled by external:contract-approver",
       "notices": ["[agentbus] [researcher · <task0>] canceled"],
       "requested_by": "external:contract-approver",
       "state": "canceled",
       "task_id": "<task0>",
-      "updated_at": "<time>"
+      "updated_at": "2026-12-22T12:00:03.000Z"
     }
   },
   "approver :: 6 get_task": {
@@ -184,10 +184,10 @@
     "json": {
       "agent": "researcher",
       "cost_usd": 1.84,
-      "created_at": "<time>",
+      "created_at": "2026-12-21T12:00:14.000Z",
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -197,7 +197,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "agent": "researcher",
             "messageId": "m-demo-r1"
@@ -207,7 +207,7 @@
           "type": "run.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "description": "SQLite as a queue: locking, WAL, throughput",
             "subagent": "research-worker",
@@ -218,7 +218,7 @@
           "type": "subagent.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "description": "Redis streams and NATS JetStream for one machine",
             "subagent": "research-worker",
@@ -229,7 +229,7 @@
           "type": "subagent.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "description": "Cite the report",
             "subagent": "citation-checker",
@@ -240,7 +240,7 @@
           "type": "subagent.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "status": "completed",
             "subagent": "research-worker",
@@ -252,7 +252,7 @@
           "type": "subagent.done"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "status": "completed",
             "subagent": "research-worker",
@@ -264,7 +264,7 @@
           "type": "subagent.done"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "status": "completed",
             "subagent": "citation-checker",
@@ -277,7 +277,7 @@
         },
         {
           "<more>": 2,
-          "<digest>": "00a58073d5009152"
+          "<digest>": "5d65016a989f3d07"
         }
       ],
       "requested_by": "external:term",
@@ -285,7 +285,7 @@
       "state": "completed",
       "subtasks": [],
       "task_id": "<task0>",
-      "updated_at": "<time>"
+      "updated_at": "2026-12-21T12:00:14.000Z"
     }
   },
   "x-manager :: 1 list_tasks": {
@@ -302,7 +302,7 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task0>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:48.000Z"
         },
         {
           "agent": "lead",
@@ -310,7 +310,7 @@
           "requested_by": "human",
           "state": "working",
           "task_id": "<task1>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:48.000Z"
         },
         {
           "agent": "lead",
@@ -318,7 +318,7 @@
           "requested_by": "human",
           "state": "working",
           "task_id": "<task2>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:42.000Z"
         },
         {
           "agent": "lead",
@@ -327,7 +327,7 @@
           "state": "input-required",
           "task_id": "<task3>",
           "team": "dev",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:41.000Z"
         },
         {
           "agent": "reviewer",
@@ -336,7 +336,7 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task4>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:31.000Z"
         },
         {
           "agent": "lead",
@@ -345,7 +345,7 @@
           "state": "working",
           "task_id": "<task5>",
           "team": "dev",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:25.000Z"
         },
         {
           "agent": "audio.reviewer",
@@ -354,7 +354,7 @@
           "requested_by": "audio.mixer",
           "state": "working",
           "task_id": "<task6>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:17.000Z"
         },
         {
           "agent": "audio.mixer",
@@ -362,11 +362,11 @@
           "requested_by": "human",
           "state": "working",
           "task_id": "<task7>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:16.000Z"
         },
         {
           "<more>": 5,
-          "<digest>": "84d99aa81250828a"
+          "<digest>": "3cf00aaf2007aabf"
         }
       ]
     }
@@ -386,10 +386,10 @@
     "json": {
       "agent": "lead",
       "cost_usd": 0.6,
-      "created_at": "<time>",
+      "created_at": "2026-12-21T12:03:32.000Z",
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:32.000Z",
           "data": {
             "state": "submitted"
           },
@@ -398,7 +398,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:32.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -408,7 +408,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:41.000Z",
           "data": {
             "from": "working",
             "question": "verify-change ran out of iterations (3/3): one blocking finding is open (src/webhooks.ts:91, attempt count never reset). Accept, one more iteration, or stop?",
@@ -429,7 +429,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task1>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:33.000Z"
         },
         {
           "agent": "verifier",
@@ -438,7 +438,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task2>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:34.000Z"
         },
         {
           "agent": "reviewer",
@@ -447,7 +447,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task3>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:35.000Z"
         },
         {
           "agent": "builder",
@@ -456,7 +456,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task4>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:36.000Z"
         },
         {
           "agent": "verifier",
@@ -465,7 +465,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task5>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:37.000Z"
         },
         {
           "agent": "reviewer",
@@ -474,7 +474,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task6>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:38.000Z"
         },
         {
           "agent": "builder",
@@ -483,7 +483,7 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task7>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:39.000Z"
         },
         {
           "agent": "verifier",
@@ -492,16 +492,16 @@
           "requested_by": "lead",
           "state": "completed",
           "task_id": "<task8>",
-          "updated_at": "<time>"
+          "updated_at": "2026-12-21T12:03:40.000Z"
         },
         {
           "<more>": 1,
-          "<digest>": "12619cd99cba0049"
+          "<digest>": "2423e80737cd9493"
         }
       ],
       "task_id": "<task0>",
       "team": "dev",
-      "updated_at": "<time>"
+      "updated_at": "2026-12-21T12:03:41.000Z"
     }
   },
   "x-manager :: 4 get_task": {
@@ -512,10 +512,10 @@
     "json": {
       "agent": "builder",
       "cost_usd": 0.4,
-      "created_at": "<time>",
+      "created_at": "2026-12-21T12:03:48.000Z",
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "data": {
             "state": "submitted"
           },
@@ -524,7 +524,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -539,7 +539,7 @@
       "state": "working",
       "subtasks": [],
       "task_id": "<task0>",
-      "updated_at": "<time>"
+      "updated_at": "2026-12-21T12:03:48.000Z"
     }
   }
 }

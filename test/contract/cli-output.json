@@ -110,7 +110,7 @@
           {
             "added": [],
             "by": "planner",
-            "createdAt": "<time>",
+            "createdAt": "2026-12-21T12:03:45.000Z",
             "removed": [],
             "size": "medium",
             "steps": 4,
@@ -119,7 +119,7 @@
           {
             "added": ["ui-check"],
             "by": "lead",
-            "createdAt": "<time>",
+            "createdAt": "2026-12-21T12:03:47.000Z",
             "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
             "removed": [],
             "size": "medium",
@@ -188,7 +188,7 @@
         "task": "<task0>",
         "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
         "total": 5,
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-21T12:03:47.000Z",
         "version": 2,
         "workflow": "adaptive-change"
       }
@@ -333,10 +333,10 @@
               }
             ],
             "feedback": "bad",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-21T11:33:07.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-21T11:33:07.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -344,7 +344,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-11-15T10:00:19.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -367,10 +367,10 @@
             "error": "The labelling task ended without submitting a label.",
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-21T11:32:08.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-21T11:32:08.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result leaves part of the request undone.",
                 "rubricSha": "<hash>",
@@ -395,10 +395,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-21T11:27:15.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-21T11:27:15.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -423,10 +423,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-21T11:31:10.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-21T11:31:10.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -439,7 +439,7 @@
             "reason": null,
             "rubric": "overall",
             "rubricSha": "<hash>",
-            "startedAt": "<time>",
+            "startedAt": "2026-12-21T11:59:11.000Z",
             "state": "working",
             "taskId": "<task5>"
           },
@@ -451,10 +451,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -479,10 +479,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -507,10 +507,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -535,10 +535,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -563,10 +563,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -591,10 +591,10 @@
             "error": null,
             "evidence": [],
             "feedback": "good",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -602,7 +602,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-12-02T10:00:45.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -625,10 +625,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -653,10 +653,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -681,10 +681,10 @@
             "error": null,
             "evidence": [],
             "feedback": "good",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -692,7 +692,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-12-09T10:00:53.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -715,10 +715,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -743,10 +743,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -771,10 +771,10 @@
             "error": null,
             "evidence": [],
             "feedback": "bad",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result leaves part of the request undone.",
                 "rubricSha": "<hash>",
@@ -782,7 +782,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-12-13T10:00:55.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -805,10 +805,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -833,10 +833,10 @@
             "error": null,
             "evidence": [],
             "feedback": "mixed",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -861,10 +861,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -889,10 +889,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -917,10 +917,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -945,10 +945,10 @@
             "error": null,
             "evidence": [],
             "feedback": "good",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -956,7 +956,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-12-03T22:02:33.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -979,10 +979,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -1007,10 +1007,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -1035,10 +1035,10 @@
             "error": null,
             "evidence": [],
             "feedback": "bad",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result leaves part of the request undone.",
                 "rubricSha": "<hash>",
@@ -1046,7 +1046,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-12-04T10:00:43.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -1069,10 +1069,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -1097,10 +1097,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -1125,10 +1125,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -1153,10 +1153,10 @@
             "error": null,
             "evidence": [],
             "feedback": null,
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result does what the request asked.",
                 "rubricSha": "<hash>",
@@ -1181,10 +1181,10 @@
             "error": null,
             "evidence": [],
             "feedback": "good",
-            "judgedAt": "<time>",
+            "judgedAt": "2026-12-19T22:02:52.000Z",
             "judges": [
               {
-                "at": "<time>",
+                "at": "2026-12-19T22:02:52.000Z",
                 "judgeModel": "groq-oss",
                 "reason": "The result leaves part of the request undone.",
                 "rubricSha": "<hash>",
@@ -1192,7 +1192,7 @@
               }
             ],
             "label": {
-              "at": "<time>",
+              "at": "2026-11-29T10:00:32.000Z",
               "by": "feedback:human",
               "model": null,
               "rubricSha": null,
@@ -1209,7 +1209,7 @@
           },
           {
             "<more>": 134,
-            "<digest>": "10240d1a88d17966"
+            "<digest>": "68bf595a9b02a981"
           }
         ],
         "settings": {
@@ -1250,7 +1250,7 @@
       "json": {
         "reports": [
           {
-            "created_at": "<time>",
+            "created_at": "2026-12-20T10:03:07.000Z",
             "expected": "<i>Plain</i> text.",
             "id": "rp_demo_markup",
             "investigation_task": null,
@@ -1263,7 +1263,7 @@
             "what": "Wrote <b>x</b> and **x** in its review and a link [x](javascript:alert(1))."
           },
           {
-            "created_at": "<time>",
+            "created_at": "2026-12-19T22:03:07.000Z",
             "expected": null,
             "id": "rp_demo_open",
             "investigation_task": null,
@@ -1276,7 +1276,7 @@
             "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
           },
           {
-            "created_at": "<time>",
+            "created_at": "2026-12-19T10:03:07.000Z",
             "expected": null,
             "id": "rp_demo_external",
             "investigation_task": "<task2>",
@@ -1289,7 +1289,7 @@
             "what": "Said the typecheck passed, but the task shows no run of it after the last edit."
           },
           {
-            "created_at": "<time>",
+            "created_at": "2026-12-18T22:03:07.000Z",
             "expected": "Run the tests, then push.",
             "id": "rp_demo_investigating",
             "investigation_task": "<task2>",
@@ -1302,7 +1302,7 @@
             "what": "Pushed to the branch without running pnpm test."
           },
           {
-            "created_at": "<time>",
+            "created_at": "2026-12-15T22:03:07.000Z",
             "expected": "The build to stay green.",
             "id": "rp_demo_closed_human",
             "investigation_task": "<task2>",
@@ -1312,7 +1312,7 @@
             "target": "builder",
             "tasks": ["<task5>"],
             "verdict": {
-              "closed_at": "<time>",
+              "closed_at": "2026-12-17T22:03:07.000Z",
               "severity": "high",
               "summary": "Confirmed. In 3 of 8 renames over six weeks it left an import behind, and its checks did not catch it. Proposed a rule for the builder to run the typecheck after a move.",
               "verdict": "confirmed"
@@ -1320,7 +1320,7 @@
             "what": "Renamed a file and left the old import in place."
           },
           {
-            "created_at": "<time>",
+            "created_at": "2026-12-11T22:03:07.000Z",
             "expected": null,
             "id": "rp_demo_closed_agent",
             "investigation_task": "<task2>",
@@ -1330,7 +1330,7 @@
             "target": "team:dev",
             "tasks": [],
             "verdict": {
-              "closed_at": "<time>",
+              "closed_at": "2026-12-13T22:03:07.000Z",
               "severity": null,
               "summary": "One-off: the brief named an architecture change, so it was right.",
               "verdict": "one-off"
@@ -1350,10 +1350,10 @@
     "code": 0,
     "err": [],
     "out": [
-      "run-demo-2 reviewer           regression  completed $0.45   <time> by human",
-      "run-demo-1 builder            regression  completed $0.90   <time> by human",
-      "run-demo-0 builder            regression  completed $0.90   <time> by human",
-      "run-demo-holdout architect          holdout     completed $0.00   <time> by human"
+      "run-demo-2 reviewer           regression  completed $0.45   2026-12-17 22:03 by human",
+      "run-demo-1 builder            regression  completed $0.90   2026-12-17 22:02 by human",
+      "run-demo-0 builder            regression  completed $0.90   2026-12-10 22:02 by human",
+      "run-demo-holdout architect          holdout     completed $0.00   2026-11-11 12:03 by human"
     ]
   },
   "evals runs reviewer --json": {
@@ -1366,13 +1366,13 @@
             "costUsd": 0.44999999999999996,
             "createdBy": "human",
             "dirty": false,
-            "endedAt": "<time>",
+            "endedAt": "2026-12-17T23:03:07.000Z",
             "gitSha": "9a1c3e7",
             "host": null,
             "id": "run-demo-2",
             "kind": "regression",
             "pid": null,
-            "startedAt": "<time>",
+            "startedAt": "2026-12-17T22:03:04.000Z",
             "status": "completed",
             "suite": "regression",
             "target": "reviewer",
@@ -1750,395 +1750,395 @@
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-20T10:01:02.000Z",
           "givenBy": "human",
           "id": "fb-demo-23",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task0>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-20T10:01:02.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-20T10:00:56.000Z",
           "givenBy": "human",
           "id": "fb-demo-20",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task1>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-20T10:00:56.000Z"
         },
         {
           "actions": [],
           "agent": "reviewer",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-19T22:01:17.000Z",
           "givenBy": "human",
           "id": "fb-demo-25",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task2>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-19T22:01:17.000Z"
         },
         {
           "actions": [],
           "agent": "lead",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-18T22:02:21.000Z",
           "givenBy": "human",
           "id": "fb-demo-29",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task3>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-18T22:02:21.000Z"
         },
         {
           "actions": [],
           "agent": "audio.mixer",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-18T22:01:20.000Z",
           "givenBy": "human",
           "id": "fb-demo-26",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task4>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-18T22:01:20.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-18T10:01:04.000Z",
           "givenBy": "human",
           "id": "fb-demo-24",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task5>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-18T10:01:04.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-18T10:00:58.000Z",
           "givenBy": "human",
           "id": "fb-demo-21",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task6>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-18T10:00:58.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-16T10:01:00.000Z",
           "givenBy": "human",
           "id": "fb-demo-22",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task7>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-16T10:01:00.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-13T10:00:55.000Z",
           "givenBy": "human",
           "id": "fb-demo-19",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task8>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-13T10:00:55.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-13T10:00:49.000Z",
           "givenBy": "human",
           "id": "fb-demo-16",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task9>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-13T10:00:49.000Z"
         },
         {
           "actions": [],
           "agent": "audio.mixer",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-12T22:01:21.000Z",
           "givenBy": "human",
           "id": "fb-demo-27",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task10>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-12T22:01:21.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-11T10:00:51.000Z",
           "givenBy": "human",
           "id": "fb-demo-17",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task11>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-11T10:00:51.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-09T10:00:53.000Z",
           "givenBy": "human",
           "id": "fb-demo-18",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task12>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-09T10:00:53.000Z"
         },
         {
           "actions": [],
           "agent": "audio.mixer",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-06T22:01:22.000Z",
           "givenBy": "human",
           "id": "fb-demo-28",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task13>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-06T22:01:22.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-06T10:00:47.000Z",
           "givenBy": "human",
           "id": "fb-demo-15",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task14>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-06T10:00:47.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-06T10:00:41.000Z",
           "givenBy": "human",
           "id": "fb-demo-12",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task15>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-06T10:00:41.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-04T10:00:43.000Z",
           "givenBy": "human",
           "id": "fb-demo-13",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task16>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-04T10:00:43.000Z"
         },
         {
           "actions": [],
           "agent": "lead",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-03T22:02:33.000Z",
           "givenBy": "human",
           "id": "fb-demo-30",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task17>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-03T22:02:33.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-12-02T10:00:45.000Z",
           "givenBy": "human",
           "id": "fb-demo-14",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task18>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-12-02T10:00:45.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-29T10:00:38.000Z",
           "givenBy": "human",
           "id": "fb-demo-10",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task19>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-29T10:00:38.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-29T10:00:32.000Z",
           "givenBy": "human",
           "id": "fb-demo-7",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task20>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-29T10:00:32.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-27T10:00:40.000Z",
           "givenBy": "human",
           "id": "fb-demo-11",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task21>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-27T10:00:40.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-27T10:00:34.000Z",
           "givenBy": "human",
           "id": "fb-demo-8",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task22>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-27T10:00:34.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-25T10:00:36.000Z",
           "givenBy": "human",
           "id": "fb-demo-9",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task23>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-25T10:00:36.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-22T10:00:31.000Z",
           "givenBy": "human",
           "id": "fb-demo-6",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task24>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-22T10:00:31.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-22T10:00:25.000Z",
           "givenBy": "human",
           "id": "fb-demo-3",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task25>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-22T10:00:25.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-20T10:00:27.000Z",
           "givenBy": "human",
           "id": "fb-demo-4",
           "rating": "mixed",
           "source": "user",
           "status": "noted",
           "taskId": "<task26>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-20T10:00:27.000Z"
         },
         {
           "actions": [],
           "agent": "lead",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-18T22:02:45.000Z",
           "givenBy": "human",
           "id": "fb-demo-31",
           "rating": "good",
           "source": "user",
           "status": "noted",
           "taskId": "<task27>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-18T22:02:45.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-18T10:00:29.000Z",
           "givenBy": "human",
           "id": "fb-demo-5",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task28>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-18T10:00:29.000Z"
         },
         {
           "actions": [],
           "agent": "builder",
           "categories": [],
-          "createdAt": "<time>",
+          "createdAt": "2026-11-15T10:00:19.000Z",
           "givenBy": "human",
           "id": "fb-demo-0",
           "rating": "bad",
           "source": "user",
           "status": "noted",
           "taskId": "<task29>",
-          "updatedAt": "<time>"
+          "updatedAt": "2026-11-15T10:00:19.000Z"
         },
         {
           "<more>": 2,
-          "<digest>": "70a238f87eee6d59"
+          "<digest>": "7c0722f1ac83f56a"
         }
       ]
     }
@@ -2449,7 +2449,7 @@
               {
                 "always": false,
                 "description": "installing and running locally",
-                "modified": "<time>",
+                "modified": "2026-12-01T10:00:00.000Z",
                 "name": "setup",
                 "notes": ["Use pnpm, not npm.", "Vite dev server on 5173."],
                 "readOnly": false
@@ -2463,7 +2463,7 @@
               {
                 "always": false,
                 "description": "installing and running locally",
-                "modified": "<time>",
+                "modified": "2026-12-01T10:00:00.000Z",
                 "name": "setup",
                 "notes": ["This fork pins Node 20."],
                 "readOnly": false
@@ -2475,7 +2475,7 @@
           {
             "always": false,
             "description": "branches and commit messages",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "git",
             "notes": ["Push only to claude/ branches; never force."],
             "readOnly": false
@@ -2483,7 +2483,7 @@
           {
             "always": true,
             "description": "how to run and trust the checks",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "testing",
             "notes": [
               "Run the single test file first, then the full suite before a commit.",
@@ -2585,7 +2585,7 @@
       "json": {
         "plugins": [
           {
-            "addedAt": "<time>",
+            "addedAt": "2026-12-18T09:00:00.000Z",
             "agents": ["audio.mixer", "audio.reviewer"],
             "broken": null,
             "codeOff": [],
@@ -2610,7 +2610,7 @@
             "workspaces": []
           },
           {
-            "addedAt": "<time>",
+            "addedAt": "2026-12-18T09:00:00.000Z",
             "agents": ["video.editor"],
             "broken": null,
             "codeOff": ["video.encoder"],
@@ -2636,7 +2636,7 @@
             "workspaces": []
           },
           {
-            "addedAt": "<time>",
+            "addedAt": "2026-12-18T09:00:00.000Z",
             "agents": [],
             "broken": null,
             "codeOff": [],
