@@ -63,7 +63,7 @@ Core never names an optional feature; it reaches features through the registry, 
 | `create-task.request.ts` | `CreateTaskRequest` |
 | `task.response.ts` | `TaskResponse` |
 | `create-task.route.ts`, `.tool.ts`, `.cli.ts` | the HTTP, MCP or CLI entry point |
-| `task.routes.ts`, `task.tools.ts` | the list of an entity's entry points, in order |
+| `task.routes.ts`, `task.tools.ts`, `task.commands.ts` | the list of an entity's entry points, in order |
 | `task.args.ts` | argument schemas that several tools of an entity share |
 | `task.module.ts` in `main/` | `taskModule` |
 
