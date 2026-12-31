@@ -247,9 +247,15 @@ const LOOK_ALIKE = /(?:localhost|127\.0\.0\.1):(?:\d{1,5}|[a-z])@/.source;
 const EXAMPLE_HOST =
   /(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|invalid)(?::\d+)?\.?(?=$|[/?#\s'"`)\]>])/
     .source;
-// A placeholder (`${token}`, `<password>`, `***`) is not a password. A variable
-// name is in capitals, whatever the flags of the whole pattern say.
-const PLACEHOLDER = String.raw`\$\{|(?-i:\$[A-Z_]+@)|<[\w-]+>@|\{[\w-]+\}@|\*+@`;
+// A placeholder (`${token}`, `<password>`, `***`, a format's `{}`) is not a
+// password. A variable name is in capitals, whatever the flags of the whole
+// pattern say.
+const STAND_IN = String.raw`(?-i:\$[A-Z_]+)|<[\w-]+>|#?\{[\w.-]*\}|\*+`;
+// `${PW:-secret}` holds a password, so a `${` passes only when no default is
+// written out. A default that opens another `${` is read in turn.
+const DEFAULT = /\w+:?[-=]/.source;
+const NO_LITERAL = String.raw`\$\{(?!(?:${DEFAULT}\$\{)*${DEFAULT}(?!\}|\$\{\w|(?:${STAND_IN})\}))`;
+const PLACEHOLDER = `${NO_LITERAL}|(?:${STAND_IN})@`;
 
 // The scheme is not read: `${P}://` has none to see, and `curl -x` or a shell's
 // `:-` glued to it must not hide the URL.
@@ -336,7 +342,7 @@ const SECRETS: readonly [string, RegExp][] = [
   ["a chat webhook or bot token", startingWord(/\d/, /\d{8,10}:AA[\w-]{33}/)],
   [
     "a cloud storage key",
-    /aws_secret_access_key["']?\s*[:=]\s*["']?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
+    /aws_secret_access_key["']?\s*[:=]\s*["']?(?:\$\{\w+:?[-=])?[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])|AccountKey=[A-Za-z0-9+/]{86}==/i,
   ],
   [
     "a signed token (JWT)",
@@ -349,7 +355,7 @@ const SECRETS: readonly [string, RegExp][] = [
 // An environment file is `.env`, `.env.<name>` or `<name>.env`; an example is
 // not one.
 const SECRET_FILE =
-  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.env|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|(?:[^/]+\.)?(?:credentials\.json|secrets\.(?:json|ya?ml)))$/i;
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]+)?|[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.env|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|keystore)|\.npmrc|\.netrc|\.pypirc|\.git-credentials|\.aws\/credentials|(?:[^/]+(?<!(?<![a-z])(?:example|sample|template|dist))\.)?(?:credentials\.json|secrets\.(?:json|ya?ml)))$/i;
 
 const wholeName = (name: string) =>
   startingWord(

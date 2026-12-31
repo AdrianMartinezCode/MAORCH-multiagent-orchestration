@@ -131,6 +131,32 @@ describe("a secret behind a written escape or a shell default", () => {
     ["a Telegram bot token after %20", follows("a%20", telegram)],
     ["a key after a written \\x22", follows("\\x22", sk)],
     ["a key after a written \\u0022", follows("\\u0022", sk)],
+    [
+      "an AWS secret key as an exported ${K:-} default",
+      {
+        value: base64(40),
+        line:
+          "export AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-" +
+          base64(40) +
+          "}",
+      },
+    ],
+    [
+      "an AWS secret key as a YAML ${K:-} default",
+      {
+        value: base64(40),
+        line:
+          "AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-" + base64(40) + "}",
+      },
+    ],
+    [
+      "an AWS secret key as a ${K:=} default",
+      {
+        value: base64(40),
+        line:
+          "AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:=" + base64(40) + "}",
+      },
+    ],
   ])("stops %s without quoting it", stops);
 
   it("stops another repository's name after a written \\n", () => {
@@ -185,6 +211,34 @@ describe("a password in a URL", () => {
       "a URL glued after a variable",
       { value: password, line: "${P}:/" + "/u:" + password + "@db" },
     ],
+    [
+      "one as a ${K:-} default",
+      {
+        value: password,
+        line: pg + "${DB_PASSWORD:-" + password + "}" + "@db/app",
+      },
+    ],
+    [
+      "one as a ${K-} default",
+      {
+        value: password,
+        line: pg + "${DB_PASSWORD-" + password + "}" + "@db/app",
+      },
+    ],
+    [
+      "one as a ${K:=} default",
+      {
+        value: password,
+        line: pg + "${DB_PASSWORD:=" + password + "}" + "@db/app",
+      },
+    ],
+    [
+      "one as a nested shell default",
+      {
+        value: password,
+        line: pg + "${A:-${B:-" + password + "}}" + "@db/app",
+      },
+    ],
   ])("stops %s without quoting it", stops);
 
   it.each([
@@ -220,6 +274,26 @@ describe("a password in a URL", () => {
       "http:/" + "/LOCALHOST:x" + "@evil.com/",
     ],
     ["an @ in the query", "https:/" + "/user@host:8080/path?to=a@b.com"],
+    ["a Python format URL", "{}://{}:{}" + "@{}"],
+    [
+      "a Python f-string URL",
+      'f"{scheme}://{user}:{self.password}' + '@{host}"',
+    ],
+    [
+      "a Ruby interpolated URL",
+      '"#{scheme}://#{user}:#{password}' + '@#{host}"',
+    ],
+    ["a ${a.b} password", pg + "${a.b}" + "@db/x"],
+    ["an empty ${K:-} password", pg + "${DB_PASSWORD:-}" + "@db/x"],
+    ["an empty ${K-} password", pg + "${DB_PASSWORD-}" + "@db/x"],
+    ["a ${A:-$B} password", pg + "${A:-$B}" + "@db/x"],
+    ["a ${A:-${B}} password", pg + "${A:-${B}}" + "@db/x"],
+    ["a ${A:-${B:-$C}} password", pg + "${A:-${B:-$C}}" + "@db/x"],
+    ["a ${A:-<password>} password", pg + "${A:-<password>}" + "@db/x"],
+    ["a ${A:-***} password", pg + "${A:-***}" + "@db/x"],
+    ["a ${A:-{password}} password", pg + "${A:-{password}}" + "@db/x"],
+    ["a user with a digit", "https:/" + "/user1" + "@host/x"],
+    ["an all-digit user", "https:/" + "/" + take("1234567890", 24) + "@host/x"],
   ])("lets %s through", (_name, line) => {
     expect(scanOutgoing([commit([line])], open)).toBeNull();
   });
@@ -266,6 +340,10 @@ describe("a secret file by name", () => {
     "docs/env.md",
     "src/vite-env.d.ts",
     "src/config.env.ts",
+    "config/example.secrets.yaml",
+    "sample.credentials.json",
+    "template.secrets.json",
+    "dist.secrets.yml",
   ])("lets %s through", (path) => {
     expect(scanPath(path)).toBeNull();
   });
@@ -289,6 +367,12 @@ describe("a very long line", () => {
       added(("https:/" + "/" + take("a", 100_000)).slice(0, 99_999) + "1"),
     ],
     ["a path of many .env", { ...commit([]), paths: [long(".env")] }],
+    [
+      "open shell defaults in a URL password",
+      added(long("${a:-", "x:/" + "/u:")),
+    ],
+    ["many URLs with an open shell default", added(long(":/" + "/u:${a:-"))],
+    ["many open AWS key defaults", added(long("aws_secret_access_key=${a"))],
   ])("scans %s in under a second", (_name, outgoing) => {
     const start = performance.now();
     scanOutgoing([outgoing], open);
