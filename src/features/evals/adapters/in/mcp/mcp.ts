@@ -10,6 +10,7 @@
 import { subscribe } from "../../../../../core/app/notices.ts";
 import { CheckApprovalGrantQuery } from "../../../../../core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
+import { externalName } from "../../../../../core/shared/external-name.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
@@ -68,7 +69,7 @@ export function evalsExternal(
     offered: mayRun,
     async call(deps, caller, args) {
       if (!mayRun(deps, caller)) {
-        const name = caller.replace(/^external:/, "");
+        const name = externalName(caller) ?? caller;
         throw new RefusedError(
           `${caller} may not start eval runs; the human grants it with pnpm cli external grant ${name}`,
           "denied",
@@ -155,7 +156,7 @@ export function evalsExternal(
     offered: mayRun,
     async call(deps, caller, args) {
       if (!mayRun(deps, caller)) {
-        const name = caller.replace(/^external:/, "");
+        const name = externalName(caller) ?? caller;
         throw new RefusedError(
           `${caller} may not start judging; the human grants it with pnpm cli external grant ${name}`,
           "denied",
