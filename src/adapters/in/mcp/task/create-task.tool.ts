@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { subscribe } from "../../../../core/app/notices.ts";
 import type { Caller } from "../../../../core/domain/caller.ts";
+import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
 import { CreateTaskCommand } from "../../../../core/task/commands/create-task/create-task.command.ts";
-import { shownTask } from "../../../../core/task/domain/model/task-view.ts";
 import { WaitForTaskQuery } from "../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
-import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { text, waitSeconds } from "./task-args.ts";
+import { parseArgs, text, toolSchema } from "../tool-schema.ts";
+import { waitSeconds } from "./task.args.ts";
 
 const schema = z.object({
   agent: text("agent").describe(
@@ -44,7 +44,7 @@ export const createTaskTool = {
     );
     // The session that asked hears what its task needs (ADR 0118).
     subscribe(deps.store, { caller, session }, `task:${task.id}`);
-    return shownTask(
+    return taskResponse(
       wait_seconds
         ? await deps.tasks.waitForTask.execute(
             new WaitForTaskQuery(caller, task.id, wait_seconds),

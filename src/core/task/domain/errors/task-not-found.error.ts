@@ -4,7 +4,8 @@ import { DomainError } from "../../../shared/domain.error.ts";
 export class TaskNotFoundError extends DomainError {
   readonly kind = "not_found";
 
-  constructor(id: string) {
-    super(`no task ${id} of yours`);
+  /** `ofCaller: false` for the person, who reads any task: it is just unknown. */
+  constructor(id: string, { ofCaller = true } = {}) {
+    super(ofCaller ? `no task ${id} of yours` : `no task ${id}`);
   }
 }

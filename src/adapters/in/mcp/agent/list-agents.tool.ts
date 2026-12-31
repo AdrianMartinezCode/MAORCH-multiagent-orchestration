@@ -5,8 +5,7 @@ import type { Caller } from "../../../../core/domain/caller.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import type { Definitions } from "../../../../ports/definitions.ts";
-import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { text } from "./task-args.ts";
+import { parseArgs, text, toolSchema } from "../tool-schema.ts";
 
 const schema = z.object({
   workspace: text("workspace")

@@ -3,8 +3,11 @@
 // triages, so every change traces back to one feedback; reads see any.
 
 import type { AgentId } from "../../../core/domain/types.ts";
+import {
+  taskLineResponse,
+  taskResponse,
+} from "../../../core/engine/task-tools/task.response.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import { shownTask } from "../../../core/task/domain/model/task-view.ts";
 import type { ListSubtasksPort } from "../../../core/task/ports/in/list-subtasks.port.ts";
 import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { Clock } from "../../../ports/clock.ts";
@@ -137,11 +140,11 @@ function details(f: Feedback, ctx: CurateContext) {
     feedback: feedbackView(store, f),
     task: task
       ? {
-          ...shownTask(task),
+          ...taskResponse(task),
           input: task.input,
-          subtasks: ctx.tasks.listSubtasks.execute(
-            new ListSubtasksQuery(task.id),
-          ),
+          subtasks: ctx.tasks.listSubtasks
+            .execute(new ListSubtasksQuery(task.id))
+            .map(taskLineResponse),
           events,
         }
       : null,

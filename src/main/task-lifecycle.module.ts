@@ -2,6 +2,7 @@
 // bus (ADR 0206). The server needs them before the gate and the definitions
 // exist; `task.module.ts` builds the rest over them.
 
+import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
 import { CancelSubtasksUseCase } from "../core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
@@ -27,7 +28,6 @@ import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
-import { RegistryTaskHoldReader } from "./registry-task-hold.reader.ts";
 
 export type TaskLifecycleModule = {
   applyTaskChanges: ApplyTaskChangesPort;

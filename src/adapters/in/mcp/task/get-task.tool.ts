@@ -1,13 +1,17 @@
 import { z } from "zod";
 import type { Caller } from "../../../../core/domain/caller.ts";
-import { shownTask } from "../../../../core/task/domain/model/task-view.ts";
+import {
+  taskLineResponse,
+  taskResponse,
+} from "../../../../core/engine/task-tools/task.response.ts";
+import { askedQuestion } from "../../../../core/task/domain/model/task-event.ts";
 import { GetTaskQuery } from "../../../../core/task/queries/get-task/get-task.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { FeatureDeps } from "../../../../features/feature-deps.ts";
 import { registry } from "../../../../features/registry.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { taskId } from "./task-args.ts";
+import { taskId } from "./task.args.ts";
 
 const schema = z.object({ task_id: taskId });
 
@@ -33,16 +37,16 @@ export const getTaskTool = {
     const { task, events } = deps.tasks.getTask.execute(
       new GetTaskQuery(caller, task_id),
     );
-    // The question a waiting task asks is in its last state event.
-    const asked = events.findLast((e) => e.type === "task.state")?.data
-      .question;
+    const question = askedQuestion(events);
     return {
-      ...shownTask(task),
+      ...taskResponse(task),
       ...(task.state === "input-required" &&
-        typeof asked === "string" && { question: asked }),
+        question !== undefined && { question }),
       // What features show for the task (ADR 0128).
       ...featureTaskView(deps, caller, task.id),
-      subtasks: deps.tasks.listSubtasks.execute(new ListSubtasksQuery(task.id)),
+      subtasks: deps.tasks.listSubtasks
+        .execute(new ListSubtasksQuery(task.id))
+        .map(taskLineResponse),
       events,
     };
   },

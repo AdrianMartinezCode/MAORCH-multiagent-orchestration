@@ -61,8 +61,10 @@ import type { Ids } from "../ports/ids.ts";
 import type { ModelAdapter } from "../ports/model.ts";
 import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
+import { agentModule } from "./agent.module.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
+import { gateModule } from "./gate.module.ts";
 import { taskModule } from "./task.module.ts";
 import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 
@@ -223,7 +225,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const tasks = taskModule({
     lifecycle,
     store,
-    gate,
+    ...gateModule({ gate, store }),
+    ...agentModule({ definitions }),
     definitions,
     workspace,
     clock,

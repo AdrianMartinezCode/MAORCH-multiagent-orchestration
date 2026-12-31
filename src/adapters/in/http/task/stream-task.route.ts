@@ -1,8 +1,8 @@
 // One task's events as they happen.
 import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { Task } from "../../../../core/task/domain/model/task.ts";
-import type { Repositories } from "../../../../ports/store/store.ts";
+import type { ReadTaskEventsPort } from "../../../../core/task/ports/in/read-task-events.port.ts";
+import { ReadTaskEventsQuery } from "../../../../core/task/queries/read-task-events/read-task-events.query.ts";
 import { HEARTBEAT_MS, pause } from "../sse.ts";
 
 /**
@@ -12,25 +12,29 @@ import { HEARTBEAT_MS, pause } from "../sse.ts";
  */
 export function streamTaskRoute(
   app: Hono,
-  tasks: Pick<Repositories["tasks"], "get" | "events">,
+  readTaskEvents: ReadTaskEventsPort,
   pollMs: number,
 ): void {
   app.get("/api/tasks/:id/stream", (c) => {
     const id = c.req.param("id");
-    if (!tasks.get(id)) return c.json({ error: `no task ${id}` }, 404);
     const from = Number(
       c.req.header("last-event-id") ?? c.req.query("after") ?? 0,
     );
+    const start = Number.isFinite(from) ? from : 0;
+    const read = (afterSeq: number) =>
+      readTaskEvents.execute(new ReadTaskEventsQuery(id, afterSeq));
+    // An unknown task is refused before the stream opens.
+    read(start);
     return streamSSE(c, async (stream) => {
       const closed = new Promise<void>((resolve) => stream.onAbort(resolve));
       let left = false;
       void closed.then(() => {
         left = true;
       });
-      let cursor = Number.isFinite(from) ? from : 0;
+      let cursor = start;
       let quiet = 0;
       while (!left) {
-        const events = tasks.events(id, cursor);
+        const { events, ended } = read(cursor);
         for (const e of events) {
           await stream.writeSSE({
             id: String(e.seq),
@@ -39,12 +43,7 @@ export function streamTaskRoute(
           });
           cursor = e.seq;
         }
-        if (
-          events.length === 0 &&
-          Task.isFinal(tasks.get(id)?.state ?? "failed")
-        ) {
-          break;
-        }
+        if (events.length === 0 && ended) break;
         quiet = events.length > 0 ? 0 : quiet + pollMs;
         if (quiet >= HEARTBEAT_MS) {
           await stream.write(": ping\n\n");

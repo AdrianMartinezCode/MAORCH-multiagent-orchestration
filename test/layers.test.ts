@@ -550,6 +550,9 @@ it("a suffix must be known and sit in its folder", () => {
     ["src/adapters/in/http/a.response.ts", "type AResponse = 1", ""],
     ["src/main/task.module.ts", "const taskModule = 1", ""],
     ["src/main/demo.module.ts", "function demoModule() {}", ""],
+    ["src/adapters/in/mcp/a.args.ts", "", ""],
+    ["src/core/shared/a.args.ts", "", "args"],
+    ["src/core/engine/a.response.ts", "type AResponse = 1", ""],
   ]);
 });
 

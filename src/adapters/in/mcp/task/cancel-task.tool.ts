@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { Caller } from "../../../../core/domain/caller.ts";
+import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
 import { CancelTaskCommand } from "../../../../core/task/commands/cancel-task/cancel-task.command.ts";
-import { shownTask } from "../../../../core/task/domain/model/task-view.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, toolSchema } from "../tool-schema.ts";
-import { taskId } from "./task-args.ts";
+import { taskId } from "./task.args.ts";
 
 const schema = z.object({ task_id: taskId });
 
@@ -20,7 +20,7 @@ export const cancelTaskTool = {
     args: Record<string, unknown>,
   ) {
     const { task_id } = parseArgs(schema, args);
-    return shownTask(
+    return taskResponse(
       await deps.tasks.cancelTask.execute(
         new CancelTaskCommand(caller, task_id, "external"),
       ),

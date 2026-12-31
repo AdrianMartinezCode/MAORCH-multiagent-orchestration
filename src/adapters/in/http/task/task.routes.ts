@@ -16,8 +16,8 @@ export function taskRoutes(app: Hono, deps: FeatureDeps): void {
   // `workflow` and `step` are derived on the way out, never stored (ADR 0115).
   const reader = () => new RunReader(store, deps.definitions);
 
-  listTasksRoute(app, store.tasks, reader);
-  getTaskRoute(app, store.tasks, reader);
+  listTasksRoute(app, tasks.listRecentTasks, reader);
+  getTaskRoute(app, tasks.getTaskPage, reader);
   createTaskRoute(app, tasks.createTask, reader);
   replyTaskRoute(app, tasks.replyTask, reader);
   cancelTaskRoute(
@@ -31,5 +31,5 @@ export function taskRoutes(app: Hono, deps: FeatureDeps): void {
     },
     reader,
   );
-  streamTaskRoute(app, store.tasks, deps.pollMs ?? TASK_POLL_MS);
+  streamTaskRoute(app, tasks.readTaskEvents, deps.pollMs ?? TASK_POLL_MS);
 }

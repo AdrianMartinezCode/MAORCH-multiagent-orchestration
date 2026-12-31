@@ -11,6 +11,8 @@ import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-t
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
+import { agentModule } from "../../src/main/agent.module.ts";
+import { gateModule } from "../../src/main/gate.module.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -29,13 +31,26 @@ export const taskPorts = (
 /** Every task use case over `deps`, as `main` wires them. */
 export const taskApi = ({
   events = new EventBus(),
+  gate,
+  effects,
   ...deps
-}: Omit<Parameters<typeof taskModule>[0], "lifecycle" | "events" | "store"> & {
-  store: FeatureDeps["store"];
-  events?: EventPublisher | undefined;
-}): TaskModule =>
+}: Omit<
+  Parameters<typeof taskModule>[0],
+  | "lifecycle"
+  | "events"
+  | "store"
+  | "authorizeAction"
+  | "listAgents"
+  | "resolveTaskTarget"
+> &
+  Omit<Parameters<typeof gateModule>[0], "store"> & {
+    store: FeatureDeps["store"];
+    events?: EventPublisher | undefined;
+  }): TaskModule =>
   taskModule({
     ...deps,
+    ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
+    ...agentModule({ definitions: deps.definitions }),
     events,
     // Tests give the whole SQLite store; `FeatureStore` asks for less of it.
     lifecycle: taskPorts(deps.store as Store, events, deps.clock),

@@ -209,7 +209,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const ids = (c: Caller, all = false, open = true) =>
       new ListTasksUseCase(h.store.tasks)
         .execute(new ListTasksQuery(c, all, open))
-        .map((t) => t.task_id)
+        .map((t) => t.id)
         .sort();
     expect(ids("external:desk")).toEqual(["t_a", "t_aa", "t_root"]);
     expect(ids("external:desk", false, false)).toEqual([

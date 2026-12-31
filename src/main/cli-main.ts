@@ -34,7 +34,9 @@ import {
   registeredRoots,
   registryFileFor,
 } from "../features/plugins/adapters/out/fs/wiring.ts";
+import { agentModule } from "./agent.module.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
+import { gateModule } from "./gate.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -468,7 +470,8 @@ async function taskDeps(
     tasks: taskModule({
       lifecycle: tasks,
       store,
-      gate,
+      ...gateModule({ gate, store }),
+      ...agentModule({ definitions }),
       definitions,
       workspace: gitWorkspace,
       clock: systemClock,

@@ -12,6 +12,6 @@ describe("ListSubtasksUseCase", () => {
     const got = new ListSubtasksUseCase(s.tasks).execute(
       new ListSubtasksQuery("t_1"),
     );
-    expect(got.map((t) => t.task_id)).toEqual(["t_2"]);
+    expect(got.map((t) => t.id)).toEqual(["t_2"]);
   });
 });
