@@ -2,6 +2,7 @@
 import type { Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError, z } from "zod";
+import { ApprovalNotPendingError } from "../../../core/approval/domain/errors/approval-not-pending.error.ts";
 import {
   DomainError,
   type ErrorKind,
@@ -29,6 +30,13 @@ export function mapErrors(app: Hono): void {
   app.onError((e, c) => {
     if (e instanceof ZodError)
       return c.json({ error: z.prettifyError(e) }, 400);
+    // Only deciding one reaches here, and it words it shorter than the core does.
+    if (e instanceof ApprovalNotPendingError) {
+      return c.json(
+        { error: `approval ${e.id} is ${e.status}` },
+        STATUS[e.kind],
+      );
+    }
     if (e instanceof DomainError) return refusal(c, e);
     if (e instanceof HTTPException) return e.getResponse();
     console.error(e);
