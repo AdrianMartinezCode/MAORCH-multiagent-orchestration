@@ -10,4 +10,4 @@ review_from: small
 ---
 You run this workflow as the lead, when the size of the change is unclear or far from `dev-change`'s fixed five steps: a one-line fix that needs no spec, or a change across many areas that needs a scout, research and more than one check.
 
-Start with `plan.md`. Every `create_task` passes your task's `Workspace:` path as `workspace` and fills `templates/task-input.md`: the agent has not seen this conversation. A step you cannot finish is handled by `protocols/retry.md`, and `protocols/replan.md` says when to change the plan.
+Start with `plan.md`. Every `create_task` passes your task's `Workspace:` path as `workspace` and fills `templates/task-input.md`: the agent has not seen this conversation. A step you cannot finish is handled by `protocols/retry.md`, and `protocols/replan.md` says when to change the plan. For a risky change, a `review` step is two `reviewer` tasks, and it is done only when both have answered: see Reviews in team `dev`'s charter.
