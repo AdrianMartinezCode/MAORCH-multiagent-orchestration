@@ -1,17 +1,11 @@
-import type {
-  ChainContext,
-  ChainState,
-} from "../../../core/app/chain/types.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
-import { listedTasks } from "../../../core/task/domain/model/task-list.ts";
-import { replyVia } from "../../../core/task/domain/model/task-relation.ts";
-import {
-  shownTask,
-  taskLine,
-} from "../../../core/task/domain/model/task-view.ts";
-import type { FeatureAction } from "../../types.ts";
-import { asTask } from "./action.ts";
+import type { FeatureAction } from "../../../features/types.ts";
+import type { ChainContext, ChainState } from "../../app/chain/types.ts";
+import { Task } from "../../task/domain/model/task.ts";
+import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
+import { listedTasks } from "../../task/domain/model/task-list.ts";
+import { replyVia } from "../../task/domain/model/task-relation.ts";
+import { shownTask, taskLine } from "../../task/domain/model/task-view.ts";
+import { asTask } from "./task-action.ts";
 
 /**
  * The effect of an allowed task tool call: changes are queued as task ops the
