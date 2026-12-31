@@ -1,6 +1,7 @@
 import type { Definitions } from "../../../../ports/definitions.ts";
 import { resolveTarget } from "../../../domain/address.ts";
 import type { AgentId, TeamId } from "../../../domain/types.ts";
+import { teamsFor } from "../../../shared/teams-for.ts";
 import { AgentNotFoundError } from "../../domain/errors/agent-not-found.error.ts";
 import type { ResolveTaskTargetPort } from "../../ports/in/resolve-task-target.port.ts";
 import type { ResolveTaskTargetQuery } from "./resolve-task-target.query.ts";
@@ -18,7 +19,7 @@ export class ResolveTaskTargetUseCase implements ResolveTaskTargetPort {
     team?: TeamId;
   } {
     // `team:<id>` becomes the team's lead before anything looks at the target (ADR 0096).
-    const target = resolveTarget(this.definitions, named);
+    const target = resolveTarget(teamsFor(this.definitions, named), named);
     if ("error" in target) throw new AgentNotFoundError(target.error);
     if (!this.definitions.hasAgent(target.agent)) {
       throw new AgentNotFoundError(`unknown agent '${target.agent}'`);

@@ -1,6 +1,6 @@
-import type { TeamSource } from "../core/domain/address.ts";
 import type { PluginLoad } from "../core/domain/plugin-manifest.ts";
 import type { PluginRoot } from "../core/domain/plugin-root.ts";
+import type { TeamLoad } from "../core/domain/team.ts";
 import type { AgentId, AgentSpec } from "../core/domain/types.ts";
 import type {
   WorkflowListing,
@@ -14,9 +14,13 @@ import type { Workflow } from "../core/domain/workflows/workflow.ts";
  * Shaped by what core calls. `adapters/out/definitions` reads the folders; a test
  * can use it on a fixture folder or a fake.
  */
-export interface Definitions extends TeamSource {
+export interface Definitions {
   /** The `agents/` folder: the project root is its parent. */
   readonly agentsDir: string;
+  /** The `teams/` folder, to tell which load error belongs to which team. */
+  readonly teamsDir: string;
+  /** Every team that loads, and the errors of those that do not (ADR 0096). */
+  teams(): TeamLoad;
   /** The three roots of the plugin these definitions come from (ADR 0154). */
   readonly root: PluginRoot;
   /** The plugins whose manifest loaded, and an error per root that did not (ADR 0154). */

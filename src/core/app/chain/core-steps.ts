@@ -4,6 +4,7 @@ import type { GateInput } from "../../../ports/gate.ts";
 import { resolveAction } from "../../domain/address.ts";
 import { auditDetail } from "../../domain/gate.ts";
 import type { Action, Envelope, GateResult } from "../../domain/types.ts";
+import { teamsFor } from "../../shared/teams-for.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
 import { type SettleDeps, settle } from "../approvals.ts";
@@ -67,7 +68,8 @@ const resolve: Interceptor = {
       state.action = parsed.action;
       return next();
     }
-    const addressed = resolveAction(state.ctx.definitions, parsed.action);
+    const teams = teamsFor(state.ctx.definitions, parsed.action);
+    const addressed = resolveAction(teams, parsed.action);
     if ("error" in addressed) return stop(state, addressed.error);
     state.action = addressed.action;
     if (addressed.team) state.team = addressed.team;

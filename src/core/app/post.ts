@@ -3,6 +3,7 @@ import type { Ids } from "../../ports/ids.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import { resolveTarget } from "../domain/address.ts";
 import type { Envelope } from "../domain/types.ts";
+import { teamsFor } from "../shared/teams-for.ts";
 
 export class UnknownAgentError extends Error {}
 
@@ -21,7 +22,7 @@ export function postFromHuman(
   msg: { to: string; body: string; thread?: string | undefined },
   ids: Ids,
 ): Envelope {
-  const target = resolveTarget(defs, msg.to);
+  const target = resolveTarget(teamsFor(defs, msg.to), msg.to);
   if ("error" in target) throw new UnknownAgentError(target.error);
   const { agent, team } = target;
   if (!defs.hasAgent(agent)) {

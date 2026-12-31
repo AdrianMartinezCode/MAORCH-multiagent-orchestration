@@ -2,7 +2,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { teamContext } from "../../../core/app/team-context.ts";
-import type { TeamSource } from "../../../core/domain/address.ts";
 import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import type { PluginScope } from "../../../core/domain/plugin-ids.ts";
 import {
@@ -15,6 +14,7 @@ import {
 } from "../../../core/domain/team.ts";
 import type { AgentId, TeamId, TeamRole } from "../../../core/domain/types.ts";
 import { registry } from "../../../features/registry.ts";
+import type { Definitions } from "../../../ports/definitions.ts";
 import { agentDirOf, agentNamesFor } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
@@ -85,8 +85,10 @@ export function loadTeams(
   return load;
 }
 
-/** The teams of the project that owns `agentsDir`, as the address rules read them. */
-export function teamSource(agentsDir: string): TeamSource {
+/** The teams of the project that owns `agentsDir`, as `Definitions` declares them. */
+export function teamSource(
+  agentsDir: string,
+): Pick<Definitions, "teamsDir" | "teams"> {
   return {
     teamsDir: teamsDirFor(agentsDir),
     teams: () => loadTeams(agentsDir),
