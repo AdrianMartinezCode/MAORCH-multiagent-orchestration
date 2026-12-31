@@ -7,9 +7,10 @@ import {
   shownTask,
   subtasksOf,
 } from "../../../core/app/queries/task-views.ts";
-import { newTaskBudget, siblingSpec } from "../../../core/app/task-guards.ts";
+import { siblingSpec } from "../../../core/app/task-guards.ts";
 import { replyVia } from "../../../core/app/tasks.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
 
@@ -31,7 +32,7 @@ export function executeTask(
       const id = ctx.ids.taskId();
       const parent = Task.idOf(trigger.thread);
       const budgetUsd = newTaskBudget(
-        siblingSpec(ctx.definitions, task.agent),
+        siblingSpec(ctx.definitions, task.agent)?.maxBudgetUsd,
         facts ?? {},
       );
       ctx.taskOps.push({

@@ -7,19 +7,7 @@ import type { Workspace } from "../../ports/workspace.ts";
 import type { Caller } from "../domain/caller.ts";
 import type { Action, AgentSpec } from "../domain/types.ts";
 import { Task } from "../task/domain/model/task.ts";
-
-/** What the parent task still has to give: budget minus cost minus what open children hold. */
-export function budgetLeft(
-  store: Pick<Repositories, "tasks">,
-  parent: Task,
-): number | undefined {
-  if (parent.budgetUsd === undefined) return undefined;
-  const held = store.tasks
-    .children(parent.id)
-    .filter((c) => !Task.isFinal(c.state) && c.budgetUsd !== undefined)
-    .reduce((sum, c) => sum + Math.max(0, (c.budgetUsd ?? 0) - c.costUsd), 0);
-  return parent.budgetUsd - parent.costUsd - held;
-}
+import { budgetLeft } from "../task/domain/model/task-budget.ts";
 
 /** Facts for a `create_task` by `caller`, acting from `thread` (none for outside callers). */
 export function taskFacts(
@@ -30,7 +18,7 @@ export function taskFacts(
   const parentId = thread === undefined ? null : Task.idOf(thread);
   const chain = parentId ? store.tasks.chain(parentId) : [];
   const parent = chain[0];
-  const left = parent && budgetLeft(store, parent);
+  const left = parent && budgetLeft(parent, store.tasks.children(parent.id));
   return {
     depth: chain.length,
     chainAgents: [...new Set(chain.flatMap((t) => [t.agent, t.requestedBy]))],
@@ -79,26 +67,6 @@ export function pluginMarks(
 /** The spec of another agent in the same folder, or null if it does not load. */
 export function siblingSpec(defs: Definitions, id: string): AgentSpec | null {
   return defs.spec(id);
-}
-
-/** A new task's budget: the smaller of the target's cap and what the parent has left. */
-export function newTaskBudget(
-  target: AgentSpec | null,
-  facts: TaskFacts,
-): number | undefined {
-  const limits = [target?.maxBudgetUsd, facts.budgetLeft].filter(
-    (n): n is number => n !== undefined,
-  );
-  return limits.length > 0 ? Math.max(0, Math.min(...limits)) : undefined;
-}
-
-/** Whether the task a message belongs to has spent its budget. */
-export function overBudget(
-  store: Pick<Repositories, "tasks">,
-  thread: string,
-): boolean {
-  const task = store.tasks.ofThread(thread);
-  return task?.budgetUsd !== undefined && task.costUsd >= task.budgetUsd;
 }
 
 type CreateTask = Extract<Action, { kind: "create_task" }>;

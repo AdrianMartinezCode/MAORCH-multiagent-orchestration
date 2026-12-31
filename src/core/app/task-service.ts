@@ -30,6 +30,7 @@ import type {
 } from "../domain/types.ts";
 import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
+import { newTaskBudget } from "../task/domain/model/task-budget.ts";
 import type {
   TaskEvent,
   TaskEventType,
@@ -40,12 +41,7 @@ import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
 import type { ChainState, EffectSink } from "./chain/types.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { listTasks as listTaskLines } from "./queries/task-views.ts";
-import {
-  newTaskBudget,
-  siblingSpec,
-  taskFacts,
-  withTaskWorkspace,
-} from "./task-guards.ts";
+import { siblingSpec, taskFacts, withTaskWorkspace } from "./task-guards.ts";
 import {
   applyTaskOps,
   replyVia,
@@ -262,7 +258,10 @@ export async function createTask(
   let id = "";
   await gated(deps, caller, action, facts, team, () => {
     id = deps.ids.taskId();
-    const capped = newTaskBudget(siblingSpec(deps.definitions, agent), facts);
+    const capped = newTaskBudget(
+      siblingSpec(deps.definitions, agent)?.maxBudgetUsd,
+      facts,
+    );
     const budgetUsd =
       req.budgetUsd === undefined
         ? capped

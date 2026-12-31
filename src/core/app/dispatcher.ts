@@ -13,9 +13,9 @@ import type { Agent, LoadedAgent } from "../domain/agent.ts";
 import { turnInfo } from "../domain/agent-code.ts";
 import { auditDetail, describeDecision } from "../domain/gate.ts";
 import type { AgentId, Envelope, RunnerName } from "../domain/types.ts";
+import { overBudget } from "../task/domain/model/task-budget.ts";
 import { CANCELLED, type CancelRegistry } from "./cancel.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
-import { overBudget } from "./task-guards.ts";
 import {
   settleAfterFailure,
   type TaskOpsStore,
@@ -275,7 +275,7 @@ export class Dispatcher {
       spec,
       thread: threadContext(store, message),
       // A task that spent its budget runs no more turns (ADR 0067).
-      ...(overBudget(store, message.thread) && {
+      ...(overBudget(store.tasks.ofThread(message.thread)) && {
         task: { overBudget: true },
       }),
       ...(message.team && { team: message.team }),
