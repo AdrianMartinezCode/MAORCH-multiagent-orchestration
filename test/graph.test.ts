@@ -10,6 +10,7 @@ import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 let n = 0;
 /** A message in t1; `cause` is the message whose turn sent it. */
@@ -155,10 +156,10 @@ describe("thread API", () => {
     for (const msg of chain()) {
       const cause = msg.cause ? ids.get(msg.cause) : undefined;
       const { id, createdAt: _, ...rest } = msg;
-      const saved = store.enqueue({ ...rest, ...(cause && { cause }) });
+      const saved = enqueue(store, { ...rest, ...(cause && { cause }) });
       ids.set(id, saved.id);
     }
-    store.enqueue({
+    enqueue(store, {
       thread: "t2",
       from: "source:ci",
       to: "coder",

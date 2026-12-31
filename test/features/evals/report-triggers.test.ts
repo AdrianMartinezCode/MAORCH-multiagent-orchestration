@@ -26,6 +26,7 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -106,7 +107,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
 }
 
 const tell = (thread: string, to: string, body = "Go on.") =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  enqueue(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 /** The audit decisions of one action, in order. */
 const decisions = (action: string) =>

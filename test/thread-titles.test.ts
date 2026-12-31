@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { enqueue } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { applyChanges } from "./support/tasks.ts";
 
@@ -22,7 +23,7 @@ describe("thread titles", () => {
       requestedBy: "human",
       input: "Survey queue designs\nwith detail",
     });
-    store.enqueue({
+    enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "researcher",
@@ -79,7 +80,7 @@ describe("thread titles", () => {
   });
 
   it("titles an ordinary thread by its first message", () => {
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",

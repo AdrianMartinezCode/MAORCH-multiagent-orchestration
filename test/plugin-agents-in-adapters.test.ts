@@ -22,6 +22,7 @@ import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 const FIXTURE = join(
@@ -101,7 +102,7 @@ describe("GET /api/metrics?by=agent", () => {
   it("gives a plugin agent's row the model it is configured with", async () => {
     const { plugin } = audioRepo();
     const get = appWith(plugin);
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: "t1",
       from: "human",
       to: "audio.mixer",
@@ -200,7 +201,7 @@ describe("listInstances of a plugin agent's worktrees", () => {
       ensureWorktree("audio.mixer", repo, worktreesDir(), t);
     }
     writeFileSync(join(worktreesDir(), "audio.mixer@dirty", "x.txt"), "x\n");
-    store.enqueue({
+    enqueue(store, {
       thread: "busy",
       from: "human",
       to: "audio.mixer",

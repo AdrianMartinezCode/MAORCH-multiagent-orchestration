@@ -11,6 +11,7 @@ import {
 import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
 import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -99,7 +100,7 @@ describe("delegation guards (ADR 0067)", () => {
       budgetUsd: 5,
     });
     moveTask(h.store.tasks, parent.id, "working");
-    h.store.enqueue({
+    enqueue(h.store, {
       thread: parent.thread,
       from: "human",
       to: "planner",
@@ -166,7 +167,7 @@ describe("delegation guards (ADR 0067)", () => {
       budgetUsd: 1,
     });
     moveTask(h.store.tasks, child.id, "working");
-    const msg = h.store.enqueue({
+    const msg = enqueue(h.store, {
       thread: Task.threadOf(child.id),
       from: "planner",
       to: "writer",
@@ -177,7 +178,7 @@ describe("delegation guards (ADR 0067)", () => {
     h.store.claimNext();
     h.store.complete(msg.id);
     // Another message keeps the thread busy, so the task does not settle.
-    h.store.enqueue({ ...msg, body: "more" });
+    enqueue(h.store, { ...msg, body: "more" });
     taskPorts(h.store).settleTaskRun.execute(
       new SettleTaskRunCommand(msg, "writer", "", 0.25),
     );
@@ -209,7 +210,7 @@ describe("delegation guards (ADR 0067)", () => {
         requestedBy: "human",
         input,
       });
-      h.store.enqueue({
+      enqueue(h.store, {
         thread: t.thread,
         from: "human",
         to: "writer",

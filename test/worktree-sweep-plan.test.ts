@@ -20,6 +20,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
 import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
@@ -217,7 +218,7 @@ describe("planSweep", () => {
 
   it("holds an item with a queued message, or started by an eval", async () => {
     const queued = unpushed();
-    store.enqueue({
+    enqueue(store, {
       thread: `task:${queued.id}`,
       from: "human",
       to: "res",

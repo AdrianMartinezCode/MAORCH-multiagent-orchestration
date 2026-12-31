@@ -18,6 +18,7 @@ import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { lastToolResult } from "./harness.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
@@ -136,7 +137,7 @@ describe("startStack (serve wiring)", () => {
       }),
     );
 
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",
@@ -185,7 +186,7 @@ describe("startStack (serve wiring)", () => {
           [FakeModel.text("Could not.")],
         ]),
     });
-    store.enqueue({
+    enqueue(store, {
       thread: "t3",
       from: "human",
       to: "planner",
@@ -403,7 +404,7 @@ describe("startStack (serve wiring)", () => {
       join(root, "agents", "helper", "agent.md"),
       "---\nmodel: default\n---\nPrompt.\n",
     );
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: "t2",
       from: "human",
       to: "helper",

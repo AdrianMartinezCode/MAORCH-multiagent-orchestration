@@ -25,6 +25,7 @@ import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 let h: Harness;
 let app: Hono;
@@ -243,7 +244,7 @@ describe("list_memory", () => {
   });
 
   it("takes the origin task and time of a note from the message its tag names", async () => {
-    const m = h.store.enqueue({
+    const m = enqueue(h.store, {
       thread: "task:t_x",
       from: "human",
       to: "writer",

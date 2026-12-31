@@ -23,6 +23,7 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
+import { enqueue } from "../support/messages.ts";
 import { seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
@@ -164,7 +165,7 @@ function propose(
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
   }).gate;
   const ctx: ActContext = {
-    trigger: h.store.enqueue({
+    trigger: enqueue(h.store, {
       thread,
       from: "human",
       to: agent,

@@ -2,6 +2,7 @@
 // register, unregister, enable, disable, trust, untrust, list, validate. The
 // real file registry and disk source run on temp folders; `home` is a temp
 // folder too, because the temp dir itself is outside the real home.
+
 import {
   cpSync,
   existsSync,
@@ -32,6 +33,7 @@ import { validate } from "../src/features/plugins/app/validate.ts";
 import { PluginError } from "../src/features/plugins/domain/plugin.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -415,7 +417,7 @@ describe("unregister", () => {
       ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
     });
     moveTask(h.store.tasks, id, "working");
-    h.store.enqueue({
+    enqueue(h.store, {
       thread: t.thread,
       from: "external:desk",
       to: agent,

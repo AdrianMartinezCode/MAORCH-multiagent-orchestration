@@ -17,6 +17,7 @@ import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 // Parallel turns (ADR 0050) and the instance rule (ADR 0049) with models that wait.
@@ -99,7 +100,7 @@ function dispatcher(events?: EventPublisher) {
 }
 
 const send = (to: string, thread: string, body: string) =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  enqueue(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 /** Whether the turns for two bodies ran at the same time. */
 const overlap = (a: string, b: string) =>

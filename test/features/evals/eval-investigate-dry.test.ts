@@ -20,6 +20,7 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -105,7 +106,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
 }
 
 const tell = (thread: string, to: string) =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to,

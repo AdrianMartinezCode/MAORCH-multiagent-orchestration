@@ -26,6 +26,7 @@ import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { enqueue } from "../support/messages.ts";
 import { requestApproval } from "../support/seed-approval.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { approvalApi, decideApproval, taskPorts } from "../support/tasks.ts";
@@ -381,7 +382,7 @@ describe("approvals golden (before approvals become a feature module)", () => {
 
   it("4. a tainted thread asks on the native and agentbus paths", async () => {
     const thread = "chat-taint";
-    w.store.enqueue({
+    enqueue(w.store, {
       thread,
       from: "source:github",
       to: "lead",

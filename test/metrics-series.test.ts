@@ -1,5 +1,6 @@
 // GET /api/metrics with &bucket= (series, failures, budgets) and
 // GET /api/metrics/turns (redesign step 12; ADR 0115 addendum).
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ import type {
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
@@ -34,7 +36,7 @@ afterEach(() => {
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
 const tell = (thread: string, to: string): Message =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to,

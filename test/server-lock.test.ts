@@ -19,6 +19,7 @@ import {
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
@@ -83,7 +84,7 @@ describe("a second server on the same database", () => {
 
   it("exits without requeueing the turns the first one is running", async () => {
     const store = new SqliteStore(db);
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",

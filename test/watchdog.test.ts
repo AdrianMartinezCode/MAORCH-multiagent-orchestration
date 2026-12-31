@@ -22,6 +22,7 @@ import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -63,7 +64,7 @@ function startTask(by: Caller = "human", working = true) {
     input: "Draft the intro.",
     ...(by === "lead" && { replyThread: "t1" }),
   });
-  const message = h.store.enqueue({
+  const message = enqueue(h.store, {
     thread: task.thread,
     from: by,
     to: "writer",
@@ -389,7 +390,7 @@ describe("work that is not stuck is left alone", () => {
   });
 
   it("an agent busy with a claimed message in another thread", () => {
-    const other = h.store.enqueue({
+    const other = enqueue(h.store, {
       thread: "elsewhere",
       from: "human",
       to: "writer",

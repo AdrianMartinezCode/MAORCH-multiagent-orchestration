@@ -15,6 +15,7 @@ import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
@@ -113,7 +114,7 @@ function startTask(by: Caller = "human") {
     input: "Draft the intro.",
     ...(by === "lead" && { replyThread: "t1" }),
   });
-  const message = h.store.enqueue({
+  const message = enqueue(h.store, {
     thread: task.thread,
     from: by,
     to: "writer",
@@ -201,7 +202,7 @@ describe("a timed-out turn is resumed once", () => {
   it("a second timeout fails the task even while its thread has other work, and ends the subtasks", async () => {
     const { dispatcher } = setup([timesOut]);
     const { task } = startTask("lead");
-    const other = h.store.enqueue({
+    const other = enqueue(h.store, {
       thread: task.thread,
       from: "lead",
       to: "writer",
@@ -288,7 +289,7 @@ describe("a timed-out turn is resumed once", () => {
         (m) => (m.kind === "task" ? (mine[own++] as Step)(m) : finishes(m)),
       ]);
       const { task } = startTask("lead");
-      h.store.enqueue({
+      enqueue(h.store, {
         thread: task.thread,
         from: "lead",
         to: "writer",

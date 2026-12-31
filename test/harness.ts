@@ -24,6 +24,7 @@ import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 export const { text, toolCall } = FakeModel;
@@ -143,7 +144,7 @@ export class Harness {
   }
 
   fromHuman(to: string, body: string, thread = "t1") {
-    return this.store.enqueue({
+    return enqueue(this.store, {
       thread,
       from: "human",
       to,

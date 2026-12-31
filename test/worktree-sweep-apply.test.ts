@@ -24,6 +24,7 @@ import {
 } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The apply step of the worktree and branch sweep, removal only
@@ -240,7 +241,7 @@ describe("applySweep removal", () => {
   it("keeps a worktree with a message queued after the plan", async () => {
     const item = merged();
     const planned = await plan();
-    store.enqueue({
+    enqueue(store, {
       thread: `task:${item.id}`,
       from: "human",
       to: "res",

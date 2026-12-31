@@ -45,6 +45,7 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
+import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
@@ -229,7 +230,7 @@ export class TasksWorld {
     ) {
       this.store.complete(m.id);
     }
-    this.store.enqueue({
+    enqueue(this.store, {
       thread,
       from: "human",
       to: agent,

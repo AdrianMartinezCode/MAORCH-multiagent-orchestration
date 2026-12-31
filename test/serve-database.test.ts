@@ -1,5 +1,6 @@
 // A real `serve` process and its database (ADR 0187): a lock that passes does
 // not end it, a loop that fails for good ends the process, not only the loop.
+
 import { type ChildProcess, spawn } from "node:child_process";
 import {
   cpSync,
@@ -17,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort } from "../src/adapters/in/http/start.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { exited, holdWriteLock } from "./db-lock.ts";
+import { enqueue } from "./support/messages.ts";
 
 let root: string;
 let db: string;
@@ -104,7 +106,7 @@ function withStore<T>(fn: (store: SqliteStore) => T): T {
 
 const send = (body: string) =>
   withStore((s) =>
-    s.enqueue({
+    enqueue(s, {
       thread: `t-${body}`,
       from: "human",
       to: "bot",

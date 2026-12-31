@@ -2,6 +2,7 @@
 // disable, trust and untrust, validate. Each runs `main` against a temp server
 // root whose `data/plugins.json` sits next to the database, and a temp home
 // (`$HOME`) that holds the repos.
+
 import {
   appendFileSync,
   mkdirSync,
@@ -16,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
@@ -228,7 +230,7 @@ describe("plugins remove", () => {
           }),
         });
         moveTask(store.tasks, id, "working");
-        store.enqueue({
+        enqueue(store, {
           thread: t.thread,
           from: "external:desk",
           to: agent,

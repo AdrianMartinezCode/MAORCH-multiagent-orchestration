@@ -27,6 +27,7 @@ import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
+import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { approvalApi, taskApi, withTasks } from "../support/tasks.ts";
 
@@ -150,7 +151,7 @@ export class World {
 
   /** A message to `agent` in `thread`, as the turn's trigger. */
   trigger(thread = "t1", agent = "lead"): Message {
-    const msg = this.store.enqueue({
+    const msg = enqueue(this.store, {
       thread,
       from: "human",
       to: agent,

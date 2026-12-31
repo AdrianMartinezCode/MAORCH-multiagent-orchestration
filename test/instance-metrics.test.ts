@@ -9,6 +9,7 @@ import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const m = (over: Partial<TurnMetrics> = {}): TurnMetrics => ({
   inputTokens: 10,
@@ -77,7 +78,7 @@ describe("GET /api/threads/:id/metrics", () => {
 
   it("returns totals per agent of that thread only, and 404 for an unknown thread", async () => {
     const turn = (thread: string, to: string, metrics: TurnMetrics) => {
-      const msg = store.enqueue({
+      const msg = enqueue(store, {
         thread,
         from: "human",
         to,

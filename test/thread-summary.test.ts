@@ -8,6 +8,7 @@ import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { requestApproval, resolveApproval } from "./support/seed-approval.ts";
 import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
@@ -30,7 +31,7 @@ const summary = (thread: string) => {
 };
 
 const tell = (thread: string, to: string, from = "human"): Message =>
-  store.enqueue({ thread, from, to, kind: "tell", body: "Hi", hops: 0 });
+  enqueue(store, { thread, from, to, kind: "tell", body: "Hi", hops: 0 });
 
 /** Claims the one queued message to `to` and completes it. */
 const finish = (to: string) => {
@@ -84,7 +85,7 @@ const taskWithMessage = (opts: { budgetUsd?: number } = {}) => {
     input: "Survey queue designs",
     ...opts,
   });
-  const msg = store.enqueue({
+  const msg = enqueue(store, {
     thread: task.thread,
     from: "human",
     to: "researcher",

@@ -18,6 +18,7 @@ import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject, type TestProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // Local `agent/` branches without the `<agent>@<thread>` form. One named
@@ -314,7 +315,7 @@ describe("the sweep and loose agent branches", () => {
 
   it("keeps a loose branch off a public repository when a thread has its name", async () => {
     unpushedBranch("agent/builder-xyz");
-    const { id } = store.enqueue({
+    const { id } = enqueue(store, {
       thread: "builder-xyz",
       from: "coder",
       to: "res",

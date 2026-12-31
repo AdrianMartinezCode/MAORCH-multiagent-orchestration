@@ -23,6 +23,7 @@ import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 
@@ -149,7 +150,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
 }
 
 const send = (body: string, thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to: "coder",
@@ -209,7 +210,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       yield { ...init(), mcp_servers: [] } as unknown as SDKMessage;
       yield result('{"verdict":"pass"}');
     });
-    const sent = store.enqueue({
+    const sent = enqueue(store, {
       thread: "t1",
       from: "human",
       to: "judge",
@@ -325,7 +326,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       } as unknown as SDKMessage;
       yield result("Report ready.");
     });
-    store.enqueue({
+    enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "coder",
@@ -388,7 +389,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
         yield result("Partial report: two parts missing.");
       }
     });
-    store.enqueue({
+    enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "coder",
@@ -525,7 +526,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       requestedBy: "human",
       input: "build it",
     });
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "coder",
@@ -590,7 +591,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       ...(budgetUsd !== undefined && { budgetUsd }),
     });
     moveTask(store.tasks, child.id, "working");
-    const message = store.enqueue({
+    const message = enqueue(store, {
       thread: child.thread,
       from: "planner",
       to: "coder",

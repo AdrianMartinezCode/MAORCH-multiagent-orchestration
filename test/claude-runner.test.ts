@@ -28,6 +28,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -133,7 +134,7 @@ function setup(
 }
 
 const task = (body = "fix it", thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "planner",
     to: "coder",
@@ -203,7 +204,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       parentTaskId: parent.id,
     });
     moveTask(store.tasks, child.id, "working");
-    const message = store.enqueue({
+    const message = enqueue(store, {
       thread: child.thread,
       from: "planner",
       to: "coder",

@@ -21,6 +21,7 @@ import {
 } from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
 import { projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
 import { seedProposal } from "./support/seed-question.ts";
 
 type From<T> = T | ((o: Opened) => T | Promise<T>);
@@ -868,7 +869,7 @@ const inTurn = (o: Opened) => {
     o.memoryRoot,
   ).find((a) => a.id === "builder");
   if (!agent) throw new Error("no builder");
-  const message = o.store.enqueue({
+  const message = enqueue(o.store, {
     thread: "t-contract",
     from: "human",
     to: "builder",

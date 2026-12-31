@@ -1,5 +1,6 @@
 // A decision's detail lands in the audit row, and its trace in gate_traces in
 // the same transaction (ADR 0153). A trace store that fails never loses the row.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import type { GateResult } from "../src/core/domain/gate.ts";
 import { auditDetail } from "../src/core/domain/gate.ts";
+import { enqueue } from "./support/messages.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let dir: string;
@@ -96,7 +98,7 @@ describe("auditing a decision with detail", () => {
   });
 
   it("writes the same through a buffered native turn's commit", () => {
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "builder",

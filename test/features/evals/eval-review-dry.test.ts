@@ -24,6 +24,7 @@ import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import {
   approvalApi,
@@ -250,7 +251,7 @@ const resultsOf = (fake: FakeModel) =>
     .map((m) => m.content);
 
 const tell = () =>
-  store.enqueue({
+  enqueue(store, {
     thread: "t1",
     from: "human",
     to: "eval-lead",
@@ -436,7 +437,7 @@ describe("a dry eval-review turn of eval-lead", () => {
   it("asks once for the batch, writes nothing, then records both proposals and their tasks and the landing task after the grant", async () => {
     seed();
     const { runner } = setup();
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "eval-lead",

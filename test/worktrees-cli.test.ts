@@ -20,6 +20,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import { exited } from "./db-lock.ts";
 import { gitRepo } from "./git.ts";
+import { enqueue } from "./support/messages.ts";
 
 // `pnpm cli worktrees [--prune|--report]` and `serve --sweep-worktrees`
 // (docs/plan/worktree-sweep/spec.md).
@@ -61,7 +62,7 @@ beforeEach(() => {
   );
   writeFileSync(join(wt("dirty"), "a.txt"), "changed\n");
   const store = new SqliteStore(db);
-  store.enqueue({
+  enqueue(store, {
     thread: "busy",
     from: "human",
     to: "res",

@@ -1,6 +1,7 @@
 // Workflow runs are tasks whose input starts "Workflow: <name>"; the current step
 // is derived from the open subtasks, nothing is stored (ADR 0115, ui redesign
 // step 8). Also the `workflows` fields on teams and agents.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const TOKEN = "test-token";
@@ -377,7 +379,7 @@ describe("GET /api/workflows run counts", () => {
 describe("GET /api/threads workflow and step", () => {
   it("come from the newest run of the thread, and are absent otherwise", async () => {
     const t = run([{ agent: "reviewer" }]);
-    store.enqueue({
+    enqueue(store, {
       thread: t.thread,
       from: "human",
       to: "lead",
@@ -385,7 +387,7 @@ describe("GET /api/threads workflow and step", () => {
       body: "Add a login page",
       hops: 0,
     });
-    store.enqueue({
+    enqueue(store, {
       thread: "plain",
       from: "human",
       to: "lead",
@@ -405,7 +407,7 @@ describe("GET /api/threads workflow and step", () => {
 
   it("keeps the workflow and drops the step when the step is ambiguous", async () => {
     const t = run([{ agent: "builder" }]);
-    store.enqueue({
+    enqueue(store, {
       thread: t.thread,
       from: "human",
       to: "lead",
