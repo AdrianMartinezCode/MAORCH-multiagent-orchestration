@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import type { TraceMode } from "../src/adapters/out/swipl/gate.ts";
+import type { TraceMode } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { engine, prolog } from "./prolog.ts";

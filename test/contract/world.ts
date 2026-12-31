@@ -184,8 +184,8 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
   const { loadSpecs } = await import(
     "../../src/adapters/out/definitions/agents.ts"
   );
-  const { createPrologGate } = await import(
-    "../../src/adapters/out/swipl/gate.ts"
+  const { PrologActionPolicy } = await import(
+    "../../src/adapters/out/swipl/prolog-action.policy.ts"
   );
   const { PrologRules } = await import("../../src/adapters/out/swipl/rules.ts");
   const { auditDetail } = await import(
@@ -216,7 +216,7 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
     ["all", "pnpm test && rm -rf build", false],
     ["off", "git diff", true],
   ] as const) {
-    const gate = createPrologGate({
+    const gate = new PrologActionPolicy({
       rules,
       agents: () => specs,
       traceMode: () => mode,

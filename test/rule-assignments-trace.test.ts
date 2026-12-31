@@ -15,9 +15,9 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { gate as gateCommand } from "../src/adapters/in/cli/gate-command.ts";
 import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
-import type { GateExplainer } from "../src/adapters/out/swipl/gate-explain.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { Trace } from "../src/core/gate/domain/model/gate-trace.ts";
+import type { ExplainedActionPolicy } from "../src/core/gate/ports/out/explained-action.policy.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
@@ -55,7 +55,7 @@ const deps = prologDeps({
   plugins: [root],
   traceMode: () => "all",
 });
-const { explainer } = deps;
+const { explainedPolicy: explainer } = deps;
 
 // A copy of the fixture as plugin `studio` whose agents may run git: a commit
 // is then the plugin-wide no_verify_skip's to deny. (Modules outlive a test on
@@ -98,7 +98,7 @@ const studioDeps = prologDeps({
     },
   ],
 });
-const studioExplainer = studioDeps.explainer;
+const studioExplainer = studioDeps.explainedPolicy;
 
 describe("explain: the trace of an assigned rule", () => {
   const r = explainer.explain({ agent: "audio.mixer", action: OUT });
@@ -199,7 +199,7 @@ describe("pnpm cli gate explain", () => {
   async function run(
     agent: string,
     term: string,
-    use: GateExplainer = explainer,
+    use: ExplainedActionPolicy = explainer,
   ): Promise<string> {
     const out: string[] = [];
     await gateCommand(

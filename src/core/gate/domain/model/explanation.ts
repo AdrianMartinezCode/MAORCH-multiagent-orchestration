@@ -2,6 +2,10 @@
 
 import type { D, Trace } from "./gate-trace.ts";
 
+/** The most one matrix compares. */
+export const MATRIX_MAX_AGENTS = 50;
+export const MATRIX_MAX_ACTIONS = 40;
+
 export type Explanation = {
   decision: D;
   rule: string;
