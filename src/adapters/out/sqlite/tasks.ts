@@ -3,17 +3,13 @@ import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
-import type { NewTask, Task } from "../../../core/task/domain/model/task.ts";
+import { type NewTask, Task } from "../../../core/task/domain/model/task.ts";
 import type {
   TaskEvent,
   TaskEventType,
 } from "../../../core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
-import {
-  canMove,
-  FINAL_STATES,
-  taskThread,
-} from "../../../core/task/domain/model/task-state.ts";
+import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { now } from "./rows.ts";
 
@@ -98,7 +94,7 @@ export class SqliteTasks implements TaskRepository {
             t.agent,
             t.requestedBy,
             t.parentTaskId ?? null,
-            taskThread(id),
+            Task.threadOf(id),
             t.replyThread ?? null,
             t.cause ?? null,
             t.input,
@@ -159,7 +155,7 @@ export class SqliteTasks implements TaskRepository {
       .transaction(() => {
         const task = this.get(id);
         if (!task) throw new Error(`no task ${id}`);
-        if (!canMove(task.state, state)) {
+        if (!Task.canMove(task.state, state)) {
           throw new Error(
             `task ${id} is ${task.state}, cannot become ${state}`,
           );

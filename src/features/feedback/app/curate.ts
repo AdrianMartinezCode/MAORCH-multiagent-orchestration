@@ -5,7 +5,7 @@
 import { shownTask, subtasksOf } from "../../../core/app/queries/task-views.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
-import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
@@ -48,7 +48,7 @@ function triaged(
 ): { feedback: Feedback } | { error: string } {
   const feedback = store.feedback.get(id);
   if (!feedback) return { error: `no feedback ${id}` };
-  const task = taskIdOf(thread);
+  const task = Task.idOf(thread);
   if (!task || feedback.triageTaskId !== task) {
     return {
       error: `feedback ${id} is not the one your task triages${

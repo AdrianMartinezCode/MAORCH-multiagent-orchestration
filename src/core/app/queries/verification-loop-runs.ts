@@ -8,8 +8,7 @@ import type {
   LoopFile,
   LoopSettings,
 } from "../../domain/workflows/kinds/verification-loop.ts";
-import type { Task } from "../../task/domain/model/task.ts";
-import { isFinal } from "../../task/domain/model/task-state.ts";
+import { Task } from "../../task/domain/model/task.ts";
 import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import type { WorkflowRunView } from "./workflow-runs.ts";
 
@@ -178,7 +177,7 @@ export function loopIterations(
         ...base,
         ...(parsed
           ? parsed
-          : isFinal(t.state)
+          : Task.isFinal(t.state)
             ? { verdict: "unknown" as const, findings: [] }
             : { findings: [] }),
       };
@@ -275,7 +274,7 @@ export function loopPhase(
   const phase =
     last.verifiers.length > 0
       ? "verify"
-      : last.maker && !isFinal(last.maker.state)
+      : last.maker && !Task.isFinal(last.maker.state)
         ? "make"
         : "verify";
   return { phase, n: last.n };

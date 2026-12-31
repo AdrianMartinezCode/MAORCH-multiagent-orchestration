@@ -13,9 +13,8 @@ import type {
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Caller } from "../domain/caller.ts";
 import type { Action, AgentId, Envelope, TeamId } from "../domain/types.ts";
-import type { Task } from "../task/domain/model/task.ts";
+import { Task } from "../task/domain/model/task.ts";
 import type { TaskState } from "../task/domain/model/task-state.ts";
-import { canMove, isFinal, taskIdOf } from "../task/domain/model/task-state.ts";
 import {
   type CancelledThread,
   changed,
@@ -80,7 +79,7 @@ export type TaskOpsStore = Pick<
 
 /** The task a message belongs to, if its thread is a task's. */
 export function taskOf(store: TaskOpsStore, message: Envelope): Task | null {
-  const id = taskIdOf(message.thread);
+  const id = Task.idOf(message.thread);
   return id ? store.tasks.get(id) : null;
 }
 
@@ -104,12 +103,12 @@ export function taskActionError(
   thread?: string,
 ): string | null {
   if (action.kind === "update_task") {
-    const id = thread === undefined ? null : taskIdOf(thread);
+    const id = thread === undefined ? null : Task.idOf(thread);
     const task = id ? store.tasks.get(id) : null;
     if (!task || task.agent !== actor) {
       return "update_task works only on a task you are doing, from its thread";
     }
-    return isFinal(task.state) ? `task ${task.id} is ${task.state}` : null;
+    return Task.isFinal(task.state) ? `task ${task.id} is ${task.state}` : null;
   }
   if (action.kind === "reply_task") {
     const task = store.tasks.get(action.taskId);
@@ -125,7 +124,7 @@ export function taskActionError(
   if (action.kind === "cancel_task") {
     const task = store.tasks.get(action.taskId);
     if (!task) return `no task ${action.taskId}`;
-    if (isFinal(task.state)) return `task ${task.id} is ${task.state}`;
+    if (Task.isFinal(task.state)) return `task ${task.id} is ${task.state}`;
   }
   if (action.kind === "create_task" && action.agent === actor) {
     return "an agent cannot hand a task to itself";
@@ -221,7 +220,7 @@ function move(
   opts?: { result?: string; error?: string; question?: string },
 ): Task | null {
   const task = store.tasks.get(id);
-  if (!task || !canMove(task.state, state)) return null;
+  if (!task || !Task.canMove(task.state, state)) return null;
   return store.tasks.setState(id, state, opts);
 }
 
@@ -393,7 +392,7 @@ export function cancelSubtasks(
     if (seen.has(task.id)) continue;
     seen.add(task.id);
     todo.push(...store.tasks.children(task.id));
-    if (isFinal(task.state)) continue;
+    if (Task.isFinal(task.state)) continue;
     move(store, task.id, "canceled", { error: why });
     const ended = endThread(store, task.thread, why);
     if (changed(ended)) out.push(ended);
@@ -447,7 +446,7 @@ function whyHumanOnly(
  * will come back into the thread (ADR 0076).
  */
 const waitsOnSubtask = (store: TaskOpsStore, task: Task) =>
-  store.tasks.children(task.id).some((c) => !isFinal(c.state));
+  store.tasks.children(task.id).some((c) => !Task.isFinal(c.state));
 
 /** Whether a feature says the task waits on something of its own (ADR 0198). */
 const heldByFeature = (store: Store, task: Task) =>
@@ -462,7 +461,7 @@ export function chargeTask(
   thread: string,
   costUsd: number | undefined,
 ): void {
-  const id = taskIdOf(thread);
+  const id = Task.idOf(thread);
   if (!id || !costUsd) return;
   store.transaction(() => {
     for (const t of store.tasks.chain(id)) store.tasks.addCost(t.id, costUsd);
@@ -646,7 +645,7 @@ export function taskThreadCancelled(
   thread: string,
   events?: EventPublisher,
 ): CancelledThread[] {
-  const id = taskIdOf(thread);
+  const id = Task.idOf(thread);
   if (!id) return [];
   const { notice, subtasks } = store.transaction(() => {
     const task = move(store, id, "canceled", {

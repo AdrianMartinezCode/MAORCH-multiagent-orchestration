@@ -5,8 +5,7 @@
 
 import type { AdaptiveSettings } from "../../../core/domain/workflows/adaptive-settings.ts";
 import { workflowRequest } from "../../../core/domain/workflows/title.ts";
-import type { Task } from "../../../core/task/domain/model/task.ts";
-import { isFinal } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type {
   PlanApproval,
@@ -78,7 +77,7 @@ const HEAD_STEP = /\bstep:\s*([a-z0-9-]+)/;
 const HEAD_FILE = /\bfile:\s*([^\s,;]+?)(?:\.md)?(?=[\s,;]|$)/;
 
 function fromTask(t: Task): StepStatus {
-  if (!isFinal(t.state)) return "running";
+  if (!Task.isFinal(t.state)) return "running";
   return t.state === "completed" ? "done" : "failed";
 }
 

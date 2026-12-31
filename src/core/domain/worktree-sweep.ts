@@ -2,7 +2,7 @@
 // (docs/plan/worktree-sweep/spec.md): what agentbus made, what may happen to a
 // commit, and what a push may carry. Reading and changing git are adapters.
 
-import { taskIdOf } from "../task/domain/model/task-state.ts";
+import { Task } from "../task/domain/model/task.ts";
 import { qualified } from "./plugin-ids.ts";
 import type { AgentId } from "./types.ts";
 
@@ -52,7 +52,7 @@ export const SWEEP_BRANCH_PREFIX = "agentbus/";
 
 /** The remote branch the sweep pushes to: `agentbus/<task id or thread>-<sha7>`. */
 export function pushBranch(thread: string, sha: string): string {
-  return `${SWEEP_BRANCH_PREFIX}${taskIdOf(thread) ?? thread}-${sha.slice(0, 7)}`;
+  return `${SWEEP_BRANCH_PREFIX}${Task.idOf(thread) ?? thread}-${sha.slice(0, 7)}`;
 }
 
 /** A URL with a host: `scheme://[user@]host/path` or `user@host:path`. */
@@ -280,7 +280,7 @@ export function scanPublished(
   repo: PushTarget,
 ): string | null {
   const texts = [
-    taskIdOf(input.thread) ?? input.thread,
+    Task.idOf(input.thread) ?? input.thread,
     shownAgent(input.agent),
     input.title ?? "",
   ];
@@ -299,7 +299,7 @@ export function prText(input: {
   commits: number;
   subject: string;
 }): { title: string; body: string } {
-  const task = taskIdOf(input.thread);
+  const task = Task.idOf(input.thread);
   return {
     title: input.subject,
     body: [

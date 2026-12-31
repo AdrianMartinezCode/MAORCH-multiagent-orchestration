@@ -6,8 +6,7 @@ import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { ActiveMessage, MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Task } from "../task/domain/model/task.ts";
-import { taskIdOf } from "../task/domain/model/task-state.ts";
+import { Task } from "../task/domain/model/task.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { endFailedTask, notifyResumed, type TaskOpsStore } from "./tasks.ts";
@@ -86,7 +85,7 @@ export function findStalled(deps: WatchdogDeps, nowMs: number): Stalled[] {
   const holding = deps.holding?.() ?? false;
   const out: Stalled[] = [];
   for (const message of active) {
-    const id = taskIdOf(message.thread);
+    const id = Task.idOf(message.thread);
     const task = id ? store.tasks.get(id) : null;
     if (task?.state !== "working") continue;
     if (message.status === "claimed") {
@@ -131,7 +130,7 @@ export function actOnStalled(deps: WatchdogDeps, stalled: Stalled[]): void {
     const outcome = store.transaction(() => {
       // An earlier stall in this list may have ended this one.
       const current = store.get(message.id);
-      const task = store.tasks.get(taskIdOf(message.thread) ?? "");
+      const task = store.tasks.get(Task.idOf(message.thread) ?? "");
       if (current?.status !== message.status || task?.state !== "working") {
         return null;
       }

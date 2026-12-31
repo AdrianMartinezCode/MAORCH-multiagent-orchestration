@@ -2,8 +2,8 @@
 // weeks and pass rates. Pure; the facts come from the evals store and the
 // profile says which dimensions are shown.
 import { parseVerdict } from "../../../core/app/queries/verification-loop-runs.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
-import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import { judgeGraderParts } from "../domain/judge.ts";
 import type { Profile } from "../domain/profile.ts";
 import type { CalibrationBasisOf, IsCalibrated } from "../domain/run-view.ts";
@@ -74,7 +74,7 @@ export function weekOf(iso: string): string {
   return new Date(monday).toISOString().slice(0, 10);
 }
 
-const finished = (f: ScorecardFact) => isFinal(f.state as TaskState);
+const finished = (f: ScorecardFact) => Task.isFinal(f.state as TaskState);
 
 /** Wall time of a task in seconds. */
 const wallSeconds = (f: ScorecardFact) =>

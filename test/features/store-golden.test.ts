@@ -19,10 +19,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import {
-  isFinal,
-  type TaskState,
-} from "../../src/core/task/domain/model/task-state.ts";
+import { Task } from "../../src/core/task/domain/model/task.ts";
+import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import { loadRubrics } from "../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -325,7 +323,7 @@ describe("store golden (before phase 7)", () => {
       await seen<{ id: string; state: string }[]>("/api/tasks")
     ).map((t) => ({
       id: t.id,
-      final: isFinal(t.state as TaskState),
+      final: Task.isFinal(t.state as TaskState),
     }));
     const tables = (await seen<{ name: string }[]>("/api/db")).map(
       (t) => t.name,

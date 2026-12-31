@@ -7,8 +7,7 @@
 import { isSessionId } from "../../../core/app/notices.ts";
 import { readableTask } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
-import type { Task } from "../../../core/task/domain/model/task.ts";
-import { isFinal } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type {
   Repositories,
@@ -140,7 +139,7 @@ export function candidatesAmong(
   return tasks
     .filter((t) => {
       const ended = Date.parse(t.updatedAt);
-      return isFinal(t.state) && ended > since && ended < at;
+      return Task.isFinal(t.state) && ended > since && ended < at;
     })
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .slice(0, MAX_CANDIDATES)

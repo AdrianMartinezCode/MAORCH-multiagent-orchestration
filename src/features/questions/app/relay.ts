@@ -7,7 +7,7 @@
 import { staleThread } from "../../../core/app/dismiss.ts";
 import { readableTask, TaskError } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
-import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Question } from "../../../ports/store/question.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
@@ -40,7 +40,7 @@ export function proposeAnswer(
     "not_found",
   );
   if (q?.status !== "pending") throw refused;
-  const taskId = taskIdOf(q.thread);
+  const taskId = Task.idOf(q.thread);
   if (
     !taskId ||
     staleThread(store, q.thread) ||

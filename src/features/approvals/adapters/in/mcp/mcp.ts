@@ -13,7 +13,7 @@ import {
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
-import { taskIdOf } from "../../../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { Approval } from "../../../../../ports/store/approval.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
@@ -75,7 +75,7 @@ export function approvalsOf(
   caller: Caller,
 ) {
   return store.approvals.pending().flatMap((a) => {
-    const id = taskIdOf(a.thread);
+    const id = Task.idOf(a.thread);
     return id && !staleThread(store, a.thread) && inTreeOf(store, caller, id)
       ? [shown(a, id)]
       : [];

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { budgetLeft, taskFacts } from "../src/core/app/task-guards.ts";
 import { settleAfterCommit } from "../src/core/app/tasks.ts";
-import { taskThread } from "../src/core/task/domain/model/task-state.ts";
+import { Task } from "../src/core/task/domain/model/task.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 
 let h: Harness;
@@ -152,7 +152,7 @@ describe("delegation guards (ADR 0067)", () => {
     });
     h.store.tasks.setState(child.id, "working");
     const msg = h.store.enqueue({
-      thread: taskThread(child.id),
+      thread: Task.threadOf(child.id),
       from: "planner",
       to: "writer",
       kind: "task",
@@ -168,7 +168,7 @@ describe("delegation guards (ADR 0067)", () => {
     expect(h.store.tasks.get(root.id)?.costUsd).toBe(0.25);
     // 3 - 0.25 spent - (1 - 0.25) still held by the open child.
     expect(budgetLeft(h.store, h.store.tasks.get(root.id) as never)).toBe(2);
-    expect(taskFacts(h.store, "writer", taskThread(child.id))).toEqual({
+    expect(taskFacts(h.store, "writer", Task.threadOf(child.id))).toEqual({
       depth: 2,
       chainAgents: ["writer", "planner", "human"],
       openTasks: 0,

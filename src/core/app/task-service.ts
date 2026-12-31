@@ -28,12 +28,11 @@ import type {
   TeamId,
   TeamRole,
 } from "../domain/types.ts";
-import type { Task } from "../task/domain/model/task.ts";
+import { Task } from "../task/domain/model/task.ts";
 import type {
   TaskEvent,
   TaskEventType,
 } from "../task/domain/model/task-event.ts";
-import { isFinal } from "../task/domain/model/task-state.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
@@ -386,7 +385,7 @@ export async function watchTask(
     const task = deps.store.tasks.get(id) as Task;
     if (
       events.length > 0 ||
-      isFinal(task.state) ||
+      Task.isFinal(task.state) ||
       deps.clock.now() >= deadline
     ) {
       return { events, cursor, task };
@@ -406,7 +405,7 @@ export async function waitForFinal(
   const deadline = deps.clock.now() + clampWait(waitSeconds, 0) * 1000;
   for (;;) {
     const task = readableTask(deps.store, caller, id);
-    if (isFinal(task.state) || deps.clock.now() >= deadline) return task;
+    if (Task.isFinal(task.state) || deps.clock.now() >= deadline) return task;
     await deps.clock.sleep(deps.pollMs ?? 250);
   }
 }

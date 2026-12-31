@@ -10,7 +10,7 @@ import {
   newTaskBudget,
   siblingSpec,
 } from "../../../../../core/app/task-guards.ts";
-import { taskIdOf } from "../../../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../app/field.ts";
 import {
@@ -638,7 +638,7 @@ function execute(
       return "error" in made ? `error: ${made.error}` : json(made);
     }
     case "propose_change": {
-      const parent = taskIdOf(ctx.trigger.thread);
+      const parent = Task.idOf(ctx.trigger.thread);
       const { proposalIds, ops, landingTask, landingState } = executeProposals(
         {
           store: evals,

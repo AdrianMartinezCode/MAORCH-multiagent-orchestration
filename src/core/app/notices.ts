@@ -12,9 +12,8 @@ import type {
   SubscriptionLevel,
 } from "../../ports/store/subscription.ts";
 import type { Caller } from "../domain/caller.ts";
-import type { Task } from "../task/domain/model/task.ts";
+import { Task } from "../task/domain/model/task.ts";
 import type { TaskEvent } from "../task/domain/model/task-event.ts";
-import { isFinal, taskIdOf } from "../task/domain/model/task-state.ts";
 import { summarize } from "./approvals.ts";
 import { milestoneLine } from "./task-feed.ts";
 import { TaskError } from "./task-service.ts";
@@ -81,7 +80,7 @@ function actionable(e: TaskEvent): boolean {
   if (e.type === "task.state") {
     return (
       e.data.state === "input-required" ||
-      isFinal(e.data.state as Task["state"])
+      Task.isFinal(e.data.state as Task["state"])
     );
   }
   return e.type === "run.stalled" && e.data.resumed !== true;
@@ -119,7 +118,7 @@ export function parseTarget(
     return target;
   }
   if (kind === "thread" && id) {
-    const taskId = taskIdOf(id);
+    const taskId = Task.idOf(id);
     if (!taskId) {
       throw new TaskError(
         "you may follow only the threads of your tasks: thread:task:<id>",
@@ -192,7 +191,7 @@ export function claimSubscriptions(
       // A task that ended was told already, or will be told on the shared subscriber.
       const taskId = target.startsWith("task:") ? target.slice(5) : null;
       const task = taskId ? store.tasks.get(taskId) : null;
-      if (task && isFinal(task.state)) {
+      if (task && Task.isFinal(task.state)) {
         out.skipped.push(target);
         continue;
       }
@@ -284,7 +283,7 @@ export function pendingNotices(
   const told = new Set(state.told);
   const waiting = new Set<string>();
   const inTask = (thread: string) => {
-    const taskId = taskIdOf(thread);
+    const taskId = Task.idOf(thread);
     return taskId ? lookup(taskId) : null;
   };
   for (const a of store.approvals.pending()) {
@@ -333,7 +332,7 @@ export function deliverNotices(store: NoticeStore, who: Subscriber): string[] {
       for (const s of store.subscriptions.list(who)) {
         if (!s.target.startsWith("task:")) continue;
         const task = store.tasks.get(s.target.slice("task:".length));
-        if (!task || isFinal(task.state)) {
+        if (!task || Task.isFinal(task.state)) {
           store.subscriptions.unsubscribe(who, s.target);
         }
       }
@@ -357,7 +356,7 @@ export function waitingNow(store: NoticeStore, who: Subscriber): string[] {
     }
   }
   const taskOf = (thread: string) => {
-    const id = taskIdOf(thread);
+    const id = Task.idOf(thread);
     return id ? store.tasks.get(id) : null;
   };
   for (const a of store.approvals.pending()) {

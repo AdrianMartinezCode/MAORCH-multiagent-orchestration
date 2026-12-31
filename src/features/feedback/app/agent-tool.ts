@@ -3,7 +3,7 @@
 // noted, and never triaged. Gated as `rate_task(TaskId)`.
 
 import type { AgentSpec } from "../../../core/domain/types.ts";
-import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 import { CATEGORIES, RATINGS } from "../domain/values.ts";
 import { rateSubtask } from "./service.ts";
@@ -67,7 +67,7 @@ export const GIVE_FEEDBACK: FeatureTool = {
   },
   term: (action) => ["rate_task", asRate(action).taskId],
   execute(action, ctx) {
-    const current = taskIdOf(ctx.trigger.thread);
+    const current = Task.idOf(ctx.trigger.thread);
     if (!current) {
       return "error: give_feedback works from a task, and this turn is not in one";
     }

@@ -6,7 +6,7 @@
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { labelsEvals } from "../../../app/field.ts";
 import {
@@ -46,7 +46,7 @@ type CurrentItem = { item: EvalItem; labelTaskId: string };
 
 /** The item the current task names, or why it cannot be labelled. */
 function currentItem(ctx: ChainContext): CurrentItem | { error: string } {
-  const labelTaskId = taskIdOf(ctx.trigger.thread);
+  const labelTaskId = Task.idOf(ctx.trigger.thread);
   const input = labelTaskId
     ? ctx.approvals.store.tasks.get(labelTaskId)?.input
     : undefined;

@@ -3,10 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import {
-  canMove,
-  TASK_STATES,
-} from "../src/core/task/domain/model/task-state.ts";
+import { Task } from "../src/core/task/domain/model/task.ts";
+import { TASK_STATES } from "../src/core/task/domain/model/task-state.ts";
 
 let dir: string;
 let path: string;
@@ -36,7 +34,7 @@ const newTask = (
 describe("task state machine", () => {
   it("allows only A2A moves and never leaves a final state", () => {
     const allowed = TASK_STATES.flatMap((from) =>
-      TASK_STATES.filter((to) => canMove(from, to)).map(
+      TASK_STATES.filter((to) => Task.canMove(from, to)).map(
         (to) => `${from}>${to}`,
       ),
     );

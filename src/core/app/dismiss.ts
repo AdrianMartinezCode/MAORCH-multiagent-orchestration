@@ -6,7 +6,7 @@ import type { Approval } from "../../ports/store/approval.ts";
 import type { Question } from "../../ports/store/question.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import { taskIdOf } from "../task/domain/model/task-state.ts";
+import { Task } from "../task/domain/model/task.ts";
 import type { CancelRegistry } from "./cancel.ts";
 
 export type Dismissed = { approvals: Approval[]; questions: Question[] };
@@ -77,7 +77,7 @@ export function staleThread(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): string | null {
-  const id = taskIdOf(thread);
+  const id = Task.idOf(thread);
   const state = id ? store.tasks.get(id)?.state : undefined;
   return state === "canceled" || state === "failed"
     ? `task ${id} is ${state}`

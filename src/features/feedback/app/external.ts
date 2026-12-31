@@ -4,7 +4,7 @@
 import { subscribe } from "../../../core/app/notices.ts";
 import { shownTask as shown } from "../../../core/app/queries/task-views.ts";
 import { TaskError } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
 import { giveFeedback, listFeedback } from "./service.ts";
@@ -114,7 +114,7 @@ export const FEEDBACK_EXTERNAL: ExternalPart = {
     // An eval trial is never rated (ADR 0162).
     if (
       !task ||
-      !isFinal(task.state) ||
+      !Task.isFinal(task.state) ||
       task.requestedBy.startsWith("evals:")
     ) {
       return {};

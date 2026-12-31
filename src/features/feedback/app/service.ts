@@ -11,8 +11,7 @@ import {
 } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
-import type { Task } from "../../../core/task/domain/model/task.ts";
-import { isFinal } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   Repositories,
@@ -118,7 +117,7 @@ export async function giveFeedback(
 ): Promise<GivenFeedback> {
   const { store } = deps;
   const task = ratedTask(deps, caller, req.taskId);
-  if (!isFinal(task.state)) {
+  if (!Task.isFinal(task.state)) {
     throw bad(
       `task ${task.id} is ${task.state}; give feedback once it has ended`,
     );
@@ -137,7 +136,7 @@ export async function giveFeedback(
   const running = earlier?.triageTaskId
     ? store.tasks.get(earlier.triageTaskId)
     : null;
-  if (running && !isFinal(running.state)) {
+  if (running && !Task.isFinal(running.state)) {
     throw bad(
       `your feedback ${earlier?.id} is being triaged in task ${running.id}; answer or cancel that task first`,
     );
@@ -235,7 +234,7 @@ export function rateSubtask(
       `task ${task.id} is not a subtask of your task ${currentTask}; rate only the subtasks you asked for`,
     );
   }
-  if (!isFinal(task.state)) {
+  if (!Task.isFinal(task.state)) {
     throw bad(
       `task ${task.id} is ${task.state}; give feedback once it has ended`,
     );

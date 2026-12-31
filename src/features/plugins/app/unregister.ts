@@ -1,6 +1,6 @@
 import { emitCancelled } from "../../../core/app/dismiss.ts";
 import { applyTaskOps } from "../../../core/app/tasks.ts";
-import { isFinal } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import { PluginError } from "../domain/plugin.ts";
 import { entryOf, type PluginsDeps } from "./deps.ts";
 
@@ -22,7 +22,7 @@ export function unregister(
   const { store } = deps.tasks;
   const open = store.tasks
     .list({ limit: 1_000_000 })
-    .filter((t) => t.agent.startsWith(`${id}.`) && !isFinal(t.state))
+    .filter((t) => t.agent.startsWith(`${id}.`) && !Task.isFinal(t.state))
     .map((t) => t.id);
   if (open.length > 0 && !opts.force) {
     throw new PluginError(

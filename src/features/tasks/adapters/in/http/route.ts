@@ -15,7 +15,7 @@ import {
   TaskError,
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
-import { isFinal } from "../../../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 
 const STATUS = {
   not_found: 404,
@@ -162,7 +162,7 @@ export function taskRoutes(app: Hono, deps: TaskServiceDeps): void {
         }
         if (
           events.length === 0 &&
-          isFinal(store.tasks.get(id)?.state ?? "failed")
+          Task.isFinal(store.tasks.get(id)?.state ?? "failed")
         ) {
           break;
         }

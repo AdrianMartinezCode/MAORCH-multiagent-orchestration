@@ -4,7 +4,7 @@
 
 import type { Repositories } from "../../ports/store/store.ts";
 import type { AgentSpec } from "../domain/types.ts";
-import { taskIdOf } from "../task/domain/model/task-state.ts";
+import { Task } from "../task/domain/model/task.ts";
 
 /** The repo a turn of `spec` in `thread` works on, or null when it has none. */
 export function workspaceOf(
@@ -12,7 +12,7 @@ export function workspaceOf(
   spec: Pick<AgentSpec, "id" | "workspace">,
   thread: string,
 ): { repo: string; ownWorktree: boolean } | null {
-  const id = taskIdOf(thread);
+  const id = Task.idOf(thread);
   const task = id ? store.tasks.get(id) : null;
   if (task?.workspace && task.agent === spec.id) {
     return { repo: task.workspace, ownWorktree: true };

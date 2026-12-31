@@ -9,7 +9,7 @@ import {
   type AdaptiveSettings,
   readAdaptive,
 } from "../../../core/domain/workflows/adaptive-settings.ts";
-import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
@@ -372,7 +372,7 @@ function runTask(
   ctx: PlanToolContext,
   st: AdaptiveSettings,
 ): { id: string } | { error: string } {
-  const own = taskIdOf(ctx.thread);
+  const own = Task.idOf(ctx.thread);
   if (!own) return { error: "the plan tools work only from a task's thread" };
   const chain = ctx.store.tasks.chain(own);
   if (action.taskId !== undefined) {

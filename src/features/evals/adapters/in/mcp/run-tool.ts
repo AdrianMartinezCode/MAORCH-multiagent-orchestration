@@ -5,7 +5,7 @@
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { applyTaskOps } from "../../../../../core/app/tasks.ts";
-import { taskIdOf } from "../../../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../app/field.ts";
 import { lostRunMessage, runEndMessage } from "../../../app/run-end.ts";
@@ -47,7 +47,7 @@ export function tellThread(
   source: string,
   message: string,
 ) {
-  const taskId = taskIdOf(thread);
+  const taskId = Task.idOf(thread);
   if (!taskId) return;
   const { queued } = deps.store.transaction(() =>
     applyTaskOps(deps.store, [
@@ -74,7 +74,7 @@ export function tellStarter(
     const wait = store.evals.takeRunWait(runId);
     if (!wait) return [];
     const from = `evals:${runId}`;
-    const taskId = taskIdOf(wait.thread);
+    const taskId = Task.idOf(wait.thread);
     if (taskId) {
       return applyTaskOps(store, [{ op: "reply", taskId, from, message }])
         .queued;

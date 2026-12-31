@@ -18,7 +18,7 @@ import {
   waitForFinal,
   watchTask,
 } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart, ExternalTool } from "../../types.ts";
 import {
   EXTERNAL_TASK_SPECS,
@@ -80,7 +80,7 @@ const CALLS: Record<ExternalTaskName, ExternalTool["call"]> = {
     // the human, which its state alone does not show (ADR 0174).
     const waits = new Map<string, string[]>();
     const add = (thread: string, what: string) => {
-      const id = taskIdOf(thread);
+      const id = Task.idOf(thread);
       if (id) waits.set(id, [...(waits.get(id) ?? []), what]);
     };
     for (const q of deps.store.questions.pending()) {
