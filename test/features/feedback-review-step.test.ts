@@ -222,14 +222,14 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const curator: FakeScript = [];
     const { runner, fb, triage, note } = await setup(curator);
     curator.push([toolCall("amend_memory", note())], [text("Done.")]);
-    const decide = vi.spyOn(h.store.approvals, "decide");
+    const add = vi.spyOn(h.store.approvals, "add");
     const before = h.store.tasks.get(triage)?.costUsd ?? 0;
     await runner.runOnce();
 
     expect(notes()).toEqual([tagged(fb)]);
     expect(pending()).toEqual([]);
     expect(calls).toHaveLength(1);
-    const id = decide.mock.calls[0]?.[0] as string;
+    const id = add.mock.calls[0]?.[0].id as string;
     expect(h.store.approvals.get(id)).toMatchObject({
       status: "used",
       decidedBy: "writer",

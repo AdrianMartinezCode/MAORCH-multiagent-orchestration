@@ -26,6 +26,10 @@ export class SettleApprovalUseCase implements SettleApprovalPort {
   execute(command: SettleApprovalCommand): Settled {
     const { input, result, audited, trigger } = command;
     const key = this.actionKeys.keyOf(input);
+    // Nothing to read or write, so no write lock is taken.
+    if (result.rule !== APPROVED_RULE && result.decision !== "ask") {
+      return { result, text: describeDecision(result) };
+    }
     const { current, requested } = this.unitOfWork.run(() => {
       let current: GateResult = result;
       // Another call used it between the gate's answer and now: ask again.
