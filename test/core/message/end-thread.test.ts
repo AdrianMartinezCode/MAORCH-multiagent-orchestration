@@ -23,7 +23,7 @@ it("stops the thread's queued and claimed messages with the reason and dismisses
     aMessage({ id: "other", thread: "elsewhere" }),
   );
   s.approvals.add(anApproval());
-  s.questions.insert(aQuestion());
+  s.questions.add(aQuestion());
   const out = s.end.execute(new EndThreadCommand("chat", "stop"));
   expect(out.thread).toBe("chat");
   expect(out.ids).toEqual(["queued", "claimed"]);

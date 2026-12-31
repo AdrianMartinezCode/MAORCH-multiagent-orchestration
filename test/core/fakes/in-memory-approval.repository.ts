@@ -1,12 +1,5 @@
-import { randomBytes } from "node:crypto";
-import {
-  Approval,
-  type NewApproval,
-} from "../../../src/core/approval/domain/model/approval.ts";
+import { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../../../src/core/approval/ports/out/approval.repository.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
-
-const now = () => new Date().toISOString();
 
 const isOpen = (a: Approval) =>
   a.status === "pending" || a.status === "approved";
@@ -73,49 +66,6 @@ export class InMemoryApprovalRepository implements ApprovalRepository {
       (a) => a.status === "approved" && a.agent === agent && a.key === key,
     ).sort((a, b) => (a.decidedAt ?? "").localeCompare(b.decidedAt ?? ""));
     return first ?? null;
-  }
-
-  request(req: NewApproval): { approval: Approval; created: boolean } {
-    const existing = this.pendingFor(req.agent, req.thread, req.key);
-    if (existing) return { approval: existing, created: false };
-    const id = randomBytes(4).toString("hex");
-    const approval = Approval.create({ ...req, id }, now());
-    this.add(approval);
-    return { approval: asRead(approval), created: true };
-  }
-
-  decide(
-    id: string,
-    approve: boolean,
-    reason?: string,
-    by: Caller = "human",
-  ): Approval {
-    const current = this.get(id);
-    if (!current) throw new Error(`no approval ${id}`);
-    const decided = Approval.decide(current, approve, { by, reason }, now());
-    if (!decided)
-      throw new Error(`approval ${id} is ${current.status}, not pending`);
-    this.save(decided);
-    return decided;
-  }
-
-  dismissThread(thread: string, why: string): Approval[] {
-    const at = now();
-    // In insertion order, not by `createdAt`.
-    return this.where((a) => a.thread === thread).flatMap((a) => {
-      const dismissed = Approval.dismiss(a, why, at);
-      if (!dismissed) return [];
-      this.save(dismissed);
-      return [dismissed];
-    });
-  }
-
-  use(id: string): boolean {
-    const current = this.get(id);
-    const used = current && Approval.use(current);
-    if (!used) return false;
-    this.save(used);
-    return true;
   }
 
   private where(match: (a: Approval) => boolean): Approval[] {

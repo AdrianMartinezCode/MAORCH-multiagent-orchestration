@@ -1,4 +1,5 @@
 // Ending a task or thread dismisses what waits on the human (ADR 0093).
+
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
 import {
   approvalApi,
@@ -130,7 +132,7 @@ describe("dismissal on cancel", () => {
   it("voids an approved, unused grant and keeps who approved it", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_b");
-    h.store.approvals.decide(a.id, true);
+    resolveApproval(h.store.approvals, a.id, true);
     cancelThread({ store: h.store, tasks: taskPorts(h.store) }, "task:t_a");
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
@@ -233,7 +235,7 @@ describe("stale waits of ended tasks", () => {
     waitingTask(h.store, "t_live", "human");
     const old = pendingApproval(h.store, "task:t_old", "one");
     const granted = pendingApproval(h.store, "task:t_old", "two");
-    h.store.approvals.decide(granted.id, true);
+    resolveApproval(h.store.approvals, granted.id, true);
     const live = pendingApproval(h.store, "task:t_live", "three");
     pendingQuestion(h.store, "task:t_old");
     const swept = sweep();

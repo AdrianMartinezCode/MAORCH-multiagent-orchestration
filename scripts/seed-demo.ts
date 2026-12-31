@@ -5,6 +5,7 @@
 // Usage: tsx scripts/seed-demo.ts <db> [--workspace <dir>]
 // --workspace makes <dir> a git repo with one commit, for Claude agents'
 // worktrees (`pnpm sandbox:live`, ADR 0061).
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
 import { questionModule } from "../src/main/question.module.ts";
 import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
+import { requestApproval } from "../test/support/seed-approval.ts";
 import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
 import { seedLabelling } from "./seed-labelling.ts";
@@ -341,7 +343,7 @@ turn(fix, "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).", {
 });
 const push = human("builder", "Now push it to a new branch.", t2);
 // The gate asked: the push waits for the human, and the turn ends saying so.
-store.approvals.request({
+requestApproval(store.approvals, {
   agent: "builder",
   thread: t2,
   messageId: push.id,

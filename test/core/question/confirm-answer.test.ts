@@ -23,7 +23,7 @@ const proposal = {
 
 function setup(over: Partial<Question> = { proposal }) {
   const questions = new InMemoryQuestionRepository();
-  questions.insert(aQuestion(over));
+  questions.add(aQuestion(over));
   const answered: AnswerQuestionCommand[] = [];
   const result = aQuestion({ status: "answered", answer: "a — why" });
   const answerQuestion: AnswerQuestionPort = {

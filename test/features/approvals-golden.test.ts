@@ -3,6 +3,7 @@
 // (then run pnpm format); otherwise any difference fails. Every entry point is
 // reached through what stays: runTool, the MCP endpoints, the stdio bridge,
 // the CLI's main(), the HTTP app, decideApproval and store.approvals.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -25,6 +26,7 @@ import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { requestApproval } from "../support/seed-approval.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { approvalApi, decideApproval, taskPorts } from "../support/tasks.ts";
 import { golden, Masker } from "./golden.ts";
@@ -89,7 +91,7 @@ function requestOf(text: string): string {
 
 /** A pending approval for `agent`'s Bash `command` in `thread`. */
 function pending(thread: string, agent = "writer", command = "git push") {
-  const { approval } = w.store.approvals.request({
+  const { approval } = requestApproval(w.store.approvals, {
     agent,
     thread,
     messageId: w.trigger(thread, agent).id,

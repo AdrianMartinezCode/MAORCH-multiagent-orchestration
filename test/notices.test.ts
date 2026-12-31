@@ -25,6 +25,8 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -148,7 +150,7 @@ describe("session subscriptions (ADR 0118)", () => {
   it("tells a pending approval or question in a followed task once", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.approvals.request({
+    requestApproval(h.store.approvals, {
       agent: "writer",
       thread: "task:t_1",
       messageId: "m1",
@@ -166,7 +168,7 @@ describe("session subscriptions (ADR 0118)", () => {
   it("tells where a pending question is answered and how a session relays (ADR 0144)", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.questions.add({
+    seedQuestion(h.store.questions, {
       id: "q7",
       agent: "writer",
       thread: "task:t_1",

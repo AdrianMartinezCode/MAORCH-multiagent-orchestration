@@ -43,8 +43,8 @@ it("dismisses the waits of every ended thread and leaves live ones", () => {
   const live = s.tasks.seed(aTask({ id: "t_3" })).thread;
   s.approvals.add(anApproval({ id: "a1", thread: failed }));
   s.approvals.add(anApproval({ id: "a2", thread: live }));
-  s.questions.insert(aQuestion({ id: "q1", thread: canceled }));
-  s.questions.insert(aQuestion({ id: "q2", thread: live }));
+  s.questions.add(aQuestion({ id: "q1", thread: canceled }));
+  s.questions.add(aQuestion({ id: "q2", thread: live }));
   const out = s.dismissAll.execute(new DismissAllStaleWaitsCommand());
   expect(out.approvals.map((a) => a.id)).toEqual(["a1"]);
   expect(out.questions.map((q) => q.id)).toEqual(["q1"]);
@@ -56,8 +56,8 @@ it("checks each thread with a wait once, inside one unit of work", () => {
   const s = setup();
   s.approvals.add(anApproval({ id: "a1", thread: "both" }));
   s.approvals.add(anApproval({ id: "a2", thread: "both", status: "approved" }));
-  s.questions.insert(aQuestion({ id: "q1", thread: "both" }));
-  s.questions.insert(aQuestion({ id: "q2", thread: "asked" }));
+  s.questions.add(aQuestion({ id: "q1", thread: "both" }));
+  s.questions.add(aQuestion({ id: "q2", thread: "asked" }));
   let runs = 0;
   let inside = false;
   const unit: UnitOfWork = {

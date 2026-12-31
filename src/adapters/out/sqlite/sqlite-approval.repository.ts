@@ -1,16 +1,11 @@
-// Approvals (ADR 0037): an `ask` decision becomes a pending request; the
-// human approves (a one-shot grant) or rejects it.
-import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import type {
   Approval,
   ApprovalStatus,
-  NewApproval,
 } from "../../../core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
-import { now } from "./rows.ts";
 
 type Row = {
   id: string;
@@ -110,57 +105,6 @@ export class SqliteApprovalRepository implements ApprovalRepository {
 
   // The old methods, until the callers and the test seeds are switched (E3).
 
-  request(req: NewApproval): { approval: Approval; created: boolean } {
-    return this.db
-      .transaction(() => {
-        const existing = this.pendingFor(req.agent, req.thread, req.key);
-        if (existing) return { approval: existing, created: false };
-        const id = randomBytes(4).toString("hex");
-        this.db
-          .prepare(
-            `INSERT INTO approvals (id, agent, thread, message_id, action, args_json, key, rule,
-                                  status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-          )
-          .run(
-            id,
-            req.agent,
-            req.thread,
-            req.messageId,
-            req.action,
-            JSON.stringify(req.args),
-            req.key,
-            req.rule,
-            now(),
-          );
-        return { approval: this.get(id) as Approval, created: true };
-      })
-      .immediate();
-  }
-
-  decide(
-    id: string,
-    approve: boolean,
-    reason?: string,
-    by: Caller = "human",
-  ): Approval {
-    const res = this.db
-      .prepare(
-        `UPDATE approvals SET status = ?, reason = ?, decided_at = ?, decided_by = ?
-         WHERE id = ? AND status = 'pending'`,
-      )
-      .run(approve ? "approved" : "rejected", reason ?? null, now(), by, id);
-    if (res.changes === 0) {
-      const current = this.get(id);
-      throw new Error(
-        current
-          ? `approval ${id} is ${current.status}, not pending`
-          : `no approval ${id}`,
-      );
-    }
-    return this.get(id) as Approval;
-  }
-
   get(id: string): Approval | null {
     return this.one("SELECT * FROM approvals WHERE id = ?", id);
   }
@@ -175,24 +119,6 @@ export class SqliteApprovalRepository implements ApprovalRepository {
     ).map(toApproval);
   }
 
-  dismissThread(thread: string, why: string): Approval[] {
-    // Every SET reads the row as it was, so `status` is the old one.
-    return (
-      this.db
-        .prepare(
-          `UPDATE approvals SET
-             reason = CASE status WHEN 'pending' THEN 'dismissed: '
-                      ELSE 'dismissed after approval: ' END || ?,
-             decided_by = CASE status WHEN 'pending' THEN 'cancel' ELSE decided_by END,
-             decided_at = CASE status WHEN 'pending' THEN ? ELSE decided_at END,
-             status = 'rejected'
-           WHERE thread = ? AND status IN ('pending', 'approved')
-           RETURNING *`,
-        )
-        .all(why, now(), thread) as Row[]
-    ).map(toApproval);
-  }
-
   open(): Approval[] {
     return (
       this.db
@@ -204,7 +130,7 @@ export class SqliteApprovalRepository implements ApprovalRepository {
   }
 
   rejectedByPerson(): Approval[] {
-    // `dismissThread` rejects too: a pending one as `cancel`, an approved one
+    // `Approval.dismiss` rejects too: a pending one as `cancel`, an approved one
     // with its reason.
     return (
       this.db
@@ -223,16 +149,6 @@ export class SqliteApprovalRepository implements ApprovalRepository {
        ORDER BY decided_at LIMIT 1`,
       agent,
       key,
-    );
-  }
-
-  use(id: string): boolean {
-    return (
-      this.db
-        .prepare(
-          "UPDATE approvals SET status = 'used' WHERE id = ? AND status = 'approved'",
-        )
-        .run(id).changes === 1
     );
   }
 

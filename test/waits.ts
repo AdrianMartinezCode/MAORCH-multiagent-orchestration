@@ -2,6 +2,8 @@
 
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 /** A working task, with no message queued: it waits on the human. */
@@ -27,7 +29,7 @@ export function pendingApproval(
   thread: string,
   agent = "worker",
 ) {
-  return store.approvals.request({
+  return requestApproval(store.approvals, {
     agent,
     thread,
     messageId: `m-${thread}`,
@@ -39,7 +41,7 @@ export function pendingApproval(
 }
 
 export function pendingQuestion(store: Store, thread: string, id = "q1") {
-  return store.questions.add({
+  return seedQuestion(store.questions, {
     id,
     agent: "worker",
     thread,

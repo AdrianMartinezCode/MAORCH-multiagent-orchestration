@@ -29,8 +29,8 @@ it("dismisses the thread's pending questions at the clock's time, oldest first, 
   const s = setup();
   const newer = aQuestion({ id: "newer", createdAt: NEW });
   const older = aQuestion({ id: "older", createdAt: OLD });
-  s.questions.insert(newer);
-  s.questions.insert(older);
+  s.questions.add(newer);
+  s.questions.add(older);
   const out = s.dismiss.execute(new DismissQuestionsCommand("chat"));
   expect(out).toEqual([
     { ...older, ...dismissed },
@@ -50,9 +50,9 @@ it("leaves other threads and already answered questions untouched", () => {
     answeredBy: "human",
     answeredAt: OLD,
   });
-  s.questions.insert(other);
-  s.questions.insert(done);
-  s.questions.insert(aQuestion({ id: "mine" }));
+  s.questions.add(other);
+  s.questions.add(done);
+  s.questions.add(aQuestion({ id: "mine" }));
   const out = s.dismiss.execute(new DismissQuestionsCommand("chat"));
   expect(out.map((q) => q.id)).toEqual(["mine"]);
   expect(s.questions.get("other")).toEqual(other);

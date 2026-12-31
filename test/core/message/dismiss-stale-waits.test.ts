@@ -27,7 +27,7 @@ it.each(["canceled", "failed"] as const)(
     const s = setup();
     const { thread } = s.tasks.seed(aTask({ state }));
     s.approvals.add(anApproval({ thread }));
-    s.questions.insert(aQuestion({ thread }));
+    s.questions.add(aQuestion({ thread }));
     const out = s.dismiss.execute(new DismissStaleWaitsCommand(thread));
     expect(out).toMatchObject({
       thread,
@@ -45,7 +45,7 @@ it("returns null and changes nothing when the thread is live", () => {
   const s = setup();
   const { thread } = s.tasks.seed(aTask({ state: "working" }));
   s.approvals.add(anApproval({ thread }));
-  s.questions.insert(aQuestion({ thread }));
+  s.questions.add(aQuestion({ thread }));
   expect(s.dismiss.execute(new DismissStaleWaitsCommand(thread))).toBeNull();
   expect(s.approvals.get("a1")?.status).toBe("pending");
   expect(s.questions.get("q1")?.status).toBe("pending");

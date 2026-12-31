@@ -3,6 +3,7 @@
 // behaviour shows as a diff of test/contract/*.json. Record with
 // `pnpm golden:record test/contract-golden.test.ts`.
 // Cases named `[wrong-shape]` are the only ones whose wording may change.
+
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ import {
   type World,
 } from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
+import { seedProposal } from "./support/seed-question.ts";
 
 type From<T> = T | ((o: Opened) => T | Promise<T>);
 
@@ -240,7 +242,7 @@ const queued = async (o: Opened) => {
 };
 
 const propose1 = (o: Opened) =>
-  o.store.questions.propose("q-demo1", {
+  seedProposal(o.store.questions, "q-demo1", {
     choices: ["Build"],
     answer: "Build",
     by: "external:term",

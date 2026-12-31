@@ -14,6 +14,7 @@ import type { Question } from "../../../src/core/question/domain/model/question.
 import type { QuestionRepository } from "../../../src/core/question/ports/out/question.repository.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import type { MessageQueue } from "../../../src/ports/store/queue.ts";
+import { resolveQuestion } from "../../support/seed-question.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { aQuestion } from "../fakes/a-question.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
@@ -32,7 +33,7 @@ function setup(
 ) {
   const repo = new InMemoryQuestionRepository();
   const queue = new InMemoryMessageQueue();
-  repo.insert(aQuestion({ messageId: "asked", options: ["a", "b"], ...over }));
+  repo.add(aQuestion({ messageId: "asked", options: ["a", "b"], ...over }));
   queue.messages.push(aMessage({ id: "asked", hops: 3 }));
   /** What happened, in order; `in:` marks what ran inside the unit of work. */
   const log: string[] = [];
@@ -174,7 +175,7 @@ it("reads, answers and saves inside one unit of work, then emits both events", (
 });
 
 it("refuses a question answered just before its unit of work began", () => {
-  const s = setup({}, { before: () => s.repo.answer("q1", "b") });
+  const s = setup({}, { before: () => resolveQuestion(s.repo, "q1", "b") });
   expect(refusal(() => s.answer())).toEqual([
     QuestionClosedError,
     "question q1 is already answered",

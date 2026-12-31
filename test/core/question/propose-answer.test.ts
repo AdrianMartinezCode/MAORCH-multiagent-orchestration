@@ -28,7 +28,7 @@ function setup(
   opts: { ended?: string; getTaskError?: Error } = {},
 ) {
   const repo = new InMemoryQuestionRepository();
-  repo.insert(
+  repo.add(
     aQuestion({
       thread: Task.threadOf("t_1"),
       options: ["a", "b"],

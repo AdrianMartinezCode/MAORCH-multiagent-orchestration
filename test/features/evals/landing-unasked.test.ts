@@ -1,6 +1,7 @@
 // `propose_change` with case changes alone lands without asking (ADR 0200/0201):
 // the repo's real definitions and rules, a temp database and git repo, and every
 // call made by a model turn through the real gate.
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ import type { TurnEvent } from "../../../src/core/domain/types.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { dismissApprovals } from "../../support/seed-approval.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
   approvalApi,
@@ -471,7 +473,7 @@ describe("cases the human rejected with their batch", () => {
     tell();
     await runner.runOnce();
     expect(store.approvals.pending()).toHaveLength(1);
-    store.approvals.dismissThread("t1", "canceled");
+    dismissApprovals(store.approvals, "t1", "canceled");
     tell();
     await runner.runOnce();
 

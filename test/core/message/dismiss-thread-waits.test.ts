@@ -10,7 +10,7 @@ it("dismisses the thread's pending and approved approvals and its pending questi
   const s = waitsSetup();
   s.approvals.add(anApproval({ id: "asked" }));
   s.approvals.add(anApproval({ id: "granted", status: "approved" }));
-  s.questions.insert(aQuestion({ id: "open" }));
+  s.questions.add(aQuestion({ id: "open" }));
   const out = s.dismissWaits.execute(command);
   expect(out.approvals.map((a) => [a.id, a.status, a.reason])).toEqual([
     ["asked", "rejected", "dismissed: stop"],
@@ -31,8 +31,8 @@ it("leaves other threads and closed waits untouched", () => {
   const done = aQuestion({ id: "done", status: "answered", answer: "a" });
   s.approvals.add(other);
   s.approvals.add(used);
-  s.questions.insert(elsewhere);
-  s.questions.insert(done);
+  s.questions.add(elsewhere);
+  s.questions.add(done);
   expect(s.dismissWaits.execute(command)).toEqual({
     approvals: [],
     questions: [],

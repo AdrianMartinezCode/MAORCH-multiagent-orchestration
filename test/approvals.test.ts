@@ -12,6 +12,7 @@ import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
 import { createApp } from "./support/app.ts";
+import { dismissApprovals } from "./support/seed-approval.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { decideApproval, taskPorts } from "./support/tasks.ts";
 
@@ -212,7 +213,7 @@ describe("two tasks that ask for the same action (ADR 0191)", () => {
 
   it("cancelling one leaves the other's request waiting", async () => {
     const [, b] = await twoAsks();
-    h.store.approvals.dismissThread("task:t_a", "canceled");
+    dismissApprovals(h.store.approvals, "task:t_a", "canceled");
     expect(h.store.approvals.pending().map((p) => p.id)).toEqual([b?.id]);
   });
 });

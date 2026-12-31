@@ -1,4 +1,5 @@
 // Granted outside callers decide approvals in their own task trees (ADR 0093).
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -12,7 +13,6 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
 import {
   APPROVAL_TOOL_DEFS,
   callApprovalTool,
@@ -21,6 +21,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { spendApproval } from "./support/seed-approval.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
@@ -76,8 +77,8 @@ describe("approval tools", () => {
     expect(reply?.body).toContain("Approved by external:term: Bash `git push`");
     expect(events.map((e) => e.type)).toContain("approval_decided");
     expect(h.store.approvals.grantFor(a.agent, a.key)?.id).toBe(a.id);
-    expect(h.store.approvals.use(a.id)).toBe(true);
-    expect(h.store.approvals.use(a.id)).toBe(false);
+    expect(spendApproval(h.store.approvals, a.id)).toBe(true);
+    expect(spendApproval(h.store.approvals, a.id)).toBe(false);
   });
 
   it("says who rejected, with the reason", () => {

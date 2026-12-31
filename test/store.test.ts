@@ -4,6 +4,16 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Envelope } from "../src/core/domain/types.ts";
+import {
+  requestApproval,
+  resolveApproval,
+  spendApproval,
+} from "./support/seed-approval.ts";
+import {
+  resolveQuestion,
+  seedProposal,
+  seedQuestion,
+} from "./support/seed-question.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
@@ -362,36 +372,38 @@ describe("approvals", () => {
   });
 
   it("reuses a pending request for the same agent, key and thread only", () => {
-    const first = store.approvals.request(req());
+    const first = requestApproval(store.approvals, req());
     expect(first.created).toBe(true);
     expect(first.approval.id).toMatch(/^[0-9a-f]{8}$/);
-    expect(store.approvals.request(req()).created).toBe(false);
-    expect(store.approvals.request(req("k2")).created).toBe(true);
-    expect(store.approvals.request({ ...req(), thread: "t2" }).created).toBe(
-      true,
-    );
-    store.approvals.decide(first.approval.id, false);
-    expect(store.approvals.request(req()).created).toBe(true);
+    expect(requestApproval(store.approvals, req()).created).toBe(false);
+    expect(requestApproval(store.approvals, req("k2")).created).toBe(true);
+    expect(
+      requestApproval(store.approvals, { ...req(), thread: "t2" }).created,
+    ).toBe(true);
+    resolveApproval(store.approvals, first.approval.id, false);
+    expect(requestApproval(store.approvals, req()).created).toBe(true);
   });
 
   it("a grant is used once and only after approval", () => {
-    const { approval } = store.approvals.request(req());
+    const { approval } = requestApproval(store.approvals, req());
     expect(store.approvals.grantFor("coder", "k1")).toBeNull();
-    expect(store.approvals.use(approval.id)).toBe(false);
-    store.approvals.decide(approval.id, true);
+    expect(spendApproval(store.approvals, approval.id)).toBe(false);
+    resolveApproval(store.approvals, approval.id, true);
     expect(store.approvals.grantFor("coder", "k1")?.id).toBe(approval.id);
     expect(store.approvals.grantFor("writer", "k1")).toBeNull();
-    expect(store.approvals.use(approval.id)).toBe(true);
-    expect(store.approvals.use(approval.id)).toBe(false);
+    expect(spendApproval(store.approvals, approval.id)).toBe(true);
+    expect(spendApproval(store.approvals, approval.id)).toBe(false);
     expect(store.approvals.grantFor("coder", "k1")).toBeNull();
-    expect(() => store.approvals.decide(approval.id, true)).toThrow(
+    expect(() => resolveApproval(store.approvals, approval.id, true)).toThrow(
       /is used, not pending/,
     );
-    expect(() => store.approvals.decide("nope", true)).toThrow(/no approval/);
+    expect(() => resolveApproval(store.approvals, "nope", true)).toThrow(
+      /no approval/,
+    );
   });
 
   it("keeps requests across a restart", () => {
-    const { approval } = store.approvals.request(req());
+    const { approval } = requestApproval(store.approvals, req());
     store.close();
     store = new SqliteStore(path);
     expect(store.approvals.pending()).toEqual([approval]);
@@ -536,8 +548,8 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
   });
 
   it("stores a proposal on a pending question, replaces it, and refuses an answered one", () => {
-    store.questions.add(question);
-    const first = store.questions.propose("q1", {
+    seedQuestion(store.questions, question);
+    const first = seedProposal(store.questions, "q1", {
       choices: ["Yes"],
       answer: "Yes",
       by: "external:term",
@@ -547,24 +559,28 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
       proposal: { choices: ["Yes"], answer: "Yes", by: "external:term" },
     });
     expect(first.proposal?.at).toBeTruthy();
-    const second = store.questions.propose("q1", {
+    const second = seedProposal(store.questions, "q1", {
       text: "later",
       answer: "later",
       by: "external:term",
     });
     expect(second.proposal).toMatchObject({ text: "later", answer: "later" });
     expect(second.proposal).not.toHaveProperty("choices");
-    store.questions.answer("q1", "Yes");
+    resolveQuestion(store.questions, "q1", "Yes");
     expect(store.questions.get("q1")?.proposal?.answer).toBe("later");
     expect(() =>
-      store.questions.propose("q1", {
+      seedProposal(store.questions, "q1", {
         answer: "x",
         text: "x",
         by: "external:t",
       }),
     ).toThrow(/answered/);
     expect(() =>
-      store.questions.propose("nope", { answer: "x", text: "x", by: "x" }),
+      seedProposal(store.questions, "nope", {
+        answer: "x",
+        text: "x",
+        by: "x",
+      }),
     ).toThrow(/no question/);
   });
 });

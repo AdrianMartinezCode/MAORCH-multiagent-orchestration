@@ -5,7 +5,6 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { systemClock } from "../../../../../adapters/out/system/clock.ts";
 import type { PluginRoot } from "../../../../../core/domain/plugin-root.ts";
-import type { ApplyTaskChangesPort } from "../../../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { Clock } from "../../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { PluginsDeps } from "../../../app/deps.ts";

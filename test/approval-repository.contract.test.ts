@@ -2,12 +2,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import {
-  Approval,
-  type NewApproval,
-} from "../src/core/approval/domain/model/approval.ts";
+import { Approval } from "../src/core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../src/core/approval/ports/out/approval.repository.ts";
 import { anApproval } from "./core/fakes/an-approval.ts";
 import { InMemoryApprovalRepository } from "./core/fakes/in-memory-approval.repository.ts";
@@ -41,21 +38,6 @@ const T0 = "2030-01-01T00:00:00.000Z";
 const T1 = "2030-01-02T00:00:00.000Z";
 const T2 = "2030-01-03T00:00:00.000Z";
 
-const setClock = (at: string) => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(at));
-};
-
-const newApproval: NewApproval = {
-  agent: "worker",
-  thread: "chat",
-  messageId: "m1",
-  action: "send_message",
-  args: { to: "human" },
-  key: "k",
-  rule: "r",
-};
-
 const decided = { decidedAt: T1, decidedBy: "human" } as const;
 
 /** Changes a caller's copy, at the top and inside `args`. */
@@ -78,7 +60,6 @@ describe.each(implementations)(
     });
 
     afterEach(() => {
-      vi.useRealTimers();
       close();
     });
 
@@ -326,147 +307,6 @@ describe.each(implementations)(
         );
 
         expect(approvals.grantFor("worker", "k")).toBeNull();
-      });
-    });
-
-    describe("request", () => {
-      it("makes a pending approval with an 8-hex id", () => {
-        setClock(T1);
-
-        const { approval, created } = approvals.request(newApproval);
-
-        expect(created).toBe(true);
-        expect(approval.id).toMatch(/^[0-9a-f]{8}$/);
-        expect(approval).toStrictEqual({
-          ...newApproval,
-          id: approval.id,
-          status: "pending",
-          createdAt: T1,
-        });
-        expect(approvals.get(approval.id)).toStrictEqual(approval);
-      });
-
-      it("returns the same pending request with created false", () => {
-        const first = approvals.request(newApproval);
-        const again = approvals.request({ ...newApproval, messageId: "m2" });
-
-        expect(again).toStrictEqual({
-          approval: first.approval,
-          created: false,
-        });
-        expect(approvals.pending()).toHaveLength(1);
-      });
-
-      it.each([{ thread: "else" }, { agent: "other" }, { key: "k2" }])(
-        "makes a new one for %o",
-        (over) => {
-          const first = approvals.request(newApproval);
-          const other = approvals.request({ ...newApproval, ...over });
-
-          expect(other.created).toBe(true);
-          expect(other.approval.id).not.toBe(first.approval.id);
-        },
-      );
-    });
-
-    describe("decide", () => {
-      it.each([
-        [true, "approved"],
-        [false, "rejected"],
-      ] as const)("(approve: %s) stores %s by human", (approve, status) => {
-        seed({});
-        setClock(T1);
-
-        const after = approvals.decide("a1", approve);
-
-        expect(after).toStrictEqual(anApproval({ status, ...decided }));
-        expect(approvals.get("a1")).toStrictEqual(after);
-      });
-
-      it("keeps the given reason and decider", () => {
-        seed({});
-
-        expect(
-          approvals.decide("a1", false, "no", "external:term"),
-        ).toMatchObject({ reason: "no", decidedBy: "external:term" });
-      });
-
-      it("throws for one that is not pending", () => {
-        seed({ status: "approved", ...decided });
-
-        expect(() => approvals.decide("a1", false)).toThrow(
-          "approval a1 is approved, not pending",
-        );
-        expect(approvals.get("a1")?.status).toBe("approved");
-      });
-
-      it("throws for an unknown id", () => {
-        expect(() => approvals.decide("nope", true)).toThrow(
-          "no approval nope",
-        );
-      });
-    });
-
-    describe("dismissThread", () => {
-      it("rejects the thread's open ones and returns them as inserted", () => {
-        const grant = {
-          status: "approved",
-          reason: "yes",
-          decidedAt: T0,
-          decidedBy: "external:term",
-        } as const;
-        seed(
-          { id: "waiting", createdAt: T2 },
-          { id: "grant", createdAt: T0, ...grant },
-          { id: "other", thread: "else" },
-          { id: "no", status: "rejected", ...decided },
-          { id: "spent", status: "used", ...decided },
-        );
-        setClock(T1);
-
-        const dismissed = approvals.dismissThread("chat", "stopped");
-
-        expect(dismissed).toStrictEqual([
-          anApproval({
-            id: "waiting",
-            createdAt: T2,
-            status: "rejected",
-            reason: "dismissed: stopped",
-            decidedAt: T1,
-            decidedBy: "cancel",
-          }),
-          anApproval({
-            id: "grant",
-            createdAt: T0,
-            ...grant,
-            status: "rejected",
-            reason: "dismissed after approval: stopped",
-          }),
-        ]);
-        expect(approvals.get("waiting")).toStrictEqual(dismissed[0]);
-        expect(approvals.get("grant")).toStrictEqual(dismissed[1]);
-        expect(approvals.get("other")?.status).toBe("pending");
-        expect(approvals.get("no")?.reason).toBeUndefined();
-        expect(approvals.get("spent")?.status).toBe("used");
-        expect(approvals.dismissThread("chat", "again")).toEqual([]);
-      });
-    });
-
-    describe("use", () => {
-      it("uses a grant once", () => {
-        seed({ status: "approved", ...decided });
-
-        expect(approvals.use("a1")).toBe(true);
-        expect(approvals.get("a1")?.status).toBe("used");
-        expect(approvals.use("a1")).toBe(false);
-      });
-
-      it("is false for a pending or unknown one", () => {
-        seed({});
-
-        expect(approvals.use("a1")).toBe(false);
-        expect(approvals.use("nope")).toBe(false);
-        expect(approvals.get("a1")?.status).toBe("pending");
       });
     });
   },

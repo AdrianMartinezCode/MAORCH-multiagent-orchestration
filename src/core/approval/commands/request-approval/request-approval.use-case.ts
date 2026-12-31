@@ -20,11 +20,9 @@ export class RequestApprovalUseCase implements RequestApprovalPort {
     const { agent, thread, key } = request;
     const existing = this.approvals.pendingFor(agent, thread, key);
     if (existing) return { approval: existing, created: false };
+    const id = this.ids.approvalId();
     const at = new Date(this.clock.now()).toISOString();
-    const approval = Approval.create(
-      { ...request, id: this.ids.approvalId() },
-      at,
-    );
+    const approval = Approval.create({ ...request, id }, at);
     this.approvals.add(approval);
     return { approval, created: true };
   }

@@ -7,7 +7,7 @@ import type { AskQuestionsCommand } from "./ask-questions.command.ts";
 /** Runs inside the caller's transaction. */
 export class AskQuestionsUseCase implements AskQuestionsPort {
   constructor(
-    private readonly questions: Pick<QuestionRepository, "insert">,
+    private readonly questions: Pick<QuestionRepository, "add">,
     private readonly clock: Pick<Clock, "now">,
   ) {}
 
@@ -15,7 +15,7 @@ export class AskQuestionsUseCase implements AskQuestionsPort {
     return questions.map((fields) => {
       const at = new Date(this.clock.now()).toISOString();
       const question = Question.create(fields, at);
-      this.questions.insert(question);
+      this.questions.add(question);
       return question;
     });
   }

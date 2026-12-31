@@ -11,9 +11,9 @@ function setup() {
 
 it("lists the pending questions of every thread", () => {
   const s = setup();
-  s.questions.insert(aQuestion({ id: "mine" }));
-  s.questions.insert(aQuestion({ id: "other", thread: "elsewhere" }));
-  s.questions.insert(aQuestion({ id: "done", status: "answered" }));
+  s.questions.add(aQuestion({ id: "mine" }));
+  s.questions.add(aQuestion({ id: "other", thread: "elsewhere" }));
+  s.questions.add(aQuestion({ id: "done", status: "answered" }));
   const out = s.list.execute(new ListPendingQuestionsQuery());
   expect(out.map((q) => q.id)).toEqual(["mine", "other"]);
 });

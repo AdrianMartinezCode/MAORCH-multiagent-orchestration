@@ -1,11 +1,7 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type Database from "better-sqlite3";
-import type {
-  NewQuestion,
-  Question,
-} from "../../../core/question/domain/model/question.ts";
+import type { Question } from "../../../core/question/domain/model/question.ts";
 import type { QuestionRepository } from "../../../core/question/ports/out/question.repository.ts";
-import { now } from "./rows.ts";
 
 type Row = {
   id: string;
@@ -80,7 +76,7 @@ const toRow = (q: Question): Row => ({
 export class SqliteQuestionRepository implements QuestionRepository {
   constructor(private readonly db: Database.Database) {}
 
-  insert(question: Question): void {
+  add(question: Question): void {
     this.db
       .prepare(
         `INSERT INTO questions (id, agent, thread, message_id, question, options_json, multiple,
@@ -117,28 +113,6 @@ export class SqliteQuestionRepository implements QuestionRepository {
     ).map(toQuestion);
   }
 
-  // `add`, `answer`, `propose` and `dismissThread` hold rules that are now the
-  // entity's. They go when the callers are switched.
-  add(q: NewQuestion): Question {
-    this.db
-      .prepare(
-        `INSERT INTO questions (id, agent, thread, message_id, question, options_json, multiple,
-                                status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-      )
-      .run(
-        q.id,
-        q.agent,
-        q.thread,
-        q.messageId,
-        q.question,
-        JSON.stringify(q.options),
-        q.multiple ? 1 : 0,
-        now(),
-      );
-    return this.get(q.id) as Question;
-  }
-
   get(id: string): Question | null {
     const row = this.db
       .prepare("SELECT * FROM questions WHERE id = ?")
@@ -153,57 +127,6 @@ export class SqliteQuestionRepository implements QuestionRepository {
           "SELECT * FROM questions WHERE status = 'pending' ORDER BY created_at, rowid",
         )
         .all() as Row[]
-    ).map(toQuestion);
-  }
-
-  answer(
-    id: string,
-    answer: string,
-    by: "human" | "relayed" = "human",
-  ): Question {
-    const res = this.db
-      .prepare(
-        `UPDATE questions SET status = 'answered', answer = ?, answered_at = ?,
-                              answered_by = ?
-         WHERE id = ? AND status = 'pending'`,
-      )
-      .run(answer, now(), by, id);
-    if (res.changes === 0) {
-      throw new Error(
-        this.get(id) ? `question ${id} is answered` : `no question ${id}`,
-      );
-    }
-    return this.get(id) as Question;
-  }
-
-  propose(
-    id: string,
-    p: { choices?: string[]; text?: string; answer: string; by: string },
-  ): Question {
-    const { by, ...rest } = p;
-    const res = this.db
-      .prepare(
-        `UPDATE questions SET proposed_json = ?, proposed_by = ?, proposed_at = ?
-         WHERE id = ? AND status = 'pending'`,
-      )
-      .run(JSON.stringify(rest), by, now(), id);
-    if (res.changes === 0) {
-      throw new Error(
-        this.get(id) ? `question ${id} is answered` : `no question ${id}`,
-      );
-    }
-    return this.get(id) as Question;
-  }
-
-  dismissThread(thread: string): Question[] {
-    return (
-      this.db
-        .prepare(
-          `UPDATE questions SET status = 'answered', answer = NULL, answered_at = ?,
-                                answered_by = 'cancel'
-           WHERE thread = ? AND status = 'pending' RETURNING *`,
-        )
-        .all(now(), thread) as Row[]
     ).map(toQuestion);
   }
 }
