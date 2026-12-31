@@ -65,6 +65,7 @@ import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
+import { questionModule } from "./question.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -228,17 +229,20 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     // Read on each decision, so a changed setting applies to the next one (ADR 0153).
     traceMode: (agent) => modeFor(store.traceSettings.get(), agent),
   });
-  const tasks = taskModule({
-    lifecycle,
-    store,
-    ...gateModule({ gate, store }),
-    ...agentModule({ definitions }),
-    definitions,
-    workspace,
-    clock,
-    ids,
-    events,
-  });
+  const tasks = {
+    ...taskModule({
+      lifecycle,
+      store,
+      ...gateModule({ gate, store }),
+      ...agentModule({ definitions }),
+      definitions,
+      workspace,
+      clock,
+      ids,
+      events,
+    }),
+    ...questionModule({ store, events, clock, message }),
+  };
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
   const app = createApp({

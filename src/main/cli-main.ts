@@ -38,6 +38,7 @@ import { agentModule } from "./agent.module.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
+import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -226,12 +227,21 @@ export async function main(
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
   const message = messageModule({ store, events, clock: systemClock });
-  const tasks = taskLifecycleModule({
+  const question = questionModule({
     store,
     events,
     clock: systemClock,
     message,
   });
+  const tasks = {
+    ...taskLifecycleModule({
+      store,
+      events,
+      clock: systemClock,
+      message,
+    }),
+    ...question,
+  };
   const ctx: CommandContext = {
     store,
     tasks,
@@ -453,7 +463,7 @@ async function taskDeps(
     tasks,
     agentsDir,
   }: Pick<CommandContext, "store" | "agentsDir"> & {
-    tasks: TaskLifecycleModule;
+    tasks: TaskLifecycleModule & QuestionModule;
   },
   db: string,
   worktreesDir?: string,
@@ -471,17 +481,23 @@ async function taskDeps(
   return {
     store,
     // No listeners here, as above.
-    tasks: taskModule({
-      lifecycle: tasks,
-      store,
-      ...gateModule({ gate, store }),
-      ...agentModule({ definitions }),
-      definitions,
-      workspace: gitWorkspace,
-      clock: systemClock,
-      ids: systemIds,
-      events: new EventBus(),
-    }),
+    tasks: {
+      ...taskModule({
+        lifecycle: tasks,
+        store,
+        ...gateModule({ gate, store }),
+        ...agentModule({ definitions }),
+        definitions,
+        workspace: gitWorkspace,
+        clock: systemClock,
+        ids: systemIds,
+        events: new EventBus(),
+      }),
+      answerQuestion: tasks.answerQuestion,
+      confirmAnswer: tasks.confirmAnswer,
+      relayAnswer: tasks.relayAnswer,
+      listPendingQuestions: tasks.listPendingQuestions,
+    },
     gate,
     definitions,
     workspace: gitWorkspace,

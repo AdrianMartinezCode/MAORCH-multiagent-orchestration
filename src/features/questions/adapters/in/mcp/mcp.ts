@@ -3,9 +3,13 @@
 // or applies at once when the human trusts the session (ADR 0146). This file
 // never imports `answerQuestion`; agents are never offered the tool.
 
+import { RelayAnswerCommand } from "../../../../../core/question/commands/relay-answer/relay-answer.command.ts";
+import type { RelayAnswerPort } from "../../../../../core/question/ports/in/relay-answer.port.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
-import { relayAnswer } from "../../../app/relay.ts";
+
+/** All this tool may reach: `answer-question` stays out of an outside session's reach. */
+type RelayDeps = { tasks: { relayAnswer: RelayAnswerPort } };
 
 const strings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((s) => typeof s === "string");
@@ -27,7 +31,7 @@ const ANSWER_QUESTION: ExternalTool = {
     },
     required: ["question_id"],
   },
-  call: async (deps, caller, args) => {
+  call: async (deps: RelayDeps, caller, args) => {
     const { question_id: id, choices, text } = args;
     if (
       typeof id !== "string" ||
@@ -39,10 +43,12 @@ const ANSWER_QUESTION: ExternalTool = {
         "invalid",
       );
     }
-    const { question, taskId, applied } = relayAnswer(deps, caller, id, {
-      ...(choices !== undefined && { choices }),
-      ...(text !== undefined && { text }),
-    });
+    const { question, taskId, applied } = deps.tasks.relayAnswer.execute(
+      new RelayAnswerCommand(caller, id, {
+        ...(choices !== undefined && { choices }),
+        ...(text !== undefined && { text }),
+      }),
+    );
     if (applied) {
       return { id: question.id, status: "answered", answer: question.answer };
     }

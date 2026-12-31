@@ -8,7 +8,9 @@ import type { TurnStep } from "../domain/steps.ts";
 import type { AgentId, Envelope, ToolCall } from "../domain/types.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import { AskQuestionsCommand } from "../question/commands/ask-questions/ask-questions.command.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
+import type { AskQuestionsPort } from "../question/ports/in/ask-questions.port.ts";
 import { ApplyTaskChangesCommand } from "../task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { SettleTaskRunCommand } from "../task/commands/settle-task-run/settle-task-run.command.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
@@ -42,8 +44,9 @@ export type CommitStore = Pick<MessageQueue, "complete" | "enqueue"> &
   TurnRepo &
   Store;
 
-/** What a turn's commit asks of the task entity, inside its transaction. */
+/** What a turn's commit asks of the task and question entities, inside its transaction. */
 export type CommitTasks = {
+  askQuestions: AskQuestionsPort;
   applyTaskChanges: ApplyTaskChangesPort;
   settleTaskRun: SettleTaskRunPort;
   /** Announces the threads the two above ended, after the commit. */
@@ -67,7 +70,9 @@ export function commitTurn(
     const sent = turn.outgoing.map((msg) =>
       store.enqueue({ ...msg, cause: turn.trigger.id }),
     );
-    const asked = (turn.questions ?? []).map((q) => store.questions.add(q));
+    const asked = tasks.askQuestions.execute(
+      new AskQuestionsCommand(turn.questions ?? []),
+    );
     store.steps.save(turn.trigger.id, turn.steps ?? []);
     store.saveTurn({
       messageId: turn.trigger.id,

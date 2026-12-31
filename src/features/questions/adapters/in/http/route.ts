@@ -1,25 +1,34 @@
 import type { Hono } from "hono";
-import type { EventPublisher } from "../../../../../ports/events.ts";
-import {
-  AnswerError,
-  type AnswerPorts,
-  type AnswerTasks,
-  answerQuestion,
-} from "../../../app/answer.ts";
-import { confirmProposal } from "../../../app/relay.ts";
+import { AnswerQuestionCommand } from "../../../../../core/question/commands/answer-question/answer-question.command.ts";
+import { ConfirmAnswerCommand } from "../../../../../core/question/commands/confirm-answer/confirm-answer.command.ts";
+import type { AnswerQuestionPort } from "../../../../../core/question/ports/in/answer-question.port.ts";
+import type { ConfirmAnswerPort } from "../../../../../core/question/ports/in/confirm-answer.port.ts";
+import type { ListPendingQuestionsPort } from "../../../../../core/question/ports/in/list-pending-questions.port.ts";
+import { ListPendingQuestionsQuery } from "../../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 
 const strings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((s) => typeof s === "string");
 
 /**
  * `GET /api/questions` lists pending questions; `POST /api/questions/:id`
- * with `{ choices?, text? }` answers one (ADR 0055).
+ * with `{ choices?, text? }` answers one (ADR 0055). A refusal is answered by
+ * the app's error mapper.
  */
 export function questionRoutes(
   app: Hono,
-  deps: { store: AnswerPorts; tasks: AnswerTasks; events?: EventPublisher },
+  deps: {
+    tasks: {
+      listPendingQuestions: ListPendingQuestionsPort;
+      answerQuestion: AnswerQuestionPort;
+      confirmAnswer: ConfirmAnswerPort;
+    };
+  },
 ): void {
-  app.get("/api/questions", (c) => c.json(deps.store.questions.pending()));
+  app.get("/api/questions", (c) =>
+    c.json(
+      deps.tasks.listPendingQuestions.execute(new ListPendingQuestionsQuery()),
+    ),
+  );
 
   app.post("/api/questions/:id", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<
@@ -37,17 +46,13 @@ export function questionRoutes(
         400,
       );
     }
-    try {
-      const { question } = answerQuestion(deps, c.req.param("id"), {
+    const { question } = deps.tasks.answerQuestion.execute(
+      new AnswerQuestionCommand(c.req.param("id"), {
         ...(choices !== undefined && { choices }),
         ...(text !== undefined && { text }),
-      });
-      return c.json(question);
-    } catch (e) {
-      if (e instanceof AnswerError)
-        return c.json({ error: e.message }, e.status);
-      throw e;
-    }
+      }),
+    );
+    return c.json(question);
   });
 
   // The human's click on a relayed answer (ADR 0144). Page token only, like
@@ -59,17 +64,9 @@ export function questionRoutes(
     if (typeof body?.proposedAt !== "string") {
       return c.json({ error: 'expected JSON { "proposedAt": string }' }, 400);
     }
-    try {
-      const { question } = confirmProposal(
-        deps,
-        c.req.param("id"),
-        body.proposedAt,
-      );
-      return c.json(question);
-    } catch (e) {
-      if (e instanceof AnswerError)
-        return c.json({ error: e.message }, e.status);
-      throw e;
-    }
+    const { question } = deps.tasks.confirmAnswer.execute(
+      new ConfirmAnswerCommand(c.req.param("id"), body.proposedAt),
+    );
+    return c.json(question);
   });
 }
