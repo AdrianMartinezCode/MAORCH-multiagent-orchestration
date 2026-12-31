@@ -14,7 +14,7 @@ import {
   waitForFinal,
 } from "../../../../../core/app/task-service.ts";
 import { describeDecision } from "../../../../../core/domain/gate.ts";
-import { isFinal } from "../../../../../core/domain/task.ts";
+import { isFinal } from "../../../../../core/task/domain/model/task-state.ts";
 import type { Gate } from "../../../../../ports/gate.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
 import type {

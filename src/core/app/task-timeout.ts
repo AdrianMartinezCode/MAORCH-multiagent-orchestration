@@ -2,9 +2,9 @@
 // (ADR 0116). The pieces tasks.ts and the Claude runners share.
 
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Task } from "../../ports/store/task.ts";
-import { taskIdOf } from "../domain/task.ts";
 import type { Envelope } from "../domain/types.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import { taskIdOf } from "../task/domain/model/task-state.ts";
 
 /** Told to the agent on the one resumed turn after a timeout. */
 export const RESUME_NOTE =

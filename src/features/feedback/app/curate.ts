@@ -4,8 +4,8 @@
 
 import { shownTask, subtasksOf } from "../../../core/app/queries/task-views.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {

@@ -7,8 +7,8 @@ import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
 import { emitCancelled } from "../../../../../core/app/dismiss.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { applyTaskOps } from "../../../../../core/app/tasks.ts";
-import { isFinal } from "../../../../../core/domain/task.ts";
 import type { AgentSpec } from "../../../../../core/domain/types.ts";
+import { isFinal } from "../../../../../core/task/domain/model/task-state.ts";
 import {
   buildItem,
   isLabeller,

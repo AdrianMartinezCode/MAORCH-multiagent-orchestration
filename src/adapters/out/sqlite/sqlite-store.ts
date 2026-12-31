@@ -7,6 +7,7 @@ import type {
   Envelope,
   MessageStatus,
 } from "../../../core/domain/types.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
 import type { ApprovalStore } from "../../../ports/store/approval.ts";
@@ -32,7 +33,6 @@ import type { GateTraceSettings } from "../../../ports/store/settings.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import type { SubscriptionStore } from "../../../ports/store/subscription.ts";
-import type { TaskStore } from "../../../ports/store/task.ts";
 import type {
   ThreadSummary,
   ThreadTurnMetrics,
@@ -111,7 +111,7 @@ export class SqliteStore implements Store {
   readonly questions: QuestionStore;
   readonly schedules: ScheduleStore;
   readonly steps: StepStore;
-  readonly tasks: TaskStore;
+  readonly tasks: TaskRepository;
   readonly externals: ExternalStore;
   readonly subscriptions: SubscriptionStore;
   readonly traceSettings: GateTraceSettings;

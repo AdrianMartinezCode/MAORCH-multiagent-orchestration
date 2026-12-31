@@ -4,12 +4,13 @@
 // iteration is the line's `iteration: n/N`, else counted from maker tasks.
 // A verifier's verdict is the first line of its result.
 
-import type { Task, TaskStore } from "../../../ports/store/task.ts";
-import { isFinal } from "../../domain/task.ts";
 import type {
   LoopFile,
   LoopSettings,
 } from "../../domain/workflows/kinds/verification-loop.ts";
+import type { Task } from "../../task/domain/model/task.ts";
+import { isFinal } from "../../task/domain/model/task-state.ts";
+import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import type { WorkflowRunView } from "./workflow-runs.ts";
 
 export type Verdict = "pass" | "fail" | "unknown";
@@ -288,7 +289,7 @@ function chipOf(iterations: LoopIteration[], max: number): string | undefined {
 /** The loop state of each run, in the order of `runs`. */
 export function loopRuns(
   runs: WorkflowRunView[],
-  tasks: Pick<TaskStore, "children">,
+  tasks: Pick<TaskRepository, "children">,
   files: { maker: LoopFile; verifiers: LoopFile[] },
   settings: LoopSettings,
 ): LoopRunView[] {

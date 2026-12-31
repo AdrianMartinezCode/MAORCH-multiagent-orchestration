@@ -15,17 +15,11 @@ import type {
   Repositories,
   Transactional,
 } from "../../ports/store/store.ts";
-import type {
-  Caller,
-  Task,
-  TaskEvent,
-  TaskEventType,
-} from "../../ports/store/task.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Workspace } from "../../ports/workspace.ts";
 import { resolveTarget } from "../domain/address.ts";
+import type { Caller } from "../domain/caller.ts";
 import { describeDecision } from "../domain/gate.ts";
-import { isFinal } from "../domain/task.ts";
 import { MAX_WAIT_SECONDS } from "../domain/task-limits.ts";
 import type {
   Action,
@@ -34,6 +28,12 @@ import type {
   TeamId,
   TeamRole,
 } from "../domain/types.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import type {
+  TaskEvent,
+  TaskEventType,
+} from "../task/domain/model/task-event.ts";
+import { isFinal } from "../task/domain/model/task-state.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";

@@ -9,7 +9,7 @@ import {
 } from "../../../core/app/queries/task-views.ts";
 import { newTaskBudget, siblingSpec } from "../../../core/app/task-guards.ts";
 import { replyVia } from "../../../core/app/tasks.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
 

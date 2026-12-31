@@ -3,8 +3,9 @@
 
 import { registry } from "../../../features/registry.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Caller, Task } from "../../../ports/store/task.ts";
-import { isFinal } from "../../domain/task.ts";
+import type { Caller } from "../../domain/caller.ts";
+import type { Task } from "../../task/domain/model/task.ts";
+import { isFinal } from "../../task/domain/model/task-state.ts";
 import type { TaskServiceDeps } from "../task-service.ts";
 import { taskRelation } from "../tasks.ts";
 

@@ -2,8 +2,8 @@
 // weeks and pass rates. Pure; the facts come from the evals store and the
 // profile says which dimensions are shown.
 import { parseVerdict } from "../../../core/app/queries/verification-loop-runs.ts";
-import type { TaskState } from "../../../core/domain/task.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import { judgeGraderParts } from "../domain/judge.ts";
 import type { Profile } from "../domain/profile.ts";
 import type { CalibrationBasisOf, IsCalibrated } from "../domain/run-view.ts";

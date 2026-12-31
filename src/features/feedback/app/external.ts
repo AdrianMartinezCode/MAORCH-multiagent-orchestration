@@ -4,7 +4,7 @@
 import { subscribe } from "../../../core/app/notices.ts";
 import { shownTask as shown } from "../../../core/app/queries/task-views.ts";
 import { TaskError } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
 import { giveFeedback, listFeedback } from "./service.ts";

@@ -9,14 +9,15 @@ import {
   TaskError,
   type TaskServiceDeps,
 } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Caller, Task } from "../../../ports/store/task.ts";
 import {
   CATEGORIES,
   FEEDBACK_STATUSES,

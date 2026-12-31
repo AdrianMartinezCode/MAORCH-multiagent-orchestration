@@ -6,7 +6,6 @@ import { existsSync, statSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
-import { FINAL_STATES, taskIdOf } from "../../../core/domain/task.ts";
 import {
   type InstanceName,
   type Outcome,
@@ -19,9 +18,13 @@ import {
   scanPublished,
   tipOutcome,
 } from "../../../core/domain/worktree-sweep.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
+import {
+  FINAL_STATES,
+  taskIdOf,
+} from "../../../core/task/domain/model/task-state.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Task } from "../../../ports/store/task.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {

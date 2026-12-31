@@ -10,8 +10,8 @@ import type {
   Interceptor,
 } from "../../../core/app/chain/types.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { isFinal } from "../../../core/domain/task.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import {
   listTopics,

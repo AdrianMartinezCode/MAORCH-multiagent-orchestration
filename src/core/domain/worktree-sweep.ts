@@ -1,8 +1,9 @@
 // The pure rules of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md): what agentbus made, what may happen to a
 // commit, and what a push may carry. Reading and changing git are adapters.
+
+import { taskIdOf } from "../task/domain/model/task-state.ts";
 import { qualified } from "./plugin-ids.ts";
-import { taskIdOf } from "./task.ts";
 import type { AgentId } from "./types.ts";
 
 /** An instance worktree or its branch, by name. */

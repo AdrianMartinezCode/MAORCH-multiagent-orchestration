@@ -1,21 +1,20 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
+import type { Caller } from "../../../core/domain/caller.ts";
+import type { AgentId } from "../../../core/domain/types.ts";
+import type { NewTask, Task } from "../../../core/task/domain/model/task.ts";
+import type {
+  TaskEvent,
+  TaskEventType,
+} from "../../../core/task/domain/model/task-event.ts";
+import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import {
   canMove,
   FINAL_STATES,
   taskThread,
-} from "../../../core/domain/task.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
-import type {
-  Caller,
-  NewTask,
-  Task,
-  TaskEvent,
-  TaskEventType,
-  TaskState,
-  TaskStore,
-} from "../../../ports/store/task.ts";
+} from "../../../core/task/domain/model/task-state.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { now } from "./rows.ts";
 
 export const newTaskId = () => `t_${randomBytes(4).toString("hex")}`;
@@ -79,7 +78,7 @@ const toEvent = (r: EventRow): TaskEvent => ({
 /** Guards against a corrupt parent loop when walking the chain. */
 const MAX_CHAIN = 64;
 
-export class SqliteTasks implements TaskStore {
+export class SqliteTasks implements TaskRepository {
   constructor(private readonly db: Database.Database) {}
 
   create(t: NewTask): Task {

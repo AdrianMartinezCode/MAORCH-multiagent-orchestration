@@ -3,8 +3,8 @@
 // worktree and by memory to name the project.
 
 import type { Repositories } from "../../ports/store/store.ts";
-import { taskIdOf } from "../domain/task.ts";
 import type { AgentSpec } from "../domain/types.ts";
+import { taskIdOf } from "../task/domain/model/task-state.ts";
 
 /** The repo a turn of `spec` in `thread` works on, or null when it has none. */
 export function workspaceOf(

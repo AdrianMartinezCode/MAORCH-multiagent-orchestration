@@ -2,8 +2,8 @@
 // a finished subtask it asked for. The rating is stored as source agent, status
 // noted, and never triaged. Gated as `rate_task(TaskId)`.
 
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 import { CATEGORIES, RATINGS } from "../domain/values.ts";
 import { rateSubtask } from "./service.ts";

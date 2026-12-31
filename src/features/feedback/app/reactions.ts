@@ -6,13 +6,14 @@
 
 import { isSessionId } from "../../../core/app/notices.ts";
 import { readableTask } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Caller, Task } from "../../../ports/store/task.ts";
 import type { Candidate, ReactionReader, Reading } from "../ports/reader.ts";
 import type {
   FeedbackRepos,

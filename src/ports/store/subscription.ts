@@ -1,5 +1,5 @@
 // What outside sessions follow, and how far each was told (ADR 0118).
-import type { Caller } from "./task.ts";
+import type { Caller } from "../../core/domain/caller.ts";
 
 /** An outside caller in one Claude session; `session` is "" without a session id. */
 export type Subscriber = { caller: Caller; session: string };

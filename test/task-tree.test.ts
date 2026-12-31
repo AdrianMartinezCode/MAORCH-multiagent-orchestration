@@ -8,8 +8,8 @@ import {
   settleAfterFailure,
   taskRelation,
 } from "../src/core/app/tasks.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import type { Caller } from "../src/ports/store/task.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 

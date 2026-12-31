@@ -3,12 +3,12 @@
 // rating anyone gave on purpose. Reading the reaction is not done here.
 
 import { readableTask } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Caller } from "../../../ports/store/task.ts";
 import type { Feedback, FeedbackRepos, Rating } from "../ports/store.ts";
 import { TEXT_MAX } from "./service.ts";
 

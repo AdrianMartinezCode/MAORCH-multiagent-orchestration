@@ -3,10 +3,11 @@
 import type { Definitions } from "../../ports/definitions.ts";
 import type { TaskFacts } from "../../ports/gate.ts";
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Caller, Task } from "../../ports/store/task.ts";
 import type { Workspace } from "../../ports/workspace.ts";
-import { isFinal, taskIdOf } from "../domain/task.ts";
+import type { Caller } from "../domain/caller.ts";
 import type { Action, AgentSpec } from "../domain/types.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import { isFinal, taskIdOf } from "../task/domain/model/task-state.ts";
 
 /** What the parent task still has to give: budget minus cost minus what open children hold. */
 export function budgetLeft(

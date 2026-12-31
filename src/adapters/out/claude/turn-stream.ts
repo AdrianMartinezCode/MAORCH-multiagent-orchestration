@@ -8,7 +8,7 @@ import {
   type TurnMetrics,
 } from "../../../core/domain/metrics.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type {
   SessionRepo,

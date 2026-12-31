@@ -6,7 +6,7 @@ import type { Approval } from "../../ports/store/approval.ts";
 import type { Question } from "../../ports/store/question.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import { taskIdOf } from "../domain/task.ts";
+import { taskIdOf } from "../task/domain/model/task-state.ts";
 import type { CancelRegistry } from "./cancel.ts";
 
 export type Dismissed = { approvals: Approval[]; questions: Question[] };

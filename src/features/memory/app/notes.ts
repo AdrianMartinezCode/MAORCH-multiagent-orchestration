@@ -2,7 +2,7 @@
 // note, where it came from, and a lookup by id inside one agent's folder.
 import { join } from "node:path";
 import { TaskError } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { Transactional } from "../../../ports/store/store.ts";

@@ -1,6 +1,6 @@
 import { emitCancelled } from "../../../core/app/dismiss.ts";
 import { applyTaskOps } from "../../../core/app/tasks.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
 import { PluginError } from "../domain/plugin.ts";
 import { entryOf, type PluginsDeps } from "./deps.ts";
 

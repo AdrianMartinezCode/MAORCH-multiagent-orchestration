@@ -8,6 +8,7 @@
 // query ports) and `Pick<Repositories, "tasks" | ...>` for the entity
 // repositories. `Store` is all of them, for the composition root and tests.
 
+import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { AgentDetailsQueries } from "./agent-activity.ts";
 import type { ApprovalStore } from "./approval.ts";
 import type { AuditLog } from "./audit.ts";
@@ -23,7 +24,6 @@ import type { SessionRepo } from "./session.ts";
 import type { GateTraceSettings, GateTraces } from "./settings.ts";
 import type { StepStore } from "./step.ts";
 import type { SubscriptionStore } from "./subscription.ts";
-import type { TaskStore } from "./task.ts";
 import type { ThreadQueries } from "./thread.ts";
 import type { TurnRepo } from "./turn.ts";
 
@@ -44,7 +44,7 @@ export interface Repositories {
   /** Steps of committed turns (ADR 0045). */
   readonly steps: StepStore;
   /** Tasks and their stored event log (ADR 0064). */
-  readonly tasks: TaskStore;
+  readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
   readonly externals: ExternalStore;
   /** What outside sessions follow (ADR 0118). */

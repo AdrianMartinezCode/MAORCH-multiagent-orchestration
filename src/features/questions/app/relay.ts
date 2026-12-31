@@ -6,11 +6,11 @@
 
 import { staleThread } from "../../../core/app/dismiss.ts";
 import { readableTask, TaskError } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { Question } from "../../../ports/store/question.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Caller } from "../../../ports/store/task.ts";
 import {
   AnswerError,
   type AnswerPorts,

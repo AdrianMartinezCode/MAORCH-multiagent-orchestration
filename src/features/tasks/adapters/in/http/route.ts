@@ -15,7 +15,7 @@ import {
   TaskError,
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
-import { isFinal } from "../../../../../core/domain/task.ts";
+import { isFinal } from "../../../../../core/task/domain/model/task-state.ts";
 
 const STATUS = {
   not_found: 404,

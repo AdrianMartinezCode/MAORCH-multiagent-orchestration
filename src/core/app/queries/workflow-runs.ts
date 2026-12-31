@@ -3,8 +3,6 @@
 // `Workflow: <name>`.
 
 import type { Definitions } from "../../../ports/definitions.ts";
-import type { Task, TaskStore } from "../../../ports/store/task.ts";
-import { isFinal } from "../../domain/task.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
@@ -14,6 +12,9 @@ import {
   workflowRequest,
 } from "../../domain/workflows/title.ts";
 import type { Workflow } from "../../domain/workflows/workflow.ts";
+import type { Task } from "../../task/domain/model/task.ts";
+import { isFinal } from "../../task/domain/model/task-state.ts";
+import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import {
   type KindRunStep,
   type KindStore,
@@ -49,7 +50,7 @@ export class RunReader {
   private readonly wfByName = new Map<string, Workflow | null>();
 
   constructor(
-    private readonly store: KindStore & { tasks: TaskStore },
+    private readonly store: KindStore & { tasks: TaskRepository },
     private readonly defs: Definitions,
     listing?: WorkflowListing,
   ) {

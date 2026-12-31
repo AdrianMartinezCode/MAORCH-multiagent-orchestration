@@ -6,7 +6,7 @@ import { createApp } from "../src/adapters/in/http/app.ts";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { feedSince, milestoneLine } from "../src/core/app/task-feed.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";

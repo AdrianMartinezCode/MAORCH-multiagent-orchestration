@@ -3,10 +3,11 @@
 // (whichever is newer), its dependency level, the steps running or next, and
 // what each revision added or dropped.
 
-import { isFinal } from "../../../core/domain/task.ts";
 import type { AdaptiveSettings } from "../../../core/domain/workflows/adaptive-settings.ts";
 import { workflowRequest } from "../../../core/domain/workflows/title.ts";
-import type { Task, TaskStore } from "../../../ports/store/task.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
+import { isFinal } from "../../../core/task/domain/model/task-state.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type {
   PlanApproval,
   PlanStep,
@@ -115,7 +116,7 @@ function levels(steps: PlanStep[]): Map<string, number> {
 /** Each step's status and note: the newer of its mark and its newest subtask. */
 export function stepStatuses(
   plan: StoredPlan,
-  tasks: Pick<TaskStore, "children">,
+  tasks: Pick<TaskRepository, "children">,
 ): Map<string, { status: StepStatus; note?: string; subtask?: string }> {
   const steps = plan.revisions.at(-1)?.steps ?? [];
   const newest = new Map<string, Task>();
@@ -143,7 +144,7 @@ export function stepStatuses(
 export function planView(
   plan: StoredPlan,
   st: AdaptiveSettings | undefined,
-  tasks: Pick<TaskStore, "children" | "get">,
+  tasks: Pick<TaskRepository, "children" | "get">,
 ): PlanView {
   const last = plan.revisions.at(-1);
   const steps = last?.steps ?? [];

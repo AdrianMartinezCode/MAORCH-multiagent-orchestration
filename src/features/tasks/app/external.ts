@@ -18,7 +18,7 @@ import {
   waitForFinal,
   watchTask,
 } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { taskIdOf } from "../../../core/task/domain/model/task-state.ts";
 import type { ExternalPart, ExternalTool } from "../../types.ts";
 import {
   EXTERNAL_TASK_SPECS,

@@ -10,7 +10,7 @@ import {
   newTaskBudget,
   siblingSpec,
 } from "../../../../../core/app/task-guards.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import { taskIdOf } from "../../../../../core/task/domain/model/task-state.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../app/field.ts";
 import {

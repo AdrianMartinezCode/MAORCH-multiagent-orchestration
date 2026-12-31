@@ -11,8 +11,10 @@ import type {
   Subscription,
   SubscriptionLevel,
 } from "../../ports/store/subscription.ts";
-import type { Caller, Task, TaskEvent } from "../../ports/store/task.ts";
-import { isFinal, taskIdOf } from "../domain/task.ts";
+import type { Caller } from "../domain/caller.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import type { TaskEvent } from "../task/domain/model/task-event.ts";
+import { isFinal, taskIdOf } from "../task/domain/model/task-state.ts";
 import { summarize } from "./approvals.ts";
 import { milestoneLine } from "./task-feed.ts";
 import { TaskError } from "./task-service.ts";

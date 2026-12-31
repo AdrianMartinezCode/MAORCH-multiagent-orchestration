@@ -54,6 +54,9 @@ export type {
   LoopFile,
   LoopSettings,
 } from "../core/domain/workflows/kinds/verification-loop.ts";
+export type { Task } from "../core/task/domain/model/task.ts";
+export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
+export type { TaskState } from "../core/task/domain/model/task-state.ts";
 // The adaptive kind's plan view (ADR 0120).
 export type {
   AdaptiveKindView,
@@ -78,7 +81,6 @@ export type {
 } from "../ports/store/metrics.ts";
 export type { Question } from "../ports/store/question.ts";
 export type { StoredMessage } from "../ports/store/queue.ts";
-export type { Task, TaskEvent, TaskState } from "../ports/store/task.ts";
 export type { ThreadSummary } from "../ports/store/thread.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/app/list.ts";

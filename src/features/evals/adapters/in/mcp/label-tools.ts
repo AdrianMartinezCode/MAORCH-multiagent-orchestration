@@ -6,7 +6,7 @@
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import { taskIdOf } from "../../../../../core/task/domain/model/task-state.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { labelsEvals } from "../../../app/field.ts";
 import {

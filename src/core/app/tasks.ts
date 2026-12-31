@@ -10,10 +10,12 @@ import type {
   Store,
   Transactional,
 } from "../../ports/store/store.ts";
-import type { Caller, Task, TaskState } from "../../ports/store/task.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
-import { canMove, isFinal, taskIdOf } from "../domain/task.ts";
+import type { Caller } from "../domain/caller.ts";
 import type { Action, AgentId, Envelope, TeamId } from "../domain/types.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import type { TaskState } from "../task/domain/model/task-state.ts";
+import { canMove, isFinal, taskIdOf } from "../task/domain/model/task-state.ts";
 import {
   type CancelledThread,
   changed,
