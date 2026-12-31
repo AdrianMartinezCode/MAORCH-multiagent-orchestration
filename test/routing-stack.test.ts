@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type FakeOpenAI, startFakeOpenAI } from "../scripts/fake-openai.ts";
-import type { AgentDetails } from "../src/adapters/in/http/agent-route.ts";
+import type { AgentDetails } from "../src/adapters/in/http/agent/agent-details.response.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
