@@ -7,8 +7,6 @@
 import { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
 import type { Fact, PrologEngine } from "./engine.ts";
 
-export { ActionInputError };
-
 /** The facts that come with a decision (facts.ts `contextFacts`) and `granted/0`. */
 export const DECISION_FACTS: ReadonlySet<string> = new Set([
   "tainted/0",

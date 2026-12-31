@@ -5,7 +5,6 @@
 // before the block ends; the next live decision asserts its own full set.
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
 import { UnknownGateAgentError } from "../../../core/gate/domain/errors/unknown-gate-agent.error.ts";
 import type {
   ExplainRequest,

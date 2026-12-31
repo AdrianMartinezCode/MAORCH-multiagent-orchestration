@@ -24,7 +24,7 @@ export type TraceSettingsReport = {
   stats: TraceStats;
 };
 
-export const MODES: readonly Mode[] = ["off", "non_allow", "all"];
+const MODES: readonly Mode[] = ["off", "non_allow", "all"];
 
 const isMode = (v: unknown): v is Mode => MODES.some((mode) => mode === v);
 
