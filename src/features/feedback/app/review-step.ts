@@ -10,7 +10,7 @@ import type {
   Interceptor,
 } from "../../../core/app/chain/types.ts";
 import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
-import { ListApprovalsQuery } from "../../../core/approval/queries/list-approvals/list-approvals.query.ts";
+import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GateInput } from "../../../ports/gate.ts";
@@ -92,15 +92,15 @@ async function review(
   next: () => Promise<void>,
 ) {
   const { ctx } = state;
-  const { store, actionKeys, list, grant } = ctx.approvals;
+  const { store, actionKeys, listPending, grant } = ctx.approvals;
   const input = state.input as GateInput;
   const feedback = store.feedback.get(action.feedbackId);
   const task = feedback?.triageTaskId;
   if (!feedback || !task) return next();
 
   const key = actionKeys.keyOf(input);
-  const cards = list
-    .execute(new ListApprovalsQuery())
+  const cards = listPending
+    .execute(new ListPendingApprovalsQuery())
     .filter((a) => a.agent === input.agent);
   if (cards.some((a) => a.key === key)) return next();
 

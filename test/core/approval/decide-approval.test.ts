@@ -4,11 +4,18 @@ import { DecideApprovalUseCase } from "../../../src/core/approval/commands/decid
 import { ApprovalNotFoundError } from "../../../src/core/approval/domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../../src/core/approval/domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../../src/core/approval/domain/errors/approval-stale.error.ts";
+import { ApprovalsNotGrantedError } from "../../../src/core/approval/domain/errors/approvals-not-granted.error.ts";
+import { PendingApprovalNotFoundError } from "../../../src/core/approval/domain/errors/pending-approval-not-found.error.ts";
 import { Approval } from "../../../src/core/approval/domain/model/approval.ts";
+import { CheckApprovalGrantUseCase } from "../../../src/core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
+import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import type { EndedThread } from "../../../src/core/message/domain/model/ended-thread.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
+import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
+import { Task } from "../../../src/core/task/domain/model/task.ts";
 import { aMessage } from "../fakes/a-message.ts";
+import { aTask } from "../fakes/a-task.ts";
 import { anApproval } from "../fakes/an-approval.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
@@ -65,6 +72,28 @@ function setup(over: Partial<Approval> = {}) {
   };
   const asked: string[] = [];
   const announced: EndedThread[][] = [];
+  const granted = new Set(["x"]);
+  const grantAsked: Caller[] = [];
+  const checkGrant = new CheckApprovalGrantUseCase({
+    get: (name) => ({
+      name,
+      canApprove: granted.has(name),
+      trustsAnswers: false,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }),
+  });
+  // The caller's trees hold every task but t_other.
+  const listApprovals = new ListApprovalsUseCase(
+    { execute: () => approvals.pending() },
+    { execute: () => null },
+    {
+      execute: ({ id }) => {
+        if (id === "t_other") throw new TaskNotFoundError(id);
+        return { task: aTask({ id }), events: [] };
+      },
+    },
+  );
+  const listAsked: (Caller | undefined)[] = [];
   const useCase = new DecideApprovalUseCase(
     approvals,
     messages,
@@ -83,6 +112,18 @@ function setup(over: Partial<Approval> = {}) {
     },
     clock,
     events,
+    {
+      execute: (query) => {
+        grantAsked.push(query.caller);
+        return checkGrant.execute(query);
+      },
+    },
+    {
+      execute: (query) => {
+        listAsked.push(query.caller);
+        return listApprovals.execute(query);
+      },
+    },
   );
   const decide = (
     approve: boolean,
@@ -100,6 +141,9 @@ function setup(over: Partial<Approval> = {}) {
     stale,
     asked,
     announced,
+    granted,
+    grantAsked,
+    listAsked,
     decide,
   };
 }
@@ -181,7 +225,8 @@ describe("DecideApprovalUseCase", () => {
   ] as const)(
     "words the message for approve=%s reason=%s by %s",
     (approve, reason, caller, body) => {
-      const { decide } = setup();
+      // A task thread: an outside caller is shown no other.
+      const { decide } = setup({ thread: Task.threadOf("t_1") });
 
       const decided = decide(approve, reason, caller);
 
@@ -253,5 +298,81 @@ describe("DecideApprovalUseCase", () => {
 
     expect(() => decide(true)).toThrow(ApprovalNotPendingError);
     expect(messages.messages).toHaveLength(2);
+  });
+
+  it("refuses a caller without the grant", () => {
+    const { approvals, approval, messages, events, granted, decide } = setup({
+      thread: Task.threadOf("t_1"),
+    });
+    granted.clear();
+
+    expect(() => decide(true, undefined, "external:x")).toThrow(
+      ApprovalsNotGrantedError,
+    );
+    expect(approvals.items).toStrictEqual([approval]);
+    expect(messages.messages).toHaveLength(1);
+    expect(events.emitted).toEqual([]);
+  });
+
+  it("refuses a caller without the grant before an unknown id", () => {
+    const { granted, decide } = setup();
+    granted.clear();
+
+    expect(() => decide(true, undefined, "external:x", "nope")).toThrow(
+      ApprovalsNotGrantedError,
+    );
+  });
+
+  it.each([
+    ["an unknown id", "nope", {}],
+    ["another tree's approval", "a1", { thread: Task.threadOf("t_other") }],
+    ["an already decided approval", "a1", { status: "approved" }],
+  ] as const)("refuses a granted caller %s as not found", (_, id, over) => {
+    const t = setup({ thread: Task.threadOf("t_1"), ...over });
+    const before = structuredClone(t.approvals.items);
+
+    expect(() => t.decide(true, undefined, "external:x", id)).toThrow(
+      PendingApprovalNotFoundError,
+    );
+    expect(t.approvals.items).toStrictEqual(before);
+    expect(t.messages.messages).toHaveLength(1);
+    expect(t.asked).toEqual([]);
+    expect(t.announced).toEqual([]);
+    expect(t.events.emitted).toEqual([]);
+  });
+
+  it("reads the grant on every call", () => {
+    const thread = Task.threadOf("t_1");
+    const { approvals, granted, decide } = setup({ thread });
+    approvals.add(anApproval({ id: "a2", thread }));
+    decide(true, undefined, "external:x");
+    granted.clear();
+
+    expect(() => decide(true, undefined, "external:x", "a2")).toThrow(
+      ApprovalsNotGrantedError,
+    );
+    expect(approvals.get("a2")?.status).toBe("pending");
+  });
+
+  it("lets a granted caller decide what it is shown, asking both", () => {
+    const t = setup({ thread: Task.threadOf("t_1") });
+
+    const { approval } = t.decide(true, undefined, "external:x");
+
+    expect(approval).toMatchObject({
+      status: "approved",
+      decidedBy: "external:x",
+    });
+    expect(t.grantAsked).toEqual(["external:x"]);
+    expect(t.listAsked).toEqual(["external:x"]);
+  });
+
+  it("asks neither the grant nor the list for the human", () => {
+    const { grantAsked, listAsked, decide } = setup();
+
+    decide(true);
+
+    expect(grantAsked).toEqual([]);
+    expect(listAsked).toEqual([]);
   });
 });

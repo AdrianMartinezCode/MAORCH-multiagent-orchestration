@@ -1,6 +1,7 @@
 import type { Clock } from "../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../ports/events.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
+import type { Caller } from "../../../domain/caller.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
@@ -9,12 +10,18 @@ import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../domain/errors/approval-stale.error.ts";
+import { ApprovalsNotGrantedError } from "../../domain/errors/approvals-not-granted.error.ts";
+import { PendingApprovalNotFoundError } from "../../domain/errors/pending-approval-not-found.error.ts";
 import { Approval } from "../../domain/model/approval.ts";
+import type { CheckApprovalGrantPort } from "../../ports/in/check-approval-grant.port.ts";
 import type {
   DecideApprovalPort,
   DecidedApproval,
 } from "../../ports/in/decide-approval.port.ts";
+import type { ListApprovalsPort } from "../../ports/in/list-approvals.port.ts";
 import type { ApprovalRepository } from "../../ports/out/approval.repository.ts";
+import { CheckApprovalGrantQuery } from "../../queries/check-approval-grant/check-approval-grant.query.ts";
+import { ListApprovalsQuery } from "../../queries/list-approvals/list-approvals.query.ts";
 import type { DecideApprovalCommand } from "./decide-approval.command.ts";
 
 export class DecideApprovalUseCase implements DecideApprovalPort {
@@ -26,6 +33,8 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
     private readonly events: EventPublisher,
+    private readonly checkApprovalGrant: CheckApprovalGrantPort,
+    private readonly listApprovals: ListApprovalsPort,
   ) {}
 
   execute(command: DecideApprovalCommand): DecidedApproval {
@@ -43,7 +52,20 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     return { approval, message };
   }
 
+  /** An outside caller decides only with a grant, and only what it is shown (ADR 0093). */
+  private checkOutside(caller: Caller, id: string): void {
+    if (caller === "human") return;
+    if (!this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller))) {
+      throw new ApprovalsNotGrantedError(caller);
+    }
+    const shown = this.listApprovals.execute(new ListApprovalsQuery(caller));
+    if (!shown.some((a) => a.id === id)) {
+      throw new PendingApprovalNotFoundError(id);
+    }
+  }
+
   private decide({ caller, id, approve, reason }: DecideApprovalCommand) {
+    this.checkOutside(caller, id);
     const waiting = this.approvals.get(id);
     if (!waiting) throw new ApprovalNotFoundError(id);
     const stale =

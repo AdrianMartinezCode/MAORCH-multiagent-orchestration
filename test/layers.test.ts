@@ -847,6 +847,43 @@ it("a store import can be listed as an old name until it is gone", () => {
   ]);
 });
 
+it("no mcp file answers a question as the human", () => {
+  const question = "src/core/question";
+  const files3 = (useCase: string) => [
+    `${question}/ports/in/${useCase}.port.ts`,
+    `${question}/commands/${useCase}/${useCase}.command.ts`,
+    `${question}/commands/${useCase}/${useCase}.use-case.ts`,
+  ];
+  const refused = [
+    ...files3("answer-question"),
+    ...files3("confirm-answer"),
+  ].sort();
+  const mcp = "src/adapters/in/mcp/question/a.ts";
+  const typed = "src/adapters/in/mcp/b.ts";
+  const http = "src/adapters/in/http/question/a.ts";
+  const files = {
+    [mcp]: importing(mcp, [...refused, ...files3("relay-answer")]),
+    [typed]: refused
+      .map((target) => {
+        const rel = posix.relative(posix.dirname(typed), target);
+        return `import type { A } from "./${rel}";`;
+      })
+      .join("\n"),
+    [http]: importing(http, refused),
+  };
+  // A use case import already breaks the `import` rule; not asserted here.
+  const got = findViolations(files).filter(
+    (line) => !(line.startsWith("import: ") && line.endsWith(".use-case.ts")),
+  );
+  expect(got).toEqual(
+    [mcp, typed]
+      .flatMap((file) =>
+        refused.map((target) => `outside-answer: ${file} -> ${target}`),
+      )
+      .sort(),
+  );
+});
+
 it("an entry point sits in the folder of the entity that owns it", () => {
   const http = "src/adapters/in/http";
   const mcp = "src/adapters/in/mcp";

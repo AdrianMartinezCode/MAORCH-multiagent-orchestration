@@ -17,6 +17,7 @@ import type { CheckApprovalGrantPort } from "../approval/ports/in/check-approval
 import type { DecideApprovalPort } from "../approval/ports/in/decide-approval.port.ts";
 import type { GrantApprovalPort } from "../approval/ports/in/grant-approval.port.ts";
 import type { ListApprovalsPort } from "../approval/ports/in/list-approvals.port.ts";
+import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
 import type { Agent } from "../domain/agent.ts";
@@ -58,6 +59,9 @@ export type ApprovalUseCases = {
   settle: SettleApprovalPort;
   decide: DecideApprovalPort;
   grant: GrantApprovalPort;
+  /** Every pending request: the human's list. */
+  listPending: ListPendingApprovalsPort;
+  /** Those an outside caller may see. */
   list: ListApprovalsPort;
   checkGrant: CheckApprovalGrantPort;
   /** What a grant matches, for a caller that compares requests. */

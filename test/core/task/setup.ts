@@ -1,8 +1,10 @@
 import { DismissApprovalsUseCase } from "../../../src/core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
+import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
 import { CancelSubtasksUseCase } from "../../../src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
 import { CancelThreadTaskUseCase } from "../../../src/core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
@@ -107,8 +109,8 @@ export function setup() {
       tasks,
       moveTask,
       queue,
-      approvals,
-      questions,
+      new ListPendingApprovalsUseCase(approvals),
+      new ListPendingQuestionsUseCase(questions),
       holds,
       charge,
       fail,

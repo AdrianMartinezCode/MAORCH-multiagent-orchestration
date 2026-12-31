@@ -11,6 +11,7 @@ import { RequestApprovalUseCase } from "../core/approval/commands/request-approv
 import { SettleApprovalUseCase } from "../core/approval/commands/settle-approval/settle-approval.use-case.ts";
 import { CheckApprovalGrantUseCase } from "../core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import { ListApprovalsUseCase } from "../core/approval/queries/list-approvals/list-approvals.use-case.ts";
+import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
@@ -41,8 +42,16 @@ export function approvalModule({
   const unitOfWork = new SqliteUnitOfWork(store);
   const actionKeys = new SwiplActionKeyFactory();
   const request = new RequestApprovalUseCase(approvals, ids, clock);
+  const listPending = new ListPendingApprovalsUseCase(approvals);
+  const list = new ListApprovalsUseCase(
+    listPending,
+    message.checkThreadEnded,
+    tasks.getTask,
+  );
+  const checkGrant = new CheckApprovalGrantUseCase(externals);
   return {
     actionKeys,
+    listPending,
     settle: new SettleApprovalUseCase(
       approvals,
       unitOfWork,
@@ -58,13 +67,11 @@ export function approvalModule({
       message.announceEndedThreads,
       clock,
       events,
+      checkGrant,
+      list,
     ),
     grant: new GrantApprovalUseCase(approvals, request, clock),
-    list: new ListApprovalsUseCase(
-      approvals,
-      message.checkThreadEnded,
-      tasks.getTask,
-    ),
-    checkGrant: new CheckApprovalGrantUseCase(externals),
+    list,
+    checkGrant,
   };
 }

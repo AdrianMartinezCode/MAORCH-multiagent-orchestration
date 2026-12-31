@@ -4,6 +4,8 @@
 
 import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
 import { CancelSubtasksUseCase } from "../core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
 import { CancelThreadTaskUseCase } from "../core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
@@ -107,8 +109,8 @@ export function taskLifecycleModule({
       tasks,
       moveTask,
       store,
-      approvals,
-      questions,
+      new ListPendingApprovalsUseCase(approvals),
+      new ListPendingQuestionsUseCase(questions),
       new RegistryTaskHoldReader(store),
       chargeTask,
       failTask,

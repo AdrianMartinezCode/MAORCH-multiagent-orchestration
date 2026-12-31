@@ -1,12 +1,13 @@
-// Asking the human a question and answering it (ADR 0055) as a feature
-// module (ADR 0133). The questions store, their use cases, the `ask_human`
-// tool and the held-questions list saved with the turn are in core.
+// Questions in the feature registry (ADR 0055, 0133): the `ask_human` tool of a
+// turn, answer_question, /api/questions, pnpm cli questions and answer, and the
+// migration of a relayed answer. The code is in the core and the adapters
+// (ADR 0206); this entry goes when the registry's static list does.
+import { QUESTIONS_CLI } from "../../adapters/in/cli/question/question.commands.ts";
+import { questionRoutes } from "../../adapters/in/http/question/question.routes.ts";
+import { QUESTIONS_EXTERNAL } from "../../adapters/in/mcp/question/question.tools.ts";
+import { QUESTIONS_MIGRATION } from "../../adapters/out/sqlite/question-migration.ts";
 import { QUESTIONS_TOOLS } from "../../core/engine/question-tools/question-tools.ts";
 import { defineFeature } from "../adapter-types.ts";
-import { QUESTIONS_CLI } from "./adapters/in/cli/cli.ts";
-import { questionRoutes } from "./adapters/in/http/route.ts";
-import { QUESTIONS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
-import { QUESTIONS_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 
 export const questions = defineFeature({
   id: "questions",

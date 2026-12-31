@@ -131,6 +131,7 @@ export const decideApproval = (
   const all = whole(store);
   const ended =
     tasks ?? messageModule({ store: all, events, clock: systemClock });
+  const { checkGrant, list } = approvalApi({ store, events });
   return new DecideApprovalUseCase(
     all.approvals,
     all,
@@ -139,6 +140,8 @@ export const decideApproval = (
     ended.announceEndedThreads,
     systemClock,
     events,
+    checkGrant,
+    list,
   ).execute(new DecideApprovalCommand(by, id, approve, reason));
 };
 
