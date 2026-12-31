@@ -353,7 +353,9 @@ describe("worktrees", () => {
       return run(wt, "rev-parse", "HEAD");
     };
     const inner = commitIn("inner", "work\n");
-    const url = "https://user:hunter2@host.example/x\n";
+    // Built by concatenation, so this file holds no password. Not a host
+    // reserved for examples, which the scan lets through.
+    const url = "https://user:" + "hunter2@db.internal/x\n";
     const outer = commitIn("outer", url, inner);
 
     const { out } = await cli("worktrees", "--json");

@@ -375,4 +375,16 @@ describe("the draft PR's text", () => {
     expect(body).toContain("3");
     expect(body).not.toContain("audio");
   });
+
+  it("names the branch instead of the thread when given one", () => {
+    const { body } = prText({
+      agent: "builder",
+      thread: "builder-some-fix",
+      branch: "agent/builder-some-fix",
+      commits: 1,
+      subject: "fix: x",
+    });
+    expect(body.split("\n")).toContain("- Branch: agent/builder-some-fix");
+    expect(body).not.toContain("Thread:");
+  });
 });

@@ -6,18 +6,18 @@ import { existsSync } from "node:fs";
 import { appendFile, mkdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
+import type { AgentId } from "../../../core/domain/types.ts";
 import {
+  agentbusBranch,
   type InstanceName,
-  parseAgentBranch,
   parseWorktreeFolder,
-  prText,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
   sameRepo,
-  scanPublished,
 } from "../../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
+  CutShort,
   commitTimes,
   type Gh,
   git,
@@ -33,10 +33,12 @@ import {
   diskTime,
   folderBlockers,
   holds,
+  huntCheck,
   KEPT_TASK,
   MAX_OPEN_SWEEP_PRS,
+  movedAside,
   outcomeOf,
-  pushTarget,
+  pullRequestFor,
   type SweepItem,
   type SweepPlan,
   type SweepStore,
@@ -48,7 +50,7 @@ import { markRemoving } from "./worktree.ts";
 export type ApplyDeps = {
   store: SweepStore;
   gh: Gh;
-  /** Where an untracked `runs/` goes: `<filesDir>/<folder>/`. */
+  /** Where `runs/` and `data/browser/` go: `<filesDir>/<folder>/`. */
   filesDir: string;
   /** The JSON-lines report, appended to. */
   reportPath: string;
@@ -56,7 +58,12 @@ export type ApplyDeps = {
   now?: () => number;
   /** Aborted: the item at hand is finished at most, and nothing further changes. */
   signal?: AbortSignal;
+  /** The limit of one `git worktree remove`; `REMOVE_TIMEOUT_MS` when not given. */
+  removeTimeoutMs?: number;
 };
+
+/** A large folder takes minutes to delete, and a kill leaves it half removed. */
+export const REMOVE_TIMEOUT_MS = 600_000;
 
 export type SweepAction = "removed" | "pr-opened" | "kept" | "waiting";
 
@@ -74,11 +81,13 @@ export type SweepEntry = {
   pushed?: string;
   /** The PR's URL. */
   pr?: string;
+  /** The commit was tried and got no PR: later sweeps try the others first. */
+  noPr?: true;
   deleted?: {
     worktree?: { path: string; head: string | null };
     branch?: { name: string; sha: string };
   };
-  /** Where `runs/` was moved. */
+  /** Where `runs/` or `data/browser/` were moved. */
   movedTo?: string;
 };
 
@@ -91,7 +100,6 @@ export type SweepReport = {
 type Result = Omit<SweepEntry, "sweep" | "at" | "repo" | "folder">;
 
 const MAX_REMOVALS = 100;
-const RUNS = "runs/";
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -99,8 +107,13 @@ const message = (error: unknown) =>
 const kept = (reason: string): Result => ({ action: "kept", reason });
 
 /** The human's own branches, whose holding a commit keeps it. */
-const ownBranches = (repo: LocalRepo) =>
-  repo.branches.filter((b) => !parseAgentBranch(b.name));
+const ownBranches = (repo: LocalRepo, agents: readonly AgentId[]) =>
+  repo.branches.filter((b) => !agentbusBranch(b.name, agents));
+
+/** The name of an item: of its folder, or of a loose branch with none. */
+const nameOf = (item: SweepItem, agents: readonly AgentId[]) =>
+  parseWorktreeFolder(item.folder) ??
+  (item.branch && agentbusBranch(item.branch.name, agents));
 
 /** How the repo no longer is as the plan saw it for this item, or null. */
 function changedSince(
@@ -153,6 +166,7 @@ async function recheckRemote(
   deps: ApplyDeps,
   item: SweepItem,
   dir: string,
+  agents: readonly AgentId[],
 ): Promise<{ keep: string } | { times: Map<string, number> }> {
   if (item.tips.length === 0) return { keep: "no commit could be read" };
   const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
@@ -161,7 +175,7 @@ async function recheckRemote(
     dir,
     remote,
     shas,
-    ownBranches(await readRepo(dir)),
+    ownBranches(await readRepo(dir), agents),
   );
   for (const sha of shas) {
     const outcome = outcomeOf(reads.get(sha), remote, true, false);
@@ -171,8 +185,8 @@ async function recheckRemote(
 }
 
 /**
- * Why the item must stay after all, or what of `runs/` to move first. All local,
- * so the reads are fresh when the folder goes.
+ * Why the item must stay after all, or what to move aside first. All local, so
+ * the reads are fresh when the folder goes.
  */
 async function recheckLocal(
   deps: ApplyDeps,
@@ -180,7 +194,7 @@ async function recheckLocal(
   name: InstanceName,
   dir: string,
   times: Map<string, number>,
-): Promise<{ keep: string } | { runs: string[] }> {
+): Promise<{ keep: string } | { aside: string[] }> {
   const repo = await readRepo(dir);
   const changed = changedSince(repo, item, name);
   if (changed !== null) return { keep: changed };
@@ -213,30 +227,32 @@ async function recheckLocal(
   const held = heldNow(deps, item, name, dir, times);
   if (held !== null) return { keep: held };
   return {
-    runs: [...(status?.untracked ?? []), ...(status?.ignored ?? [])].filter(
-      (p) => p.startsWith(RUNS),
+    aside: [...(status?.untracked ?? []), ...(status?.ignored ?? [])].filter(
+      movedAside,
     ),
   };
 }
 
 /**
- * Moves the entries of an untracked `runs/` to a folder of their own under
- * `filesDir`, never over what an earlier sweep moved there. Returns the folder
- * and a way back.
+ * Moves `entries` to a folder of their own under `filesDir`, never over what an
+ * earlier sweep moved there. Returns the folder and a way back.
  */
-async function moveRuns(
+async function moveAside(
   filesDir: string,
   folder: string,
   path: string,
   entries: readonly string[],
 ): Promise<{ to: string; undo: () => Promise<void> }> {
   let to = join(filesDir, folder);
-  for (let n = 2; existsSync(join(to, "runs")); n++) {
-    to = join(filesDir, `${folder}-${n}`);
-  }
+  const taken = () => entries.some((entry) => existsSync(join(to, entry)));
+  for (let n = 2; taken(); n++) to = join(filesDir, `${folder}-${n}`);
   const moved: [string, string][] = [];
   const undo = async () => {
-    for (const [from, at] of moved.reverse()) await rename(at, from);
+    for (const [from, at] of moved.reverse()) {
+      // A removal that was cut short may have deleted the folder around it.
+      await mkdir(dirname(from), { recursive: true });
+      await rename(at, from);
+    }
   };
   try {
     for (const entry of entries) {
@@ -254,6 +270,46 @@ async function moveRuns(
 }
 
 /**
+ * What a failed `git worktree remove` left, brought back where it can be.
+ * `intact` when the folder is a whole worktree again. A removal that was killed
+ * leaves git's record of the worktree and the folder partly deleted; one that
+ * could not delete a file drops the record all the same.
+ */
+async function afterFailedRemoval(
+  dir: string,
+  path: string,
+  error: unknown,
+): Promise<{ intact: boolean; reason: string }> {
+  const why = message(error);
+  const half = (what: string) => ({
+    intact: false,
+    reason: `half removed: ${path} ${what}; no commit or branch was deleted: ${why}`,
+  });
+  try {
+    if (!existsSync(path)) return half("is gone, but git did not finish");
+    const { worktrees } = await readRepo(dir);
+    if (!worktrees.some((w) => w.path === path)) {
+      return half("is no longer a worktree, and what is left stays there");
+    }
+    // Otherwise git refused, and deleted nothing.
+    if (!(error instanceof CutShort)) return { intact: true, reason: why };
+    const link = join(path, ".git");
+    // `repair` rewrites the file and still exits 1, saying it could not read it.
+    const repair = existsSync(link)
+      ? ""
+      : await git(dir, ["worktree", "repair", path]).catch(message);
+    // Without its own `.git`, git would read the repository around it.
+    if (!existsSync(link)) return half(`has no .git file (${repair})`);
+    // Creates the files that are missing, and writes over none.
+    await git(path, ["checkout-index", "--all", "--quiet"]);
+  } catch (failed) {
+    return half(`could not be restored (${message(failed)})`);
+  }
+  const reason = `the removal was cut short and the tracked files were restored; ignored files may be gone: ${why}`;
+  return { intact: true, reason };
+}
+
+/**
  * Removes the worktree, without `--force`, then the branch if it has not
  * moved. `ensureWorktree` refuses the folder meanwhile.
  */
@@ -261,10 +317,11 @@ async function removeItem(
   deps: ApplyDeps,
   item: SweepItem,
   dir: string,
+  agents: readonly AgentId[],
 ): Promise<Result> {
-  const name = parseWorktreeFolder(item.folder);
+  const name = nameOf(item, agents);
   if (!name) return kept("not a name the sweep removes");
-  const remote = await recheckRemote(deps, item, dir);
+  const remote = await recheckRemote(deps, item, dir, agents);
   if ("keep" in remote) return kept(remote.keep);
   const release = markRemoving(item.folder);
   try {
@@ -273,18 +330,23 @@ async function removeItem(
     const result: Result = { action: "removed", reason: item.reason };
     const deleted: NonNullable<Result["deleted"]> = {};
     if (item.path !== null) {
-      const runs =
-        check.runs.length > 0
-          ? await moveRuns(deps.filesDir, item.folder, item.path, check.runs)
+      const aside =
+        check.aside.length > 0
+          ? await moveAside(deps.filesDir, item.folder, item.path, check.aside)
           : null;
       try {
         // Refuses changes, untracked files, locks and submodules.
-        await git(dir, ["worktree", "remove", item.path]);
+        const limit = deps.removeTimeoutMs ?? REMOVE_TIMEOUT_MS;
+        await git(dir, ["worktree", "remove", item.path], "", limit);
       } catch (error) {
-        await runs?.undo();
-        throw error;
+        const left = await afterFailedRemoval(dir, item.path, error);
+        if (!left.intact) {
+          return { ...kept(left.reason), ...(aside && { movedTo: aside.to }) };
+        }
+        await aside?.undo();
+        return kept(left.reason);
       }
-      if (runs) result.movedTo = runs.to;
+      if (aside) result.movedTo = aside.to;
       deleted.worktree = { path: item.path, head: item.head?.sha ?? null };
     }
     if (item.branch) {
@@ -318,24 +380,23 @@ async function publish(
   item: SweepItem,
   sha: string,
   dir: string,
-  knownRepos: readonly string[],
+  { knownRepos, agents }: SweepPlan,
 ): Promise<Result> {
-  const name = parseWorktreeFolder(item.folder);
+  const name = nameOf(item, agents);
   if (!name) return kept("not a name the sweep pushes");
   const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
   if ("unknown" in remote.prs) {
     return kept(`pull requests could not be listed: ${remote.prs.unknown}`);
   }
-  const reads = await readTips(
-    dir,
-    remote,
-    [sha],
-    ownBranches(await readRepo(dir)),
-  );
+  const local = await readRepo(dir);
+  const reads = await readTips(dir, remote, [sha], ownBranches(local, agents));
   const outcome = outcomeOf(reads.get(sha), remote, true, false);
   if (outcome.action !== "push-pr" && outcome.action !== "open-pr") {
     return kept(outcome.reason);
   }
+  // The repository may have turned public since the plan.
+  const hunted = await huntCheck(deps.store, local, remote)(name, sha);
+  if (hunted !== null) return kept(hunted);
   const open = remote.prs.list.filter(
     (pr) =>
       pr.state === "open" && pr.headBranch.startsWith(SWEEP_BRANCH_PREFIX),
@@ -350,30 +411,9 @@ async function publish(
     const scanned = await scannedPush(dir, remote, tip, name, knownRepos);
     if (!scanned.push) return kept(scanned.outcome.reason);
   }
-  const commits = await git(dir, [
-    "rev-list",
-    "--count",
-    `${remote.defaultSha}..${sha}`,
-  ]);
-  const subject = await git(dir, [
-    "log",
-    "-1",
-    "--no-show-signature",
-    "--format=%s",
-    sha,
-  ]);
-  const text = prText({
-    agent: name.agent,
-    thread: name.thread,
-    commits: Number(commits),
-    subject: subject.trim(),
-  });
   // Also for `open-pr`, which `scannedPush` does not see.
-  const unsafe = scanPublished(
-    { ...name, title: text.title },
-    pushTarget(dir, remote, knownRepos),
-  );
-  if (unsafe !== null) return kept(unsafe);
+  const text = await pullRequestFor(dir, remote, sha, name, knownRepos);
+  if ("keep" in text) return kept(text.keep);
   const branch = pushBranch(name.thread, sha);
   const times = await commitTimes(dir, [sha]);
   // `pushurl` or `pushInsteadOf` can send a push to a repo nothing was checked on.
@@ -437,7 +477,7 @@ const publishable = ({ outcome }: SweepTip) =>
 async function applyItem(
   deps: ApplyDeps,
   item: SweepItem,
-  knownRepos: readonly string[],
+  plan: SweepPlan,
   removals: Map<string, number>,
 ): Promise<Result[]> {
   const { repo } = item;
@@ -446,12 +486,12 @@ async function applyItem(
     if (tips.length > 0 && repo !== null) {
       const results: Result[] = [];
       for (const { sha } of tips) {
-        results.push(
-          await publish(deps, item, sha, repo, knownRepos).catch((error) => ({
-            ...kept(message(error)),
-            sha,
-          })),
+        const result = await publish(deps, item, sha, repo, plan).catch(
+          (error): Result => kept(message(error)),
         );
+        // A stopped sweep says nothing about the commit.
+        const failed = result.action === "kept" && !deps.signal?.aborted;
+        results.push({ ...result, sha, ...(failed && { noPr: true }) });
       }
       return results;
     }
@@ -461,7 +501,7 @@ async function applyItem(
         const reason = `over the limit of ${MAX_REMOVALS} removals in one sweep`;
         return [{ action: "waiting", reason }];
       }
-      const result = await removeItem(deps, item, repo);
+      const result = await removeItem(deps, item, repo, plan.agents);
       if (result.action === "removed") removals.set(repo, count + 1);
       return [result];
     }
@@ -492,7 +532,7 @@ export async function applySweep(
     // The holds are sync database reads, and a kept item awaits nothing else.
     await yieldToEvents();
     if (deps.signal?.aborted) break;
-    const results = await applyItem(deps, item, plan.knownRepos, removals);
+    const results = await applyItem(deps, item, plan, removals);
     for (const result of results) {
       const entry: SweepEntry = {
         sweep: report.sweep,

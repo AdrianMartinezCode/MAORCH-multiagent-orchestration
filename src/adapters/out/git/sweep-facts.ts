@@ -2,7 +2,7 @@
 // git and gh, async, one process at a time. Nothing here pushes, deletes or
 // moves a ref. Every failure rejects or reads as unknown, never as empty.
 import { execFile } from "node:child_process";
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   type FileState,
@@ -105,11 +105,15 @@ function environment(): NodeJS.ProcessEnv {
   };
 }
 
+/** A process killed before it ended: its work may be half done. */
+export class CutShort extends Error {}
+
 function exec(
   command: string,
   args: readonly string[],
   cwd: string,
   input = "",
+  timeout = TIMEOUT_MS,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -119,16 +123,17 @@ function exec(
         cwd,
         env: environment(),
         encoding: "utf8",
-        timeout: TIMEOUT_MS,
+        timeout,
         killSignal: "SIGKILL",
         maxBuffer: MAX_OUTPUT,
       },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout);
         const why = error.killed
-          ? `timed out after ${TIMEOUT_MS / 1000} s`
+          ? `timed out after ${timeout / 1000} s`
           : stderr.trim().slice(0, 500) || error.message;
-        reject(new Error(redact(`${basename(command)} failed: ${why}`)));
+        const Failure = error.killed || error.signal ? CutShort : Error;
+        reject(new Failure(redact(`${basename(command)} failed: ${why}`)));
       },
     );
     // A process that exits without reading must not crash the server.
@@ -138,8 +143,12 @@ function exec(
 }
 
 /** One git process with the sweep's environment and timeout; resolves stdout. */
-export const git = (cwd: string, args: readonly string[], input?: string) =>
-  exec("git", args, cwd, input);
+export const git = (
+  cwd: string,
+  args: readonly string[],
+  input?: string,
+  timeoutMs?: number,
+) => exec("git", args, cwd, input, timeoutMs);
 
 const line = async (cwd: string, args: readonly string[]) =>
   (await git(cwd, args)).replace(/\n$/, "");
@@ -288,7 +297,18 @@ export async function readWorktree(path: string): Promise<WorktreeState> {
   for (const file of await hiddenChanges(path)) {
     if (!state.changed.includes(file)) state.changed.push(file);
   }
+  state.ignored = await openData(path, state.ignored);
   return state;
+}
+
+/** git names an ignored `data/` as a whole, but what is in it decides. */
+async function openData(path: string, ignored: string[]): Promise<string[]> {
+  if (!ignored.includes("data/")) return ignored;
+  const entries = await readdir(join(path, "data"), { withFileTypes: true });
+  return [
+    ...ignored.filter((p) => p !== "data/"),
+    ...entries.map((e) => `data/${e.name}${e.isDirectory() ? "/" : ""}`),
+  ];
 }
 
 /** The committer time of each commit, epoch ms. */
@@ -678,6 +698,24 @@ export async function readTips(
   return read;
 }
 
+/** The commits of `tips` that the default branch does not reach. */
+export async function notOnDefault(
+  dir: string,
+  remote: RemoteFacts,
+  tips: readonly string[],
+): Promise<Set<string>> {
+  const present = await presentCommits(dir, [...tips, remote.defaultSha]);
+  const known = tips.filter((sha) => present.has(sha));
+  if (known.length === 0) return new Set();
+  // Without it, all of history would read as not on it.
+  if (!present.has(remote.defaultSha)) {
+    throw new Error("origin's default branch is not in this clone");
+  }
+  const revs = [...new Set(known), `^${remote.defaultSha}`].join("\n");
+  const out = await git(dir, ["rev-list", "--stdin"], `${revs}\n`);
+  return new Set(out.split("\n").filter(Boolean));
+}
+
 /**
  * The commits a push of `tip` would publish, for `scanOutgoing`. A merge shows
  * what it adds beyond the automatic merge of its parents.
@@ -762,6 +800,36 @@ export async function outgoingCommits(
     }
   }
   return [...commits.values()];
+}
+
+/**
+ * The names that no file at `sha` holds as a whole word, whatever the case.
+ * `sha` is the live default branch: a word published there reveals nothing
+ * new. A name that cannot be looked up counts as unpublished.
+ */
+export async function unpublishedNames(
+  dir: string,
+  sha: string,
+  names: readonly string[],
+): Promise<string[]> {
+  const unpublished: string[] = [];
+  for (const name of names) {
+    // `-w` also counts `_` as part of a word, which only keeps more. A regular
+    // expression instead of `-F` is some twenty times slower on a whole tree.
+    // git grep exits 1 when nothing matches, so a failure also lands here.
+    await git(dir, [
+      "grep",
+      "-q",
+      "-I",
+      "-i",
+      "-w",
+      "-F",
+      "-e",
+      name,
+      sha,
+    ]).catch(() => unpublished.push(name));
+  }
+  return unpublished;
 }
 
 const repoName = (commonDir: string) =>
