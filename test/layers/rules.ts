@@ -25,7 +25,10 @@
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
 //   for the pairs in LEGACY_APP_IMPORTS, which only shrinks.
 // - Migrated commands, queries and engine may import the feature bridge.
-// - No file but main imports a *.use-case.ts.
+// - No file but main imports a *.use-case.ts, except a feature's index.ts, its
+//   module, which may import its own.
+// - A moved adapter keeps its old names until its entity's epic renames them:
+//   test/layers-old-names.json lists them per file and only shrinks.
 import { posix } from "node:path";
 import { findSpecifiers, maskComments } from "../../scripts/lib/specifiers.ts";
 
@@ -429,8 +432,15 @@ function mayImport(
   pairs: readonly AppPair[],
 ): boolean {
   const to = classify(target);
-  // Only main builds a use case (patterns.md, "Dependency injection").
-  if (target.endsWith(".use-case.ts") && from.layer !== "main") return false;
+  // Only main builds a use case (patterns.md, "Dependency injection"), and a
+  // feature's module (its index.ts) its own.
+  if (target.endsWith(".use-case.ts") && from.layer !== "main") {
+    const module =
+      from.layer === "feature-index" &&
+      from.feature !== undefined &&
+      to.feature === from.feature;
+    if (!module) return false;
+  }
   if (from.entityFirst) {
     if (from.layer === "adapters") return to.layer !== "main";
     return coreMayImport(file, from, target, to, deps, pairs);
@@ -716,6 +726,61 @@ export function findViolations(
     for (const v of found) out.add(v);
   }
   return [...out].sort();
+}
+
+/**
+ * The naming violations each file may still have, as `"<kind>: <detail>"` of
+ * its `<kind>: <file> -> <detail>` line.
+ */
+export type OldNames = Readonly<Record<string, readonly string[]>>;
+
+/** Only names may be listed: never an import, external or call violation. */
+const NAME_KINDS = ["banned", "naming", "suffix", "folder"];
+
+const oldName = (kind: string, file: string, detail: string) =>
+  `${kind}: ${file} -> ${detail}`;
+
+/** The violation line `entry` of `file` allows; none for another kind. */
+function allowedLine(file: string, entry: string): string | undefined {
+  const [, kind, detail] = /^([^:]+): (.+)$/.exec(entry) ?? [];
+  return kind && detail && NAME_KINDS.includes(kind)
+    ? oldName(kind, file, detail)
+    : undefined;
+}
+
+/** `violations` without the listed old names, plus the entries none matches. */
+export function applyOldNames(
+  violations: readonly string[],
+  allowed: OldNames,
+): string[] {
+  const found = new Set(violations);
+  const gone: string[] = [];
+  for (const [file, entries] of Object.entries(allowed)) {
+    for (const entry of entries) {
+      const line = allowedLine(file, entry);
+      if (!line || !found.delete(line)) {
+        gone.push(`old-name-gone: ${file} -> ${entry}`);
+      }
+    }
+  }
+  return [...found, ...gone].sort();
+}
+
+/** `allowed` with only the entries a violation still matches. */
+export function pruneOldNames(
+  violations: readonly string[],
+  allowed: OldNames,
+): Record<string, string[]> {
+  const found = new Set(violations);
+  return Object.fromEntries(
+    Object.entries(allowed).flatMap(([file, entries]) => {
+      const kept = entries.filter((entry) => {
+        const line = allowedLine(file, entry);
+        return line !== undefined && found.has(line);
+      });
+      return kept.length > 0 ? [[file, kept]] : [];
+    }),
+  );
 }
 
 /** The files of `files` that are in the legacy layout. */
