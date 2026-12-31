@@ -15,6 +15,12 @@ import { aTaskEvent } from "./a-task-event.ts";
 
 type Outcome = { result?: string; error?: string; question?: string };
 
+const now = () => new Date().toISOString();
+
+/** As the SQLite adapter, which stops a corrupt parent loop there. */
+const MAX_CHAIN = 64;
+
+/** Behaves as `SqliteTaskRepository`: see test/task-repository.contract.test.ts. */
 export class InMemoryTaskRepository implements TaskRepository {
   private readonly rows = new Map<string, Task>();
   private readonly log: (TaskEvent & { cursor: number })[] = [];
@@ -28,10 +34,18 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   create(t: NewTask): Task {
-    const id = t.id ?? `t_${this.rows.size}`;
+    const id = t.id ?? `t_${this.rows.size.toString(16).padStart(8, "0")}`;
     if (this.rows.has(id)) throw new Error(`task ${id} exists`);
+    const at = now();
     this.seed(
-      aTask({ ...t, id, thread: Task.threadOf(id), state: "submitted" }),
+      aTask({
+        ...t,
+        id,
+        thread: Task.threadOf(id),
+        state: "submitted",
+        createdAt: at,
+        updatedAt: at,
+      }),
     );
     this.write(id, "task.state", { state: "submitted" });
     return this.require(id);
@@ -55,7 +69,7 @@ export class InMemoryTaskRepository implements TaskRepository {
     } = {},
   ): Task[] {
     let finished = 0;
-    return [...this.rows.values()]
+    return this.oldestFirst()
       .reverse()
       .filter((t) => !opts.requestedBy || t.requestedBy === opts.requestedBy)
       .filter((t) => {
@@ -77,6 +91,7 @@ export class InMemoryTaskRepository implements TaskRepository {
       state,
       ...(result !== undefined && { result }),
       ...(error !== undefined && { error }),
+      updatedAt: now(),
     });
     this.write(id, "task.state", {
       state,
@@ -96,7 +111,9 @@ export class InMemoryTaskRepository implements TaskRepository {
 
   addCost(id: string, usd: number): void {
     const task = this.get(id);
-    if (task) this.rows.set(id, { ...task, costUsd: task.costUsd + usd });
+    if (!task) return;
+    const costUsd = task.costUsd + usd;
+    this.rows.set(id, { ...task, costUsd, updatedAt: now() });
   }
 
   append(
@@ -134,13 +151,17 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   chain(id: string): Task[] {
-    const task = this.get(id);
-    if (!task) return [];
-    return [task, ...this.chain(task.parentTaskId ?? "")];
+    const out: Task[] = [];
+    let task = this.get(id);
+    while (task && out.length < MAX_CHAIN) {
+      out.push(task);
+      task = task.parentTaskId ? this.get(task.parentTaskId) : null;
+    }
+    return out;
   }
 
   children(id: string): Task[] {
-    return [...this.rows.values()]
+    return this.oldestFirst()
       .filter((t) => t.parentTaskId === id)
       .map((t) => ({ ...t }));
   }
@@ -152,7 +173,9 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   eventsSince(cursor: number, limit = 200): (TaskEvent & { cursor: number })[] {
-    return this.log.filter((e) => e.cursor > cursor).slice(0, limit);
+    return structuredClone(
+      this.log.filter((e) => e.cursor > cursor).slice(0, limit),
+    );
   }
 
   latestCursor(): number {
@@ -165,10 +188,17 @@ export class InMemoryTaskRepository implements TaskRepository {
     return task;
   }
 
+  /** By creation time, then by creation order (the sort is stable). */
+  private oldestFirst(): Task[] {
+    return [...this.rows.values()].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+  }
+
   private of(taskId: string): TaskEvent[] {
     return this.log
       .filter((e) => e.taskId === taskId)
-      .map(({ cursor: _, ...event }) => event);
+      .map(({ cursor: _, ...event }) => structuredClone(event));
   }
 
   private write(
@@ -177,8 +207,10 @@ export class InMemoryTaskRepository implements TaskRepository {
     data: Record<string, unknown>,
   ): TaskEvent {
     const seq = this.of(taskId).length + 1;
-    const event = aTaskEvent({ taskId, seq, type, data });
-    this.log.push({ ...event, cursor: this.log.length + 1 });
+    const event = aTaskEvent({ taskId, seq, type, data, at: now() });
+    // The log holds what SQLite would read back; the caller gets its own object.
+    const stored = JSON.parse(JSON.stringify(data));
+    this.log.push({ ...event, data: stored, cursor: this.log.length + 1 });
     return event;
   }
 }
