@@ -104,10 +104,12 @@ export class Harness {
       clock: systemClock,
       store,
       gate,
-      models: (alias) => {
-        const fake = fakes.get(alias);
-        if (!fake) throw new Error(`no fake model for ${alias}`);
-        return fake;
+      models: {
+        get: (alias) => {
+          const fake = fakes.get(alias);
+          if (!fake) throw new Error(`no fake model for ${alias}`);
+          return fake;
+        },
       },
       ...(opts.events && { events: opts.events }),
       ...hostPorts,

@@ -165,7 +165,7 @@ describe("runner: antigravity-cli", () => {
         agentsDir: join(root, "agents"),
         rulesDir: RULES_DIR,
         port: 0,
-        models: () => new FakeModel([]),
+        models: { get: () => new FakeModel([]) },
         onTurn: (o) => outcomes.push(o),
         // Never the real agy, nor the human's settings.
         antigravity: {

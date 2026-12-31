@@ -74,7 +74,9 @@ describe("turn steps", () => {
         ...hostPorts,
       }),
       ...projectDeps(project),
-      models: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
+      models: {
+        get: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
+      },
     };
     await expect(
       runTurn(

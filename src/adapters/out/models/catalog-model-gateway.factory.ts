@@ -12,6 +12,8 @@ import {
   splitInline,
 } from "../../../core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../../../core/model/ports/out/model.gateway.ts";
+import type { ModelCatalogReader } from "../../../core/model/ports/out/model-catalog.reader.ts";
+import type { ModelGatewayFactory } from "../../../core/model/ports/out/model-gateway.factory.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import { ChainModelGateway, type Member } from "./chain-model.gateway.ts";
 import { MissingKeyModelGateway } from "./missing-key-model.gateway.ts";
@@ -24,7 +26,9 @@ import { RouterModelGateway } from "./router-model.gateway.ts";
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 
-export class CatalogModelGatewayFactory {
+export class CatalogModelGatewayFactory
+  implements ModelGatewayFactory, ModelCatalogReader
+{
   readonly health: Health;
   private readonly direct = new Map<string, ModelGateway>();
   private readonly composed = new Map<string, ModelGateway>();

@@ -42,7 +42,7 @@ import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
-import type { ModelGateway } from "../core/model/ports/out/model.gateway.ts";
+import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.factory.ts";
 import {
   corePluginRoot,
   type PluginRoot,
@@ -101,7 +101,7 @@ export type StackOptions = {
   noAuth?: boolean;
   onTurn?: (outcome: TurnOutcome) => void;
   /** Model lookup for native agents; defaults to the catalog. */
-  models?: (alias: string) => ModelGateway;
+  models?: ModelGatewayFactory;
   /** Models, chains and routers (ADR 0062); defaults to `modelsConfig` unless `models` is given. */
   catalog?: CatalogModelGatewayFactory;
   /** Defaults to `config/models.json`. */
@@ -327,9 +327,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
-    models:
-      opts.models ??
-      ((name) => (catalog as CatalogModelGatewayFactory).get(name)),
+    models: opts.models ?? (catalog as CatalogModelGatewayFactory),
     clock,
     events,
     cancels,

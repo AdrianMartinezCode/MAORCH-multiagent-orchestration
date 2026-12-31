@@ -138,7 +138,9 @@ describe("a native agent asks", () => {
         clock,
         ...hostPorts,
       }),
-      models: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
+      models: {
+        get: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
+      },
     };
     await expect(
       runTurn(

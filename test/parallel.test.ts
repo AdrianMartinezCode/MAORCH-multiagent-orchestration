@@ -81,7 +81,7 @@ function dispatcher(events?: EventPublisher) {
         clock: systemClock,
         store,
         gate,
-        models: () => model,
+        models: { get: () => model },
         ...(events && { events }),
         approvals: approvalApi({ store, events }),
         tasks: taskApi({
