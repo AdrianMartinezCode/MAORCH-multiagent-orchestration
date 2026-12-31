@@ -29,11 +29,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
-import {
-  commitTurn,
-  releaseOrCancelled,
-  taskPorts,
-} from "./support/tasks.ts";
+import { commitTurn, releaseOrCancelled, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {

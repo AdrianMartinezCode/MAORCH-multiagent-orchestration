@@ -16,8 +16,8 @@ import {
 } from "../../src/core/engine/commit-turn/commit-turn.command.ts";
 import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-turn.command.ts";
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
-import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";

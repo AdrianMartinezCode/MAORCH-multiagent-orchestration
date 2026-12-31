@@ -2,9 +2,9 @@
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
+import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
-import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";

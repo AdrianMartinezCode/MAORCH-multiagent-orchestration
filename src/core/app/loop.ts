@@ -1,9 +1,9 @@
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
+import { ReleaseTurnCommand } from "../engine/release-turn/release-turn.command.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { TurnResult } from "../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
 import { runTurn, type TurnDeps } from "./runners/native.ts";
-import { ReleaseTurnCommand } from "../engine/release-turn/release-turn.command.ts";
 import { whenFree } from "./when-free.ts";
 
 /** Runs a `runner: native` agent's turn: our own loop over a model adapter. */
