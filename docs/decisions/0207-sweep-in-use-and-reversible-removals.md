@@ -16,6 +16,8 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **Also kept:** an unfinished merge, cherry-pick, revert, rebase or bisect; refs under `refs/worktree/` or `refs/rewritten/`; a branch a rebase or bisect in any worktree works on; a `.env` file or a repository of its own under `build/`, `dist/` or `coverage/`.
 
+**A missing folder keeps.** A registered worktree whose folder is not there (moved by hand, a drive not mounted) keeps git's record and its branch: its HEAD reflog, `refs/worktree/` refs and unfinished work cannot be read. Its commits can still be pushed. Its thread gets no new worktree until a person brings the folder back or runs `git worktree prune`.
+
 **A write starts the grace period again.** The last write of the branch or folder (folder, reflog and ref file times, commit times) counts for every item, also one whose task the database knows, so that a restored branch is not deleted at the next sweep.
 
 **Deleted commits are saved for 30 days.** Before a branch or a detached HEAD goes, its commit, and the commits only its reflog or the worktree's HEAD reflog holds, are written under `refs/agentbus/swept/<date>/<name>/<sha>` and read back. Nothing is deleted when that fails. `worktrees --restore <name>` (a branch, a folder or a saved ref) puts the branch back, only where there is none. A sweep deletes a ref older than 30 days only when it is the sweep's own: its own tag on a commit, a name that matches the tag's date, name and sha, and unchanged since it was read.
@@ -56,7 +58,6 @@ With the folder:
 
 - A file edited by hand in an ignored `build/`, `dist/` or `coverage/`, other than `.env`, more than 24 hours ago is deleted.
 - A `.env` or a repository in `node_modules`, `.venv` or a tool cache is deleted.
-- **A folder that is missing** (moved, or on a drive not mounted) still has git's record removed, and its status is not read. A moved copy keeps its files and loses its index. Commits only its HEAD reflog holds are not saved, and an unfinished merge and `refs/worktree/` refs are not seen.
 - A reflog commit that a tag or a stale remote-tracking ref also holds is not saved.
 
 Use the in-use check does not see:

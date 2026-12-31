@@ -218,6 +218,10 @@ const shasOf = (found: Pick<Found, "head" | "branch">) =>
 /** A task that timed out or stalled keeps its folder and branch. */
 export const KEPT_TASK = "its task timed out or stalled";
 
+/** Its HEAD reflog, own refs and unfinished work cannot be read then. */
+export const MISSING_FOLDER =
+  "the folder is missing (moved, or its drive is not mounted): git's record and the branch are kept";
+
 /** What in the worktree keeps the folder, even when its commits are safe. */
 export function folderBlockers(
   status: WorktreeState,
@@ -306,8 +310,9 @@ async function findItems(
         } catch (error) {
           refusal = `the worktree cannot be read: ${message(error)}`;
         }
-      } else if (w.locked) {
-        blockers.push("the worktree is locked");
+      } else {
+        if (w.locked) blockers.push("the worktree is locked");
+        blockers.push(MISSING_FOLDER);
       }
     }
     if (path !== null) {

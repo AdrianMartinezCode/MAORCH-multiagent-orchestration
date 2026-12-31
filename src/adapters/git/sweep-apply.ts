@@ -39,6 +39,7 @@ import {
   huntCheck,
   KEPT_TASK,
   MAX_OPEN_SWEEP_PRS,
+  MISSING_FOLDER,
   movedAside,
   outcomeOf,
   pullRequestFor,
@@ -238,25 +239,22 @@ async function recheckLocal(
 
   let status: WorktreeState | null = null;
   if (entry) {
-    let head = { sha: entry.head, branch: entry.branch };
-    if (existsSync(entry.path)) {
-      if ((await repoOf(entry.path)) !== dir) {
-        return { keep: "the folder now belongs to another repository" };
-      }
-      status = await readWorktree(entry.path);
-      head = { sha: status.head, branch: status.branch };
+    // `git worktree remove` would drop the record all the same.
+    if (!existsSync(entry.path)) return { keep: MISSING_FOLDER };
+    if ((await repoOf(entry.path)) !== dir) {
+      return { keep: "the folder now belongs to another repository" };
     }
-    if (head.sha !== item.head?.sha || head.branch !== item.head?.branch) {
+    status = await readWorktree(entry.path);
+    if (
+      status.head !== item.head?.sha ||
+      status.branch !== item.head?.branch
+    ) {
       return { keep: "HEAD moved since the plan" };
     }
   }
   const blockers = [
     ...(keptAfterTimeout(deps.store, name.thread) ? [KEPT_TASK] : []),
-    ...(status
-      ? folderBlockers(status, entry?.locked ?? false)
-      : entry?.locked
-        ? ["the worktree is locked"]
-        : []),
+    ...(status ? folderBlockers(status, entry?.locked ?? false) : []),
     ...(recent === null ? [] : [recent]),
   ];
   if (blockers.length > 0) return { keep: blockers.join("; ") };
