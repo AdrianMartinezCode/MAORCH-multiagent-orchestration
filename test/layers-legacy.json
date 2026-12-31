@@ -184,7 +184,6 @@
   "src/features/plugins/ports/source.ts",
   "src/features/questions/app/answer.ts",
   "src/features/questions/app/relay.ts",
-  "src/features/questions/app/tools.ts",
   "src/features/workflows/app/tool.ts",
   "src/ports/capabilities.ts",
   "src/ports/clock.ts",
