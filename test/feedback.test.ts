@@ -1,3 +1,6 @@
+// First: a feature file loaded before the registry is missing from it.
+import "../src/features/adapter-registry.ts";
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

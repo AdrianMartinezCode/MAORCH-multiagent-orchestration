@@ -333,7 +333,7 @@ export async function buildWorld(): Promise<World> {
         clock: systemClock,
       }),
     );
-  const project = fsProject(agentsDir, pluginRoots);
+  const project = fsProject(agentsDir, pluginRoots, memoryRoot);
   const prologOpts = {
     engine,
     rulesDir: RULES,
