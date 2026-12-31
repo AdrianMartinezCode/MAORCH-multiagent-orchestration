@@ -21,7 +21,7 @@ export class InMemoryTaskRepository implements TaskRepository {
   /** What callers appended, without the `task.state` events of the moves. */
   readonly appended: TaskEvent[] = [];
 
-  /** Puts a task in any state, for arranging a test; it records no event. */
+  /** Puts a task in whatever state, for arranging a test; it records no event. */
   seed(task: Task): Task {
     this.rows.set(task.id, task);
     return { ...task };
