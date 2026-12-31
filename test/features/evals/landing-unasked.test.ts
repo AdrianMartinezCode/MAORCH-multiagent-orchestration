@@ -174,7 +174,11 @@ describe("the landing task's brief", () => {
     await runner.runOnce();
     expect(opsTasks()).toEqual([]);
 
-    decideApproval({ store }, store.approvals.pending()[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      store.approvals.pending()[0]?.id as string,
+      true,
+    );
     await runner.runOnce();
 
     expect(opsTasks()).toHaveLength(1);
@@ -194,7 +198,11 @@ describe("the landing task's brief", () => {
       { action: "propose_change", rule: "tainted_thread/1" },
     ]);
 
-    decideApproval({ store }, store.approvals.pending()[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      store.approvals.pending()[0]?.id as string,
+      true,
+    );
     await runner.runOnce();
 
     expect(opsTasks()).toHaveLength(1);
@@ -390,7 +398,7 @@ describe("cases the human rejected with their batch", () => {
     tell();
     await made.runner.runOnce();
     const id = store.approvals.pending()[0]?.id as string;
-    decideApproval({ store }, id, false);
+    decideApproval({ store, tasks: taskPorts(store) }, id, false);
     return made;
   };
 

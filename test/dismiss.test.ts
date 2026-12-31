@@ -167,16 +167,17 @@ describe("stale waits of ended tasks", () => {
     ended();
     const a = pendingApproval(h.store, "task:t_old");
     const q = pendingQuestion(h.store, "task:t_old");
-    expect(() => decideApproval({ store: h.store }, a.id, true)).toThrow(
+    const deps = { store: h.store, tasks: taskPorts(h.store) };
+    expect(() => decideApproval(deps, a.id, true)).toThrow(
       `approval ${a.id} belongs to an ended task (task t_old is canceled); dismissed`,
     );
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
       decidedBy: "cancel",
     });
-    expect(() =>
-      answerQuestion({ store: h.store }, q.id, { text: "x" }),
-    ).toThrow(/ended task|already answered/);
+    expect(() => answerQuestion(deps, q.id, { text: "x" })).toThrow(
+      /ended task|already answered/,
+    );
     expect(h.store.questions.get(q.id)?.answeredBy).toBe("cancel");
     expect(h.store.threadMessages("task:t_old")).toEqual([]);
   });

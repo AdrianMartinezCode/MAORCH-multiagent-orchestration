@@ -3,10 +3,8 @@ import {
   decideApproval,
   staleApproval,
 } from "../../../../../core/app/approvals.ts";
-import {
-  dismissIfStale,
-  emitDismissed,
-} from "../../../../../core/app/dismiss.ts";
+import { AnnounceEndedThreadsCommand } from "../../../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { DismissStaleWaitsCommand } from "../../../../../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 /**
@@ -39,10 +37,14 @@ export function approvalRoutes(app: Hono, deps: FeatureDeps): void {
       return c.json({ error: `approval ${id} is ${current.status}` }, 409);
     }
     const stale = deps.store.transaction(() =>
-      dismissIfStale(deps.store, current.thread),
+      deps.tasks.dismissStaleWaits.execute(
+        new DismissStaleWaitsCommand(current.thread),
+      ),
     );
     if (stale) {
-      emitDismissed(deps.events, stale);
+      deps.tasks.announceEndedThreads.execute(
+        new AnnounceEndedThreadsCommand([stale]),
+      );
       return c.json({ error: staleApproval(id, stale.why) }, 409);
     }
     const { approval } = decideApproval(deps, id, approve, reason);

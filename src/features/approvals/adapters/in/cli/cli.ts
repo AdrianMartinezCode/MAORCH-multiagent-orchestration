@@ -54,7 +54,7 @@ function decide(
   const flag = ctx.flags.reason;
   const reason = typeof flag === "string" ? flag : undefined;
   const { approval } = decideApproval(
-    { store: ctx.store },
+    { store: ctx.store, tasks: ctx.tasks },
     id,
     approve,
     reason,

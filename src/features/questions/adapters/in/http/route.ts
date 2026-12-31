@@ -3,6 +3,7 @@ import type { EventPublisher } from "../../../../../ports/events.ts";
 import {
   AnswerError,
   type AnswerPorts,
+  type AnswerTasks,
   answerQuestion,
 } from "../../../app/answer.ts";
 import { confirmProposal } from "../../../app/relay.ts";
@@ -16,7 +17,7 @@ const strings = (v: unknown): v is string[] =>
  */
 export function questionRoutes(
   app: Hono,
-  deps: { store: AnswerPorts; events?: EventPublisher },
+  deps: { store: AnswerPorts; tasks: AnswerTasks; events?: EventPublisher },
 ): void {
   app.get("/api/questions", (c) => c.json(deps.store.questions.pending()));
 

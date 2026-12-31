@@ -4,8 +4,8 @@
 // `dailyUsd`. A job is inserted in the transaction of its task, so a restart
 // neither loses an item nor makes a second task.
 import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
-import { emitCancelled } from "../../../../../core/app/dismiss.ts";
 import type { AgentSpec } from "../../../../../core/domain/types.ts";
+import { AnnounceEndedThreadsCommand } from "../../../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
@@ -218,7 +218,9 @@ function cancelAsking(deps: LabellingHubDeps, taskId: string): void {
       ]),
     ),
   );
-  emitCancelled(deps, cancelled);
+  deps.tasks.announceEndedThreads.execute(
+    new AnnounceEndedThreadsCommand(cancelled),
+  );
 }
 
 /** One round of the dispatcher at `now`. */

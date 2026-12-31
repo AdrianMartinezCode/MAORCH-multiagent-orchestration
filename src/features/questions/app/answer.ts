@@ -1,8 +1,11 @@
 // Answering an agent's question (ADR 0055). The answer reaches the agent as a
 // message from the human in the same thread, like an approval's wake-up.
 
-import { dismissIfStale, emitDismissed } from "../../../core/app/dismiss.ts";
 import type { Envelope } from "../../../core/domain/types.ts";
+import { AnnounceEndedThreadsCommand } from "../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { DismissStaleWaitsCommand } from "../../../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { Question } from "../../../core/question/domain/model/question.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
@@ -11,10 +14,16 @@ import type {
   Transactional,
 } from "../../../ports/store/store.ts";
 
-/** What answering a question writes to: the question, its wake-up message, and what ends with a thread. */
+/** What answering a question writes to: the question and its wake-up message. */
 export type AnswerPorts = Pick<MessageQueue, "get" | "enqueue"> &
   Transactional &
-  Pick<Repositories, "questions" | "approvals" | "tasks">;
+  Pick<Repositories, "questions">;
+
+/** For a question whose thread ended meanwhile (ADR 0093). */
+export type AnswerTasks = {
+  dismissStaleWaits: DismissStaleWaitsPort;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+};
 
 export type QuestionAnswer = {
   /** Options chosen; each must be one the agent offered. */
@@ -60,6 +69,7 @@ export function answerText(q: Question, a: QuestionAnswer): string {
 export function answerQuestion(
   deps: {
     store: AnswerPorts;
+    tasks: AnswerTasks;
     events?: EventPublisher;
   },
   id: string,
@@ -78,7 +88,9 @@ export function answerQuestion(
   }
   const answer = answerText(current, a);
   const out = store.transaction(() => {
-    const stale = dismissIfStale(store, current.thread);
+    const stale = deps.tasks.dismissStaleWaits.execute(
+      new DismissStaleWaitsCommand(current.thread),
+    );
     // Returned, not thrown, so the dismissal commits (ADR 0093).
     if (stale) return { stale };
     const question = store.questions.answer(
@@ -100,7 +112,9 @@ export function answerQuestion(
     return { question, message };
   });
   if ("stale" in out) {
-    emitDismissed(deps.events, out.stale);
+    deps.tasks.announceEndedThreads.execute(
+      new AnnounceEndedThreadsCommand([out.stale]),
+    );
     throw new AnswerError(
       `question ${id} belongs to an ended task (${out.stale.why}); dismissed`,
       409,

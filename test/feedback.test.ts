@@ -252,7 +252,11 @@ describe("triage by the agent with handles_feedback (ADR 0126)", () => {
     });
     expect(h.store.feedback.get(fb)?.actions).toEqual([]);
 
-    decideApproval({ store: h.store }, pending?.id as string, true);
+    decideApproval(
+      { store: h.store, tasks: taskPorts(h.store) },
+      pending?.id as string,
+      true,
+    );
     await runner.runOnce(); // curator retries, resolves
     const topic = readTopic(
       join(h.root, "data", "memory", "writer", "role"),
