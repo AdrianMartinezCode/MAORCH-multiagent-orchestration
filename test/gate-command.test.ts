@@ -138,7 +138,9 @@ describe("gate trace", () => {
       `decision ${id} (allow bash_allowed/2): trace not recorded, ` +
         "or already pruned. 'gate explain' evaluates it against the current rules.",
     );
-    expect((await cli("gate", "trace", "999")).err).toBe("error: no decision 999");
+    expect((await cli("gate", "trace", "999")).err).toBe(
+      "error: no decision 999",
+    );
   });
 
   it("says when no trace was recorded, and fails on an unknown id", async () => {
