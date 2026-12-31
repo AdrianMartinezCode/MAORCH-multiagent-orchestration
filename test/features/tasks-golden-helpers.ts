@@ -47,7 +47,7 @@ import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
-import { taskPorts, withTasks } from "../support/tasks.ts";
+import { taskApi, taskPorts, withTasks } from "../support/tasks.ts";
 import { Masker } from "./golden.ts";
 
 export type Args = Record<string, unknown>;
@@ -295,6 +295,7 @@ export class TasksWorld {
     const trigger = this.trigger(agent, thread);
     const a = this.loadAgent(agent);
     const audit: AuditEntry[] = [];
+    const definitions = fsDefinitions(this.agentsDir);
     const ctx: ActContext = {
       trigger,
       spec: a.load(),
@@ -302,7 +303,14 @@ export class TasksWorld {
       gate: this.gate,
       thread: threadContext(this.store, trigger),
       workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
+      definitions,
+      tasks: taskApi({
+        store: this.store,
+        gate: this.gate,
+        definitions,
+        clock: systemClock,
+        ...hostPorts,
+      }),
       ids: systemIds,
       clock: systemClock,
       approvals: { store: this.store, actionKey: hostPorts.actionKey },

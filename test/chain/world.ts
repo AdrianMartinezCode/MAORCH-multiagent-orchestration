@@ -25,7 +25,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
-import { withTasks } from "../support/tasks.ts";
+import { taskApi, withTasks } from "../support/tasks.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
 export const T = {
@@ -176,6 +176,7 @@ export class World {
       gateInputs.push(input);
       return result;
     };
+    const definitions = fsDefinitions(this.agentsDir);
     const ctx: ActContext = {
       trigger,
       spec: agent.load(),
@@ -183,7 +184,14 @@ export class World {
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
       workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
+      definitions,
+      tasks: taskApi({
+        store: this.store,
+        gate,
+        definitions,
+        clock: systemClock,
+        ...hostPorts,
+      }),
       ids: systemIds,
       clock: systemClock,
       approvals: { store: this.store, actionKey: hostPorts.actionKey },

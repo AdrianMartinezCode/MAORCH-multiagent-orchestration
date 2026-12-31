@@ -25,6 +25,11 @@ import type {
 } from "../domain/types.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
+import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";
+import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-facts.port.ts";
+import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
+import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
+import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
 import type { ApprovalPorts, SettleDeps } from "./approvals.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
@@ -62,6 +67,15 @@ export type PluginsEnv = {
 /** The task of the trigger's thread, read from the store (ADR 0160). */
 export type TaskContext = { id: string; workspace?: string };
 
+/** What a turn's tools ask of the task entity before and while they run (ADR 0206). */
+export type TaskReads = {
+  checkTaskAction: CheckTaskActionPort;
+  findDelegationFacts: FindDelegationFactsPort;
+  listTasks: ListTasksPort;
+  listSubtasks: ListSubtasksPort;
+  resolveTaskWorkspace: ResolveTaskWorkspacePort;
+};
+
 export type ActContext = {
   trigger: Envelope;
   spec: AgentSpec;
@@ -79,6 +93,8 @@ export type ActContext = {
   thread: ThreadContext;
   /** Where an `ask` is recorded and a grant used (ADR 0037). */
   approvals: SettleDeps & { store: ActStore };
+  /** The task reads the task and feedback tools use. */
+  tasks: TaskReads;
   /** Native turns buffer audit rows for the commit; agentbus writes them at once. */
   audit: (entry: AuditEntry) => void;
   outgoing: Outgoing[];

@@ -3,15 +3,13 @@ import type { GateInput } from "../../../ports/gate.ts";
 import type { ChainContext } from "../../app/chain/types.ts";
 import { resolveAction } from "../../domain/address.ts";
 import type { TeamId } from "../../domain/types.ts";
-import { delegationFacts } from "../../task/domain/model/delegation-facts.ts";
 import { Task } from "../../task/domain/model/task.ts";
-import { taskActionError } from "../../task/domain/model/task-action-check.ts";
 import { pluginMarks } from "../../task/domain/model/task-event.ts";
 import { taskRelation } from "../../task/domain/model/task-relation.ts";
-import {
-  actingWorkspace,
-  withTaskWorkspace,
-} from "../../task/domain/model/task-workspace.ts";
+import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
+import { CheckTaskActionQuery } from "../../task/queries/check-task-action/check-task-action.query.ts";
+import { FindDelegationFactsQuery } from "../../task/queries/find-delegation-facts/find-delegation-facts.query.ts";
+import { ResolveTaskWorkspaceQuery } from "../../task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import { asTask } from "./task-action.ts";
 
 /**
@@ -30,15 +28,20 @@ export function prepareTask(
   if ("error" in addressed) return addressed;
   let ready = addressed.action;
   const team = addressed.team;
-  const wrong = taskActionError(store, ready, spec.id, trigger.thread);
+  const wrong = ctx.tasks.checkTaskAction.execute(
+    new CheckTaskActionQuery(ready, spec.id, trigger.thread),
+  );
   if (wrong) return { error: wrong };
   if (ready.kind === "get_task" && !store.tasks.get(ready.taskId)) {
     return { error: `no task ${ready.taskId}` };
   }
   if (ready.kind === "create_task") {
-    const ws = withTaskWorkspace(ctx.workspace, defs, ready);
+    const ws = ctx.tasks.resolveTaskWorkspace.execute(
+      new ResolveTaskWorkspaceQuery(ready.agent, ready.workspace),
+    );
     if ("error" in ws) return ws;
-    ready = ws.action;
+    const { workspace: _, ...rest } = ready;
+    ready = { ...rest, ...ws };
   }
   return {
     action: ready as unknown as FeatureAction,
@@ -59,7 +62,9 @@ export function taskGateFacts(
   const store = ctx.approvals.store;
   const task = asTask(action);
   if (task.kind === "create_task") {
-    const facts = delegationFacts(store.tasks, spec.id, trigger.thread);
+    const facts = ctx.tasks.findDelegationFacts.execute(
+      new FindDelegationFactsQuery(spec.id, trigger.thread),
+    );
     const pending = ctx.taskOps.filter((o) => o.op === "create");
     facts.openTasks = (facts.openTasks ?? 0) + pending.length;
     // What the turn's earlier creates hold is no longer there to hand out.

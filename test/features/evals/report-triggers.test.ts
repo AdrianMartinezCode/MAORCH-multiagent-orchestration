@@ -25,7 +25,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { taskPorts } from "../../support/tasks.ts";
+import { taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -77,7 +77,13 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
-    tasks: taskPorts(store),
+    tasks: taskApi({
+      store,
+      gate,
+      definitions: fsDefinitions(AGENTS),
+      clock: systemClock,
+      ...hostPorts,
+    }),
     definitions: fsDefinitions(AGENTS),
   });
   const agent = new Agent({

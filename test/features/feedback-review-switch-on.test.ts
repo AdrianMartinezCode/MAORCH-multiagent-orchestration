@@ -21,6 +21,7 @@ import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
@@ -120,6 +121,10 @@ function propose(fb: string, triage: string) {
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
   const definitions = fsDefinitions(agentsDir, []);
+  const gate = prolog(agentsDir, {
+    plugins: [],
+    granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
+  }).gate;
   const ctx: ActContext = {
     trigger: h.store.enqueue({
       thread,
@@ -134,12 +139,16 @@ function propose(fb: string, triage: string) {
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
     }),
-    gate: prolog(agentsDir, {
-      plugins: [],
-      granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
-    }).gate,
+    gate,
     workspace: hostPorts.workspace,
     definitions,
+    tasks: taskApi({
+      store: h.store,
+      gate,
+      definitions,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
