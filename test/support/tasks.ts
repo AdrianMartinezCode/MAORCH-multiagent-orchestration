@@ -5,7 +5,7 @@ import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import type { ApprovalUseCases } from "../../src/core/app/act.ts";
+import type { ApprovalUseCases, EntityDeps } from "../../src/core/app/act.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
@@ -30,9 +30,11 @@ import {
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
 import type { Clock } from "../../src/ports/clock.ts";
+import type { Definitions } from "../../src/ports/definitions.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Ids } from "../../src/ports/ids.ts";
 import type { Store } from "../../src/ports/store/store.ts";
+import { agentApi, definitionsRepositories } from "./agents.ts";
 
 export const taskPorts = (
   store: Store,
@@ -60,17 +62,24 @@ export const taskApi = ({
   | "authorizeAction"
   | "listAgents"
   | "resolveTaskTarget"
+  | "findAgent"
+  | "projectRoot"
 > &
   Omit<Parameters<typeof gateModule>[0], "store"> & {
+    definitions: Definitions;
     store: FeatureDeps["store"];
     events?: EventPublisher | undefined;
   }): TaskModule & QuestionModule => {
   const lifecycle = taskPorts(whole(deps.store), events, deps.clock);
+  const agents = agentModule(definitionsRepositories(deps.definitions));
   return {
     ...taskModule({
       ...deps,
       ...gateModule({ gate, store: deps.store, ...(effects && { effects }) }),
-      ...agentModule({ definitions: deps.definitions }),
+      listAgents: agents.list,
+      resolveTaskTarget: agents.resolveTaskTarget,
+      findAgent: agents.find,
+      projectRoot: deps.definitions.root,
       events,
       lifecycle,
     }),
@@ -146,10 +155,12 @@ export const decideApproval = (
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
-): D & {
-  tasks: TaskModule & QuestionModule;
-  approvals: ApprovalUseCases;
-} => ({
+): D &
+  EntityDeps & {
+    tasks: TaskModule & QuestionModule;
+    approvals: ApprovalUseCases;
+  } => ({
+  ...agentApi(deps.definitions),
   ...deps,
   tasks: taskApi(deps),
   approvals: approvalApi(deps),

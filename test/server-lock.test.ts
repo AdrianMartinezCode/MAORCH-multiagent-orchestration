@@ -19,6 +19,7 @@ import {
 } from "../src/adapters/out/system/server-lock.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
+import { agentApi } from "./support/agents.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
@@ -169,8 +170,8 @@ describe("a second server on the same database", () => {
         tasks: taskPorts(store),
         approvals: approvalApi({ store }),
         db,
-        agentsDir: agents,
         definitions: fsDefinitions(agents),
+        ...agentApi(fsDefinitions(agents)),
         out: () => {},
         repair: () => order.push(`repair, locked: ${existsSync(lockPath(db))}`),
       },

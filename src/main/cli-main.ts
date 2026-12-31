@@ -34,9 +34,8 @@ import {
   registeredRoots,
   registryFileFor,
 } from "../features/plugins/adapters/out/fs/wiring.ts";
-import { agentModule } from "./agent.module.ts";
 import { approvalModule } from "./approval.module.ts";
-import { prologDeps, startExplainer } from "./deps.ts";
+import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
@@ -255,8 +254,7 @@ export async function main(
     tasks,
     approvals,
     db: values.db,
-    agentsDir: values.agents,
-    definitions: definitionsOf(values.agents, values.db, io),
+    ...definitionsOf(values.agents, values.db, io, values.memory),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -380,6 +378,7 @@ export async function main(
                 { ...ctx, tasks, approvals },
                 values.db,
                 values.worktrees,
+                values.memory,
               ),
           },
           rest,
@@ -424,8 +423,7 @@ async function worktreesCommand(
     store = openReadOnlyStore(values.db);
     const ctx = {
       store,
-      agentsDir: values.agents,
-      definitions: definitionsOf(values.agents, values.db, io),
+      ...definitionsOf(values.agents, values.db, io, values.memory),
       out: io.out,
     };
     const dir = values.worktrees !== undefined && {
@@ -449,9 +447,14 @@ async function worktreesCommand(
  * An unreadable registry loads no plugins and warns once, so core still works,
  * as on the server.
  */
-function definitionsOf(agentsDir: string, db: string, io: MainIO) {
+function definitionsOf(
+  agentsDir: string,
+  db: string,
+  io: MainIO,
+  memoryDir?: string,
+) {
   let registryWarning = "";
-  return fsDefinitions(agentsDir, () => {
+  const roots = () => {
     try {
       return registeredRoots(
         registryFileFor(db),
@@ -463,7 +466,11 @@ function definitionsOf(agentsDir: string, db: string, io: MainIO) {
       registryWarning = message;
       return [];
     }
-  });
+  };
+  return {
+    definitions: fsDefinitions(agentsDir, roots),
+    ...entityDeps(agentsDir, roots, memoryDir),
+  };
 }
 
 /**
@@ -482,6 +489,7 @@ async function taskDeps(
   },
   db: string,
   worktreesDir?: string,
+  memoryDir?: string,
 ): Promise<FeatureDeps> {
   const { serverRoot } = corePluginRoot(agentsDir);
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
@@ -493,17 +501,21 @@ async function taskDeps(
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
   const definitions = fsDefinitions(agentsDir, plugins);
+  const entities = entityDeps(agentsDir, plugins, memoryDir);
   return {
     store,
     approvals,
+    ...entities,
     // No listeners here, as above.
     tasks: {
       ...taskModule({
         lifecycle: tasks,
         store,
         ...gateModule({ gate, store }),
-        ...agentModule({ definitions }),
-        definitions,
+        listAgents: entities.agents.list,
+        resolveTaskTarget: entities.agents.resolveTaskTarget,
+        findAgent: entities.agents.find,
+        projectRoot: entities.projectRoot,
         workspace: gitWorkspace,
         clock: systemClock,
         ids: systemIds,

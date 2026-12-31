@@ -6,7 +6,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
-import type { ApprovalUseCases } from "../../../core/app/act.ts";
+import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { runTool, type TaskReads } from "../../../core/app/act.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
@@ -42,7 +42,7 @@ export type AgentbusDeps = {
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 /**
  * The agent with its code tools (ADR 0082). A broken `agent.ts` leaves only
@@ -96,6 +96,11 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       agent: turn.agent,
       gate: deps.gate,
       definitions: deps.definitions,
+      agents: deps.agents,
+      listPlugins: deps.listPlugins,
+      workflows: deps.workflows,
+      projectRoot: deps.projectRoot,
+      agentsDir: deps.agentsDir,
       ids: deps.ids,
       clock: deps.clock,
       thread: threadContext(deps.store, turn.message),

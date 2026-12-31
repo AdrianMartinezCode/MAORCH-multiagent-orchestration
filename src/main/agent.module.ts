@@ -1,17 +1,37 @@
-// The agents' use cases, built by hand over the definitions (ADR 0206).
+// The agents' use cases, built by hand over their repositories (ADR 0206).
 
-import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
-import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
+import type { AgentRepository } from "../core/agent/ports/out/agent.repository.ts";
+import type { TeamRepository } from "../core/agent/ports/out/team.repository.ts";
+import { CheckAgentExistsUseCase } from "../core/agent/queries/check-agent-exists/check-agent-exists.use-case.ts";
+import { FindAgentUseCase } from "../core/agent/queries/find-agent/find-agent.use-case.ts";
+import { FindAgentListingUseCase } from "../core/agent/queries/find-agent-listing/find-agent-listing.use-case.ts";
+import { ListAgentListingsUseCase } from "../core/agent/queries/list-agent-listings/list-agent-listings.use-case.ts";
+import { ListAgentSpecsUseCase } from "../core/agent/queries/list-agent-specs/list-agent-specs.use-case.ts";
 import { ListAgentsUseCase } from "../core/agent/queries/list-agents/list-agents.use-case.ts";
+import { ListTeamsUseCase } from "../core/agent/queries/list-teams/list-teams.use-case.ts";
+import { LoadTeamsUseCase } from "../core/agent/queries/load-teams/load-teams.use-case.ts";
+import { ResolveAddressUseCase } from "../core/agent/queries/resolve-address/resolve-address.use-case.ts";
 import { ResolveTaskTargetUseCase } from "../core/agent/queries/resolve-task-target/resolve-task-target.use-case.ts";
-import type { Definitions } from "../ports/definitions.ts";
+import type { AgentUseCases } from "../core/app/act.ts";
 
-export function agentModule({ definitions }: { definitions: Definitions }): {
-  listAgents: ListAgentsPort;
-  resolveTaskTarget: ResolveTaskTargetPort;
-} {
+export function agentModule({
+  agents,
+  teams,
+}: {
+  agents: AgentRepository;
+  teams: TeamRepository;
+}): AgentUseCases {
+  const resolveAddress = new ResolveAddressUseCase(teams);
   return {
-    listAgents: new ListAgentsUseCase(definitions),
-    resolveTaskTarget: new ResolveTaskTargetUseCase(definitions),
+    find: new FindAgentUseCase(agents),
+    exists: new CheckAgentExistsUseCase(agents),
+    listSpecs: new ListAgentSpecsUseCase(agents),
+    listListings: new ListAgentListingsUseCase(agents),
+    findListing: new FindAgentListingUseCase(agents),
+    loadTeams: new LoadTeamsUseCase(teams),
+    listTeams: new ListTeamsUseCase(teams),
+    list: new ListAgentsUseCase(agents),
+    resolveAddress,
+    resolveTaskTarget: new ResolveTaskTargetUseCase(agents, resolveAddress),
   };
 }

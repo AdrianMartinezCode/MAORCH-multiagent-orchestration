@@ -14,7 +14,12 @@ import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type { Envelope } from "../../domain/message.ts";
-import type { ActStore, ApprovalUseCases, TaskReads } from "../act.ts";
+import type {
+  ActStore,
+  ApprovalUseCases,
+  EntityDeps,
+  TaskReads,
+} from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
@@ -39,7 +44,7 @@ export type CodeRunnerDeps = {
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 export class CodeRunner implements AgentRunner {
   constructor(private readonly deps: CodeRunnerDeps) {}

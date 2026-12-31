@@ -23,6 +23,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { agentApi } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import {
   approvalApi,
@@ -163,6 +164,10 @@ function setup(script = SCRIPT) {
       ...definitions,
       root: { ...definitions.root, definitionsDir: repo.dir },
     },
+    ...agentApi({
+      ...definitions,
+      root: { ...definitions.root, definitionsDir: repo.dir },
+    }),
   });
   const agent = new Agent({
     dir: join(AGENTS, "eval-lead"),

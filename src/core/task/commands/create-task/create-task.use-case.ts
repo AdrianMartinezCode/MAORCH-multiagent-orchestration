@@ -1,6 +1,7 @@
-import type { Definitions } from "../../../../ports/definitions.ts";
 import type { Ids } from "../../../../ports/ids.ts";
+import type { FindAgentPort } from "../../../agent/ports/in/find-agent.port.ts";
 import type { ResolveTaskTargetPort } from "../../../agent/ports/in/resolve-task-target.port.ts";
+import { FindAgentQuery } from "../../../agent/queries/find-agent/find-agent.query.ts";
 import { ResolveTaskTargetQuery } from "../../../agent/queries/resolve-task-target/resolve-task-target.query.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
@@ -24,7 +25,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
   constructor(
     private readonly resolveTaskTarget: ResolveTaskTargetPort,
     private readonly checkTaskAction: CheckTaskActionPort,
-    private readonly definitions: Pick<Definitions, "spec">,
+    private readonly findAgent: FindAgentPort,
     /** Normalises the folder a new task names (ADR 0073). */
     private readonly resolveTaskWorkspace: ResolveTaskWorkspacePort,
     private readonly findDelegationFacts: FindDelegationFactsPort,
@@ -55,7 +56,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
     );
     const id = this.ids.taskId();
     const budgetUsd = newTaskBudget(
-      this.definitions.spec(agent)?.maxBudgetUsd,
+      this.findAgent.execute(new FindAgentQuery(agent))?.maxBudgetUsd,
       facts,
       command.budgetUsd,
     );

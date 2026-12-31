@@ -5,7 +5,6 @@ import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-t
 import type { TaskChange } from "../../../src/core/task/domain/model/task-change.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
-import { FakeDefinitions } from "../fakes/fake-definitions.ts";
 import { FakeIds } from "../fakes/fake-ids.ts";
 
 function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
@@ -24,7 +23,7 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
         if (over.reason) throw new InvalidTaskError(over.reason);
       },
     },
-    new FakeDefinitions([anAgentSpec({ maxBudgetUsd: 5 })]),
+    { execute: ({ id }) => anAgentSpec({ id, maxBudgetUsd: 5 }) },
     {
       execute: () => {
         if (over.error) throw new InvalidTaskError(over.error);

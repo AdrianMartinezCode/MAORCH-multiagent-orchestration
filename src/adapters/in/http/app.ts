@@ -1,5 +1,9 @@
 import { Hono } from "hono";
-import type { ApprovalUseCases, TaskReads } from "../../../core/app/act.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+  TaskReads,
+} from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
@@ -122,7 +126,7 @@ export type AppDeps = {
   warn?: (line: string) => void;
   /** Milliseconds after which a request is slow; 1000 by default, tests make it short. */
   slowRequestMs?: number;
-};
+} & EntityDeps;
 
 /**
  * Paths that check their own token instead of the page token: per-turn
@@ -147,6 +151,13 @@ const errorMessage = (e: unknown) =>
 export function createApp(deps: AppDeps): Hono {
   const { store, agentsDir, memoryRoot } = deps;
   const definitions = deps.definitions ?? fsDefinitions(agentsDir);
+  const entities: EntityDeps = {
+    agents: deps.agents,
+    listPlugins: deps.listPlugins,
+    workflows: deps.workflows,
+    projectRoot: deps.projectRoot,
+    agentsDir,
+  };
   const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
   const events = deps.events ?? new EventBus();
   const turns = deps.turns ?? new TurnRegistry(deps.ids);
@@ -328,7 +339,7 @@ export function createApp(deps: AppDeps): Hono {
     try {
       const msg = postFromHuman(
         store,
-        definitions,
+        { definitions, ...entities },
         { to, body, thread },
         deps.ids,
       );
@@ -372,6 +383,7 @@ export function createApp(deps: AppDeps): Hono {
     store,
     tasks: deps.tasks,
     definitions,
+    ...entities,
     clock: deps.clock,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
   });
@@ -386,6 +398,7 @@ export function createApp(deps: AppDeps): Hono {
         approvals: deps.approvals,
         gate,
         definitions,
+        ...entities,
         workspace,
         clock: deps.clock,
         ids: deps.ids,
@@ -439,6 +452,7 @@ export function createApp(deps: AppDeps): Hono {
       approvals: deps.approvals,
       events,
       definitions,
+      ...entities,
       ids: deps.ids,
       clock: deps.clock,
       ...(deps.cancels && { cancels: deps.cancels }),
@@ -465,6 +479,7 @@ export function createApp(deps: AppDeps): Hono {
         approvals: deps.approvals,
         gate,
         definitions,
+        ...entities,
         workspace,
         clock: deps.clock,
         ids: deps.ids,

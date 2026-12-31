@@ -3,6 +3,7 @@
 // The /api/tasks routes are the tasks feature's (ADR 0138).
 import type { Context, Hono } from "hono";
 import { stream as textStream } from "hono/streaming";
+import type { EntityDeps } from "../../../core/app/act.ts";
 import {
   type Claim,
   claimSubscriptions,
@@ -33,7 +34,7 @@ export function externalRoutes(
     definitions: Definitions;
     clock: Clock;
     pollMs?: number;
-  },
+  } & EntityDeps,
 ): void {
   const { store } = deps;
   const pollMs = deps.pollMs ?? TASK_POLL_MS;
@@ -123,7 +124,7 @@ export function externalRoutes(
     return c.json(
       claimSubscriptions(
         store,
-        deps.definitions,
+        deps,
         { caller: `external:${external.name}`, session },
         claim,
       ),

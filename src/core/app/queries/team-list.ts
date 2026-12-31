@@ -3,18 +3,7 @@
 
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { AgentEntry } from "../../agent/domain/model/agent-entry.ts";
-import type { AgentId, TeamId } from "../../agent/domain/model/agent-id.ts";
-
-export type TeamEntry = {
-  id: TeamId;
-  name: string;
-  description: string;
-  lead: AgentId;
-  /** Every member, the lead first. */
-  members: AgentId[];
-  /** Whether the lead accepts tasks from this caller, so `team:<id>` works. */
-  acceptsTasks: boolean;
-};
+import type { TeamEntry } from "../../agent/domain/model/team-entry.ts";
 
 /**
  * Every valid team; `agents` is what `listAgents` returned for the same caller.

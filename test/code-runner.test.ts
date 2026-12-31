@@ -15,6 +15,7 @@ import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { agentApi } from "./support/agents.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
@@ -50,6 +51,7 @@ beforeEach(() => {
         gate,
         approvals: approvalApi({ store, events: bus }),
         definitions: fsDefinitions(agentsDir),
+        ...agentApi(fsDefinitions(agentsDir)),
         events: bus,
         tasks: taskApi({
           store,

@@ -3,10 +3,12 @@
 // turn. It takes the gate's and the agents' ports, so it is built after them.
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import type { FindAgentPort } from "../core/agent/ports/in/find-agent.port.ts";
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { AuthorizeActionPort } from "../core/gate/ports/in/authorize-action.port.ts";
+import type { PluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { CancelTaskUseCase } from "../core/task/commands/cancel-task/cancel-task.use-case.ts";
 import { ChangeTasksUseCase } from "../core/task/commands/change-tasks/change-tasks.use-case.ts";
@@ -43,7 +45,6 @@ import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-w
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
 import type { Clock } from "../ports/clock.ts";
-import type { Definitions } from "../ports/definitions.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Ids } from "../ports/ids.ts";
 import type { Store } from "../ports/store/store.ts";
@@ -79,7 +80,8 @@ export function taskModule({
   authorizeAction,
   listAgents,
   resolveTaskTarget,
-  definitions,
+  findAgent,
+  projectRoot,
   workspace,
   clock,
   ids,
@@ -94,7 +96,9 @@ export function taskModule({
   /** From `agentModule`. */
   listAgents: ListAgentsPort;
   resolveTaskTarget: ResolveTaskTargetPort;
-  definitions: Definitions;
+  findAgent: FindAgentPort;
+  /** The project's folders: a workspace is taken relative to its repo. */
+  projectRoot: PluginRoot;
   /** Normalises the folder a new task names (ADR 0073). */
   workspace: Workspace;
   clock: Clock;
@@ -119,7 +123,8 @@ export function taskModule({
   );
   const findDelegationFacts = new FindDelegationFactsUseCase(tasks);
   const resolveTaskWorkspace = new ResolveTaskWorkspaceUseCase(
-    definitions,
+    findAgent,
+    projectRoot,
     workspace,
   );
   const getTask = new GetTaskUseCase(tasks);
@@ -132,7 +137,7 @@ export function taskModule({
     createTask: new CreateTaskUseCase(
       resolveTaskTarget,
       checkTaskAction,
-      definitions,
+      findAgent,
       resolveTaskWorkspace,
       findDelegationFacts,
       authorizeAction,

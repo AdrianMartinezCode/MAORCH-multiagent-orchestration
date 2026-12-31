@@ -3,15 +3,20 @@ import { ListAgentsQuery } from "../../../src/core/agent/queries/list-agents/lis
 import { ListAgentsUseCase } from "../../../src/core/agent/queries/list-agents/list-agents.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
-import { FakeDefinitions } from "../fakes/fake-definitions.ts";
+import { InMemoryAgentRepository } from "../fakes/in-memory-agent.repository.ts";
 
 describe("ListAgentsUseCase", () => {
-  const definitions = (from: string[]) =>
-    new FakeDefinitions([
-      anAgentSpec({ id: "a", name: "A", acceptsTasksFrom: from }),
+  const agents = (from: string[]) =>
+    new InMemoryAgentRepository([
+      {
+        id: "a",
+        spec: anAgentSpec({ id: "a", name: "A", acceptsTasksFrom: from }),
+      },
     ]);
-  const list = (caller: Caller, fake: FakeDefinitions) =>
-    new ListAgentsUseCase(fake).execute(new ListAgentsQuery(caller, "/repo"));
+  const list = (caller: Caller, repository: InMemoryAgentRepository) =>
+    new ListAgentsUseCase(repository).execute(
+      new ListAgentsQuery(caller, "/repo"),
+    );
 
   it("says whether each agent accepts tasks from the caller", () => {
     for (const [caller, from, accepts] of [
@@ -21,15 +26,19 @@ describe("ListAgentsUseCase", () => {
       ["boss", ["external:*"], false],
       ["boss", [], false],
     ] as const) {
-      expect(list(caller, definitions([...from]))).toMatchObject([
+      expect(list(caller, agents([...from]))).toMatchObject([
         { id: "a", name: "A", acceptsTasks: accepts },
       ]);
     }
   });
 
-  it("passes the workspace to the definitions", () => {
-    const fake = definitions([]);
-    list("boss", fake);
-    expect(fake.askedWorkspaces).toEqual(["/repo"]);
+  it("passes the workspace to the repository", () => {
+    const repository = agents([]);
+    repository.put({
+      id: "p.b",
+      spec: anAgentSpec({ id: "p.b", repoDir: "/other" }),
+      pluginId: "p",
+    });
+    expect(list("boss", repository).map((a) => a.id)).toEqual(["a"]);
   });
 });

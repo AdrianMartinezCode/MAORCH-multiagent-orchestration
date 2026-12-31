@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import type { ApprovalUseCases } from "../../../core/app/act.ts";
+import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
@@ -47,7 +47,7 @@ export type CommandContext = {
    * database lock, before it recovers claims and before the server listens.
    */
   repair?: () => void;
-};
+} & EntityDeps;
 
 /** A bad command line: the usage text follows the message, exit code 2. */
 export class UsageError extends Error {}
@@ -60,12 +60,7 @@ export function send(
   body: string,
   thread?: string,
 ): void {
-  const msg = postFromHuman(
-    ctx.store,
-    ctx.definitions,
-    { to: agent, body, thread },
-    ids,
-  );
+  const msg = postFromHuman(ctx.store, ctx, { to: agent, body, thread }, ids);
   ctx.out(`${msg.id}  thread ${msg.thread}`);
 }
 

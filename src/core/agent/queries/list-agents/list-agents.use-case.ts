@@ -1,8 +1,8 @@
-import type { Definitions } from "../../../../ports/definitions.ts";
 import type { Caller } from "../../../domain/caller.ts";
 import type { AgentEntry } from "../../domain/model/agent-entry.ts";
 import type { AgentSpec } from "../../domain/model/agent-spec.ts";
 import type { ListAgentsPort } from "../../ports/in/list-agents.port.ts";
+import type { AgentRepository } from "../../ports/out/agent.repository.ts";
 import type { ListAgentsQuery } from "./list-agents.query.ts";
 
 /** Whether the agent lists `caller` (or `*`, or `external:*` for an outside one). */
@@ -16,10 +16,10 @@ function acceptsFrom(spec: AgentSpec, caller: Caller): boolean {
 }
 
 export class ListAgentsUseCase implements ListAgentsPort {
-  constructor(private readonly definitions: Pick<Definitions, "specs">) {}
+  constructor(private readonly agents: Pick<AgentRepository, "all">) {}
 
   execute({ caller, workspace }: ListAgentsQuery): AgentEntry[] {
-    return this.definitions.specs(workspace).map((s) => ({
+    return this.agents.all(workspace).map((s) => ({
       id: s.id,
       name: s.name,
       ...(s.description && { description: s.description }),

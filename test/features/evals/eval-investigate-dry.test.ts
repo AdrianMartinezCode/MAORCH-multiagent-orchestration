@@ -19,6 +19,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { agentApi } from "../../support/agents.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
@@ -86,6 +87,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
       ...hostPorts,
     }),
     definitions: fsDefinitions(AGENTS),
+    ...agentApi(fsDefinitions(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),

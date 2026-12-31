@@ -11,6 +11,7 @@ import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-c
 import type { FeatureDeps } from "../src/features/feature-deps.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
+import { agentApi } from "./support/agents.ts";
 import { decideApproval } from "./support/tasks.ts";
 
 const reads = () => new GetTaskUseCase(h.store.tasks);
@@ -537,8 +538,8 @@ describe("feedback confirm (ADR 0172)", () => {
         store: h.store,
         tasks: taskPorts(h.store),
         approvals: approvalApi({ store: h.store }),
-        agentsDir,
         definitions,
+        ...agentApi(definitions),
         out: (l) => out.push(l),
         err: (l) => out.push(l),
         json: false,
