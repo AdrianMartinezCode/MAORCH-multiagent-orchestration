@@ -268,6 +268,8 @@ describe("applySweep removal that does not finish", () => {
     expect(entry.reason).toContain(item.wt);
     expect(report.totals.removed).toBe(0);
     expect(hasBranch(item.branch)).toBe(true);
+    // What was saved before the removal began is named.
+    expect(entry.saved?.[0]).toMatch(/^refs\/agentbus\/swept\//);
   });
 
   it("restores nothing when the removal fails without being cut short", async () => {

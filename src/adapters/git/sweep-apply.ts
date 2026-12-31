@@ -390,7 +390,8 @@ async function removeItem(
       } catch (error) {
         const left = await afterFailedRemoval(dir, item.path, error);
         if (!left.intact) {
-          return { ...kept(left.reason), ...(aside && { movedTo: aside.to }) };
+          const where = aside && { movedTo: aside.to };
+          return { ...kept(left.reason), ...where, saved };
         }
         await aside?.undo();
         return kept(left.reason);
