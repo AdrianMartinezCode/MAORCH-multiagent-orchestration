@@ -26,6 +26,7 @@ import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
+import { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
 import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
@@ -36,7 +37,6 @@ import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list
 import { CancelRegistry } from "../core/app/cancel.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
-import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
@@ -103,7 +103,7 @@ export type StackOptions = {
   /** Model lookup for native agents; defaults to the catalog. */
   models?: (alias: string) => ModelGateway;
   /** Models, chains and routers (ADR 0062); defaults to `modelsConfig` unless `models` is given. */
-  catalog?: ModelCatalog;
+  catalog?: CatalogModelGatewayFactory;
   /** Defaults to `config/models.json`. */
   modelsConfig?: string;
   /** Overrides for the Claude Code runner (tests pass a fake `bin` and `env`). */
@@ -219,7 +219,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.catalog ??
     (opts.models
       ? undefined
-      : new ModelCatalog(
+      : new CatalogModelGatewayFactory(
           loadModelsConfig(opts.modelsConfig),
           clock,
           opts.env ?? process.env,
@@ -327,7 +327,9 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
-    models: opts.models ?? ((name) => (catalog as ModelCatalog).get(name)),
+    models:
+      opts.models ??
+      ((name) => (catalog as CatalogModelGatewayFactory).get(name)),
     clock,
     events,
     cancels,

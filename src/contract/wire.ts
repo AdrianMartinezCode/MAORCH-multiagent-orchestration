@@ -1,13 +1,13 @@
 // Every type the page (web/src) reads from the server, type-only (ADR 0142).
 // The page imports server types only from src/contract/.
 
-export type { CatalogView } from "../core/app/models/catalog.ts";
 export type {
   GraphEdge,
   GraphNode,
   Subconversation,
   ThreadGraph,
 } from "../core/message/domain/model/thread-graph.ts";
+export type { CatalogView } from "../core/model/domain/model/model-catalog.ts";
 export type { NameKind } from "../core/model/domain/model/model-name.ts";
 export type { LiveEvent, LiveEventBody } from "../core/shared/live-event.ts";
 export type { InstanceMetrics } from "../core/turn/domain/model/instance-metrics.ts";

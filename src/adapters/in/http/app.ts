@@ -5,7 +5,6 @@ import type {
   TaskReads,
 } from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
-import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
@@ -42,6 +41,7 @@ import type { Repositories } from "../../../ports/store/store.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
+import type { CatalogModelGatewayFactory } from "../../out/models/catalog-model-gateway.factory.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -122,7 +122,7 @@ export type AppDeps = {
   /** Running turns, so cancelling a thread stops them (ADR 0058). */
   cancels?: CancelRegistry;
   /** Models, chains and routers with their health (ADR 0062). */
-  models?: Pick<ModelCatalog, "view" | "kind">;
+  models?: Pick<CatalogModelGatewayFactory, "view" | "kind">;
   /** How often task streams poll the store; tests make it short (ADR 0070). */
   taskPollMs?: number;
   /** Where agents' notes live; default `data/memory` under the process root (ADR 0125). */

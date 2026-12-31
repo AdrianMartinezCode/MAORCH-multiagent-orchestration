@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
-import { ChainModel } from "../src/core/app/models/chain.ts";
-import { RouterModel } from "../src/core/app/models/router.ts";
+import { ChainModelGateway } from "../src/adapters/out/models/chain-model.gateway.ts";
+import { RouterModelGateway } from "../src/adapters/out/models/router-model.gateway.ts";
 import { ChainError } from "../src/core/model/domain/errors/chain.error.ts";
 import type {
   ModelEvent,
@@ -50,10 +50,10 @@ const done = (events: ModelEvent[]) =>
     { type: "done" }
   >;
 
-describe("ChainModel", () => {
+describe("ChainModelGateway", () => {
   it("answers from the first model that works and records every attempt", async () => {
     const health = new Health(Date.now);
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "free",
       [{ adapter: model("a", httpError(429)) }, { adapter: model("b") }],
       health,
@@ -75,7 +75,7 @@ describe("ChainModel", () => {
   it("skips a cooling model on the next call", async () => {
     const health = new Health(Date.now);
     const a = model("a", httpError(503));
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: a }, { adapter: model("b") }],
       health,
@@ -92,7 +92,7 @@ describe("ChainModel", () => {
   });
 
   it("skips models without tools or with too small a window", async () => {
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [
         { adapter: model("notools"), tools: false },
@@ -125,7 +125,7 @@ describe("ChainModel", () => {
       cooldown: 10_000,
       message: "",
     });
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: model("a") }, { adapter: model("b") }],
       health,
@@ -143,7 +143,7 @@ describe("ChainModel", () => {
 
   it("stops on a bad request without trying the rest", async () => {
     const b = model("b");
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: model("a", httpError(400, "invalid role")) }, { adapter: b }],
       new Health(Date.now),
@@ -154,7 +154,7 @@ describe("ChainModel", () => {
   });
 
   it("throws one error naming every attempt when all fail", async () => {
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [
         { adapter: model("a", httpError(429)) },
@@ -171,7 +171,7 @@ describe("ChainModel", () => {
   it("rethrows an abort as is and does not cool the model down", async () => {
     const abort = Object.assign(new Error("aborted"), { name: "AbortError" });
     const health = new Health(Date.now);
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: model("a", abort) }],
       health,
@@ -182,7 +182,7 @@ describe("ChainModel", () => {
   });
 
   it("round-robin starts one further on each call", async () => {
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [
         { adapter: model("a") },
@@ -258,7 +258,7 @@ describe("routers", () => {
       coder: model("coder"),
       cheap: model("cheap"),
     };
-    const router = new RouterModel(
+    const router = new RouterModelGateway(
       "r",
       {
         rules: [{ name: "code", when: { match: "bug" }, use: "coder" }],

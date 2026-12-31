@@ -14,13 +14,13 @@ import { vi } from "vitest";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { CatalogModelGatewayFactory } from "../../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import { openaiModelFactory } from "../../src/adapters/out/openai/factory.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../../src/adapters/out/swipl/engine.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { CancelRegistry } from "../../src/core/app/cancel.ts";
-import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
 import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
@@ -387,7 +387,7 @@ export async function buildWorld(): Promise<World> {
       ...over,
       rulesDir: RULES,
       webhooks: sources.webhooks,
-      models: new ModelCatalog(
+      models: new CatalogModelGatewayFactory(
         loadModelsConfig(join(root, "config", "models.json")),
         systemClock,
         {},

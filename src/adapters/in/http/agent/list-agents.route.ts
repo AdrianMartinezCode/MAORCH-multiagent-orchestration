@@ -3,7 +3,6 @@ import type { AgentListing } from "../../../../core/agent/domain/model/agent-lis
 import type { ListAgentListingsPort } from "../../../../core/agent/ports/in/list-agent-listings.port.ts";
 import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { EntityDeps } from "../../../../core/app/act.ts";
-import type { ModelCatalog } from "../../../../core/app/models/catalog.ts";
 import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
@@ -18,6 +17,7 @@ import {
   runState,
   shownState,
 } from "../../../../core/turn/domain/model/live-turn.ts";
+import type { CatalogModelGatewayFactory } from "../../../out/models/catalog-model-gateway.factory.ts";
 import {
   type AgentResponse,
   agentResponse,
@@ -31,7 +31,7 @@ export type ListAgentsRouteDeps = {
   listPendingApprovals: ListPendingApprovalsPort;
   listPendingQuestions: ListPendingQuestionsPort;
   listReachableAgents: ListReachableAgentsPort;
-  models?: Pick<ModelCatalog, "kind">;
+  models?: Pick<CatalogModelGatewayFactory, "kind">;
   /** The agent's runs, kept from live events. */
   run: (agent: string) => AgentRun | undefined;
 };

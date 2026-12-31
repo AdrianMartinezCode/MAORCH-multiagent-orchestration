@@ -1,8 +1,8 @@
-import { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
-import type { ModelFactory } from "../../../ports/models.ts";
 import { loadSpecs } from "../../out/definitions/agents.ts";
 import { loadModelsConfig } from "../../out/definitions/models.ts";
+import { CatalogModelGatewayFactory } from "../../out/models/catalog-model-gateway.factory.ts";
+import type { ModelFactory } from "../../out/models/model.factory.ts";
 import type { CommandContext } from "./commands.ts";
 
 /** The command only reads the catalog's view, so it builds no client. */
@@ -22,7 +22,7 @@ export function models(
   file?: string,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
-  const catalog = new ModelCatalog(
+  const catalog = new CatalogModelGatewayFactory(
     loadModelsConfig(file),
     clock,
     env,

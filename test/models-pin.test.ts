@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { models as modelsCommand } from "../src/adapters/in/cli/models-command.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
-import { ModelCatalog } from "../src/core/app/models/catalog.ts";
+import { CatalogModelGatewayFactory } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
+import type { ModelFactory } from "../src/adapters/out/models/model.factory.ts";
 import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
-import type { ModelFactory } from "../src/ports/models.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 
@@ -71,9 +71,10 @@ async function done(m: ModelGateway) {
   return last;
 }
 
-const catalog = () => new ModelCatalog(config, systemClock, {}, factory);
+const catalog = () =>
+  new CatalogModelGatewayFactory(config, systemClock, {}, factory);
 
-describe("ModelCatalog, pinned", () => {
+describe("CatalogModelGatewayFactory, pinned", () => {
   it("names every known model, chain and router for an unknown name", () => {
     expect(() => catalog().get("nope")).toThrow(
       new Error(
@@ -83,7 +84,7 @@ describe("ModelCatalog, pinned", () => {
   });
 
   it('says "none" for an unknown name in an empty catalog', () => {
-    const empty = new ModelCatalog(
+    const empty = new CatalogModelGatewayFactory(
       parseModelsConfig({ models: {} }, "test"),
       systemClock,
       {},

@@ -1,9 +1,9 @@
-import { ChainError } from "../../model/domain/errors/chain.error.ts";
+import { ChainError } from "../../../core/model/domain/errors/chain.error.ts";
 import type {
   Attempt,
   ModelEvent,
   ModelRequest,
-} from "../../model/domain/model/model-call.ts";
+} from "../../../core/model/domain/model/model-call.ts";
 import {
   type ChainMember,
   chainOrder,
@@ -11,12 +11,12 @@ import {
   estimateTokens,
   type SkipReason,
   skipReason,
-} from "../../model/domain/model/model-chain.ts";
-import { classify } from "../../model/domain/model/model-error.ts";
-import type { Health } from "../../model/domain/model/model-health.ts";
-import type { Strategy } from "../../model/domain/model/models-config.ts";
-import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
-import type { Clock } from "../../shared/clock.ts";
+} from "../../../core/model/domain/model/model-chain.ts";
+import { classify } from "../../../core/model/domain/model/model-error.ts";
+import type { Health } from "../../../core/model/domain/model/model-health.ts";
+import type { Strategy } from "../../../core/model/domain/model/models-config.ts";
+import type { ModelGateway } from "../../../core/model/ports/out/model.gateway.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 
 // A fallback chain (ADR 0062): walk the candidates in order, skip the ones that
 // cannot take the call, classify each failure, record every attempt.
@@ -26,7 +26,7 @@ export type Member = ChainMember & { adapter: ModelGateway };
 
 type Done = Extract<ModelEvent, { type: "done" }>;
 
-export class ChainModel implements ModelGateway {
+export class ChainModelGateway implements ModelGateway {
   private calls = 0;
 
   constructor(
