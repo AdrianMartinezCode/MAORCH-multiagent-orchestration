@@ -36,28 +36,31 @@ Both go through `ApplyTaskChangesUseCase`, the only code that creates a task, re
 
 `TaskNotFoundError` (`not_found`), `InvalidTaskError` (`invalid`), `TaskQuestionClosedError` (`conflict`). `core/gate/domain/errors/action-denied.error.ts` (`denied`). `core/agent/domain/errors/agent-not-found.error.ts` (`not_found`). Messages stay word for word.
 
+**A missing task on reply or cancel is a 400 today, not a 404**, so `check-task-action`'s reason becomes `InvalidTaskError`, never `TaskNotFoundError`.
+
 Other features throw `TaskError` for their own refusals. They get `core/shared/refused.error.ts`: `RefusedError(message, kind)`, a `DomainError`, with `bad_request` becoming `invalid`. Every `instanceof TaskError` becomes `instanceof DomainError`. Each feature replaces `RefusedError` with its own errors in its epic; E10 deletes it.
 
 ### Ports
 
 - `ports/out/task.repository.ts`: `TaskRepository`, today's `TaskStore` plus `ofThread(thread): Task | null` (replaces the pair `taskIdOf` and `get`) and `move(id, state, opts): Task | null`, null when the task is gone or the move is not allowed (replaces the helper `move`). `SqliteTaskRepository` in `adapters/out/sqlite/sqlite-task.repository.ts`.
 - `core/shared/unit-of-work.ts`: `UnitOfWork { run<T>(work: () => T): T }`; `SqliteUnitOfWork` over the store's transaction, which nests today and must keep doing so. `Transactional` stays for code not migrated yet.
+- `ports/out/task-hold.reader.ts`: `TaskHoldReader { isHeld(task): boolean }`, whether a feature says the task still waits on something of its own (`heldByFeature`, ADR 0198: a lead's task must not complete while its eval run goes on). The implementation asks the registry's `holdsTask` hooks and is wired in `main`.
 - `MessageQueue`, `EventPublisher`, `Clock`, `Ids`, `Definitions`, `Workspace` and the approval and question stores are used from `src/ports` until their epic.
 
 ### Commands inside a transaction, `core/task/commands/`
 
 | Use case | From `tasks` | Called by |
 | --- | --- | --- |
-| `apply-task-changes` | `applyTaskOps` | commit, `change-tasks`, plugins (unregister), evals |
+| `apply-task-changes` | `applyTaskOps` | commit, `change-tasks`, plugins (`unregister`), evals (`labelling` twice, `reports`, `run-tool` twice), each in its own transaction |
 | `cancel-subtasks` | `cancelSubtasks` | the use cases below |
 | `notify-task-caller` | `notifyCaller`, `notifyResumed` | the use cases below, watchdog |
-| `fail-task` | `endFailedTask` | watchdog, `fail-task-run` |
+| `fail-task` | `endFailedTask`, `dismissFailed` | watchdog, `fail-task-run`, `settle-task-run` |
 | `start-task-run` | `taskRunStarted` | dispatcher |
 | `settle-task-run` | `settleAfterCommit` | commit |
 | `charge-task` | `chargeTask` (opens its own unit of work, which nests) | native runner, Claude turn stream, `settle-task-run` |
 | `record-task-tool-call` | `recordTaskToolCalls`; the subscription itself goes to `main/stack.ts` | `main` |
 
-`dismissFailed` is used by two of them: it becomes a flag of `fail-task`, "leave the thread's messages", not a copy.
+`dismissFailed` differs from `endFailedTask` in one thing: it dismisses the thread's waits but leaves its messages. That is a flag of `fail-task`, not a copy.
 
 ### Whole operations, `core/task/commands/`
 
@@ -78,10 +81,21 @@ Other features throw `TaskError` for their own refusals. They get `core/shared/r
 
 `featureTaskView` stays at the edge, in the MCP adapter.
 
+`get-task` is synchronous and has two users with less than the whole bag: feedback (`reaction-rating`, `reactions`, `service`), questions (`relay`) and approvals (`mcp`) only ask "is this task the caller's to read?". They receive `GetTaskPort`.
+
 ### Other entities, only what tasks need
 
 - `core/gate`: `AuthorizeActionPort`, `AuthorizeActionCommand(caller, action, origin, facts?, team?)`. **Until E6 the implementation runs today's chain** (`taskSteps` and the registry's interceptors) with an execute step that records the effect kind and does nothing else, then throws `ActionDeniedError` unless allowed. So the decision, the audit row, its order before the effect, and the trace stay the same. E6 replaces the chain with `ActionPolicy` and `AuditLog`.
 - `core/agent`: `list-agents` query (`listAgents`, `AgentEntry`, `acceptsFrom`), and `resolve-task-target`: `team:<id>` to its lead, `hasAgent`, and `withTaskWorkspace`.
+
+### Exports with no other home
+
+| Today | Becomes |
+| --- | --- |
+| `siblingSpec` | gone: callers use `definitions.spec(id)`, which is all it does |
+| `TaskOpsStore` | gone: each consumer names the repositories and ports it uses. Until E7, `ActStore` and the plugin environment list them themselves |
+| `ServiceStore` | `FeatureStore`, beside `FeatureDeps` |
+| `TASKS_EXTERNAL`, `EXTERNAL_TASK_SPECS`, `ExternalTaskName` | the tools in `adapters/in/mcp/task/`, exported as one list in today's order |
 
 ## Order of steps to keep
 
@@ -106,7 +120,7 @@ Other features throw `TaskError` for their own refusals. They get `core/shared/r
 - `main/task.module.ts`: `taskModule(deps)` returns every in port by name.
 - `TaskServiceDeps` becomes `FeatureDeps` in `features/types.ts`, without `path`, and with `tasks`: the ports the features need. This bag is how features get anything today; E10 removes it.
 - `commitTurn`, `Dispatcher`, the runners, the watchdog, `cancelThread` and `createApp` receive the ports they use as named dependencies.
-- Tests: `test/support/tasks.ts` builds the module over a store, and `test/support/app.ts` exports a `createApp` with the same signature as today's that adds it, so about 70 test files change only an import. No assertion changes.
+- Tests: `test/support/tasks.ts` builds the module over a store, and `test/support/app.ts` exports a `createApp` with the same signature as today's that adds it, so about 70 test files change only an import. No assertion changes, with one exception: `test/chain/pep-coverage.test.ts` checks that nothing applies task changes outside the gate, by file path and by the text `applyTaskOps(`. It must learn the new paths **and the new call** (`applyTaskChanges.execute(`), or it would pass while checking nothing. Prove it by planting a forbidden call.
 
 ## Accepted differences
 
@@ -129,6 +143,18 @@ Other features throw `TaskError` for their own refusals. They get `core/shared/r
 ## What a reviewer compares by hand
 
 - `apply-task-changes` against `applyTaskOps`: order of ops, of notices, and what is cancelled.
-- Every place that announced after a commit still does, once, and in the same order: `question_asked`, cancelled threads, then `message_queued`.
+- What is announced after each commit, and in which order. It is **not** the same everywhere, and stays as it is:
+
+| Where | Announces | Running turns |
+| --- | --- | --- |
+| a turn's commit | `question_asked`, cancelled threads, then messages | not aborted here |
+| `change-tasks` | cancelled threads, then messages | aborted |
+| `cancelThread` | the task's notice first, then the cancelled threads | aborted |
+| `fail-task-run` | cancelled threads, then the notice | not aborted here |
+| watchdog | aborts the message, cancelled threads, then the notice | aborted |
+| plugins `unregister` | cancelled threads, then messages | as today |
+| evals `labelling` (first), `reports`, `run-tool` | messages only | no |
+| evals `labelling` (second) | cancelled threads only | as today |
+
 - The same transaction boundaries: a failing write still rolls back everything it did before.
 - `rules/`, `test/**/golden*` and the assertions of existing tests have no diff.
