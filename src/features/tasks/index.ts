@@ -11,8 +11,8 @@
 // routes are here too (ADR 0138); the notice tools, the `/external/*` routes,
 // `handleExternal` and auth stay core.
 import { taskRoutes } from "../../adapters/in/http/task/task.routes.ts";
+import { TASKS_EXTERNAL } from "../../adapters/in/mcp/task/task.tools.ts";
 import { defineFeature } from "../adapter-types.ts";
-import { TASKS_EXTERNAL } from "./app/external.ts";
 import { TASK_TOOLS } from "./app/tool.ts";
 
 export const tasks = defineFeature({
