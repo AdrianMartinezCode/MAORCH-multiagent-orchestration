@@ -52,7 +52,7 @@ import {
   threadTurnMetrics,
   threadTurns,
 } from "./queries/threads.ts";
-import { type MessageRow, now, toEnvelope, toStored } from "./rows.ts";
+import { type MessageRow, now, toMessage, toStored } from "./rows.ts";
 import { openDatabase } from "./schema.ts";
 import {
   clearSession,
@@ -236,7 +236,7 @@ export class SqliteStore implements Store {
           limits: JSON.stringify(opts.taskLimits ?? {}),
           except: JSON.stringify(opts.except ?? []),
         }) as MessageRow | undefined;
-      return row ? toEnvelope(row) : null;
+      return row ? toMessage(row) : null;
     });
   }
 
@@ -337,7 +337,7 @@ export class SqliteStore implements Store {
          ORDER BY seq DESC LIMIT @limit`,
       )
       .all({ thread, agent, limit }) as MessageRow[];
-    return rows.reverse().map(toEnvelope);
+    return rows.reverse().map(toMessage);
   }
 
   threadTurns(thread: string): number {

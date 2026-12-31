@@ -47,7 +47,7 @@ export type TurnRow = {
   metrics_json?: string | null;
 };
 
-export function toEnvelope(row: MessageRow): Message {
+export function toMessage(row: MessageRow): Message {
   return {
     id: row.id,
     thread: row.thread,
@@ -65,7 +65,7 @@ export function toEnvelope(row: MessageRow): Message {
 
 export function toStored(row: MessageRow): StoredMessage {
   return {
-    ...toEnvelope(row),
+    ...toMessage(row),
     status: row.status,
     attempts: row.attempts,
     ...(row.last_error !== null && { lastError: row.last_error }),
