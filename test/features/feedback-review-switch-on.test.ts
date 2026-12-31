@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
@@ -135,7 +135,7 @@ function propose(fb: string, triage: string) {
       hops: 0,
     }),
     spec: definitions.spec("curator") as ActContext["spec"],
-    agent: new FsAgent({
+    agent: new FsAgentFolderReader({
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
     }),

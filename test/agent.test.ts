@@ -2,10 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAgents,
-} from "../src/adapters/out/definitions/agents.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
 let root: string;

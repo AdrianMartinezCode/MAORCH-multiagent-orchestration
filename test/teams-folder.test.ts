@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import { readRules } from "../src/adapters/out/swipl/rules.ts";
 import { engine } from "./prolog.ts";

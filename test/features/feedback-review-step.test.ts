@@ -5,8 +5,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/out/definitions/agents.ts";
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
+import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
@@ -173,7 +173,7 @@ function propose(
       hops: 0,
     }),
     spec: definitions.spec(agent) as ActContext["spec"],
-    agent: new FsAgent({
+    agent: new FsAgentFolderReader({
       dir: join(agentsDir, agent),
       memoryRoot: join(h.root, "data", "memory"),
     }),
