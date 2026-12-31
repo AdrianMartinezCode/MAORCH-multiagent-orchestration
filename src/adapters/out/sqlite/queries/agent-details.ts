@@ -3,7 +3,7 @@ import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
 import type { AgentActivity } from "../../../../core/turn/domain/model/agent-activity.ts";
 import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import type { TurnStep } from "../../../../core/turn/domain/model/turn-step.ts";
-import type { StepStore } from "../../../../ports/store/step.ts";
+import type { TurnRepository } from "../../../../core/turn/ports/out/turn.repository.ts";
 import {
   type AuditRow,
   type MessageRow,
@@ -14,14 +14,14 @@ import {
 /** The steps of a turn of `agent`, or undefined when the message is not that agent's turn. */
 export function turnSteps(
   db: Database.Database,
-  steps: StepStore,
+  turns: Pick<TurnRepository, "steps">,
   agent: AgentId,
   messageId: string,
 ): TurnStep[] | undefined {
   const turn = db
     .prepare("SELECT 1 FROM turns WHERE message_id = ? AND agent = ?")
     .get(messageId, agent);
-  return turn ? steps.forMessage(messageId) : undefined;
+  return turn ? turns.steps(messageId) : undefined;
 }
 
 export function agentActivity(

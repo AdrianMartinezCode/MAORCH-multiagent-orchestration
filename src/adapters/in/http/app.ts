@@ -68,7 +68,7 @@ import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
 export type AppStore = FeatureStore &
-  Pick<Repositories, "steps"> &
+  Pick<Repositories, "turns"> &
   ThreadReader &
   MetricsQueries &
   TurnReader &

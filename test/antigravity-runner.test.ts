@@ -280,7 +280,7 @@ describe("AntigravityRunner with a fake agy", () => {
         .filter((r) => r.hook === "run_command")
         .map((r) => (r.reply as { decision: string }).decision),
     ).toEqual(["auto_approve", "deny"]);
-    expect(store.steps.forMessage(msg.id)).toEqual(
+    expect(store.turns.steps(msg.id)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "tool_call", name: "Read" }),
         expect.objectContaining({ kind: "tool_call", name: "send_message" }),
@@ -518,7 +518,7 @@ describe("AntigravityRunner with a fake agy", () => {
     const msg = task();
     await dispatcher.runOnce();
     expect(
-      store.steps.forMessage(msg.id).filter((s) => s.kind === "model_call"),
+      store.turns.steps(msg.id).filter((s) => s.kind === "model_call"),
     ).toMatchObject([{ text: "Done." }]);
   });
 

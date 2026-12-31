@@ -294,7 +294,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     });
 
     // The fake prints one assistant reply before each tool call, as Claude does.
-    expect(store.steps.forMessage(msg.id)).toEqual([
+    expect(store.turns.steps(msg.id)).toEqual([
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -388,7 +388,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
         ["tool:Bash", "bash_allowed/2"],
         ["tool:Bash", "bash_allowed/2"],
       ]);
-      const steps = store.steps.forMessage(msg.id);
+      const steps = store.turns.steps(msg.id);
       expect(steps.slice(0, 5)).toEqual([
         { kind: "model_call", round: 1 },
         {
@@ -431,8 +431,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       const { dispatcher } = setup(subagent(true));
       const msg = task();
       await dispatcher.runOnce();
-      const bash = store.steps
-        .forMessage(msg.id)
+      const bash = store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call" && s.name === "Bash");
       expect(bash.map((s) => s.parent)).toEqual(["toolu_1", "toolu_1"]);
     });

@@ -25,14 +25,14 @@ export type ThreadModule = {
 };
 
 export function threadModule(
-  store: ThreadReader & Pick<Repositories, "steps">,
+  store: ThreadReader & Pick<Repositories, "turns">,
 ): ThreadModule {
   return {
     listThreads: new ListThreadsUseCase(store),
     readThreadMessages: new ReadThreadMessagesUseCase(store),
     readConversation: new ReadConversationUseCase(store),
-    getThreadGraph: new GetThreadGraphUseCase(store, store.steps),
-    listSubagentRuns: new ListSubagentRunsUseCase(store, store.steps),
+    getThreadGraph: new GetThreadGraphUseCase(store, store.turns),
+    listSubagentRuns: new ListSubagentRunsUseCase(store, store.turns),
     getThreadMetrics: new GetThreadMetricsUseCase(store),
   };
 }

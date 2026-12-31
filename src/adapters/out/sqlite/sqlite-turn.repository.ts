@@ -1,22 +1,38 @@
 import type Database from "better-sqlite3";
 import { SUBAGENT_TOOLS } from "../../../core/turn/domain/model/subagent.ts";
+import type { TurnRecord } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
-import type { StepStore } from "../../../ports/store/step.ts";
+import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
+import { now } from "./rows.ts";
 
-export class SqliteSteps implements StepStore {
+export class SqliteTurnRepository implements TurnRepository {
   constructor(private readonly db: Database.Database) {}
 
-  save(messageId: string, steps: TurnStep[]): void {
+  /** The steps before the turn, both in the caller's transaction. */
+  save(turn: TurnRecord, steps: TurnStep[]): void {
     const insert = this.db.prepare(
       "INSERT INTO turn_steps (message_id, seq, kind, data_json) VALUES (?, ?, ?, ?)",
     );
     steps.forEach((step, seq) => {
       const { kind, ...data } = step;
-      insert.run(messageId, seq, kind, JSON.stringify(data));
+      insert.run(turn.messageId, seq, kind, JSON.stringify(data));
     });
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO turns (message_id, agent, output_text, tool_calls_json, created_at, metrics_json)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        turn.messageId,
+        turn.agent,
+        turn.outputText,
+        JSON.stringify(turn.toolCalls),
+        now(),
+        turn.metrics ? JSON.stringify(turn.metrics) : null,
+      );
   }
 
-  forMessage(messageId: string): TurnStep[] {
+  steps(messageId: string): TurnStep[] {
     const rows = this.db
       .prepare(
         "SELECT kind, data_json FROM turn_steps WHERE message_id = ? ORDER BY seq",

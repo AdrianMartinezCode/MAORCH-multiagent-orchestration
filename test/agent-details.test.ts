@@ -34,7 +34,7 @@ describe("turn steps", () => {
     const trigger = h.fromHuman("planner", "write a haiku");
     await runner.runOnce();
     h.reopen();
-    expect(h.store.steps.forMessage(trigger.id)).toEqual([
+    expect(h.store.turns.steps(trigger.id)).toEqual([
       {
         kind: "model_call",
         round: 1,
@@ -83,7 +83,7 @@ describe("turn steps", () => {
         deps,
       ),
     ).rejects.toThrow("crash before commit");
-    expect(h.store.steps.forMessage(trigger.id)).toEqual([]);
+    expect(h.store.turns.steps(trigger.id)).toEqual([]);
   });
 });
 
@@ -263,13 +263,16 @@ describe("GET /api/agents/:id", () => {
       const msg = h.fromHuman("planner", body);
       h.store.claimNext("planner");
       h.store.complete(msg.id);
-      h.store.saveTurn({
-        messageId: msg.id,
-        agent: "planner",
-        outputText: "ok",
-        toolCalls: [],
-        ...(metrics && { metrics }),
-      });
+      h.store.turns.save(
+        {
+          messageId: msg.id,
+          agent: "planner",
+          outputText: "ok",
+          toolCalls: [],
+          ...(metrics && { metrics }),
+        },
+        [],
+      );
       return msg;
     };
 
@@ -406,7 +409,7 @@ describe("GET /api/agents/:id", () => {
       expect(res.status).toBe(200);
       const steps = await res.json();
       expect(steps).toHaveLength(3);
-      expect(steps).toEqual(h.store.steps.forMessage(first.id));
+      expect(steps).toEqual(h.store.turns.steps(first.id));
     });
 
     it("answers an unknown turn with its error body", async () => {

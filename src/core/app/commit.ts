@@ -1,5 +1,4 @@
 import type { Store } from "../../ports/store/store.ts";
-import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
 import type { AuditLog } from "../gate/ports/out/audit.log.ts";
@@ -44,10 +43,7 @@ export type TurnCommit = {
 };
 
 /** What a turn's commit writes to. */
-export type CommitStore = Pick<MessageQueue, "complete"> &
-  AuditLog &
-  TurnRepo &
-  Store;
+export type CommitStore = Pick<MessageQueue, "complete"> & AuditLog & Store;
 
 /** What a turn's commit asks of the message, task and question entities, inside its transaction. */
 export type CommitTasks = {
@@ -81,14 +77,16 @@ export function commitTurn(
     const asked = tasks.askQuestions.execute(
       new AskQuestionsCommand(turn.questions ?? []),
     );
-    store.steps.save(turn.trigger.id, turn.steps ?? []);
-    store.saveTurn({
-      messageId: turn.trigger.id,
-      agent: turn.agent,
-      outputText: turn.output,
-      toolCalls: turn.toolCalls,
-      ...(turn.metrics && { metrics: turn.metrics }),
-    });
+    store.turns.save(
+      {
+        messageId: turn.trigger.id,
+        agent: turn.agent,
+        outputText: turn.output,
+        toolCalls: turn.toolCalls,
+        ...(turn.metrics && { metrics: turn.metrics }),
+      },
+      turn.steps ?? [],
+    );
     store.complete(turn.trigger.id);
     // After complete: a task op that ends this thread must not cancel the
     // message this turn delivered.

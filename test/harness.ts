@@ -166,16 +166,23 @@ export class Harness {
   }
 }
 
-/** Makes the next `saveTurn` throw, simulating a crash before the turn commits. */
+/** Makes the next saved turn throw, simulating a crash before the turn commits. */
 export function crashOnNextCommit(s: SqliteStore): Store {
   let armed = true;
   return new Proxy(s, {
     get(target, prop, receiver) {
-      if (prop === "saveTurn" && armed) {
-        return () => {
-          armed = false;
-          throw new Error("crash before commit");
+      if (prop === "turns" && armed) {
+        const turns: Store["turns"] = {
+          steps: (id) => target.turns.steps(id),
+          subagentSteps: (id) => target.turns.subagentSteps(id),
+          // Written, then lost with the transaction.
+          save: (turn, steps) => {
+            target.turns.save(turn, steps);
+            armed = false;
+            throw new Error("crash before commit");
+          },
         };
+        return turns;
       }
       const value = Reflect.get(target, prop, receiver);
       return typeof value === "function" ? value.bind(target) : value;

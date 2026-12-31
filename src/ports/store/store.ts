@@ -4,7 +4,7 @@
 // the data types it names, sit in a file of this folder, one per entity.
 //
 // Code takes only what it uses: a role interface for the flat methods
-// (`MessageQueue`, `SessionRepository`, `AuditLog`, `TurnRepo`, `Transactional`, the
+// (`MessageQueue`, `SessionRepository`, `AuditLog`, `Transactional`, the
 // query ports) and `Pick<Repositories, "tasks" | ...>` for the entity
 // repositories. `Store` is all of them, for the composition root and tests.
 
@@ -22,11 +22,10 @@ import type { SubscriptionRepository } from "../../core/subscription/ports/out/s
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { SessionRepository } from "../../core/turn/ports/out/session.repository.ts";
 import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
+import type { TurnRepository } from "../../core/turn/ports/out/turn.repository.ts";
 import type { DbBrowser } from "./browse.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
-import type { StepStore } from "./step.ts";
-import type { TurnRepo } from "./turn.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
 export interface Transactional {
@@ -42,8 +41,8 @@ export interface Repositories {
   readonly questions: QuestionRepository;
   /** Last firing per schedule (ADR 0038). */
   readonly schedules: ScheduleRepository;
-  /** Steps of committed turns (ADR 0045). */
-  readonly steps: StepStore;
+  /** Committed turns and their steps (ADR 0045). */
+  readonly turns: TurnRepository;
   /** Tasks and their stored event log (ADR 0064). */
   readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
@@ -72,7 +71,6 @@ export interface Store
   extends MessageQueue,
     SessionRepository,
     AuditLog,
-    TurnRepo,
     Transactional,
     ThreadReader,
     MetricsQueries,

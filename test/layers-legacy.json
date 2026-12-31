@@ -143,8 +143,6 @@
   "src/ports/store/log.ts",
   "src/ports/store/metrics-facts.ts",
   "src/ports/store/metrics.ts",
-  "src/ports/store/step.ts",
   "src/ports/store/store.ts",
-  "src/ports/store/turn.ts",
   "src/ports/workspace.ts"
 ]

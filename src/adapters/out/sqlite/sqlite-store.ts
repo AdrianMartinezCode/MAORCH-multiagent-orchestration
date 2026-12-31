@@ -25,8 +25,8 @@ import type {
   Session,
   SessionTotals,
 } from "../../../core/turn/domain/model/claude-session.ts";
-import type { TurnRecord } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
@@ -36,7 +36,6 @@ import type {
   MetricsTurnRow,
   MetricsTurnsQuery,
 } from "../../../ports/store/metrics.ts";
-import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import { repairSteps } from "./compact-steps.ts";
 import { agentActivity, turnSteps } from "./queries/agent-details.ts";
@@ -69,7 +68,7 @@ import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
 import { SqliteSubscriptionRepository } from "./sqlite-subscription.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteTraceSettingsRepository } from "./sqlite-trace-settings.repository.ts";
-import { SqliteSteps } from "./steps.ts";
+import { SqliteTurnRepository } from "./sqlite-turn.repository.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -110,7 +109,7 @@ export class SqliteStore implements Store {
   readonly approvals: ApprovalRepository;
   readonly questions: QuestionRepository;
   readonly schedules: ScheduleRepository;
-  readonly steps: StepStore;
+  readonly turns: TurnRepository;
   readonly tasks: TaskRepository;
   readonly externals: ExternalCallerRepository;
   readonly subscriptions: SubscriptionRepository;
@@ -129,7 +128,7 @@ export class SqliteStore implements Store {
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
-    this.steps = new SqliteSteps(this.db);
+    this.turns = new SqliteTurnRepository(this.db);
     this.tasks = new SqliteTaskRepository(this.db);
     this.externals = new SqliteExternalCallerRepository(this.db);
     this.subscriptions = new SqliteSubscriptionRepository(this.db);
@@ -167,7 +166,7 @@ export class SqliteStore implements Store {
   }
 
   turnSteps(agent: AgentId, messageId: string): TurnStep[] | undefined {
-    return turnSteps(this.db, this.steps, agent, messageId);
+    return turnSteps(this.db, this.turns, agent, messageId);
   }
 
   enqueue(message: Message): void {
@@ -426,22 +425,6 @@ export class SqliteStore implements Store {
       )
       .run(rulesVersion, JSON.stringify(rulesFiles));
     this.seenVersions.add(rulesVersion);
-  }
-
-  saveTurn(turn: TurnRecord): void {
-    this.db
-      .prepare(
-        `INSERT OR REPLACE INTO turns (message_id, agent, output_text, tool_calls_json, created_at, metrics_json)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        turn.messageId,
-        turn.agent,
-        turn.outputText,
-        JSON.stringify(turn.toolCalls),
-        now(),
-        turn.metrics ? JSON.stringify(turn.metrics) : null,
-      );
   }
 
   getSession(agent: AgentId, thread: string): Session | null {

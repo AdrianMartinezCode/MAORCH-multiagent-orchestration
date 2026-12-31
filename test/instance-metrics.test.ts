@@ -86,13 +86,16 @@ describe("GET /api/threads/:id/metrics", () => {
         body: "x",
         hops: 0,
       });
-      store.saveTurn({
-        messageId: msg.id,
-        agent: to,
-        outputText: "",
-        toolCalls: [],
-        metrics,
-      });
+      store.turns.save(
+        {
+          messageId: msg.id,
+          agent: to,
+          outputText: "",
+          toolCalls: [],
+          metrics,
+        },
+        [],
+      );
     };
     turn("t1", "coder", m({ costUsd: 0.5 }));
     turn("t1", "coder", m());
