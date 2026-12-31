@@ -9,8 +9,8 @@ export type {
   LiveEvent,
   LiveEventBody,
   LiveTurn,
-} from "../core/domain/events.ts";
-export type { TurnMetrics } from "../core/domain/metrics.ts";
+} from "../core/shared/live-event.ts";
+export type { TurnMetrics } from "../core/turn/domain/model/turn-metrics.ts";
 export type {
   GraphEdge,
   GraphNode,
@@ -45,8 +45,8 @@ export type {
 } from "../core/app/queries/verification-loop-runs.ts";
 export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
-export type { TurnStep } from "../core/domain/steps.ts";
-export type { Attempt } from "../core/domain/turn.ts";
+export type { TurnStep } from "../core/turn/domain/model/turn-step.ts";
+export type { Attempt } from "../core/model/domain/model/model-call.ts";
 export type {
   LoopFile,
   LoopSettings,

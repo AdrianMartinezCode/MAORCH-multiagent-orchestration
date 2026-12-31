@@ -27,8 +27,8 @@ import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-cal
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
 

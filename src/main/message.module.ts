@@ -34,9 +34,9 @@ import type { CheckThreadVisiblePort } from "../core/task/ports/in/check-thread-
 import { CheckThreadEndedUseCase } from "../core/task/queries/check-thread-ended/check-thread-ended.use-case.ts";
 import { CheckThreadVisibleUseCase } from "../core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { Ids } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import { type ThreadModule, threadModule } from "./thread.module.ts";
 

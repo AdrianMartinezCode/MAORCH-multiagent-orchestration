@@ -5,10 +5,10 @@
 // only after its allow does `executeProposals` record the rows and make the
 // tasks.
 import { createHash } from "node:crypto";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 import type { TaskChange } from "../../../core/task/domain/model/task-change.ts";
-import type { Clock } from "../../../ports/clock.ts";
-import type { Ids } from "../../../ports/ids.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { Ids } from "../../../core/shared/id.generator.ts";
 import { LANDING_TESTS } from "../domain/landing-tests.ts";
 import type { EvalsStore } from "../ports/store.ts";
 

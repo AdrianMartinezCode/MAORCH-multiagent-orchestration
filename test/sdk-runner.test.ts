@@ -19,7 +19,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
+import type { AgentRunner, TurnOutcome } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";

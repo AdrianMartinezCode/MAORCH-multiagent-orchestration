@@ -5,16 +5,16 @@ import { type OpenTurn, TASK_PREFIX } from "../../../core/app/turns.ts";
 import {
   MetricsTracker,
   type TurnMetrics,
-} from "../../../core/domain/metrics.ts";
-import type { TurnStep } from "../../../core/domain/steps.ts";
+} from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
 import { ChargeTaskCommand } from "../../../core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type {
   SessionRepo,
   SessionTotals,
-} from "../../../ports/store/session.ts";
+} from "../../../core/turn/ports/out/session.repository.ts";
 import type {
   Repositories,
   Transactional,

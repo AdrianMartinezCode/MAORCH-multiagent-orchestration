@@ -10,7 +10,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
@@ -25,7 +25,7 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
 
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
-import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
+import type { AgentRunner, TurnResult } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";

@@ -1,10 +1,10 @@
-import type { ModelAdapter } from "../../../ports/model.ts";
-import type { RouterEntry, RuleWhen } from "../../domain/models/config.ts";
+import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
+import type { RouterEntry, RuleWhen } from "../../model/domain/model/models-config.ts";
 import type {
   RouteContext,
   TurnEvent,
   TurnRequest,
-} from "../../domain/turn.ts";
+} from "../../model/domain/model/model-call.ts";
 import { estimateTokens } from "./chain.ts";
 
 // A task router (ADR 0062): the first rule whose conditions all hold picks the

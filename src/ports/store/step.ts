@@ -1,4 +1,4 @@
-import type { TurnStep } from "../../core/domain/steps.ts";
+import type { TurnStep } from "../../core/turn/domain/model/turn-step.ts";
 
 /** Steps of committed turns (version 7, ADR 0045). */
 export interface StepStore {

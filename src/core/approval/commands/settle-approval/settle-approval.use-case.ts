@@ -1,4 +1,4 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import { APPROVED_RULE } from "../../../gate/domain/model/approved-rule.ts";
 import type { GateResult } from "../../../gate/domain/model/gate-result.ts";
 import { describeDecision } from "../../../gate/domain/model/gate-result.ts";

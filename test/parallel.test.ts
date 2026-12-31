@@ -11,7 +11,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
-import type { EventPublisher } from "../src/ports/events.ts";
+import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";

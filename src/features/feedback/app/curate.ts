@@ -12,7 +12,7 @@ import {
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ListSubtasksPort } from "../../../core/task/ports/in/list-subtasks.port.ts";
 import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
-import type { Clock } from "../../../ports/clock.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import type {
   Repositories,
   Transactional,

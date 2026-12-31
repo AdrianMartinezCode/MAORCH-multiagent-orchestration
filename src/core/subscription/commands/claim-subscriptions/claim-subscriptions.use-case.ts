@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { DomainError } from "../../../shared/domain.error.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";

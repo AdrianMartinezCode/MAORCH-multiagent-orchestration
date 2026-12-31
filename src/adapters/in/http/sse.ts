@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { LiveEvent } from "../../../core/domain/events.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
+import type { LiveEvent } from "../../../core/shared/live-event.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 
 /** Comment line sent while idle so proxies and the browser keep the connection. */
 export const HEARTBEAT_MS = 15_000;

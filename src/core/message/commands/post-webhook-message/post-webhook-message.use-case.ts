@@ -1,5 +1,5 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
-import type { Ids } from "../../../../ports/ids.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
+import type { Ids } from "../../../shared/id.generator.ts";
 import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";

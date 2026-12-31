@@ -1,5 +1,5 @@
-import type { TurnEvent, TurnRequest } from "../../../core/domain/turn.ts";
-import type { ModelAdapter } from "../../../ports/model.ts";
+import type { TurnEvent, TurnRequest } from "../../../core/model/domain/model/model-call.ts";
+import type { ModelAdapter } from "../../../core/model/ports/out/model.gateway.ts";
 
 /** Events for one model call, or a (possibly async) function deciding them from the request. */
 export type FakeScript =

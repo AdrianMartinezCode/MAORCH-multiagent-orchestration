@@ -18,7 +18,7 @@ import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { startStack } from "../src/main/stack.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
+import type { TurnOutcome } from "../src/core/turn/ports/out/agent.runner.ts";
 import { gitRepo } from "./git.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";

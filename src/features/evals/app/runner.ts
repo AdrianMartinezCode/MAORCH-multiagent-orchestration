@@ -2,8 +2,8 @@
 // target, graded by code, one `eval_results` row per trial and dimension plus one
 // roll-up row per trial. It runs in the background: `startRun` returns the run id
 // at once. Everything outside is a port (ports/runner.ts).
-import type { Clock } from "../../../ports/clock.ts";
-import type { Ids } from "../../../ports/ids.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { Ids } from "../../../core/shared/id.generator.ts";
 import type { EvalCase, Suite } from "../domain/case.ts";
 import {
   type Grade,

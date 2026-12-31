@@ -1,4 +1,4 @@
-import type { LiveEvent, LiveEventBody } from "../core/domain/events.ts";
+import type { LiveEvent, LiveEventBody } from "./live-event.ts";
 
 export type LiveListener = (e: LiveEvent) => void;
 

@@ -1,8 +1,8 @@
 // Labels, the queue of judged items that still need one, and the calibration of
 // each judge against them (ADR 0162 §5). The rules are in domain/calibration.ts
 // and domain/judge.ts; the rows are the store's.
-import type { Clock } from "../../../ports/clock.ts";
-import type { Ids } from "../../../ports/ids.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { Ids } from "../../../core/shared/id.generator.ts";
 import {
   type CalibrationPair,
   type CalibrationRow,

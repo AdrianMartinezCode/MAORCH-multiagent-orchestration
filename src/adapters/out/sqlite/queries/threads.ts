@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import type { TurnMetrics } from "../../../../core/domain/metrics.ts";
+import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import {
   runWorkflowName,
   workflowRequest,

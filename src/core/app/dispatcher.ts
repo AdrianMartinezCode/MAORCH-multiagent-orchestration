@@ -1,10 +1,10 @@
-import type { Clock } from "../../ports/clock.ts";
-import type { EventPublisher } from "../../ports/events.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
 import type {
   AgentRunner,
   TurnOutcome,
   TurnResult,
-} from "../../ports/runner.ts";
+} from "../turn/ports/out/agent.runner.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
 import { turnInfo } from "../agent/domain/model/agent-code.ts";

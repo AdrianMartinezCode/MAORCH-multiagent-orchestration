@@ -20,11 +20,11 @@ import type { QuestionRepository } from "../../core/question/ports/out/question.
 import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
-import type { AgentDetailsQueries } from "./agent-activity.ts";
+import type { AgentDetailsQueries } from "../../core/turn/ports/out/turn.reader.ts";
 import type { DbBrowser } from "./browse.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
-import type { SessionRepo } from "./session.ts";
+import type { SessionRepo } from "../../core/turn/ports/out/session.repository.ts";
 import type { StepStore } from "./step.ts";
 import type { TurnRepo } from "./turn.ts";
 

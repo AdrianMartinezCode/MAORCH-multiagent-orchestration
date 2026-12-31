@@ -7,12 +7,12 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { runTurn } from "../src/core/app/runners/native.ts";
 import { toAction } from "../src/core/app/tools.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
 import { InvalidAnswerError } from "../src/core/question/domain/errors/invalid-answer.error.ts";
 import type { QuestionAnswer } from "../src/core/question/domain/model/question.ts";
 import { main } from "../src/main/cli-main.ts";
-import type { EventPublisher } from "../src/ports/events.ts";
+import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
 import { systemClock } from "./clock.ts";
 import {
   crashOnNextCommit,

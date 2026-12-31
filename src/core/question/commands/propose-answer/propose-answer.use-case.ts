@@ -1,8 +1,8 @@
 // An outside session relays its human's answer; it counts only once the human
 // confirms it on the page (ADR 0144).
 
-import type { Clock } from "../../../../ports/clock.ts";
-import type { EventPublisher } from "../../../../ports/events.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { CheckThreadVisiblePort } from "../../../task/ports/in/check-thread-visible.port.ts";

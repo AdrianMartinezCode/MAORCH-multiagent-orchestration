@@ -1,5 +1,5 @@
-import type { Clock } from "../../../ports/clock.ts";
-import type { ModelAdapter } from "../../../ports/model.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
 import type { ModelFactory } from "../../../ports/models.ts";
 import {
   type ChainEntry,
@@ -7,9 +7,9 @@ import {
   type ModelsConfig,
   type RouterEntry,
   splitInline,
-} from "../../domain/models/config.ts";
-import { Health } from "../../domain/models/health.ts";
-import type { TurnEvent } from "../../domain/turn.ts";
+} from "../../model/domain/model/models-config.ts";
+import { Health } from "../../model/domain/model/model-health.ts";
+import type { TurnEvent } from "../../model/domain/model/model-call.ts";
 import { ChainModel, type Member } from "./chain.ts";
 import { RouterModel } from "./router.ts";
 

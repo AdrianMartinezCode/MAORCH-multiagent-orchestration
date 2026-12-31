@@ -46,9 +46,9 @@ import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-ta
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { Ids } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { Workspace } from "../ports/workspace.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";

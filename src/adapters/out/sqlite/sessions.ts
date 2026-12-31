@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
-import type { Session, SessionTotals } from "../../../ports/store/session.ts";
+import type { Session, SessionTotals } from "../../../core/turn/ports/out/session.repository.ts";
 import { now } from "./rows.ts";
 
 /** Claude Code session ids per agent and thread (ADR 0025, 0029). */

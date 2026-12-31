@@ -9,7 +9,7 @@ import { PendingApprovalNotFoundError } from "../../../src/core/approval/domain/
 import { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 import { CheckApprovalGrantUseCase } from "../../../src/core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-approvals/list-approvals.use-case.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { FindExternalCallerUseCase } from "../../../src/core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import type { EndedThread } from "../../../src/core/message/domain/model/ended-thread.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";

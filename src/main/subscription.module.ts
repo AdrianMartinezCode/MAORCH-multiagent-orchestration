@@ -27,7 +27,7 @@ import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-curso
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { ReadEventsSinceUseCase } from "../core/task/queries/read-events-since/read-events-since.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
+import type { Clock } from "../core/shared/clock.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type SubscriptionModule = {

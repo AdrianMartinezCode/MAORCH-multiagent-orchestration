@@ -1,5 +1,5 @@
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
 

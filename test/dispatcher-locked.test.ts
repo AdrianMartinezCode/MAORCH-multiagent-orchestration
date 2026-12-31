@@ -10,7 +10,7 @@ import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
-import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
+import type { TurnOutcome, TurnResult } from "../src/core/turn/ports/out/agent.runner.ts";
 import { testClock } from "./clock.ts";
 import { enqueue as put } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";

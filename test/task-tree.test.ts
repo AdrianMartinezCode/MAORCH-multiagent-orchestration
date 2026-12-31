@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskRelation } from "../src/core/task/domain/model/task-relation.ts";
 import { ListTasksQuery } from "../src/core/task/queries/list-tasks/list-tasks.query.ts";

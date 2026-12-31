@@ -1,6 +1,6 @@
 // What each agent instance (agent, thread) used over all its turns (ADR 0057).
 
-import type { TurnMetrics } from "../../../domain/metrics.ts";
+import type { TurnMetrics } from "./turn-metrics.ts";
 import type { ThreadTurnMetrics } from "../../../message/domain/model/thread.ts";
 
 export type InstanceMetrics = {

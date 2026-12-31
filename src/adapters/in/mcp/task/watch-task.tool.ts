@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { WatchTaskQuery } from "../../../../core/task/queries/watch-task/watch-task.query.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";

@@ -1,4 +1,4 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../domain/model/task.ts";

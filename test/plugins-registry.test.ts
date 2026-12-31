@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";

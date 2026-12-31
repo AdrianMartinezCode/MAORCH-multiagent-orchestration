@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import type { ToolSpec } from "../../../core/domain/tool.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,

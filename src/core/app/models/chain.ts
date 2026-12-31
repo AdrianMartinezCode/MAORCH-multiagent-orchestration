@@ -1,9 +1,9 @@
-import type { Clock } from "../../../ports/clock.ts";
-import type { ModelAdapter } from "../../../ports/model.ts";
-import type { Strategy } from "../../domain/models/config.ts";
-import { classify } from "../../domain/models/errors.ts";
-import type { Health, Unavailable } from "../../domain/models/health.ts";
-import type { Attempt, TurnEvent, TurnRequest } from "../../domain/turn.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
+import type { Strategy } from "../../model/domain/model/models-config.ts";
+import { classify } from "../../model/domain/model/model-error.ts";
+import type { Health, Unavailable } from "../../model/domain/model/model-health.ts";
+import type { Attempt, TurnEvent, TurnRequest } from "../../model/domain/model/model-call.ts";
 
 // A fallback chain (ADR 0062): walk the candidates in order, skip the ones that
 // cannot take the call, classify each failure, record every attempt.

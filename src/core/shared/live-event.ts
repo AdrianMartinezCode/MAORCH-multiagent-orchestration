@@ -3,9 +3,9 @@ import type { Approval } from "../approval/domain/model/approval.ts";
 import type { StepDecision } from "../gate/domain/model/gate-result.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { Question } from "../question/domain/model/question.ts";
-import type { TurnMetrics } from "./metrics.ts";
-import type { ToolCall } from "./tool.ts";
-import type { TurnStatus } from "./turn.ts";
+import type { TurnMetrics } from "../turn/domain/model/turn-metrics.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
+import type { TurnStatus } from "../model/domain/model/model-call.ts";
 
 /**
  * What the loop is doing right now. Not stored: the store keeps the durable record

@@ -1,4 +1,4 @@
-import type { ModelAdapter } from "./model.ts";
+import type { ModelAdapter } from "../core/model/ports/out/model.gateway.ts";
 
 /** What a factory needs to build one model client; the catalog resolves it from `config/models.json` and the env. */
 export type ModelSpec = {

@@ -24,7 +24,7 @@ import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.t
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
-import type { EventPublisher } from "../../src/ports/events.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { TurnStep } from "../../../src/core/domain/steps.ts";
+import type { TurnStep } from "../../../src/core/turn/domain/model/turn-step.ts";
 import { ThreadNotFoundError } from "../../../src/core/message/domain/errors/thread-not-found.error.ts";
 import { ListSubagentRunsQuery } from "../../../src/core/message/queries/list-subagent-runs/list-subagent-runs.query.ts";
 import { ListSubagentRunsUseCase } from "../../../src/core/message/queries/list-subagent-runs/list-subagent-runs.use-case.ts";

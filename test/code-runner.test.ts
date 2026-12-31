@@ -11,7 +11,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { CodeRunner } from "../src/core/app/runners/code.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";

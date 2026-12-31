@@ -1,5 +1,5 @@
 import { ModelCatalog } from "../../../core/app/models/catalog.ts";
-import type { Clock } from "../../../ports/clock.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import type { ModelFactory } from "../../../ports/models.ts";
 import { loadSpecs } from "../../out/definitions/agents.ts";
 import { loadModelsConfig } from "../../out/definitions/models.ts";

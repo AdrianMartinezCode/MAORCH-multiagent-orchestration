@@ -6,10 +6,10 @@ import type { OpenTurn } from "../../../core/app/turns.ts";
 import {
   MetricsTracker,
   type TurnMetrics,
-} from "../../../core/domain/metrics.ts";
-import type { TurnStep } from "../../../core/domain/steps.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
-import type { SessionRepo } from "../../../ports/store/session.ts";
+} from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import type { SessionRepo } from "../../../core/turn/ports/out/session.repository.ts";
 import { throttle } from "../headless/throttle.ts";
 import { type RunFiles, runFilesUnchanged } from "./run-files.ts";
 import type { AgyEvent, AgyUsage } from "./stream.ts";

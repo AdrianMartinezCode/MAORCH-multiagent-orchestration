@@ -18,7 +18,7 @@ import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { agentToolSpecs } from "../src/core/app/tools.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { watchRegistryFile } from "../src/features/plugins/adapters/in/timer/watch.ts";
 import { EmittingRegistry } from "../src/features/plugins/adapters/out/fs/emitting-registry.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";

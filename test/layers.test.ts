@@ -845,7 +845,7 @@ it("an entry point in an entity folder imports no store", () => {
   const files = {
     [route]: importing(route, [STORE_PORT]),
     [tool]: importing(tool, [STORE_PORT]),
-    [reader]: importing(reader, ["src/ports/clock.ts"]),
+    [reader]: importing(reader, ["src/core/shared/clock.ts"]),
     [flat]: importing(flat, [STORE_PORT]),
   };
   expect(findViolations(files)).toEqual([

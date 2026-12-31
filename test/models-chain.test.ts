@@ -10,13 +10,13 @@ import {
   RouterModel,
   ruleMatches,
 } from "../src/core/app/models/router.ts";
-import { Health } from "../src/core/domain/models/health.ts";
+import { Health } from "../src/core/model/domain/model/model-health.ts";
 import type {
   RouteContext,
   TurnEvent,
   TurnRequest,
-} from "../src/core/domain/turn.ts";
-import type { ModelAdapter } from "../src/ports/model.ts";
+} from "../src/core/model/domain/model/model-call.ts";
+import type { ModelAdapter } from "../src/core/model/ports/out/model.gateway.ts";
 import { systemClock, testClock } from "./clock.ts";
 
 const httpError = (status: number, message = `HTTP ${status}`) =>

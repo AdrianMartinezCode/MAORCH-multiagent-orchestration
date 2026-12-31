@@ -9,14 +9,14 @@ import { LoadTeamsQuery } from "../../../../core/agent/queries/load-teams/load-t
 import type { EntityDeps } from "../../../../core/app/act.ts";
 import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import type { LiveTurn } from "../../../../core/domain/events.ts";
+import type { LiveTurn } from "../../../../core/shared/live-event.ts";
 import { attachedNames } from "../../../../core/domain/workflows/listing.ts";
 import type { GetAgentRulesPort } from "../../../../core/gate/ports/in/get-agent-rules.port.ts";
 import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import { GetAgentRulesQuery } from "../../../../core/gate/queries/get-agent-rules/get-agent-rules.query.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import { registry } from "../../../../features/registry.ts";
-import type { AgentDetailsQueries } from "../../../../ports/store/agent-activity.ts";
+import type { AgentDetailsQueries } from "../../../../core/turn/ports/out/turn.reader.ts";
 import {
   defaultWorktreesDir,
   listInstances,

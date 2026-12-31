@@ -10,7 +10,7 @@ import type { EffectSink } from "../../src/core/app/chain/types.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import type { Caller } from "../../src/core/domain/caller.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
@@ -44,9 +44,9 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
-import type { Clock } from "../../src/ports/clock.ts";
-import type { EventPublisher } from "../../src/ports/events.ts";
-import type { Ids } from "../../src/ports/ids.ts";
+import type { Clock } from "../../src/core/shared/clock.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import type { Ids } from "../../src/core/shared/id.generator.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
 

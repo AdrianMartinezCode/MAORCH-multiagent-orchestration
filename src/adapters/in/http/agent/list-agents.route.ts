@@ -10,7 +10,7 @@ import {
   type AgentRun,
   runState,
   shownState,
-} from "../../../../core/domain/events.ts";
+} from "../../../../core/shared/live-event.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
 import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";

@@ -1,4 +1,4 @@
-import type { AgentId } from "../../core/agent/domain/model/agent-id.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 
 /**
  * A session's running totals as its last committed turn's result gave them

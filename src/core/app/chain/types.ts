@@ -1,5 +1,5 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import type { ToolCall } from "../../domain/tool.ts";
+import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../gate/domain/model/gate-input.ts";

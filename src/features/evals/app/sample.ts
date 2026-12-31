@@ -3,8 +3,8 @@
 // ones per ISO week, picked by the hash of the task id so the pick is stable.
 // Stale pairs (judged, but not at the rubric's version of today) are judged
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
-import type { Clock } from "../../../ports/clock.ts";
-import type { Ids } from "../../../ports/ids.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { Ids } from "../../../core/shared/id.generator.ts";
 import { judgeGraderParts, resultHash } from "../domain/judge.ts";
 import type { Profile } from "../domain/profile.ts";
 import type {

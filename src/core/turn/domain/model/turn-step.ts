@@ -1,5 +1,5 @@
-import type { StepDecision } from "../gate/domain/model/gate-result.ts";
-import type { Attempt } from "./turn.ts";
+import type { StepDecision } from "../../../gate/domain/model/gate-result.ts";
+import type { Attempt } from "../../../model/domain/model/model-call.ts";
 
 /**
  * One step of a turn, stored with it (ADR 0045): a model reply, or a tool call

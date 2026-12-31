@@ -1,6 +1,6 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
 import type Database from "better-sqlite3";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type {
   TaskEvent,

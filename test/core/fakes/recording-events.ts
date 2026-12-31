@@ -1,5 +1,5 @@
-import type { LiveEventBody } from "../../../src/core/domain/events.ts";
-import type { EventPublisher } from "../../../src/ports/events.ts";
+import type { LiveEventBody } from "../../../src/core/shared/live-event.ts";
+import type { EventPublisher } from "../../../src/core/shared/event.publisher.ts";
 
 export class RecordingEvents implements EventPublisher {
   readonly emitted: LiveEventBody[] = [];

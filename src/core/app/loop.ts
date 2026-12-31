@@ -1,4 +1,4 @@
-import type { AgentRunner, TurnResult } from "../../ports/runner.ts";
+import type { AgentRunner, TurnResult } from "../turn/ports/out/agent.runner.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import { runTurn, type TurnDeps } from "./runners/native.ts";

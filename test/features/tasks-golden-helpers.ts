@@ -38,7 +38,7 @@ import type { TaskChange as QueuedChange } from "../../src/core/task/domain/mode
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
-import type { AgentRunner } from "../../src/ports/runner.ts";
+import type { AgentRunner } from "../../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";

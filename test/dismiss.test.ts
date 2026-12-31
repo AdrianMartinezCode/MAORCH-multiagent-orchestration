@@ -9,7 +9,7 @@ import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
 import { CancelTaskCommand } from "../src/core/task/commands/cancel-task/cancel-task.command.ts";

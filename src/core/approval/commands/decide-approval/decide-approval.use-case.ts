@@ -1,6 +1,6 @@
-import type { Clock } from "../../../../ports/clock.ts";
-import type { EventPublisher } from "../../../../ports/events.ts";
-import type { Caller } from "../../../domain/caller.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";

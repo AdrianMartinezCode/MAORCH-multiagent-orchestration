@@ -1,4 +1,4 @@
-import type { Clock } from "../../ports/clock.ts";
+import type { Clock } from "../shared/clock.ts";
 
 /** Between two attempts of a write that found the database locked. */
 const RETRY_MS = 1000;

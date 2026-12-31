@@ -1,7 +1,7 @@
 import { registry } from "../../features/registry.ts";
-import type { Clock } from "../../ports/clock.ts";
-import type { EventPublisher } from "../../ports/events.ts";
-import type { Ids } from "../../ports/ids.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
+import type { Ids } from "../shared/id.generator.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -28,7 +28,7 @@ import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending
 import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-rejected-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
-import type { ToolCall } from "../domain/tool.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../gate/domain/model/gate-result.ts";

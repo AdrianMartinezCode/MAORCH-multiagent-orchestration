@@ -6,7 +6,7 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";

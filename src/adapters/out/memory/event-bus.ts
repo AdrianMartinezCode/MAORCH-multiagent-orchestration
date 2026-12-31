@@ -1,5 +1,5 @@
-import type { LiveEvent, LiveEventBody } from "../../../core/domain/events.ts";
-import type { EventPublisher, LiveListener } from "../../../ports/events.ts";
+import type { LiveEvent, LiveEventBody } from "../../../core/shared/live-event.ts";
+import type { EventPublisher, LiveListener } from "../../../core/shared/event.publisher.ts";
 
 /** In-process fan-out of live events. A throwing listener never breaks the emitter. */
 export class EventBus implements EventPublisher {

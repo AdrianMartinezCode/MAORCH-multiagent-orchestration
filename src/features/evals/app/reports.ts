@@ -3,8 +3,8 @@
 // the same noise control. Like findings.ts it takes the store and a few
 // injected functions and nothing of the task service: starting an investigation
 // and telling a reporter are done by the caller.
-import type { Clock } from "../../../ports/clock.ts";
-import type { Ids } from "../../../ports/ids.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { Ids } from "../../../core/shared/id.generator.ts";
 import {
   type EvalsStore,
   REPORT_KINDS,

@@ -6,9 +6,9 @@ import type { SendMessagePort } from "../core/message/ports/in/send-message.port
 import { FireDueScheduleCommand } from "../core/schedule/commands/fire-due-schedule/fire-due-schedule.command.ts";
 import { FireDueScheduleUseCase } from "../core/schedule/commands/fire-due-schedule/fire-due-schedule.use-case.ts";
 import type { Schedule } from "../core/schedule/domain/model/schedule.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { Ids } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type ScheduleModule = {

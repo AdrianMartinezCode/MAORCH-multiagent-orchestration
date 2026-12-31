@@ -3,7 +3,7 @@
 // record the outcome. Gated as `feedback(Op)` and `amend_memory(...)`.
 
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
-import type { ToolSpec } from "../../../core/domain/tool.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import type { MemoryScope } from "../../memory/app/act.ts";
 import { noteText } from "../../memory/app/files.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";

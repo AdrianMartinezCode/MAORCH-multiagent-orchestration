@@ -22,8 +22,8 @@ import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
-import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import type { AgentRunner, TurnResult } from "../../../core/turn/ports/out/agent.runner.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { decideToolUse } from "../../in/http/gate-route.ts";
 import { claudeCapabilityServers } from "../capabilities/registry.ts";

@@ -1,4 +1,4 @@
-import type { Ids } from "../../../src/ports/ids.ts";
+import type { Ids } from "../../../src/core/shared/id.generator.ts";
 
 export class FakeIds implements Pick<Ids, "taskId" | "approvalId"> {
   private taken = 0;

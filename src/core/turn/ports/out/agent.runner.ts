@@ -1,6 +1,6 @@
-import type { AgentFolderReader } from "../core/agent/ports/out/agent-folder.reader.ts";
-import type { TurnStatus } from "../core/domain/turn.ts";
-import type { Message } from "../core/message/domain/model/message.ts";
+import type { AgentFolderReader } from "../../../agent/ports/out/agent-folder.reader.ts";
+import type { TurnStatus } from "../../../model/domain/model/model-call.ts";
+import type { Message } from "../../../message/domain/model/message.ts";
 
 export type { TurnStatus };
 

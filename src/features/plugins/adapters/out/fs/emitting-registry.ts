@@ -1,4 +1,4 @@
-import type { EventPublisher } from "../../../../../ports/events.ts";
+import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { PluginEntry } from "../../../domain/plugin.ts";
 import type { PluginRegistry } from "../../../ports/registry.ts";
 

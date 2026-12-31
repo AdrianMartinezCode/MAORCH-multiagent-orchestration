@@ -36,9 +36,9 @@ import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { Ids } from "../core/shared/id.generator.ts";
 import type {
   FeatureRepositories,
   Repositories,

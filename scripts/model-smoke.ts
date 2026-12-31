@@ -1,7 +1,7 @@
 // Manual check against a real model: `pnpm smoke:model [alias]` (default alias: "default").
 // Asks for one send_message tool call and prints the events. Needs .env for OpenRouter.
 import { existsSync } from "node:fs";
-import type { TurnRequest } from "../src/core/domain/turn.ts";
+import type { TurnRequest } from "../src/core/model/domain/model/model-call.ts";
 import { createModel } from "../src/main/create-model.ts";
 import { loadModelsConfig } from "../src/main/models-config.ts";
 

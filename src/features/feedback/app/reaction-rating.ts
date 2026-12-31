@@ -2,7 +2,7 @@
 // stored as a plain note: it never starts a triage, and it never overwrites a
 // rating anyone gave on purpose. Reading the reaction is not done here.
 
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
 import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";

@@ -1,5 +1,5 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
-import type { Ids } from "../../../../ports/ids.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
+import type { Ids } from "../../../shared/id.generator.ts";
 import { UnknownTeamError } from "../../../agent/domain/errors/unknown-team.error.ts";
 import type { Target } from "../../../agent/domain/model/team-address.ts";
 import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-exists.port.ts";

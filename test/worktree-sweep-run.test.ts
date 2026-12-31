@@ -18,7 +18,7 @@ import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
-import type { Clock } from "../src/ports/clock.ts";
+import type { Clock } from "../src/core/shared/clock.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";

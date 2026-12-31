@@ -1,7 +1,7 @@
-import type { Ids } from "../../ports/ids.ts";
+import type { Ids } from "../shared/id.generator.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
-import type { TurnStep } from "../domain/steps.ts";
-import type { ToolCall } from "../domain/tool.ts";
+import type { TurnStep } from "../turn/domain/model/turn-step.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";

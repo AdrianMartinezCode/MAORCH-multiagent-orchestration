@@ -4,7 +4,7 @@ import {
   randomUUID,
   timingSafeEqual,
 } from "node:crypto";
-import type { Ids } from "../../../ports/ids.ts";
+import type { Ids } from "../../../core/shared/id.generator.ts";
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 

@@ -5,4 +5,4 @@ export {
   type ModelEntry,
   type ModelsConfig,
   parseModelsConfig,
-} from "../core/domain/models/config.ts";
+} from "../core/model/domain/model/models-config.ts";

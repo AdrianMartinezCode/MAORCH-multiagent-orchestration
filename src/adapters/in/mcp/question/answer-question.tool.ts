@@ -4,7 +4,7 @@
 // under adapters/in/mcp/ may import `answer-question` or `confirm-answer`
 // (test/layers); agents are never offered the tool.
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { RelayAnswerCommand } from "../../../../core/question/commands/relay-answer/relay-answer.command.ts";
 import type { RelayAnswerPort } from "../../../../core/question/ports/in/relay-answer.port.ts";
 import type { ExternalTool } from "../../../../features/types.ts";

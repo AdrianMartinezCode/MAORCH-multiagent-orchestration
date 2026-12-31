@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { AgentDetailsQueries } from "../../../../ports/store/agent-activity.ts";
+import type { AgentDetailsQueries } from "../../../../core/turn/ports/out/turn.reader.ts";
 
 /** `GET /api/agents/:id/turns/:messageId/steps`: the steps of one of the agent's turns. */
 export function listTurnStepsRoute(

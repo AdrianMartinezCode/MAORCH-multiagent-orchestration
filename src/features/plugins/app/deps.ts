@@ -1,7 +1,7 @@
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
-import type { Clock } from "../../../ports/clock.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type {
   Repositories,
   Transactional,

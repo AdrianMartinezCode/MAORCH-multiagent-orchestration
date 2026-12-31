@@ -1,8 +1,8 @@
 // Stopping a thread's flow (ADR 0058): queued messages never run, running
 // turns stop and commit nothing.
 
-import type { Clock } from "../../ports/clock.ts";
-import type { EventPublisher } from "../../ports/events.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
 import type { Transactional } from "../../ports/store/store.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { EndThreadCommand } from "../message/commands/end-thread/end-thread.command.ts";

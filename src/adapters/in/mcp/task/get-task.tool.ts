@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import {
   taskLineResponse,
   taskResponse,

@@ -2,7 +2,7 @@
 // thread its messages run in.
 
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import { InvalidTaskError } from "../errors/invalid-task.error.ts";
 import { FINAL_STATES, MOVES, type TaskState } from "./task-state.ts";
 

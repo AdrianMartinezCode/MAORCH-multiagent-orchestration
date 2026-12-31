@@ -1,5 +1,5 @@
-import type { AgentId } from "../agent/domain/model/agent-id.ts";
-import type { ToolCall, ToolSpec } from "./tool.ts";
+import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
+import type { ToolCall, ToolSpec } from "../../../turn/domain/model/tool-call.ts";
 
 /** `cancelled`: the human stopped the thread while the turn ran (ADR 0058). */
 export type TurnStatus = "done" | "released" | "failed" | "cancelled";

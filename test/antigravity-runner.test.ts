@@ -26,7 +26,7 @@ import {
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
+import type { TurnOutcome } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";

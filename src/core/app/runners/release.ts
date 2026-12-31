@@ -1,4 +1,4 @@
-import type { TurnResult } from "../../../ports/runner.ts";
+import type { TurnResult } from "../../turn/ports/out/agent.runner.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 

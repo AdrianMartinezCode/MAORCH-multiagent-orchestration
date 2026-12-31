@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { Question } from "../../domain/model/question.ts";
 import type { DismissQuestionsPort } from "../../ports/in/dismiss-questions.port.ts";
 import type { QuestionRepository } from "../../ports/out/question.repository.ts";

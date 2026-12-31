@@ -1,5 +1,5 @@
-import type { Clock } from "../../../../ports/clock.ts";
-import type { Ids } from "../../../../ports/ids.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { Ids } from "../../../shared/id.generator.ts";
 import { Message } from "../../domain/model/message.ts";
 import type { SendMessagePort } from "../../ports/in/send-message.port.ts";
 import type { MessageQueue } from "../../ports/out/message.queue.ts";

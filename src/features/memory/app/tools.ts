@@ -1,4 +1,4 @@
-import type { ToolSpec } from "../../../core/domain/tool.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 import { type MemoryAction, type MemoryScope, runMemoryTool } from "./act.ts";
 

@@ -19,7 +19,7 @@ import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TaskModule } from "../src/main/task.module.ts";
 import { fsProject } from "./support/agents.ts";

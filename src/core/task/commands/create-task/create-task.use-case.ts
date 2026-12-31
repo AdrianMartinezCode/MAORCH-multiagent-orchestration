@@ -1,4 +1,4 @@
-import type { Ids } from "../../../../ports/ids.ts";
+import type { Ids } from "../../../shared/id.generator.ts";
 import type { FindAgentPort } from "../../../agent/ports/in/find-agent.port.ts";
 import type { ResolveTaskTargetPort } from "../../../agent/ports/in/resolve-task-target.port.ts";
 import { FindAgentQuery } from "../../../agent/queries/find-agent/find-agent.query.ts";

@@ -1,4 +1,4 @@
-import type { ReplyUsage } from "../../../core/domain/metrics.ts";
+import type { ReplyUsage } from "../../../core/turn/domain/model/turn-metrics.ts";
 
 /** The `reason` of a run whose model refused to answer (ADR 0178). */
 export const REFUSED = "refusal";

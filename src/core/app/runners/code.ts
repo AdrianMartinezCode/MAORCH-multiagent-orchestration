@@ -3,10 +3,10 @@
 // like a native turn's; their sends, questions and task changes commit with
 // the turn in one transaction.
 
-import type { Clock } from "../../../ports/clock.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
-import type { Ids } from "../../../ports/ids.ts";
-import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { Ids } from "../../shared/id.generator.ts";
+import type { AgentRunner, TurnResult } from "../../turn/ports/out/agent.runner.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";

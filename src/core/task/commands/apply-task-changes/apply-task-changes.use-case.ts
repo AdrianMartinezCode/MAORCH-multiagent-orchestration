@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";

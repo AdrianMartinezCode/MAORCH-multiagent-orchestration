@@ -1,5 +1,5 @@
-import type { TurnMetrics } from "../../../core/domain/metrics.ts";
-import type { ToolCall } from "../../../core/domain/tool.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { ToolCall } from "../../../core/turn/domain/model/tool-call.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import type { GateDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
@@ -101,4 +101,4 @@ export function toTurn(row: TurnRow): TurnRecord {
 
 export const now = () => new Date().toISOString();
 
-export { allOf } from "../../../core/domain/all-of.ts";
+export { allOf } from "../../../core/shared/all-of.ts";

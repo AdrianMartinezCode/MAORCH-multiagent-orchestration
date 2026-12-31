@@ -11,7 +11,7 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { commitTurn, type TurnCommit } from "../src/core/app/commit.ts";
 import { modelTools, TOOL_SPECS } from "../src/core/app/tools.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import type { TaskChange } from "../src/core/task/domain/model/task-change.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";

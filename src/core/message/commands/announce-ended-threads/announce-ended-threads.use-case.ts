@@ -1,4 +1,4 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { AnnounceEndedThreadsPort } from "../../ports/in/announce-ended-threads.port.ts";
 import type { AnnounceEndedThreadsCommand } from "./announce-ended-threads.command.ts";
 

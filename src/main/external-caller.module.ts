@@ -15,8 +15,8 @@ import type { RemoveExternalCallerPort } from "../core/external-caller/ports/in/
 import type { TrustAnswersPort } from "../core/external-caller/ports/in/trust-answers.port.ts";
 import { FindExternalCallerUseCase } from "../core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import { ListExternalCallersUseCase } from "../core/external-caller/queries/list-external-callers/list-external-callers.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { Ids } from "../ports/ids.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { Ids } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type ExternalCallerModule = {

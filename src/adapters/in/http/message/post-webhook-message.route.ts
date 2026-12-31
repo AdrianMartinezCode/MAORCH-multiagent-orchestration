@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { PostWebhookMessageCommand } from "../../../../core/message/commands/post-webhook-message/post-webhook-message.command.ts";
 import type { PostWebhookMessagePort } from "../../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { Webhook } from "../../../../core/schedule/domain/model/event-sources.ts";
-import type { Ids } from "../../../../ports/ids.ts";
+import type { Ids } from "../../../../core/shared/id.generator.ts";
 import { bearer } from "../auth.ts";
 
 /** Webhook bodies above this many bytes are refused. */

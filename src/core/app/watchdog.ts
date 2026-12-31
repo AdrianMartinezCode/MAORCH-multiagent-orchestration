@@ -2,8 +2,8 @@
 // for too long is resumed once or failed, so it is never left `working`
 // forever (ADR 0117).
 
-import type { Clock } from "../../ports/clock.ts";
-import type { EventPublisher } from "../../ports/events.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { EventPublisher } from "../shared/event.publisher.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { ActiveMessage } from "../message/domain/model/message.ts";

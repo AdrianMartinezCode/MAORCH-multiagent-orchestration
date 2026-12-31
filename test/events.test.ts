@@ -5,7 +5,7 @@ import {
   type LiveEvent,
   runState,
   stateAfter,
-} from "../src/core/domain/events.ts";
+} from "../src/core/shared/live-event.ts";
 import { crashOnNextCommit, Harness, send, text, toolCall } from "./harness.ts";
 
 let h: Harness;

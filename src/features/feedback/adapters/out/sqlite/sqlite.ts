@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import { now } from "../../../../../adapters/out/sqlite/rows.ts";
-import type { Caller } from "../../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../../core/shared/caller.ts";
 import {
   DEFAULT_REACTION_SETTINGS,
   parseReactionSettings,

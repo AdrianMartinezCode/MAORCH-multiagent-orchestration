@@ -4,7 +4,7 @@
 // (not held for the commit); a throw propagates.
 
 import type { CapabilitySession } from "../agent/ports/out/capability.gateway.ts";
-import type { ToolCall } from "../domain/tool.ts";
+import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 
 export function runCapabilityTool(
   session: CapabilitySession,

@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { TurnEvent } from "../src/core/domain/turn.ts";
+import type { TurnEvent } from "../src/core/model/domain/model/model-call.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";

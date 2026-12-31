@@ -1,8 +1,8 @@
 import { withTurnContext } from "../../../features/context.ts";
-import type { Clock } from "../../../ports/clock.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
-import type { Ids } from "../../../ports/ids.ts";
-import type { ModelAdapter } from "../../../ports/model.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { Ids } from "../../shared/id.generator.ts";
+import type { ModelAdapter } from "../../model/ports/out/model.gateway.ts";
 import {
   type AgentTool,
   contextText,
@@ -13,16 +13,16 @@ import type {
   CapabilityGateway,
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
-import { MetricsTracker } from "../../domain/metrics.ts";
-import type { TurnStep } from "../../domain/steps.ts";
-import type { ToolCall } from "../../domain/tool.ts";
+import { MetricsTracker } from "../../turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../../turn/domain/model/turn-step.ts";
+import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type {
   Attempt,
   ChatMessage,
   Served,
   TurnEvent,
   Usage,
-} from "../../domain/turn.ts";
+} from "../../model/domain/model/model-call.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
 import { stepDecision } from "../../gate/domain/model/gate-result.ts";

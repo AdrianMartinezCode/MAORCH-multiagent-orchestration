@@ -5,7 +5,7 @@ import {
   readProcess,
 } from "../src/adapters/out/headless/sample.ts";
 import { throttle } from "../src/adapters/out/headless/throttle.ts";
-import { MetricsTracker } from "../src/core/domain/metrics.ts";
+import { MetricsTracker } from "../src/core/turn/domain/model/turn-metrics.ts";
 import { loadModelsConfig } from "../src/main/models-config.ts";
 
 describe("MetricsTracker (ADR 0053)", () => {
