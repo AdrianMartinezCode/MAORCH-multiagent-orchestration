@@ -614,6 +614,7 @@ function suffixFits(suffix: string, place: Place): boolean {
     case "tool":
     case "tools":
     case "cli":
+    case "commands":
       return layer === "adapters" && side === "in";
     case "mapper":
       return layer === "adapters";

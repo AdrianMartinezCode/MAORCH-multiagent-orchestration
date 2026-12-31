@@ -1,4 +1,4 @@
-import type { Migration } from "../../../../adapter-types.ts";
+import type { Migration } from "../../../features/adapter-types.ts";
 
 /** A relayed answer waits on its question until the human confirms it (version 18, ADR 0144). */
 const COLUMNS = [

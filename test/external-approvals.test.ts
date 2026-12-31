@@ -6,6 +6,9 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { external } from "../src/adapters/in/cli/commands.ts";
+import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
+import { decideApprovalTool } from "../src/adapters/in/mcp/approval/decide-approval.tool.ts";
+import { listApprovalsTool } from "../src/adapters/in/mcp/approval/list-approvals.tool.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
 import { TASKS_EXTERNAL } from "../src/adapters/in/mcp/task/task.tools.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
@@ -13,10 +16,6 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import {
-  APPROVAL_TOOL_DEFS,
-  callApprovalTool,
-} from "../src/features/approvals/adapters/in/mcp/mcp.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
@@ -41,20 +40,23 @@ afterEach(() => h.cleanup());
 
 type Listed = { approvals: { id: string; task_id: string; summary: string }[] };
 
-const call = (caller: Caller, name: string, args = {}) =>
-  callApprovalTool(
-    { approvals: approvalApi({ store: h.store, events: bus }) },
-    caller,
-    name,
-    args as Record<string, unknown>,
-  );
+const call = async (
+  caller: Caller,
+  name: "list_approvals" | "decide_approval",
+  args: Record<string, unknown> = {},
+) => {
+  const deps = { approvals: approvalApi({ store: h.store, events: bus }) };
+  return name === "list_approvals"
+    ? listApprovalsTool.call(deps, caller)
+    : decideApprovalTool.call(deps, caller, args);
+};
 
 describe("approval tools", () => {
-  it("lists and approves one deep in the caller's tree", () => {
+  it("lists and approves one deep in the caller's tree", async () => {
     h.store.externals.add("term", { canApprove: true });
     const a = pendingApproval(h.store, "task:t_c");
     expect(
-      (call("external:term", "list_approvals") as Listed).approvals,
+      ((await call("external:term", "list_approvals")) as Listed).approvals,
     ).toEqual([
       expect.objectContaining({
         id: a.id,
@@ -64,7 +66,7 @@ describe("approval tools", () => {
         rule: "test_ask/0",
       }),
     ]);
-    call("external:term", "decide_approval", {
+    await call("external:term", "decide_approval", {
       approval_id: a.id,
       approve: true,
     });
@@ -81,10 +83,10 @@ describe("approval tools", () => {
     expect(spendApproval(h.store.approvals, a.id)).toBe(false);
   });
 
-  it("says who rejected, with the reason", () => {
+  it("says who rejected, with the reason", async () => {
     h.store.externals.add("term", { canApprove: true });
     const a = pendingApproval(h.store, "task:t_c");
-    call("external:term", "decide_approval", {
+    await call("external:term", "decide_approval", {
       approval_id: a.id,
       approve: false,
       reason: "not asked for",
@@ -95,23 +97,25 @@ describe("approval tools", () => {
     expect(h.store.approvals.get(a.id)?.reason).toBe("not asked for");
   });
 
-  it("hides and refuses what is outside the caller's trees", () => {
+  it("hides and refuses what is outside the caller's trees", async () => {
     h.store.externals.add("other", { canApprove: true });
     const a = pendingApproval(h.store, "task:t_c");
     const chat = pendingApproval(h.store, "chat-1");
-    expect(call("external:other", "list_approvals")).toEqual({ approvals: [] });
+    expect(await call("external:other", "list_approvals")).toEqual({
+      approvals: [],
+    });
     for (const id of [a.id, chat.id]) {
-      expect(() =>
+      await expect(
         call("external:other", "decide_approval", {
           approval_id: id,
           approve: true,
         }),
-      ).toThrow(`no pending approval ${id} of yours`);
+      ).rejects.toThrow(`no pending approval ${id} of yours`);
     }
     expect(h.store.approvals.get(a.id)?.status).toBe("pending");
   });
 
-  it("refuses a caller that is not granted, even one above the task in its tree", () => {
+  it("refuses a caller that is not granted, even one above the task in its tree", async () => {
     h.store.externals.add("term");
     const a = pendingApproval(h.store, "task:t_c");
     for (const caller of [
@@ -119,12 +123,12 @@ describe("approval tools", () => {
       "agent-t_a",
       "agent-t_b",
     ] as Caller[]) {
-      expect(() => call(caller, "list_approvals")).toThrow(
+      await expect(call(caller, "list_approvals")).rejects.toThrow(
         "may not decide approvals",
       );
-      expect(() =>
+      await expect(
         call(caller, "decide_approval", { approval_id: a.id, approve: true }),
-      ).toThrow("may not decide approvals");
+      ).rejects.toThrow("may not decide approvals");
     }
     expect(h.store.approvals.get(a.id)?.status).toBe("pending");
   });
@@ -149,21 +153,23 @@ describe("approval tools", () => {
       { approval_id: "nope", approve: true },
       "no pending approval nope of yours",
     ],
-  ])("refuses for %s", (_, canApprove, args, message) => {
+  ])("refuses for %s", async (_, canApprove, args, message) => {
     h.store.externals.add("term", { canApprove });
-    expect(() => call("external:term", "decide_approval", args)).toThrow(
-      message,
-    );
+    await expect(
+      call("external:term", "decide_approval", args),
+    ).rejects.toThrow(message);
   });
 
-  it("refuses the human, agents and unknown callers", () => {
+  it("refuses the human, agents and unknown callers", async () => {
     for (const caller of ["human", "planner", "external:ghost"] as Caller[]) {
-      expect(() => call(caller, "list_approvals")).toThrow(
+      await expect(call(caller, "list_approvals")).rejects.toThrow(
         "may not decide approvals",
       );
     }
     const names = TASKS_EXTERNAL.tools.map((t) => t.name);
-    for (const t of APPROVAL_TOOL_DEFS) expect(names).not.toContain(t.name);
+    for (const t of APPROVALS_EXTERNAL.tools) {
+      expect(names).not.toContain(t.name);
+    }
   });
 
   it("follows the grant on each call, over HTTP and the stdio bridge", async () => {
