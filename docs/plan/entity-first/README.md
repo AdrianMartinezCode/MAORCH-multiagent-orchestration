@@ -59,5 +59,6 @@ The live server runs from the main checkout, which is not updated until the last
 - Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - Since E3, deciding or answering something that another process decided at the same moment is a 409, no longer a 500: the check and the write are in one transaction.
 - Since E4, `pnpm cli memory` and `memory import` print the warning about an unreadable `data/plugins.json` on stderr, as the other commands do: they list agents with the same query. Their output and exit code are the same.
+- Since E5, `POST /api/messages` answers 500 to an unexpected failure, such as a database error. It answered 400 to any error.
 - A feature's files and the feature registry import each other, so a test that loads one feature file first gets a registry with holes. Every entry point of the program loads them in a good order. E8 should make the features not reach the registry.
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.
