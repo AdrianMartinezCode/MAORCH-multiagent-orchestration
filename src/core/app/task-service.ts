@@ -35,6 +35,7 @@ import type {
   TaskEvent,
   TaskEventType,
 } from "../task/domain/model/task-event.ts";
+import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
@@ -42,13 +43,7 @@ import type { ChainState, EffectSink } from "./chain/types.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { listTasks as listTaskLines } from "./queries/task-views.ts";
 import { siblingSpec, taskFacts, withTaskWorkspace } from "./task-guards.ts";
-import {
-  applyTaskOps,
-  replyVia,
-  type TaskOp,
-  taskActionError,
-  taskRelation,
-} from "./tasks.ts";
+import { applyTaskOps, type TaskOp, taskActionError } from "./tasks.ts";
 
 /**
  * What task actions, and the feature routes and tools built on them, use: the
@@ -308,10 +303,11 @@ export async function replyTask(
   checkAsked(deps, taskId, asked);
   checkTask(deps, caller, action);
   // Its own task or one below it; the gate decides on another's (ADR 0114).
-  const relation = taskRelation(deps.store, taskId, caller) ?? "other";
+  const relation =
+    taskRelation(deps.store.tasks.chain(taskId), caller) ?? "other";
   await gated(deps, caller, action, { relation }, undefined, () => {
     checkAsked(deps, taskId, asked);
-    const via = replyVia(deps.store, taskId, caller);
+    const via = replyVia(deps.store.tasks.chain(taskId), caller);
     apply(deps, [
       { op: "reply", taskId, from: caller, message, ...(via && { via }) },
     ]);
@@ -327,7 +323,8 @@ export async function cancelTask(
   const action: Action = { kind: "cancel_task", taskId };
   checkTask(deps, caller, action);
   // Its own task or one below it; the gate decides on another's (ADR 0090).
-  const relation = taskRelation(deps.store, taskId, caller) ?? "other";
+  const relation =
+    taskRelation(deps.store.tasks.chain(taskId), caller) ?? "other";
   await gated(deps, caller, action, { relation }, undefined, () => {
     apply(deps, [{ op: "cancel", taskId, by: caller }]);
   });

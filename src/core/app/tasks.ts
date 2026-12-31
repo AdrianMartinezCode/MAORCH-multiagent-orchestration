@@ -130,42 +130,6 @@ export function taskActionError(
   return null;
 }
 
-/** How a task relates to a caller (ADR 0090). */
-export type TaskRelation = "own" | "below" | "other";
-
-/**
- * `own` when the caller created the task, `below` when it created a task
- * above it (the task is part of its work), `other` otherwise; null when
- * there is no such task.
- */
-export function taskRelation(
-  store: Pick<Repositories, "tasks">,
-  taskId: string,
-  caller: Caller,
-): TaskRelation | null {
-  const chain = store.tasks.chain(taskId);
-  if (!chain[0]) return null;
-  if (chain[0].requestedBy === caller) return "own";
-  return chain.some((t) => t.requestedBy === caller) ? "below" : "other";
-}
-
-/** How a reply reached a task its caller did not create (ADR 0114); undefined for its own caller or the human. */
-export function replyVia(
-  store: Pick<Repositories, "tasks">,
-  taskId: string,
-  caller: Caller,
-): string | undefined {
-  if (caller === "human") return undefined;
-  const relation = taskRelation(store, taskId, caller);
-  if (relation === "below") {
-    const above = store.tasks
-      .chain(taskId)
-      .find((t) => t.requestedBy === caller);
-    return above ? `ancestor ${above.id}` : undefined;
-  }
-  return relation === "other" ? "manages_tasks" : undefined;
-}
-
 /**
  * The first message of a task, as its agent reads it. A named folder is shown
  * so the agent can name it again in the tasks it creates (ADR 0076).

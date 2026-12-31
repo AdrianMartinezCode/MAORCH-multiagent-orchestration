@@ -8,9 +8,9 @@ import {
   subtasksOf,
 } from "../../../core/app/queries/task-views.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { replyVia } from "../../../core/app/tasks.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
+import { replyVia } from "../../../core/task/domain/model/task-relation.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
 
@@ -61,7 +61,8 @@ export function executeTask(
       return `task ${taskId} becomes ${task.state} when your turn ends`;
     }
     case "reply_task": {
-      const via = replyVia(ctx.approvals.store, task.taskId, spec.id);
+      const chain = ctx.approvals.store.tasks.chain(task.taskId);
+      const via = replyVia(chain, spec.id);
       ctx.taskOps.push({
         op: "reply",
         taskId: task.taskId,

@@ -3,13 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
 import { listTasks } from "../src/core/app/queries/task-views.ts";
-import {
-  applyTaskOps,
-  settleAfterFailure,
-  taskRelation,
-} from "../src/core/app/tasks.ts";
+import { applyTaskOps, settleAfterFailure } from "../src/core/app/tasks.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { taskRelation } from "../src/core/task/domain/model/task-relation.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 
@@ -56,11 +53,13 @@ const queuedIn = (id: string) =>
 describe("cancelling a task tree (ADR 0090)", () => {
   it("relates tasks to callers: own, below, other", () => {
     tree();
-    expect(taskRelation(h.store, "t_root", "external:desk")).toBe("own");
-    expect(taskRelation(h.store, "t_aa", "external:desk")).toBe("below");
-    expect(taskRelation(h.store, "t_aa", "planner")).toBe("below");
-    expect(taskRelation(h.store, "t_root", "planner")).toBe("other");
-    expect(taskRelation(h.store, "t_nope", "planner")).toBeNull();
+    const relation = (id: string, caller: Caller) =>
+      taskRelation(h.store.tasks.chain(id), caller);
+    expect(relation("t_root", "external:desk")).toBe("own");
+    expect(relation("t_aa", "external:desk")).toBe("below");
+    expect(relation("t_aa", "planner")).toBe("below");
+    expect(relation("t_root", "planner")).toBe("other");
+    expect(relation("t_nope", "planner")).toBeNull();
   });
 
   it("a caller's cancel stops every open task below, without notices into them", () => {

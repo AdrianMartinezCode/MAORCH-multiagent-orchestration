@@ -5,8 +5,8 @@ import { registry } from "../../../features/registry.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { Caller } from "../../domain/caller.ts";
 import { Task } from "../../task/domain/model/task.ts";
+import { taskRelation } from "../../task/domain/model/task-relation.ts";
 import type { TaskServiceDeps } from "../task-service.ts";
-import { taskRelation } from "../tasks.ts";
 
 /** A task as a caller sees it: no internal thread or reply routing. */
 export const shownTask = (t: Task) => ({
@@ -68,6 +68,9 @@ export function listTasks(
   return store.tasks
     .list({ limit: LIST_LIMIT })
     .filter((t) => !open || !Task.isFinal(t.state))
-    .filter((t) => opts.all || taskRelation(store, t.id, caller) !== "other")
+    .filter(
+      (t) =>
+        opts.all || taskRelation(store.tasks.chain(t.id), caller) !== "other",
+    )
     .map(taskLine);
 }
