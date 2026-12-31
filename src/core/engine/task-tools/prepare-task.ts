@@ -15,6 +15,9 @@ import { taskRelation } from "../../task/domain/model/task-relation.ts";
 import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import { CheckTaskActionQuery } from "../../task/queries/check-task-action/check-task-action.query.ts";
 import { FindDelegationFactsQuery } from "../../task/queries/find-delegation-facts/find-delegation-facts.query.ts";
+import { FindTaskChainQuery } from "../../task/queries/find-task-chain/find-task-chain.query.ts";
+import { FindThreadTaskQuery } from "../../task/queries/find-thread-task/find-thread-task.query.ts";
+import { ListTaskEventsOfTypeQuery } from "../../task/queries/list-task-events-of-type/list-task-events-of-type.query.ts";
 import { ResolveTaskWorkspaceQuery } from "../../task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import type { ChainContext } from "../tool-call/interceptor.ts";
 import { asTask } from "./task-action.ts";
@@ -29,7 +32,6 @@ export function prepareTask(
   ctx: ChainContext,
 ): { action: FeatureAction; team?: TeamId } | { error: string } {
   const { spec, trigger } = ctx;
-  const store = ctx.store;
   let ready: Action = asTask(action);
   let team: TeamId | undefined;
   const address = addressOf(ready);
@@ -48,8 +50,11 @@ export function prepareTask(
   ctx.tasks.checkTaskAction.execute(
     new CheckTaskActionQuery(ready, spec.id, trigger.thread),
   );
-  if (ready.kind === "get_task" && !store.tasks.get(ready.taskId)) {
-    return { error: `no task ${ready.taskId}` };
+  if (ready.kind === "get_task") {
+    const query = new FindTaskChainQuery(ready.taskId);
+    if (ctx.tasks.findTaskChain.execute(query).length === 0) {
+      return { error: `no task ${ready.taskId}` };
+    }
   }
   if (ready.kind === "create_task") {
     const ws = ctx.tasks.resolveTaskWorkspace.execute(
@@ -74,7 +79,6 @@ export function taskGateFacts(
   ctx: ChainContext,
 ): NonNullable<GateInput["task"]> | undefined {
   const { spec, trigger } = ctx;
-  const store = ctx.store;
   const task = asTask(action);
   if (task.kind === "create_task") {
     const facts = ctx.tasks.findDelegationFacts.execute(
@@ -87,13 +91,19 @@ export function taskGateFacts(
       facts.budgetLeft -= pending.reduce((n, o) => n + (o.budgetUsd ?? 0), 0);
     }
     const own = Task.idOf(trigger.thread);
-    const current = store.tasks.ofThread(trigger.thread);
+    const current = ctx.tasks.findThreadTask.execute(
+      new FindThreadTaskQuery(trigger.thread),
+    );
     const workspace = actingWorkspace(current, spec);
     const withWorkspace = workspace ? { ...facts, workspace } : facts;
     if (!own) return withWorkspace;
     const marks = pluginMarks(
-      store.tasks.eventsOfType(own, "plugin.landed"),
-      store.tasks.eventsOfType(own, "plugin.registered"),
+      ctx.tasks.listTaskEventsOfType.execute(
+        new ListTaskEventsOfTypeQuery(own, "plugin.landed"),
+      ),
+      ctx.tasks.listTaskEventsOfType.execute(
+        new ListTaskEventsOfTypeQuery(own, "plugin.registered"),
+      ),
     );
     return { ...withWorkspace, ...marks };
   }
@@ -102,7 +112,9 @@ export function taskGateFacts(
     task.kind === "get_task" ||
     task.kind === "reply_task"
   ) {
-    const chain = store.tasks.chain(task.taskId);
+    const chain = ctx.tasks.findTaskChain.execute(
+      new FindTaskChainQuery(task.taskId),
+    );
     return { relation: taskRelation(chain, spec.id) ?? "other" };
   }
   return undefined;

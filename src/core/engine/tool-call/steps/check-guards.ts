@@ -1,6 +1,7 @@
 import { isFeatureAction, registry } from "../../../../features/registry.ts";
 import type { FeatureAction } from "../../../../features/types.ts";
 import { actingWorkspace } from "../../../task/domain/model/task-workspace.ts";
+import { FindThreadTaskQuery } from "../../../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ChainState, Interceptor } from "../interceptor.ts";
 import { stop } from "./stop.ts";
 
@@ -16,8 +17,10 @@ export const checkGuards: Interceptor = {
     if (isFeatureAction(action)) return featureGuards(state, action, next);
     // A message to a plugin's agent needs the task's workspace (ADR 0164).
     if (action.kind === "send_message") {
-      const { spec, trigger, store } = state.ctx;
-      const task = store.tasks.ofThread(trigger.thread);
+      const { spec, trigger, tasks } = state.ctx;
+      const task = tasks.findThreadTask.execute(
+        new FindThreadTaskQuery(trigger.thread),
+      );
       const workspace = actingWorkspace(task, spec);
       if (workspace) state.facts = { workspace };
     }

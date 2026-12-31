@@ -26,7 +26,11 @@ import type { AskQuestionsPort } from "../question/ports/in/ask-questions.port.t
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";
 import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-facts.port.ts";
+import type { FindTaskChainPort } from "../task/ports/in/find-task-chain.port.ts";
+import type { FindThreadTaskPort } from "../task/ports/in/find-thread-task.port.ts";
+import type { ListLatestTaskEventsPort } from "../task/ports/in/list-latest-task-events.port.ts";
 import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
+import type { ListTaskEventsOfTypePort } from "../task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
 import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts";
@@ -93,6 +97,10 @@ export type TaskReads = {
   listTasks: ListTasksPort;
   listSubtasks: ListSubtasksPort;
   resolveTaskWorkspace: ResolveTaskWorkspacePort;
+  findTaskChain: FindTaskChainPort;
+  findThreadTask: FindThreadTaskPort;
+  listLatestTaskEvents: ListLatestTaskEventsPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
 };
 
 /** What the gate is told of a turn's thread, asked of the message entity. */

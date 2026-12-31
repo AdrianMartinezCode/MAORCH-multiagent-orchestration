@@ -3,6 +3,8 @@ import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.
 import { Task } from "../../task/domain/model/task.ts";
 import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
 import { replyVia } from "../../task/domain/model/task-relation.ts";
+import { FindTaskChainQuery } from "../../task/queries/find-task-chain/find-task-chain.query.ts";
+import { ListLatestTaskEventsQuery } from "../../task/queries/list-latest-task-events/list-latest-task-events.query.ts";
 import { ListSubtasksQuery } from "../../task/queries/list-subtasks/list-subtasks.query.ts";
 import { ListTasksQuery } from "../../task/queries/list-tasks/list-tasks.query.ts";
 import type { ChainContext, ChainState } from "../tool-call/interceptor.ts";
@@ -54,7 +56,9 @@ export function executeTask(
       return `task ${taskId} becomes ${task.state} when your turn ends`;
     }
     case "reply_task": {
-      const chain = ctx.store.tasks.chain(task.taskId);
+      const chain = ctx.tasks.findTaskChain.execute(
+        new FindTaskChainQuery(task.taskId),
+      );
       const via = replyVia(chain, spec.id);
       ctx.taskOps.push({
         op: "reply",
@@ -76,11 +80,14 @@ export function executeTask(
       return `task ${task.taskId} is canceled when your turn ends`;
     // Reads answer at once; they change nothing (ADR 0090).
     case "get_task": {
-      const store = ctx.store;
-      const found = store.tasks.get(task.taskId);
+      const [found] = ctx.tasks.findTaskChain.execute(
+        new FindTaskChainQuery(task.taskId),
+      );
       // `prepare` already stopped a read of a missing task with this text.
       if (!found) return `error: no task ${task.taskId}`;
-      const events = store.tasks.events(found.id, 0, 100_000).slice(-10);
+      const events = ctx.tasks.listLatestTaskEvents.execute(
+        new ListLatestTaskEventsQuery(found.id, 10),
+      );
       const view = {
         ...taskResponse(found),
         subtasks: ctx.tasks.listSubtasks
