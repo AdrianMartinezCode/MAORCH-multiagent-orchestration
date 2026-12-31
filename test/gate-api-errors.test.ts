@@ -19,7 +19,11 @@ let store: SqliteStore;
 let app: Hono;
 
 const make = (withEngine = true) => {
-  const deps = prologDeps({ engine, rulesDir: RULES_DIR, agentsDir: AGENTS });
+  const { explainedPolicy, ruleReader, ...deps } = prologDeps({
+    engine,
+    rulesDir: RULES_DIR,
+    agentsDir: AGENTS,
+  });
   return createApp({
     ids: systemIds,
     clock: systemClock,
@@ -29,7 +33,7 @@ const make = (withEngine = true) => {
     port: 7777,
     ...deps,
     // Without these two the app has no explainer.
-    ...(!withEngine && { explainedPolicy: undefined, ruleReader: undefined }),
+    ...(withEngine && { explainedPolicy, ruleReader }),
   });
 };
 
@@ -248,6 +252,9 @@ describe("without the gate engine", () => {
     ["POST", "/api/gate/explain", "[]"],
     ["GET", "/api/gate/rules/affected", undefined],
     ["POST", "/api/gate/decisions/999/reevaluate", undefined],
+    ["GET", "/api/gate/rules", undefined],
+    ["GET", "/api/gate/rules/core", undefined],
+    ["POST", "/api/gate/matrix", "[]"],
   ])("answers %s %s as unavailable", async (method, path, body) => {
     const res = await request(method, path, body, make(false));
     expect(await answer(res)).toEqual({

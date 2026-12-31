@@ -60,7 +60,11 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
-import { agentGateModule, explainerOf, gateModule } from "./gate.module.ts";
+import {
+  agentGateModule,
+  gateModule,
+  gateQueriesModule,
+} from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
@@ -295,7 +299,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
-    explainer: explainerOf(explainedPolicy, ruleReader),
+    gateQueries: gateQueriesModule({
+      store,
+      clock,
+      engine: { explained: explainedPolicy, rules: ruleReader },
+    }),
     webhooks: sources.webhooks,
     ...(catalog && { models: catalog }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),

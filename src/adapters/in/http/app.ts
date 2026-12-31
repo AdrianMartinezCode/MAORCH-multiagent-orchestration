@@ -40,7 +40,6 @@ import type { Repositories } from "../../../ports/store/store.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
-import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
 import { handleExternal } from "../mcp/external.ts";
 import { handleAgentbus } from "../mcp/server.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -49,7 +48,7 @@ import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
-import { type GateApiStore, gateApiRoutes } from "./gate-api-route.ts";
+import { type GatePorts, gateRoutes } from "./gate/gate.routes.ts";
 import { gateHook } from "./gate-route.ts";
 import {
   postMessageRoute,
@@ -73,8 +72,7 @@ export type AppStore = FeatureStore &
   MetricsQueries &
   AgentDetailsQueries &
   DbBrowser &
-  LogQueries &
-  GateApiStore;
+  LogQueries;
 
 export type AppDeps = {
   store: AppStore;
@@ -127,8 +125,8 @@ export type AppDeps = {
   memoryRoot?: string;
   /** The plugin registry file, listed by `GET /api/plugins` (ADR 0154); none lists no plugins. */
   pluginsFile?: string;
-  /** Explain, matrix and the rules browser (ADR 0153); those endpoints answer 503 without it. */
-  explainer?: GateExplainer;
+  /** The gate's decisions, rules and trace settings (ADR 0153), built in `main/`. */
+  gateQueries: GatePorts;
   /** Where the slow request warning goes; stderr by default. */
   warn?: (line: string) => void;
   /** Milliseconds after which a request is slow; 1000 by default, tests make it short. */
@@ -267,10 +265,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   threadRoutes(app, deps.messages, [store, deps.workflows]);
   metricsRoutes(app, { store, agents: deps.agents });
-  gateApiRoutes(app, {
-    store,
-    ...(deps.explainer && { explainer: deps.explainer }),
-  });
+  gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
     authenticateExternalCaller: deps.authenticateExternalCaller,
     subscriptions: deps.subscriptions,
