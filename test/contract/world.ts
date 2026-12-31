@@ -107,17 +107,28 @@ function fixEnv(root: string) {
   };
 }
 
+/** A date and time, and a number under a key that `Masker` reads as one. */
+const TIMES =
+  /\d{4}-\d\d-\d\d[T ][\d:.]+Z?|(?<="(?:\w*[aA]t|ts|time|\w*[dD]uration\w*|\w*Ms)":)\d+(?:\.\d+)?/g;
+
 /**
  * `Masker`, plus the repo's path, every git or content hash, and the ids it
  * does not know: short ids, `t-` threads, `rp_` reports, `mc_` changes and
- * `n_` notes.
+ * `n_` notes. Times and durations keep their value: `Date` is faked, so they
+ * are the same in every run.
  */
 class ContractMasker extends Masker {
   private readonly others = new Map<string, string>();
 
   override mask<T>(value: T): T {
-    // The repo's path goes first: a worktree's folder name looks like a task id.
-    const placed = JSON.stringify(value).replaceAll(REPO, "<repo>");
+    // Out of `Masker`'s sight, and back once it is done.
+    const kept: string[] = [];
+    const placed = JSON.stringify(value)
+      // The repo's path goes first: a worktree's folder name looks like a task id.
+      .replaceAll(REPO, "<repo>")
+      .replace(TIMES, (time) => `<kept${kept.push(time) - 1}>`)
+      // A number's stand-in is a string until it is put back.
+      .replace(/":(<kept\d+>)/g, '":"#$1"');
     const text = JSON.stringify(super.mask(JSON.parse(placed)))
       .replace(/\b([0-9a-f]{64}|[0-9a-f]{40})\b/g, "<hash>")
       // Line numbers in the gate's rules move with any rule edit.
@@ -132,6 +143,10 @@ class ContractMasker extends Masker {
           }
           return label;
         },
+      )
+      .replace(
+        /"#<kept(\d+)>"|<kept(\d+)>/g,
+        (_, num, str) => `${kept[Number(num ?? str)]}`,
       );
     return JSON.parse(text) as T;
   }

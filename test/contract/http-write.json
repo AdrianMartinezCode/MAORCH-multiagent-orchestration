@@ -21,8 +21,8 @@
       "args": {
         "command": "git push -u origin fix/greet-typo"
       },
-      "createdAt": "<time>",
-      "decidedAt": "<time>",
+      "createdAt": "2026-12-21T12:00:09.000Z",
+      "decidedAt": "2026-12-22T12:00:00.000Z",
       "decidedBy": "human",
       "id": "<id0>",
       "key": "tool:Bash git push",
@@ -59,8 +59,8 @@
       "args": {
         "command": "git push -u origin fix/greet-typo"
       },
-      "createdAt": "<time>",
-      "decidedAt": "<time>",
+      "createdAt": "2026-12-21T12:00:09.000Z",
+      "decidedAt": "2026-12-22T12:00:00.000Z",
       "decidedBy": "human",
       "id": "<id0>",
       "key": "tool:Bash git push",
@@ -121,7 +121,7 @@
     "after": {
       "reports": [
         {
-          "created_at": "<time>",
+          "created_at": "2026-12-22T12:00:00.000Z",
           "expected": "Remove it.",
           "id": "<id0>",
           "investigation_task": null,
@@ -138,7 +138,7 @@
     "body": {
       "outcome": "opened",
       "report": {
-        "created_at": "<time>",
+        "created_at": "2026-12-22T12:00:00.000Z",
         "expected": "Remove it.",
         "id": "<id0>",
         "investigation_task": null,
@@ -170,7 +170,7 @@
     "body": {
       "decision": "ask",
       "reEvaluation": {
-        "at": "<time>",
+        "at": "2026-12-22T12:00:00.000Z",
         "changedFiles": [
           "agents/audio.mixer/rules/agentbus-rules.pl",
           "agents/audio.reviewer/rules/agentbus-rules.pl"
@@ -205,7 +205,7 @@
     "body": {
       "decision": "ask",
       "reEvaluation": {
-        "at": "<time>",
+        "at": "2026-12-22T12:00:00.000Z",
         "changedFiles": [
           "agents/audio.mixer/rules/agentbus-rules.pl",
           "agents/audio.reviewer/rules/agentbus-rules.pl"
@@ -335,7 +335,7 @@
     "after": {
       "change": {
         "agent": "builder",
-        "decidedAt": "<time>",
+        "decidedAt": "2026-12-22T12:00:01.000Z",
         "decidedBy": "human",
         "id": "<id0>",
         "newText": "Run the whole suite before a commit.",
@@ -343,7 +343,7 @@
         "oldText": "Push only to claude/ branches; never force.",
         "op": "edit",
         "projectKey": null,
-        "proposedAt": "<time>",
+        "proposedAt": "2026-12-22T12:00:01.000Z",
         "proposedBy": "external:term",
         "reason": null,
         "scope": "role",
@@ -356,7 +356,7 @@
           {
             "always": false,
             "description": "branches and commit messages",
-            "modified": "<time>",
+            "modified": "2026-12-22T12:00:01.000Z",
             "name": "git",
             "notes": ["Run the whole suite before a commit."],
             "readOnly": false
@@ -364,7 +364,7 @@
           {
             "always": true,
             "description": "how to run and trust the checks",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "testing",
             "notes": [
               "Run the single test file first, then the full suite before a commit.",
@@ -377,7 +377,7 @@
     },
     "body": {
       "agent": "builder",
-      "decidedAt": "<time>",
+      "decidedAt": "2026-12-22T12:00:01.000Z",
       "decidedBy": "human",
       "id": "<id0>",
       "newText": "Run the whole suite before a commit.",
@@ -385,7 +385,7 @@
       "oldText": "Push only to claude/ branches; never force.",
       "op": "edit",
       "projectKey": null,
-      "proposedAt": "<time>",
+      "proposedAt": "2026-12-22T12:00:01.000Z",
       "proposedBy": "external:term",
       "reason": null,
       "scope": "role",
@@ -403,7 +403,7 @@
   "POST /api/memory/changes/:id/confirm :: body ignored [wrong-shape]": {
     "body": {
       "agent": "builder",
-      "decidedAt": "<time>",
+      "decidedAt": "2026-12-22T12:00:01.000Z",
       "decidedBy": "human",
       "id": "<id0>",
       "newText": "Run the whole suite before a commit.",
@@ -411,7 +411,7 @@
       "oldText": "Push only to claude/ branches; never force.",
       "op": "edit",
       "projectKey": null,
-      "proposedAt": "<time>",
+      "proposedAt": "2026-12-22T12:00:01.000Z",
       "proposedBy": "external:term",
       "reason": null,
       "scope": "role",
@@ -448,7 +448,7 @@
     "after": {
       "change": {
         "agent": "builder",
-        "decidedAt": "<time>",
+        "decidedAt": "2026-12-22T12:00:01.000Z",
         "decidedBy": "human",
         "id": "<id0>",
         "newText": "Run the whole suite before a commit.",
@@ -456,7 +456,7 @@
         "oldText": "Push only to claude/ branches; never force.",
         "op": "edit",
         "projectKey": null,
-        "proposedAt": "<time>",
+        "proposedAt": "2026-12-22T12:00:01.000Z",
         "proposedBy": "external:term",
         "reason": "Keep it.",
         "scope": "role",
@@ -469,7 +469,7 @@
           {
             "always": false,
             "description": "branches and commit messages",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "git",
             "notes": ["Push only to claude/ branches; never force."],
             "readOnly": false
@@ -477,7 +477,7 @@
           {
             "always": true,
             "description": "how to run and trust the checks",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "testing",
             "notes": [
               "Run the single test file first, then the full suite before a commit.",
@@ -490,7 +490,7 @@
     },
     "body": {
       "agent": "builder",
-      "decidedAt": "<time>",
+      "decidedAt": "2026-12-22T12:00:01.000Z",
       "decidedBy": "human",
       "id": "<id0>",
       "newText": "Run the whole suite before a commit.",
@@ -498,7 +498,7 @@
       "oldText": "Push only to claude/ branches; never force.",
       "op": "edit",
       "projectKey": null,
-      "proposedAt": "<time>",
+      "proposedAt": "2026-12-22T12:00:01.000Z",
       "proposedBy": "external:term",
       "reason": "Keep it.",
       "scope": "role",
@@ -559,7 +559,7 @@
     "after": {
       "queued": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "entry": {
             "action": "tool:Bash",
             "agent": "builder",
@@ -572,7 +572,7 @@
           "type": "audit"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:03:48.000Z",
           "entry": {
             "action": "tool:Bash",
             "agent": "builder",
@@ -585,11 +585,11 @@
           "type": "audit"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:02.000Z",
           "message": {
             "attempts": 0,
             "body": "Hello.",
-            "createdAt": "<time>",
+            "createdAt": "2026-12-22T12:00:02.000Z",
             "from": "human",
             "hops": 0,
             "id": "<uuid0>",
@@ -625,9 +625,9 @@
       "question": {
         "agent": "lead",
         "answer": "Build",
-        "answeredAt": "<time>",
+        "answeredAt": "2026-12-22T12:00:00.000Z",
         "answeredBy": "human",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:06.000Z",
         "id": "q-demo1",
         "messageId": "<uuid0>",
         "multiple": false,
@@ -656,9 +656,9 @@
     "body": {
       "agent": "lead",
       "answer": "Build",
-      "answeredAt": "<time>",
+      "answeredAt": "2026-12-22T12:00:00.000Z",
       "answeredBy": "human",
-      "createdAt": "<time>",
+      "createdAt": "2026-12-21T12:00:06.000Z",
       "id": "q-demo1",
       "messageId": "<uuid0>",
       "multiple": false,
@@ -698,16 +698,16 @@
       "question": {
         "agent": "lead",
         "answer": "Build",
-        "answeredAt": "<time>",
+        "answeredAt": "2026-12-22T12:00:00.000Z",
         "answeredBy": "human",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:06.000Z",
         "id": "q-demo1",
         "messageId": "<uuid0>",
         "multiple": false,
         "options": ["Build", "Revise the spec", "Keep as a draft"],
         "proposal": {
           "answer": "Build",
-          "at": "<time>",
+          "at": "2026-12-22T12:00:00.000Z",
           "by": "external:term",
           "choices": ["Build"]
         },
@@ -735,16 +735,16 @@
     "body": {
       "agent": "lead",
       "answer": "Build",
-      "answeredAt": "<time>",
+      "answeredAt": "2026-12-22T12:00:00.000Z",
       "answeredBy": "human",
-      "createdAt": "<time>",
+      "createdAt": "2026-12-21T12:00:06.000Z",
       "id": "q-demo1",
       "messageId": "<uuid0>",
       "multiple": false,
       "options": ["Build", "Revise the spec", "Keep as a draft"],
       "proposal": {
         "answer": "Build",
-        "at": "<time>",
+        "at": "2026-12-22T12:00:00.000Z",
         "by": "external:term",
         "choices": ["Build"]
       },
@@ -800,7 +800,7 @@
     "after": {
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:01.000Z",
           "data": {
             "state": "submitted"
           },
@@ -813,26 +813,26 @@
         "agent": "researcher",
         "budgetUsd": 3,
         "costUsd": 0,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-22T12:00:01.000Z",
         "id": "<task0>",
         "input": "Find the limits.",
         "requestedBy": "human",
         "state": "submitted",
         "thread": "task:<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-22T12:00:01.000Z"
       }
     },
     "body": {
       "agent": "researcher",
       "budgetUsd": 3,
       "costUsd": 0,
-      "createdAt": "<time>",
+      "createdAt": "2026-12-22T12:00:01.000Z",
       "id": "<task0>",
       "input": "Find the limits.",
       "requestedBy": "human",
       "state": "submitted",
       "thread": "task:<task0>",
-      "updatedAt": "<time>"
+      "updatedAt": "2026-12-22T12:00:01.000Z"
     },
     "status": 201
   },
@@ -846,7 +846,7 @@
     "after": {
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:01.000Z",
           "data": {
             "state": "submitted"
           },
@@ -859,13 +859,13 @@
         "agent": "builder",
         "budgetUsd": 6,
         "costUsd": 0,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-22T12:00:01.000Z",
         "id": "<task0>",
         "input": "Fix the parser.",
         "requestedBy": "human",
         "state": "submitted",
         "thread": "task:<task0>",
-        "updatedAt": "<time>",
+        "updatedAt": "2026-12-22T12:00:01.000Z",
         "workspace": "/home/demo/app"
       }
     },
@@ -873,13 +873,13 @@
       "agent": "builder",
       "budgetUsd": 6,
       "costUsd": 0,
-      "createdAt": "<time>",
+      "createdAt": "2026-12-22T12:00:01.000Z",
       "id": "<task0>",
       "input": "Fix the parser.",
       "requestedBy": "human",
       "state": "submitted",
       "thread": "task:<task0>",
-      "updatedAt": "<time>",
+      "updatedAt": "2026-12-22T12:00:01.000Z",
       "workspace": "/home/demo/app"
     },
     "status": 201
@@ -889,14 +889,14 @@
       "agent": "researcher",
       "budgetUsd": 3,
       "costUsd": 1.84,
-      "createdAt": "<time>",
+      "createdAt": "2026-12-21T12:00:14.000Z",
       "id": "<task0>",
       "input": "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
       "requestedBy": "external:term",
       "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
       "state": "completed",
       "thread": "task:<task0>",
-      "updatedAt": "<time>"
+      "updatedAt": "2026-12-21T12:00:14.000Z"
     },
     "status": 200
   },
@@ -904,7 +904,7 @@
     "after": {
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:15.000Z",
           "data": {
             "agent": "researcher",
             "messageId": "m-demo-r2"
@@ -914,7 +914,7 @@
           "type": "run.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:15.000Z",
           "data": {
             "description": "Read the A2A spec's task lifecycle",
             "subagent": "research-worker",
@@ -925,7 +925,7 @@
           "type": "subagent.started"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:00.000Z",
           "data": {
             "error": "canceled by the human",
             "from": "working",
@@ -940,28 +940,28 @@
         "agent": "researcher",
         "budgetUsd": 3,
         "costUsd": 0.42,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:15.000Z",
         "error": "canceled by the human",
         "id": "<task0>",
         "input": "What do A2A task states map to in our queue?",
         "requestedBy": "human",
         "state": "canceled",
         "thread": "task:<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-22T12:00:00.000Z"
       }
     },
     "body": {
       "agent": "researcher",
       "budgetUsd": 3,
       "costUsd": 0.42,
-      "createdAt": "<time>",
+      "createdAt": "2026-12-21T12:00:15.000Z",
       "error": "canceled by the human",
       "id": "<task0>",
       "input": "What do A2A task states map to in our queue?",
       "requestedBy": "human",
       "state": "canceled",
       "thread": "task:<task0>",
-      "updatedAt": "<time>"
+      "updatedAt": "2026-12-22T12:00:00.000Z"
     },
     "status": 200
   },
@@ -970,14 +970,14 @@
       "agent": "researcher",
       "budgetUsd": 3,
       "costUsd": 0.42,
-      "createdAt": "<time>",
+      "createdAt": "2026-12-21T12:00:15.000Z",
       "error": "canceled by the human",
       "id": "<task0>",
       "input": "What do A2A task states map to in our queue?",
       "requestedBy": "human",
       "state": "canceled",
       "thread": "task:<task0>",
-      "updatedAt": "<time>"
+      "updatedAt": "2026-12-22T12:00:00.000Z"
     },
     "status": 200
   },
@@ -1000,7 +1000,7 @@
         "agent": "researcher",
         "categories": [],
         "comment": "Missed NATS.",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-22T12:00:00.000Z",
         "expected": "All three.",
         "givenBy": "human",
         "id": "<fb0>",
@@ -1008,7 +1008,7 @@
         "source": "user",
         "status": "new",
         "taskId": "<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-22T12:00:00.000Z"
       }
     ],
     "body": {
@@ -1017,7 +1017,7 @@
         "agent": "researcher",
         "categories": [],
         "comment": "Missed NATS.",
-        "createdAt": "<time>",
+        "createdAt": "2026-12-22T12:00:00.000Z",
         "expected": "All three.",
         "givenBy": "human",
         "id": "<fb0>",
@@ -1025,7 +1025,7 @@
         "source": "user",
         "status": "new",
         "taskId": "<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-22T12:00:00.000Z"
       },
       "next": "Stored as new: no agent handles feedback on this server, so nobody triages it yet."
     },
@@ -1059,7 +1059,7 @@
     "after": {
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "status": "completed",
             "subagent": "citation-checker",
@@ -1071,7 +1071,7 @@
           "type": "subagent.done"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "agent": "researcher",
             "messageId": "m-demo-r1",
@@ -1082,7 +1082,7 @@
           "type": "run.done"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:14.000Z",
           "data": {
             "from": "working",
             "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
@@ -1097,14 +1097,14 @@
         "agent": "researcher",
         "budgetUsd": 3,
         "costUsd": 1.84,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:14.000Z",
         "id": "<task0>",
         "input": "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
         "requestedBy": "external:term",
         "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
         "state": "completed",
         "thread": "task:<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-21T12:00:14.000Z"
       }
     },
     "body": {
@@ -1134,7 +1134,7 @@
     "after": {
       "events": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:16.000Z",
           "data": {
             "from": "working",
             "question": "Routers for what: cost, latency, or task type? And open-source only?",
@@ -1145,7 +1145,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:00.000Z",
           "data": {
             "from": "input-required",
             "state": "working"
@@ -1155,7 +1155,7 @@
           "type": "task.state"
         },
         {
-          "at": "<time>",
+          "at": "2026-12-22T12:00:00.000Z",
           "data": {
             "body": "Cost, and any licence.",
             "from": "human"
@@ -1169,26 +1169,26 @@
         "agent": "researcher",
         "budgetUsd": 3,
         "costUsd": 0.05,
-        "createdAt": "<time>",
+        "createdAt": "2026-12-21T12:00:16.000Z",
         "id": "<task0>",
         "input": "Research model routers.",
         "requestedBy": "human",
         "state": "working",
         "thread": "task:<task0>",
-        "updatedAt": "<time>"
+        "updatedAt": "2026-12-22T12:00:00.000Z"
       }
     },
     "body": {
       "agent": "researcher",
       "budgetUsd": 3,
       "costUsd": 0.05,
-      "createdAt": "<time>",
+      "createdAt": "2026-12-21T12:00:16.000Z",
       "id": "<task0>",
       "input": "Research model routers.",
       "requestedBy": "human",
       "state": "working",
       "thread": "task:<task0>",
-      "updatedAt": "<time>"
+      "updatedAt": "2026-12-22T12:00:00.000Z"
     },
     "status": 200
   },

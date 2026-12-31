@@ -203,7 +203,7 @@
           "args": {
             "command": "git push -u origin fix/greet-typo"
           },
-          "createdAt": "<time>",
+          "createdAt": "2026-12-21T12:00:09.000Z",
           "id": "<id0>",
           "key": "tool:Bash git push",
           "messageId": "<uuid0>",
@@ -278,7 +278,7 @@
               {
                 "always": false,
                 "description": "installing and running locally",
-                "modified": "<time>",
+                "modified": "2026-12-01T10:00:00.000Z",
                 "name": "setup",
                 "notes": ["Use pnpm, not npm.", "Vite dev server on 5173."],
                 "readOnly": false
@@ -292,7 +292,7 @@
               {
                 "always": false,
                 "description": "installing and running locally",
-                "modified": "<time>",
+                "modified": "2026-12-01T10:00:00.000Z",
                 "name": "setup",
                 "notes": ["This fork pins Node 20."],
                 "readOnly": false
@@ -304,7 +304,7 @@
           {
             "always": false,
             "description": "branches and commit messages",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "git",
             "notes": ["Push only to claude/ branches; never force."],
             "readOnly": false
@@ -312,7 +312,7 @@
           {
             "always": true,
             "description": "how to run and trust the checks",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "testing",
             "notes": [
               "Run the single test file first, then the full suite before a commit.",
@@ -344,7 +344,7 @@
       "sessions": [],
       "turns": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:09.000Z",
           "audit": [
             {
               "action": "tool:Bash",
@@ -375,7 +375,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.03,
             "cpuSeconds": 1.8,
-            "durationMs": "<ms>",
+            "durationMs": 9000,
             "inputTokens": 2240,
             "outputTokens": 560,
             "peakRssBytes": 230000000,
@@ -387,7 +387,7 @@
           "trigger": "Now push it to a new branch."
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:07.000Z",
           "audit": [
             {
               "action": "tool:Read",
@@ -428,7 +428,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.04,
             "cpuSeconds": 2.4,
-            "durationMs": "<ms>",
+            "durationMs": 12000,
             "inputTokens": 1990,
             "outputTokens": 498,
             "peakRssBytes": 230000000,
@@ -518,7 +518,7 @@
       "sessions": [],
       "turns": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:12.000Z",
           "audit": [],
           "from": "human",
           "messageId": "<uuid0>",
@@ -528,7 +528,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.02,
             "cpuSeconds": 0.8,
-            "durationMs": "<ms>",
+            "durationMs": 4000,
             "inputTokens": 1120,
             "outputTokens": 280,
             "peakRssBytes": 230000000,
@@ -540,7 +540,7 @@
           "trigger": "Add a team filter to the task list."
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:06.000Z",
           "audit": [
             {
               "action": "ask_human",
@@ -562,7 +562,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.02,
             "cpuSeconds": 0.6,
-            "durationMs": "<ms>",
+            "durationMs": 3000,
             "inputTokens": 1680,
             "outputTokens": 420,
             "peakRssBytes": 230000000,
@@ -574,7 +574,7 @@
           "trigger": "## Spec: login rate limit\n\n**Goal**: after 5 failed logins in 15 minutes for an account or an IP, `POST /login` answers 429 with `Retry-After`.\n\n**Tests**\n- given 5 failures, when a 6th login comes, then 429\n- given a success, then the account's counter resets\n\n> Per account and per IP, delay before lockout."
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:05.000Z",
           "audit": [
             {
               "action": "send_message",
@@ -596,7 +596,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.02,
             "cpuSeconds": 0.6,
-            "durationMs": "<ms>",
+            "durationMs": 3000,
             "inputTokens": 1410,
             "outputTokens": 353,
             "peakRssBytes": 230000000,
@@ -608,7 +608,7 @@
           "trigger": "1. Limit failed logins **per account**, not only per IP, so a botnet cannot spread attempts.\n2. A common default is **5 failures in 15 minutes**, then a growing delay rather than a hard lockout."
         },
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:03.000Z",
           "audit": [
             {
               "action": "send_message",
@@ -641,7 +641,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.02,
             "cpuSeconds": 0.8,
-            "durationMs": "<ms>",
+            "durationMs": 4000,
             "inputTokens": 1240,
             "outputTokens": 310,
             "peakRssBytes": 230000000,
@@ -711,7 +711,7 @@
           {
             "always": false,
             "description": "how gain changes are made",
-            "modified": "<time>",
+            "modified": "2026-12-01T10:00:00.000Z",
             "name": "gain",
             "notes": ["Ramp gain over at least 10 ms; a step clicks."],
             "readOnly": false
@@ -740,7 +740,7 @@
       "sessions": [],
       "turns": [
         {
-          "at": "<time>",
+          "at": "2026-12-21T12:00:13.000Z",
           "audit": [
             {
               "action": "tool:Edit",
@@ -761,7 +761,7 @@
             "contextWindow": 1000000,
             "costUsd": 0.02,
             "cpuSeconds": 0.8,
-            "durationMs": "<ms>",
+            "durationMs": 4000,
             "inputTokens": 980,
             "outputTokens": 245,
             "peakRssBytes": 230000000,
