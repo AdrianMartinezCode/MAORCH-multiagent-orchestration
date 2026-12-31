@@ -27,7 +27,7 @@ export type { FieldSpec };
 /** One Prolog fact, `{ name, args }`, as the gate asserts it. */
 export type Fact = PrologFact;
 
-/** Defined in `core/domain/action.ts`, so the gate's input type needs no feature file. */
+/** Defined in `core/gate/domain/model/action.ts`, so the gate's input type needs no feature file. */
 export type { FeatureAction };
 
 /** A tool a feature offers agents; `execute` runs only after the chain allows it. */

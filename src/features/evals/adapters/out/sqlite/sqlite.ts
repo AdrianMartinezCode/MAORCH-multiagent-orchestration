@@ -969,7 +969,7 @@ export class SqliteEvals implements EvalsStore {
   // The Gate view's read (ADR 0153): the audited decisions of the thread, so a
   // judge sees what the gate allowed and denied. The turn checks are not tool calls.
   trajectory(thread: string): TrajectoryStep[] {
-    const { rows } = new SqliteDecisionReader(this.db).gateDecisions({
+    const { rows } = new SqliteDecisionReader(this.db).list({
       thread,
       limit: TRAJECTORY_LIMIT,
     });

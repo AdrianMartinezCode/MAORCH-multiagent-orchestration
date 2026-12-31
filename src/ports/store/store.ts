@@ -50,6 +50,8 @@ export interface Repositories {
   readonly externals: ExternalCallerRepository;
   /** What outside sessions follow (ADR 0118). */
   readonly subscriptions: SubscriptionRepository;
+  /** The audited decisions, as the gate pages read them (ADR 0153). */
+  readonly decisions: DecisionReader;
   /** Which decisions keep a trace (ADR 0153). */
   readonly traceSettings: TraceSettingsRepository;
   /** The kept traces (ADR 0153). */
@@ -77,7 +79,6 @@ export interface Store
     AgentDetailsQueries,
     DbBrowser,
     LogQueries,
-    DecisionReader,
     Repositories,
     FeatureRepositories {
   close(): void;

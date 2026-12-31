@@ -71,7 +71,7 @@ async function decide(input: GateInput): Promise<number> {
     rule: result.rule,
     ...auditDetail(result),
   });
-  return store.gateDecisions({ limit: 1 }).rows[0]?.id as number;
+  return store.decisions.list({ limit: 1 }).rows[0]?.id as number;
 }
 
 const get = (path: string, headers: Record<string, string> = AUTH) =>

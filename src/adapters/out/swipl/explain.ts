@@ -5,9 +5,14 @@
 // before the block ends; the next live decision asserts its own full set.
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
+import { MatrixTooLargeError } from "../../../core/gate/domain/errors/matrix-too-large.error.ts";
+import { UnknownGateAgentError } from "../../../core/gate/domain/errors/unknown-gate-agent.error.ts";
 import type {
+  ExplainRequest,
   Explanation,
   Matrix,
+  MatrixRequest,
 } from "../../../core/gate/domain/model/explanation.ts";
 import type { D, Trace } from "../../../core/gate/domain/model/gate-trace.ts";
 import { checkAction, DECISION_FACTS, parseFact } from "./action-parse.ts";
@@ -17,14 +22,9 @@ import { factText } from "./fact-text.ts";
 import { agentFacts as specFacts } from "./facts.ts";
 import { plainOf } from "./gate.ts";
 import {
-  type ActionInputError,
-  type ExplainRequest,
   type GateExplainer,
   MATRIX_MAX_ACTIONS,
   MATRIX_MAX_AGENTS,
-  type MatrixRequest,
-  MatrixTooLargeError,
-  UnknownGateAgentError,
 } from "./gate-explain.ts";
 import type { PrologRules } from "./rules.ts";
 import { buildTrace, DEFAULT_NODE_CAP, runTraceText } from "./trace-query.ts";
@@ -214,5 +214,3 @@ export class PrologExplainer implements GateExplainer {
     return [...kept, ...added];
   }
 }
-
-export type { ActionInputError };

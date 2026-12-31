@@ -1,7 +1,9 @@
 import type {
   ActionError,
+  ExplainRequest,
   Explanation,
   Matrix,
+  MatrixRequest,
 } from "../../../core/gate/domain/model/explanation.ts";
 import type {
   Affected,
@@ -9,39 +11,6 @@ import type {
   EntitySummary,
   RulesVersion,
 } from "../../../core/gate/domain/model/rule-entity.ts";
-
-/** A 400: the body says which kind of input was wrong. */
-export class ActionInputError extends Error {
-  constructor(readonly body: ActionError) {
-    super(body.message);
-  }
-}
-
-/** The agent named is not one the explainer knows. */
-export class UnknownGateAgentError extends Error {}
-
-/** A matrix above its cap. */
-export class MatrixTooLargeError extends Error {}
-
-export type ExplainRequest = {
-  agent: string;
-  /** The action as a `writeq` term. */
-  action: string;
-  /** The decision facts, as `writeq` text; replaces the none that explain derives. */
-  facts?: string[];
-  /** Facts of the agents to add or remove, as `writeq` text. */
-  agentFacts?: { add?: string[]; remove?: string[] };
-  /** Shortcuts for adding or removing the `tainted` and `granted` facts. */
-  tainted?: boolean;
-  granted?: boolean;
-};
-
-export type MatrixRequest = {
-  agents?: string[];
-  actions: { label: string; term: string }[];
-  tainted: boolean;
-  granted: boolean;
-};
 
 /**
  * Read-only evaluation of the gate and a view of its rules (ADR 0153). Nothing

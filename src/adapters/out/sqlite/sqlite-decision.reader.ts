@@ -61,7 +61,7 @@ const literal = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 export class SqliteDecisionReader implements DecisionReader {
   constructor(private readonly db: Database.Database) {}
 
-  gateDecisions(f: DecisionFilter) {
+  list(f: DecisionFilter) {
     const where: string[] = [];
     const args: (string | number)[] = [];
     if (f.agent !== undefined) {
@@ -99,21 +99,21 @@ export class SqliteDecisionReader implements DecisionReader {
     return { rows, next: rows[rows.length - 1]?.id ?? 0 };
   }
 
-  gateDecision(id: number): DecisionRecord | null {
+  find(id: number): DecisionRecord | null {
     const row = this.db.prepare(`${SELECT} WHERE a.seq = ?`).get(id) as
       | Row
       | undefined;
     return row ? toRow(row) : null;
   }
 
-  gateRulesFiles(hash: string): Record<string, string> | null {
+  rulesFiles(hash: string): Record<string, string> | null {
     const row = this.db
       .prepare("SELECT files_json FROM rules_versions WHERE hash = ?")
       .get(hash) as { files_json: string } | undefined;
     return row ? (JSON.parse(row.files_json) as Record<string, string>) : null;
   }
 
-  gateChanged(rule: string, since: string) {
+  changedBy(rule: string, since: string) {
     const rows = this.db
       .prepare(
         `SELECT agent, decision, COUNT(*) AS n FROM audit

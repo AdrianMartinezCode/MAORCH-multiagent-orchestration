@@ -4,26 +4,28 @@
 
 import type { Context, Hono } from "hono";
 import type { TraceSettingsView } from "../../../contract/gate.ts";
+import { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
+import { MatrixTooLargeError } from "../../../core/gate/domain/errors/matrix-too-large.error.ts";
+import { RulesLoadError } from "../../../core/gate/domain/errors/rules-load.error.ts";
+import { UnknownGateAgentError } from "../../../core/gate/domain/errors/unknown-gate-agent.error.ts";
+import type {
+  ExplainRequest,
+  MatrixRequest,
+} from "../../../core/gate/domain/model/explanation.ts";
 import type { Trace } from "../../../core/gate/domain/model/gate-trace.ts";
 import {
   modeFor,
   parseTraceSettings,
 } from "../../../core/gate/domain/model/trace-settings.ts";
-import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import {
-  ActionInputError,
-  type ExplainRequest,
-  type GateExplainer,
-  type MatrixRequest,
-  MatrixTooLargeError,
-  UnknownGateAgentError,
-} from "../../out/swipl/gate-explain.ts";
-import { RulesLoadError } from "../../out/swipl/rules.ts";
+import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
+
 import { parseDecisionFilter, toDecision, wholeNumber } from "./gate-view.ts";
 
-export type GateApiStore = DecisionReader &
-  Pick<Repositories, "gateTraces" | "traceSettings">;
+export type GateApiStore = Pick<
+  Repositories,
+  "decisions" | "gateTraces" | "traceSettings"
+>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -139,7 +141,7 @@ export function gateApiRoutes(
   app.get("/api/gate/decisions", (c) => {
     const filter = parseDecisionFilter((k) => c.req.query(k));
     if (typeof filter === "string") return c.json({ error: filter }, 400);
-    const { rows, next } = store.gateDecisions(filter);
+    const { rows, next } = store.decisions.list(filter);
     return c.json({
       decisions: rows.map(toDecision),
       ...(next !== undefined && { next }),
@@ -148,14 +150,14 @@ export function gateApiRoutes(
 
   app.get("/api/gate/decisions/:id", (c) => {
     const id = wholeNumber(c.req.param("id"));
-    const row = id === undefined ? null : store.gateDecision(id);
+    const row = id === undefined ? null : store.decisions.find(id);
     if (!row) return c.json({ error: "not_found" }, 404);
     return c.json(toDecision(row));
   });
 
   app.get("/api/gate/decisions/:id/trace", (c) => {
     const id = wholeNumber(c.req.param("id"));
-    const row = id === undefined ? null : store.gateDecision(id);
+    const row = id === undefined ? null : store.decisions.find(id);
     if (!row) return c.json({ error: "not_found" }, 404);
     const json =
       row.traceId === null ? null : store.gateTraces.read(row.traceId);
@@ -175,7 +177,7 @@ export function gateApiRoutes(
     const { explainer } = deps;
     if (!explainer) return noEngine(c);
     const id = wholeNumber(c.req.param("id"));
-    const row = id === undefined ? null : store.gateDecision(id);
+    const row = id === undefined ? null : store.decisions.find(id);
     if (!row) return c.json({ error: "not_found" }, 404);
     if (row.term === null) {
       return c.json(
@@ -191,7 +193,7 @@ export function gateApiRoutes(
       });
       const { hash, files } = explainer.version();
       const before = row.rulesVersion
-        ? store.gateRulesFiles(row.rulesVersion)
+        ? store.decisions.rulesFiles(row.rulesVersion)
         : null;
       const changedFiles = before
         ? [...new Set([...Object.keys(before), ...Object.keys(files)])]
@@ -255,7 +257,7 @@ export function gateApiRoutes(
       });
       if (!found) return c.json({ error: "not_found" }, 404);
       if (rule === undefined) return c.json(found);
-      const changed = store.gateChanged(
+      const changed = store.decisions.changedBy(
         rule.replace(/\/\d+$/, ""),
         new Date(Date.now() - 7 * DAY_MS).toISOString(),
       );

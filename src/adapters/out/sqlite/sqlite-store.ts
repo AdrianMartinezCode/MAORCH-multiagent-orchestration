@@ -6,6 +6,7 @@ import type { TurnStep } from "../../../core/domain/steps.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import type { DecisionFilter } from "../../../core/gate/domain/model/decision-record.ts";
+import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { TraceSettingsRepository } from "../../../core/gate/ports/out/trace-settings.repository.ts";
 import type {
   ActiveMessage,
@@ -115,14 +116,14 @@ export class SqliteStore implements Store {
   readonly gateTraces: SqliteGateTraceRepository;
   /** Rules versions already stored, so the files of each are written once. */
   private readonly seenVersions = new Set<string>();
-  private readonly gateQueries: SqliteDecisionReader;
+  readonly decisions: DecisionReader;
 
   constructor(path: string, opts: { maxAttempts?: number } & TraceLimits = {}) {
     this.maxAttempts = opts.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.db = openDatabase(path);
     this.traceSettings = new SqliteTraceSettingsRepository(this.db);
     this.gateTraces = new SqliteGateTraceRepository(this.db, opts);
-    this.gateQueries = new SqliteDecisionReader(this.db);
+    this.decisions = new SqliteDecisionReader(this.db);
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
@@ -423,22 +424,6 @@ export class SqliteStore implements Store {
       )
       .run(rulesVersion, JSON.stringify(rulesFiles));
     this.seenVersions.add(rulesVersion);
-  }
-
-  gateDecisions(f: DecisionFilter) {
-    return this.gateQueries.gateDecisions(f);
-  }
-
-  gateDecision(id: number) {
-    return this.gateQueries.gateDecision(id);
-  }
-
-  gateRulesFiles(hash: string) {
-    return this.gateQueries.gateRulesFiles(hash);
-  }
-
-  gateChanged(rule: string, since: string) {
-    return this.gateQueries.gateChanged(rule, since);
   }
 
   saveTurn(turn: TurnRecord): void {

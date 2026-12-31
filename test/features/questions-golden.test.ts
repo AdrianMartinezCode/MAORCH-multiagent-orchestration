@@ -195,9 +195,11 @@ describe("questions golden (before feature modules phase 4)", () => {
     const hono = app({
       store: w.auditedStore(audit),
       turns,
-      gate: async (input: { action: unknown }) => {
-        gateActions.push(input.action);
-        return result;
+      gate: {
+        decide: async (input: { action: unknown }) => {
+          gateActions.push(input.action);
+          return result;
+        },
       },
     });
     const turn = turns.open({

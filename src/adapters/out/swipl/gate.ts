@@ -4,6 +4,7 @@
 // the same synchronous block, and compares the two (rules/core/trace.pl).
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { RulesLoadError } from "../../../core/gate/domain/errors/rules-load.error.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
 import {
@@ -19,7 +20,7 @@ import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts
 import type { Fact } from "./engine.ts";
 import { factText } from "./fact-text.ts";
 import { actionKey, actionTerm, contextFacts, specFactsOf } from "./facts.ts";
-import { type PrologRules, RulesLoadError } from "./rules.ts";
+import type { PrologRules } from "./rules.ts";
 import { buildTrace, DEFAULT_NODE_CAP, runTrace } from "./trace-query.ts";
 import type { PlainSteps } from "./trace-steps.ts";
 

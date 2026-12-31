@@ -1,17 +1,16 @@
 // The rules folder, loaded into the engine and re-consulted when a file
 // changes (ADR 0034), and each agent's own `agents/<id>/rules/*.pl` in its
 // module (ADR 0083). Edits apply on the next decision, like agent.md.
+
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { RulesLoadError } from "../../../core/gate/domain/errors/rules-load.error.ts";
 import type {
   ClauseRef,
   Origin,
 } from "../../../core/gate/domain/model/gate-trace.ts";
 import type { PrologEngine } from "./engine.ts";
-
-/** Thrown by `load()` while the rules do not load; already printed once. */
-export class RulesLoadError extends Error {}
 
 /**
  * The rule files in `dir`, with their path below it (`core/gate.pl`). Files

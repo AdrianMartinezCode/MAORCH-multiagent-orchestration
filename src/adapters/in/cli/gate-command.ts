@@ -1,3 +1,5 @@
+import { ActionInputError } from "../../../core/gate/domain/errors/action-input.error.ts";
+import { UnknownGateAgentError } from "../../../core/gate/domain/errors/unknown-gate-agent.error.ts";
 import type { Explanation } from "../../../core/gate/domain/model/explanation.ts";
 import type {
   ClauseRef,
@@ -5,11 +7,7 @@ import type {
   Trace,
   TraceNode,
 } from "../../../core/gate/domain/model/gate-trace.ts";
-import {
-  ActionInputError,
-  type GateExplainer,
-  UnknownGateAgentError,
-} from "../../out/swipl/gate-explain.ts";
+import type { GateExplainer } from "../../out/swipl/gate-explain.ts";
 import { type CommandContext, UsageError } from "./commands.ts";
 
 export type GateContext = CommandContext & {
@@ -101,7 +99,7 @@ export async function gate(
     if (!first || rest.length > 2 || !Number.isInteger(id) || id < 1) {
       throw new UsageError("gate trace needs <decision-id>");
     }
-    const row = ctx.store.gateDecision(id);
+    const row = ctx.store.decisions.find(id);
     if (!row) throw new Error(`no decision ${id}`);
     const json =
       row.traceId === null ? null : ctx.store.gateTraces.read(row.traceId);

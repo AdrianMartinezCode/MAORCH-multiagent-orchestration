@@ -248,10 +248,12 @@ describe("outside task tools golden (before phase 8b)", () => {
     let deny = false;
     const hono = app({
       taskPollMs: 10,
-      gate: async (input: GateInput): Promise<GateResult> => {
-        if (!deny) return w.gate.decide(input);
-        w.gateLog.push({ term: [], decision: "deny", rule: "test_deny/0" });
-        return { decision: "deny", rule: "test_deny/0" };
+      gate: {
+        decide: async (input: GateInput): Promise<GateResult> => {
+          if (!deny) return w.gate.decide(input);
+          w.gateLog.push({ term: [], decision: "deny", rule: "test_deny/0" });
+          return { decision: "deny", rule: "test_deny/0" };
+        },
       },
     });
     const http = async (path: string, init: RequestInit = {}) => {

@@ -56,7 +56,7 @@ async function audited(mode: "all" | "off", tainted: boolean): Promise<number> {
     rule: result.rule,
     ...auditDetail(result),
   });
-  const id = store.gateDecisions({ limit: 1 }).rows[0]?.id as number;
+  const id = store.decisions.list({ limit: 1 }).rows[0]?.id as number;
   store.close();
   return id;
 }

@@ -76,7 +76,7 @@ async function decide(input: GateInput): Promise<number> {
     rule: result.rule,
     ...auditDetail(result),
   });
-  return store.gateDecisions({ limit: 1 }).rows[0]?.id as number;
+  return store.decisions.list({ limit: 1 }).rows[0]?.id as number;
 }
 
 const post = (path: string, body: unknown) =>
@@ -89,7 +89,7 @@ const explain = (body: Record<string, unknown>) =>
   post("/api/gate/explain", { agent: "builder", action: STATUS, ...body });
 
 const counts = () => ({
-  audit: store.gateDecisions({ limit: 200 }).rows.length,
+  audit: store.decisions.list({ limit: 200 }).rows.length,
   traces: store.gateTraces.stats().traces,
 });
 
@@ -245,7 +245,7 @@ describe("POST /api/gate/decisions/:id/reevaluate", () => {
       decision: "deny",
       rule: "default_deny/0",
     });
-    const id = store.gateDecisions({ limit: 1 }).rows[0]?.id;
+    const id = store.decisions.list({ limit: 1 }).rows[0]?.id;
     expect(
       (await post(`/api/gate/decisions/${id}/reevaluate`, {})).status,
     ).toBe(409);

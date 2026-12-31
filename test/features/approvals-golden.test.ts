@@ -312,9 +312,11 @@ async function agentbusCall(thread = "t1"): Promise<PathCall> {
   const hono = app({
     store: w.auditedStore(audit),
     turns,
-    gate: async (input: GateInput) => {
-      gateInputs.push(input);
-      return result;
+    gate: {
+      decide: async (input: GateInput) => {
+        gateInputs.push(input);
+        return result;
+      },
     },
   });
   const turn = turns.open({
