@@ -7,7 +7,13 @@ import type { Gate, ThreadContext } from "../../ports/gate.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { AuditEntry } from "../../ports/store/audit.ts";
 import type { NewQuestion } from "../../ports/store/question.ts";
-import type { FeatureRepositories } from "../../ports/store/store.ts";
+import type { MessageQueue } from "../../ports/store/queue.ts";
+import type {
+  FeatureRepositories,
+  Repositories,
+  Transactional,
+} from "../../ports/store/store.ts";
+import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Workspace } from "../../ports/workspace.ts";
 import type { Agent } from "../domain/agent.ts";
 import type { AgentTool } from "../domain/agent-code.ts";
@@ -24,13 +30,15 @@ import type { CancelRegistry } from "./cancel.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import type { ChainState, EffectSink, ToolPath } from "./chain/types.ts";
-import type { TaskOpsStore } from "./tasks.ts";
 
 /**
  * What a tool call reaches through its context: approvals, the task
  * operations, and the repositories features own.
  */
-export type ActStore = ApprovalPorts & TaskOpsStore & FeatureRepositories;
+export type ActStore = ApprovalPorts &
+  Pick<MessageQueue, "maxAttempts" | "fail" | "cancelThread"> &
+  Pick<ThreadQueries, "threadMessages"> &
+  FeatureRepositories;
 
 /** A message a turn wants to send; enqueued only when the turn commits. */
 export type Outgoing = Omit<Envelope, "id" | "createdAt">;
@@ -43,7 +51,8 @@ export type Outgoing = Omit<Envelope, "id" | "createdAt">;
 export type PluginsEnv = {
   file: string;
   serverRoot: string;
-  store: TaskOpsStore;
+  /** What `plugins remove` reads and commits in (ADR 0154). */
+  store: Transactional & Pick<Repositories, "tasks">;
   tasks: { applyTaskChanges: ApplyTaskChangesPort };
   clock: Clock;
   events?: EventPublisher;

@@ -2,13 +2,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
-import { taskFacts } from "../src/core/app/task-guards.ts";
 import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
 import {
   budgetLeft,
   overBudget,
 } from "../src/core/task/domain/model/task-budget.ts";
+import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
+import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -188,7 +189,11 @@ describe("delegation guards (ADR 0067)", () => {
         h.store.tasks.children(root.id),
       ),
     ).toBe(2);
-    expect(taskFacts(h.store, "writer", Task.threadOf(child.id))).toEqual({
+    expect(
+      new FindDelegationFactsUseCase(h.store.tasks).execute(
+        new FindDelegationFactsQuery("writer", Task.threadOf(child.id)),
+      ),
+    ).toEqual({
       depth: 2,
       chainAgents: ["writer", "planner", "human"],
       openTasks: 0,

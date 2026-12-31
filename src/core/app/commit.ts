@@ -14,7 +14,6 @@ import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.p
 import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts";
 import type { Outgoing } from "./act.ts";
 import { emitCancelled } from "./dismiss.ts";
-import type { TaskOpsStore } from "./tasks.ts";
 
 export type TurnCommit = {
   trigger: Envelope;
@@ -37,8 +36,7 @@ export type TurnCommit = {
 };
 
 /** What a turn's commit writes to. */
-export type CommitStore = TaskOpsStore &
-  Pick<MessageQueue, "complete"> &
+export type CommitStore = Pick<MessageQueue, "complete" | "enqueue"> &
   AuditLog &
   TurnRepo &
   Store;

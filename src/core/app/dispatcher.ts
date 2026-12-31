@@ -8,6 +8,7 @@ import type {
 } from "../../ports/runner.ts";
 import type { AuditLog } from "../../ports/store/audit.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
+import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Agent, LoadedAgent } from "../domain/agent.ts";
 import { turnInfo } from "../domain/agent-code.ts";
@@ -20,16 +21,22 @@ import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
 import type { StartTaskRunPort } from "../task/ports/in/start-task-run.port.ts";
 import { CANCELLED, type CancelRegistry } from "./cancel.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
-import type { TaskOpsStore } from "./tasks.ts";
 import { threadContext } from "./thread-context.ts";
 import { isBusy, logBusy, whenFree } from "./when-free.ts";
 
 export type DispatcherDeps = {
-  store: TaskOpsStore &
+  store: Transactional &
     Pick<
       MessageQueue,
-      "activeBefore" | "claimNext" | "exhausted" | "get" | "release" | "unclaim"
+      | "activeBefore"
+      | "claimNext"
+      | "exhausted"
+      | "fail"
+      | "get"
+      | "release"
+      | "unclaim"
     > &
+    Pick<Repositories, "tasks"> &
     AuditLog &
     Pick<ThreadQueries, "threadTurns" | "threadTainted">;
   /** The task use cases a turn calls when it starts and when it does not commit. */
