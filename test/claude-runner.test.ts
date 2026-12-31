@@ -672,7 +672,9 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    expect(cancelThread({ store, cancels }, "t1")).toMatchObject({
+    expect(
+      cancelThread({ store, tasks: taskPorts(store), cancels }, "t1"),
+    ).toMatchObject({
       messageIds: [msg.id],
       stopped: 1,
     });
@@ -729,7 +731,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    cancelThread({ store, cancels }, "t2");
+    cancelThread({ store, tasks: taskPorts(store), cancels }, "t2");
     await run;
     expect(stopped.outcomes[0]).toMatchObject({ status: "cancelled" });
     expect(stopped.outcomes[0]).not.toHaveProperty("timedOut");

@@ -346,7 +346,12 @@ export function createApp(deps: AppDeps): Hono {
     }
     return c.json(
       cancelThread(
-        { store, events, ...(deps.cancels && { cancels: deps.cancels }) },
+        {
+          store,
+          tasks: deps.tasks,
+          events,
+          ...(deps.cancels && { cancels: deps.cancels }),
+        },
         id,
       ),
     );

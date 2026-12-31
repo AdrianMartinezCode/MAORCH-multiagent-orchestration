@@ -84,7 +84,10 @@ describe("dismissal on cancel", () => {
   it("reaches subtasks of subtasks", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_c");
-    cancelThread({ store: h.store, events: bus }, "task:t_a");
+    cancelThread(
+      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
+      "task:t_a",
+    );
     expect(approval(a.id)?.status).toBe("rejected");
   });
 
@@ -92,7 +95,10 @@ describe("dismissal on cancel", () => {
     tree();
     const top = pendingApproval(h.store, "task:t_a", "one");
     const deep = pendingApproval(h.store, "task:t_c", "two");
-    const res = cancelThread({ store: h.store, events: bus }, "task:t_a");
+    const res = cancelThread(
+      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
+      "task:t_a",
+    );
     expect(res.dismissed).toBe(2);
     expect(approval(top.id)?.decidedBy).toBe("cancel");
     expect(approval(deep.id)?.decidedBy).toBe("cancel");
@@ -122,7 +128,7 @@ describe("dismissal on cancel", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_b");
     h.store.approvals.decide(a.id, true);
-    cancelThread({ store: h.store }, "task:t_a");
+    cancelThread({ store: h.store, tasks: taskPorts(h.store) }, "task:t_a");
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
       decidedBy: "human",

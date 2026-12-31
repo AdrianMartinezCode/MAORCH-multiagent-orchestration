@@ -72,7 +72,10 @@ export function log(
  * running turn is not killed, but it can no longer commit.
  */
 export function cancel(ctx: CommandContext, thread: string): void {
-  const { messageIds, dismissed } = cancelThread({ store: ctx.store }, thread);
+  const { messageIds, dismissed } = cancelThread(
+    { store: ctx.store, tasks: ctx.tasks },
+    thread,
+  );
   const also = dismissed
     ? ` and dismissed ${dismissed} approval(s) or question(s)`
     : "";

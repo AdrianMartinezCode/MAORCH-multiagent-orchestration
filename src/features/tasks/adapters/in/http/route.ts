@@ -116,6 +116,7 @@ export function taskRoutes(app: Hono, deps: TaskServiceDeps): void {
     cancelThread(
       {
         store,
+        tasks: deps.tasks,
         ...(deps.events && { events: deps.events }),
         ...(deps.cancels && { cancels: deps.cancels }),
       },
