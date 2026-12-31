@@ -20,7 +20,6 @@ import type { Workspace } from "../../ports/workspace.ts";
 import { resolveTarget } from "../domain/address.ts";
 import type { Caller } from "../domain/caller.ts";
 import { describeDecision } from "../domain/gate.ts";
-import { MAX_WAIT_SECONDS } from "../domain/task-limits.ts";
 import type {
   Action,
   AgentId,
@@ -33,6 +32,7 @@ import { Task } from "../task/domain/model/task.ts";
 import { newTaskBudget } from "../task/domain/model/task-budget.ts";
 import { MILESTONES, type TaskEvent } from "../task/domain/model/task-event.ts";
 import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
+import { clampWait } from "../task/domain/model/task-wait.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
@@ -88,11 +88,6 @@ export type TaskServiceDeps = {
   /** Turns the server runs at once, when this process is the server; a feature may keep its own parallel work within it (ADR 0168). */
   parallel?: number;
 };
-
-export { MAX_WAIT_SECONDS };
-
-const clampWait = (s: number | undefined, fallback: number) =>
-  Math.max(0, Math.min(MAX_WAIT_SECONDS, s ?? fallback));
 
 /**
  * Checks the action with the gate as `caller` and audits it on the tool-call

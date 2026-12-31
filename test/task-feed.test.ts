@@ -4,6 +4,10 @@ import {
   pluginMarks,
 } from "../src/core/task/domain/model/task-event.ts";
 import { milestoneLine } from "../src/core/task/domain/model/task-milestone.ts";
+import {
+  clampWait,
+  MAX_WAIT_SECONDS,
+} from "../src/core/task/domain/model/task-wait.ts";
 import { Harness } from "./harness.ts";
 
 let h: Harness;
@@ -11,6 +15,15 @@ beforeEach(() => {
   h = new Harness();
 });
 afterEach(() => h.cleanup());
+
+describe("clampWait", () => {
+  it("keeps a wait between 0 and the maximum, with a fallback", () => {
+    expect(MAX_WAIT_SECONDS).toBe(30);
+    expect(clampWait(undefined, 7)).toBe(7);
+    expect(clampWait(99, 7)).toBe(30);
+    expect(clampWait(-1, 7)).toBe(0);
+  });
+});
 
 describe("pluginMarks", () => {
   type Event = Parameters<typeof pluginMarks>[0][number];

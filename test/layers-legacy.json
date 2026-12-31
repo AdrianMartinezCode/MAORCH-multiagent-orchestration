@@ -78,7 +78,6 @@
   "src/core/domain/skills.ts",
   "src/core/domain/sources.ts",
   "src/core/domain/steps.ts",
-  "src/core/domain/task-limits.ts",
   "src/core/domain/team.ts",
   "src/core/domain/tool.ts",
   "src/core/domain/turn.ts",
