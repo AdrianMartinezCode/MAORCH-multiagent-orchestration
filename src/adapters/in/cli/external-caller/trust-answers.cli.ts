@@ -9,9 +9,7 @@ export function trustAnswersCli(
   on: boolean,
   out: (line: string) => void,
 ): void {
-  if (!trustAnswers.execute(new TrustAnswersCommand(name, on))) {
-    throw new Error(`no external:${name}`);
-  }
+  trustAnswers.execute(new TrustAnswersCommand(name, on));
   out(
     on
       ? `external:${name}'s relayed answers now reach the agent at once, without Confirm on the page`
