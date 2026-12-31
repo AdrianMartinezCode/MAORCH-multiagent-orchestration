@@ -1,8 +1,10 @@
 // Whether a caller may take an action on a task, by the task's own state.
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
+import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
+import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { Caller } from "../../../domain/caller.ts";
 import type { Action } from "../../../domain/types.ts";
+import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
+import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";
 import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
 import type { Task } from "../../domain/model/task.ts";
@@ -23,8 +25,8 @@ import type { CheckTaskActionQuery } from "./check-task-action.query.ts";
 export class CheckTaskActionUseCase implements CheckTaskActionPort {
   constructor(
     private readonly tasks: Pick<TaskRepository, "get" | "ofThread">,
-    private readonly approvals: Pick<ApprovalStore, "pending">,
-    private readonly questions: Pick<QuestionStore, "pending">,
+    private readonly listPendingApprovals: ListPendingApprovalsPort,
+    private readonly listPendingQuestions: ListPendingQuestionsPort,
   ) {}
 
   execute({ action, actor, thread }: CheckTaskActionQuery): void {
@@ -64,8 +66,12 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
 
   /** The oldest question and approval in the thread that wait on the human. */
   private waits(thread: string): { question?: string; approval?: string } {
-    const question = this.questions.pending().find((q) => q.thread === thread);
-    const approval = this.approvals.pending().find((a) => a.thread === thread);
+    const question = this.listPendingQuestions
+      .execute(new ListPendingQuestionsQuery())
+      .find((q) => q.thread === thread);
+    const approval = this.listPendingApprovals
+      .execute(new ListPendingApprovalsQuery())
+      .find((a) => a.thread === thread);
     return {
       ...(question && { question: question.id }),
       ...(approval && { approval: approval.id }),

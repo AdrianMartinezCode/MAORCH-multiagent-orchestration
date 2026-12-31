@@ -8,6 +8,8 @@ import type { Envelope } from "../src/core/domain/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { requestApproval, resolveApproval } from "./support/seed-approval.ts";
+import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
@@ -54,7 +56,7 @@ const turn = (msg: Envelope, agent: string, costUsd?: number) =>
   });
 
 const ask = (msg: Envelope, id: string) =>
-  store.questions.add({
+  seedQuestion(store.questions, {
     id,
     agent: msg.to,
     thread: msg.thread,
@@ -65,7 +67,7 @@ const ask = (msg: Envelope, id: string) =>
   });
 
 const approval = (msg: Envelope, key: string) =>
-  store.approvals.request({
+  requestApproval(store.approvals, {
     agent: msg.to,
     thread: msg.thread,
     messageId: msg.id,
@@ -208,8 +210,8 @@ describe("thread summary needs you", () => {
     ask(msg, "q2");
     const a1 = approval(msg, "k1");
     approval(msg, "k2");
-    store.questions.answer("q1", "the first");
-    store.approvals.decide(a1.id, true);
+    resolveQuestion(store.questions, "q1", "the first");
+    resolveApproval(store.approvals, a1.id, true);
     expect(summary("t1").needsYou).toBe(2);
   });
 });

@@ -721,6 +721,19 @@ it("a pair that no new file needs for legacy app is stale", () => {
   );
 });
 
+it("a use case imports another entity's repository only when listed", () => {
+  const from = "src/core/task/commands/end-it/end-it.use-case.ts";
+  const to = "src/core/approval/ports/out/approval.repository.ts";
+  const files = {
+    [from]: importing(from, [to]),
+    [to]: "export interface ApprovalRepository {}",
+  };
+  const line = `import: ${from} -> ${to}`;
+  expect(findViolations(files, [])).toContain(line);
+  expect(findViolations(files, [[from, to]])).not.toContain(line);
+  expect(stalePairs(files, [[from, to]])).toEqual([]);
+});
+
 it("pruning keeps only the listed files that are still legacy", () => {
   const files = {
     "src/ports/a.ts": "",
@@ -832,6 +845,43 @@ it("a store import can be listed as an old name until it is gone", () => {
   expect(applyOldNames(findViolations({ [file]: "" }), listed)).toEqual([
     `old-name-gone: ${file} -> store: ${STORE_PORT}`,
   ]);
+});
+
+it("no mcp file answers a question as the human", () => {
+  const question = "src/core/question";
+  const files3 = (useCase: string) => [
+    `${question}/ports/in/${useCase}.port.ts`,
+    `${question}/commands/${useCase}/${useCase}.command.ts`,
+    `${question}/commands/${useCase}/${useCase}.use-case.ts`,
+  ];
+  const refused = [
+    ...files3("answer-question"),
+    ...files3("confirm-answer"),
+  ].sort();
+  const mcp = "src/adapters/in/mcp/question/a.ts";
+  const typed = "src/adapters/in/mcp/b.ts";
+  const http = "src/adapters/in/http/question/a.ts";
+  const files = {
+    [mcp]: importing(mcp, [...refused, ...files3("relay-answer")]),
+    [typed]: refused
+      .map((target) => {
+        const rel = posix.relative(posix.dirname(typed), target);
+        return `import type { A } from "./${rel}";`;
+      })
+      .join("\n"),
+    [http]: importing(http, refused),
+  };
+  // A use case import already breaks the `import` rule; not asserted here.
+  const got = findViolations(files).filter(
+    (line) => !(line.startsWith("import: ") && line.endsWith(".use-case.ts")),
+  );
+  expect(got).toEqual(
+    [mcp, typed]
+      .flatMap((file) =>
+        refused.map((target) => `outside-answer: ${file} -> ${target}`),
+      )
+      .sort(),
+  );
 });
 
 it("an entry point sits in the folder of the entity that owns it", () => {

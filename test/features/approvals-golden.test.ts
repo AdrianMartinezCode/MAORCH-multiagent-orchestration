@@ -3,6 +3,7 @@
 // (then run pnpm format); otherwise any difference fails. Every entry point is
 // reached through what stays: runTool, the MCP endpoints, the stdio bridge,
 // the CLI's main(), the HTTP app, decideApproval and store.approvals.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -12,10 +13,8 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { actionKey } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
-import { decideApproval } from "../../src/core/app/approvals.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
@@ -27,7 +26,9 @@ import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { requestApproval } from "../support/seed-approval.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
+import { approvalApi, decideApproval, taskPorts } from "../support/tasks.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -90,7 +91,7 @@ function requestOf(text: string): string {
 
 /** A pending approval for `agent`'s Bash `command` in `thread`. */
 function pending(thread: string, agent = "writer", command = "git push") {
-  const { approval } = w.store.approvals.request({
+  const { approval } = requestApproval(w.store.approvals, {
     agent,
     thread,
     messageId: w.trigger(thread, agent).id,
@@ -124,7 +125,7 @@ function task(
 function decide(id: string, approve: boolean, reason?: string) {
   events.length = 0;
   const { approval, message } = decideApproval(
-    { store: w.store, events: bus },
+    { store: w.store, tasks: taskPorts(w.store, bus), events: bus },
     id,
     approve,
     reason,
@@ -272,7 +273,11 @@ function nativeCall(): PathCall {
     const ctx = {
       ...r.ctx,
       thread: threadContext(w.store, r.ctx.trigger),
-      approvals: { store: w.store, actionKey, events: bus },
+      approvals: {
+        ...approvalApi({ store: w.store, events: bus }),
+        store: w.store,
+        events: bus,
+      },
     };
     const outcome = await runTool(
       { id: "c1", name: "send_message", args: SEND },
@@ -400,7 +405,11 @@ describe("approvals golden (before approvals become a feature module)", () => {
           return onTaint(input);
         },
         thread: threadContext(w.store, r.ctx.trigger),
-        approvals: { store: w.store, actionKey, events: bus },
+        approvals: {
+          ...approvalApi({ store: w.store, events: bus }),
+          store: w.store,
+          events: bus,
+        },
       };
       const outcome = await runTool(
         { id: "c1", name: "send_message", args: SEND },

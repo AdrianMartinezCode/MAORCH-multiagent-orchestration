@@ -1,7 +1,7 @@
-import type { Approval } from "./approval.ts";
+import type { Approval } from "../approval/domain/model/approval.ts";
+import type { Question } from "../question/domain/model/question.ts";
 import type { StepDecision } from "./gate.ts";
 import type { TurnMetrics } from "./metrics.ts";
-import type { Question } from "./question.ts";
 import type { TurnStatus } from "./turn.ts";
 import type { AgentId, Envelope, ToolCall } from "./types.ts";
 

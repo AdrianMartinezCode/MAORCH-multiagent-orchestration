@@ -1,3 +1,10 @@
+import { DismissApprovalsUseCase } from "../../../src/core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
+import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
+import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
+import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
+import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
 import { CancelSubtasksUseCase } from "../../../src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
 import { CancelThreadTaskUseCase } from "../../../src/core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
@@ -13,20 +20,20 @@ import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
 import type { StoredMessage } from "../../../src/ports/store/queue.ts";
 import { aTask } from "../fakes/a-task.ts";
-import { FakeApprovalStore } from "../fakes/fake-approval.store.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
-import { FakeQuestionStore } from "../fakes/fake-question.store.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
+import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
+import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
 
 export function setup() {
   const tasks = new InMemoryTaskRepository();
   const queue = new InMemoryMessageQueue();
-  const approvals = new FakeApprovalStore();
-  const questions = new FakeQuestionStore();
+  const approvals = new InMemoryApprovalRepository();
+  const questions = new InMemoryQuestionRepository();
   const events = new RecordingEvents();
   const holds = new FakeTaskHoldReader();
   const unitOfWork = new ImmediateUnitOfWork();
@@ -35,18 +42,17 @@ export function setup() {
   const moveTask = new MoveTaskUseCase(tasks, clock);
 
   const notify = new NotifyTaskCallerUseCase(queue);
-  const cancelSubtasks = new CancelSubtasksUseCase(
-    tasks,
-    moveTask,
-    queue,
-    approvals,
-    questions,
+  const dismissWaits = new DismissThreadWaitsUseCase(
+    new DismissApprovalsUseCase(approvals, clock),
+    new DismissQuestionsUseCase(questions, clock),
   );
+  const endThread = new EndThreadUseCase(queue, dismissWaits);
+  const announce = new AnnounceEndedThreadsUseCase(events);
+  const cancelSubtasks = new CancelSubtasksUseCase(tasks, moveTask, endThread);
   const fail = new FailTaskUseCase(
     moveTask,
-    queue,
-    approvals,
-    questions,
+    endThread,
+    dismissWaits,
     cancelSubtasks,
     notify,
   );
@@ -93,8 +99,7 @@ export function setup() {
       tasks,
       moveTask,
       queue,
-      approvals,
-      questions,
+      endThread,
       cancelSubtasks,
       notify,
       clock,
@@ -104,8 +109,8 @@ export function setup() {
       tasks,
       moveTask,
       queue,
-      approvals,
-      questions,
+      new ListPendingApprovalsUseCase(approvals),
+      new ListPendingQuestionsUseCase(questions),
       holds,
       charge,
       fail,
@@ -119,6 +124,7 @@ export function setup() {
       events,
       fail,
       notify,
+      announce,
     ),
     cancelThread: new CancelThreadTaskUseCase(
       moveTask,

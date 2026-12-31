@@ -5,11 +5,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { desktopEntry } from "../src/adapters/in/cli/commands.ts";
+import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
 import { externalTools } from "../src/adapters/in/mcp/external.ts";
 import { NOTICE_TOOLS } from "../src/adapters/in/mcp/external-notices.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { APPROVAL_TOOL_DEFS } from "../src/features/approvals/adapters/in/mcp/mcp.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
@@ -79,7 +79,7 @@ describe("stdio bridge (ADR 0072)", () => {
       [
         ...externalTools(),
         ...NOTICE_TOOLS,
-        ...APPROVAL_TOOL_DEFS,
+        ...APPROVALS_EXTERNAL.tools,
         // The granted tools of other features follow (ADR 0134, 0162).
         { name: "run_eval" },
         { name: "judge_sample" },

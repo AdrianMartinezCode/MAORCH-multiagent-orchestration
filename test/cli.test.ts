@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
+import { requestApproval } from "./support/seed-approval.ts";
 
 let root: string;
 let db: string;
@@ -105,7 +106,7 @@ describe("cli", () => {
     const messageId = sent.out[0]?.split(" ")[0] ?? "";
     const store = new SqliteStore(db);
     const request = (command: string) =>
-      store.approvals.request({
+      requestApproval(store.approvals, {
         agent: "planner",
         thread: "t1",
         messageId,

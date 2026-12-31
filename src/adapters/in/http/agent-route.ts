@@ -1,5 +1,7 @@
 import type { Hono } from "hono";
 import type { AgentDetails } from "../../../contract/views.ts";
+import type { ListPendingApprovalsPort } from "../../../core/approval/ports/in/list-pending-approvals.port.ts";
+import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { LiveTurn } from "../../../core/domain/events.ts";
 import { teamRoles } from "../../../core/domain/team.ts";
 import { attachedNames } from "../../../core/domain/workflows/listing.ts";
@@ -22,7 +24,8 @@ export type { AgentDetails };
 type Deps = {
   store: AgentDetailsQueries &
     Pick<ThreadQueries, "threadMessages"> &
-    Pick<Repositories, "approvals" | "tasks">;
+    Pick<Repositories, "tasks">;
+  listPendingApprovals: ListPendingApprovalsPort;
   agentsDir: string;
   /** Core's definitions and each loaded plugin's, whose agents this route serves (ADR 0154). */
   definitions: Definitions;
@@ -98,7 +101,9 @@ export function agentRoutes(app: Hono, deps: Deps): void {
         reaches: deps.reaches()[id] ?? [],
         files: ruleFiles(deps.rulesDir),
       },
-      approvals: deps.store.approvals.pending().filter((a) => a.agent === id),
+      approvals: deps.listPendingApprovals
+        .execute(new ListPendingApprovalsQuery())
+        .filter((a) => a.agent === id),
       live: deps.live?.(id) ?? [],
       instances: listInstances({
         store: deps.store,

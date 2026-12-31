@@ -2,10 +2,19 @@
 // cases (ADR 0206), the stores and the ports they call.
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
+import type { ApprovalUseCases } from "../core/app/act.ts";
 import type { CancelRegistry } from "../core/app/cancel.ts";
+import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
+import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
+import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
+import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
+import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelTaskPort } from "../core/task/ports/in/cancel-task.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
+import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
 import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.ts";
@@ -33,8 +42,12 @@ import type {
 import type { ThreadQueries } from "../ports/store/thread.ts";
 import type { Workspace } from "../ports/workspace.ts";
 
-/** The task's use cases that features and entry points call (ADR 0206). */
+/** The use cases of tasks and of a thread's end that features and entry points call (ADR 0206). */
 export type FeatureTasks = {
+  endThread: EndThreadPort;
+  dismissStaleWaits: DismissStaleWaitsPort;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+  checkThreadEnded: CheckThreadEndedPort;
   applyTaskChanges: ApplyTaskChangesPort;
   cancelThreadTask: CancelThreadTaskPort;
   createTask: CreateTaskPort;
@@ -51,6 +64,10 @@ export type FeatureTasks = {
   waitForTask: WaitForTaskPort;
   listAgents: ListAgentsPort;
   readTaskFeed: ReadTaskFeedPort;
+  answerQuestion: AnswerQuestionPort;
+  confirmAnswer: ConfirmAnswerPort;
+  relayAnswer: RelayAnswerPort;
+  listPendingQuestions: ListPendingQuestionsPort;
 };
 
 /**
@@ -75,6 +92,8 @@ export type FeatureDeps = {
   store: FeatureStore;
   /** The task's use cases (ADR 0206). */
   tasks: FeatureTasks;
+  /** The approval's use cases (ADR 0206). */
+  approvals: ApprovalUseCases;
   gate: Gate;
   definitions: Definitions;
   /** Normalises the folder a new task names (ADR 0073). */

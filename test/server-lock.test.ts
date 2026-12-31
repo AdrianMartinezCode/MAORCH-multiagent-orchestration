@@ -19,7 +19,7 @@ import {
 } from "../src/adapters/out/system/server-lock.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let db: string;
@@ -167,6 +167,7 @@ describe("a second server on the same database", () => {
       {
         store,
         tasks: taskPorts(store),
+        approvals: approvalApi({ store }),
         db,
         agentsDir: agents,
         definitions: fsDefinitions(agents),

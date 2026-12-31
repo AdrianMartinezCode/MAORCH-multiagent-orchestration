@@ -14,6 +14,15 @@ import type { ModelAdapter } from "../src/ports/model.ts";
 import type { ModelFactory, ModelSpec } from "../src/ports/models.ts";
 import { systemClock } from "./clock.ts";
 
+/** The `models` command asks nothing about approvals. */
+const unused = (): never => {
+  throw new Error("approvals not used");
+};
+const noApprovals = {
+  listPending: { execute: unused },
+  decide: { execute: unused },
+};
+
 const config = parseModelsConfig(
   {
     providers: {
@@ -212,6 +221,7 @@ describe("pnpm cli models", () => {
         {
           store: undefined as never,
           tasks: undefined as never,
+          approvals: noApprovals,
           agentsDir: join(root, "agents"),
           definitions: fsDefinitions(join(root, "agents")),
           out: (l) => lines.push(l),
@@ -265,6 +275,7 @@ describe("pnpm cli models", () => {
         {
           store: undefined as never,
           tasks: undefined as never,
+          approvals: noApprovals,
           agentsDir: join(root, "agents"),
           definitions: fsDefinitions(join(root, "agents")),
           out: (l) => lines.push(l),

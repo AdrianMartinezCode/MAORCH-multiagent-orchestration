@@ -4,6 +4,8 @@
 
 import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
 import { CancelSubtasksUseCase } from "../core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
 import { CancelThreadTaskUseCase } from "../core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
@@ -28,8 +30,10 @@ import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Store } from "../ports/store/store.ts";
+import type { MessageModule } from "./message.module.ts";
 
-export type TaskLifecycleModule = {
+/** With the ports of a thread's end, which its callers need beside these. */
+export type TaskLifecycleModule = MessageModule & {
   applyTaskChanges: ApplyTaskChangesPort;
   cancelSubtasks: CancelSubtasksPort;
   cancelThreadTask: CancelThreadTaskPort;
@@ -46,38 +50,35 @@ export function taskLifecycleModule({
   store,
   events,
   clock,
+  message,
 }: {
   store: Store;
   events: EventPublisher;
   clock: Clock;
+  /** From `messageModule`, over the same store and bus. */
+  message: MessageModule;
 }): TaskLifecycleModule {
   const { tasks, approvals, questions } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const moveTask = new MoveTaskUseCase(tasks, clock);
   const notifyTaskCaller = new NotifyTaskCallerUseCase(store);
-  const cancelSubtasks = new CancelSubtasksUseCase(
-    tasks,
-    moveTask,
-    store,
-    approvals,
-    questions,
-  );
+  const { endThread, dismissThreadWaits, announceEndedThreads } = message;
+  const cancelSubtasks = new CancelSubtasksUseCase(tasks, moveTask, endThread);
   const chargeTask = new ChargeTaskUseCase(tasks, unitOfWork);
   const failTask = new FailTaskUseCase(
     moveTask,
-    store,
-    approvals,
-    questions,
+    endThread,
+    dismissThreadWaits,
     cancelSubtasks,
     notifyTaskCaller,
   );
   return {
+    ...message,
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
       store,
-      approvals,
-      questions,
+      endThread,
       cancelSubtasks,
       notifyTaskCaller,
       clock,
@@ -100,6 +101,7 @@ export function taskLifecycleModule({
       events,
       failTask,
       notifyTaskCaller,
+      announceEndedThreads,
     ),
     notifyTaskCaller,
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
@@ -107,8 +109,8 @@ export function taskLifecycleModule({
       tasks,
       moveTask,
       store,
-      approvals,
-      questions,
+      new ListPendingApprovalsUseCase(approvals),
+      new ListPendingQuestionsUseCase(questions),
       new RegistryTaskHoldReader(store),
       chargeTask,
       failTask,

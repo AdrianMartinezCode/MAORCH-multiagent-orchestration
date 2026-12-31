@@ -11,6 +11,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const PORT = 7777;
@@ -376,7 +377,7 @@ describe("outside callers (ADR 0066)", () => {
       agent: "writer",
       input: "Draft it.",
     })) as { task_id: string };
-    h.store.questions.add({
+    seedQuestion(h.store.questions, {
       id: "q7",
       agent: "writer",
       thread: `task:${id}`,

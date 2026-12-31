@@ -5,9 +5,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { decideApproval } from "../../src/core/app/approvals.ts";
 import type { GateResult } from "../../src/core/domain/types.ts";
 import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
+import { decideApproval, taskPorts } from "../support/tasks.ts";
 import { ALLOW, ASK, DENY, GRANTED, T, World } from "./world.ts";
 
 type Case = [
@@ -29,7 +29,8 @@ const file = join(import.meta.dirname, "golden.json");
 /** The approval request the last `ask` answer named. */
 let lastRequest = "";
 const approveLast = () => {
-  decideApproval({ store: world.store }, lastRequest, true);
+  const { store } = world;
+  decideApproval({ store, tasks: taskPorts(store) }, lastRequest, true);
 };
 
 const lead = `task:${T.lead}`;

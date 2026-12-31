@@ -1,5 +1,6 @@
 // An outside session relays its human's answer; the human confirms it on the
 // page (ADR 0144). Nothing the session can reach answers a question.
+
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,6 +11,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
@@ -69,7 +71,7 @@ async function tool(name: string, args: Record<string, unknown>) {
 
 /** A pending question with two options in `thread`. */
 function ask(thread: string, id = "q1") {
-  return h.store.questions.add({
+  return seedQuestion(h.store.questions, {
     id,
     agent: "worker",
     thread,

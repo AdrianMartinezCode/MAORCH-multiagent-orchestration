@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import type { Action } from "../../../src/core/domain/types.ts";
+import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
 import { CheckTaskActionQuery } from "../../../src/core/task/queries/check-task-action/check-task-action.query.ts";
@@ -14,8 +16,8 @@ describe("CheckTaskActionUseCase", () => {
     const s = setup();
     const useCase = new CheckTaskActionUseCase(
       s.tasks,
-      s.approvals,
-      s.questions,
+      new ListPendingApprovalsUseCase(s.approvals),
+      new ListPendingQuestionsUseCase(s.questions),
     );
     const why = (action: Action, actor: Caller = "boss", thread?: string) => {
       try {
@@ -63,8 +65,8 @@ describe("CheckTaskActionUseCase", () => {
     const s = setup();
     const useCase = new CheckTaskActionUseCase(
       s.tasks,
-      s.approvals,
-      s.questions,
+      new ListPendingApprovalsUseCase(s.approvals),
+      new ListPendingQuestionsUseCase(s.questions),
     );
     const query = new CheckTaskActionQuery(
       { kind: "cancel_task", taskId: "x" },

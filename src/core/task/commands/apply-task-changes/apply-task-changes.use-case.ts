@@ -1,14 +1,11 @@
 import type { Clock } from "../../../../ports/clock.ts";
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import { changed, endThread } from "../../../app/dismiss.ts";
 import type { Envelope } from "../../../domain/types.ts";
+import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
+import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import { Task } from "../../domain/model/task.ts";
-import type {
-  CancelledThread,
-  TaskChangeResult,
-} from "../../domain/model/task-change.ts";
+import type { TaskChangeResult } from "../../domain/model/task-change.ts";
 import { callerBody, taskBody } from "../../domain/model/task-notice.ts";
 import type { ApplyTaskChangesPort } from "../../ports/in/apply-task-changes.port.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
@@ -29,22 +26,15 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     private readonly tasks: Pick<TaskRepository, "get" | "add" | "append">,
     private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "enqueue" | "cancelThread">,
-    private readonly approvals: ApprovalStore,
-    private readonly questions: QuestionStore,
+    private readonly endThread: EndThreadPort,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
     private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ changes }: ApplyTaskChangesCommand): TaskChangeResult {
-    const ends = {
-      cancelThread: (thread: string, why: string) =>
-        this.queue.cancelThread(thread, why),
-      approvals: this.approvals,
-      questions: this.questions,
-    };
     const queued: Envelope[] = [];
-    const cancelled: CancelledThread[] = [];
+    const cancelled: EndedThread[] = [];
     const push = (m: Envelope | null) => {
       if (m) queued.push(m);
     };
@@ -154,8 +144,10 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         const why = op.reason ?? `canceled by ${op.by}`;
         const task = this.move(op.taskId, "canceled", { error: why });
         if (task) {
-          const own = endThread(ends, task.thread, why);
-          if (changed(own)) cancelled.push(own);
+          const own = this.endThread.execute(
+            new EndThreadCommand(task.thread, why),
+          );
+          if (EndedThread.changed(own)) cancelled.push(own);
           cancelled.push(
             ...this.cancelSubtasks.execute(
               new CancelSubtasksCommand(task.id, op.reason),
@@ -172,8 +164,10 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     // After every op, so a subtask created later in the same turn ends too. The
     // notice goes last, so ending the thread cannot cancel it.
     for (const task of failed) {
-      const own = endThread(ends, task.thread, task.error ?? "failed");
-      if (changed(own)) cancelled.push(own);
+      const own = this.endThread.execute(
+        new EndThreadCommand(task.thread, task.error ?? "failed"),
+      );
+      if (EndedThread.changed(own)) cancelled.push(own);
       cancelled.push(
         ...this.cancelSubtasks.execute(new CancelSubtasksCommand(task.id)),
       );

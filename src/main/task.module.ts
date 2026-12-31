@@ -5,8 +5,9 @@
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
-import type { CancelRegistry } from "../core/app/cancel.ts";
+import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { AuthorizeActionPort } from "../core/gate/ports/in/authorize-action.port.ts";
+import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { CancelTaskUseCase } from "../core/task/commands/cancel-task/cancel-task.use-case.ts";
 import { ChangeTasksUseCase } from "../core/task/commands/change-tasks/change-tasks.use-case.ts";
 import { CreateTaskUseCase } from "../core/task/commands/create-task/create-task.use-case.ts";
@@ -83,7 +84,6 @@ export function taskModule({
   clock,
   ids,
   events,
-  cancels,
   pollMs,
 }: {
   lifecycle: TaskLifecycleModule;
@@ -100,8 +100,6 @@ export function taskModule({
   clock: Clock;
   ids: Ids;
   events: EventPublisher;
-  /** Running turns, so a cancel stops them (ADR 0058). */
-  cancels?: CancelRegistry;
   /** How often a wait looks at the store; 250 ms by default. */
   pollMs?: number;
 }): TaskModule {
@@ -110,12 +108,14 @@ export function taskModule({
     new SqliteUnitOfWork(store),
     lifecycle.applyTaskChanges,
     events,
-    cancels,
+    lifecycle.announceEndedThreads,
   );
+  const listPendingApprovals = new ListPendingApprovalsUseCase(approvals);
+  const listPendingQuestions = new ListPendingQuestionsUseCase(questions);
   const checkTaskAction = new CheckTaskActionUseCase(
     tasks,
-    approvals,
-    questions,
+    listPendingApprovals,
+    listPendingQuestions,
   );
   const findDelegationFacts = new FindDelegationFactsUseCase(tasks);
   const resolveTaskWorkspace = new ResolveTaskWorkspaceUseCase(
@@ -160,8 +160,8 @@ export function taskModule({
     listSubtasks: new ListSubtasksUseCase(tasks),
     listRecentTasks: new ListRecentTasksUseCase(tasks),
     listTasksWaitingOnHuman: new ListTasksWaitingOnHumanUseCase(
-      approvals,
-      questions,
+      listPendingApprovals,
+      listPendingQuestions,
     ),
     getTaskPage: new GetTaskPageUseCase(tasks),
     readTaskEvents: new ReadTaskEventsUseCase(tasks),

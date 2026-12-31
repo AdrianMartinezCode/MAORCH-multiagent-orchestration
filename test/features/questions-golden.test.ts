@@ -4,6 +4,7 @@
 // (then run pnpm format); otherwise any difference fails. The adapter below
 // is the only part later commits may change: it names where each entry point
 // lives.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -22,6 +23,7 @@ import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { seedQuestion } from "../support/seed-question.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
@@ -76,7 +78,7 @@ const lead = () =>
 
 /** A pending question `id` from `agent`, asked by a turn in `thread`. */
 function ask(id: string, thread: string, extra: object = {}, agent = "lead") {
-  return questionsOf(w.store).add({
+  return seedQuestion(questionsOf(w.store), {
     id,
     agent,
     thread,

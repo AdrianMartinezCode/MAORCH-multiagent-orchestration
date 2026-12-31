@@ -1,11 +1,10 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
 import type { Caller } from "../../../domain/caller.ts";
-import type { NewTask, Task } from "../../domain/model/task.ts";
+import type { Task } from "../../domain/model/task.ts";
 import type {
   TaskEvent,
   TaskEventType,
 } from "../../domain/model/task-event.ts";
-import type { TaskState } from "../../domain/model/task-state.ts";
 
 export interface TaskRepository {
   /** Stores a new task as it is, with no event; throws when the id is taken. */

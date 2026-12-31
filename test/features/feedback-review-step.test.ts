@@ -10,7 +10,6 @@ import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { decideApproval } from "../../src/core/app/approvals.ts";
 import type { PluginRoot } from "../../src/core/domain/plugin-root.ts";
 import type {
   NoteReview,
@@ -25,7 +24,12 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
 import { seedTask } from "../support/seed-task.ts";
-import { taskApi } from "../support/tasks.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const NOTE = "End every intro with a one-line summary.";
@@ -185,7 +189,7 @@ function propose(
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { store: h.store, actionKey: hostPorts.actionKey },
+    approvals: { ...approvalApi({ store: h.store }), store: h.store },
     audit: (entry) => {
       audited.push(entry);
     },
@@ -218,14 +222,14 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const curator: FakeScript = [];
     const { runner, fb, triage, note } = await setup(curator);
     curator.push([toolCall("amend_memory", note())], [text("Done.")]);
-    const decide = vi.spyOn(h.store.approvals, "decide");
+    const add = vi.spyOn(h.store.approvals, "add");
     const before = h.store.tasks.get(triage)?.costUsd ?? 0;
     await runner.runOnce();
 
     expect(notes()).toEqual([tagged(fb)]);
     expect(pending()).toEqual([]);
     expect(calls).toHaveLength(1);
-    const id = decide.mock.calls[0]?.[0] as string;
+    const id = add.mock.calls[0]?.[0].id as string;
     expect(h.store.approvals.get(id)).toMatchObject({
       status: "used",
       decidedBy: "writer",
@@ -420,7 +424,11 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
         },
       ]);
       expect(notes()).toEqual([]);
-      decideApproval({ store: h.store }, pending()[0]?.id as string, true);
+      decideApproval(
+        { store: h.store, tasks: taskPorts(h.store) },
+        pending()[0]?.id as string,
+        true,
+      );
       await propose(triage, note());
       expect(notes()).toEqual([tagged(fb)]);
       expect(calls).toHaveLength(1);
@@ -445,7 +453,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const { triage, note } = await setup();
     await propose(triage, note());
     const first = pending()[0]?.id as string;
-    decideApproval({ store: h.store }, first, false);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, false);
     await propose(triage, note());
     expect(calls).toHaveLength(1);
     expect(pending()).toHaveLength(1);
@@ -460,7 +468,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     answers = ["unsure"];
     await propose(triage, note({ op: "forget", note: "five lines" }));
     const first = pending()[0]?.id as string;
-    decideApproval({ store: h.store }, first, false);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, false);
     await propose(triage, note({ op: "forget", note: "under five lines" }));
     expect(calls).toHaveLength(2);
     expect(notes()).toEqual([tagged(fb, full)]);
@@ -631,7 +639,11 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
       const { triage, note } = await setup();
       await propose(triage, note({ note: "Always X." }));
       const first = pending()[0]?.id as string;
-      decideApproval({ store: h.store }, first, false);
+      decideApproval(
+        { store: h.store, tasks: taskPorts(h.store) },
+        first,
+        false,
+      );
       await propose(triage, note({ note: again }));
       expect(calls).toHaveLength(1);
       expect(pending()).toMatchObject([{ args: { note: "Always X." } }]);
@@ -689,7 +701,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     await propose(triage, note({ op: "forget", note: "five lines" }));
     const first = pending()[0]?.id as string;
     await propose(triage, note({ op: "forget", note: "under five lines" }));
-    decideApproval({ store: h.store }, first, true);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, true);
     await propose(triage, note({ op: "forget", note: "five lines" }));
     expect(notes()).toEqual([]);
     expect(pending()).toEqual([]);
@@ -814,7 +826,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     await propose(b.triage, inB);
     expect(pending().map((p) => p.args.feedbackId)).toEqual([a.fb, b.fb]);
     const [first, second] = pending().map((p) => p.id) as [string, string];
-    decideApproval({ store: h.store }, first, true);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, true);
     await propose(b.triage, inB);
     expect(notes()).toEqual([]);
     expect(pending().map((p) => p.id)).toEqual([second]);

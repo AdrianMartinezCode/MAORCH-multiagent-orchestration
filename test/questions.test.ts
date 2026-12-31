@@ -9,10 +9,9 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { runTurn } from "../src/core/app/runners/native.ts";
 import { toAction } from "../src/core/app/tools.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import {
-  AnswerError,
-  answerQuestion,
-} from "../src/features/questions/app/answer.ts";
+import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
+import { InvalidAnswerError } from "../src/core/question/domain/errors/invalid-answer.error.ts";
+import type { QuestionAnswer } from "../src/core/question/domain/model/question.ts";
 import { main } from "../src/main/cli-main.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
 import { systemClock } from "./clock.ts";
@@ -26,7 +25,7 @@ import {
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskApi } from "./support/tasks.ts";
+import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -131,6 +130,7 @@ describe("a native agent asks", () => {
       gate,
       ...hostPorts,
       definitions,
+      approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
         store: h.store,
         gate,
@@ -160,12 +160,8 @@ describe("answering", () => {
     const events = new EventBus();
     const seen: string[] = [];
     events.subscribe((e) => seen.push(e.type));
-    const { message } = answerQuestion(
-      { store: h.store, events },
-      question.id,
-      {
-        choices: ["Approve"],
-      },
+    const { message } = taskPorts(h.store, events).answerQuestion.execute(
+      new AnswerQuestionCommand(question.id, { choices: ["Approve"] }),
     );
     expect(message).toMatchObject({
       from: "human",
@@ -181,8 +177,10 @@ describe("answering", () => {
     });
     expect(seen).toEqual(["question_answered", "message_queued"]);
     expect(() =>
-      answerQuestion({ store: h.store }, question.id, { text: "again" }),
-    ).toThrow(expect.objectContaining({ status: 409 }));
+      taskPorts(h.store).answerQuestion.execute(
+        new AnswerQuestionCommand(question.id, { text: "again" }),
+      ),
+    ).toThrow(expect.objectContaining({ kind: "conflict" }));
   });
 
   it("checks choices against the options; free text is always allowed", async () => {
@@ -192,20 +190,24 @@ describe("answering", () => {
       multiple: true,
     });
     const id = question.id;
-    const fail = (a: Parameters<typeof answerQuestion>[2]) => {
+    const fail = (a: QuestionAnswer) => {
       try {
-        answerQuestion({ store: h.store }, id, a);
+        taskPorts(h.store).answerQuestion.execute(
+          new AnswerQuestionCommand(id, a),
+        );
       } catch (e) {
-        return e instanceof AnswerError ? e.status : e;
+        return e instanceof InvalidAnswerError ? e.kind : e;
       }
     };
-    expect(fail({ choices: ["z"] })).toBe(400);
-    expect(fail({})).toBe(400);
-    expect(fail({ text: "  " })).toBe(400);
-    const { question: done } = answerQuestion({ store: h.store }, id, {
-      choices: ["a", "c"],
-      text: "and quickly",
-    });
+    expect(fail({ choices: ["z"] })).toBe("invalid");
+    expect(fail({})).toBe("invalid");
+    expect(fail({ text: "  " })).toBe("invalid");
+    const { question: done } = taskPorts(h.store).answerQuestion.execute(
+      new AnswerQuestionCommand(id, {
+        choices: ["a", "c"],
+        text: "and quickly",
+      }),
+    );
     expect(done.answer).toBe("a, c — and quickly");
   });
 
@@ -215,7 +217,9 @@ describe("answering", () => {
       options: ["a", "b"],
     });
     expect(() =>
-      answerQuestion({ store: h.store }, question.id, { choices: ["a", "b"] }),
+      taskPorts(h.store).answerQuestion.execute(
+        new AnswerQuestionCommand(question.id, { choices: ["a", "b"] }),
+      ),
     ).toThrow(/takes one option/);
   });
 });

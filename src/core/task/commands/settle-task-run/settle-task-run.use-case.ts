@@ -1,9 +1,11 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
 import type { ThreadQueries } from "../../../../ports/store/thread.ts";
+import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
+import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { Envelope } from "../../../domain/types.ts";
+import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
+import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { Task } from "../../domain/model/task.ts";
-import type { CancelledThread } from "../../domain/model/task-change.ts";
 import { threadBusy } from "../../domain/model/task-run.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
@@ -33,8 +35,8 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
     >,
     private readonly moveTask: MoveTaskPort,
     private readonly threads: Pick<ThreadQueries, "threadMessages">,
-    private readonly approvals: Pick<ApprovalStore, "pending">,
-    private readonly questions: Pick<QuestionStore, "pending">,
+    private readonly listPendingApprovals: ListPendingApprovalsPort,
+    private readonly listPendingQuestions: ListPendingQuestionsPort,
     private readonly holds: TaskHoldReader,
     private readonly chargeTask: ChargeTaskPort,
     private readonly failTask: FailTaskPort,
@@ -43,7 +45,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
 
   execute({ trigger, agent, output, costUsd }: SettleTaskRunCommand): {
     notice: Envelope | null;
-    ended: CancelledThread[];
+    ended: EndedThread[];
   } {
     const nothing = { notice: null, ended: [] };
     const task = this.tasks.ofThread(trigger.thread);
@@ -82,8 +84,12 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
   /** Whether something in the thread waits on the human: a question or an approval. */
   private waitsOnHuman(thread: string): boolean {
     return (
-      this.questions.pending().some((q) => q.thread === thread) ||
-      this.approvals.pending().some((a) => a.thread === thread)
+      this.listPendingQuestions
+        .execute(new ListPendingQuestionsQuery())
+        .some((q) => q.thread === thread) ||
+      this.listPendingApprovals
+        .execute(new ListPendingApprovalsQuery())
+        .some((a) => a.thread === thread)
     );
   }
 

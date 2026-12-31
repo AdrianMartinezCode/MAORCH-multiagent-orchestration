@@ -7,10 +7,11 @@ import {
 import { fsDefinitions } from "../../src/adapters/out/definitions/definitions.ts";
 import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { taskApi } from "./tasks.ts";
+import { approvalApi, taskApi } from "./tasks.ts";
 
 export function createApp(
-  deps: Omit<AppDeps, "tasks"> & Partial<Pick<AppDeps, "tasks">>,
+  deps: Omit<AppDeps, "tasks" | "approvals"> &
+    Partial<Pick<AppDeps, "tasks" | "approvals">>,
 ): ReturnType<typeof app> {
   // One bus for both, or what the use cases announce is lost.
   const events = deps.events ?? new EventBus();
@@ -19,6 +20,14 @@ export function createApp(
     ...deps,
     events,
     definitions,
+    approvals:
+      deps.approvals ??
+      approvalApi({
+        store: deps.store,
+        events,
+        clock: deps.clock,
+        ids: deps.ids,
+      }),
     tasks:
       deps.tasks ??
       taskApi({

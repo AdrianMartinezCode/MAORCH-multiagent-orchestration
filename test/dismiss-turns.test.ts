@@ -1,4 +1,5 @@
 // A turn that ends a task dismisses what waits on the human (ADR 0093).
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -16,6 +17,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
@@ -75,7 +77,7 @@ const giveUp: TaskChange = {
 
 function granted(thread: string) {
   const a = pendingApproval(h.store, thread, "granter");
-  h.store.approvals.decide(a.id, true);
+  resolveApproval(h.store.approvals, a.id, true);
   return a;
 }
 

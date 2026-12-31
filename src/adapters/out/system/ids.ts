@@ -13,6 +13,7 @@ export const systemIds: Ids = {
   uuid: () => randomUUID(),
   shortId: () => randomUUID().slice(0, 8),
   taskId: () => `t_${randomBytes(4).toString("hex")}`,
+  approvalId: () => randomBytes(4).toString("hex"),
   token: () => randomBytes(32).toString("base64url"),
   sameToken: (given, token) =>
     given !== undefined && timingSafeEqual(digest(given), digest(token)),

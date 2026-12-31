@@ -1,9 +1,9 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import { changed, dismissThread, endThread } from "../../../app/dismiss.ts";
 import type { Envelope } from "../../../domain/types.ts";
-import type { CancelledThread } from "../../domain/model/task-change.ts";
+import { DismissThreadWaitsCommand } from "../../../message/commands/dismiss-thread-waits/dismiss-thread-waits.command.ts";
+import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
+import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { DismissThreadWaitsPort } from "../../../message/ports/in/dismiss-thread-waits.port.ts";
+import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
@@ -24,16 +24,15 @@ import type { FailTaskCommand } from "./fail-task.command.ts";
 export class FailTaskUseCase implements FailTaskPort {
   constructor(
     private readonly moveTask: MoveTaskPort,
-    private readonly queue: Pick<MessageQueue, "cancelThread">,
-    private readonly approvals: ApprovalStore,
-    private readonly questions: QuestionStore,
+    private readonly endThread: EndThreadPort,
+    private readonly dismissThreadWaits: DismissThreadWaitsPort,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
   ) {}
 
   execute({ task, error, keepMessages }: FailTaskCommand): {
     notice: Envelope | null;
-    ended: CancelledThread[];
+    ended: EndedThread[];
   } {
     const failed = this.moveTask.execute(
       new MoveTaskCommand(task.id, "failed", { error }),
@@ -42,17 +41,8 @@ export class FailTaskUseCase implements FailTaskPort {
     const why = failed.error ?? error;
     const own = keepMessages
       ? this.dismissWaits(task.thread, why)
-      : endThread(
-          {
-            cancelThread: (thread: string, reason: string) =>
-              this.queue.cancelThread(thread, reason),
-            approvals: this.approvals,
-            questions: this.questions,
-          },
-          task.thread,
-          why,
-        );
-    const ended: CancelledThread[] = changed(own) ? [own] : [];
+      : this.endThread.execute(new EndThreadCommand(task.thread, why));
+    const ended: EndedThread[] = EndedThread.changed(own) ? [own] : [];
     ended.push(
       ...this.cancelSubtasks.execute(new CancelSubtasksCommand(task.id)),
     );
@@ -62,11 +52,9 @@ export class FailTaskUseCase implements FailTaskPort {
     return { notice, ended };
   }
 
-  private dismissWaits(thread: string, why: string): CancelledThread {
-    const waits = dismissThread(
-      { approvals: this.approvals, questions: this.questions },
-      thread,
-      why,
+  private dismissWaits(thread: string, why: string): EndedThread {
+    const waits = this.dismissThreadWaits.execute(
+      new DismissThreadWaitsCommand(thread, why),
     );
     return { thread, ids: [], ...waits };
   }

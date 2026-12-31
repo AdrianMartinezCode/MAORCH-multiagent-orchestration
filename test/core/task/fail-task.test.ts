@@ -24,7 +24,8 @@ it("keeps the messages and dismisses the waits with keepMessages", () => {
   expect(m.status).toBe("queued");
   expect(s.approvals.items[0]).toMatchObject({
     status: "rejected",
-    decidedBy: "cancel",
+    reason: "dismissed after approval: broke",
+    decidedBy: "human",
   });
   expect(out.ended[0]?.ids).toEqual([]);
 });

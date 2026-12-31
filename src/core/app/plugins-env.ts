@@ -4,19 +4,17 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { Definitions } from "../../ports/definitions.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { PluginsEnv, TaskContext } from "./act.ts";
-import type { CancelRegistry } from "./cancel.ts";
 
 /** What a server has that the registry's inputs come from. */
 export type PluginsEnvSource = {
   pluginsFile?: string | undefined;
   definitions: Definitions;
   store: PluginsEnv["store"];
-  tasks: { applyTaskChanges: ApplyTaskChangesPort };
+  tasks: PluginsEnv["tasks"];
+  /** The server's clock. */
   clock: Clock;
   events?: EventPublisher | undefined;
-  cancels?: CancelRegistry | undefined;
 };
 
 /** The registry's inputs, or undefined on a server with no registry file. */
@@ -29,7 +27,6 @@ export function pluginsEnv(from: PluginsEnvSource): PluginsEnv | undefined {
     tasks: from.tasks,
     clock: from.clock,
     ...(from.events && { events: from.events }),
-    ...(from.cancels && { cancels: from.cancels }),
   };
 }
 

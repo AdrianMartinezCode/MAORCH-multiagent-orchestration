@@ -35,8 +35,11 @@ import {
   registryFileFor,
 } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { agentModule } from "./agent.module.ts";
+import { approvalModule } from "./approval.module.ts";
 import { prologDeps, startExplainer } from "./deps.ts";
 import { gateModule } from "./gate.module.ts";
+import { messageModule } from "./message.module.ts";
+import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -223,14 +226,34 @@ export async function main(
   }
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
-  const tasks = taskLifecycleModule({
+  const events = new EventBus();
+  const message = messageModule({ store, events, clock: systemClock });
+  const question = questionModule({
     store,
-    events: new EventBus(),
+    events,
     clock: systemClock,
+    message,
+  });
+  const tasks = {
+    ...taskLifecycleModule({
+      store,
+      events,
+      clock: systemClock,
+      message,
+    }),
+    ...question,
+  };
+  const approvals = approvalModule({
+    store,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+    message,
   });
   const ctx: CommandContext = {
     store,
     tasks,
+    approvals,
     db: values.db,
     agentsDir: values.agents,
     definitions: definitionsOf(values.agents, values.db, io),
@@ -353,7 +376,11 @@ export async function main(
             flags: { ...values, fact: undefined },
             err: io.err,
             taskDeps: () =>
-              taskDeps({ ...ctx, tasks }, values.db, values.worktrees),
+              taskDeps(
+                { ...ctx, tasks, approvals },
+                values.db,
+                values.worktrees,
+              ),
           },
           rest,
         );
@@ -447,9 +474,11 @@ async function taskDeps(
   {
     store,
     tasks,
+    approvals,
     agentsDir,
   }: Pick<CommandContext, "store" | "agentsDir"> & {
-    tasks: TaskLifecycleModule;
+    approvals: FeatureDeps["approvals"];
+    tasks: TaskLifecycleModule & QuestionModule;
   },
   db: string,
   worktreesDir?: string,
@@ -466,18 +495,25 @@ async function taskDeps(
   const definitions = fsDefinitions(agentsDir, plugins);
   return {
     store,
+    approvals,
     // No listeners here, as above.
-    tasks: taskModule({
-      lifecycle: tasks,
-      store,
-      ...gateModule({ gate, store }),
-      ...agentModule({ definitions }),
-      definitions,
-      workspace: gitWorkspace,
-      clock: systemClock,
-      ids: systemIds,
-      events: new EventBus(),
-    }),
+    tasks: {
+      ...taskModule({
+        lifecycle: tasks,
+        store,
+        ...gateModule({ gate, store }),
+        ...agentModule({ definitions }),
+        definitions,
+        workspace: gitWorkspace,
+        clock: systemClock,
+        ids: systemIds,
+        events: new EventBus(),
+      }),
+      answerQuestion: tasks.answerQuestion,
+      confirmAnswer: tasks.confirmAnswer,
+      relayAnswer: tasks.relayAnswer,
+      listPendingQuestions: tasks.listPendingQuestions,
+    },
     gate,
     definitions,
     workspace: gitWorkspace,

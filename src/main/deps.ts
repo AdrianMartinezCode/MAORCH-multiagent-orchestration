@@ -8,7 +8,6 @@ import {
 import { specLoader } from "../adapters/out/definitions/spec-cache.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { PrologExplainer } from "../adapters/out/swipl/explain.ts";
-import { actionKey } from "../adapters/out/swipl/facts.ts";
 import { createPrologGate, type Granted } from "../adapters/out/swipl/gate.ts";
 import type { GateExplainer } from "../adapters/out/swipl/gate-explain.ts";
 import {
@@ -17,7 +16,6 @@ import {
   type Reaches,
 } from "../adapters/out/swipl/reach.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
-import type { ActionKey } from "../core/app/approvals.ts";
 import type { Mode } from "../core/domain/gate-traces.ts";
 import {
   corePluginRoot,
@@ -30,8 +28,6 @@ import type { Gate } from "../ports/gate.ts";
 
 export type PrologDeps = {
   gate: Gate;
-  /** The key a grant matches, for the approvals in core (ADR 0037). */
-  actionKey: ActionKey;
   reaches: Reaches;
   handsTasks: Reaches;
   /** Explain, matrix and the rules browser over the same rules (ADR 0153). */
@@ -104,7 +100,6 @@ export function prologDeps(opts: {
       ...(opts.granted && { granted: opts.granted }),
       ...(opts.traceMode && { traceMode: opts.traceMode }),
     }),
-    actionKey,
     reaches: createReaches({ rules, agents }),
     handsTasks: createHandsTasks({ rules, agents }),
     explainer: new PrologExplainer(rules, agents),

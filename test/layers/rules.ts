@@ -24,7 +24,8 @@
 // - contract and sdk may import public files and shared, never ports/out.
 // - Migrated core may import legacy core/domain and ports (and its own or a
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
-//   for the pairs in LEGACY_APP_IMPORTS, which only shrinks.
+//   and another entity's ports/out for the pairs in LEGACY_APP_IMPORTS, which
+//   only shrinks.
 // - Migrated commands, queries and engine may import the feature bridge.
 // - A migrated domain/ imports no port: nothing from src/ports/ or from a
 //   ports/ folder. A domain rule takes data the caller has read
@@ -33,6 +34,8 @@
 //   module, which may import its own.
 // - An entry point in adapters/in/<tech>/<entity>/ imports no store, and sits
 //   in the folder of the entity that owns it, as far as its file name says.
+// - No file under adapters/in/mcp/ imports answer-question or confirm-answer:
+//   an outside session only relays an answer (ADR 0144).
 // - A *.use-case.ts class implements a …Port, a port in ports/in extends
 //   UseCase of a command or a query, and every use case has a test
 //   (test/core/<entity>/<use-case>.test.ts).
@@ -117,49 +120,18 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/features/plugins/app",
   "src/features/plugins/domain",
   "src/features/plugins/ports",
-  "src/features/questions/app",
   "src/features/workflows/app",
 ];
 
 export type AppPair = readonly [from: string, to: string];
 
 /**
- * The legacy app files that migrated core still imports, one `[from, to]` per
- * import. Add one only while a slice needs it; the test fails on a pair no
+ * What migrated core still imports and should not, one `[from, to]` per import:
+ * legacy app files, and a repository of another entity (a use case asks that
+ * entity's in port instead). Add one only while a slice needs it; the test fails on a pair no
  * import uses.
  */
 export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
-  // What ends a thread and what it dismissed stay in core/app/dismiss.ts until
-  // E3 (approvals) and E5 (questions) move them; those epics remove these.
-  [
-    "src/core/task/domain/model/task-change.ts",
-    "src/core/app/dismiss.ts", // the CancelledThread type only
-  ],
-  [
-    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/fail-task/fail-task.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts",
-    "src/core/app/dismiss.ts",
-  ],
-  [
-    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
-    "src/core/app/dismiss.ts", // emitCancelled
-  ],
-  // The running turns stay in core/app/cancel.ts until E7 (engine) moves them.
-  [
-    "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
-    "src/core/app/cancel.ts", // the CancelRegistry type only
-  ],
   // The turn's task tools run on today's chain and read its context; E6
   // removes these two.
   ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],
@@ -299,6 +271,9 @@ function isPublic(file: string, place: Place): boolean {
   return /\.(command|query)\.ts$/.test(file);
 }
 
+const isOutPort = (place: Place) =>
+  place.layer === "ports" && place.side === "out";
+
 /** Migrated core (not an adapter): the import table of layout.md. */
 function coreMayImport(
   file: string,
@@ -320,11 +295,10 @@ function coreMayImport(
   }
   // The domain takes data, never something to read it with (patterns.md).
   if (from.layer === "domain" && to.layer === "ports") return false;
+  const listed = () => pairs.some(([f, t]) => f === file && t === target);
   if (!to.entityFirst) {
     if (to.layer === "domain" || to.layer === "ports") return true;
-    return (
-      to.layer === "app" && pairs.some(([f, t]) => f === file && t === target)
-    );
+    return to.layer === "app" && listed();
   }
   if (to.layer === "shared") return true;
   const own = to.entity === from.entity && to.feature === from.feature;
@@ -343,14 +317,11 @@ function coreMayImport(
         isPublic(target, to) ||
         (own &&
           (to.layer === "ports" ||
-            (to.layer === from.layer && to.useCase === from.useCase)))
+            (to.layer === from.layer && to.useCase === from.useCase))) ||
+        (isOutPort(to) && listed())
       );
     case "engine":
-      return (
-        to.layer === "engine" ||
-        isPublic(target, to) ||
-        (to.layer === "ports" && to.side === "out")
-      );
+      return to.layer === "engine" || isPublic(target, to) || isOutPort(to);
     default:
       return false;
   }
@@ -645,6 +616,7 @@ function suffixFits(suffix: string, place: Place): boolean {
     case "tool":
     case "tools":
     case "cli":
+    case "commands":
       return layer === "adapters" && side === "in";
     case "mapper":
       return layer === "adapters";
@@ -857,6 +829,13 @@ function imports(file: string, source: string) {
   );
 }
 
+/** The tools an outside session calls. */
+const OUTSIDE_TOOLS = "src/adapters/in/mcp/";
+
+/** What answers a question as the human (ADR 0144): the port, command and use case. */
+const HUMAN_ANSWER =
+  /^src\/core\/question\/(?:ports\/in|commands)\/(?:answer-question|confirm-answer)[./]/;
+
 function srcViolations(
   file: string,
   source: string,
@@ -875,6 +854,9 @@ function srcViolations(
       }
       if (target === STORE_PORT && ENTITY_FOLDER.test(file)) {
         out.push(`store: ${file} -> ${target}`);
+      }
+      if (file.startsWith(OUTSIDE_TOOLS) && HUMAN_ANSWER.test(target)) {
+        out.push(`outside-answer: ${file} -> ${target}`);
       }
     } else if (!externalAllowed(from, external)) {
       out.push(`external: ${file} -> ${external}`);
@@ -1052,7 +1034,8 @@ export function stalePairs(
     const app = classify(to);
     return (
       isNewCore(place) &&
-      app.layer === "app" &&
+      (app.layer === "app" ||
+        (isOutPort(app) && app.entity !== place.entity)) &&
       imports(from, files[from] ?? "").some(({ target }) => target === to)
     );
   };

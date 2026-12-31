@@ -1,11 +1,11 @@
 import { Hono } from "hono";
-import type { TaskReads } from "../../../core/app/act.ts";
-import type { ActionKey } from "../../../core/app/approvals.ts";
+import type { ApprovalUseCases, TaskReads } from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
 import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
+import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import {
   type AgentRun,
   type AgentState,
@@ -17,6 +17,7 @@ import {
 } from "../../../core/domain/events.ts";
 import type { Webhook } from "../../../core/domain/sources.ts";
 import { agentSteps } from "../../../core/domain/workflows/listing.ts";
+import { ListPendingQuestionsQuery } from "../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -83,8 +84,8 @@ export type AppDeps = {
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
   turns?: TurnRegistry;
   gate: Gate;
-  /** The key a grant matches; `main/` takes it from the Prolog adapter. */
-  actionKey: ActionKey;
+  /** The use cases about approvals, built in `main/`. */
+  approvals: ApprovalUseCases;
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
@@ -190,8 +191,10 @@ export function createApp(deps: AppDeps): Hono {
     const pending: Record<string, number> = {};
     // Approvals and questions both wait for the human (ADR 0037, 0055).
     for (const a of [
-      ...store.approvals.pending(),
-      ...store.questions.pending(),
+      ...deps.approvals.listPending.execute(new ListPendingApprovalsQuery()),
+      ...deps.tasks.listPendingQuestions.execute(
+        new ListPendingQuestionsQuery(),
+      ),
     ]) {
       pending[a.agent] = (pending[a.agent] ?? 0) + 1;
     }
@@ -263,6 +266,7 @@ export function createApp(deps: AppDeps): Hono {
 
   agentRoutes(app, {
     store,
+    listPendingApprovals: deps.approvals.listPending,
     agentsDir,
     definitions,
     reaches: deps.reaches,
@@ -379,6 +383,7 @@ export function createApp(deps: AppDeps): Hono {
       {
         store,
         tasks: deps.tasks,
+        approvals: deps.approvals,
         gate,
         definitions,
         workspace,
@@ -407,13 +412,13 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.post("/gate", (c) =>
-    gateHook(c, { store, gate, actionKey: deps.actionKey, turns, events }),
+    gateHook(c, { store, gate, approvals: deps.approvals, turns, events }),
   );
   app.post("/gate/antigravity", (c) =>
     antigravityGateHook(c, {
       store,
       gate,
-      actionKey: deps.actionKey,
+      approvals: deps.approvals,
       turns,
       events,
     }),
@@ -431,7 +436,7 @@ export function createApp(deps: AppDeps): Hono {
       store,
       tasks: deps.tasks,
       gate,
-      actionKey: deps.actionKey,
+      approvals: deps.approvals,
       events,
       definitions,
       ids: deps.ids,
@@ -457,6 +462,7 @@ export function createApp(deps: AppDeps): Hono {
       {
         store,
         tasks: deps.tasks,
+        approvals: deps.approvals,
         gate,
         definitions,
         workspace,

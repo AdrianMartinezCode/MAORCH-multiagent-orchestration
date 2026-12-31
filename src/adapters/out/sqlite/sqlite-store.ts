@@ -1,16 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import Database from "better-sqlite3";
+import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
 import type {
   AgentId,
   Envelope,
   MessageStatus,
 } from "../../../core/domain/types.ts";
+import type { QuestionRepository } from "../../../core/question/ports/out/question.repository.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
-import type { ApprovalStore } from "../../../ports/store/approval.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
 import type { ExternalStore } from "../../../ports/store/external.ts";
@@ -22,7 +23,6 @@ import type {
   MetricsTurnRow,
   MetricsTurnsQuery,
 } from "../../../ports/store/metrics.ts";
-import type { QuestionStore } from "../../../ports/store/question.ts";
 import type {
   ActiveMessage,
   StoredMessage,
@@ -38,7 +38,6 @@ import type {
   ThreadTurnMetrics,
 } from "../../../ports/store/thread.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
-import { SqliteApprovals } from "./approvals.ts";
 import { repairSteps } from "./compact-steps.ts";
 import { SqliteExternals } from "./externals.ts";
 import { SqliteGateQueries } from "./gate-queries.ts";
@@ -57,7 +56,6 @@ import {
   threadTurnMetrics,
   threadTurns,
 } from "./queries/threads.ts";
-import { SqliteQuestions } from "./questions.ts";
 import { type MessageRow, now, toEnvelope, toStored } from "./rows.ts";
 import { SqliteSchedules } from "./schedules.ts";
 import { openDatabase } from "./schema.ts";
@@ -67,6 +65,8 @@ import {
   saveSession,
   saveSessionTotals,
 } from "./sessions.ts";
+import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
+import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteSteps } from "./steps.ts";
 import { SqliteSubscriptions } from "./subscriptions.ts";
@@ -107,8 +107,8 @@ export interface SqliteStore extends FeatureRepositories {}
 export class SqliteStore implements Store {
   private readonly db: Database.Database;
   readonly maxAttempts: number;
-  readonly approvals: ApprovalStore;
-  readonly questions: QuestionStore;
+  readonly approvals: ApprovalRepository;
+  readonly questions: QuestionRepository;
   readonly schedules: ScheduleStore;
   readonly steps: StepStore;
   readonly tasks: TaskRepository;
@@ -126,8 +126,8 @@ export class SqliteStore implements Store {
     this.traceSettings = new SqliteGateTraceSettings(this.db);
     this.gateTraces = new SqliteGateTraces(this.db, opts);
     this.gateQueries = new SqliteGateQueries(this.db);
-    this.approvals = new SqliteApprovals(this.db);
-    this.questions = new SqliteQuestions(this.db);
+    this.approvals = new SqliteApprovalRepository(this.db);
+    this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteSchedules(this.db);
     this.steps = new SqliteSteps(this.db);
     this.tasks = new SqliteTaskRepository(this.db);

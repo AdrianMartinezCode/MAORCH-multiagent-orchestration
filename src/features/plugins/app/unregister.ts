@@ -1,4 +1,4 @@
-import { emitCancelled } from "../../../core/app/dismiss.ts";
+import { AnnounceEndedThreadsCommand } from "../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { ApplyTaskChangesCommand } from "../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { PluginError } from "../domain/plugin.ts";
@@ -43,7 +43,9 @@ export function unregister(
       ),
     ),
   );
-  emitCancelled(deps.tasks, cancelled);
+  deps.tasks.announceEndedThreads.execute(
+    new AnnounceEndedThreadsCommand(cancelled),
+  );
   for (const message of queued) {
     deps.tasks.events?.emit({ type: "message_queued", message });
   }

@@ -8,16 +8,16 @@
 // query ports) and `Pick<Repositories, "tasks" | ...>` for the entity
 // repositories. `Store` is all of them, for the composition root and tests.
 
+import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
+import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { AgentDetailsQueries } from "./agent-activity.ts";
-import type { ApprovalStore } from "./approval.ts";
 import type { AuditLog } from "./audit.ts";
 import type { DbBrowser } from "./browse.ts";
 import type { ExternalStore } from "./external.ts";
 import type { GateQueries } from "./gate.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
-import type { QuestionStore } from "./question.ts";
 import type { MessageQueue } from "./queue.ts";
 import type { ScheduleStore } from "./schedule.ts";
 import type { SessionRepo } from "./session.ts";
@@ -36,9 +36,9 @@ export interface Transactional {
 /** The entity repositories, by the name a caller reads them under. */
 export interface Repositories {
   /** Approval requests and grants (ADR 0037). */
-  readonly approvals: ApprovalStore;
+  readonly approvals: ApprovalRepository;
   /** Questions agents ask the human (ADR 0055). */
-  readonly questions: QuestionStore;
+  readonly questions: QuestionRepository;
   /** Last firing per schedule (ADR 0038). */
   readonly schedules: ScheduleStore;
   /** Steps of committed turns (ADR 0045). */

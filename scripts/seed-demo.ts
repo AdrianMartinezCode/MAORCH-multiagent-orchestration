@@ -5,6 +5,7 @@
 // Usage: tsx scripts/seed-demo.ts <db> [--workspace <dir>]
 // --workspace makes <dir> a git repo with one commit, for Claude agents'
 // worktrees (`pnpm sandbox:live`, ADR 0061).
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +17,10 @@ import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
 import type { AgentId, Envelope } from "../src/core/domain/types.ts";
 import { wireFeatures } from "../src/main/features.ts";
+import { messageModule } from "../src/main/message.module.ts";
+import { questionModule } from "../src/main/question.module.ts";
 import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
+import { requestApproval } from "../test/support/seed-approval.ts";
 import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
 import { seedLabelling } from "./seed-labelling.ts";
@@ -173,9 +177,17 @@ function turn(
         ],
       }),
     },
-    taskLifecycleModule({ store, events: new EventBus(), clock: systemClock }),
+    tasks,
   );
 }
+
+// No listeners while seeding: the commits' events reach nobody.
+const events = new EventBus();
+const message = messageModule({ store, events, clock: systemClock });
+const tasks = {
+  ...taskLifecycleModule({ store, events, clock: systemClock, message }),
+  ...questionModule({ store, events, clock: systemClock, message }),
+};
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.
 const t1 = "t-demo-plan";
@@ -331,7 +343,7 @@ turn(fix, "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).", {
 });
 const push = human("builder", "Now push it to a new branch.", t2);
 // The gate asked: the push waits for the human, and the turn ends saying so.
-store.approvals.request({
+requestApproval(store.approvals, {
   agent: "builder",
   thread: t2,
   messageId: push.id,

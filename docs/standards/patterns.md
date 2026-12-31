@@ -165,6 +165,8 @@ export class CreateTaskRequest {
 
 When clients already know a 400's text, `parse` keeps it: it uses `safeParse` and throws `wrongShape(text)` from `error.mapper.ts`. The contract golden records those texts.
 
+When a route words a refusal differently from the error's own text, that wording is in `error.mapper.ts` too. A route has no `try`/`catch`.
+
 `toCommand` is on the request, not `CreateTaskCommand.from(request)`: the adapter knows the core, never the other way round. `caller` is a parameter because it comes from authentication, never from the body.
 
 MCP tools use the same idea; `z.toJSONSchema()` gives the tool's input schema, so it is not written twice.
@@ -222,6 +224,8 @@ The tools an agent calls inside a turn are entry points that live in the core, i
 ## Dependency injection
 
 By constructor, wired by hand: `main/` has one module per entity, and it is the only code that uses `new` on a use case or an adapter. A feature brings its own module, its `index.ts`, so that it can be added or removed whole.
+
+When two entities need each other, the module built first builds the few use cases it needs of the other, those that depend on nothing else, and returns them. No use case is built twice.
 
 ```ts
 // main/task.module.ts

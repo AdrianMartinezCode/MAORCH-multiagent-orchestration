@@ -1,9 +1,10 @@
 import type { EventPublisher } from "../../../../ports/events.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../../ports/store/thread.ts";
-import { emitCancelled } from "../../../app/dismiss.ts";
+import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
-import type { CancelledThread } from "../../domain/model/task-change.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
 import { stoppedRun, threadBusy } from "../../domain/model/task-run.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
@@ -30,6 +31,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
     private readonly events: EventPublisher,
     private readonly failTask: FailTaskPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
+    private readonly announceEndedThreads: AnnounceEndedThreadsPort,
   ) {}
 
   execute({
@@ -40,7 +42,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
   }: FailTaskRunCommand): void {
     const task = this.tasks.ofThread(message.thread);
     if (!task) return;
-    const ended: CancelledThread[] = [];
+    const ended: EndedThread[] = [];
     const notice = this.unitOfWork.run(() => {
       const run = stoppedRun({
         status,
@@ -91,7 +93,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       ended.push(...out.ended);
       return out.notice;
     });
-    emitCancelled({ events: this.events }, ended);
+    this.announceEndedThreads.execute(new AnnounceEndedThreadsCommand(ended));
     if (notice) this.events.emit({ type: "message_queued", message: notice });
   }
 }

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { decideApproval } from "../src/core/app/approvals.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
@@ -13,7 +12,9 @@ import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
 import { createApp } from "./support/app.ts";
+import { dismissApprovals } from "./support/seed-approval.ts";
 import { seedTask } from "./support/seed-task.ts";
+import { decideApproval, taskPorts } from "./support/tasks.ts";
 
 // One rules folder for this file: `git status` and sends to writer ask.
 const RULES = rulesWithFirst(
@@ -79,7 +80,7 @@ describe("approvals in native turns", () => {
 
     const id = pending?.id as string;
     const { message } = decideApproval(
-      { store: h.store, events: bus },
+      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
       id,
       true,
     );
@@ -189,14 +190,22 @@ describe("two tasks that ask for the same action (ADR 0191)", () => {
 
   it("each is woken by its own decision, approved or rejected", async () => {
     const [a, b] = await twoAsks();
-    decideApproval({ store: h.store }, a?.id as string, true);
+    decideApproval(
+      { store: h.store, tasks: taskPorts(h.store) },
+      a?.id as string,
+      true,
+    );
     expect(queuedIn("t_a")).toEqual([
       `Approved: send_message to writer (request ${a?.id}). Retry it now.`,
     ]);
     expect(queuedIn("t_b")).toEqual([]);
     expect(h.store.approvals.pending().map((p) => p.id)).toEqual([b?.id]);
 
-    decideApproval({ store: h.store }, b?.id as string, false);
+    decideApproval(
+      { store: h.store, tasks: taskPorts(h.store) },
+      b?.id as string,
+      false,
+    );
     expect(queuedIn("t_b")).toEqual([
       `Rejected: send_message to writer (request ${b?.id}). Do not retry it.`,
     ]);
@@ -204,7 +213,7 @@ describe("two tasks that ask for the same action (ADR 0191)", () => {
 
   it("cancelling one leaves the other's request waiting", async () => {
     const [, b] = await twoAsks();
-    h.store.approvals.dismissThread("task:t_a", "canceled");
+    dismissApprovals(h.store.approvals, "task:t_a", "canceled");
     expect(h.store.approvals.pending().map((p) => p.id)).toEqual([b?.id]);
   });
 });

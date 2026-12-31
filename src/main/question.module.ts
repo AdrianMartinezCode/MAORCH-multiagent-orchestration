@@ -1,0 +1,72 @@
+// The question's use cases (ADR 0206), built by hand over one store and event
+// bus. Those of a thread's end come from the message module.
+
+import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { AnswerQuestionUseCase } from "../core/question/commands/answer-question/answer-question.use-case.ts";
+import { AskQuestionsUseCase } from "../core/question/commands/ask-questions/ask-questions.use-case.ts";
+import { ConfirmAnswerUseCase } from "../core/question/commands/confirm-answer/confirm-answer.use-case.ts";
+import { ProposeAnswerUseCase } from "../core/question/commands/propose-answer/propose-answer.use-case.ts";
+import { RelayAnswerUseCase } from "../core/question/commands/relay-answer/relay-answer.use-case.ts";
+import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
+import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.port.ts";
+import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
+import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
+import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
+import { CheckAnswerTrustUseCase } from "../core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Clock } from "../ports/clock.ts";
+import type { EventPublisher } from "../ports/events.ts";
+import type { Store } from "../ports/store/store.ts";
+import type { MessageModule } from "./message.module.ts";
+
+export type QuestionModule = {
+  askQuestions: AskQuestionsPort;
+  /** For the human's entry points only: an outside session gets `relayAnswer`. */
+  answerQuestion: AnswerQuestionPort;
+  confirmAnswer: ConfirmAnswerPort;
+  relayAnswer: RelayAnswerPort;
+  listPendingQuestions: ListPendingQuestionsPort;
+};
+
+export function questionModule({
+  store,
+  events,
+  clock,
+  message,
+}: {
+  store: Store;
+  events: EventPublisher;
+  clock: Clock;
+  /** From `messageModule`, over the same store and bus. */
+  message: MessageModule;
+}): QuestionModule {
+  const { questions, externals } = store;
+  const unitOfWork = new SqliteUnitOfWork(store);
+  const answerQuestion = new AnswerQuestionUseCase(
+    unitOfWork,
+    questions,
+    store,
+    message.dismissStaleWaits,
+    message.announceEndedThreads,
+    clock,
+    events,
+  );
+  const confirmAnswer = new ConfirmAnswerUseCase(questions, answerQuestion);
+  return {
+    askQuestions: new AskQuestionsUseCase(questions, clock),
+    answerQuestion,
+    confirmAnswer,
+    relayAnswer: new RelayAnswerUseCase(
+      new ProposeAnswerUseCase(
+        unitOfWork,
+        questions,
+        message.checkThreadVisible,
+        clock,
+        events,
+      ),
+      new CheckAnswerTrustUseCase(externals),
+      confirmAnswer,
+    ),
+    listPendingQuestions: new ListPendingQuestionsUseCase(questions),
+  };
+}

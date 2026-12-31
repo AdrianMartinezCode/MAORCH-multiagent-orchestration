@@ -1,9 +1,7 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
-import type { MessageQueue } from "../../../../ports/store/queue.ts";
-import { changed, endThread } from "../../../app/dismiss.ts";
+import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
+import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
+import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import { Task } from "../../domain/model/task.ts";
-import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
@@ -20,19 +18,11 @@ export class CancelSubtasksUseCase implements CancelSubtasksPort {
   constructor(
     private readonly tasks: Pick<TaskRepository, "children">,
     private readonly moveTask: MoveTaskPort,
-    private readonly queue: Pick<MessageQueue, "cancelThread">,
-    private readonly approvals: ApprovalStore,
-    private readonly questions: QuestionStore,
+    private readonly endThread: EndThreadPort,
   ) {}
 
-  execute({ taskId, reason }: CancelSubtasksCommand): CancelledThread[] {
-    const ends = {
-      cancelThread: (thread: string, why: string) =>
-        this.queue.cancelThread(thread, why),
-      approvals: this.approvals,
-      questions: this.questions,
-    };
-    const out: CancelledThread[] = [];
+  execute({ taskId, reason }: CancelSubtasksCommand): EndedThread[] {
+    const out: EndedThread[] = [];
     const why = reason ?? `canceled with task ${taskId}`;
     const seen = new Set([taskId]);
     const todo = [...this.tasks.children(taskId)];
@@ -44,8 +34,10 @@ export class CancelSubtasksUseCase implements CancelSubtasksPort {
       this.moveTask.execute(
         new MoveTaskCommand(task.id, "canceled", { error: why }),
       );
-      const ended = endThread(ends, task.thread, why);
-      if (changed(ended)) out.push(ended);
+      const ended = this.endThread.execute(
+        new EndThreadCommand(task.thread, why),
+      );
+      if (EndedThread.changed(ended)) out.push(ended);
     }
     return out;
   }

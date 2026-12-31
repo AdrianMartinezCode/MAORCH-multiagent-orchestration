@@ -1,5 +1,7 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
+import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
+import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
+import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
+import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { ListTasksWaitingOnHumanPort } from "../../ports/in/list-tasks-waiting-on-human.port.ts";
 import type { ListTasksWaitingOnHumanQuery } from "./list-tasks-waiting-on-human.query.ts";
@@ -12,8 +14,8 @@ export class ListTasksWaitingOnHumanUseCase
   implements ListTasksWaitingOnHumanPort
 {
   constructor(
-    private readonly approvals: Pick<ApprovalStore, "pending">,
-    private readonly questions: Pick<QuestionStore, "pending">,
+    private readonly listPendingApprovals: ListPendingApprovalsPort,
+    private readonly listPendingQuestions: ListPendingQuestionsPort,
   ) {}
 
   execute(
@@ -24,10 +26,14 @@ export class ListTasksWaitingOnHumanUseCase
       const id = Task.idOf(thread);
       if (id) waits.set(id, [...(waits.get(id) ?? []), what]);
     };
-    for (const q of this.questions.pending()) {
+    for (const q of this.listPendingQuestions.execute(
+      new ListPendingQuestionsQuery(),
+    )) {
       add(q.thread, `question ${q.id}`);
     }
-    for (const a of this.approvals.pending()) {
+    for (const a of this.listPendingApprovals.execute(
+      new ListPendingApprovalsQuery(),
+    )) {
       add(a.thread, `approval ${a.id}`);
     }
     return waits;

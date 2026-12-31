@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import { ListTasksWaitingOnHumanQuery } from "../../../src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.query.ts";
 import { ListTasksWaitingOnHumanUseCase } from "../../../src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts";
@@ -8,7 +10,10 @@ import { setup } from "./setup.ts";
 
 function arrange() {
   const s = setup();
-  const useCase = new ListTasksWaitingOnHumanUseCase(s.approvals, s.questions);
+  const useCase = new ListTasksWaitingOnHumanUseCase(
+    new ListPendingApprovalsUseCase(s.approvals),
+    new ListPendingQuestionsUseCase(s.questions),
+  );
   const waiting = () => useCase.execute(new ListTasksWaitingOnHumanQuery());
   return { ...s, waiting };
 }

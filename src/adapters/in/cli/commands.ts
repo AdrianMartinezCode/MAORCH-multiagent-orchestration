@@ -1,6 +1,12 @@
 import { rmSync } from "node:fs";
+import type { ApprovalUseCases } from "../../../core/app/act.ts";
 import { cancelThread } from "../../../core/app/cancel.ts";
 import { postFromHuman } from "../../../core/app/post.ts";
+import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
+import type { EndThreadPort } from "../../../core/message/ports/in/end-thread.port.ts";
+import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-question.port.ts";
+import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
@@ -22,7 +28,14 @@ export type CommandContext = {
   tasks: {
     applyTaskChanges: ApplyTaskChangesPort;
     cancelThreadTask: CancelThreadTaskPort;
+    endThread: EndThreadPort;
+    dismissStaleWaits: DismissStaleWaitsPort;
+    announceEndedThreads: AnnounceEndedThreadsPort;
+    answerQuestion: AnswerQuestionPort;
+    listPendingQuestions: ListPendingQuestionsPort;
   };
+  /** The approval's use cases a command needs. */
+  approvals: Pick<ApprovalUseCases, "listPending" | "decide">;
   /** The database file, locked by `run` and `serve` (ADR 0099). */
   db?: string;
   agentsDir: string;

@@ -1,7 +1,8 @@
 import type { Ids } from "../../../src/ports/ids.ts";
 
-export class FakeIds implements Pick<Ids, "taskId"> {
+export class FakeIds implements Pick<Ids, "taskId" | "approvalId"> {
   private taken = 0;
+  private approvals = 0;
 
   constructor(private readonly onTake?: () => void) {}
 
@@ -9,5 +10,11 @@ export class FakeIds implements Pick<Ids, "taskId"> {
     this.onTake?.();
     this.taken += 1;
     return `t_${this.taken}`;
+  }
+
+  /** `00000001`, `00000002`, ... */
+  approvalId(): string {
+    this.approvals += 1;
+    return String(this.approvals).padStart(8, "0");
   }
 }

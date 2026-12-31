@@ -1,6 +1,7 @@
 // `propose_change` with case changes alone lands without asking (ADR 0200/0201):
 // the repo's real definitions and rules, a temp database and git repo, and every
 // call made by a model turn through the real gate.
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,15 +11,20 @@ import { FsAgent as Agent } from "../../../src/adapters/out/definitions/agents.t
 import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { decideApproval } from "../../../src/core/app/approvals.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import type { TurnEvent } from "../../../src/core/domain/types.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { dismissApprovals } from "../../support/seed-approval.ts";
 import { moveTask } from "../../support/seed-task.ts";
-import { taskApi, taskPorts } from "../../support/tasks.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -56,6 +62,7 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
     gate,
     models: () => fake,
     ...hostPorts,
+    approvals: approvalApi({ store }),
     tasks: taskApi({
       store,
       gate,
@@ -174,7 +181,11 @@ describe("the landing task's brief", () => {
     await runner.runOnce();
     expect(opsTasks()).toEqual([]);
 
-    decideApproval({ store }, store.approvals.pending()[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      store.approvals.pending()[0]?.id as string,
+      true,
+    );
     await runner.runOnce();
 
     expect(opsTasks()).toHaveLength(1);
@@ -194,7 +205,11 @@ describe("the landing task's brief", () => {
       { action: "propose_change", rule: "tainted_thread/1" },
     ]);
 
-    decideApproval({ store }, store.approvals.pending()[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      store.approvals.pending()[0]?.id as string,
+      true,
+    );
     await runner.runOnce();
 
     expect(opsTasks()).toHaveLength(1);
@@ -390,7 +405,7 @@ describe("cases the human rejected with their batch", () => {
     tell();
     await made.runner.runOnce();
     const id = store.approvals.pending()[0]?.id as string;
-    decideApproval({ store }, id, false);
+    decideApproval({ store, tasks: taskPorts(store) }, id, false);
     return made;
   };
 
@@ -458,7 +473,7 @@ describe("cases the human rejected with their batch", () => {
     tell();
     await runner.runOnce();
     expect(store.approvals.pending()).toHaveLength(1);
-    store.approvals.dismissThread("t1", "canceled");
+    dismissApprovals(store.approvals, "t1", "canceled");
     tell();
     await runner.runOnce();
 

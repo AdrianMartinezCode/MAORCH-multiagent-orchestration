@@ -94,6 +94,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const [running] = h.store.threadMessages("task:t_aa");
     const signal = cancels.start(running?.id as string);
     const events = new EventBus();
+    cancels.follow(events);
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
     cancelThread(

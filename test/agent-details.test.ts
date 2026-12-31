@@ -11,7 +11,8 @@ import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskApi } from "./support/tasks.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { approvalApi, taskApi } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -63,6 +64,7 @@ describe("turn steps", () => {
       gate,
       ...hostPorts,
       definitions,
+      approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
         store: h.store,
         gate,
@@ -158,7 +160,7 @@ describe("GET /api/agents/:id", () => {
     await runner.runOnce();
     const queued = h.fromHuman("planner", "and another", "t2");
     h.store.saveSession("planner", "t1", { id: "s-1", promptHash: "h" });
-    h.store.approvals.request({
+    requestApproval(h.store.approvals, {
       agent: "planner",
       thread: "t2",
       messageId: queued.id,

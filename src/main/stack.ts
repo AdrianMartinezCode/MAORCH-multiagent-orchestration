@@ -35,7 +35,6 @@ import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import { CancelRegistry } from "../core/app/cancel.ts";
-import { dismissStale } from "../core/app/dismiss.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
@@ -50,8 +49,8 @@ import {
   type PluginRoots,
 } from "../core/domain/plugin-root.ts";
 import type { RunnerName } from "../core/domain/types.ts";
+import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
-import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
@@ -62,11 +61,17 @@ import type { ModelAdapter } from "../ports/model.ts";
 import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { agentModule } from "./agent.module.ts";
+import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
 import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
+import { messageModule } from "./message.module.ts";
+import { questionModule } from "./question.module.ts";
 import { taskModule } from "./task.module.ts";
-import { taskLifecycleModule } from "./task-lifecycle.module.ts";
+import {
+  type TaskLifecycleModule,
+  taskLifecycleModule,
+} from "./task-lifecycle.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -147,7 +152,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const lifecycle = taskLifecycleModule({ store, events, clock });
+  const message = messageModule({ store, events, clock });
+  const lifecycle = taskLifecycleModule({ store, events, clock, message });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({
@@ -196,7 +202,9 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   );
   for (const error of sources.errors) warn(error);
   // What ended tasks left waiting for the human, once per start (ADR 0093).
-  const stale = dismissStale(store);
+  const stale = message.dismissAllStaleWaits.execute(
+    new DismissAllStaleWaitsCommand(),
+  );
   if (stale.approvals.length + stale.questions.length > 0) {
     warn(
       `dismissed ${stale.approvals.length} stale approval(s), ${stale.questions.length} question(s)`,
@@ -213,7 +221,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
           openaiModelFactory,
         ));
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
-  const { gate, actionKey, reaches, handsTasks, explainer } = prologDeps({
+  const { gate, reaches, handsTasks, explainer } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,
     agentsDir,
@@ -222,17 +230,26 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     // Read on each decision, so a changed setting applies to the next one (ADR 0153).
     traceMode: (agent) => modeFor(store.traceSettings.get(), agent),
   });
-  const tasks = taskModule({
-    lifecycle,
+  const tasks = {
+    ...taskModule({
+      lifecycle,
+      store,
+      ...gateModule({ gate, store }),
+      ...agentModule({ definitions }),
+      definitions,
+      workspace,
+      clock,
+      ids,
+      events,
+    }),
+    ...questionModule({ store, events, clock, message }),
+  };
+  const approvals = approvalModule({
     store,
-    ...gateModule({ gate, store }),
-    ...agentModule({ definitions }),
-    definitions,
-    workspace,
+    events,
     clock,
     ids,
-    events,
-    cancels,
+    message,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
@@ -252,7 +269,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     workspace,
     definitions,
     gate,
-    actionKey,
+    approvals,
     reaches,
     handsTasks,
     explainer,
@@ -272,7 +289,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     store,
     tasks,
     gate,
-    actionKey,
+    approvals,
     definitions,
     ids,
     capabilities,
@@ -309,7 +326,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       store,
       tasks,
       gate,
-      actionKey,
+      approvals,
       ids,
       clock,
       definitions,
@@ -320,7 +337,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     "claude-sdk": new ClaudeSdkRunner({
       ...claudeDeps,
       gate,
-      actionKey,
+      approvals,
       ...(opts.query && { query: opts.query }),
     }),
   };
@@ -351,6 +368,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     run({
       store,
       tasks,
+      approvals,
       gate,
       definitions,
       workspace,
@@ -413,7 +431,7 @@ function registryRoots(opts: {
   file: string | undefined;
   serverRoot: string;
   store: Store;
-  tasks: { applyTaskChanges: ApplyTaskChangesPort };
+  tasks: Pick<TaskLifecycleModule, "applyTaskChanges" | "announceEndedThreads">;
   clock: Clock;
   warn: (line: string) => void;
 }): () => readonly PluginRoot[] {
