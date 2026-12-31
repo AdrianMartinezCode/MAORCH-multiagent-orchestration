@@ -1,22 +1,44 @@
 import type { EventPublisher } from "../../../../ports/events.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
+import { Task } from "../../domain/model/task.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
 import type { CancelThreadTaskPort } from "../../ports/in/cancel-thread-task.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
+import { CancelSubtasksCommand } from "../cancel-subtasks/cancel-subtasks.command.ts";
+import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-caller.command.ts";
 import type { CancelThreadTaskCommand } from "./cancel-thread-task.command.ts";
 
+/**
+ * When the human cancels a task's thread (ADR 0058): the task is canceled,
+ * an agent caller told, and the tasks below it canceled (ADR 0090). Returns
+ * the subtasks' threads it cancelled.
+ */
 export class CancelThreadTaskUseCase implements CancelThreadTaskPort {
   constructor(
-    readonly tasks: TaskRepository,
-    readonly unitOfWork: UnitOfWork,
-    readonly events: EventPublisher,
-    readonly cancelSubtasks: CancelSubtasksPort,
-    readonly notifyTaskCaller: NotifyTaskCallerPort,
+    private readonly tasks: TaskRepository,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly events: EventPublisher,
+    private readonly cancelSubtasks: CancelSubtasksPort,
+    private readonly notifyTaskCaller: NotifyTaskCallerPort,
   ) {}
 
-  execute(_: CancelThreadTaskCommand): CancelledThread[] {
-    throw new Error("not implemented");
+  execute({ thread }: CancelThreadTaskCommand): CancelledThread[] {
+    const id = Task.idOf(thread);
+    if (!id) return [];
+    const { notice, subtasks } = this.unitOfWork.run(() => {
+      const task = this.tasks.move(id, "canceled", {
+        error: "canceled by the human",
+      });
+      return {
+        notice: task
+          ? this.notifyTaskCaller.execute(new NotifyTaskCallerCommand(task))
+          : null,
+        subtasks: this.cancelSubtasks.execute(new CancelSubtasksCommand(id)),
+      };
+    });
+    if (notice) this.events.emit({ type: "message_queued", message: notice });
+    return subtasks;
   }
 }
