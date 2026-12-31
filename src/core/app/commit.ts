@@ -6,7 +6,7 @@ import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { TurnMetrics } from "../domain/metrics.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { AgentId, Envelope, ToolCall } from "../domain/types.ts";
-import type { NewQuestion } from "../question/ports/out/question.repository.ts";
+import type { NewQuestion } from "../question/domain/model/question.ts";
 import { ApplyTaskChangesCommand } from "../task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { SettleTaskRunCommand } from "../task/commands/settle-task-run/settle-task-run.command.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
