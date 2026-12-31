@@ -1,6 +1,6 @@
 // The approval use cases (ADR 0206), built by hand over one store and event
-// bus. They list and decide over the tasks and the end of a thread, so this
-// module is built after those two.
+// bus. What they ask of the tasks and of a thread's end comes from the message
+// module, so this one is built after it.
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SwiplActionKeyFactory } from "../adapters/out/swipl/swipl-action-key.factory.ts";
@@ -12,7 +12,6 @@ import { SettleApprovalUseCase } from "../core/approval/commands/settle-approval
 import { CheckApprovalGrantUseCase } from "../core/approval/queries/check-approval-grant/check-approval-grant.use-case.ts";
 import { ListApprovalsUseCase } from "../core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
 import type { Ids } from "../ports/ids.ts";
@@ -25,7 +24,6 @@ export function approvalModule({
   clock,
   ids,
   message,
-  tasks,
 }: {
   store: Pick<
     Store,
@@ -36,7 +34,6 @@ export function approvalModule({
   ids: Ids;
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
-  tasks: { getTask: GetTaskPort };
 }): ApprovalUseCases {
   const { approvals, externals } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
@@ -45,8 +42,7 @@ export function approvalModule({
   const listPending = new ListPendingApprovalsUseCase(approvals);
   const list = new ListApprovalsUseCase(
     listPending,
-    message.checkThreadEnded,
-    tasks.getTask,
+    message.checkThreadVisible,
   );
   const checkGrant = new CheckApprovalGrantUseCase(externals);
   return {

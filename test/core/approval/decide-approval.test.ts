@@ -14,6 +14,7 @@ import type { EndedThread } from "../../../src/core/message/domain/model/ended-t
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
+import { CheckThreadVisibleUseCase } from "../../../src/core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anApproval } from "../fakes/an-approval.ts";
@@ -85,13 +86,15 @@ function setup(over: Partial<Approval> = {}) {
   // The caller's trees hold every task but t_other.
   const listApprovals = new ListApprovalsUseCase(
     { execute: () => approvals.pending() },
-    { execute: () => null },
-    {
-      execute: ({ id }) => {
-        if (id === "t_other") throw new TaskNotFoundError(id);
-        return { task: aTask({ id }), events: [] };
+    new CheckThreadVisibleUseCase(
+      { execute: () => null },
+      {
+        execute: ({ id }) => {
+          if (id === "t_other") throw new TaskNotFoundError(id);
+          return { task: aTask({ id }), events: [] };
+        },
       },
-    },
+    ),
   );
   const listAsked: (Caller | undefined)[] = [];
   const useCase = new DecideApprovalUseCase(

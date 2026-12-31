@@ -15,7 +15,6 @@ import { CreateTaskCommand } from "../../src/core/task/commands/create-task/crea
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
-import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
@@ -105,7 +104,6 @@ export const approvalApi = ({
     clock,
     ids,
     message: messageModule({ store: all, events, clock }),
-    tasks: { getTask: new GetTaskUseCase(all.tasks) },
   });
 };
 

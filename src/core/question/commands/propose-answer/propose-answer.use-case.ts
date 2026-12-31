@@ -3,14 +3,10 @@
 
 import type { Clock } from "../../../../ports/clock.ts";
 import type { EventPublisher } from "../../../../ports/events.ts";
-import type { Caller } from "../../../domain/caller.ts";
-import { DomainError } from "../../../shared/domain.error.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
-import type { CheckThreadEndedPort } from "../../../task/ports/in/check-thread-ended.port.ts";
-import type { GetTaskPort } from "../../../task/ports/in/get-task.port.ts";
-import { CheckThreadEndedQuery } from "../../../task/queries/check-thread-ended/check-thread-ended.query.ts";
-import { GetTaskQuery } from "../../../task/queries/get-task/get-task.query.ts";
+import type { CheckThreadVisiblePort } from "../../../task/ports/in/check-thread-visible.port.ts";
+import { CheckThreadVisibleQuery } from "../../../task/queries/check-thread-visible/check-thread-visible.query.ts";
 import { QuestionNotFoundError } from "../../domain/errors/question-not-found.error.ts";
 import { Question } from "../../domain/model/question.ts";
 import type { ProposeAnswerPort } from "../../ports/in/propose-answer.port.ts";
@@ -21,8 +17,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
   constructor(
     private readonly unitOfWork: UnitOfWork,
     private readonly questions: Pick<QuestionRepository, "get" | "save">,
-    private readonly checkThreadEnded: CheckThreadEndedPort,
-    private readonly getTask: GetTaskPort,
+    private readonly checkThreadVisible: CheckThreadVisiblePort,
     private readonly clock: Pick<Clock, "now">,
     private readonly events: EventPublisher,
   ) {}
@@ -39,10 +34,9 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
       const taskId = Task.idOf(current.thread);
       if (
         !taskId ||
-        this.checkThreadEnded.execute(
-          new CheckThreadEndedQuery(current.thread),
-        ) ||
-        !this.inTreeOf(caller, taskId)
+        !this.checkThreadVisible.execute(
+          new CheckThreadVisibleQuery(caller, current.thread),
+        )
       ) {
         throw refused;
       }
@@ -64,16 +58,5 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
     });
     this.events.emit({ type: "question_proposed", question: out.question });
     return out;
-  }
-
-  /** Whether the task is the caller's, or below one of the caller's. */
-  private inTreeOf(caller: Caller, taskId: string): boolean {
-    try {
-      this.getTask.execute(new GetTaskQuery(caller, taskId, 0));
-      return true;
-    } catch (e) {
-      if (e instanceof DomainError) return false;
-      throw e;
-    }
   }
 }

@@ -27,7 +27,6 @@ import {
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
-import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
@@ -250,7 +249,6 @@ export async function main(
     clock: systemClock,
     ids: systemIds,
     message,
-    tasks: { getTask: new GetTaskUseCase(store.tasks) },
   });
   const ctx: CommandContext = {
     store,

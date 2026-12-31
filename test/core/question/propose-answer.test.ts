@@ -13,6 +13,7 @@ import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { CheckThreadEndedPort } from "../../../src/core/task/ports/in/check-thread-ended.port.ts";
 import type { GetTaskPort } from "../../../src/core/task/ports/in/get-task.port.ts";
+import { CheckThreadVisibleUseCase } from "../../../src/core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { aQuestion } from "../fakes/a-question.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
@@ -77,8 +78,7 @@ function setup(
   const useCase = new ProposeAnswerUseCase(
     unitOfWork,
     questions,
-    checkThreadEnded,
-    getTask,
+    new CheckThreadVisibleUseCase(checkThreadEnded, getTask),
     clock,
     events,
   );
