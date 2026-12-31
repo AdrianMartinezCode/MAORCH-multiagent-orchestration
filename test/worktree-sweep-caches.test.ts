@@ -30,6 +30,7 @@ const blockersFor = (path: string) =>
       changed: [],
       untracked: [],
       ignored: [path],
+      own: [],
     },
     false,
   );
