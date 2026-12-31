@@ -557,25 +557,3 @@ export function taskThreadCancelled(
   if (notice) events?.emit({ type: "message_queued", message: notice });
   return subtasks;
 }
-
-/** Stores each tool call made in a task's thread as a `tool.called` event. */
-export function recordTaskToolCalls(
-  store: TaskOpsStore,
-  events: EventPublisher,
-): () => void {
-  return events.subscribe((e) => {
-    if (e.type !== "tool_result") return;
-    const message = store.get(e.messageId);
-    const task = message && taskOf(store, message);
-    if (!task) return;
-    store.tasks.append(task.id, "tool.called", {
-      agent: e.agent,
-      name: e.call.name,
-      ...(e.decision && {
-        decision: e.decision.decision,
-        rule: e.decision.rule,
-      }),
-      ...(e.parent && { parent: e.parent }),
-    });
-  });
-}

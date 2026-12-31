@@ -41,7 +41,6 @@ import { NativeRunner } from "../core/app/loop.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { fireDueSchedules } from "../core/app/schedules.ts";
-import { recordTaskToolCalls } from "../core/app/tasks.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { modeFor } from "../core/domain/gate-traces.ts";
@@ -51,6 +50,7 @@ import {
   type PluginRoots,
 } from "../core/domain/plugin-root.ts";
 import type { RunnerName } from "../core/domain/types.ts";
+import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
@@ -158,7 +158,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const port = opts.port === 0 ? await freePort() : opts.port;
   const events = new EventBus();
   const tasks = taskModule({ store, events });
-  recordTaskToolCalls(store, events);
+  events.subscribe((e) => {
+    if (e.type !== "tool_result") return;
+    tasks.recordTaskToolCall.execute(
+      new RecordTaskToolCallCommand(
+        e.messageId,
+        e.agent,
+        e.call,
+        e.decision,
+        e.parent,
+      ),
+    );
+  });
   const turns = new TurnRegistry(ids);
   const cancels = new CancelRegistry(clock);
   cancels.follow(events);
