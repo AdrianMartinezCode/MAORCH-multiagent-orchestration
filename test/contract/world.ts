@@ -90,6 +90,8 @@ class ContractMasker extends Masker {
     const placed = JSON.stringify(value).replaceAll(REPO, "<repo>");
     const text = JSON.stringify(super.mask(JSON.parse(placed)))
       .replace(/\b([0-9a-f]{64}|[0-9a-f]{40})\b/g, "<hash>")
+      // Line numbers in the gate's rules move with any rule edit.
+      .replace(/(\.pl):\d+/g, "$1:<line>")
       .replace(
         /\b(?:(?:rp|mc)_[0-9a-f-]{8,}|n_[0-9a-f]{12}|t-[0-9a-f]{8}|(?=\d*[a-f])[0-9a-f]{8})\b/g,
         (id) => {

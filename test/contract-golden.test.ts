@@ -1,12 +1,14 @@
-// Characterization of the HTTP API: every /api route's answers over one seeded
-// world, so a restructure that changes behaviour shows as a diff of
-// test/contract/http-*.json. Record with
-// `pnpm golden:record test/contract-golden.test.ts`.
+// Characterization of the outside contract (HTTP here, MCP and the CLI in
+// test/contract/) over one seeded world, so a restructure that changes
+// behaviour shows as a diff of test/contract/*.json. Record with
+// `pnpm golden:record test/contract-golden.test.ts`, then `pnpm format`.
+// Cases named `[wrong-shape]` are the only ones whose wording may change.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { proposeChange } from "../src/features/memory/app/changes.ts";
 import { noteId } from "../src/features/memory/app/notes.ts";
+import { cliSuite } from "./contract/cli.ts";
 import { mcpSuite } from "./contract/mcp.ts";
 import { buildWorld, type Opened, type World } from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
@@ -968,3 +970,4 @@ describe("http", () => {
 });
 
 mcpSuite(() => world);
+cliSuite(() => world);
