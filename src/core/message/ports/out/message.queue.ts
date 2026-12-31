@@ -5,7 +5,6 @@ import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import type {
   ActiveMessage,
   Message,
-  MessageStatus,
   StoredMessage,
 } from "../../domain/model/message.ts";
 
