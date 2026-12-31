@@ -31,14 +31,10 @@
     "import: src/core/message/ports/out/message.queue.ts"
   ],
   "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts",
-    "import: src/core/message/ports/out/thread.reader.ts"
+    "import: src/core/message/ports/out/message.queue.ts"
   ],
   "src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts": [
     "import: src/core/message/ports/out/message.queue.ts"
-  ],
-  "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts": [
-    "import: src/core/message/ports/out/thread.reader.ts"
   ],
   "src/features/evals/adapters/in/mcp/run-tool.ts": ["banned: starter"],
   "src/features/evals/adapters/out/system/service.ts": ["banned: service"],

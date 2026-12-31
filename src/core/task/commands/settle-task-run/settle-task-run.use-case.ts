@@ -2,11 +2,11 @@ import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-p
 import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
-import type { ThreadReader } from "../../../message/ports/out/thread.reader.ts";
+import type { CheckThreadBusyPort } from "../../../message/ports/in/check-thread-busy.port.ts";
+import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy/check-thread-busy.query.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { Task } from "../../domain/model/task.ts";
-import { threadBusy } from "../../domain/model/task-run.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
@@ -34,7 +34,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
       "ofThread" | "append" | "get" | "children"
     >,
     private readonly moveTask: MoveTaskPort,
-    private readonly threads: Pick<ThreadReader, "threadMessages">,
+    private readonly checkThreadBusy: CheckThreadBusyPort,
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly listPendingQuestions: ListPendingQuestionsPort,
     private readonly holds: TaskHoldReader,
@@ -59,7 +59,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
     const current = this.tasks.get(task.id) as Task;
     if (current.state !== "working") return nothing;
     if (
-      threadBusy(this.threads.threadMessages(task.thread)) ||
+      this.checkThreadBusy.execute(new CheckThreadBusyQuery(task.thread)) ||
       this.waitsOnHuman(task.thread) ||
       this.waitsOnSubtask(current) ||
       this.holds.isHeld(current)

@@ -2,11 +2,12 @@ import type { EventPublisher } from "../../../../ports/events.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
+import type { CheckThreadBusyPort } from "../../../message/ports/in/check-thread-busy.port.ts";
 import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
-import type { ThreadReader } from "../../../message/ports/out/thread.reader.ts";
+import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy/check-thread-busy.query.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
-import { stoppedRun, threadBusy } from "../../domain/model/task-run.ts";
+import { stoppedRun } from "../../domain/model/task-run.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../../ports/in/fail-task-run.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
@@ -26,7 +27,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       "ofThread" | "eventsOfType" | "append" | "get"
     >,
     private readonly queue: Pick<MessageQueue, "maxAttempts" | "get" | "fail">,
-    private readonly threads: Pick<ThreadReader, "threadMessages">,
+    private readonly checkThreadBusy: CheckThreadBusyPort,
     private readonly unitOfWork: UnitOfWork,
     private readonly events: EventPublisher,
     private readonly failTask: FailTaskPort,
@@ -77,7 +78,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       }
       if (
         status === "cancelled" ||
-        threadBusy(this.threads.threadMessages(task.thread))
+        this.checkThreadBusy.execute(new CheckThreadBusyQuery(task.thread))
       ) {
         return run.resumed && this.tasks.get(task.id)?.state === "working"
           ? this.notifyTaskCaller.execute(

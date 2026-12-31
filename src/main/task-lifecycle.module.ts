@@ -63,6 +63,7 @@ export function taskLifecycleModule({
   const moveTask = new MoveTaskUseCase(tasks, clock);
   const { endThread, dismissThreadWaits, announceEndedThreads, sendMessage } =
     message;
+  const { checkThreadBusy } = message;
   const notifyTaskCaller = new NotifyTaskCallerUseCase(sendMessage);
   const cancelSubtasks = new CancelSubtasksUseCase(tasks, moveTask, endThread);
   const chargeTask = new ChargeTaskUseCase(tasks, unitOfWork);
@@ -98,7 +99,7 @@ export function taskLifecycleModule({
     failTaskRun: new FailTaskRunUseCase(
       tasks,
       store,
-      store,
+      checkThreadBusy,
       unitOfWork,
       events,
       failTask,
@@ -110,7 +111,7 @@ export function taskLifecycleModule({
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,
       moveTask,
-      store,
+      checkThreadBusy,
       new ListPendingApprovalsUseCase(approvals),
       new ListPendingQuestionsUseCase(questions),
       new RegistryTaskHoldReader(store),

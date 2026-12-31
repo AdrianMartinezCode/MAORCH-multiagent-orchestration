@@ -15,6 +15,7 @@ import { PostHumanMessageUseCase } from "../core/message/commands/post-human-mes
 import { PostWebhookMessageUseCase } from "../core/message/commands/post-webhook-message/post-webhook-message.use-case.ts";
 import { SendMessageUseCase } from "../core/message/commands/send-message/send-message.use-case.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { CheckThreadBusyPort } from "../core/message/ports/in/check-thread-busy.port.ts";
 import type { CountQueuedMessagesPort } from "../core/message/ports/in/count-queued-messages.port.ts";
 import type { DismissAllStaleWaitsPort } from "../core/message/ports/in/dismiss-all-stale-waits.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
@@ -24,6 +25,7 @@ import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-m
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
+import { CheckThreadBusyUseCase } from "../core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
 import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
@@ -47,6 +49,8 @@ export type MessageModule = {
   announceEndedThreads: AnnounceEndedThreadsPort;
   /** What every sender asks; it runs inside the sender's transaction. */
   sendMessage: SendMessagePort;
+  /** Asked inside the transaction of a task's run. */
+  checkThreadBusy: CheckThreadBusyPort;
 };
 
 /** What the entry points ask about messages. */
@@ -133,5 +137,6 @@ export function messageModule({
     ),
     announceEndedThreads: new AnnounceEndedThreadsUseCase(events),
     sendMessage: new SendMessageUseCase(store, ids, clock),
+    checkThreadBusy: new CheckThreadBusyUseCase(store),
   };
 }
