@@ -3,7 +3,6 @@ import { join, relative } from "node:path";
 import type { InstanceInfo } from "../../../contract/views.ts";
 import { workspaceOf } from "../../../core/app/task-workspace.ts";
 import { corePluginRoot } from "../../../core/domain/plugin-root.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentId, AgentSpec } from "../../../core/domain/types.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
@@ -21,8 +20,7 @@ export function keptAfterTimeout(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): boolean {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   return (
     task?.state === "failed" &&
     (store.tasks.eventsOfType(task.id, "run.timeout").length > 0 ||

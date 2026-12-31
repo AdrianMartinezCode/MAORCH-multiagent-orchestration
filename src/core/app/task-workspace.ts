@@ -3,7 +3,6 @@
 // worktree and by memory to name the project.
 
 import type { Repositories } from "../../ports/store/store.ts";
-import { taskIdOf } from "../domain/task.ts";
 import type { AgentSpec } from "../domain/types.ts";
 
 /** The repo a turn of `spec` in `thread` works on, or null when it has none. */
@@ -12,8 +11,7 @@ export function workspaceOf(
   spec: Pick<AgentSpec, "id" | "workspace">,
   thread: string,
 ): { repo: string; ownWorktree: boolean } | null {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   if (task?.workspace && task.agent === spec.id) {
     return { repo: task.workspace, ownWorktree: true };
   }

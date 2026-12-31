@@ -9,7 +9,7 @@ import {
 } from "../../../core/app/queries/task-views.ts";
 import { newTaskBudget, siblingSpec } from "../../../core/app/task-guards.ts";
 import { replyVia } from "../../../core/app/tasks.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
 
@@ -29,7 +29,7 @@ export function executeTask(
   switch (task.kind) {
     case "create_task": {
       const id = ctx.ids.taskId();
-      const parent = taskIdOf(trigger.thread);
+      const parent = Task.idOf(trigger.thread);
       const budgetUsd = newTaskBudget(
         siblingSpec(ctx.definitions, task.agent),
         facts ?? {},
@@ -50,7 +50,7 @@ export function executeTask(
       return `created task ${id} for ${task.agent}${via}; end your turn, the result arrives as a message`;
     }
     case "update_task": {
-      const taskId = taskIdOf(trigger.thread) as string;
+      const taskId = Task.idOf(trigger.thread) as string;
       ctx.taskOps.push({
         op: "update",
         taskId,

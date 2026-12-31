@@ -2,9 +2,8 @@
 // (ADR 0116). The pieces tasks.ts and the Claude runners share.
 
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Task } from "../../ports/store/task.ts";
-import { taskIdOf } from "../domain/task.ts";
 import type { Envelope } from "../domain/types.ts";
+import { Task } from "../task/domain/model/task.ts";
 
 /** Told to the agent on the one resumed turn after a timeout. */
 export const RESUME_NOTE =
@@ -25,7 +24,7 @@ export function resumeNote(
   store: Pick<Repositories, "tasks">,
   message: Envelope,
 ): string | undefined {
-  const id = taskIdOf(message.thread);
+  const id = Task.idOf(message.thread);
   if (!id) return undefined;
   const timeouts = store.tasks.eventsOfType(id, "run.timeout");
   return timeouts.length === 1 && timeouts[0]?.data.messageId === message.id

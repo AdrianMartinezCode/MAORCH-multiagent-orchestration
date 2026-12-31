@@ -17,7 +17,6 @@ import { whenFree } from "../../../core/app/when-free.ts";
 import type { Agent } from "../../../core/domain/agent.ts";
 import { contextText } from "../../../core/domain/agent-code.ts";
 import { qualifiedSkill } from "../../../core/domain/skills.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
 import type { AgentSpec, Envelope } from "../../../core/domain/types.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -90,8 +89,7 @@ function budgetLeft(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): number | undefined {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   if (task?.budgetUsd === undefined) return undefined;
   return Math.max(0, task.budgetUsd - task.costUsd);
 }

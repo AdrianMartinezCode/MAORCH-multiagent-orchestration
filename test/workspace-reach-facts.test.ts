@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { agentFacts, contextFacts } from "../src/adapters/out/swipl/facts.ts";
 import { actingWorkspace, taskFacts } from "../src/core/app/task-guards.ts";
 import type { AgentSpec } from "../src/core/domain/types.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import type { Repositories } from "../src/ports/store/store.ts";
-import type { Task } from "../src/ports/store/task.ts";
 
 const spec = (id: string, extra: Partial<AgentSpec> = {}) =>
   ({
@@ -29,6 +29,8 @@ const store = (...tasks: Task[]) =>
   ({
     tasks: {
       get: (id: string) => tasks.find((t) => t.id === id) ?? null,
+      ofThread: (thread: string) =>
+        tasks.find((t) => `task:${t.id}` === thread) ?? null,
       chain: (id: string) => tasks.filter((t) => t.id === id),
       openCount: () => 0,
       children: () => [],

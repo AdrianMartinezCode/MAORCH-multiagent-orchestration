@@ -10,8 +10,8 @@ import type {
   Interceptor,
 } from "../../../core/app/chain/types.ts";
 import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { isFinal } from "../../../core/domain/task.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import {
   listTopics,
@@ -205,7 +205,7 @@ async function review(
   };
 
   const now = store.tasks.get(task);
-  if (!now || isFinal(now.state)) {
+  if (!now || Task.isFinal(now.state)) {
     store.transaction(record);
     const text = `error: task ${task} has ended; the note was not saved`;
     return refuse(state, next, text);

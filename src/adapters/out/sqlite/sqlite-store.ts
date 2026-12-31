@@ -7,6 +7,7 @@ import type {
   Envelope,
   MessageStatus,
 } from "../../../core/domain/types.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
 import type { ApprovalStore } from "../../../ports/store/approval.ts";
@@ -32,7 +33,6 @@ import type { GateTraceSettings } from "../../../ports/store/settings.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import type { SubscriptionStore } from "../../../ports/store/subscription.ts";
-import type { TaskStore } from "../../../ports/store/task.ts";
 import type {
   ThreadSummary,
   ThreadTurnMetrics,
@@ -67,9 +67,9 @@ import {
   saveSession,
   saveSessionTotals,
 } from "./sessions.ts";
+import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteSteps } from "./steps.ts";
 import { SqliteSubscriptions } from "./subscriptions.ts";
-import { SqliteTasks } from "./tasks.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -92,7 +92,7 @@ export function openReadOnlyStore(path: string) {
   if (!existsSync(path)) throw new Error(`no database at ${path}`);
   const db = new Database(path, { readonly: true, fileMustExist: true });
   return {
-    tasks: new SqliteTasks(db),
+    tasks: new SqliteTaskRepository(db),
     threadMessages: (thread: string) => threadMessages(db, thread),
     close: () => void db.close(),
   };
@@ -111,7 +111,7 @@ export class SqliteStore implements Store {
   readonly questions: QuestionStore;
   readonly schedules: ScheduleStore;
   readonly steps: StepStore;
-  readonly tasks: TaskStore;
+  readonly tasks: TaskRepository;
   readonly externals: ExternalStore;
   readonly subscriptions: SubscriptionStore;
   readonly traceSettings: GateTraceSettings;
@@ -130,7 +130,7 @@ export class SqliteStore implements Store {
     this.questions = new SqliteQuestions(this.db);
     this.schedules = new SqliteSchedules(this.db);
     this.steps = new SqliteSteps(this.db);
-    this.tasks = new SqliteTasks(this.db);
+    this.tasks = new SqliteTaskRepository(this.db);
     this.externals = new SqliteExternals(this.db);
     this.subscriptions = new SqliteSubscriptions(this.db);
     for (const s of adapterRegistry.stores)

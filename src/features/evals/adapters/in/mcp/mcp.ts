@@ -11,7 +11,7 @@ import {
   TaskError,
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
-import type { Caller } from "../../../../../ports/store/task.ts";
+import type { Caller } from "../../../../../core/domain/caller.ts";
 import { mayApprove } from "../../../../approvals/adapters/in/mcp/mcp.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";

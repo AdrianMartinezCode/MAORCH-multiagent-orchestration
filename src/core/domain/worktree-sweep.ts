@@ -1,8 +1,9 @@
 // The pure rules of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md): what agentbus made, what may happen to a
 // commit, and what a push may carry. Reading and changing git are adapters.
+
+import { Task } from "../task/domain/model/task.ts";
 import { qualified } from "./plugin-ids.ts";
-import { taskIdOf } from "./task.ts";
 import type { AgentId } from "./types.ts";
 
 /** An instance worktree or its branch, by name. */
@@ -79,7 +80,7 @@ export const SWEEP_BRANCH_PREFIX = "agentbus/";
 
 /** The remote branch the sweep pushes to: `agentbus/<task id or thread>-<sha7>`. */
 export function pushBranch(thread: string, sha: string): string {
-  return `${SWEEP_BRANCH_PREFIX}${taskIdOf(thread) ?? thread}-${sha.slice(0, 7)}`;
+  return `${SWEEP_BRANCH_PREFIX}${Task.idOf(thread) ?? thread}-${sha.slice(0, 7)}`;
 }
 
 /** A URL with a host: `scheme://[user@]host/path` or `user@host:path`. */
@@ -381,7 +382,7 @@ export function scanPublished(
   repo: PushTarget,
 ): string | null {
   const texts = [
-    taskIdOf(input.thread) ?? input.thread,
+    Task.idOf(input.thread) ?? input.thread,
     shownAgent(input.agent),
     input.title ?? "",
   ];
@@ -402,7 +403,7 @@ export function prText(input: {
   /** A loose branch's name, shown instead of the thread it does not have. */
   branch?: string;
 }): { title: string; body: string } {
-  const task = taskIdOf(input.thread);
+  const task = Task.idOf(input.thread);
   const thread = task ? `- Task: ${task}` : `- Thread: ${input.thread}`;
   return {
     title: input.subject,

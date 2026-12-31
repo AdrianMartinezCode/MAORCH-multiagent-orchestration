@@ -6,7 +6,7 @@
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { applyTaskOps } from "../../../../../core/app/tasks.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { judgesEvals } from "../../../app/field.ts";
 import {
@@ -178,7 +178,7 @@ export const REPORT_BEHAVIOUR: FeatureTool = {
   term: (action) => ["report_behaviour", asReport(action).target],
   execute(action, ctx: ChainContext) {
     if (!hub) return "error: reports cannot be filed from here";
-    const fromTask = taskIdOf(ctx.trigger.thread);
+    const fromTask = Task.idOf(ctx.trigger.thread);
     if (!fromTask) {
       return "error: report_behaviour works from a task, and this turn is not in one";
     }

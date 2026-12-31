@@ -12,11 +12,11 @@ import {
   TaskError,
   type TaskServiceDeps,
 } from "../../../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../../../core/domain/task.ts";
+import type { Caller } from "../../../../../core/domain/caller.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { Approval } from "../../../../../ports/store/approval.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
-import type { Caller } from "../../../../../ports/store/task.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 
 const GRANTED = "Works only if the human granted this to you.";
@@ -75,7 +75,7 @@ export function approvalsOf(
   caller: Caller,
 ) {
   return store.approvals.pending().flatMap((a) => {
-    const id = taskIdOf(a.thread);
+    const id = Task.idOf(a.thread);
     return id && !staleThread(store, a.thread) && inTreeOf(store, caller, id)
       ? [shown(a, id)]
       : [];

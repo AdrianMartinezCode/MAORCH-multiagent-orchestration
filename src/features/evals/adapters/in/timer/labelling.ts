@@ -7,8 +7,8 @@ import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
 import { emitCancelled } from "../../../../../core/app/dismiss.ts";
 import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { applyTaskOps } from "../../../../../core/app/tasks.ts";
-import { isFinal } from "../../../../../core/domain/task.ts";
 import type { AgentSpec } from "../../../../../core/domain/types.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import {
   buildItem,
   isLabeller,
@@ -159,7 +159,7 @@ function committedUsd(
   let usd = deps.store.evals.labellingSpend(midnight);
   for (const job of deps.store.evals.labelJobs()) {
     const task = deps.store.tasks.get(job.labelTaskId);
-    if (!task || isFinal(task.state)) continue;
+    if (!task || Task.isFinal(task.state)) continue;
     if (task.createdAt >= midnight) usd -= task.costUsd;
     usd += Math.max(task.budgetUsd ?? taskUsd, task.costUsd);
   }
@@ -228,7 +228,7 @@ export function labellingTick(deps: LabellingHubDeps, now: number): void {
       cancelAsking(deps, job.labelTaskId);
     }
     const task = deps.store.tasks.get(job.labelTaskId);
-    if (task && !isFinal(task.state)) continue;
+    if (task && !Task.isFinal(task.state)) continue;
     const fail = (error: string): void => {
       store.updateLabelJob(job.id, {
         state: "failed",

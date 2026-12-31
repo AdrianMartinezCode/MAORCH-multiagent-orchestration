@@ -3,12 +3,12 @@
 // rating anyone gave on purpose. Reading the reaction is not done here.
 
 import { readableTask } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Caller } from "../../../ports/store/task.ts";
 import type { Feedback, FeedbackRepos, Rating } from "../ports/store.ts";
 import { TEXT_MAX } from "./service.ts";
 
@@ -38,7 +38,7 @@ export function recordReaction(
   reaction: Reaction,
 ): Feedback | null {
   const task = readableTask(store, caller, reaction.taskId);
-  if (!isFinal(task.state)) return null;
+  if (!Task.isFinal(task.state)) return null;
   return store.transaction(() => {
     const given = store.feedback.list({ taskId: task.id, limit: 1000 });
     if (given.some((f) => f.source !== "reaction")) return null;

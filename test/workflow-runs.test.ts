@@ -10,7 +10,7 @@ import { createApp } from "../src/adapters/in/http/app.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { runWorkflowName } from "../src/core/app/queries/workflow-runs.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 

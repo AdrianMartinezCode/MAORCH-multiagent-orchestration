@@ -14,7 +14,7 @@ import {
   waitForFinal,
 } from "../../../../../core/app/task-service.ts";
 import { describeDecision } from "../../../../../core/domain/gate.ts";
-import { isFinal } from "../../../../../core/domain/task.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { Gate } from "../../../../../ports/gate.ts";
 import { evalCheckAction } from "../../../app/check-action.ts";
 import type {
@@ -66,7 +66,7 @@ export function evalTasks(
           id,
           Math.max(0, Math.min(WAIT_SLICE_SECONDS, left)),
         );
-        if (isFinal(task.state) || deps.clock.now() >= deadline) {
+        if (Task.isFinal(task.state) || deps.clock.now() >= deadline) {
           return {
             state: task.state,
             result: task.result ?? null,

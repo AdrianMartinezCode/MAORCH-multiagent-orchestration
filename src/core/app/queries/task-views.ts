@@ -3,8 +3,8 @@
 
 import { registry } from "../../../features/registry.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Caller, Task } from "../../../ports/store/task.ts";
-import { isFinal } from "../../domain/task.ts";
+import type { Caller } from "../../domain/caller.ts";
+import { Task } from "../../task/domain/model/task.ts";
 import type { TaskServiceDeps } from "../task-service.ts";
 import { taskRelation } from "../tasks.ts";
 
@@ -67,7 +67,7 @@ export function listTasks(
   const open = opts.open ?? true;
   return store.tasks
     .list({ limit: LIST_LIMIT })
-    .filter((t) => !open || !isFinal(t.state))
+    .filter((t) => !open || !Task.isFinal(t.state))
     .filter((t) => opts.all || taskRelation(store, t.id, caller) !== "other")
     .map(taskLine);
 }

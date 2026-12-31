@@ -2,7 +2,9 @@
 // Claude Code session's monitor reads them as notifications (ADR 0070).
 
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Caller, Task, TaskEvent } from "../../ports/store/task.ts";
+import type { Caller } from "../domain/caller.ts";
+import type { Task } from "../task/domain/model/task.ts";
+import type { TaskEvent } from "../task/domain/model/task-event.ts";
 
 const clip = (text: string, max: number) => {
   const line = text.replace(/\s+/g, " ").trim();

@@ -38,7 +38,10 @@ let mem: string;
 /** A store that knows one task, `task:t1`. */
 const store = (task?: { agent: string; workspace?: string }) =>
   ({
-    tasks: { get: (id: string) => (id === "t1" && task ? task : null) },
+    tasks: {
+      ofThread: (thread: string) =>
+        thread === "task:t1" && task ? task : null,
+    },
   }) as unknown as Store;
 
 beforeEach(() => {

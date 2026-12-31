@@ -19,7 +19,7 @@ import {
 } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { NewTask } from "../src/ports/store/task.ts";
+import type { NewTask } from "../src/core/task/domain/model/task.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
 

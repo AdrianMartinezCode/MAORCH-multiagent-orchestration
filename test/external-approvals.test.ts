@@ -10,13 +10,13 @@ import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import {
   APPROVAL_TOOL_DEFS,
   callApprovalTool,
 } from "../src/features/approvals/adapters/in/mcp/mcp.ts";
 import { TASKS_EXTERNAL } from "../src/features/tasks/app/external.ts";
-import type { Caller } from "../src/ports/store/task.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";

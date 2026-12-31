@@ -8,8 +8,8 @@ import type {
   FeatureRepositories,
   Repositories,
 } from "../../../ports/store/store.ts";
-import type { Task } from "../../../ports/store/task.ts";
 import type { Workflow } from "../../domain/workflows/workflow.ts";
+import type { Task } from "../../task/domain/model/task.ts";
 import type { WorkflowRunView } from "../queries/workflow-runs.ts";
 import { verificationLoopRuntime } from "./verification-loop.ts";
 

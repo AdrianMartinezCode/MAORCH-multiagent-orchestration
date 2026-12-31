@@ -23,7 +23,7 @@ import {
   loopSettings,
 } from "../src/core/domain/workflows/kinds/verification-loop.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 

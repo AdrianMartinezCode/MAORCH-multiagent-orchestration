@@ -14,6 +14,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UsageError } from "../../src/adapters/in/cli/commands.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { Task } from "../../src/core/task/domain/model/task.ts";
 import {
   dryRunCommand,
   FEEDBACK_CLI,
@@ -30,7 +31,6 @@ import type {
   ReaderOutput,
 } from "../../src/features/feedback/ports/reader.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Task } from "../../src/ports/store/task.ts";
 
 const T_END = "2026-03-01T10:00:00.000Z";
 const T_AFTER = "2026-03-01T10:05:00.000Z";

@@ -8,7 +8,7 @@ import {
   type TurnMetrics,
 } from "../../../core/domain/metrics.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
 import type {
   SessionRepo,
@@ -72,7 +72,7 @@ export class TurnStream {
     private readonly needsAgentbus = true,
   ) {
     const { message } = turn;
-    this.taskId = taskIdOf(message.thread);
+    this.taskId = Task.idOf(message.thread);
     this.before = deps.store.getSession(turn.agent.id, message.thread)?.totals;
     this.live = throttle(
       () =>

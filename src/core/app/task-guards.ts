@@ -3,10 +3,10 @@
 import type { Definitions } from "../../ports/definitions.ts";
 import type { TaskFacts } from "../../ports/gate.ts";
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Caller, Task } from "../../ports/store/task.ts";
 import type { Workspace } from "../../ports/workspace.ts";
-import { isFinal, taskIdOf } from "../domain/task.ts";
+import type { Caller } from "../domain/caller.ts";
 import type { Action, AgentSpec } from "../domain/types.ts";
+import { Task } from "../task/domain/model/task.ts";
 
 /** What the parent task still has to give: budget minus cost minus what open children hold. */
 export function budgetLeft(
@@ -16,7 +16,7 @@ export function budgetLeft(
   if (parent.budgetUsd === undefined) return undefined;
   const held = store.tasks
     .children(parent.id)
-    .filter((c) => !isFinal(c.state) && c.budgetUsd !== undefined)
+    .filter((c) => !Task.isFinal(c.state) && c.budgetUsd !== undefined)
     .reduce((sum, c) => sum + Math.max(0, (c.budgetUsd ?? 0) - c.costUsd), 0);
   return parent.budgetUsd - parent.costUsd - held;
 }
@@ -27,7 +27,7 @@ export function taskFacts(
   caller: Caller,
   thread?: string,
 ): TaskFacts {
-  const parentId = thread === undefined ? null : taskIdOf(thread);
+  const parentId = thread === undefined ? null : Task.idOf(thread);
   const chain = parentId ? store.tasks.chain(parentId) : [];
   const parent = chain[0];
   const left = parent && budgetLeft(store, parent);
@@ -50,8 +50,7 @@ export function actingWorkspace(
   thread: string,
   spec: Pick<AgentSpec, "workspace">,
 ): string | undefined {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   if (!task) return undefined;
   return task.workspace ?? spec.workspace;
 }
@@ -98,8 +97,7 @@ export function overBudget(
   store: Pick<Repositories, "tasks">,
   thread: string,
 ): boolean {
-  const id = taskIdOf(thread);
-  const task = id ? store.tasks.get(id) : null;
+  const task = store.tasks.ofThread(thread);
   return task?.budgetUsd !== undefined && task.costUsd >= task.budgetUsd;
 }
 
