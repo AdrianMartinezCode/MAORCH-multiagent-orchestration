@@ -1,7 +1,7 @@
 // The cases of the gate's golden decisions (test/rules-golden.test.ts) over the
 // project's real agents/ and teams/: every agent folder (sorted) is asked
 // every case, and each answer is "<decision> <rule>". The tracer test
-// (test/gate-trace-golden.test.ts) asks the same cases. The specs are read as
+// (test/gate-trace-golden.ts) asks the same cases.The specs are read as
 // the server reads them, so team_member/2 and team_lead/2 exist; the workdir
 // is fixed, so no machine path reaches a decision. Editing an agent's
 // frontmatter or rules, or a team, changes the golden on purpose: re-record it.
