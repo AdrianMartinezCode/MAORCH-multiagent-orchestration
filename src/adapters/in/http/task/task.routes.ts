@@ -22,6 +22,7 @@ export function taskRoutes(app: Hono, deps: FeatureDeps): void {
   replyTaskRoute(app, tasks.replyTask, reader);
   cancelTaskRoute(
     app,
+    store.tasks,
     {
       store,
       tasks: { cancelThreadTask: tasks.cancelThreadTask },
