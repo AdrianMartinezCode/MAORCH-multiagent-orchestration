@@ -37,7 +37,6 @@ import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
 import { ModelCatalog } from "../core/app/models/catalog.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
-import { fireDueSchedules } from "../core/app/schedules.ts";
 import { TurnRegistry } from "../core/app/turns.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { modeFor } from "../core/domain/gate-traces.ts";
@@ -63,6 +62,7 @@ import { wireFeatures } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { questionModule } from "./question.module.ts";
+import { scheduleModule } from "./schedule.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -417,22 +417,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
         warn,
       })
     : async () => {};
+  const schedules = scheduleModule({
+    store,
+    events,
+    clock,
+    ids,
+    checkAgentExists: entities.agents.exists,
+    sendMessage: message.sendMessage,
+    warn,
+  });
   return {
     dispatcher,
-    fireSchedules: (now) =>
-      fireDueSchedules(
-        {
-          store,
-          ...entities,
-          events,
-          warn,
-          clock,
-          ids,
-          sendMessage: message.sendMessage,
-        },
-        sources.schedules,
-        now,
-      ),
+    fireSchedules: (now) => schedules.fire(sources.schedules, now),
     port,
     token,
     close: async () => {
