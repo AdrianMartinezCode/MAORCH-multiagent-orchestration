@@ -26,6 +26,7 @@ Same method as [E2](e2-task.md) to [E4](e4-agent-plugin.md). No behaviour change
 | `commands/post-webhook-message` (`source`, `to`, `body`): announces it | `hooks-route.ts` |
 | `queries/list-threads`, `read-thread-messages`, `read-conversation`, `get-thread-graph`, `list-subagent-runs`, `get-thread-metrics` | `threads-route.ts` |
 
+- `queries/count-queued-messages`: per agent, for `GET /api/agents`, which reads the queue itself today.
 - The secret of a webhook and the size of its body are checked by the route: that is about HTTP, not about messages.
 - `get-thread-graph`, `list-subagent-runs` and `get-thread-metrics` need turns (E7). They move with their pure functions; the step repository they read stays where it is until then.
 - The workflow and step of a listed thread come from `RunReader` (E8). The route keeps adding them.

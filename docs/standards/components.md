@@ -66,4 +66,4 @@ An implementation of a port is always in `adapters/out/`, never in `main`, also 
 | `Workspace`, `CapabilityHost` | Gateway | `WorkspaceGateway`, `CapabilityGateway` |
 | `AgentRunner`, `Clock` | Runner, Clock | unchanged |
 | `Ids` | Generator | `IdGenerator` |
-| `Definitions` | Repository, read-only | split: `AgentRepository`, `TeamRepository`, `WorkflowRepository` |
+| `Definitions` | Repository, read-only | split: `AgentRepository`, `TeamRepository`, `PluginRepository`, `WorkflowRepository` |
