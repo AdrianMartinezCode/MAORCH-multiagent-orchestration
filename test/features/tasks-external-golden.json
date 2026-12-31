@@ -2452,30 +2452,8 @@
     "badWait": {
       "isError": true,
       "result": "error: 'wait_seconds' must be a number >= 0",
-      "gate": [
-        {
-          "term": ["create_task", "single", "none"],
-          "task": {
-            "depth": 0,
-            "chainAgents": [],
-            "openTasks": 1
-          },
-          "decision": "allow",
-          "rule": "accepts_tasks/2"
-        }
-      ],
-      "audit": [
-        {
-          "agent": "external:term",
-          "action": "create_task",
-          "args": {
-            "agent": "single",
-            "input": "x"
-          },
-          "decision": "allow",
-          "rule": "accepts_tasks/2"
-        }
-      ]
+      "gate": [],
+      "audit": []
     },
     "denied": {
       "isError": true,
@@ -2486,7 +2464,7 @@
           "task": {
             "depth": 0,
             "chainAgents": [],
-            "openTasks": 2
+            "openTasks": 1
           },
           "decision": "deny",
           "rule": "accepts_tasks/2"
@@ -2518,14 +2496,6 @@
       "result": {
         "tasks": [
           {
-            "task_id": "<task2>",
-            "agent": "single",
-            "state": "submitted",
-            "requested_by": "external:term",
-            "cost_usd": 0,
-            "updated_at": "<time>"
-          },
-          {
             "task_id": "<task0>",
             "agent": "single",
             "state": "submitted",
@@ -2533,8 +2503,7 @@
             "cost_usd": 0,
             "updated_at": "<time>"
           }
-        ],
-        "notices": ["[agentbus] [single · <task2>] submitted: x"]
+        ]
       },
       "gate": [],
       "audit": []
@@ -2543,14 +2512,6 @@
       "isError": false,
       "result": {
         "tasks": [
-          {
-            "task_id": "<task2>",
-            "agent": "single",
-            "state": "submitted",
-            "requested_by": "external:term",
-            "cost_usd": 0,
-            "updated_at": "<time>"
-          },
           {
             "task_id": "<task1>",
             "agent": "single",

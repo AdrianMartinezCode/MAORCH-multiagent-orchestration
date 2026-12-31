@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { external } from "../src/adapters/in/cli/commands.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
+import { TASKS_EXTERNAL } from "../src/adapters/in/mcp/task/task.tools.ts";
 import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -16,7 +17,6 @@ import {
   APPROVAL_TOOL_DEFS,
   callApprovalTool,
 } from "../src/features/approvals/adapters/in/mcp/mcp.ts";
-import { TASKS_EXTERNAL } from "../src/features/tasks/app/external.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";

@@ -126,7 +126,8 @@ Other features throw `TaskError` for their own refusals. They get `core/shared/r
 ## Accepted differences
 
 1. None in HTTP: the texts of a 400 stay, since the contract golden records them.
-2. `create_task` on `/mcp/external` with a wrong `wait_seconds` now refuses before creating the task. Today it creates the task and then answers with an error.
+2. `create_task` on `/mcp/external` with a wrong `wait_seconds` now refuses before creating the task. Today it creates the task and then answers with an error. `tasks-external-golden.json` was recorded again for this call.
+3. In the listed schemas of the MCP task tools, `description` comes before `type` inside a property. The schemas mean the same.
 
 ## Slices
 

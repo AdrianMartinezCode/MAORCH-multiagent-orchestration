@@ -188,8 +188,6 @@
   "src/features/questions/app/answer.ts",
   "src/features/questions/app/relay.ts",
   "src/features/questions/app/tools.ts",
-  "src/features/tasks/app/external.ts",
-  "src/features/tasks/domain/external-specs.ts",
   "src/features/workflows/app/tool.ts",
   "src/ports/capabilities.ts",
   "src/ports/clock.ts",

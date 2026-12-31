@@ -1,0 +1,277 @@
+// The seven task tools of `/mcp/external` (ADR 0066, 0138), through
+// `callExternalTool`: what they refuse, trim and ignore.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { callExternalTool } from "../../../../src/adapters/in/mcp/external.ts";
+import { fsDefinitions } from "../../../../src/adapters/out/definitions/definitions.ts";
+import { gitWorkspace } from "../../../../src/adapters/out/git/workspace.ts";
+import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
+import { RefusedError } from "../../../../src/core/shared/refused.error.ts";
+import type { FeatureDeps } from "../../../../src/features/feature-deps.ts";
+import type { Workspace } from "../../../../src/ports/workspace.ts";
+import { systemClock } from "../../../clock.ts";
+import { Harness } from "../../../harness.ts";
+import { prolog } from "../../../prolog.ts";
+import { withTasks } from "../../../support/tasks.ts";
+
+type Args = Record<string, unknown>;
+
+let h: Harness;
+let deps: FeatureDeps;
+/** The folders `create_task` asked the workspace port for. */
+let folders: (string | undefined)[];
+
+beforeEach(() => {
+  h = new Harness();
+  h.setup({ planner: [] });
+  const agentsDir = join(h.root, "agents");
+  for (const id of ["planner", "writer"]) {
+    const file = join(agentsDir, id, "agent.md");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(
+        "---\n",
+        "---\naccepts_tasks_from: [external:term]\n",
+      ),
+    );
+  }
+  h.store.externals.add("term");
+  folders = [];
+  // Records what was asked for; every task gets the agent's default folder.
+  const workspace: Workspace = {
+    ...gitWorkspace,
+    taskWorkspace: (_root, _target, requested) => {
+      folders.push(requested);
+      return {};
+    },
+  };
+  deps = withTasks({
+    store: h.store,
+    gate: prolog(agentsDir).gate,
+    definitions: fsDefinitions(agentsDir),
+    workspace,
+    clock: systemClock,
+    ids: systemIds,
+    events: new EventBus(),
+  });
+});
+afterEach(() => h.cleanup());
+
+const run = (name: string, args: Args, session?: string) =>
+  callExternalTool(
+    deps,
+    "external:term",
+    name,
+    args,
+    new AbortController().signal,
+    session,
+  );
+
+/** The kind and message of the refusal of a call. */
+async function refusal(name: string, args: Args) {
+  try {
+    await run(name, args);
+  } catch (e) {
+    if (!(e instanceof RefusedError)) throw e;
+    return { kind: e.kind, message: e.message };
+  }
+  throw new Error(`${name} accepted ${JSON.stringify(args)}`);
+}
+
+const invalid = (message: string) => ({ kind: "invalid", message });
+const nonEmpty = (field: string) =>
+  invalid(`'${field}' must be a non-empty string`);
+const atLeastZero = (field: string) =>
+  invalid(`'${field}' must be a number >= 0`);
+
+function idOf(out: unknown): string {
+  if (
+    typeof out === "object" &&
+    out !== null &&
+    "task_id" in out &&
+    typeof out.task_id === "string"
+  ) {
+    return out.task_id;
+  }
+  throw new Error(`no task_id in ${JSON.stringify(out)}`);
+}
+
+/** `t_x`, term's own task, waiting on a question. */
+function waiting() {
+  h.store.tasks.create({
+    id: "t_x",
+    agent: "writer",
+    requestedBy: "external:term",
+    input: "work",
+  });
+  h.store.tasks.setState("t_x", "working");
+  h.store.tasks.setState("t_x", "input-required", { question: "Tone?" });
+}
+
+const valid = { agent: "writer", input: "x" };
+
+/** Tool, argument, the other arguments, the refused values (undefined: left out). */
+type Refusals = [string, string, Args, unknown[]];
+
+const rows = (table: Refusals[]) =>
+  table.flatMap(([name, field, others, values]) =>
+    values.map((value) => ({ name, field, others, value })),
+  );
+
+const required = [undefined, 5, "", " \n\t ", null];
+const optional = [5, "", " \n\t ", null];
+const notNumbers = ["5", -1, null];
+
+describe("task tools: refused arguments", () => {
+  it.each(
+    rows([
+      ["list_agents", "workspace", {}, optional],
+      ["create_task", "agent", { input: "x" }, required],
+      ["create_task", "input", { agent: "writer" }, required],
+      ["create_task", "workspace", valid, optional],
+      ["get_task", "task_id", {}, required],
+      ["watch_task", "task_id", {}, required],
+      ["reply_task", "task_id", { message: "x" }, required],
+      ["reply_task", "message", { task_id: "t_x" }, required],
+      ["cancel_task", "task_id", {}, required],
+    ]),
+  )("$name refuses $field = $value as a string", async (row) => {
+    const args = {
+      ...row.others,
+      ...(row.value !== undefined && { [row.field]: row.value }),
+    };
+    expect(await refusal(row.name, args)).toStrictEqual(nonEmpty(row.field));
+  });
+
+  it.each(
+    rows([
+      ["create_task", "wait_seconds", valid, notNumbers],
+      ["watch_task", "after_seq", { task_id: "t_x" }, notNumbers],
+      ["watch_task", "wait_seconds", { task_id: "t_x" }, notNumbers],
+    ]),
+  )("$name refuses $field = $value as a number", async (row) => {
+    const args = { ...row.others, [row.field]: row.value };
+    expect(await refusal(row.name, args)).toStrictEqual(atLeastZero(row.field));
+  });
+
+  it.each(["true", null])("list_tasks refuses open_only = %j", async (v) => {
+    expect(await refusal("list_tasks", { open_only: v })).toStrictEqual(
+      invalid("'open_only' must be true or false"),
+    );
+  });
+
+  it.each(["-1", -1, "5", null])(
+    "create_task with wait_seconds = %j creates no task",
+    async (v) => {
+      expect(
+        await refusal("create_task", { ...valid, wait_seconds: v }),
+      ).toStrictEqual(atLeastZero("wait_seconds"));
+      expect(h.store.tasks.list()).toEqual([]);
+    },
+  );
+});
+
+describe("task tools: which of several wrong arguments is reported", () => {
+  const bad = { agent: "", input: "", workspace: "", wait_seconds: -1 };
+
+  it.each([
+    ["create_task", "agent", bad, nonEmpty("agent")],
+    ["create_task", "input", { ...bad, agent: "writer" }, nonEmpty("input")],
+    ["create_task", "workspace", { ...bad, ...valid }, nonEmpty("workspace")],
+    [
+      "watch_task",
+      "after_seq",
+      { after_seq: -1, wait_seconds: -1, task_id: "" },
+      atLeastZero("after_seq"),
+    ],
+    [
+      "watch_task",
+      "wait_seconds",
+      { after_seq: 0, wait_seconds: -1, task_id: "" },
+      atLeastZero("wait_seconds"),
+    ],
+    [
+      "reply_task",
+      "task_id",
+      { task_id: "", message: "" },
+      nonEmpty("task_id"),
+    ],
+  ])("%s reports %s first", async (name, _field, args, expected) => {
+    expect(await refusal(name, args)).toStrictEqual(expected);
+  });
+});
+
+describe("task tools: trimmed strings", () => {
+  it("list_agents trims the workspace", async () => {
+    const specs = vi.spyOn(deps.definitions, "specs");
+    await run("list_agents", { workspace: "  /some/repo \n" });
+    expect(specs).toHaveBeenCalledWith("/some/repo");
+  });
+
+  it("create_task trims the agent, input and workspace", async () => {
+    const id = idOf(
+      await run("create_task", {
+        agent: " planner ",
+        input: "  Draft it.\n",
+        workspace: " /some/repo ",
+      }),
+    );
+    expect(h.store.tasks.get(id)).toMatchObject({
+      agent: "planner",
+      input: "Draft it.",
+    });
+    expect(folders).toEqual(["/some/repo"]);
+  });
+
+  it.each([
+    ["get_task", {}, "input-required"],
+    ["watch_task", { wait_seconds: 0 }, "input-required"],
+    ["reply_task", { message: "Casual." }, "working"],
+    ["cancel_task", {}, "canceled"],
+  ])("%s trims the task_id", async (name, others, state) => {
+    waiting();
+    expect(await run(name, { ...others, task_id: " t_x \n" })).toMatchObject({
+      state,
+    });
+  });
+
+  it("reply_task trims the message", async () => {
+    waiting();
+    await run("reply_task", { task_id: "t_x", message: "  Casual.\n" });
+    expect(h.store.threadMessages("task:t_x").at(-1)?.body).toBe("Casual.");
+  });
+});
+
+describe("task tools: accepted calls", () => {
+  it.each([
+    ["list_agents", {}, { teams: [] }],
+    ["create_task", valid, { agent: "writer", state: "submitted" }],
+    ["list_tasks", {}, { tasks: [{ task_id: "t_x" }] }],
+    ["get_task", { task_id: "t_x" }, { task_id: "t_x", question: "Tone?" }],
+    [
+      "watch_task",
+      { task_id: "t_x", wait_seconds: 0 },
+      { state: "input-required" },
+    ],
+    ["reply_task", { task_id: "t_x", message: "ok" }, { state: "working" }],
+    ["cancel_task", { task_id: "t_x" }, { state: "canceled" }],
+  ])("%s ignores an unknown argument", async (name, args, expected) => {
+    waiting();
+    expect(await run(name, { ...args, extra: 42 })).toMatchObject(expected);
+  });
+
+  it("create_task with wait_seconds 0 returns at once", async () => {
+    expect(
+      await run("create_task", { ...valid, wait_seconds: 0 }),
+    ).toMatchObject({ state: "submitted" });
+  });
+
+  it("create_task subscribes the session to its task", async () => {
+    const id = idOf(await run("create_task", valid, "s1"));
+    expect(await run("list_subscriptions", {}, "s1")).toMatchObject({
+      subscriptions: [{ target: `task:${id}` }],
+    });
+  });
+});
