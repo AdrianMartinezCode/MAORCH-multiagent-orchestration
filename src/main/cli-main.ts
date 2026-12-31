@@ -11,7 +11,7 @@ import {
   worktreesReport,
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
-import { gate } from "../adapters/in/cli/gate-command.ts";
+import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
 import { log, send } from "../adapters/in/cli/message/message.commands.ts";
 import { models } from "../adapters/in/cli/models-command.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
@@ -38,7 +38,7 @@ import {
   type ExternalCallerModule,
   externalCallerModule,
 } from "./external-caller.module.ts";
-import { gateModule } from "./gate.module.ts";
+import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
@@ -350,9 +350,10 @@ export async function main(
       case "gate":
         await gate(
           {
-            ...ctx,
+            out: ctx.out,
+            ...gateQueriesModule({ store, clock: systemClock, engine: null }),
             // The registry's plugins too, so `gate explain audio.mixer …` works (E6).
-            explainer: () =>
+            explainAction: () =>
               startExplainer(
                 values.agents,
                 undefined,

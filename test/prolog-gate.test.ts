@@ -105,7 +105,7 @@ describe("reachable/2", () => {
   });
 });
 
-describe("createReaches", () => {
+describe("PrologReachReader.messages", () => {
   it("maps every agent to the others it can reach", () => {
     const reaches = new PrologReachReader({
       rules: new PrologRules(engine, RULES_DIR),
@@ -123,7 +123,7 @@ describe("createReaches", () => {
   });
 });
 
-describe("createHandsTasks (ADR 0104)", () => {
+describe("PrologReachReader.tasks (ADR 0104)", () => {
   it("follows accepts_tasks_from, and a lead's team route still needs the member to accept", () => {
     const hands = new PrologReachReader({
       rules: new PrologRules(engine, RULES_DIR),
@@ -185,7 +185,7 @@ describe("createHandsTasks (ADR 0104)", () => {
   });
 });
 
-describe("createPrologGate", () => {
+describe("PrologActionPolicy", () => {
   it("asserts every agent from agents(), not only the actor", async () => {
     const gate = await gateOn(
       rulesFolder(

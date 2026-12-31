@@ -23,6 +23,7 @@ import { teamsDirFor } from "../core/agent/domain/model/team.ts";
 import type { EntityDeps } from "../core/app/act.ts";
 import type { Catalogue } from "../core/gate/domain/model/rule-assignments.ts";
 import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
+import type { ExplainActionPort } from "../core/gate/ports/in/explain-action.port.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { ExplainedActionPolicy } from "../core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../core/gate/ports/out/reach.reader.ts";
@@ -33,7 +34,7 @@ import {
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
-import { explainerOf } from "./gate.module.ts";
+import { explainActionModule } from "./gate.module.ts";
 import { pluginModule } from "./plugin.module.ts";
 
 /**
@@ -81,14 +82,14 @@ export async function startExplainer(
   agentsDir: string,
   rulesDir = join(corePluginRoot(agentsDir).serverRoot, "rules"),
   plugins: PluginRoots = [],
-): Promise<ExplainedActionPolicy & RuleReader> {
-  const { explainedPolicy, ruleReader } = prologDeps({
+): Promise<ExplainActionPort> {
+  const { explainedPolicy } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,
     agentsDir,
     plugins,
   });
-  return explainerOf(explainedPolicy, ruleReader);
+  return explainActionModule(explainedPolicy).explainAction;
 }
 
 /**

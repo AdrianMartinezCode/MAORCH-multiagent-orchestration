@@ -12,7 +12,11 @@ import type { EntityDeps } from "../../src/core/app/act.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
-import { agentGateModule, explainerOf } from "../../src/main/gate.module.ts";
+import {
+  agentGateModule,
+  gateQueriesModule,
+} from "../../src/main/gate.module.ts";
+import type { Repositories } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
@@ -26,7 +30,7 @@ import {
 type Filled =
   | "listReachableAgents"
   | "getAgentRules"
-  | "explainer"
+  | "gateQueries"
   | "messages"
   | "tasks"
   | "approvals"
@@ -43,6 +47,7 @@ export function createApp({
   ...deps
 }: Omit<AppDeps, Filled> &
   Partial<Pick<AppDeps, Filled>> & {
+    store: Pick<Repositories, "decisions" | "gateTraces" | "traceSettings">;
     project?: TestProject;
     /** What `prologDeps` gives; `main` wires the ports over it. */
     reachReader: ReachReader;
@@ -74,9 +79,15 @@ export function createApp({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
-    ...(explainedPolicy &&
-      ruleReader && {
-        explainer: explainerOf(explainedPolicy, ruleReader),
+    gateQueries:
+      deps.gateQueries ??
+      gateQueriesModule({
+        store: deps.store,
+        clock: deps.clock,
+        engine:
+          explainedPolicy && ruleReader
+            ? { explained: explainedPolicy, rules: ruleReader }
+            : null,
       }),
     messages:
       deps.messages ??

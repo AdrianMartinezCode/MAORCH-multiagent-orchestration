@@ -66,20 +66,11 @@ export function agentGateModule({
   };
 }
 
-/** Both ports as the one value the gate's routes and command take (until E6 slice 3). */
-export function explainerOf(
-  policy: ExplainedActionPolicy,
-  reader: RuleReader,
-): ExplainedActionPolicy & RuleReader {
-  return {
-    explain: (request) => policy.explain(request),
-    compare: (request) => policy.compare(request),
-    version: () => reader.version(),
-    entities: () => reader.entities(),
-    entity: (id) => reader.entity(id),
-    affected: (query) => reader.affected(query),
-    agentIds: () => reader.agentIds(),
-  };
+/** `gate explain`, for a command that starts the engine for it alone. */
+export function explainActionModule(explained: ExplainedActionPolicy): {
+  explainAction: ExplainActionPort;
+} {
+  return { explainAction: new ExplainActionUseCase(explained) };
 }
 
 /** The questions only a server with the engine can answer. */

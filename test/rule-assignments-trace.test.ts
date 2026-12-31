@@ -13,11 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { gate as gateCommand } from "../src/adapters/in/cli/gate-command.ts";
+import { gate as gateCommand } from "../src/adapters/in/cli/gate/gate.commands.ts";
 import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { Trace } from "../src/core/gate/domain/model/gate-trace.ts";
 import type { ExplainedActionPolicy } from "../src/core/gate/ports/out/explained-action.policy.ts";
+import { ExplainActionUseCase } from "../src/core/gate/queries/explain-action/explain-action.use-case.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
@@ -203,7 +204,10 @@ describe("pnpm cli gate explain", () => {
   ): Promise<string> {
     const out: string[] = [];
     await gateCommand(
-      { out: (l: string) => out.push(l), explainer: async () => use } as never,
+      {
+        out: (l: string) => out.push(l),
+        explainAction: async () => new ExplainActionUseCase(use),
+      } as never,
       ["explain", agent, term],
       { json: false, facts: [] },
     );
