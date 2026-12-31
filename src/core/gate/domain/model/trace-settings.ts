@@ -70,10 +70,6 @@ export const TraceSettings = {
   },
 };
 
-/** The old names, only for `gate-api-route.ts` until E6 slice 3 rewrites it. */
-export const parseTraceSettings = TraceSettings.parse;
-export const modeFor = TraceSettings.modeFor;
-
 /** Whether a decision gets a trace under `mode`. */
 export function shouldTrace(mode: Mode, decision: GateDecision): boolean {
   return mode === "all" || (mode === "non_allow" && decision !== "allow");
