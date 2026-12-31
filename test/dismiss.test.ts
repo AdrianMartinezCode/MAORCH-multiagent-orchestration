@@ -12,9 +12,9 @@ import { decideApproval } from "../src/core/app/approvals.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
+import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
 import { CancelTaskCommand } from "../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
-import { answerQuestion } from "../src/features/questions/app/answer.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
@@ -175,9 +175,11 @@ describe("stale waits of ended tasks", () => {
       status: "rejected",
       decidedBy: "cancel",
     });
-    expect(() => answerQuestion(deps, q.id, { text: "x" })).toThrow(
-      /ended task|already answered/,
-    );
+    expect(() =>
+      deps.tasks.answerQuestion.execute(
+        new AnswerQuestionCommand(q.id, { text: "x" }),
+      ),
+    ).toThrow(/ended task|already answered/);
     expect(h.store.questions.get(q.id)?.answeredBy).toBe("cancel");
     expect(h.store.threadMessages("task:t_old")).toEqual([]);
   });

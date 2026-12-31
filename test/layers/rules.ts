@@ -118,7 +118,6 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/features/plugins/app",
   "src/features/plugins/domain",
   "src/features/plugins/ports",
-  "src/features/questions/app",
   "src/features/workflows/app",
 ];
 
