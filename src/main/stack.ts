@@ -59,6 +59,7 @@ import { loadableRoots } from "../features/plugins/app/roots.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
+import { engineModule } from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import {
@@ -318,9 +319,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     : () => {};
   const server = await listenLocal(app, port);
 
+  const runnerTasks = {
+    ...tasks,
+    ...engineModule({ ...tasks, store, events }),
+  };
   const native = new NativeRunner({
     store,
-    tasks,
+    tasks: runnerTasks,
     gate,
     approvals,
     ...entities,
@@ -335,7 +340,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   const claudeDeps = {
     store,
-    tasks,
+    tasks: runnerTasks,
     turns,
     port,
     events,
@@ -348,7 +353,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     "claude-cli": new ClaudeCodeRunner(claudeDeps),
     "antigravity-cli": new AntigravityRunner({
       store,
-      tasks,
+      tasks: runnerTasks,
       turns,
       port,
       events,
@@ -357,7 +362,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     }),
     code: new CodeRunner({
       store,
-      tasks,
+      tasks: runnerTasks,
       gate,
       approvals,
       ids,

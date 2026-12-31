@@ -6,20 +6,29 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import {
-  type CommitStore,
-  type CommitTasks,
-  commitTurn,
+  CommitTurnCommand,
   type TurnCommit,
-} from "../../../src/core/app/commit.ts";
+} from "../../../src/core/engine/commit-turn/commit-turn.command.ts";
+import { CommitTurnUseCase } from "../../../src/core/engine/commit-turn/commit-turn.use-case.ts";
 import type { AuditEntry } from "../../../src/core/gate/domain/model/audit-entry.ts";
+import type { AuditLog } from "../../../src/core/gate/ports/out/audit.log.ts";
 import type { EndedThread } from "../../../src/core/message/domain/model/ended-thread.ts";
 import type { Message } from "../../../src/core/message/domain/model/message.ts";
+import type { AnnounceEndedThreadsPort } from "../../../src/core/message/ports/in/announce-ended-threads.port.ts";
+import type { SendMessagePort } from "../../../src/core/message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../../../src/core/message/ports/out/message.queue.ts";
 import type {
   NewQuestion,
   Question,
 } from "../../../src/core/question/domain/model/question.ts";
+import type { AskQuestionsPort } from "../../../src/core/question/ports/in/ask-questions.port.ts";
 import type { EventPublisher } from "../../../src/core/shared/event.publisher.ts";
+import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
+import type { ApplyTaskChangesPort } from "../../../src/core/task/ports/in/apply-task-changes.port.ts";
+import type { SettleTaskRunPort } from "../../../src/core/task/ports/in/settle-task-run.port.ts";
+import type { TurnMetrics } from "../../../src/core/turn/domain/model/turn-metrics.ts";
 import type { TurnRepository } from "../../../src/core/turn/ports/out/turn.repository.ts";
 import { enqueue } from "../../support/messages.ts";
 import { taskPorts } from "../../support/tasks.ts";
@@ -88,41 +97,69 @@ const turnCommit = (over: Partial<TurnCommit> = {}): TurnCommit => ({
   ...over,
 });
 
-/** The one call of the code under test; retarget it here. */
+type Writes = {
+  unitOfWork: UnitOfWork;
+  audit: Pick<AuditLog, "audit">;
+  turns: Pick<TurnRepository, "save">;
+  queue: Pick<MessageQueue, "complete">;
+};
+
+type Asked = {
+  sendMessage: SendMessagePort;
+  askQuestions: AskQuestionsPort;
+  applyTaskChanges: ApplyTaskChangesPort;
+  settleTaskRun: SettleTaskRunPort;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+};
+
 const run = (
-  store: CommitStore,
+  w: Writes,
   turn: TurnCommit,
-  tasks: CommitTasks,
+  tasks: Asked,
   events: EventPublisher,
-): Message[] => commitTurn(store, turn, tasks, events);
+): Message[] =>
+  new CommitTurnUseCase(
+    w.unitOfWork,
+    w.audit,
+    w.turns,
+    w.queue,
+    tasks.sendMessage,
+    tasks.askQuestions,
+    tasks.applyTaskChanges,
+    tasks.settleTaskRun,
+    tasks.announceEndedThreads,
+    events,
+  ).execute(new CommitTurnCommand(turn));
 
 /** Typed fakes of every port, all writing to one call log. */
 function fakes(opts: { settleThrows?: Error } = {}) {
   const log: string[] = [];
-  const turns: TurnRepository = {
-    steps: () => [],
-    subagentSteps: () => [],
-    save: () => {
-      log.push("turns.save");
+  const writes: Writes = {
+    unitOfWork: {
+      run: (work) => {
+        log.push("begin");
+        const result = work();
+        log.push("commit");
+        return result;
+      },
+    },
+    audit: {
+      audit: (e) => {
+        log.push(`audit ${e.action}`);
+      },
+    },
+    turns: {
+      save: () => {
+        log.push("turns.save");
+      },
+    },
+    queue: {
+      complete: (id) => {
+        log.push(`complete ${id}`);
+      },
     },
   };
-  const transaction = <T>(fn: () => T): T => {
-    log.push("begin");
-    const result = fn();
-    log.push("commit");
-    return result;
-  };
-  // The methods commitTurn may use replace a real store's, so no cast is needed.
-  const store: CommitStore = Object.defineProperties(
-    new SqliteStore(":memory:"),
-    {
-      transaction: { value: transaction },
-      audit: { value: (e: AuditEntry) => log.push(`audit ${e.action}`) },
-      complete: { value: (id: string) => log.push(`complete ${id}`) },
-      turns: { value: turns },
-    },
-  );
-  const tasks: CommitTasks = {
+  const tasks: Asked = {
     sendMessage: {
       execute: ({ message: m }) => {
         log.push(`sendMessage ${m.body} cause=${m.cause}`);
@@ -169,16 +206,22 @@ function fakes(opts: { settleThrows?: Error } = {}) {
       }
     },
   };
-  return { log, store, tasks, events };
+  return { log, writes, tasks, events };
 }
 
-const metrics = (costUsd: number): TurnCommit["metrics"] => ({ costUsd });
+const metrics = (costUsd: number): TurnMetrics => ({
+  costUsd,
+  inputTokens: 0,
+  cachedTokens: 0,
+  outputTokens: 0,
+  durationMs: 0,
+});
 
-describe("commitTurn", () => {
+describe("commit-turn use case", () => {
   it("writes in order inside one transaction, then publishes after the commit", () => {
     const f = fakes();
     const out = run(
-      f.store,
+      f.writes,
       turnCommit({ metrics: metrics(5), chargedUsd: 2 }),
       f.tasks,
       f.events,
@@ -209,7 +252,7 @@ describe("commitTurn", () => {
   it("settles a cost of 0 when more was already charged than the turn cost", () => {
     const f = fakes();
     run(
-      f.store,
+      f.writes,
       turnCommit({ metrics: metrics(1), chargedUsd: 2 }),
       f.tasks,
       f.events,
@@ -220,7 +263,7 @@ describe("commitTurn", () => {
   it("publishes and announces nothing when the last step throws", () => {
     const boom = new Error("settle failed");
     const f = fakes({ settleThrows: boom });
-    expect(() => run(f.store, turnCommit(), f.tasks, f.events)).toThrow(boom);
+    expect(() => run(f.writes, turnCommit(), f.tasks, f.events)).toThrow(boom);
     expect(f.log.at(-1)).toBe("settleTaskRun cost=0");
     expect(f.log).not.toContain("commit");
   });
@@ -240,7 +283,7 @@ describe("commitTurn", () => {
       });
       const trigger = store.claimNext("planner");
       if (!trigger) throw new Error("no message");
-      const tasks: CommitTasks = {
+      const tasks: Asked = {
         ...taskPorts(store),
         settleTaskRun: {
           execute: () => {
@@ -254,7 +297,13 @@ describe("commitTurn", () => {
         steps: [{ kind: "model_call", round: 0, text: "done" }],
       });
       const { events, log } = fakes();
-      expect(() => run(store, turn, tasks, events)).toThrow("settle failed");
+      const writes: Writes = {
+        unitOfWork: new SqliteUnitOfWork(store),
+        audit: store,
+        turns: store.turns,
+        queue: store,
+      };
+      expect(() => run(writes, turn, tasks, events)).toThrow("settle failed");
 
       const raw = new Database(path, { readonly: true });
       expect(raw.prepare("SELECT * FROM audit").all()).toEqual([]);

@@ -14,11 +14,12 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemClock } from "../src/adapters/out/system/clock.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
+import { CommitTurnCommand } from "../src/core/engine/commit-turn/commit-turn.command.ts";
 import { SendMessageCommand } from "../src/core/message/commands/send-message/send-message.command.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
 import type { TurnStep } from "../src/core/turn/domain/model/turn-step.ts";
+import { engineModule } from "../src/main/engine.module.ts";
 import { externalCallerModule } from "../src/main/external-caller.module.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
@@ -104,9 +105,8 @@ function turn(
   const claimed = store.claimNext(msg.to);
   if (claimed?.id !== msg.id) throw new Error(`expected to claim ${msg.id}`);
   const sends = opts.sends ?? [];
-  return commitTurn(
-    store,
-    {
+  return engine.commitTurn.execute(
+    new CommitTurnCommand({
       trigger: msg,
       agent: msg.to,
       output,
@@ -182,8 +182,7 @@ function turn(
           },
         ],
       }),
-    },
-    tasks,
+    }),
   );
 }
 
@@ -209,6 +208,8 @@ const tasks = {
     }),
   }),
 };
+// No events, as before: the seed announces no commit.
+const engine = engineModule({ ...tasks, store });
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.
 const t1 = "t-demo-plan";

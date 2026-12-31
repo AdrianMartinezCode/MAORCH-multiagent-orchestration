@@ -13,11 +13,12 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { ApprovalUseCases } from "../../../core/app/act.ts";
-import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
+import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
+import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
@@ -45,8 +46,8 @@ export type QueryFn = typeof query;
 
 export type SdkRunnerDeps = {
   store: ClaudeStore;
-  /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks & { chargeTask: ChargeTaskPort };
+  /** What ends a turn, and what a failed run charges. */
+  tasks: { commitTurn: CommitTurnPort; chargeTask: ChargeTaskPort };
   turns: TurnRegistry;
   gate: ActionPolicy;
   approvals: Pick<ApprovalUseCases, "settle">;
@@ -377,12 +378,7 @@ export class ClaudeSdkRunner implements AgentRunner {
           chargedUsd: events.chargedUsd,
         };
         await whenFree(systemClock, "commit turn", () =>
-          commitTurn(
-            this.deps.store,
-            commit,
-            this.deps.tasks,
-            this.deps.events,
-          ),
+          this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
         );
         await whenFree(systemClock, "save session", () => events.saveTotals());
         return { status: "done", output: result.text };

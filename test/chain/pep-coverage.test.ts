@@ -279,7 +279,8 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the code tool's handler, called by core:execute",
   "src/core/app/capability-tool.ts":
     "the capability tool's handler, called by core:execute",
-  "src/core/app/commit.ts": "commits a turn's held effects",
+  "src/core/engine/commit-turn/commit-turn.use-case.ts":
+    "commits a turn's held effects",
   "src/core/task/commands/change-tasks/change-tasks.use-case.ts":
     "applies and announces; its callers are listed here too",
   "src/core/task/commands/create-task/create-task.use-case.ts":

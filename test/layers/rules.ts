@@ -190,9 +190,18 @@ export function classify(file: string): Place {
   const inCore = /^src\/core\/([^/]+)\/(.+)$/.exec(file);
   if (inCore?.[1] && inCore[2]) {
     const [, entity, rest] = inCore;
-    if (entity === "shared" || entity === "engine") {
-      return { layer: entity, entityFirst: true };
+    if (entity === "engine") {
+      // A use case of the engine is a folder of its own, with its port beside it.
+      const useCase = /^([^/]+)\/[^/]+\.(?:command|use-case|port)\.ts$/.exec(
+        rest,
+      )?.[1];
+      return {
+        layer: entity,
+        entityFirst: true,
+        ...(useCase !== undefined && { useCase }),
+      };
     }
+    if (entity === "shared") return { layer: entity, entityFirst: true };
     const place = entityShape(rest);
     return place ? { ...place, entity } : { layer: "unplaced" };
   }
@@ -571,7 +580,7 @@ function folderNeeds(
   }
   if (
     place.useCase &&
-    ["command", "query", "use-case"].includes(suffix ?? "") &&
+    ["command", "query", "use-case", "port"].includes(suffix ?? "") &&
     name !== `${place.useCase}.${suffix}`
   ) {
     return place.useCase;
@@ -589,6 +598,9 @@ function suffixFits(suffix: string, place: Place): boolean {
       layer === "shared" ||
       layer === "engine"
     );
+  }
+  if (layer === "engine" && place.useCase) {
+    return ["command", "use-case", "port"].includes(suffix);
   }
   switch (suffix) {
     case "command":
@@ -938,7 +950,7 @@ export function missingTests(
   const out = Object.keys(files).flatMap((file) => {
     const { entity, feature, useCase } = classify(file);
     if (!useCase || !file.endsWith(".use-case.ts")) return [];
-    const test = `test/core/${entity ?? feature}/${useCase}.test.ts`;
+    const test = `test/core/${entity ?? feature ?? "engine"}/${useCase}.test.ts`;
     return written.has(test) ? [] : [`untested: ${file} -> ${test}`];
   });
   return out.sort();

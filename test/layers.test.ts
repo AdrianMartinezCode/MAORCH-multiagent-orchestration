@@ -761,6 +761,30 @@ it("pruning keeps only the listed files that are still legacy", () => {
   expect(pruneLegacy(files, listed)).toEqual(["src/ports/a.ts"]);
 });
 
+it("a use case of the engine is a folder with its command and its port", () => {
+  const folder = "src/core/engine/end-turn";
+  const port = `${folder}/end-turn.port.ts`;
+  const command = `${folder}/end-turn.command.ts`;
+  const useCase = `${folder}/end-turn.use-case.ts`;
+  const route = "src/adapters/in/http/turn/end-turn.route.ts";
+  const files = {
+    [port]:
+      "export interface EndTurnPort extends UseCase<EndTurnCommand, void> {}",
+    [command]: "export class EndTurnCommand {}",
+    [useCase]: "export class EndTurnUseCase implements EndTurnPort {}",
+    [route]: importing(route, [port, command, useCase]),
+    "src/core/engine/other/end-turn.command.ts":
+      "export class EndTurnCommand {}",
+  };
+  expect(findViolations(files)).toEqual([
+    "folder: src/core/engine/other/end-turn.command.ts -> other",
+    `import: ${route} -> ${useCase}`,
+  ]);
+  expect(missingTests(files, [])).toEqual([
+    `untested: ${useCase} -> test/core/engine/end-turn.test.ts`,
+  ]);
+});
+
 it("a class in commands, queries or engine needs a kind suffix", () => {
   expectNames("suffix", [
     [`${UC}/create-task.ts`, "class CreateTask {}", "none"],

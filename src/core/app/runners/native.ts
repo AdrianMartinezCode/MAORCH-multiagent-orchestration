@@ -9,6 +9,7 @@ import type {
   CapabilityGateway,
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
+import { CommitTurnCommand } from "../../engine/commit-turn/commit-turn.command.ts";
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
 import { stepDecision } from "../../gate/domain/model/gate-result.ts";
@@ -37,13 +38,14 @@ import type { TurnStep } from "../../turn/domain/model/turn-step.ts";
 import {
   type ActStore,
   type ApprovalUseCases,
+  type CommitStore,
+  type CommitTasks,
   type EntityDeps,
   type Outgoing,
   runTool,
   type TaskReads,
 } from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
 import {
   type PluginsEnvSource,
@@ -388,7 +390,7 @@ export async function runTurn(
     taskOps: fx.taskOps,
   };
   await whenFree(deps.clock, "commit turn", () =>
-    commitTurn(deps.store, commit, deps.tasks, deps.events),
+    deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
   ).catch(charged);
   return { output };
 }

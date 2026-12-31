@@ -4,11 +4,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { type CommitTasks, commitTurn } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
+import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
+import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
@@ -39,8 +40,8 @@ const PREFLIGHT_TOOL = "agentbus_preflight";
 
 export type AntigravityRunnerDeps = {
   store: ClaudeStore;
-  /** What the turn's commit asks of the task entity. */
-  tasks: CommitTasks;
+  /** What ends a turn. */
+  tasks: { commitTurn: CommitTurnPort };
   turns: TurnRegistry;
   /** Port of the server that serves `/gate/antigravity` and `/mcp`. */
   port: number;
@@ -188,7 +189,7 @@ export class AntigravityRunner implements AgentRunner {
             metrics,
           };
           await whenFree(systemClock, "commit turn", () =>
-            commitTurn(store, commit, this.deps.tasks, this.deps.events),
+            this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
           );
           return { status: "done", output: result.response };
         }

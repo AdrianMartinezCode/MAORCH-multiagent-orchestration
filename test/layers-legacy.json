@@ -7,7 +7,6 @@
   "src/core/app/chain/run.ts",
   "src/core/app/chain/types.ts",
   "src/core/app/code-tool.ts",
-  "src/core/app/commit.ts",
   "src/core/app/context.ts",
   "src/core/app/dispatcher.ts",
   "src/core/app/loop.ts",

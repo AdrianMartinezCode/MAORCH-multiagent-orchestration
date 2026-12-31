@@ -2,6 +2,7 @@ import { registry } from "../../features/registry.ts";
 import type {
   FeatureRepositories,
   Repositories,
+  Store,
   Transactional,
 } from "../../ports/store/store.ts";
 import type { AgentTool } from "../agent/domain/model/agent-code.ts";
@@ -25,17 +26,21 @@ import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending
 import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-rejected-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
+import type { CommitTurnPort } from "../engine/commit-turn/commit-turn.port.ts";
 import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../gate/ports/out/action.policy.ts";
+import type { AuditLog } from "../gate/ports/out/audit.log.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { SendMessagePort } from "../message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
 import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { ListPluginsPort } from "../plugin/ports/in/list-plugins.port.ts";
 import type { NewQuestion } from "../question/domain/model/question.ts";
+import type { AskQuestionsPort } from "../question/ports/in/ask-questions.port.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { EventPublisher } from "../shared/event.publisher.ts";
 import type { IdGenerator } from "../shared/id.generator.ts";
@@ -46,6 +51,7 @@ import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-f
 import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
+import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts";
 import type { ToolCall } from "../turn/domain/model/tool-call.ts";
 import type { WorkflowRepository } from "../workflow/ports/out/workflow.repository.ts";
 import { CORE_STEPS } from "./chain/core-steps.ts";
@@ -66,6 +72,22 @@ export type ActStore = Pick<
   FeatureRepositories;
 
 /** What entry points and tool calls ask of the approvals (ADR 0206). */
+/** What a turn's end writes to, until the runners move to `engine` (E7). */
+export type CommitStore = Pick<MessageQueue, "complete"> & AuditLog & Store;
+
+/**
+ * What a runner that can also write through its tools is given to end a turn:
+ * the engine's use case, and the ports a turn's tools ask.
+ */
+export type CommitTasks = {
+  sendMessage: SendMessagePort;
+  askQuestions: AskQuestionsPort;
+  applyTaskChanges: ApplyTaskChangesPort;
+  settleTaskRun: SettleTaskRunPort;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+  commitTurn: CommitTurnPort;
+};
+
 export type ApprovalUseCases = {
   settle: SettleApprovalPort;
   decide: DecideApprovalPort;
