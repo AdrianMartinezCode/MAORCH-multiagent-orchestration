@@ -495,6 +495,7 @@ export class TasksWorld {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store),
       agents: (id) =>
         existsSync(join(this.agentsDir, id)) ? this.loadAgent(id) : undefined,
       instantiated: () =>

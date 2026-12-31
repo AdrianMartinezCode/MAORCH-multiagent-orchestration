@@ -100,6 +100,7 @@ describe("a task that stalls after a timeout and a resume", () => {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store: h.store,
+      tasks: taskPorts(h.store),
       agents: (id) => agents.get(id),
       runners: { native },
       gate: prolog(join(h.root, "agents")).gate,
@@ -643,6 +644,7 @@ describe("work that is not stuck is left alone", () => {
     const runner = new Dispatcher({
       clock: systemClock,
       store: h.store,
+      tasks: taskPorts(h.store),
       agents: (id) => agents.get(id),
       runners: {},
       gate: () => Promise.resolve(rulesError),

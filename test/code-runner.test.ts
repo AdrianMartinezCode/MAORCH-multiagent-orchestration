@@ -42,6 +42,7 @@ beforeEach(() => {
   dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: {
       code: new CodeRunner({

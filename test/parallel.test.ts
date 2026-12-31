@@ -67,6 +67,7 @@ function dispatcher(events?: EventPublisher) {
   return new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, events),
     agents: (id) => loadAgents(dir).find((a) => a.id === id),
     instantiated: () =>
       loadAgents(dir).flatMap((a: Agent) =>

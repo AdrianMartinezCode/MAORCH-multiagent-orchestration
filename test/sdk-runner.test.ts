@@ -139,6 +139,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: { "claude-sdk": runner },
     gate,
@@ -665,6 +666,7 @@ describe("runner kinds", () => {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store),
       agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
       runners: { "claude-cli": fake("cli"), "claude-sdk": fake("sdk") },
       gate: prolog(agentsDir).gate,

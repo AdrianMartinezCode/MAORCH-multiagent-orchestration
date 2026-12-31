@@ -68,6 +68,7 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     runners: { "claude-sdk": native },
     gate,

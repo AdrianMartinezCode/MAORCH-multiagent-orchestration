@@ -12,6 +12,7 @@ import type { Envelope } from "../src/core/domain/types.ts";
 import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 // A locked database around the dispatcher's writes about claimed messages (ADR 0187).
 
@@ -89,10 +90,12 @@ function start(
     opts.rule
       ? { decision: "deny", rule: opts.rule }
       : { decision: "allow", rule: "test" };
+  const locked = lockedStore();
   const dispatcher = new Dispatcher({
     // Retries and queue polls come around at once.
     clock: { ...testClock(), sleep: () => sleep(1) },
-    store: lockedStore(),
+    store: locked,
+    tasks: taskPorts(locked),
     agents: (id) =>
       ({
         id,

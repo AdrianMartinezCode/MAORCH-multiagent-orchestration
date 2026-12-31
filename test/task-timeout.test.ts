@@ -86,6 +86,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store: h.store,
+    tasks: taskPorts(h.store),
     agents: (id) => agents.get(id),
     runners: { native },
     gate: prolog(join(h.root, "agents")).gate,

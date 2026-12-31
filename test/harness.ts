@@ -115,6 +115,7 @@ export class Harness {
     const runner = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store, opts.events),
       agents: (id) => agents.get(id),
       runners: { native },
       gate,
