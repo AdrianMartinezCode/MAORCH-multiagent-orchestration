@@ -272,7 +272,6 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the capability tool's handler, called by core:execute",
   "src/core/app/task-service.ts":
     "apply, reached only from the gated effect thunk",
-  "src/core/app/tasks.ts": "where applyTaskOps is defined",
   "src/core/app/commit.ts": "commits a turn's held effects",
   "src/features/tasks/app/execute.ts":
     "the task tools' effect, called only by core:execute",
@@ -288,7 +287,7 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
 };
 const EFFECT_WRITE =
-  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|applyTaskOps\(|applyTaskChanges\s*\.execute\(|session\.call\(|tool\.run\(/;
+  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|applyTaskChanges\s*\.execute\(|session\.call\(|tool\.run\(/;
 
 it("effects are written only where the allow-list says", () => {
   const root = join(import.meta.dirname, "..", "..");

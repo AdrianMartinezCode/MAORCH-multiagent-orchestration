@@ -2,7 +2,9 @@
 // the class under test gets, or what the use cases announce is lost.
 
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Store } from "../../src/ports/store/store.ts";
@@ -28,3 +30,9 @@ export const recordToolCalls = (store: Store, events: EventPublisher) => {
     );
   });
 };
+
+/** Applies task changes as a committing turn does, without a turn. */
+export const applyChanges = (store: Store, changes: TaskChange[]) =>
+  taskPorts(store).applyTaskChanges.execute(
+    new ApplyTaskChangesCommand(changes),
+  );

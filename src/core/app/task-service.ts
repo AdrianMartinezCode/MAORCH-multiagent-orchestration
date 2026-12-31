@@ -1,6 +1,6 @@
 // Task actions for callers outside a turn: outside Claude sessions through
 // `/mcp/external` (ADR 0066), and later the page. Agents use the same ops
-// through their tools (src/act.ts); both end in `applyTaskOps`.
+// through their tools (src/act.ts); both end in the `apply-task-changes` use case.
 
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";

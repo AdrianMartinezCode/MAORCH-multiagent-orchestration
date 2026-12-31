@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { applyTaskOps } from "../src/core/app/tasks.ts";
+import { applyChanges } from "./support/tasks.ts";
 
 let store: SqliteStore;
 
@@ -33,7 +33,7 @@ describe("thread titles", () => {
   });
 
   it("titles a task thread by its input, not by the Workspace line", () => {
-    applyTaskOps(store, [
+    applyChanges(store, [
       {
         op: "create",
         id: "t_ws1",
@@ -47,7 +47,7 @@ describe("thread titles", () => {
   });
 
   it("titles a workflow run by its request, not by the Workflow header", () => {
-    applyTaskOps(store, [
+    applyChanges(store, [
       {
         op: "create",
         id: "t_wf1",

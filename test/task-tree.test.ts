@@ -3,14 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
 import { listTasks } from "../src/core/app/queries/task-views.ts";
-import { applyTaskOps } from "../src/core/app/tasks.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskRelation } from "../src/core/task/domain/model/task-relation.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { applyChanges, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -67,7 +66,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
   it("a caller's cancel stops every open task below, without notices into them", () => {
     tree();
     const { cancelled } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_root", by: "external:desk" },
       ]),
     );
@@ -118,7 +117,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const [first] = queuedIn("t_root");
     h.store.fail(first?.id as string, "its turn is over");
     const { queued } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_a", by: "external:desk" },
       ]),
     );
@@ -133,7 +132,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
   it("does not tell a requester about its own cancel", () => {
     tree();
     const { queued } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_a", by: "planner", thread: "task:t_root" },
       ]),
     );
@@ -146,7 +145,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const [first] = queuedIn("t_root");
     h.store.fail(first?.id as string, "its turn is over");
     const { queued } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_a", by: "planner", thread: "chat" },
       ]),
     );

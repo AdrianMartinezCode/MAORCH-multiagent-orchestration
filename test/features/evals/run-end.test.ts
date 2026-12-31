@@ -5,12 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { taskPorts } from "../../support/tasks.ts";
+import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";
 import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import { applyTaskOps } from "../../../src/core/app/tasks.ts";
 import { findStalled } from "../../../src/core/app/watchdog.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
@@ -91,7 +90,7 @@ describe("the run starter's end message", () => {
   const world = () => {
     const store = new SqliteStore(join(tmp, `${Math.random()}.db`));
     store.transaction(() =>
-      applyTaskOps(store, [
+      applyChanges(store, [
         {
           op: "create",
           id: "t_lead",
@@ -235,7 +234,7 @@ describe("the run starter's end message", () => {
     let finish: (r: RunReport) => void = () => {};
     leadTurn(w, new Promise<RunReport>((r) => (finish = r)));
     w.store.transaction(() =>
-      applyTaskOps(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
+      applyChanges(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
     );
     finish(report());
     await settle();
@@ -302,7 +301,7 @@ describe("the run starter's end message", () => {
   it("posts nothing to a task that is already over", async () => {
     const w = world();
     w.store.transaction(() =>
-      applyTaskOps(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
+      applyChanges(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
     );
     runStarterFor(w.deps, w.fake(Promise.resolve(report())))("builder", {
       createdBy: "eval-lead",
