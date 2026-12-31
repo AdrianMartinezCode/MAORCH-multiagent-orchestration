@@ -6,7 +6,7 @@ import type { RecordTaskToolCallCommand } from "./record-task-tool-call.command.
 /** Stores each tool call made in a task's thread as a `tool.called` event. */
 export class RecordTaskToolCallUseCase implements RecordTaskToolCallPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<TaskRepository, "ofThread" | "append">,
     private readonly queue: Pick<MessageQueue, "get">,
   ) {}
 

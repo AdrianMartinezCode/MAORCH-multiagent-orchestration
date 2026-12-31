@@ -5,6 +5,7 @@ import { emitCancelled } from "../../../app/dismiss.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
+import { stoppedRun, threadBusy } from "../../domain/model/task-run.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../../ports/in/fail-task-run.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
@@ -14,15 +15,15 @@ import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-calle
 import type { FailTaskRunCommand } from "./fail-task-run.command.ts";
 
 /**
- * When a turn in a task's thread did not commit. A released message that used
- * its last attempt is failed now rather than on the next claim, so the task
- * fails with its real error. When the thread has nothing left, the task fails.
- * A turn the runner's timer stopped (`timedOut`) is resumed once; the second
- * one fails the task even with attempts left (ADR 0116).
+ * When a turn in a task's thread did not commit: does what `stoppedRun` says of
+ * its message and task. When the thread has nothing left, the task fails.
  */
 export class FailTaskRunUseCase implements FailTaskRunPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<
+      TaskRepository,
+      "ofThread" | "eventsOfType" | "append" | "get"
+    >,
     private readonly queue: Pick<MessageQueue, "maxAttempts" | "get" | "fail">,
     private readonly threads: Pick<ThreadQueries, "threadMessages">,
     private readonly unitOfWork: UnitOfWork,
@@ -41,48 +42,42 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
     if (!task) return;
     const ended: CancelledThread[] = [];
     const notice = this.unitOfWork.run(() => {
-      const stored = this.queue.get(message.id);
-      const timeout = timedOut && status === "released";
-      const count = timeout
-        ? this.tasks.eventsOfType(task.id, "run.timeout").length + 1
-        : 0;
-      // Resumed only when the message stays queued for another attempt. The
-      // event is written either way: a failed task with one keeps its worktree.
-      const resumed =
-        count === 1 &&
-        stored?.status === "queued" &&
-        stored.attempts < this.queue.maxAttempts;
-      if (timeout) {
+      const run = stoppedRun({
+        status,
+        timedOut,
+        earlierTimeouts: this.tasks.eventsOfType(task.id, "run.timeout").length,
+        stored: this.queue.get(message.id),
+        maxAttempts: this.queue.maxAttempts,
+      });
+      // Written resumed or not: a failed task with one keeps its worktree.
+      if (run.timeouts > 0) {
         this.tasks.append(task.id, "run.timeout", {
           messageId: message.id,
           agent: message.to,
           error,
-          count,
-          resumed,
+          count: run.timeouts,
+          resumed: run.resumed,
         });
       }
-      if (
-        status === "released" &&
-        stored?.status === "queued" &&
-        (count >= 2 || stored.attempts >= this.queue.maxAttempts)
-      ) {
-        this.queue.fail(message.id, error);
-      }
+      if (run.failMessage) this.queue.fail(message.id, error);
       this.tasks.append(task.id, "run.done", {
         messageId: message.id,
         agent: message.to,
         status,
         error,
       });
-      if (count >= 2) {
+      if (run.failTask) {
         const out = this.failTask.execute(
           new FailTaskCommand(task, timedOutTwice(error)),
         );
         ended.push(...out.ended);
         return out.notice;
       }
-      if (status === "cancelled" || this.busy(task.thread)) {
-        return resumed && this.tasks.get(task.id)?.state === "working"
+      if (
+        status === "cancelled" ||
+        threadBusy(this.threads.threadMessages(task.thread))
+      ) {
+        return run.resumed && this.tasks.get(task.id)?.state === "working"
           ? this.notifyTaskCaller.execute(
               new NotifyTaskCallerCommand(
                 task,
@@ -98,12 +93,5 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
     });
     emitCancelled({ events: this.events }, ended);
     if (notice) this.events.emit({ type: "message_queued", message: notice });
-  }
-
-  /** Whether the thread still has work queued or running. */
-  private busy(thread: string): boolean {
-    return this.threads
-      .threadMessages(thread)
-      .some((m) => m.status === "queued" || m.status === "claimed");
   }
 }

@@ -24,7 +24,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
   constructor(
     private readonly resolveTaskTarget: ResolveTaskTargetPort,
     private readonly checkTaskAction: CheckTaskActionPort,
-    private readonly definitions: Definitions,
+    private readonly definitions: Pick<Definitions, "spec">,
     /** Normalises the folder a new task names (ADR 0073). */
     private readonly resolveTaskWorkspace: ResolveTaskWorkspacePort,
     private readonly findDelegationFacts: FindDelegationFactsPort,
@@ -40,14 +40,12 @@ export class CreateTaskUseCase implements CreateTaskPort {
     const { agent, team } = this.resolveTaskTarget.execute(
       new ResolveTaskTargetQuery(command.agent),
     );
-    const wrong = this.checkTaskAction.execute(
+    this.checkTaskAction.execute(
       new CheckTaskActionQuery({ kind: "create_task", agent, input }, caller),
     );
-    if (wrong) throw new InvalidTaskError(wrong);
     const ws = this.resolveTaskWorkspace.execute(
       new ResolveTaskWorkspaceQuery(agent, command.workspace),
     );
-    if ("error" in ws) throw new InvalidTaskError(ws.error);
     const action = { kind: "create_task" as const, agent, input, ...ws };
     const facts = this.findDelegationFacts.execute(
       new FindDelegationFactsQuery(caller),
@@ -56,14 +54,11 @@ export class CreateTaskUseCase implements CreateTaskPort {
       new AuthorizeActionCommand(caller, action, origin, facts, team),
     );
     const id = this.ids.taskId();
-    const capped = newTaskBudget(
+    const budgetUsd = newTaskBudget(
       this.definitions.spec(agent)?.maxBudgetUsd,
       facts,
+      command.budgetUsd,
     );
-    const budgetUsd =
-      command.budgetUsd === undefined
-        ? capped
-        : Math.min(capped ?? command.budgetUsd, command.budgetUsd);
     this.changeTasks.execute(
       new ChangeTasksCommand([
         {

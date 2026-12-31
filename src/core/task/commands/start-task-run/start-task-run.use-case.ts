@@ -12,7 +12,7 @@ import type { StartTaskRunCommand } from "./start-task-run.command.ts";
  */
 export class StartTaskRunUseCase implements StartTaskRunPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<TaskRepository, "ofThread" | "append">,
     private readonly moveTask: MoveTaskPort,
   ) {}
 

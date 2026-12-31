@@ -1,9 +1,9 @@
 import type { Action } from "../../../domain/types.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
-import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
 import { TaskQuestionClosedError } from "../../domain/errors/task-question-closed.error.ts";
 import type { Task } from "../../domain/model/task.ts";
+import { stillAsks } from "../../domain/model/task-event.ts";
 import { replyVia, taskRelation } from "../../domain/model/task-relation.ts";
 import type { ChangeTasksPort } from "../../ports/in/change-tasks.port.ts";
 import type { CheckTaskActionPort } from "../../ports/in/check-task-action.port.ts";
@@ -30,10 +30,7 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
   }: ReplyTaskCommand): Promise<Task> {
     const action: Action = { kind: "reply_task", taskId, message };
     this.checkAsked(taskId, asked);
-    const wrong = this.checkTaskAction.execute(
-      new CheckTaskActionQuery(action, caller),
-    );
-    if (wrong) throw new InvalidTaskError(wrong);
+    this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     // Its own task or one below it; the gate decides on another's (ADR 0114).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(
@@ -53,10 +50,7 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
   /** Refuses an answer to a question the task no longer asks. */
   private checkAsked(taskId: string, asked?: number): void {
     if (asked === undefined || !this.tasks.get(taskId)) return;
-    const last = this.tasks
-      .events(taskId, 0, 100_000)
-      .findLast((e) => e.type === "task.state");
-    if (last?.seq !== asked || last.data.state !== "input-required") {
+    if (!stillAsks(this.tasks.events(taskId, 0, 100_000), asked)) {
       throw new TaskQuestionClosedError(taskId);
     }
   }

@@ -7,7 +7,7 @@ import type { MoveTaskCommand } from "./move-task.command.ts";
 /** Runs inside the caller's transaction: the task and its event go together. */
 export class MoveTaskUseCase implements MoveTaskPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<TaskRepository, "get" | "save" | "append">,
     private readonly clock: Pick<Clock, "now">,
   ) {}
 

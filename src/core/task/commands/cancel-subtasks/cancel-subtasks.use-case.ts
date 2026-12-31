@@ -18,7 +18,7 @@ import type { CancelSubtasksCommand } from "./cancel-subtasks.command.ts";
  */
 export class CancelSubtasksUseCase implements CancelSubtasksPort {
   constructor(
-    private readonly tasks: TaskRepository,
+    private readonly tasks: Pick<TaskRepository, "children">,
     private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "cancelThread">,
     private readonly approvals: ApprovalStore,

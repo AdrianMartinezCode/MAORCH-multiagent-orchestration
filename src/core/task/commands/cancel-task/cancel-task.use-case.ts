@@ -1,7 +1,6 @@
 import type { Action } from "../../../domain/types.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
-import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
 import type { Task } from "../../domain/model/task.ts";
 import { taskRelation } from "../../domain/model/task-relation.ts";
 import type { CancelTaskPort } from "../../ports/in/cancel-task.port.ts";
@@ -22,10 +21,7 @@ export class CancelTaskUseCase implements CancelTaskPort {
 
   async execute({ caller, taskId, origin }: CancelTaskCommand): Promise<Task> {
     const action: Action = { kind: "cancel_task", taskId };
-    const wrong = this.checkTaskAction.execute(
-      new CheckTaskActionQuery(action, caller),
-    );
-    if (wrong) throw new InvalidTaskError(wrong);
+    this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     // Its own task or one below it; the gate decides on another's (ADR 0090).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(

@@ -2,6 +2,7 @@
 import type { Caller } from "../../../domain/caller.ts";
 import type { Task } from "../../domain/model/task.ts";
 import { milestoneLine } from "../../domain/model/task-milestone.ts";
+import { taskRelation } from "../../domain/model/task-relation.ts";
 import type { ReadTaskFeedPort } from "../../ports/in/read-task-feed.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import type { ReadTaskFeedQuery } from "./read-task-feed.query.ts";
@@ -35,6 +36,6 @@ export class ReadTaskFeedUseCase implements ReadTaskFeedPort {
 
   /** Whether `caller` created the task or one above it. */
   private concerns(caller: Caller, task: Task): boolean {
-    return this.tasks.chain(task.id).some((t) => t.requestedBy === caller);
+    return taskRelation(this.tasks.chain(task.id), caller) !== "other";
   }
 }

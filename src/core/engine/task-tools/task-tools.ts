@@ -1,4 +1,5 @@
 import type { FeatureTool } from "../../../features/types.ts";
+import { DomainError } from "../../shared/domain.error.ts";
 import { executeTask } from "./execute-task.ts";
 import { prepareTask, taskGateFacts } from "./prepare-task.ts";
 import { taskTerm, toTaskAction } from "./task-action.ts";
@@ -14,6 +15,19 @@ const WITH_FACTS = new Set([
 
 type Facts = NonNullable<ReturnType<typeof taskGateFacts>>;
 
+/**
+ * A refusal as the tool's error text: the one place a task tool turns a
+ * `DomainError` into an answer. Any other error passes through.
+ */
+export function refusalAsError<T>(run: () => T): T | { error: string } {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    throw e;
+  }
+}
+
 /** The six task tools, offered to every agent; each makes the kind it is named. */
 export const TASK_TOOLS: FeatureTool[] = TASK_TOOL_SPECS.map(
   ({ name, description, parameters }): FeatureTool => ({
@@ -23,7 +37,7 @@ export const TASK_TOOLS: FeatureTool[] = TASK_TOOL_SPECS.map(
     inputSchema: parameters as Record<string, unknown>,
     toAction: toTaskAction,
     term: taskTerm,
-    prepare: prepareTask,
+    prepare: (action, ctx) => refusalAsError(() => prepareTask(action, ctx)),
     ...(WITH_FACTS.has(name) && {
       facts: (action, ctx) => taskGateFacts(action, ctx) as Facts,
     }),
