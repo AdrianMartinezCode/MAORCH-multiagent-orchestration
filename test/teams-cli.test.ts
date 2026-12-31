@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../src/main/cli-main.ts";
+import { pluginRepo } from "./plugins-repo.ts";
 
 let root: string;
 
@@ -27,7 +28,10 @@ beforeEach(() => {
   for (const id of ["a", "b", "c", "solo"]) writeAgent(id);
 });
 
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 async function cli(...args: string[]) {
   const out: string[] = [];
@@ -93,5 +97,47 @@ describe("cli teams", () => {
     const { code, out } = await cli("teams");
     expect(code).toBe(0);
     expect(out).toEqual(["teams: none", "no team: a, b, c, solo"]);
+  });
+
+  it("lists an agent with a broken agent.md under no team", async () => {
+    writeAgent("broken");
+    writeFileSync(
+      join(root, "agents", "broken", "agent.md"),
+      "---\nmodel: [unclosed\n---\nYou are broken.\n",
+    );
+    const plain = await cli("teams");
+    expect(plain.code).toBe(0);
+    expect(plain.out).toEqual(["teams: none", "no team: a, b, broken, c, solo"]);
+    const json = await cli("teams", "--json");
+    expect(json.code).toBe(0);
+    expect(json.out).toEqual([
+      JSON.stringify(
+        { teams: [], errors: [], noTeam: ["a", "b", "broken", "c", "solo"] },
+        null,
+        2,
+      ),
+    ]);
+  });
+
+  it("leaves out a registered plugin's agents and teams", async () => {
+    const home = join(root, "home");
+    vi.stubEnv("HOME", home);
+    expect((await cli("plugins", "add", pluginRepo(home))).code).toBe(0);
+    // The same run does load the plugin when a command looks at plugins.
+    expect((await cli("plugins")).out).toContainEqual(
+      expect.stringMatching(/^ {2}agents: .*audio\.mixer/),
+    );
+    const plain = await cli("teams");
+    expect(plain.code).toBe(0);
+    expect(plain.out).toEqual(["teams: none", "no team: a, b, c, solo"]);
+    const json = await cli("teams", "--json");
+    expect(json.code).toBe(0);
+    expect(json.out).toEqual([
+      JSON.stringify(
+        { teams: [], errors: [], noTeam: ["a", "b", "c", "solo"] },
+        null,
+        2,
+      ),
+    ]);
   });
 });
