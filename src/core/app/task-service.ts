@@ -40,7 +40,7 @@ import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
 import type { ChainState, EffectSink } from "./chain/types.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { listTasks as listTaskLines } from "./queries/task-views.ts";
-import { siblingSpec, taskFacts, withTaskWorkspace } from "./task-guards.ts";
+import { taskFacts, withTaskWorkspace } from "./task-guards.ts";
 import { applyTaskOps, taskActionError } from "./tasks.ts";
 
 /**
@@ -237,7 +237,7 @@ export async function createTask(
   await gated(deps, caller, action, facts, team, () => {
     id = deps.ids.taskId();
     const capped = newTaskBudget(
-      siblingSpec(deps.definitions, agent)?.maxBudgetUsd,
+      deps.definitions.spec(agent)?.maxBudgetUsd,
       facts,
     );
     const budgetUsd =

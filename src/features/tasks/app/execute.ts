@@ -3,7 +3,6 @@ import type {
   ChainState,
 } from "../../../core/app/chain/types.ts";
 import { listTasks, subtasksOf } from "../../../core/app/queries/task-views.ts";
-import { siblingSpec } from "../../../core/app/task-guards.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
 import { replyVia } from "../../../core/task/domain/model/task-relation.ts";
@@ -29,7 +28,7 @@ export function executeTask(
       const id = ctx.ids.taskId();
       const parent = Task.idOf(trigger.thread);
       const budgetUsd = newTaskBudget(
-        siblingSpec(ctx.definitions, task.agent)?.maxBudgetUsd,
+        ctx.definitions.spec(task.agent)?.maxBudgetUsd,
         facts ?? {},
       );
       ctx.taskOps.push({

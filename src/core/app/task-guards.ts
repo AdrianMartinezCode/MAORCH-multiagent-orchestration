@@ -5,7 +5,7 @@ import type { TaskFacts } from "../../ports/gate.ts";
 import type { Repositories } from "../../ports/store/store.ts";
 import type { Workspace } from "../../ports/workspace.ts";
 import type { Caller } from "../domain/caller.ts";
-import type { Action, AgentSpec } from "../domain/types.ts";
+import type { Action } from "../domain/types.ts";
 import { Task } from "../task/domain/model/task.ts";
 import { budgetLeft } from "../task/domain/model/task-budget.ts";
 
@@ -28,11 +28,6 @@ export function taskFacts(
   };
 }
 
-/** The spec of another agent in the same folder, or null if it does not load. */
-export function siblingSpec(defs: Definitions, id: string): AgentSpec | null {
-  return defs.spec(id);
-}
-
 type CreateTask = Extract<Action, { kind: "create_task" }>;
 
 /**
@@ -44,7 +39,7 @@ export function withTaskWorkspace(
   defs: Definitions,
   action: CreateTask,
 ): { action: CreateTask } | { error: string } {
-  const target = siblingSpec(defs, action.agent);
+  const target = defs.spec(action.agent);
   if (!target) return { action };
   const ws = workspace.taskWorkspace(
     defs.root.repoDir,

@@ -6,7 +6,6 @@
 // app/self-measures.ts; this file wires them to a call.
 import { APPROVED_RULE } from "../../../../../core/app/approvals.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
-import { siblingSpec } from "../../../../../core/app/task-guards.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import { newTaskBudget } from "../../../../../core/task/domain/model/task-budget.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
@@ -657,7 +656,7 @@ function execute(
         },
         (agent) =>
           newTaskBudget(
-            siblingSpec(ctx.definitions, agent)?.maxBudgetUsd,
+            ctx.definitions.spec(agent)?.maxBudgetUsd,
             state.facts ?? {},
           ),
         approved,
