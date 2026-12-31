@@ -47,6 +47,7 @@ import {
   type SweepTip,
   scannedPush,
 } from "./sweep-plan.ts";
+import { expireSaved, type SavedCommit, saveCommit } from "./sweep-saved.ts";
 import { markRemoving } from "./worktree.ts";
 
 export type ApplyDeps = {
@@ -93,6 +94,8 @@ export type SweepEntry = {
   };
   /** Where `runs/` or `data/browser/` were moved. */
   movedTo?: string;
+  /** The refs that keep the deleted commits for 30 days. */
+  saved?: string[];
 };
 
 export type SweepReport = {
@@ -326,8 +329,36 @@ async function afterFailedRemoval(
 }
 
 /**
+ * Saves what removing the item would leave without a hold: the branch to be
+ * deleted and a detached HEAD. Rejects when a ref cannot be written and read
+ * back. A changed branch or HEAD is found after this, and keeps the item.
+ */
+async function saveDeleted(
+  deps: ApplyDeps,
+  item: SweepItem,
+  dir: string,
+): Promise<string[]> {
+  const { folder, path, branch, head } = item;
+  const commits: SavedCommit[] = [];
+  if (branch) {
+    const { name, sha } = branch;
+    commits.push({ name, folder, path, sha, detached: false });
+  }
+  if (path !== null && head?.branch === null && head.sha !== null) {
+    const { sha } = head;
+    commits.push({ name: folder, folder, path, sha, detached: true });
+  }
+  const refs: string[] = [];
+  for (const commit of commits) {
+    refs.push(await saveCommit(dir, commit, deps.now?.() ?? Date.now()));
+  }
+  return refs;
+}
+
+/**
  * Removes the worktree, without `--force`, then the branch if it has not
- * moved. `ensureWorktree` refuses the folder meanwhile.
+ * moved, after saving their commits. `ensureWorktree` refuses the folder
+ * meanwhile.
  */
 async function removeItem(
   deps: ApplyDeps,
@@ -339,6 +370,8 @@ async function removeItem(
   if (!name) return kept("not a name the sweep removes");
   const remote = await recheckRemote(deps, item, dir, agents);
   if ("keep" in remote) return kept(remote.keep);
+  // Before the last reads, so that nothing slow comes between them and a change.
+  const saved = await saveDeleted(deps, item, dir);
   const release = markRemoving(item.folder);
   try {
     const check = await recheckLocal(deps, item, name, dir, remote.times);
@@ -380,7 +413,7 @@ async function removeItem(
         result.reason += `; the branch was kept: ${message(error)}`;
       }
     }
-    return { ...result, deleted };
+    return { ...result, deleted, saved };
   } finally {
     release();
   }
@@ -561,6 +594,11 @@ export async function applySweep(
       report.totals[entry.action]++;
       await appendFile(deps.reportPath, `${JSON.stringify(entry)}\n`);
     }
+  }
+  for (const repo of plan.knownRepos) {
+    if (deps.signal?.aborted) break;
+    // A repo whose refs cannot be read or deleted keeps them.
+    await expireSaved(repo, deps.now?.() ?? Date.now()).catch(() => {});
   }
   return report;
 }
