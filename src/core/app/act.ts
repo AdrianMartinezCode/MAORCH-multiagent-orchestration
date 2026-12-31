@@ -22,7 +22,6 @@ import type { ListAgentsPort } from "../agent/ports/in/list-agents.port.ts";
 import type { ListTeamsPort } from "../agent/ports/in/list-teams.port.ts";
 import type { LoadTeamsPort } from "../agent/ports/in/load-teams.port.ts";
 import type { ResolveAddressPort } from "../agent/ports/in/resolve-address.port.ts";
-import type { ResolveTaskTargetPort } from "../agent/ports/in/resolve-task-target.port.ts";
 import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
 import type { CapabilitySession } from "../agent/ports/out/capability.gateway.ts";
 import type { CheckApprovalGrantPort } from "../approval/ports/in/check-approval-grant.port.ts";
@@ -93,8 +92,19 @@ export type AgentUseCases = {
   listTeams: ListTeamsPort;
   list: ListAgentsPort;
   resolveAddress: ResolveAddressPort;
-  resolveTaskTarget: ResolveTaskTargetPort;
 };
+
+/** The agent queries a turn's tools use. */
+export type TurnAgentQueries = Pick<
+  AgentUseCases,
+  | "find"
+  | "exists"
+  | "listSpecs"
+  | "loadTeams"
+  | "listTeams"
+  | "list"
+  | "resolveAddress"
+>;
 
 /** What every entry point and turn gets of the project: its agents, teams, plugins, workflows and folders. */
 export type EntityDeps = {
@@ -173,7 +183,7 @@ export type ActContext = {
   plugins?: PluginsEnv;
   /** The task this turn works on, for the plugin tools (ADR 0160). */
   task?: TaskContext;
-} & EntityDeps;
+} & Omit<EntityDeps, "agents"> & { agents: TurnAgentQueries };
 
 export type ToolOutcome = { content: string; decision?: GateResult };
 

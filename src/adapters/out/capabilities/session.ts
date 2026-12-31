@@ -155,12 +155,17 @@ export class CapabilitySession {
   }
 }
 
-/** The `CapabilityGateway` port: servers as child processes, or what `connect` starts (tests). */
-export function capabilityHost(
-  connect: CapabilityConnector = stdioConnector,
-): CapabilityGateway {
-  return {
-    open: (spec) => CapabilitySession.open(spec, connect),
-    prompt: capabilityPrompt,
-  };
+/** MCP servers as child processes, or what `connect` starts (tests). */
+export class McpCapabilityGateway implements CapabilityGateway {
+  constructor(private readonly connect: CapabilityConnector = stdioConnector) {}
+
+  open(
+    spec: Parameters<CapabilityGateway["open"]>[0],
+  ): Promise<CapabilitySession> {
+    return CapabilitySession.open(spec, this.connect);
+  }
+
+  prompt(spec: Parameters<CapabilityGateway["prompt"]>[0]): string {
+    return capabilityPrompt(spec);
+  }
 }

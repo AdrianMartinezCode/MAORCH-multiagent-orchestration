@@ -5,7 +5,7 @@ import {
   AntigravityRunner,
   type AntigravityRunnerDeps,
 } from "../adapters/out/antigravity/runner.ts";
-import { capabilityHost } from "../adapters/out/capabilities/session.ts";
+import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
 import { defaultWorktreesDir } from "../adapters/out/claude/instances.ts";
 import {
   ClaudeCodeRunner,
@@ -162,7 +162,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   const entities = entityDeps(agentsDir, pluginRoots, opts.memoryDir);
   const workspace = gitWorkspace;
-  const capabilities = capabilityHost();
+  const capabilities = new McpCapabilityGateway();
   const port = opts.port === 0 ? await freePort() : opts.port;
   events.subscribe((e) => {
     if (e.type !== "tool_result") return;

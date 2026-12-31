@@ -248,12 +248,13 @@ export async function main(
     ids: systemIds,
     message,
   });
+  const entities = entitiesOf(values.agents, values.db, io, values.memory);
   const ctx: CommandContext = {
     store,
     tasks,
     approvals,
     db: values.db,
-    ...entitiesOf(values.agents, values.db, io, values.memory),
+    ...entities,
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -378,10 +379,9 @@ export async function main(
             err: io.err,
             taskDeps: () =>
               taskDeps(
-                { ...ctx, tasks, approvals },
+                { store, tasks, approvals, entities },
                 values.db,
                 values.worktrees,
-                values.memory,
               ),
           },
           rest,
@@ -482,16 +482,18 @@ async function taskDeps(
     store,
     tasks,
     approvals,
-    agentsDir,
-  }: Pick<CommandContext, "store" | "agentsDir"> & {
+    entities,
+  }: Pick<CommandContext, "store"> & {
     approvals: FeatureDeps["approvals"];
     tasks: TaskLifecycleModule & QuestionModule;
+    entities: ReturnType<typeof entitiesOf>;
   },
   db: string,
   worktreesDir?: string,
-  memoryDir?: string,
 ): Promise<FeatureDeps> {
-  const { serverRoot } = corePluginRoot(agentsDir);
+  const { agentsDir } = entities;
+  const { serverRoot } = entities.projectRoot;
+  // Throws on an unreadable registry: no task starts without its plugins' rules.
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
@@ -500,7 +502,6 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
-  const entities = entityDeps(agentsDir, plugins, memoryDir);
   return {
     store,
     approvals,

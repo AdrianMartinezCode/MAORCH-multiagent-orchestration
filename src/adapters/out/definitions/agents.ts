@@ -27,7 +27,7 @@ export function specsAt(specs: AgentSpec[], workspace: string): AgentSpec[] {
 }
 
 /**
- * One `Agent` per subfolder of `root` that has an `agent.md`, sorted by id.
+ * One folder reader per subfolder of `root` that has an `agent.md`, sorted by id.
  * `pluginRoot` names the plugin the folder belongs to (core's when unset).
  */
 export function loadAgents(

@@ -68,11 +68,11 @@ export type AgentSpec = {
   team?: TeamId;
   /** Its role in that team (ADR 0096). */
   teamRole?: TeamRole;
-  /** The team block for the system message, built by Agent.load (ADR 0096). */
+  /** The team block for the system message, built when the spec is loaded (ADR 0096). */
   teamContext?: string;
   /** Workflows it may read, resolved at load (ADR 0108). */
   workflows?: WorkflowDef[];
-  /** The `## Workflows` block for the system message, built by Agent.load (ADR 0108). */
+  /** The `## Workflows` block for the system message, built when the spec is loaded (ADR 0108). */
   workflowContext?: string;
   systemPrompt: string; // body of agent.md
   /** The agent's own `SOUL.md`, comments stripped (ADR 0097); absent when empty. */

@@ -26,7 +26,10 @@ export function threadRoutes(
     store: ThreadQueries &
       Pick<Repositories, "steps" | "tasks"> &
       FeatureRepositories;
-    workflows: EntityDeps["workflows"];
+    workflows: Pick<
+      EntityDeps["workflows"],
+      "workflows" | "workflow" | "workflowSteps"
+    >;
   },
 ): void {
   const { store } = deps;
