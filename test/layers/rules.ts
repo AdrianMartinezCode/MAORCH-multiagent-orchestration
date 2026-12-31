@@ -36,6 +36,9 @@
 //   in the folder of the entity that owns it, as far as its file name says.
 // - No file under adapters/in/mcp/ imports answer-question or confirm-answer:
 //   an outside session only relays an answer (ADR 0144).
+// - Only adapters/in/cli/ and main import grant-approvals, trust-answers,
+//   add-external-caller or remove-external-caller: nothing else changes who an
+//   outside caller is or what it may do (ADR 0093, 0146).
 // - Only main and adapters/out import a repository, reader or gateway of
 //   adapters/out: everything else asks a query.
 // - A *.use-case.ts class implements a …Port, a port in ports/in extends
@@ -841,6 +844,13 @@ const OUTSIDE_TOOLS = "src/adapters/in/mcp/";
 const HUMAN_ANSWER =
   /^src\/core\/question\/(?:ports\/in|commands)\/(?:answer-question|confirm-answer)[./]/;
 
+/** What changes an outside caller, its grant or trust: port, command and use case. */
+const CALLER_CHANGE =
+  /^src\/core\/external-caller\/(?:ports\/in|commands)\/(grant-approvals|trust-answers|add-external-caller|remove-external-caller)[./]/;
+
+/** Who may import one: the human's CLI, and `main`, which wires it. */
+const CHANGES_CALLERS = /^src\/(?:main|adapters\/in\/cli)\//;
+
 /** An implementation of an out port that reads or writes an entity. */
 const REPOSITORY =
   /^src\/(?:features\/[^/]+\/)?adapters\/out\/.*\.(?:repository|reader|gateway|queue)\.ts$/;
@@ -873,6 +883,15 @@ function srcViolations(
       }
       if (file.startsWith(OUTSIDE_TOOLS) && HUMAN_ANSWER.test(target)) {
         out.push(`outside-answer: ${file} -> ${target}`);
+      }
+      // A use case's own files import each other; no other core file may.
+      const changes = CALLER_CHANGE.exec(target)?.[1];
+      if (
+        changes !== undefined &&
+        changes !== CALLER_CHANGE.exec(file)?.[1] &&
+        !CHANGES_CALLERS.test(file)
+      ) {
+        out.push(`outside-grant: ${file} -> ${target}`);
       }
     } else if (!externalAllowed(from, external)) {
       out.push(`external: ${file} -> ${external}`);
