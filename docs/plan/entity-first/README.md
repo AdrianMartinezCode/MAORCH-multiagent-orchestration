@@ -29,9 +29,9 @@ The live server runs from the main checkout, which is not updated until the last
 
 | # | Epic | Contents | State |
 | --- | --- | --- | --- |
-| E0 | Ground | Standards land; `core/shared` base types; zod as a dependency; the layer test learns the new layout, names and kinds, with a list of legacy paths that only shrinks; a golden of the HTTP API and the MCP tool lists | |
-| E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | |
-| E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | |
+| E0 | Ground | Standards land; `core/shared` base types; zod as a dependency; the layer test learns the new layout, names and kinds, with a list of legacy paths that only shrinks; a golden of the HTTP API and the MCP tool lists | built, reviewed and verified |
+| E1 | Adapters in and out | `adapters/in/{http,mcp,cli}`, `adapters/out/*`. Moves only | built, reviewed and verified |
+| E2 | Task (pilot) | `core/task`, the `tasks` feature merged in, its routes and MCP tools as entry points, `main/task.module.ts`. Then an audit of the result against the standards, before anything copies it | in progress ([plan](e2-task.md)) |
 | E3 | Approval and question | `core/approval`, `core/question`, both features merged in | |
 | E4 | Agent, team, plugin ids | `core/agent`, `core/plugin`, `Definitions` split | |
 | E5 | Message, schedule, subscription | `core/message`, `core/schedule`, `core/subscription` | |
@@ -48,4 +48,5 @@ The live server runs from the main checkout, which is not updated until the last
 
 ## Found on the way
 
-None yet.
+- The contract golden can only show a change where time passes the same way: each generated id moves its clock by one second, so generating one id more or fewer shifts times. If only times shift, count the ids before re-recording.
+- `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.
