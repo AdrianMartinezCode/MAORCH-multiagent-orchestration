@@ -7,6 +7,7 @@ import {
   summarize,
 } from "../../../../../core/app/approvals.ts";
 import { staleThread } from "../../../../../core/app/dismiss.ts";
+import type { Approval } from "../../../../../core/approval/domain/model/approval.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
@@ -14,7 +15,6 @@ import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { GetTaskPort } from "../../../../../core/task/ports/in/get-task.port.ts";
 import { GetTaskQuery } from "../../../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../../../ports/events.ts";
-import type { Approval } from "../../../../../ports/store/approval.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";

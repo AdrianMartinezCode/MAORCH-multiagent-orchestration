@@ -1,5 +1,5 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
+import type { ApprovalRepository } from "../../../approval/ports/out/approval.repository.ts";
+import type { QuestionRepository } from "../../../question/ports/out/question.repository.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { ListTasksWaitingOnHumanPort } from "../../ports/in/list-tasks-waiting-on-human.port.ts";
 import type { ListTasksWaitingOnHumanQuery } from "./list-tasks-waiting-on-human.query.ts";
@@ -12,8 +12,8 @@ export class ListTasksWaitingOnHumanUseCase
   implements ListTasksWaitingOnHumanPort
 {
   constructor(
-    private readonly approvals: Pick<ApprovalStore, "pending">,
-    private readonly questions: Pick<QuestionStore, "pending">,
+    private readonly approvals: Pick<ApprovalRepository, "pending">,
+    private readonly questions: Pick<QuestionRepository, "pending">,
   ) {}
 
   execute(

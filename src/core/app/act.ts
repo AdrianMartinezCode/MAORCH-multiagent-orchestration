@@ -6,7 +6,6 @@ import type { EventPublisher } from "../../ports/events.ts";
 import type { Gate, ThreadContext } from "../../ports/gate.ts";
 import type { Ids } from "../../ports/ids.ts";
 import type { AuditEntry } from "../../ports/store/audit.ts";
-import type { NewQuestion } from "../../ports/store/question.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type {
   FeatureRepositories,
@@ -22,6 +21,7 @@ import type {
   GateResult,
   ToolCall,
 } from "../domain/types.ts";
+import type { NewQuestion } from "../question/ports/out/question.repository.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";

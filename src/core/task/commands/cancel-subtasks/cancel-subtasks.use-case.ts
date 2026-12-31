@@ -1,7 +1,7 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import { changed, endThread } from "../../../app/dismiss.ts";
+import type { ApprovalRepository } from "../../../approval/ports/out/approval.repository.ts";
+import type { QuestionRepository } from "../../../question/ports/out/question.repository.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
@@ -21,8 +21,8 @@ export class CancelSubtasksUseCase implements CancelSubtasksPort {
     private readonly tasks: Pick<TaskRepository, "children">,
     private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "cancelThread">,
-    private readonly approvals: ApprovalStore,
-    private readonly questions: QuestionStore,
+    private readonly approvals: ApprovalRepository,
+    private readonly questions: QuestionRepository,
   ) {}
 
   execute({ taskId, reason }: CancelSubtasksCommand): CancelledThread[] {

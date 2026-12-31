@@ -6,13 +6,13 @@
 
 import { staleThread } from "../../../core/app/dismiss.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
+import type { Question } from "../../../core/question/domain/model/question.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
 import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Question } from "../../../ports/store/question.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import {
   AnswerError,

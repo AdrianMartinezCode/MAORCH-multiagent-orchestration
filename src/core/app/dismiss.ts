@@ -2,10 +2,10 @@
 // agent is woken, and approved but unused grants stop working.
 
 import type { EventPublisher } from "../../ports/events.ts";
-import type { Approval } from "../../ports/store/approval.ts";
-import type { Question } from "../../ports/store/question.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import type { Approval } from "../approval/domain/model/approval.ts";
+import type { Question } from "../question/domain/model/question.ts";
 import type { CancelRegistry } from "./cancel.ts";
 
 export type Dismissed = { approvals: Approval[]; questions: Question[] };

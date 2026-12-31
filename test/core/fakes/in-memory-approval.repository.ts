@@ -1,10 +1,8 @@
-import type {
-  Approval,
-  ApprovalStore,
-} from "../../../src/ports/store/approval.ts";
+import type { Approval } from "../../../src/core/approval/domain/model/approval.ts";
+import type { ApprovalRepository } from "../../../src/core/approval/ports/out/approval.repository.ts";
 
 /** The use cases call `pending` and `dismissThread`; the rest throws. */
-export class FakeApprovalStore implements ApprovalStore {
+export class InMemoryApprovalRepository implements ApprovalRepository {
   readonly items: Approval[] = [];
 
   pending(): Approval[] {

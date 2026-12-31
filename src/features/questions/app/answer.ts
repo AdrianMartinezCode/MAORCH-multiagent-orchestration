@@ -3,8 +3,8 @@
 
 import { dismissIfStale, emitDismissed } from "../../../core/app/dismiss.ts";
 import type { Envelope } from "../../../core/domain/types.ts";
+import type { Question } from "../../../core/question/domain/model/question.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Question } from "../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type {
   Repositories,

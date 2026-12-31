@@ -1,10 +1,8 @@
-import type {
-  Question,
-  QuestionStore,
-} from "../../../src/ports/store/question.ts";
+import type { Question } from "../../../src/core/question/domain/model/question.ts";
+import type { QuestionRepository } from "../../../src/core/question/ports/out/question.repository.ts";
 
 /** The use cases call `pending` and `dismissThread`; the rest throws. */
-export class FakeQuestionStore implements QuestionStore {
+export class InMemoryQuestionRepository implements QuestionRepository {
   readonly items: Question[] = [];
 
   pending(): Question[] {

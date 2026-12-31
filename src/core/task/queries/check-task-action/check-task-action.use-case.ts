@@ -1,8 +1,8 @@
 // Whether a caller may take an action on a task, by the task's own state.
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
+import type { ApprovalRepository } from "../../../approval/ports/out/approval.repository.ts";
 import type { Caller } from "../../../domain/caller.ts";
 import type { Action } from "../../../domain/types.ts";
+import type { QuestionRepository } from "../../../question/ports/out/question.repository.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";
 import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
 import type { Task } from "../../domain/model/task.ts";
@@ -23,8 +23,8 @@ import type { CheckTaskActionQuery } from "./check-task-action.query.ts";
 export class CheckTaskActionUseCase implements CheckTaskActionPort {
   constructor(
     private readonly tasks: Pick<TaskRepository, "get" | "ofThread">,
-    private readonly approvals: Pick<ApprovalStore, "pending">,
-    private readonly questions: Pick<QuestionStore, "pending">,
+    private readonly approvals: Pick<ApprovalRepository, "pending">,
+    private readonly questions: Pick<QuestionRepository, "pending">,
   ) {}
 
   execute({ action, actor, thread }: CheckTaskActionQuery): void {

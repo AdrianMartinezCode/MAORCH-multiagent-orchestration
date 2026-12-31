@@ -1,8 +1,8 @@
-import type { ApprovalStore } from "../../../../ports/store/approval.ts";
-import type { QuestionStore } from "../../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../../ports/store/queue.ts";
 import { changed, dismissThread, endThread } from "../../../app/dismiss.ts";
+import type { ApprovalRepository } from "../../../approval/ports/out/approval.repository.ts";
 import type { Envelope } from "../../../domain/types.ts";
+import type { QuestionRepository } from "../../../question/ports/out/question.repository.ts";
 import type { CancelledThread } from "../../domain/model/task-change.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
@@ -25,8 +25,8 @@ export class FailTaskUseCase implements FailTaskPort {
   constructor(
     private readonly moveTask: MoveTaskPort,
     private readonly queue: Pick<MessageQueue, "cancelThread">,
-    private readonly approvals: ApprovalStore,
-    private readonly questions: QuestionStore,
+    private readonly approvals: ApprovalRepository,
+    private readonly questions: QuestionRepository,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
   ) {}

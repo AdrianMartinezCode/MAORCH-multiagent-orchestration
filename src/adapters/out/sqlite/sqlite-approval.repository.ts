@@ -2,14 +2,16 @@
 // human approves (a one-shot grant) or rejects it.
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
-import type { Caller } from "../../../core/domain/caller.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
 import type {
   Approval,
-  ApprovalRequest,
   ApprovalStatus,
-  ApprovalStore,
-} from "../../../ports/store/approval.ts";
+} from "../../../core/approval/domain/model/approval.ts";
+import type {
+  ApprovalRepository,
+  NewApproval,
+} from "../../../core/approval/ports/out/approval.repository.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import type { AgentId } from "../../../core/domain/types.ts";
 import { now } from "./rows.ts";
 
 type Row = {
@@ -45,10 +47,10 @@ const toApproval = (r: Row): Approval => ({
   ...(r.status !== "pending" && { decidedBy: r.decided_by ?? "human" }),
 });
 
-export class SqliteApprovals implements ApprovalStore {
+export class SqliteApprovalRepository implements ApprovalRepository {
   constructor(private readonly db: Database.Database) {}
 
-  request(req: ApprovalRequest): { approval: Approval; created: boolean } {
+  request(req: NewApproval): { approval: Approval; created: boolean } {
     return this.db
       .transaction(() => {
         const existing = this.one(

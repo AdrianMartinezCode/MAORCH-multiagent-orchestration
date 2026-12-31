@@ -721,6 +721,19 @@ it("a pair that no new file needs for legacy app is stale", () => {
   );
 });
 
+it("a use case imports another entity's repository only when listed", () => {
+  const from = "src/core/task/commands/end-it/end-it.use-case.ts";
+  const to = "src/core/approval/ports/out/approval.repository.ts";
+  const files = {
+    [from]: importing(from, [to]),
+    [to]: "export interface ApprovalRepository {}",
+  };
+  const line = `import: ${from} -> ${to}`;
+  expect(findViolations(files, [])).toContain(line);
+  expect(findViolations(files, [[from, to]])).not.toContain(line);
+  expect(stalePairs(files, [[from, to]])).toEqual([]);
+});
+
 it("pruning keeps only the listed files that are still legacy", () => {
   const files = {
     "src/ports/a.ts": "",

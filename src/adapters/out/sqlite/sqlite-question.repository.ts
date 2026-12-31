@@ -1,10 +1,10 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 import type Database from "better-sqlite3";
+import type { Question } from "../../../core/question/domain/model/question.ts";
 import type {
   NewQuestion,
-  Question,
-  QuestionStore,
-} from "../../../ports/store/question.ts";
+  QuestionRepository,
+} from "../../../core/question/ports/out/question.repository.ts";
 import { now } from "./rows.ts";
 
 type Row = {
@@ -49,7 +49,7 @@ const toQuestion = (r: Row): Question => ({
     }),
 });
 
-export class SqliteQuestions implements QuestionStore {
+export class SqliteQuestionRepository implements QuestionRepository {
   constructor(private readonly db: Database.Database) {}
 
   add(q: NewQuestion): Question {

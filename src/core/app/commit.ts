@@ -1,12 +1,12 @@
 import type { EventPublisher } from "../../ports/events.ts";
 import type { AuditEntry, AuditLog } from "../../ports/store/audit.ts";
-import type { NewQuestion } from "../../ports/store/question.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
 import type { Store } from "../../ports/store/store.ts";
 import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { TurnMetrics } from "../domain/metrics.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { AgentId, Envelope, ToolCall } from "../domain/types.ts";
+import type { NewQuestion } from "../question/ports/out/question.repository.ts";
 import { ApplyTaskChangesCommand } from "../task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { SettleTaskRunCommand } from "../task/commands/settle-task-run/settle-task-run.command.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";

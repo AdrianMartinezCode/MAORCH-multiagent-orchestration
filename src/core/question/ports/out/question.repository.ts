@@ -1,15 +1,13 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
 
-import type { Question } from "../../core/domain/question.ts";
-
-export type { Question };
+import type { Question } from "../../domain/model/question.ts";
 
 export type NewQuestion = Pick<
   Question,
   "id" | "agent" | "thread" | "messageId" | "question" | "options" | "multiple"
 >;
 
-export interface QuestionStore {
+export interface QuestionRepository {
   add(q: NewQuestion): Question;
   get(id: string): Question | null;
   pending(): Question[];

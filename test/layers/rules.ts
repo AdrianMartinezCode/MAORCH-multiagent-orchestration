@@ -24,7 +24,8 @@
 // - contract and sdk may import public files and shared, never ports/out.
 // - Migrated core may import legacy core/domain and ports (and its own or a
 //   dependsOn feature's legacy domain and ports). It may import legacy app only
-//   for the pairs in LEGACY_APP_IMPORTS, which only shrinks.
+//   and another entity's ports/out for the pairs in LEGACY_APP_IMPORTS, which
+//   only shrinks.
 // - Migrated commands, queries and engine may import the feature bridge.
 // - A migrated domain/ imports no port: nothing from src/ports/ or from a
 //   ports/ folder. A domain rule takes data the caller has read
@@ -124,8 +125,9 @@ export const LEGACY_ROOTS: readonly string[] = [
 export type AppPair = readonly [from: string, to: string];
 
 /**
- * The legacy app files that migrated core still imports, one `[from, to]` per
- * import. Add one only while a slice needs it; the test fails on a pair no
+ * What migrated core still imports and should not, one `[from, to]` per import:
+ * legacy app files, and a repository of another entity (a use case asks that
+ * entity's in port instead). Add one only while a slice needs it; the test fails on a pair no
  * import uses.
  */
 export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
@@ -154,6 +156,56 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
   [
     "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
     "src/core/app/dismiss.ts", // emitCancelled
+  ],
+  // Tasks read and dismiss what waits on the human through its repositories;
+  // E3's slices 2 to 4 give them in ports and remove these.
+  [
+    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
+    "src/core/approval/ports/out/approval.repository.ts",
+  ],
+  [
+    "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts",
+    "src/core/question/ports/out/question.repository.ts",
+  ],
+  [
+    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
+    "src/core/approval/ports/out/approval.repository.ts",
+  ],
+  [
+    "src/core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts",
+    "src/core/question/ports/out/question.repository.ts",
+  ],
+  [
+    "src/core/task/commands/fail-task/fail-task.use-case.ts",
+    "src/core/approval/ports/out/approval.repository.ts",
+  ],
+  [
+    "src/core/task/commands/fail-task/fail-task.use-case.ts",
+    "src/core/question/ports/out/question.repository.ts",
+  ],
+  [
+    "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts",
+    "src/core/approval/ports/out/approval.repository.ts",
+  ],
+  [
+    "src/core/task/commands/settle-task-run/settle-task-run.use-case.ts",
+    "src/core/question/ports/out/question.repository.ts",
+  ],
+  [
+    "src/core/task/queries/check-task-action/check-task-action.use-case.ts",
+    "src/core/approval/ports/out/approval.repository.ts",
+  ],
+  [
+    "src/core/task/queries/check-task-action/check-task-action.use-case.ts",
+    "src/core/question/ports/out/question.repository.ts",
+  ],
+  [
+    "src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts",
+    "src/core/approval/ports/out/approval.repository.ts",
+  ],
+  [
+    "src/core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts",
+    "src/core/question/ports/out/question.repository.ts",
   ],
   // The running turns stay in core/app/cancel.ts until E7 (engine) moves them.
   [
@@ -299,6 +351,9 @@ function isPublic(file: string, place: Place): boolean {
   return /\.(command|query)\.ts$/.test(file);
 }
 
+const isOutPort = (place: Place) =>
+  place.layer === "ports" && place.side === "out";
+
 /** Migrated core (not an adapter): the import table of layout.md. */
 function coreMayImport(
   file: string,
@@ -320,11 +375,10 @@ function coreMayImport(
   }
   // The domain takes data, never something to read it with (patterns.md).
   if (from.layer === "domain" && to.layer === "ports") return false;
+  const listed = () => pairs.some(([f, t]) => f === file && t === target);
   if (!to.entityFirst) {
     if (to.layer === "domain" || to.layer === "ports") return true;
-    return (
-      to.layer === "app" && pairs.some(([f, t]) => f === file && t === target)
-    );
+    return to.layer === "app" && listed();
   }
   if (to.layer === "shared") return true;
   const own = to.entity === from.entity && to.feature === from.feature;
@@ -343,14 +397,11 @@ function coreMayImport(
         isPublic(target, to) ||
         (own &&
           (to.layer === "ports" ||
-            (to.layer === from.layer && to.useCase === from.useCase)))
+            (to.layer === from.layer && to.useCase === from.useCase))) ||
+        (isOutPort(to) && listed())
       );
     case "engine":
-      return (
-        to.layer === "engine" ||
-        isPublic(target, to) ||
-        (to.layer === "ports" && to.side === "out")
-      );
+      return to.layer === "engine" || isPublic(target, to) || isOutPort(to);
     default:
       return false;
   }
@@ -1052,7 +1103,8 @@ export function stalePairs(
     const app = classify(to);
     return (
       isNewCore(place) &&
-      app.layer === "app" &&
+      (app.layer === "app" ||
+        (isOutPort(app) && app.entity !== place.entity)) &&
       imports(from, files[from] ?? "").some(({ target }) => target === to)
     );
   };

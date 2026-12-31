@@ -1,4 +1,4 @@
-import type { Approval } from "../../../src/core/domain/approval.ts";
+import type { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 
 export function anApproval(over: Partial<Approval> = {}): Approval {
   return {

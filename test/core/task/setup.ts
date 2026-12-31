@@ -13,20 +13,20 @@ import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
 import type { StoredMessage } from "../../../src/ports/store/queue.ts";
 import { aTask } from "../fakes/a-task.ts";
-import { FakeApprovalStore } from "../fakes/fake-approval.store.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
-import { FakeQuestionStore } from "../fakes/fake-question.store.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
+import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
+import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
 
 export function setup() {
   const tasks = new InMemoryTaskRepository();
   const queue = new InMemoryMessageQueue();
-  const approvals = new FakeApprovalStore();
-  const questions = new FakeQuestionStore();
+  const approvals = new InMemoryApprovalRepository();
+  const questions = new InMemoryQuestionRepository();
   const events = new RecordingEvents();
   const holds = new FakeTaskHoldReader();
   const unitOfWork = new ImmediateUnitOfWork();

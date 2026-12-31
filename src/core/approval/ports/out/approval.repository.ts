@@ -1,20 +1,18 @@
 // Approvals (ADR 0037): an `ask` decision becomes a pending request; the
 // human approves (a one-shot grant) or rejects it.
 
-import type { Approval, ApprovalStatus } from "../../core/domain/approval.ts";
-import type { Caller } from "../../core/domain/caller.ts";
-import type { AgentId } from "../../core/domain/types.ts";
+import type { Caller } from "../../../domain/caller.ts";
+import type { AgentId } from "../../../domain/types.ts";
+import type { Approval, ApprovalStatus } from "../../domain/model/approval.ts";
 
-export type { Approval, ApprovalStatus };
-
-export type ApprovalRequest = Pick<
+export type NewApproval = Pick<
   Approval,
   "agent" | "thread" | "messageId" | "action" | "args" | "key" | "rule"
 >;
 
-export interface ApprovalStore {
+export interface ApprovalRepository {
   /** The thread's pending request for the same agent and key, or a new one (ADR 0191). */
-  request(req: ApprovalRequest): { approval: Approval; created: boolean };
+  request(req: NewApproval): { approval: Approval; created: boolean };
   /** pending → approved or rejected. Throws when not pending. */
   decide(id: string, approve: boolean, reason?: string, by?: Caller): Approval;
   /** The thread's pending and unused approvals → rejected; returns them. */

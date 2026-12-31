@@ -1,5 +1,5 @@
 // Questions an agent asks the human (ADR 0055): pending until answered.
-import type { AgentId } from "./types.ts";
+import type { AgentId } from "../../../domain/types.ts";
 
 export type Question = {
   /** Short id the human types: `pnpm cli answer <id> "<text>"`. */

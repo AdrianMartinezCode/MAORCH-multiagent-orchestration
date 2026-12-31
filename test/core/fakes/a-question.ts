@@ -1,4 +1,4 @@
-import type { Question } from "../../../src/core/domain/question.ts";
+import type { Question } from "../../../src/core/question/domain/model/question.ts";
 
 export function aQuestion(over: Partial<Question> = {}): Question {
   return {
