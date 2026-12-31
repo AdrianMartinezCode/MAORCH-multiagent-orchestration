@@ -2,11 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
-import { listTasks } from "../src/core/app/queries/task-views.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskRelation } from "../src/core/task/domain/model/task-relation.ts";
+import { ListTasksQuery } from "../src/core/task/queries/list-tasks/list-tasks.query.ts";
+import { ListTasksUseCase } from "../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { applyChanges, taskPorts } from "./support/tasks.ts";
@@ -206,7 +207,8 @@ describe("cancelling a task tree (ADR 0090)", () => {
   it("lists a caller's tasks and those below, or every task", () => {
     tree();
     const ids = (c: Caller, all = false, open = true) =>
-      listTasks(h.store, c, { all, open })
+      new ListTasksUseCase(h.store.tasks)
+        .execute(new ListTasksQuery(c, all, open))
         .map((t) => t.task_id)
         .sort();
     expect(ids("external:desk")).toEqual(["t_a", "t_aa", "t_root"]);

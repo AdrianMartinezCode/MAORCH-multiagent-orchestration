@@ -283,7 +283,7 @@ const EFFECT_WRITERS: Record<string, string> = {
     "after authorize-action resolves, which throws unless the gate allows",
   "src/core/task/commands/cancel-task/cancel-task.use-case.ts":
     "after authorize-action resolves, which throws unless the gate allows",
-  "src/features/tasks/app/execute.ts":
+  "src/core/engine/task-tools/execute-task.ts":
     "the task tools' effect, called only by core:execute",
   "src/features/evals/adapters/in/mcp/team-tools.ts":
     "propose_change's effect, run only after the human's grant (ADR 0162)",

@@ -1,14 +1,11 @@
-import type {
-  ChainContext,
-  ChainState,
-} from "../../../core/app/chain/types.ts";
-import { listTasks, subtasksOf } from "../../../core/app/queries/task-views.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
-import { replyVia } from "../../../core/task/domain/model/task-relation.ts";
-import { shownTask } from "../../../core/task/domain/model/task-view.ts";
-import type { FeatureAction } from "../../types.ts";
-import { asTask } from "./action.ts";
+import type { FeatureAction } from "../../../features/types.ts";
+import type { ChainContext, ChainState } from "../../app/chain/types.ts";
+import { Task } from "../../task/domain/model/task.ts";
+import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
+import { listedTasks } from "../../task/domain/model/task-list.ts";
+import { replyVia } from "../../task/domain/model/task-relation.ts";
+import { shownTask, taskLine } from "../../task/domain/model/task-view.ts";
+import { asTask } from "./task-action.ts";
 
 /**
  * The effect of an allowed task tool call: changes are queued as task ops the
@@ -86,16 +83,13 @@ export function executeTask(
       const events = store.tasks.events(found.id, 0, 100_000).slice(-10);
       const view = {
         ...shownTask(found),
-        subtasks: subtasksOf(store, found.id),
+        subtasks: store.tasks.children(found.id).map(taskLine),
         events,
       };
       return JSON.stringify(view);
     }
     case "list_tasks": {
-      const tasks = listTasks(ctx.approvals.store, spec.id, {
-        ...(task.all !== undefined && { all: task.all }),
-        ...(task.open !== undefined && { open: task.open }),
-      });
+      const tasks = listedTasks(ctx.approvals.store.tasks, spec.id, task);
       return JSON.stringify({ tasks });
     }
   }

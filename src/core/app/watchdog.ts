@@ -5,7 +5,7 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { ActiveMessage, MessageQueue } from "../../ports/store/queue.ts";
-import type { Repositories } from "../../ports/store/store.ts";
+import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import { FailTaskCommand } from "../task/commands/fail-task/fail-task.command.ts";
 import { NotifyTaskCallerCommand } from "../task/commands/notify-task-caller/notify-task-caller.command.ts";
 import type { Task } from "../task/domain/model/task.ts";
@@ -13,15 +13,18 @@ import type { FailTaskPort } from "../task/ports/in/fail-task.port.ts";
 import type { NotifyTaskCallerPort } from "../task/ports/in/notify-task-caller.port.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { emitCancelled } from "./dismiss.ts";
-import type { TaskOpsStore } from "./tasks.ts";
 
 /** Minutes without progress before a task counts as stalled; above the runners' 15-minute turn timer (ADR 0116). */
 export const STALL_MINUTES_DEFAULT = 20;
 
 const MINUTE = 60_000;
 
-type WatchdogStore = TaskOpsStore &
-  Pick<MessageQueue, "activeBefore" | "release">;
+type WatchdogStore = Transactional &
+  Pick<
+    MessageQueue,
+    "activeBefore" | "fail" | "get" | "maxAttempts" | "release"
+  > &
+  Pick<Repositories, "tasks">;
 
 export type WatchdogDeps = {
   store: WatchdogStore;

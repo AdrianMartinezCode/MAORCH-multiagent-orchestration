@@ -1,20 +1,19 @@
 // Whether a caller may take an action on a task, by the task's own state.
+import type { ApprovalStore } from "../../../../ports/store/approval.ts";
+import type { QuestionStore } from "../../../../ports/store/question.ts";
+import type { Caller } from "../../../domain/caller.ts";
+import type { Action } from "../../../domain/types.ts";
+import { Task } from "./task.ts";
 
-import type { MessageQueue } from "../../ports/store/queue.ts";
-import type { Repositories, Transactional } from "../../ports/store/store.ts";
-import type { ThreadQueries } from "../../ports/store/thread.ts";
-import type { Caller } from "../domain/caller.ts";
-import type { Action } from "../domain/types.ts";
-import { Task } from "../task/domain/model/task.ts";
-
-/** What the task operations read and write: the queue, tasks, and what waits on the human. */
-export type TaskOpsStore = Pick<
-  MessageQueue,
-  "maxAttempts" | "enqueue" | "get" | "fail" | "cancelThread"
-> &
-  Transactional &
-  Pick<ThreadQueries, "threadMessages"> &
-  Pick<Repositories, "tasks" | "questions" | "approvals">;
+/** What the check reads, and only for the actions that need it. */
+export type TaskActionReads = {
+  tasks: {
+    get(id: string): Task | null;
+    ofThread(thread: string): Task | null;
+  };
+  approvals: Pick<ApprovalStore, "pending">;
+  questions: Pick<QuestionStore, "pending">;
+};
 
 /**
  * Why `actor` may not take a task action, or null. Checked before the gate:
@@ -23,32 +22,32 @@ export type TaskOpsStore = Pick<
  * names goes to the gate as a relation (ADR 0090, 0114).
  */
 export function taskActionError(
-  store: TaskOpsStore,
+  reads: TaskActionReads,
   action: Action,
   actor: Caller,
   /** The thread the actor acts from; outside callers have none. */
   thread?: string,
 ): string | null {
   if (action.kind === "update_task") {
-    const task = thread === undefined ? null : store.tasks.ofThread(thread);
+    const task = thread === undefined ? null : reads.tasks.ofThread(thread);
     if (!task || task.agent !== actor) {
       return "update_task works only on a task you are doing, from its thread";
     }
     return Task.isFinal(task.state) ? `task ${task.id} is ${task.state}` : null;
   }
   if (action.kind === "reply_task") {
-    const task = store.tasks.get(action.taskId);
+    const task = reads.tasks.get(action.taskId);
     if (!task) return `no task ${action.taskId}`;
     // A working task takes the reply for its next turn (ADR 0146), unless it
     // waits on the human: a reply cannot stand in for their answer (ADR 0144).
-    if (task.state === "working") return whyHumanOnly(store, task, actor);
+    if (task.state === "working") return whyHumanOnly(reads, task, actor);
     if (task.state !== "input-required") {
       return `task ${task.id} is ${task.state}, not waiting for input`;
     }
   }
   // Whose task it is goes to the gate as `cancel_task(Relation)` (ADR 0090).
   if (action.kind === "cancel_task") {
-    const task = store.tasks.get(action.taskId);
+    const task = reads.tasks.get(action.taskId);
     if (!task) return `no task ${action.taskId}`;
     if (Task.isFinal(task.state)) return `task ${task.id} is ${task.state}`;
   }
@@ -58,31 +57,24 @@ export function taskActionError(
   return null;
 }
 
-/** The oldest question in the thread that waits on the human. */
-const pendingQuestionIn = (store: TaskOpsStore, thread: string) =>
-  store.questions.pending().find((q) => q.thread === thread);
-
-/** The oldest approval in the thread that waits on the human. */
-const pendingApprovalIn = (store: TaskOpsStore, thread: string) =>
-  store.approvals.pending().find((a) => a.thread === thread);
-
 /**
  * Why a reply to a working task cannot help: it waits on a question or an
  * approval that only the human answers (ADR 0144), or null.
  */
 function whyHumanOnly(
-  store: TaskOpsStore,
+  reads: TaskActionReads,
   task: Task,
   actor: Caller,
 ): string | null {
-  const q = pendingQuestionIn(store, task.thread);
+  // The oldest question or approval in the thread that waits on the human.
+  const q = reads.questions.pending().find((x) => x.thread === task.thread);
   if (q) {
     const relay = actor.startsWith("external:")
       ? `; relay your human's own answer with answer_question ${q.id}, which they confirm on the page unless they trust this session's relays`
       : "";
     return `task ${task.id} waits on a human question (${q.id}); only the human can answer it, on the page or with \`pnpm cli answer ${q.id} <option>\`${relay}`;
   }
-  const a = pendingApprovalIn(store, task.thread);
+  const a = reads.approvals.pending().find((x) => x.thread === task.thread);
   return a
     ? `task ${task.id} waits on an approval (${a.id}); only the human decides it, on the page or with \`pnpm cli approve ${a.id}\``
     : null;

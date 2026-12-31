@@ -2,10 +2,12 @@
 // A memory note and a resolution touch only the feedback the turn's own task
 // triages, so every change traces back to one feedback; reads see any.
 
-import { subtasksOf } from "../../../core/app/queries/task-views.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import { shownTask } from "../../../core/task/domain/model/task-view.ts";
+import {
+  shownTask,
+  taskLine,
+} from "../../../core/task/domain/model/task-view.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type {
@@ -137,7 +139,7 @@ function details(f: Feedback, ctx: CurateContext) {
       ? {
           ...shownTask(task),
           input: task.input,
-          subtasks: subtasksOf(store, task.id),
+          subtasks: store.tasks.children(task.id).map(taskLine),
           events,
         }
       : null,

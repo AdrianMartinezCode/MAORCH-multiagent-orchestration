@@ -152,12 +152,10 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
     "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
     "src/core/app/cancel.ts", // the CancelRegistry type only
   ],
-  // `withTaskWorkspace` moves when E2 deletes
-  // core/app/task-guards.ts in its next slices; E2 removes this.
-  [
-    "src/core/task/commands/create-task/create-task.use-case.ts",
-    "src/core/app/task-guards.ts",
-  ],
+  // The turn's task tools run on today's chain and read its context; E6
+  // removes these two.
+  ["src/core/engine/task-tools/execute-task.ts", "src/core/app/chain/types.ts"],
+  ["src/core/engine/task-tools/prepare-task.ts", "src/core/app/chain/types.ts"],
   // The gate runs today's chain until E6 replaces it with a policy and a log;
   // E6 removes these three.
   [
