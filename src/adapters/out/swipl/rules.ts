@@ -4,7 +4,10 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { ClauseRef, Origin } from "../../../contract/gate.ts";
+import type {
+  ClauseRef,
+  Origin,
+} from "../../../core/gate/domain/model/gate-trace.ts";
 import type { PrologEngine } from "./engine.ts";
 
 /** Thrown by `load()` while the rules do not load; already printed once. */

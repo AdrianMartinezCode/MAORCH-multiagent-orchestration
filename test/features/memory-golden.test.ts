@@ -261,9 +261,11 @@ describe("memory golden (before feature modules phase 3)", () => {
       port: 7777,
       turns,
       ...prolog(w.agentsDir),
-      gate: async (input) => {
-        gateActions.push(input.action);
-        return result;
+      gate: {
+        decide: async (input) => {
+          gateActions.push(input.action);
+          return result;
+        },
       },
     });
     const open = (trigger: Message) =>

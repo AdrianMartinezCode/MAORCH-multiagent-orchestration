@@ -10,7 +10,7 @@ import {
 } from "../src/adapters/out/swipl/action-parse.ts";
 import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { casesFor, specs } from "./rules-golden-cases.ts";
 

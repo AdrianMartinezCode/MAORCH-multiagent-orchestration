@@ -17,8 +17,8 @@ const question = (a: AskHuman) => a as unknown as FeatureAction;
 
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 
 const spec = (
   id: string,

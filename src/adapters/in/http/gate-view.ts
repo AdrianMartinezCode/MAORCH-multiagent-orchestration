@@ -2,11 +2,14 @@
 // the filter of the decisions list, checked.
 
 import type { Decision } from "../../../contract/gate.ts";
-import type { GateDecision, GateLayer } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
-  GateDecisionFilter,
-  GateDecisionRow,
-} from "../../../core/gate/ports/out/decision.reader.ts";
+  DecisionFilter,
+  DecisionRecord,
+} from "../../../core/gate/domain/model/decision-record.ts";
+import type {
+  GateDecision,
+  GateLayer,
+} from "../../../core/gate/domain/model/gate-result.ts";
 
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;
@@ -21,7 +24,7 @@ const LAYERS: readonly GateLayer[] = [
   "error",
 ];
 
-export function toDecision(r: GateDecisionRow): Decision {
+export function toDecision(r: DecisionRecord): Decision {
   return {
     id: r.id,
     at: r.at,
@@ -51,8 +54,8 @@ export function wholeNumber(text: string, min = 1): number | undefined {
 /** The decisions filter from query values, or the message of what is wrong. */
 export function parseDecisionFilter(
   get: (name: string) => string | undefined,
-): GateDecisionFilter | string {
-  const filter: GateDecisionFilter = { limit: DEFAULT_PAGE };
+): DecisionFilter | string {
+  const filter: DecisionFilter = { limit: DEFAULT_PAGE };
   const agent = get("agent");
   if (agent) filter.agent = agent;
   const thread = get("thread");

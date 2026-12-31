@@ -18,12 +18,13 @@ import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { agentToolSpecs } from "../../src/core/app/tools.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { ActionOrigin } from "../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
-import type { Gate, GateInput } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
@@ -115,9 +116,11 @@ async function viaAgentbus(
   thread: string,
 ) {
   const gateInputs: GateInput[] = [];
-  const gate: Gate = async (input) => {
-    gateInputs.push(input);
-    return DENY;
+  const gate: ActionPolicy = {
+    decide: async (input) => {
+      gateInputs.push(input);
+      return DENY;
+    },
   };
   const turn = new TurnRegistry(systemIds).open({
     agent: new Agent({

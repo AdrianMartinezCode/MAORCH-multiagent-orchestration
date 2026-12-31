@@ -17,13 +17,14 @@ import {
 } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
-import type { Gate, GateInput } from "../../src/core/gate/ports/out/action.policy.ts";
-import type { AuditEntry } from "../../src/core/gate/ports/out/audit.log.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
@@ -181,9 +182,11 @@ export class World {
     const trigger = opts.trigger ?? this.trigger(opts.thread, id);
     const gateInputs: GateInput[] = [];
     const audit: AuditEntry[] = [];
-    const gate: Gate = async (input) => {
-      gateInputs.push(input);
-      return result;
+    const gate: ActionPolicy = {
+      decide: async (input) => {
+        gateInputs.push(input);
+        return result;
+      },
     };
     const project = fsProject(this.agentsDir);
     const ctx: ActContext = {
@@ -234,11 +237,16 @@ export class World {
   }
 
   /** A gate that answers `result` and records its inputs. */
-  scriptedGate(result: GateResult): { gate: Gate; gateInputs: GateInput[] } {
+  scriptedGate(result: GateResult): {
+    gate: ActionPolicy;
+    gateInputs: GateInput[];
+  } {
     const gateInputs: GateInput[] = [];
-    const gate: Gate = async (input) => {
-      gateInputs.push(input);
-      return result;
+    const gate: ActionPolicy = {
+      decide: async (input) => {
+        gateInputs.push(input);
+        return result;
+      },
     };
     return { gate, gateInputs };
   }

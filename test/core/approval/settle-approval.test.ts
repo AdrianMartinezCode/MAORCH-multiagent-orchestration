@@ -3,11 +3,11 @@ import { RequestApprovalUseCase } from "../../../src/core/approval/commands/requ
 import { SettleApprovalCommand } from "../../../src/core/approval/commands/settle-approval/settle-approval.command.ts";
 import { SettleApprovalUseCase } from "../../../src/core/approval/commands/settle-approval/settle-approval.use-case.ts";
 import type { Approval } from "../../../src/core/approval/domain/model/approval.ts";
+import { APPROVED_RULE } from "../../../src/core/gate/domain/model/approved-rule.ts";
 import {
   describeDecision,
   type GateResult,
 } from "../../../src/core/gate/domain/model/gate-result.ts";
-import { APPROVED_RULE } from "../../../src/core/gate/domain/model/approved-rule.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { anApproval } from "../fakes/an-approval.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";

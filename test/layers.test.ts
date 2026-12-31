@@ -341,7 +341,7 @@ function expectNoPorts(domain: string) {
   const rel = posix.relative(posix.dirname(typed), gate);
   const files = {
     [file]: importing(file, [gate, IN, OUT]),
-    [typed]: `import type { Gate } from "${rel}";`,
+    [typed]: `import type { ActionPolicy } from "${rel}";`,
   };
   expect(findViolations(files)).toEqual(
     [

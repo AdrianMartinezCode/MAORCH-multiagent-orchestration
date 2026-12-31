@@ -428,10 +428,12 @@ describe("work that is not stuck is left alone", () => {
     const { runner } = h.setup(
       { writer: () => [text("done")] },
       {
-        gate: (gate) => (input) =>
-          broken
-            ? Promise.resolve({ decision: "deny", rule: "rules_error/0" })
-            : gate(input),
+        gate: (gate) => ({
+          decide: (input) =>
+            broken
+              ? Promise.resolve({ decision: "deny", rule: "rules_error/0" })
+              : gate.decide(input),
+        }),
       },
     );
     const tasks = [startTask().task, startTask().task];
@@ -456,8 +458,12 @@ describe("work that is not stuck is left alone", () => {
     const { runner, outcomes } = h.setup(
       { planner: [[text("done")]] },
       {
-        gate: (gate) => (input) =>
-          input.agent === "writer" ? Promise.resolve(rulesError) : gate(input),
+        gate: (gate) => ({
+          decide: (input) =>
+            input.agent === "writer"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
       },
     );
     // Claimed in one pass: the writer's first, then the planner's.
@@ -482,10 +488,12 @@ describe("work that is not stuck is left alone", () => {
     const { runner, outcomes } = h.setup(
       { writer: () => [text("done")], planner: [[text("done")]] },
       {
-        gate: (gate) => (input) =>
-          broken && input.agent === "writer"
-            ? Promise.resolve(rulesError)
-            : gate(input),
+        gate: (gate) => ({
+          decide: (input) =>
+            broken && input.agent === "writer"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
       },
     );
     // The broken agent's message is first in the queue.
@@ -522,10 +530,12 @@ describe("work that is not stuck is left alone", () => {
         },
       },
       {
-        gate: (gate) => (input) =>
-          broken && input.agent === "writer"
-            ? Promise.resolve(rulesError)
-            : gate(input),
+        gate: (gate) => ({
+          decide: (input) =>
+            broken && input.agent === "writer"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
       },
     );
     // The broken agent's message is first in the queue.
@@ -554,10 +564,12 @@ describe("work that is not stuck is left alone", () => {
         planner: [[text("done")]],
       },
       {
-        gate: (gate) => (input) =>
-          broken && input.agent !== "planner"
-            ? Promise.resolve(rulesError)
-            : gate(input),
+        gate: (gate) => ({
+          decide: (input) =>
+            broken && input.agent !== "planner"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
       },
     );
     const held = [
@@ -600,12 +612,14 @@ describe("work that is not stuck is left alone", () => {
         },
       },
       {
-        gate: (gate) => (input) => {
-          if (!broken || input.agent !== "writer") return gate(input);
-          // Fixed right after this answer.
-          broken = false;
-          return Promise.resolve(rulesError);
-        },
+        gate: (gate) => ({
+          decide: (input) => {
+            if (!broken || input.agent !== "writer") return gate.decide(input);
+            // Fixed right after this answer.
+            broken = false;
+            return Promise.resolve(rulesError);
+          },
+        }),
       },
     );
     startTask();
@@ -625,7 +639,7 @@ describe("work that is not stuck is left alone", () => {
   it("stops holding when the broken agent's queued messages are cancelled", async () => {
     const { runner } = h.setup(
       {},
-      { gate: () => () => Promise.resolve(rulesError) },
+      { gate: () => ({ decide: () => Promise.resolve(rulesError) }) },
     );
     const { task, message } = startTask();
     expect((await runner.runUntilIdle()).stopped).toBe("paused");
@@ -655,7 +669,7 @@ describe("work that is not stuck is left alone", () => {
       tasks: taskPorts(h.store),
       agents: (id) => agents.get(id),
       runners: {},
-      gate: () => Promise.resolve(rulesError),
+      gate: { decide: () => Promise.resolve(rulesError) },
     });
     startTask();
     expect((await runner.runUntilIdle()).stopped).toBe("paused");

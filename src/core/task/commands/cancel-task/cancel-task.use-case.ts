@@ -1,5 +1,5 @@
-import type { Action } from "../../../gate/domain/model/action.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
+import type { Action } from "../../../gate/domain/model/action.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
 import type { Task } from "../../domain/model/task.ts";
 import { taskRelation } from "../../domain/model/task-relation.ts";

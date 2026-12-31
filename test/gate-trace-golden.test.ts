@@ -28,7 +28,7 @@ describe("the tracer over every golden case", () => {
       for (const [label, make] of casesFor(id)) {
         const { granted = false, ...made } = make(spec);
         grant = granted;
-        const result = await gate({
+        const result = await gate.decide({
           agent: id,
           action: { kind: "turn" },
           spec,

@@ -17,11 +17,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type {
   PluginRoot,
   PluginRoots,
 } from "../src/core/plugin/domain/model/plugin-root.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
 import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
@@ -116,7 +116,7 @@ describe("the gate's decisions over the real agents/ and teams/", () => {
           for (const [label, make] of chunk) {
             const { granted = false, ...made } = make(spec);
             grant = granted;
-            const result = await gate({
+            const result = await gate.decide({
               agent: id,
               action: { kind: "turn" },
               spec,
@@ -185,7 +185,7 @@ describe("the gate's decisions over the fixture audio plugin's agents", () => {
       if (!spec?.workspace) throw new Error(`no plugin agent ${id}`);
       const answers: Record<string, string> = {};
       for (const [label, make] of PLUGIN_CASES) {
-        const result = await gate({
+        const result = await gate.decide({
           agent: id,
           spec,
           workdir: spec.workspace,
@@ -195,7 +195,7 @@ describe("the gate's decisions over the fixture audio plugin's agents", () => {
       }
       const withGit = { ...spec, bash: [...(spec.bash ?? []), "git"] };
       for (const [label, make] of GIT_CASES) {
-        const result = await gate({
+        const result = await gate.decide({
           agent: id,
           spec: withGit,
           workdir: spec.workspace,
@@ -223,7 +223,7 @@ describe("the gate's decisions for core agents reaching the audio plugin", () =>
         ["create_task audio.mixer, no task", createTask("audio.mixer")],
         ["send to audio.mixer, no task", send("audio.mixer")],
       ] as const) {
-        const result = await gate({ agent: id, spec, action });
+        const result = await gate.decide({ agent: id, spec, action });
         answers[label] = `${result.decision} ${result.rule}`;
       }
       check(`reach ${id}`, answers);
@@ -268,7 +268,7 @@ describe("the gate's decisions for the onboarding lead's delegation", () => {
     if (!spec) throw new Error(`no agent ${ID}`);
     const answers: Record<string, string> = {};
     for (const [label, registeredPlugins] of CASES) {
-      const result = await pluginGate({
+      const result = await pluginGate.decide({
         agent: ID,
         spec,
         action: createTask("audio.x"),
@@ -276,7 +276,7 @@ describe("the gate's decisions for the onboarding lead's delegation", () => {
       } as GateInput);
       answers[label] = `${result.decision} ${result.rule}`;
     }
-    const advocate = await pluginGate({
+    const advocate = await pluginGate.decide({
       agent: ID,
       spec,
       action: createTask("advocate"),

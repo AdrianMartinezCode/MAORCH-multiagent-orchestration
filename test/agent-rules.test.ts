@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { mem } from "./gate.cases.ts";
 import { prolog } from "./prolog.ts";
 
@@ -79,15 +79,21 @@ describe("agent rules (ADR 0083)", () => {
   it("tighten an allowed action, named after the agent, and leave other agents alone", async () => {
     rules("builder", PUSH);
     const { gate } = prolog(agentsDir);
-    await expect(gate(input("builder", bash("git push")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("builder", bash("git push"))),
+    ).resolves.toEqual({
       decision: "deny",
       rule: "builder:no_push",
     });
-    await expect(gate(input("builder", bash("git status")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("builder", bash("git status"))),
+    ).resolves.toEqual({
       decision: "allow",
       rule: "bash_allowed/2",
     });
-    await expect(gate(input("scout", bash("git push")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("scout", bash("git push"))),
+    ).resolves.toEqual({
       decision: "allow",
       rule: "bash_allowed/2",
     });
@@ -98,11 +104,15 @@ describe("agent rules (ADR 0083)", () => {
     const { gate } = prolog(agentsDir);
     const remember = (scope: "role" | "project") =>
       mem({ kind: "remember", note: "n", scope, topic: "t" });
-    await expect(gate(input("builder", remember("project")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("builder", remember("project"))),
+    ).resolves.toEqual({
       decision: "deny",
       rule: "builder:no_project_notes",
     });
-    await expect(gate(input("builder", remember("role")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("builder", remember("role"))),
+    ).resolves.toEqual({
       decision: "allow",
       rule: "remember_own/1",
     });
@@ -130,10 +140,10 @@ describe("agent rules (ADR 0083)", () => {
     });
     const { gate } = prolog(agentsDir);
     await expect(
-      gate(input("builder", go("http://localhost:5173/"))),
+      gate.decide(input("builder", go("http://localhost:5173/"))),
     ).resolves.toEqual({ decision: "allow", rule: "capability_allowed/2" });
     await expect(
-      gate(input("builder", go("https://example.com"))),
+      gate.decide(input("builder", go("https://example.com"))),
     ).resolves.toEqual({ decision: "deny", rule: "builder:local_pages_only" });
   });
 
@@ -143,13 +153,13 @@ describe("agent rules (ADR 0083)", () => {
       "restrict(create_task(_, _), ask, ask_before_delegating).\n",
     );
     await expect(
-      prolog(agentsDir).gate(input("builder", task("scout"))),
+      prolog(agentsDir).gate.decide(input("builder", task("scout"))),
     ).resolves.toEqual({
       decision: "ask",
       rule: "builder:ask_before_delegating",
     });
     await expect(
-      prolog(agentsDir, { granted: () => true }).gate(
+      prolog(agentsDir, { granted: () => true }).gate.decide(
         input("builder", task("scout")),
       ),
     ).resolves.toEqual({ decision: "allow", rule: "approved/0" });
@@ -169,11 +179,13 @@ describe("agent rules (ADR 0083)", () => {
       "tasks.pl",
     );
     const { gate } = prolog(agentsDir);
-    await expect(gate(input("multi", bash("git push")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("multi", bash("git push"))),
+    ).resolves.toEqual({
       decision: "deny",
       rule: "multi:no_push",
     });
-    await expect(gate(input("multi", task("scout")))).resolves.toEqual({
+    await expect(gate.decide(input("multi", task("scout")))).resolves.toEqual({
       decision: "deny",
       rule: "multi:no_delegation",
     });
@@ -182,7 +194,7 @@ describe("agent rules (ADR 0083)", () => {
   it("never loosen: an allow for a denied send changes nothing", async () => {
     rules("builder", "restrict(send(_), allow, let_me).\n");
     await expect(
-      prolog(agentsDir).gate(input("builder", send("lead"))),
+      prolog(agentsDir).gate.decide(input("builder", send("lead"))),
     ).resolves.toEqual({ decision: "deny", rule: "can_message/2" });
   });
 
@@ -192,20 +204,26 @@ describe("agent rules (ADR 0083)", () => {
       "builder",
       "restrict(send(_), ask, a).\nrestrict(send(_), deny, b).\n",
     );
-    await expect(gate(input("builder", send("scout")))).resolves.toEqual({
-      decision: "deny",
-      rule: "builder:b",
-    });
+    await expect(gate.decide(input("builder", send("scout")))).resolves.toEqual(
+      {
+        decision: "deny",
+        rule: "builder:b",
+      },
+    );
     rules("builder", "restrict(send(_), maybe, odd).\n", "own.pl");
-    await expect(gate(input("builder", send("scout")))).resolves.toEqual({
-      decision: "deny",
-      rule: "builder:odd",
-    });
+    await expect(gate.decide(input("builder", send("scout")))).resolves.toEqual(
+      {
+        decision: "deny",
+        rule: "builder:odd",
+      },
+    );
     rules("builder", "restrict(send(_), deny, x) :- no_such_thing.\n");
-    await expect(gate(input("builder", send("scout")))).resolves.toEqual({
-      decision: "deny",
-      rule: "builder:rules_error",
-    });
+    await expect(gate.decide(input("builder", send("scout")))).resolves.toEqual(
+      {
+        decision: "deny",
+        rule: "builder:rules_error",
+      },
+    );
   });
 
   it("see the shared facts, such as a tainted thread", async () => {
@@ -213,10 +231,10 @@ describe("agent rules (ADR 0083)", () => {
     const { gate } = prolog(agentsDir);
     const thread = { id: "t1", hops: 0, turns: 0, tainted: false };
     await expect(
-      gate(input("builder", send("scout"), { thread })),
+      gate.decide(input("builder", send("scout"), { thread })),
     ).resolves.toEqual({ decision: "allow", rule: "can_message/2" });
     await expect(
-      gate(
+      gate.decide(
         input("builder", send("scout"), {
           thread: { ...thread, tainted: true },
         }),
@@ -228,25 +246,33 @@ describe("agent rules (ADR 0083)", () => {
     const { gate } = prolog(agentsDir);
     rules("builder", PUSH);
     rules("builder", "restrict(send(_), deny, quiet).\n", "quiet.pl");
-    await expect(gate(input("builder", send("scout")))).resolves.toMatchObject({
+    await expect(
+      gate.decide(input("builder", send("scout"))),
+    ).resolves.toMatchObject({
       rule: "builder:quiet",
     });
     rules("builder", "restrict(send(_), ask, quieter).\n", "quiet.pl");
-    await expect(gate(input("builder", send("scout")))).resolves.toMatchObject({
+    await expect(
+      gate.decide(input("builder", send("scout"))),
+    ).resolves.toMatchObject({
       rule: "builder:quieter",
     });
     unlinkSync(join(agentsDir, "builder", "rules", "quiet.pl"));
-    await expect(gate(input("builder", send("scout")))).resolves.toEqual({
-      decision: "allow",
-      rule: "can_message/2",
-    });
+    await expect(gate.decide(input("builder", send("scout")))).resolves.toEqual(
+      {
+        decision: "allow",
+        rule: "can_message/2",
+      },
+    );
     await expect(
-      gate(input("builder", bash("git push"))),
+      gate.decide(input("builder", bash("git push"))),
     ).resolves.toMatchObject({
       rule: "builder:no_push",
     });
     rmSync(join(agentsDir, "builder", "rules"), { recursive: true });
-    await expect(gate(input("builder", bash("git push")))).resolves.toEqual({
+    await expect(
+      gate.decide(input("builder", bash("git push"))),
+    ).resolves.toEqual({
       decision: "allow",
       rule: "bash_allowed/2",
     });
@@ -256,18 +282,24 @@ describe("agent rules (ADR 0083)", () => {
     const { gate } = prolog(agentsDir);
     rules("builder", "restrict(send(_), deny, \n");
     const error = { decision: "deny", rule: "rules_error/0" };
-    await expect(gate(input("builder", send("scout")))).resolves.toEqual(error);
-    await expect(gate(input("builder", { kind: "turn" }))).resolves.toEqual(
+    await expect(gate.decide(input("builder", send("scout")))).resolves.toEqual(
       error,
     );
-    await expect(gate(input("scout", send("builder")))).resolves.toEqual({
-      decision: "allow",
-      rule: "can_message/2",
-    });
+    await expect(
+      gate.decide(input("builder", { kind: "turn" })),
+    ).resolves.toEqual(error);
+    await expect(gate.decide(input("scout", send("builder")))).resolves.toEqual(
+      {
+        decision: "allow",
+        rule: "can_message/2",
+      },
+    );
     rules("builder", PUSH);
-    await expect(gate(input("builder", send("scout")))).resolves.toEqual({
-      decision: "allow",
-      rule: "can_message/2",
-    });
+    await expect(gate.decide(input("builder", send("scout")))).resolves.toEqual(
+      {
+        decision: "allow",
+        rule: "can_message/2",
+      },
+    );
   });
 });

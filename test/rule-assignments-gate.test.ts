@@ -81,7 +81,7 @@ async function decide(
 ): Promise<string> {
   const spec = fsProject(agentsDir, roots).agents.find(agent);
   if (!spec?.workspace) throw new Error(`no agent ${agent} with a workspace`);
-  const r = await gate({
+  const r = await gate.decide({
     agent,
     spec,
     action: action(spec.workspace),
@@ -462,7 +462,7 @@ describe("a rules: that is not a list fails closed", () => {
       const run = async (agent: string) => {
         const spec = fsProject(dir, []).agents.find(agent);
         if (!spec?.workspace) throw new Error(`no agent ${agent}`);
-        const r = await gate({
+        const r = await gate.decide({
           agent,
           spec,
           action: bash("git status")(spec.workspace),

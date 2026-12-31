@@ -22,14 +22,14 @@ import {
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../core/agent/domain/model/team.ts";
 import type { EntityDeps } from "../core/app/act.ts";
-import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
 import type { Catalogue } from "../core/gate/domain/model/rule-assignments.ts";
+import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
+import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import {
   corePluginRoot,
   type PluginRoots,
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
-import type { Gate } from "../core/gate/ports/out/action.policy.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
 import { pluginModule } from "./plugin.module.ts";
 
@@ -55,7 +55,7 @@ export function entityDeps(
 }
 
 export type PrologDeps = {
-  gate: Gate;
+  gate: ActionPolicy;
   reaches: Reaches;
   handsTasks: Reaches;
   /** Explain, matrix and the rules browser over the same rules (ADR 0153). */

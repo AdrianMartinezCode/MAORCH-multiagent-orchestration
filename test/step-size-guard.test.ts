@@ -51,8 +51,10 @@ describe("a turn whose gate denies with a 1 MB trace stays small", () => {
     const { runner } = h.setup(
       { planner: [[send("writer", "draft it")], [text("Done.")]] },
       {
-        gate: (real) => async (input) =>
-          input.action.kind === "send_message" ? BIG : real(input),
+        gate: (real) => ({
+          decide: async (input) =>
+            input.action.kind === "send_message" ? BIG : real.decide(input),
+        }),
       },
     );
     const trigger = h.fromHuman("planner", "write a haiku");

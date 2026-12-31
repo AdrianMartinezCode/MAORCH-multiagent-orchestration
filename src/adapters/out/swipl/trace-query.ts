@@ -1,13 +1,14 @@
 // Runs rules/core/trace.pl's trace_decide/8 over the facts already asserted
 // and turns what it logged into the contract's Trace.
+
+import type { Fact, PlValue } from "../../../core/gate/domain/model/fact.ts";
 import type {
   Answer,
   ClauseRef,
   FactGroup,
   Trace,
   TraceNode,
-} from "../../../contract/gate.ts";
-import type { Fact, PlValue } from "../../../core/gate/domain/model/gate-result.ts";
+} from "../../../core/gate/domain/model/gate-trace.ts";
 import type { PrologEngine } from "./engine.ts";
 import { factText } from "./fact-text.ts";
 import { buildTree, errorSite, type RawTrace } from "./trace.ts";

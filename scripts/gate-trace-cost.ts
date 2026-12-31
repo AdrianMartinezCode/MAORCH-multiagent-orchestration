@@ -85,7 +85,7 @@ export async function measure(agentIds?: string[]): Promise<Sample[]> {
       };
       const time = async (gate: typeof plain) => {
         const t0 = performance.now();
-        const result = await gate(input);
+        const result = await gate.decide(input);
         return { result, ms: performance.now() - t0 };
       };
       const p = await time(plain);

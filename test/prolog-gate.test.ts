@@ -18,7 +18,7 @@ import {
 } from "../src/adapters/out/swipl/reach.ts";
 import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { GATE_CASES, mem } from "./gate.cases.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 
@@ -200,7 +200,7 @@ describe("createPrologGate", () => {
       [spec("writer", ["planner"])],
     );
     await expect(
-      gate({
+      gate.decide({
         agent: "planner",
         action: { kind: "send_message", to: "writer", body: "x" },
       }),
@@ -211,7 +211,7 @@ describe("createPrologGate", () => {
     const err = stderr();
     const gate = await gateOn(rulesFolder("decide(_, _, allow, x) :- .\n"));
     for (const { input } of GATE_CASES) {
-      await expect(gate(input)).resolves.toEqual(RULES_ERROR);
+      await expect(gate.decide(input)).resolves.toEqual(RULES_ERROR);
     }
     expect(err.printed()).toHaveLength(1);
     expect(err.printed()[0]).toMatch(/rules_error.*Syntax/s);
@@ -220,9 +220,9 @@ describe("createPrologGate", () => {
   it("a missing rules folder gives rules_error/0", async () => {
     stderr();
     const gate = await gateOn(join(rulesFolder(), "nope"));
-    await expect(gate(GATE_CASES[0]?.input as GateInput)).resolves.toEqual(
-      RULES_ERROR,
-    );
+    await expect(
+      gate.decide(GATE_CASES[0]?.input as GateInput),
+    ).resolves.toEqual(RULES_ERROR);
   });
 
   it("a decide query that fails or throws gives rules_error/0", async () => {
@@ -240,12 +240,14 @@ describe("createPrologGate", () => {
       scope: "role",
       topic: "t",
     });
-    await expect(gate({ agent: "human", action: remember })).resolves.toEqual({
+    await expect(
+      gate.decide({ agent: "human", action: remember }),
+    ).resolves.toEqual({
       decision: "allow",
       rule: "human_any/0",
     });
     for (const agent of ["writer", "boom"]) {
-      await expect(gate({ agent, action: remember })).resolves.toEqual(
+      await expect(gate.decide({ agent, action: remember })).resolves.toEqual(
         RULES_ERROR,
       );
     }
@@ -262,7 +264,7 @@ describe("reload", () => {
       thread: { id: "t1", hops: 0, turns },
     });
     const gate = await gateOn(dir);
-    await expect(gate(turn(5))).resolves.toEqual({
+    await expect(gate.decide(turn(5))).resolves.toEqual({
       decision: "allow",
       rule: "turn_limit/1",
     });
@@ -270,7 +272,7 @@ describe("reload", () => {
       join(dir, "core", "limits.pl"),
       "max_hops(10).\nmax_thread_turns(5).\n",
     );
-    await expect(gate(turn(5))).resolves.toEqual({
+    await expect(gate.decide(turn(5))).resolves.toEqual({
       decision: "deny",
       rule: "turn_limit/1",
     });
@@ -282,7 +284,7 @@ describe("reload", () => {
     stderr();
     const gate = await gateOn(dir);
     await expect(
-      gate({
+      gate.decide({
         agent: "planner",
         action: { kind: "turn" },
         spec: spec("planner", []),
@@ -303,7 +305,7 @@ describe("reload", () => {
     const file = join(dir, "features", "tools.pl");
     const original = readFileSync(file, "utf8");
     const gate = await gateOn(dir, [researcher]);
-    await expect(gate(webSearch)).resolves.toEqual({
+    await expect(gate.decide(webSearch)).resolves.toEqual({
       decision: "allow",
       rule: "web_allowed/1",
     });
@@ -315,19 +317,19 @@ describe("reload", () => {
     );
     expect(withoutWeb).not.toBe(original);
     writeFileSync(file, withoutWeb);
-    await expect(gate(webSearch)).resolves.toEqual({
+    await expect(gate.decide(webSearch)).resolves.toEqual({
       decision: "deny",
       rule: "default_deny/0",
     });
 
     const err = stderr();
     writeFileSync(file, `${original}\nbroken( :- .\n`);
-    await expect(gate(webSearch)).resolves.toEqual(RULES_ERROR);
-    await expect(gate(webSearch)).resolves.toEqual(RULES_ERROR);
+    await expect(gate.decide(webSearch)).resolves.toEqual(RULES_ERROR);
+    await expect(gate.decide(webSearch)).resolves.toEqual(RULES_ERROR);
     expect(err.printed()).toHaveLength(1);
 
     writeFileSync(file, original);
-    await expect(gate(webSearch)).resolves.toEqual({
+    await expect(gate.decide(webSearch)).resolves.toEqual({
       decision: "allow",
       rule: "web_allowed/1",
     });

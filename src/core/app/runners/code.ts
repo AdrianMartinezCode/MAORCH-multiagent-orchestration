@@ -5,11 +5,11 @@
 
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
 import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
+import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
@@ -34,7 +34,7 @@ export type CodeRunnerDeps = {
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads;
-  gate: Gate;
+  gate: ActionPolicy;
   approvals: ApprovalUseCases;
   ids: Ids;
   clock: Clock;

@@ -1,9 +1,7 @@
 import { registry } from "../../features/registry.ts";
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import type { Gate, ThreadContext } from "../gate/ports/out/action.policy.ts";
 import type { Ids } from "../../ports/ids.ts";
-import type { AuditEntry } from "../gate/ports/out/audit.log.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -30,8 +28,11 @@ import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending
 import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-rejected-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
-import type { GateResult } from "../gate/domain/model/gate-result.ts";
 import type { ToolCall } from "../domain/tool.ts";
+import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
+import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
+import type { GateResult } from "../gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../gate/ports/out/action.policy.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
@@ -153,7 +154,7 @@ export type ActContext = {
   trigger: Message;
   spec: AgentSpec;
   agent: AgentFolderReader;
-  gate: Gate;
+  gate: ActionPolicy;
   /** Fresh ids for what the call creates, such as a task (ADR 0142). */
   ids: Ids;
   /** The time, for what the call records (ADR 0142). */

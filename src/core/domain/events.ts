@@ -1,8 +1,8 @@
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { Approval } from "../approval/domain/model/approval.ts";
+import type { StepDecision } from "../gate/domain/model/gate-result.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { Question } from "../question/domain/model/question.ts";
-import type { StepDecision } from "../gate/domain/model/gate-result.ts";
 import type { TurnMetrics } from "./metrics.ts";
 import type { ToolCall } from "./tool.ts";
 import type { TurnStatus } from "./turn.ts";

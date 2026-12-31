@@ -1,12 +1,12 @@
 import { registry } from "../../../../features/registry.ts";
-import type { Gate } from "../../ports/out/action.policy.ts";
-import type { AuditLog } from "../../ports/out/audit.log.ts";
 import { newEffectSink, runChain } from "../../../app/chain/run.ts";
 import { type TaskContext, taskSteps } from "../../../app/chain/task-steps.ts";
 import type { ChainState, EffectSink } from "../../../app/chain/types.ts";
-import { describeDecision } from "../../domain/model/gate-result.ts";
 import { ActionDeniedError } from "../../domain/errors/action-denied.error.ts";
+import { describeDecision } from "../../domain/model/gate-result.ts";
 import type { AuthorizeActionPort } from "../../ports/in/authorize-action.port.ts";
+import type { ActionPolicy } from "../../ports/out/action.policy.ts";
+import type { AuditLog } from "../../ports/out/audit.log.ts";
 import type { AuthorizeActionCommand } from "./authorize-action.command.ts";
 
 /**
@@ -16,7 +16,7 @@ import type { AuthorizeActionCommand } from "./authorize-action.command.ts";
  */
 export class AuthorizeActionUseCase implements AuthorizeActionPort {
   constructor(
-    private readonly gate: Gate,
+    private readonly gate: ActionPolicy,
     private readonly auditLog: Pick<AuditLog, "audit">,
     /** Records the effects the chain applied; tests pass one. */
     private readonly effects?: EffectSink,

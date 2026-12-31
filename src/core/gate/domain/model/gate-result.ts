@@ -114,9 +114,3 @@ export function describeDecision(result: GateResult): string {
   const hint = HINTS[name];
   return `${verb} by ${name}${hint ? ` (${hint})` : ""}`;
 }
-
-/** A value the gate's rules see: strings become atoms, arrays become lists. */
-export type PlValue = string | number | PlValue[];
-
-/** A fact the gate's rules see: `name(args...)`. */
-export type Fact = { name: string; args: PlValue[] };

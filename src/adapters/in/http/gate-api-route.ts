@@ -3,12 +3,13 @@
 // matrix. Only the settings PUT writes; the access rules are auth.ts's.
 
 import type { Context, Hono } from "hono";
-import type { Trace, TraceSettingsView } from "../../../contract/gate.ts";
+import type { TraceSettingsView } from "../../../contract/gate.ts";
+import type { Trace } from "../../../core/gate/domain/model/gate-trace.ts";
 import {
   modeFor,
   parseTraceSettings,
 } from "../../../core/gate/domain/model/trace-settings.ts";
-import type { GateQueries } from "../../../core/gate/ports/out/decision.reader.ts";
+import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import {
   ActionInputError,
@@ -21,7 +22,7 @@ import {
 import { RulesLoadError } from "../../out/swipl/rules.ts";
 import { parseDecisionFilter, toDecision, wholeNumber } from "./gate-view.ts";
 
-export type GateApiStore = GateQueries &
+export type GateApiStore = DecisionReader &
   Pick<Repositories, "gateTraces" | "traceSettings">;
 
 const DAY_MS = 24 * 60 * 60 * 1000;

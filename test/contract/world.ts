@@ -188,7 +188,9 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
     "../../src/adapters/out/swipl/gate.ts"
   );
   const { PrologRules } = await import("../../src/adapters/out/swipl/rules.ts");
-  const { auditDetail } = await import("../../src/core/gate/domain/model/gate-result.ts");
+  const { auditDetail } = await import(
+    "../../src/core/gate/domain/model/gate-result.ts"
+  );
   const { teamsDirFor } = await import(
     "../../src/core/agent/domain/model/team.ts"
   );
@@ -219,7 +221,7 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
       agents: () => specs,
       traceMode: () => mode,
     });
-    const result = await gate({
+    const result = await gate.decide({
       agent: "builder",
       spec: builder,
       action: { kind: "tool", tool: "Bash", input: { command } },

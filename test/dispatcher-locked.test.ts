@@ -8,8 +8,8 @@ import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";
+import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
-import type { Gate } from "../src/core/gate/ports/out/action.policy.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
 import { enqueue as put } from "./support/messages.ts";
@@ -88,10 +88,12 @@ function start(
     deliver?: (message: Message) => Promise<TurnResult>;
   } = {},
 ) {
-  const gate: Gate = async () =>
-    opts.rule
-      ? { decision: "deny", rule: opts.rule }
-      : { decision: "allow", rule: "test" };
+  const gate: ActionPolicy = {
+    decide: async () =>
+      opts.rule
+        ? { decision: "deny", rule: opts.rule }
+        : { decision: "allow", rule: "test" },
+  };
   const locked = lockedStore();
   const dispatcher = new Dispatcher({
     // Retries and queue polls come around at once.

@@ -44,7 +44,7 @@ afterAll(() => {
 const answer = async (agent: string, command: string) => {
   const spec = specs.find((s) => s.id === agent);
   if (!spec) throw new Error(`no agent ${agent}`);
-  return gate({
+  return gate.decide({
     agent,
     spec,
     action: { kind: "tool", tool: "Bash", input: { command } },
@@ -196,7 +196,7 @@ describe("a git word whose wildcard can become an option", () => {
   });
 
   it("is denied in an eval case's command too", async () => {
-    const result = await gate({
+    const result = await gate.decide({
       agent: "evals:e_1",
       action: {
         kind: "eval_check",

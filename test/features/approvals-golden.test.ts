@@ -19,9 +19,9 @@ import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Caller } from "../../src/core/domain/caller.ts";
 import type { LiveEvent } from "../../src/core/domain/events.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
-import type { GateInput } from "../../src/core/gate/ports/out/action.policy.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -402,9 +402,11 @@ describe("approvals golden (before approvals become a feature module)", () => {
       const inputs: GateInput[] = [];
       const ctx = {
         ...r.ctx,
-        gate: async (input: GateInput) => {
-          inputs.push(input);
-          return onTaint(input);
+        gate: {
+          decide: async (input: GateInput) => {
+            inputs.push(input);
+            return onTaint(input);
+          },
         },
         thread: threadContext(w.store, r.ctx.trigger),
         approvals: {
@@ -433,9 +435,11 @@ describe("approvals golden (before approvals become a feature module)", () => {
       const hono = app({
         store: w.auditedStore(audit),
         turns,
-        gate: async (input: GateInput) => {
-          inputs.push(input);
-          return onTaint(input);
+        gate: {
+          decide: async (input: GateInput) => {
+            inputs.push(input);
+            return onTaint(input);
+          },
         },
       });
       const turn = turns.open({

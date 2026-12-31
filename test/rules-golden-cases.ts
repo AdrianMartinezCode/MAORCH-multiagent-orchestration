@@ -8,8 +8,8 @@
 import { join } from "node:path";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 
 export const AGENTS = join(import.meta.dirname, "..", "agents");
 

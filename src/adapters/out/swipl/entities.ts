@@ -6,16 +6,18 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type {
-  Affected,
   ClauseRef,
   D,
-  Entity,
-  EntitySummary,
   FactGroup,
   Strength,
-} from "../../../contract/gate.ts";
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+} from "../../../core/gate/domain/model/gate-trace.ts";
+import type {
+  Affected,
+  Entity,
+  EntitySummary,
+} from "../../../core/gate/domain/model/rule-entity.ts";
 import { DECISION_FACTS } from "./action-parse.ts";
 import { factText } from "./fact-text.ts";
 import { agentFacts } from "./facts.ts";

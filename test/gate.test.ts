@@ -16,7 +16,7 @@ describe("gate (rules/gate.pl)", () => {
   });
 
   it.each(GATE_CASES)("$name", async ({ input, expected }) => {
-    await expect(gate(input)).resolves.toEqual(expected);
+    await expect(gate.decide(input)).resolves.toEqual(expected);
   });
 });
 

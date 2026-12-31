@@ -137,7 +137,7 @@ describe("a plugin team.md that does not load", () => {
     const decide = async (agent: string) => {
       const spec = fsProject(core, roots).agents.find(agent);
       if (!spec?.workspace) throw new Error(`no agent ${agent}`);
-      const r = await gate({
+      const r = await gate.decide({
         agent,
         spec,
         action: {

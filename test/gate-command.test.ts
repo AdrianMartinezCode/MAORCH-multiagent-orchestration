@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../src/main/cli-main.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
 
@@ -47,7 +47,7 @@ async function audited(mode: "all" | "off", tainted: boolean): Promise<number> {
     workdir: "/home/u/repo",
     thread: { id: "t1", hops: 0, turns: 0, ...(tainted && { tainted }) },
   };
-  const result = await deps.gate(input);
+  const result = await deps.gate.decide(input);
   store.audit({
     agent: "builder",
     action: "tool:Bash",

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
-import type { GateInput } from "../../../src/core/gate/ports/out/action.policy.ts";
+import type { GateInput } from "../../../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "../../prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "..", "..", "agents");
@@ -22,7 +22,7 @@ const OWN = "/srv/app/data/worktrees/w";
 
 const decide = async (action: unknown, workdir = REPO) =>
   (
-    await gate({
+    await gate.decide({
       agent: "eval-labeller",
       spec: spec(),
       action: action as GateInput["action"],

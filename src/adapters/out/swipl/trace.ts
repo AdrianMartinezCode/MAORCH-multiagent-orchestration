@@ -6,7 +6,7 @@ import type {
   Origin,
   Port,
   TraceNode,
-} from "../../../contract/gate.ts";
+} from "../../../core/gate/domain/model/gate-trace.ts";
 
 /** What `trace_decide/8` returned: the node and port rows, the step rows, the cap hit. */
 export type RawTrace = {

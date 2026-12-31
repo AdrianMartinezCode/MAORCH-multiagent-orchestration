@@ -4,14 +4,18 @@
 // the same synchronous block, and compares the two (rules/core/trace.pl).
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
 import {
   type GateDetail,
   type GateLayer,
   layerOf,
 } from "../../../core/gate/domain/model/gate-result.ts";
-import { type Mode, shouldTrace } from "../../../core/gate/domain/model/trace-settings.ts";
-import type { Gate, GateInput } from "../../../core/gate/ports/out/action.policy.ts";
+import {
+  type Mode,
+  shouldTrace,
+} from "../../../core/gate/domain/model/trace-settings.ts";
+import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Fact } from "./engine.ts";
 import { factText } from "./fact-text.ts";
 import { actionKey, actionTerm, contextFacts, specFactsOf } from "./facts.ts";
@@ -60,10 +64,10 @@ export function reportRulesError(err: unknown): void {
 
 type Answer = { decision: GateResult["decision"]; rule: string };
 
-export function createPrologGate(options: PrologGateOptions): Gate {
+export function createPrologGate(options: PrologGateOptions): ActionPolicy {
   const { rules, agents, granted } = options;
   const wantDetail = options.detail === true || options.traceMode !== undefined;
-  return async (input) => {
+  const decide = async (input: GateInput): Promise<GateResult> => {
     // Synchronous from here to the answer, so calls cannot interleave.
     let agentFacts: Fact[] = [];
     let context: Fact[] = [];
@@ -103,6 +107,7 @@ export function createPrologGate(options: PrologGateOptions): Gate {
       }),
     };
   };
+  return { decide };
 }
 
 export function plainOf(

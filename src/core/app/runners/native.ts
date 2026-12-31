@@ -1,10 +1,8 @@
 import { withTurnContext } from "../../../features/context.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate, ThreadContext } from "../../gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { ModelAdapter } from "../../../ports/model.ts";
-import type { AuditEntry } from "../../gate/ports/out/audit.log.ts";
 import {
   type AgentTool,
   contextText,
@@ -15,7 +13,6 @@ import type {
   CapabilityGateway,
   CapabilitySession,
 } from "../../agent/ports/out/capability.gateway.ts";
-import { stepDecision } from "../../gate/domain/model/gate-result.ts";
 import { MetricsTracker } from "../../domain/metrics.ts";
 import type { TurnStep } from "../../domain/steps.ts";
 import type { ToolCall } from "../../domain/tool.ts";
@@ -26,6 +23,10 @@ import type {
   TurnEvent,
   Usage,
 } from "../../domain/turn.ts";
+import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
+import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
+import { stepDecision } from "../../gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
@@ -65,7 +66,7 @@ export type TurnDeps = {
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads & { chargeTask: ChargeTaskPort };
-  gate: Gate;
+  gate: ActionPolicy;
   /** What settles an `ask` or a grant (ADR 0037). */
   approvals: ApprovalUseCases;
   models: (alias: string) => ModelAdapter;

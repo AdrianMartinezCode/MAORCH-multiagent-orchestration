@@ -54,8 +54,10 @@ describe("a turn with a traced deny", () => {
       {
         events,
         // Only the tool call is denied; the dispatcher's turn check passes.
-        gate: (real) => async (input) =>
-          input.action.kind === "send_message" ? BIG : real(input),
+        gate: (real) => ({
+          decide: async (input) =>
+            input.action.kind === "send_message" ? BIG : real.decide(input),
+        }),
       },
     );
     const trigger = h.fromHuman("planner", "write a haiku");

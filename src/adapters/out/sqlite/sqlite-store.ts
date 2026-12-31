@@ -4,6 +4,9 @@ import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { TurnStep } from "../../../core/domain/steps.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
+import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
+import type { DecisionFilter } from "../../../core/gate/domain/model/decision-record.ts";
+import type { TraceSettingsRepository } from "../../../core/gate/ports/out/trace-settings.repository.ts";
 import type {
   ActiveMessage,
   Message,
@@ -20,9 +23,7 @@ import type { SubscriptionRepository } from "../../../core/subscription/ports/ou
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
-import type { AuditEntry } from "../../../core/gate/ports/out/audit.log.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
-import type { GateDecisionFilter } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
 import type {
   MetricsQuery,
@@ -31,17 +32,10 @@ import type {
   MetricsTurnsQuery,
 } from "../../../ports/store/metrics.ts";
 import type { Session, SessionTotals } from "../../../ports/store/session.ts";
-import type { GateTraceSettings } from "../../../core/gate/ports/out/gate-trace.repository.ts";
 import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { SqliteGateQueries } from "./sqlite-decision.reader.ts";
-import {
-  SqliteGateTraceSettings,
-  SqliteGateTraces,
-  type TraceLimits,
-} from "./sqlite-gate-trace.repository.ts";
 import { agentActivity, turnSteps } from "./queries/agent-details.ts";
 import { readTable, tableCounts } from "./queries/browse.ts";
 import { readLog } from "./queries/log.ts";
@@ -61,11 +55,17 @@ import {
   saveSessionTotals,
 } from "./sessions.ts";
 import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
+import { SqliteDecisionReader } from "./sqlite-decision.reader.ts";
 import { SqliteExternalCallerRepository } from "./sqlite-external-caller.repository.ts";
+import {
+  SqliteGateTraceRepository,
+  type TraceLimits,
+} from "./sqlite-gate-trace.repository.ts";
 import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
 import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
 import { SqliteSubscriptionRepository } from "./sqlite-subscription.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
+import { SqliteTraceSettingsRepository } from "./sqlite-trace-settings.repository.ts";
 import { SqliteSteps } from "./steps.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
@@ -111,18 +111,18 @@ export class SqliteStore implements Store {
   readonly tasks: TaskRepository;
   readonly externals: ExternalCallerRepository;
   readonly subscriptions: SubscriptionRepository;
-  readonly traceSettings: GateTraceSettings;
-  readonly gateTraces: SqliteGateTraces;
+  readonly traceSettings: TraceSettingsRepository;
+  readonly gateTraces: SqliteGateTraceRepository;
   /** Rules versions already stored, so the files of each are written once. */
   private readonly seenVersions = new Set<string>();
-  private readonly gateQueries: SqliteGateQueries;
+  private readonly gateQueries: SqliteDecisionReader;
 
   constructor(path: string, opts: { maxAttempts?: number } & TraceLimits = {}) {
     this.maxAttempts = opts.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.db = openDatabase(path);
-    this.traceSettings = new SqliteGateTraceSettings(this.db);
-    this.gateTraces = new SqliteGateTraces(this.db, opts);
-    this.gateQueries = new SqliteGateQueries(this.db);
+    this.traceSettings = new SqliteTraceSettingsRepository(this.db);
+    this.gateTraces = new SqliteGateTraceRepository(this.db, opts);
+    this.gateQueries = new SqliteDecisionReader(this.db);
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
@@ -425,7 +425,7 @@ export class SqliteStore implements Store {
     this.seenVersions.add(rulesVersion);
   }
 
-  gateDecisions(f: GateDecisionFilter) {
+  gateDecisions(f: DecisionFilter) {
     return this.gateQueries.gateDecisions(f);
   }
 

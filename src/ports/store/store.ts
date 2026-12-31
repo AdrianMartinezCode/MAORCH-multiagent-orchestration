@@ -10,6 +10,10 @@
 
 import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
 import type { ExternalCallerRepository } from "../../core/external-caller/ports/out/external-caller.repository.ts";
+import type { AuditLog } from "../../core/gate/ports/out/audit.log.ts";
+import type { DecisionReader } from "../../core/gate/ports/out/decision.reader.ts";
+import type { GateTraceRepository } from "../../core/gate/ports/out/gate-trace.repository.ts";
+import type { TraceSettingsRepository } from "../../core/gate/ports/out/trace-settings.repository.ts";
 import type { MessageQueue } from "../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
 import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
@@ -17,13 +21,10 @@ import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { AgentDetailsQueries } from "./agent-activity.ts";
-import type { AuditLog } from "../../core/gate/ports/out/audit.log.ts";
 import type { DbBrowser } from "./browse.ts";
-import type { GateQueries } from "../../core/gate/ports/out/decision.reader.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
 import type { SessionRepo } from "./session.ts";
-import type { GateTraceSettings, GateTraces } from "../../core/gate/ports/out/gate-trace.repository.ts";
 import type { StepStore } from "./step.ts";
 import type { TurnRepo } from "./turn.ts";
 
@@ -50,9 +51,9 @@ export interface Repositories {
   /** What outside sessions follow (ADR 0118). */
   readonly subscriptions: SubscriptionRepository;
   /** Which decisions keep a trace (ADR 0153). */
-  readonly traceSettings: GateTraceSettings;
+  readonly traceSettings: TraceSettingsRepository;
   /** The kept traces (ADR 0153). */
-  readonly gateTraces: GateTraces;
+  readonly gateTraces: GateTraceRepository;
 }
 
 /**
@@ -76,7 +77,7 @@ export interface Store
     AgentDetailsQueries,
     DbBrowser,
     LogQueries,
-    GateQueries,
+    DecisionReader,
     Repositories,
     FeatureRepositories {
   close(): void;

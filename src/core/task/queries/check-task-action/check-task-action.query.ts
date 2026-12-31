@@ -1,5 +1,5 @@
-import type { Action } from "../../../gate/domain/model/action.ts";
 import type { Caller } from "../../../domain/caller.ts";
+import type { Action } from "../../../gate/domain/model/action.ts";
 
 export class CheckTaskActionQuery {
   constructor(

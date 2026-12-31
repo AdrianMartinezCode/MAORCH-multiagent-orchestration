@@ -6,10 +6,11 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Decision, Trace } from "../src/contract/gate.ts";
+import type { Decision } from "../src/contract/gate.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
+import type { Trace } from "../src/core/gate/domain/model/gate-trace.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
@@ -61,7 +62,7 @@ const bash = (agent: string, command: string, tainted = false): GateInput => ({
 
 /** Decides and audits like the loop does; returns the audit seq. */
 async function decide(input: GateInput): Promise<number> {
-  const result = await deps.gate(input);
+  const result = await deps.gate.decide(input);
   store.audit({
     agent: input.agent,
     action: "tool:Bash",

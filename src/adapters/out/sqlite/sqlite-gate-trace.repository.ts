@@ -1,58 +1,19 @@
-// Gate traces and the settings table (ADR 0153): the trace rows (stored
-// gzipped, ADR 0153) with their retention, counted on the compressed size, and
-// the one setting that says which decisions keep a trace.
+// Gate traces (ADR 0153): the rows, stored gzipped, with their retention,
+// counted on the compressed size.
 
 import { gunzipSync, gzipSync } from "node:zlib";
 import type Database from "better-sqlite3";
-import {
-  DEFAULT_TRACE_SETTINGS,
-  parseTraceSettings,
-  type TraceSettings,
-} from "../../../core/gate/domain/model/trace-settings.ts";
-import type {
-  GateTraceSettings,
-  GateTraces,
-} from "../../../core/gate/ports/out/gate-trace.repository.ts";
+import type { GateTraceRepository } from "../../../core/gate/ports/out/gate-trace.repository.ts";
 import { now } from "./rows.ts";
 
 export const DEFAULT_TRACE_MAX_BYTES = 200 * 1024 * 1024;
 export const DEFAULT_TRACE_MAX_DAYS = 30;
 
-const KEY = "gate-traces";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type TraceLimits = { traceMaxBytes?: number; traceMaxDays?: number };
 
-export class SqliteGateTraceSettings implements GateTraceSettings {
-  constructor(private readonly db: Database.Database) {}
-
-  get(): TraceSettings {
-    try {
-      const row = this.db
-        .prepare("SELECT value_json FROM settings WHERE key = ?")
-        .get(KEY) as { value_json: string } | undefined;
-      return row
-        ? parseTraceSettings(JSON.parse(row.value_json))
-        : DEFAULT_TRACE_SETTINGS;
-    } catch (err) {
-      // Evidence settings never stop a decision: fall back to the default.
-      process.stderr.write(`gate: trace_error: settings: ${String(err)}\n`);
-      return DEFAULT_TRACE_SETTINGS;
-    }
-  }
-
-  put(settings: TraceSettings): void {
-    const valid = parseTraceSettings(settings);
-    this.db
-      .prepare(
-        `INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
-      )
-      .run(KEY, JSON.stringify(valid), now());
-  }
-}
-
-export class SqliteGateTraces implements GateTraces {
+export class SqliteGateTraceRepository implements GateTraceRepository {
   private readonly maxBytes: number;
   private readonly maxDays: number;
 

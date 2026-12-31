@@ -13,7 +13,7 @@ const W = "/srv/app/data/worktrees/w";
 
 const decide = async (url: string) => {
   if (!spec) throw new Error("no ui-designer");
-  const r = await gate({
+  const r = await gate.decide({
     agent: "ui-designer",
     spec,
     action: {

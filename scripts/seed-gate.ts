@@ -42,7 +42,7 @@ export async function seedGate(store: SqliteStore): Promise<void> {
     command: string,
     tainted: boolean,
   ) => {
-    const result = await gate({
+    const result = await gate.decide({
       agent: "builder",
       spec: builder,
       action: { kind: "tool", tool: "Bash", input: { command } },

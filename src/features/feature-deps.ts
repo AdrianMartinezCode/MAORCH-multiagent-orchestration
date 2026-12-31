@@ -5,6 +5,8 @@ import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts"
 import type { ApprovalUseCases, EntityDeps } from "../core/app/act.ts";
 import type { CancelRegistry } from "../core/app/cancel.ts";
 import type { AuthenticateExternalCallerPort } from "../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
+import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
@@ -36,9 +38,7 @@ import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.t
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/events.ts";
-import type { Gate } from "../core/gate/ports/out/action.policy.ts";
 import type { Ids } from "../ports/ids.ts";
-import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -107,7 +107,7 @@ export type FeatureDeps = {
   subscriptions: FeatureSubscriptions;
   /** Checks an outside caller's token (ADR 0066). */
   authenticateExternalCaller: AuthenticateExternalCallerPort;
-  gate: Gate;
+  gate: ActionPolicy;
   /** Normalises the folder a new task names (ADR 0073). */
   workspace: Workspace;
   clock: Clock;

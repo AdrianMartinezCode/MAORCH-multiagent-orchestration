@@ -8,10 +8,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import type { PluginsSpec } from "../src/features/plugins/app/field.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "./prolog.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
@@ -42,7 +42,7 @@ const spec = new Agent({ dir: join(AGENTS, ID) }).load() as PluginsSpec;
 // The onboarder's task works in the repo it onboards, so its workspace is inside
 // the plugin's repo and it reaches the plugin's agents (ADR 0164).
 const decide = (action: Action | FeatureAction, task?: GateInput["task"]) =>
-  gate({
+  gate.decide({
     agent: ID,
     action,
     spec,

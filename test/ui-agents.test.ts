@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "./prolog.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
@@ -15,7 +15,7 @@ const WORK = "/home/u/work/repo";
 const { gate } = prolog(AGENTS);
 const spec = (id: string) => new Agent({ dir: join(AGENTS, id) }).load();
 const decide = (agent: string, action: Action) =>
-  gate({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
+  gate.decide({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
 const edit = (path: string): Action => ({
   kind: "tool",
   tool: "Write",

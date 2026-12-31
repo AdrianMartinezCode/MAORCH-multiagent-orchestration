@@ -1,10 +1,10 @@
+import type { Explanation } from "../../../core/gate/domain/model/explanation.ts";
 import type {
   ClauseRef,
-  Explanation,
   LayerStep,
   Trace,
   TraceNode,
-} from "../../../contract/gate.ts";
+} from "../../../core/gate/domain/model/gate-trace.ts";
 import {
   ActionInputError,
   type GateExplainer,

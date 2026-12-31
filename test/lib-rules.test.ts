@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { engine, prolog, RULES_DIR } from "./prolog.ts";
 
 let root: string;
@@ -70,7 +70,7 @@ const run = (agent: string, command: string) => {
     spec,
     workdir: join(root, "work"),
   };
-  return gate(input);
+  return gate.decide(input);
 };
 
 const ALLOWED = { decision: "allow", rule: "bash_allowed/2" };
@@ -155,7 +155,12 @@ describe("delegate_only_or_ask (ADR 0160)", () => {
       const { gate } = prolog(agentsDir, { rulesDir });
       const spec = new Agent({ dir: join(agentsDir, me) }).load();
       const action: Action = { kind: "create_task", agent: to, input: "go" };
-      return gate({ agent: me, action, spec, workdir: join(root, "work") });
+      return gate.decide({
+        agent: me,
+        action,
+        spec,
+        workdir: join(root, "work"),
+      });
     };
     const receiver = (id: string) =>
       write(

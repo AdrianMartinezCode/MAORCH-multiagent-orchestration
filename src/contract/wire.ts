@@ -51,6 +51,7 @@ export type {
   LoopFile,
   LoopSettings,
 } from "../core/domain/workflows/kinds/verification-loop.ts";
+export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
 export type {
   Message as Envelope,
   StoredMessage,
@@ -71,7 +72,6 @@ export type {
   PlanView,
 } from "../features/plans/app/plan-view.ts";
 export type { PluginView } from "../features/plugins/app/list.ts";
-export type { AuditEntry } from "../core/gate/ports/out/audit.log.ts";
 export type { DbTable, TablePage } from "../ports/store/browse.ts";
 export type { LogRow } from "../ports/store/log.ts";
 export type {

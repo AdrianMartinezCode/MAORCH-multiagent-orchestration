@@ -1,6 +1,6 @@
+import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import { describeDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type { TurnOutcome } from "../../../ports/runner.ts";
-import type { AuditEntry } from "../../../core/gate/ports/out/audit.log.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
 
 const NAME_WIDTH = 8;

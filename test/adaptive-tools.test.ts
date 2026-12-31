@@ -135,7 +135,7 @@ describe("plan tools", () => {
     const { gate } = prolog(agentsDir);
     const decide = async (who: string, workflow: string) =>
       (
-        await gate({
+        await gate.decide({
           agent: who,
           action: plan("set", workflow),
           spec: spec(who),
@@ -145,7 +145,7 @@ describe("plan tools", () => {
     expect(await decide("planner", "x")).toBe("allow");
     expect(await decide("lead", "seq")).toBe("deny");
     expect(await decide("ops", "x")).toBe("deny");
-    const r = await gate({
+    const r = await gate.decide({
       agent: "lead",
       action: plan("get", "x"),
       spec: spec("lead"),

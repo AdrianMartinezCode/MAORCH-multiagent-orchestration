@@ -1,12 +1,14 @@
 import type {
   ActionError,
+  Explanation,
+  Matrix,
+} from "../../../core/gate/domain/model/explanation.ts";
+import type {
   Affected,
   Entity,
   EntitySummary,
-  Explanation,
-  Matrix,
   RulesVersion,
-} from "../../../contract/gate.ts";
+} from "../../../core/gate/domain/model/rule-entity.ts";
 
 /** A 400: the body says which kind of input was wrong. */
 export class ActionInputError extends Error {

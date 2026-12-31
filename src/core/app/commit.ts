@@ -1,11 +1,12 @@
 import type { EventPublisher } from "../../ports/events.ts";
-import type { AuditEntry, AuditLog } from "../gate/ports/out/audit.log.ts";
 import type { Store } from "../../ports/store/store.ts";
 import type { TurnRepo } from "../../ports/store/turn.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { TurnMetrics } from "../domain/metrics.ts";
 import type { TurnStep } from "../domain/steps.ts";
 import type { ToolCall } from "../domain/tool.ts";
+import type { AuditEntry } from "../gate/domain/model/audit-entry.ts";
+import type { AuditLog } from "../gate/ports/out/audit.log.ts";
 import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { SendMessageCommand } from "../message/commands/send-message/send-message.command.ts";
 import type { Message } from "../message/domain/model/message.ts";

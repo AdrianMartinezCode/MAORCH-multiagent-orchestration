@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 
@@ -63,7 +63,7 @@ const decide = (
   task?: GateInput["task"],
   withSpec = true,
 ) =>
-  gate({
+  gate.decide({
     agent,
     action,
     ...(withSpec && { spec: spec(agent) }),

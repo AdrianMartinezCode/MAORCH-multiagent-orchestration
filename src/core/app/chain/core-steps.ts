@@ -1,6 +1,5 @@
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
-import type { GateInput } from "../../gate/ports/out/action.policy.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
 import {
@@ -12,6 +11,7 @@ import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve
 import { SettleApprovalCommand } from "../../approval/commands/settle-approval/settle-approval.command.ts";
 import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
+import type { GateInput } from "../../gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../gate/domain/model/gate-result.ts";
 import { auditDetail } from "../../gate/domain/model/gate-result.ts";
 import type { Message } from "../../message/domain/model/message.ts";
@@ -158,7 +158,7 @@ export const gate: Interceptor<BaseContext> = {
       ...(team && { team }),
     };
     state.input = input;
-    state.gateResult = await state.ctx.gate(input);
+    state.gateResult = await state.ctx.gate.decide(input);
     await next();
   },
 };

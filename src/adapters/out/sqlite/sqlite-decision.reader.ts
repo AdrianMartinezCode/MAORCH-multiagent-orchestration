@@ -3,12 +3,15 @@
 // many decisions a rule changed.
 
 import type Database from "better-sqlite3";
-import type { GateDecision, GateLayer } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
-  GateDecisionFilter,
-  GateDecisionRow,
-  GateQueries,
-} from "../../../core/gate/ports/out/decision.reader.ts";
+  DecisionFilter,
+  DecisionRecord,
+} from "../../../core/gate/domain/model/decision-record.ts";
+import type {
+  GateDecision,
+  GateLayer,
+} from "../../../core/gate/domain/model/gate-result.ts";
+import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
 
 type Row = {
   seq: number;
@@ -32,7 +35,7 @@ const SELECT = `SELECT a.seq, a.created_at, a.agent, a.action, a.decision, a.rul
   m.thread, a.action_term, a.facts_json, a.base_decision, a.base_rule, a.layer, a.rules_version, a.trace_id
   FROM audit a LEFT JOIN messages m ON m.id = a.message_id`;
 
-const toRow = (r: Row): GateDecisionRow => ({
+const toRow = (r: Row): DecisionRecord => ({
   id: r.seq,
   at: r.created_at,
   agent: r.agent,
@@ -55,10 +58,10 @@ const toRow = (r: Row): GateDecisionRow => ({
 /** `%` and `_` in a LIKE pattern taken literally (ESCAPE '\'). */
 const literal = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 
-export class SqliteGateQueries implements GateQueries {
+export class SqliteDecisionReader implements DecisionReader {
   constructor(private readonly db: Database.Database) {}
 
-  gateDecisions(f: GateDecisionFilter) {
+  gateDecisions(f: DecisionFilter) {
     const where: string[] = [];
     const args: (string | number)[] = [];
     if (f.agent !== undefined) {
@@ -96,7 +99,7 @@ export class SqliteGateQueries implements GateQueries {
     return { rows, next: rows[rows.length - 1]?.id ?? 0 };
   }
 
-  gateDecision(id: number): GateDecisionRow | null {
+  gateDecision(id: number): DecisionRecord | null {
     const row = this.db.prepare(`${SELECT} WHERE a.seq = ?`).get(id) as
       | Row
       | undefined;

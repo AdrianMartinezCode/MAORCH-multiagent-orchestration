@@ -3,7 +3,7 @@
 // into Prolog text, and every error throws so callers can fail closed.
 import SWIPL from "swipl-wasm";
 
-import type { Fact, PlValue } from "../../../core/gate/domain/model/gate-result.ts";
+import type { Fact, PlValue } from "../../../core/gate/domain/model/fact.ts";
 
 export type { Fact, PlValue };
 

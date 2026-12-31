@@ -14,6 +14,7 @@ import {
   trackLiveTurns,
 } from "../../../core/domain/events.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
@@ -28,7 +29,6 @@ import type {
 } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentDetailsQueries } from "../../../ports/store/agent-activity.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
@@ -93,7 +93,7 @@ export type AppDeps = {
   events?: EventPublisher;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
   turns?: TurnRegistry;
-  gate: Gate;
+  gate: ActionPolicy;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
   /** Checks an outside caller's token, for its own routes (ADR 0066). */

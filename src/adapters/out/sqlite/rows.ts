@@ -1,12 +1,12 @@
-import type { GateDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
 import type { ToolCall } from "../../../core/domain/tool.ts";
+import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
+import type { GateDecision } from "../../../core/gate/domain/model/gate-result.ts";
 import type {
   Message,
   MessageStatus,
   StoredMessage,
 } from "../../../core/message/domain/model/message.ts";
-import type { AuditEntry } from "../../../core/gate/ports/out/audit.log.ts";
 import type { TurnRecord } from "../../../ports/store/turn.ts";
 
 // SQLite row shapes and their mapping to domain types.

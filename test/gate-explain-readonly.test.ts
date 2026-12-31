@@ -8,10 +8,13 @@ import type { Hono } from "hono";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Explanation, Matrix } from "../src/contract/gate.ts";
+import type {
+  Explanation,
+  Matrix,
+} from "../src/core/gate/domain/model/explanation.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/core/gate/ports/out/action.policy.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
@@ -64,7 +67,7 @@ const bash = (command: string, tainted = false): GateInput => ({
 });
 
 async function decide(input: GateInput): Promise<number> {
-  const result = await deps.gate(input);
+  const result = await deps.gate.decide(input);
   store.audit({
     agent: input.agent,
     action: "tool:Bash",
@@ -140,7 +143,7 @@ describe("POST /api/gate/explain", () => {
   it("changes nothing: no audit row, no trace, no fact, same live answer", async () => {
     await decide(bash("git status"));
     const before = counts();
-    const live = await deps.gate(bash("git status"));
+    const live = await deps.gate.decide(bash("git status"));
 
     await explain({ tainted: true, granted: true });
     await post("/api/gate/matrix", {
@@ -159,7 +162,7 @@ describe("POST /api/gate/explain", () => {
     expect(engine.once("tainted")).toBeNull();
     expect(engine.once("granted")).toBeNull();
     expect(engine.once("agent(_)")).toBeNull();
-    const after = await deps.gate(bash("git status"));
+    const after = await deps.gate.decide(bash("git status"));
     expect({ ...after, detail: undefined }).toEqual({
       ...live,
       detail: undefined,

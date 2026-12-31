@@ -9,7 +9,7 @@ function setup(decision: "allow" | "deny") {
   const auditLog = new RecordingAuditLog();
   const effects = newEffectSink();
   const useCase = new AuthorizeActionUseCase(
-    async () => ({ decision, rule: "r", reason: "because" }),
+    { decide: async () => ({ decision, rule: "r", reason: "because" }) },
     auditLog,
     effects,
   );

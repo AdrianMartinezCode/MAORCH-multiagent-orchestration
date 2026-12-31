@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../../../src/core/gate/domain/model/gate-input.ts";
 import * as field from "../../../src/features/evals/app/field.ts";
 import { evals } from "../../../src/features/evals/index.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
-import type { GateInput } from "../../../src/core/gate/ports/out/action.policy.ts";
 import { prolog } from "../../prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "..", "..", "agents");
@@ -34,17 +34,17 @@ const calling = (s: AgentSpec, kind: string): GateInput => ({
 
 describe.each(["get_label_item", "submit_label"])("%s", (kind) => {
   it("given an agent with labels_evals, then allow", async () => {
-    const r = await gate(calling(labeller, kind));
+    const r = await gate.decide(calling(labeller, kind));
     expect(r).toMatchObject({ decision: "allow", rule: `${kind}/1` });
   });
 
   it.each(["scout", "eval-lead"])("given %s, then deny", async (id) => {
-    const r = await gate(calling(spec(id), kind));
+    const r = await gate.decide(calling(spec(id), kind));
     expect(r).toMatchObject({ decision: "deny", rule: `${kind}/1` });
   });
 
   it("given eval-judge, then deny", async () => {
-    const r = await gate(calling(spec("eval-judge"), kind));
+    const r = await gate.decide(calling(spec("eval-judge"), kind));
     expect(r.decision).toBe("deny");
   });
 });
