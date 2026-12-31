@@ -751,3 +751,16 @@ it("a port in ports/out names no technology", () => {
     ].sort(),
   );
 });
+
+it("core does not call performance.now()", () => {
+  const core = [MODEL, ENGINE, "src/core/domain/a.ts"];
+  const files = Object.fromEntries(
+    [...core, "src/adapters/in/http/a.ts"].map((file) => [
+      file,
+      "performance.now();",
+    ]),
+  );
+  expect(findViolations(files)).toEqual(
+    core.map((file) => `call: ${file} -> performance.now()`).sort(),
+  );
+});

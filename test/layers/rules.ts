@@ -471,6 +471,7 @@ const BANNED_CALLS: [name: string, pattern: RegExp][] = [
   ["process.env", /\bprocess\.env\b/],
   ["Date.now()", /\bDate\.now\s*\(/],
   ["new Date()", /\bnew Date\(\s*\)/],
+  ["performance.now()", /\bperformance\.now\s*\(/],
   ["setTimeout()", /\bsetTimeout\s*\(/],
   ["setInterval()", /\bsetInterval\s*\(/],
   ["Math.random()", /\bMath\.random\s*\(/],
