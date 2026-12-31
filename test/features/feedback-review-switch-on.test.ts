@@ -140,7 +140,6 @@ function propose(fb: string, triage: string) {
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
-    workspace: hostPorts.workspace,
     definitions,
     tasks: taskApi({
       store: h.store,

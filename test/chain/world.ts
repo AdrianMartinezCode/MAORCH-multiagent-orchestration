@@ -183,7 +183,6 @@ export class World {
       agent,
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
-      workspace: hostPorts.workspace,
       definitions,
       tasks: taskApi({
         store: this.store,

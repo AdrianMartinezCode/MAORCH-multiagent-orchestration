@@ -51,7 +51,6 @@ beforeEach(() => {
         store,
         gate,
         actionKey: hostPorts.actionKey,
-        workspace: hostPorts.workspace,
         definitions: fsDefinitions(agentsDir),
         events: bus,
         tasks: taskApi({

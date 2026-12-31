@@ -25,7 +25,6 @@ import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
 
 export type AgentbusDeps = {
   store: FeatureStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
@@ -33,7 +32,6 @@ export type AgentbusDeps = {
   gate: Gate;
   actionKey: ActionKey;
   events: EventPublisher;
-  workspace: Workspace;
   definitions: Definitions;
   ids: Ids;
   clock: Clock;
@@ -93,7 +91,6 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       spec,
       agent: turn.agent,
       gate: deps.gate,
-      workspace: deps.workspace,
       definitions: deps.definitions,
       ids: deps.ids,
       clock: deps.clock,

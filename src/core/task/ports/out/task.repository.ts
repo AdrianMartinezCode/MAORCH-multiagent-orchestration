@@ -14,7 +14,6 @@ export interface TaskRepository {
   get(id: string): Task | null;
   /** The task whose thread this is; null for any other thread. */
   ofThread(thread: string): Task | null;
-  /** Newest first. */
   /**
    * Newest first. `allUnfinished` returns every task not in a final state,
    * however old, and `limit` then counts only the finished ones.

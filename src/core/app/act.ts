@@ -14,7 +14,6 @@ import type {
   Transactional,
 } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
-import type { Workspace } from "../../ports/workspace.ts";
 import type { Agent } from "../domain/agent.ts";
 import type { AgentTool } from "../domain/agent-code.ts";
 import type {
@@ -81,8 +80,6 @@ export type ActContext = {
   spec: AgentSpec;
   agent: Agent;
   gate: Gate;
-  /** Normalises the folder a `create_task` names (ADR 0073). */
-  workspace: Workspace;
   /** Teams, for `team:<id>` addresses (ADR 0096); agents and workflows for the feature tools. */
   definitions: Definitions;
   /** Fresh ids for what the call creates, such as a task (ADR 0142). */

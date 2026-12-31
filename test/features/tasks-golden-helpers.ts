@@ -302,7 +302,6 @@ export class TasksWorld {
       agent: a,
       gate: this.gate,
       thread: threadContext(this.store, trigger),
-      workspace: hostPorts.workspace,
       definitions,
       tasks: taskApi({
         store: this.store,

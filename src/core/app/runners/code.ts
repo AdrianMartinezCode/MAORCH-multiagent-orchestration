@@ -11,7 +11,6 @@ import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
 import type { Agent } from "../../domain/agent.ts";
 import { turnInfo } from "../../domain/agent-code.ts";
 import type { Envelope } from "../../domain/types.ts";
@@ -36,7 +35,6 @@ export type CodeRunnerDeps = {
   actionKey: ActionKey;
   ids: Ids;
   clock: Clock;
-  workspace: Workspace;
   definitions: Definitions;
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */

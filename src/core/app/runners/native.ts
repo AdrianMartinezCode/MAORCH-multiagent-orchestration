@@ -13,7 +13,6 @@ import type { AuditEntry } from "../../../ports/store/audit.ts";
 import type { NewQuestion } from "../../../ports/store/question.ts";
 import type { MessageQueue } from "../../../ports/store/queue.ts";
 import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
 import type { Agent } from "../../domain/agent.ts";
 import { type AgentTool, contextText } from "../../domain/agent-code.ts";
 import { stepDecision } from "../../domain/gate.ts";
@@ -74,7 +73,6 @@ export type TurnDeps = {
   /** Starts capability servers and writes their prompt (ADR 0100). */
   capabilities: CapabilityHost;
   /** Normalises the folder a `create_task` names (ADR 0073). */
-  workspace: Workspace;
   /** Teams for `team:<id>` addresses, read fresh each call (ADR 0096). */
   definitions: Definitions;
   /** Fresh ids for what a tool call creates, such as a task. */
@@ -131,7 +129,6 @@ export async function callTool(
     | "gate"
     | "actionKey"
     | "events"
-    | "workspace"
     | "definitions"
     | "ids"
     | "clock"
@@ -149,7 +146,6 @@ export async function callTool(
       spec,
       agent,
       gate: deps.gate,
-      workspace: deps.workspace,
       definitions: deps.definitions,
       ids: deps.ids,
       clock: deps.clock,

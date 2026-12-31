@@ -433,7 +433,6 @@ export function createApp(deps: AppDeps): Hono {
       gate,
       actionKey: deps.actionKey,
       events,
-      workspace,
       definitions,
       ids: deps.ids,
       clock: deps.clock,
