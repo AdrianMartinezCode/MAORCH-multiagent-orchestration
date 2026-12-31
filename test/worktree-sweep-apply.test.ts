@@ -303,15 +303,16 @@ describe("applySweep removal", () => {
     expect(hasBranch(item.branch)).toBe(true);
   });
 
-  it("removes a merged worktree whose folder is already gone", async () => {
+  it("keeps git's record and the branch of a worktree whose folder is missing", async () => {
     const item = merged();
     rmSync(item.wt, { recursive: true, force: true });
 
     const { entries } = await apply(await plan());
 
-    expect(entryOf(entries, item.folder).action).toBe("removed");
-    expect(git(repo, "worktree", "list")).not.toContain(item.folder);
-    expect(hasBranch(item.branch)).toBe(false);
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expect(entryOf(entries, item.folder).reason).toMatch(/folder is missing/);
+    expect(git(repo, "worktree", "list")).toContain(item.folder);
+    expect(hasBranch(item.branch)).toBe(true);
   });
 
   it("keeps a worktree locked after the plan", async () => {

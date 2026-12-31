@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -28,6 +28,7 @@ import {
 } from "../src/adapters/git/sweep-saved.ts";
 import {
   ensureWorktree,
+  markRemoving,
   repairRemovals,
 } from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
@@ -135,6 +136,7 @@ async function planAndApply({
   readProcesses = noProcesses,
   planScan = noProcesses,
   clock = now,
+  between = () => {},
 } = {}) {
   const planned = await planSweep({
     store,
@@ -145,6 +147,7 @@ async function planAndApply({
     now: clock,
     readProcesses: planScan,
   });
+  between();
   const report = await applySweep(
     {
       store,
@@ -217,8 +220,12 @@ async function sweepLock() {
 
 const markerOf = (folder: string) => join(trees, `.removing-${folder}.json`);
 
-function mark(item: { wt: string; folder: string }, pid: number) {
-  const data = { pid, repo: join(repo, ".git"), path: item.wt };
+function mark(
+  item: { wt: string; folder: string },
+  pid: number,
+  more: { started?: string | undefined; moves?: [string, string][] } = {},
+) {
+  const data = { pid, repo: join(repo, ".git"), path: item.wt, ...more };
   write(trees, `.removing-${item.folder}.json`, JSON.stringify(data));
 }
 
@@ -275,7 +282,7 @@ describe("lockSweep", () => {
 describe("removal markers", () => {
   it("makes ensureWorktree refuse a folder a live process is removing", () => {
     const item = done();
-    mark(item, process.pid);
+    mark(item, process.ppid);
     expect(() => ensureWorktree("res", repo, trees, `task:${item.id}`)).toThrow(
       /being removed/,
     );
@@ -320,7 +327,7 @@ describe("removal markers", () => {
   it("repairRemovals leaves the marker of a live process", async () => {
     const item = done();
     halfRemove(item.wt);
-    mark(item, process.pid);
+    mark(item, process.ppid);
     await repairRemovals(trees);
     expect(existsSync(markerOf(item.folder))).toBe(true);
     expect(existsSync(join(item.wt, "a.txt"))).toBe(false);
@@ -343,12 +350,190 @@ describe("removal markers", () => {
       return noProcesses();
     });
     expect(entryOf(entries, item.folder).action).toBe("removed");
-    expect(seen).toEqual({
+    expect(seen).toMatchObject({
       pid: process.pid,
+      started: expect.any(String),
       repo: join(repo, ".git"),
       path: item.wt,
     });
     expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+
+  /** A file of the worktree as `applySweep` leaves it once moved aside. */
+  function movedOut(
+    item: { wt: string; folder: string },
+    file: string,
+    text: string,
+  ): [string, string] {
+    const to = join(root, "files", item.folder);
+    write(to, file, text);
+    return [join(item.wt, file), join(to, file)];
+  }
+
+  const read = (path: string) => readFileSync(path, "utf8");
+
+  it("lists the files moved aside in the marker when the worktree is removed", async () => {
+    const item = merged();
+    write(item.wt, "runs/x.txt", "log\n");
+    const real = execFileSync("sh", ["-c", "command -v git"], {
+      encoding: "utf8",
+    }).trim();
+    const copy = join(root, "marker-at-removal.json");
+    // Copies the marker as `git worktree remove` starts.
+    const script = [
+      "#!/bin/sh",
+      `[ "$1 $2" = "worktree remove" ] && cp "${markerOf(item.folder)}" "${copy}"`,
+      `exec "${real}" "$@"`,
+      "",
+    ].join("\n");
+    write(join(root, "guard"), "git", script);
+    chmodSync(join(root, "guard", "git"), 0o755);
+
+    expect(entryOf(await sweep(), item.folder).action).toBe("removed");
+
+    const at = join(root, "files", item.folder, "runs", "x.txt");
+    expect(JSON.parse(read(copy)).moves).toEqual([
+      [join(item.wt, "runs", "x.txt"), at],
+    ]);
+  });
+
+  it("repairRemovals moves back the files a dead process moved aside", async () => {
+    const item = done();
+    const move = movedOut(item, "runs/x.txt", "log\n");
+    halfRemove(item.wt);
+    mark(item, deadPid(), { moves: [move] });
+    await repairRemovals(trees);
+    const [from, at] = move;
+    expect(existsSync(from)).toBe(true);
+    expect(read(from)).toBe("log\n");
+    expect(existsSync(at)).toBe(false);
+    expect(read(join(item.wt, "a.txt"))).toBe("hello\n");
+    expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+
+  it("repairRemovals never moves a file back over an existing one", async () => {
+    const item = done();
+    const taken = movedOut(item, "runs/x.txt", "old\n");
+    const free = movedOut(item, "runs/y.txt", "free\n");
+    write(item.wt, "runs/x.txt", "new\n");
+    halfRemove(item.wt);
+    mark(item, deadPid(), { moves: [taken, free] });
+    await repairRemovals(trees);
+    expect(read(taken[0])).toBe("new\n");
+    expect(read(taken[1])).toBe("old\n");
+    expect(existsSync(free[0])).toBe(true);
+  });
+
+  it("repairRemovals moves the missing files into a directory that is there again", async () => {
+    const item = done();
+    const to = join(root, "files", item.folder, "runs");
+    write(to, "x.txt", "old\n");
+    write(to, "y.txt", "missing\n");
+    write(to, "deep/z.txt", "deeper\n");
+    write(item.wt, "runs/x.txt", "new\n");
+    halfRemove(item.wt);
+    const from = join(item.wt, "runs");
+    mark(item, deadPid(), { moves: [[from, to]] });
+    await repairRemovals(trees);
+    expect(existsSync(join(from, "y.txt"))).toBe(true);
+    expect(read(join(from, "y.txt"))).toBe("missing\n");
+    expect(read(join(from, "deep", "z.txt"))).toBe("deeper\n");
+    expect(read(join(from, "x.txt"))).toBe("new\n");
+    expect(read(join(to, "x.txt"))).toBe("old\n");
+  });
+
+  it("repairRemovals waits for a git that is still removing the worktree", async () => {
+    const item = done();
+    const move = movedOut(item, "runs/x.txt", "log\n");
+    halfRemove(item.wt);
+    mark(item, deadPid(), { moves: [move] });
+    // As the `git worktree remove` a killed server left running.
+    const left = spawn(
+      process.execPath,
+      ["-e", "setTimeout(()=>{},60000)", "--", "worktree", "remove", item.wt],
+      { stdio: "ignore" },
+    );
+    try {
+      await new Promise((resolve) => left.once("spawn", resolve));
+      await repairRemovals(trees);
+      expect(existsSync(markerOf(item.folder))).toBe(true);
+      expect(existsSync(move[0])).toBe(false);
+      expect(existsSync(move[1])).toBe(true);
+    } finally {
+      left.kill("SIGKILL");
+    }
+  });
+
+  it("markRemoving writes when its process started", () => {
+    const item = done();
+    const release = markRemoving(item.folder, {
+      repo: join(repo, ".git"),
+      path: item.wt,
+    });
+    try {
+      expect(JSON.parse(read(markerOf(item.folder))).started).toEqual(
+        expect.any(String),
+      );
+    } finally {
+      release();
+    }
+  });
+
+  it.each<[string, () => number, string | undefined]>([
+    [
+      "a live pid that started at another time",
+      () => process.ppid,
+      "not the start of that process",
+    ],
+    [
+      "this process's pid for a folder it is not removing",
+      () => process.pid,
+      undefined,
+    ],
+  ])(
+    "repairRemovals takes as dead a marker with %s",
+    async (_, pid, started) => {
+      const item = done();
+      halfRemove(item.wt);
+      mark(item, pid(), { started });
+      await repairRemovals(trees);
+      expect(existsSync(markerOf(item.folder))).toBe(false);
+      expect(existsSync(join(item.wt, "a.txt"))).toBe(true);
+    },
+  );
+});
+
+describe("a worktree whose folder is missing", () => {
+  function expectRecordKept(
+    item: { folder: string; branch: string },
+    entries: SweepEntry[],
+  ) {
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expect(entryOf(entries, item.folder).reason).toMatch(/folder is missing/);
+    expect(git(repo, "worktree", "list")).toContain(item.folder);
+    expect(hasBranch(item.branch)).toBe(true);
+  }
+
+  it.each<[string, (wt: string) => void]>([
+    ["on its branch", () => {}],
+    ["with a detached HEAD", (wt) => git(wt, "checkout", "-q", "--detach")],
+  ])("is not planned for removal and is kept, %s", async (_, make) => {
+    const item = merged();
+    make(item.wt);
+    rmSync(item.wt, { recursive: true });
+    const { planned, report } = await planAndApply();
+    expect(
+      planned.items.find((i) => i.folder === item.folder)?.action,
+    ).not.toBe("remove");
+    expectRecordKept(item, report.entries);
+  });
+
+  it("is kept when the folder goes after the plan", async () => {
+    const item = merged();
+    const { report } = await planAndApply({
+      between: () => rmSync(item.wt, { recursive: true }),
+    });
+    expectRecordKept(item, report.entries);
   });
 });
 
@@ -378,6 +563,24 @@ describe("what applySweep keeps and saves", () => {
     const entries = await sweep();
     expectKept(item, entries);
     expect(entryOf(entries, item.folder).reason).toMatch(reason);
+  });
+
+  it("keeps a loose branch a stopped rebase --update-refs will move", async () => {
+    const item = merged();
+    git(repo, "worktree", "remove", item.wt);
+    git(repo, "checkout", "-q", "-b", "top", item.branch);
+    commit(repo, { "top.txt": "top\n" });
+    expect(() =>
+      git(repo, "rebase", "-q", "--update-refs", "-x", "false", base),
+    ).toThrow();
+    const refs = join(repo, ".git", "rebase-merge", "update-refs");
+    expect(readFileSync(refs, "utf8")).toContain(`refs/heads/${item.branch}`);
+
+    const entry = entryOf(await sweep(), item.folder);
+
+    expect(entry.action).toBe("kept");
+    expect(entry.reason).toMatch(/rebase or bisect is working on/);
+    expect(hasBranch(item.branch)).toBe(true);
   });
 
   it("saves a commit that only the worktree's reflog holds", async () => {
