@@ -58,4 +58,5 @@ The live server runs from the main checkout, which is not updated until the last
 - `cancel-task.route.ts` reads the repository until `cancelThread` is a use case (E7); it is the one entry point on the layer test's list.
 - Creating a task from an outside session also subscribes the session, in the tool. It moves to the core with `subscription` (E5).
 - Since E3, deciding or answering something that another process decided at the same moment is a 409, no longer a 500: the check and the write are in one transaction.
+- Since E4, `pnpm cli memory` and `memory import` print the warning about an unreadable `data/plugins.json` on stderr, as the other commands do: they list agents with the same query. Their output and exit code are the same.
 - `rulesVersion` hashes the text of `rules/*.pl`, so editing a comment there changes `test/features/store-golden.json`. Re-record it only after checking that the hash is the only difference.
