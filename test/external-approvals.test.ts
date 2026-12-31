@@ -129,6 +129,33 @@ describe("approval tools", () => {
     expect(h.store.approvals.get(a.id)?.status).toBe("pending");
   });
 
+  it.each([
+    ["the grant over bad arguments", false, {}, "may not decide approvals"],
+    [
+      "the grant over an unknown id",
+      false,
+      { approval_id: "nope", approve: true },
+      "may not decide approvals",
+    ],
+    [
+      "bad arguments over an unknown id",
+      true,
+      { approval_id: "nope", approve: "yes" },
+      "expected approval_id (string)",
+    ],
+    [
+      "an unknown id once granted with good arguments",
+      true,
+      { approval_id: "nope", approve: true },
+      "no pending approval nope of yours",
+    ],
+  ])("refuses for %s", (_, canApprove, args, message) => {
+    h.store.externals.add("term", { canApprove });
+    expect(() => call("external:term", "decide_approval", args)).toThrow(
+      message,
+    );
+  });
+
   it("refuses the human, agents and unknown callers", () => {
     for (const caller of ["human", "planner", "external:ghost"] as Caller[]) {
       expect(() => call(caller, "list_approvals")).toThrow(

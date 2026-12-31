@@ -4,7 +4,6 @@
 import type { ApprovalUseCases } from "../../../../../core/app/act.ts";
 import { DecideApprovalCommand } from "../../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
 import { ApprovalsNotGrantedError } from "../../../../../core/approval/domain/errors/approvals-not-granted.error.ts";
-import { PendingApprovalNotFoundError } from "../../../../../core/approval/domain/errors/pending-approval-not-found.error.ts";
 import { Approval } from "../../../../../core/approval/domain/model/approval.ts";
 import { CheckApprovalGrantQuery } from "../../../../../core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
 import { ListApprovalsQuery } from "../../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
@@ -40,9 +39,9 @@ export function callApprovalTool(
   if (!approvals.checkGrant.execute(new CheckApprovalGrantQuery(caller))) {
     throw new ApprovalsNotGrantedError(caller);
   }
-  const mine = () => approvals.list.execute(new ListApprovalsQuery(caller));
   if (name === "list_approvals") {
-    return { approvals: mine().map(shown) };
+    const mine = approvals.list.execute(new ListApprovalsQuery(caller));
+    return { approvals: mine.map(shown) };
   }
   if (name !== "decide_approval") {
     throw new RefusedError(`unknown tool '${name}'`, "invalid");
@@ -57,9 +56,6 @@ export function callApprovalTool(
       "expected approval_id (string), approve (true or false), reason? (string)",
       "invalid",
     );
-  }
-  if (!mine().some((a) => a.id === id)) {
-    throw new PendingApprovalNotFoundError(id);
   }
   const { approval } = approvals.decide.execute(
     new DecideApprovalCommand(caller, id, approve, reason),

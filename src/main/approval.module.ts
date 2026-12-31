@@ -43,6 +43,12 @@ export function approvalModule({
   const actionKeys = new SwiplActionKeyFactory();
   const request = new RequestApprovalUseCase(approvals, ids, clock);
   const listPending = new ListPendingApprovalsUseCase(approvals);
+  const list = new ListApprovalsUseCase(
+    listPending,
+    message.checkThreadEnded,
+    tasks.getTask,
+  );
+  const checkGrant = new CheckApprovalGrantUseCase(externals);
   return {
     actionKeys,
     listPending,
@@ -61,13 +67,11 @@ export function approvalModule({
       message.announceEndedThreads,
       clock,
       events,
+      checkGrant,
+      list,
     ),
     grant: new GrantApprovalUseCase(approvals, request, clock),
-    list: new ListApprovalsUseCase(
-      listPending,
-      message.checkThreadEnded,
-      tasks.getTask,
-    ),
-    checkGrant: new CheckApprovalGrantUseCase(externals),
+    list,
+    checkGrant,
   };
 }
