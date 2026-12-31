@@ -43,25 +43,25 @@ export function resolveTarget(
   };
 }
 
+/**
+ * `action` sent to `target`, what its address resolved to: unchanged unless that
+ * address named a team.
+ */
+export function addressedTo(action: Action, { agent, team }: Target): Action {
+  if (!team) return action;
+  if (action.kind === "send_message") return { ...action, to: agent };
+  return action.kind === "create_task" ? { ...action, agent } : action;
+}
+
 /** Rewrites `send_message.to` or `create_task.agent` when it is `team:<id>`; other actions pass through. */
 export function resolveAction(
   teams: Teams,
   action: Action,
 ): { action: Action; team?: TeamId } | { error: string } {
-  if (action.kind !== "send_message" && action.kind !== "create_task") {
-    return { action };
-  }
-  const target = resolveTarget(
-    teams,
-    action.kind === "send_message" ? action.to : action.agent,
-  );
+  const address = addressOf(action);
+  if (address === undefined) return { action };
+  const target = resolveTarget(teams, address);
   if ("error" in target) return target;
   if (!target.team) return { action };
-  return {
-    action:
-      action.kind === "send_message"
-        ? { ...action, to: target.agent }
-        : { ...action, agent: target.agent },
-    team: target.team,
-  };
+  return { action: addressedTo(action, target), team: target.team };
 }
