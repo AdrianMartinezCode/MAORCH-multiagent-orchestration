@@ -1,12 +1,15 @@
 import type { ChainContext } from "../../../core/app/chain/types.ts";
-import { taskFacts, withTaskWorkspace } from "../../../core/app/task-guards.ts";
+import { taskFacts } from "../../../core/app/task-guards.ts";
 import { taskActionError } from "../../../core/app/tasks.ts";
 import { resolveAction } from "../../../core/domain/address.ts";
 import type { TeamId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { pluginMarks } from "../../../core/task/domain/model/task-event.ts";
 import { taskRelation } from "../../../core/task/domain/model/task-relation.ts";
-import { actingWorkspace } from "../../../core/task/domain/model/task-workspace.ts";
+import {
+  actingWorkspace,
+  withTaskWorkspace,
+} from "../../../core/task/domain/model/task-workspace.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";

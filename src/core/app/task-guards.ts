@@ -1,11 +1,8 @@
 // What the delegation guards (ADR 0067) need from the store, computed before
 // a decision: the parent chain, open tasks and budget left. Prolog decides.
-import type { Definitions } from "../../ports/definitions.ts";
 import type { TaskFacts } from "../../ports/gate.ts";
 import type { Repositories } from "../../ports/store/store.ts";
-import type { Workspace } from "../../ports/workspace.ts";
 import type { Caller } from "../domain/caller.ts";
-import type { Action } from "../domain/types.ts";
 import { Task } from "../task/domain/model/task.ts";
 import { budgetLeft } from "../task/domain/model/task-budget.ts";
 
@@ -26,27 +23,4 @@ export function taskFacts(
     ...(left !== undefined && { budgetLeft: left }),
     ...(parent?.workspace && { workspace: parent.workspace }),
   };
-}
-
-type CreateTask = Extract<Action, { kind: "create_task" }>;
-
-/**
- * The `create_task` with its workspace normalised to a repo's top (ADR 0073),
- * or why it cannot be. An agent that does not load is left to the gate.
- */
-export function withTaskWorkspace(
-  workspace: Workspace,
-  defs: Definitions,
-  action: CreateTask,
-): { action: CreateTask } | { error: string } {
-  const target = defs.spec(action.agent);
-  if (!target) return { action };
-  const ws = workspace.taskWorkspace(
-    defs.root.repoDir,
-    target,
-    action.workspace,
-  );
-  if ("error" in ws) return ws;
-  const { workspace: _, ...rest } = action;
-  return { action: { ...rest, ...ws } };
 }
