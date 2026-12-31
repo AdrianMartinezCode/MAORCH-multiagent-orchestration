@@ -6,7 +6,6 @@ import type {
 } from "../../../core/app/act.ts";
 import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
-import { isSessionId } from "../../../core/app/notices.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import {
   type AgentRun,
@@ -21,10 +20,12 @@ import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-h
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
+import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
   FeatureStore,
+  FeatureSubscriptions,
 } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -90,6 +91,8 @@ export type AppDeps = {
   approvals: ApprovalUseCases;
   /** Checks an outside caller's token, for its own routes (ADR 0066). */
   authenticateExternalCaller: AuthenticateExternalCallerPort;
+  /** What outside sessions follow and are told (ADR 0118). */
+  subscriptions: FeatureSubscriptions;
   /** Times the task and notice waits. */
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
@@ -287,11 +290,9 @@ export function createApp(deps: AppDeps): Hono {
     ...(deps.explainer && { explainer: deps.explainer }),
   });
   externalRoutes(app, {
-    store,
     authenticateExternalCaller: deps.authenticateExternalCaller,
+    subscriptions: deps.subscriptions,
     tasks: deps.tasks,
-    ...entities,
-    clock: deps.clock,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
   });
   // Each feature's routes, with the task service's deps (ADR 0128); the
@@ -303,6 +304,7 @@ export function createApp(deps: AppDeps): Hono {
         store,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
         ...entities,
@@ -381,6 +383,7 @@ export function createApp(deps: AppDeps): Hono {
         store,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
         ...entities,

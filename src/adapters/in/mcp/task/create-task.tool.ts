@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { subscribe } from "../../../../core/app/notices.ts";
 import type { Caller } from "../../../../core/domain/caller.ts";
 import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
+import { SubscribeCommand } from "../../../../core/subscription/commands/subscribe/subscribe.command.ts";
 import { CreateTaskCommand } from "../../../../core/task/commands/create-task/create-task.command.ts";
 import { WaitForTaskQuery } from "../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
-import type { FeatureTasks } from "../../../../features/feature-deps.ts";
+import type {
+  FeatureSubscriptions,
+  FeatureTasks,
+} from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, text, toolSchema } from "../tool-schema.ts";
 import { waitSeconds } from "./task.args.ts";
@@ -32,7 +35,7 @@ export const createTaskTool = {
   async call(
     deps: {
       tasks: Pick<FeatureTasks, "createTask" | "waitForTask">;
-      store: Parameters<typeof subscribe>[0];
+      subscriptions: Pick<FeatureSubscriptions, "subscribe">;
     },
     caller: Caller,
     args: Record<string, unknown>,
@@ -43,7 +46,9 @@ export const createTaskTool = {
       new CreateTaskCommand(caller, agent, input, "external", workspace),
     );
     // The session that asked hears what its task needs (ADR 0118).
-    subscribe(deps.store, { caller, session }, `task:${task.id}`);
+    deps.subscriptions.subscribe.execute(
+      new SubscribeCommand({ caller, session }, `task:${task.id}`),
+    );
     return taskResponse(
       wait_seconds
         ? await deps.tasks.waitForTask.execute(

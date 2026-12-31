@@ -13,7 +13,6 @@ import {
   writeReactionState,
 } from "../src/adapters/in/cli/transcript-reactions.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { subscribe } from "../src/core/app/notices.ts";
 import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
@@ -21,6 +20,7 @@ import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { addExternal } from "./support/externals.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { subscribe } from "./support/subscriptions.ts";
 
 const SHARED: Subscriber = { caller: "external:term", session: "" };
 const T0 = "2026-03-01T10:00:00.000Z";

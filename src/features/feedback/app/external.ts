@@ -1,9 +1,9 @@
 // Feedback on `/mcp/external` (ADR 0066, 0126): the tools, what get_task
 // shows for a finished task, and what the session is told.
 
-import { subscribe } from "../../../core/app/notices.ts";
 import { taskResponse } from "../../../core/engine/task-tools/task.response.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { SubscribeCommand } from "../../../core/subscription/commands/subscribe/subscribe.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
@@ -68,10 +68,11 @@ export const FEEDBACK_EXTERNAL: ExternalPart = {
         });
         // The giver hears how its feedback is triaged (ADR 0118, 0126).
         if (out.triageTask)
-          subscribe(
-            deps.store,
-            { caller, session },
-            `task:${out.triageTask.id}`,
+          deps.subscriptions.subscribe.execute(
+            new SubscribeCommand(
+              { caller, session },
+              `task:${out.triageTask.id}`,
+            ),
           );
         return {
           feedback: out.feedback,

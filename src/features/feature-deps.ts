@@ -74,6 +74,7 @@ export type FeatureTasks = {
   waitForTask: WaitForTaskPort;
   listAgents: ListAgentsPort;
   readTaskFeed: ReadTaskFeedPort;
+  getLatestCursor: GetLatestCursorPort;
   answerQuestion: AnswerQuestionPort;
   confirmAnswer: ConfirmAnswerPort;
   relayAnswer: RelayAnswerPort;
@@ -103,7 +104,7 @@ export type FeatureStore = Pick<
   Transactional &
   AuditLog &
   Pick<ThreadReader, "threadMessages"> &
-  Pick<Repositories, "tasks" | "approvals" | "questions" | "subscriptions"> &
+  Pick<Repositories, "tasks" | "approvals" | "questions"> &
   FeatureRepositories;
 
 export type FeatureDeps = {
@@ -112,6 +113,8 @@ export type FeatureDeps = {
   tasks: FeatureTasks;
   /** The approval's use cases (ADR 0206). */
   approvals: ApprovalUseCases;
+  /** What outside sessions follow and are told (ADR 0118). */
+  subscriptions: FeatureSubscriptions;
   /** Checks an outside caller's token (ADR 0066). */
   authenticateExternalCaller: AuthenticateExternalCallerPort;
   gate: Gate;

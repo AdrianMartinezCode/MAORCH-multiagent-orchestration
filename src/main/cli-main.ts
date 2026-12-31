@@ -50,6 +50,7 @@ import {
   systemClock,
   systemIds,
 } from "./run.ts";
+import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
@@ -530,6 +531,11 @@ async function taskDeps(
   return {
     store,
     approvals,
+    subscriptions: subscriptionModule({
+      store,
+      clock: systemClock,
+      checkAgentExists: entities.agents.exists,
+    }),
     authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
     // No listeners here, as above.
