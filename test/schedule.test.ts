@@ -2,11 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { fireDueSchedules } from "../src/core/app/schedules.ts";
 import { SendMessageUseCase } from "../src/core/message/commands/send-message/send-message.use-case.ts";
 import { Schedule } from "../src/core/schedule/domain/model/schedule.ts";
+import { scheduleModule } from "../src/main/schedule.module.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 
@@ -47,18 +48,16 @@ const hourly: Schedule = {
 };
 
 const fire = (schedules: Schedule[], now: Date) =>
-  fireDueSchedules(
-    {
-      ids: systemIds,
-      clock: systemClock,
-      store,
-      sendMessage: new SendMessageUseCase(store, systemIds, systemClock),
-      ...projectDeps(fsProject(join(root, "agents"))),
-      warn: (l) => warnings.push(l),
-    },
-    schedules,
-    now,
-  );
+  scheduleModule({
+    ids: systemIds,
+    clock: systemClock,
+    store,
+    events: new EventBus(),
+    sendMessage: new SendMessageUseCase(store, systemIds, systemClock),
+    checkAgentExists: projectDeps(fsProject(join(root, "agents"))).agents
+      .exists,
+    warn: (l) => warnings.push(l),
+  }).fire(schedules, now);
 const events = () =>
   store.log().flatMap((r) => (r.type === "message" ? [r.message] : []));
 
