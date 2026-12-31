@@ -49,4 +49,31 @@ describe("WaitForNotices", () => {
     expect(w.clock.time).toBe(25_000);
     expect(w.subscriptions.state(who)?.taskCursor).toBe(0);
   });
+
+  it("delivers a backlog past one scan at once, though nothing wakes", async () => {
+    const w = following();
+    w.event("t_1", "submitted");
+    w.backlog();
+    expect(await wait(w, 10)).toEqual({
+      subscribed: true,
+      notices: [SUBMITTED],
+    });
+    expect(w.clock.time).toBe(0);
+    expect(w.subscriptions.state(who)?.taskCursor).toBeGreaterThan(0);
+  });
+
+  it("ends the wait with no notices once the signal is aborted", async () => {
+    const w = following();
+    const command = new WaitForNoticesCommand(
+      who,
+      10,
+      1000,
+      AbortSignal.abort(),
+    );
+    expect(await w.waitForNotices.execute(command)).toEqual({
+      subscribed: true,
+      notices: [],
+    });
+    expect(w.clock.time).toBe(0);
+  });
 });
