@@ -117,6 +117,7 @@ function setup(
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) =>
       loadAgents(join(root, "agents"), opts.memoryRoot).find(
         (a) => a.id === id,

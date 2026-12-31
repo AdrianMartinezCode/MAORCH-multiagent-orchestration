@@ -310,6 +310,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   };
   const dispatcher = new Dispatcher({
     store,
+    tasks,
     agents: (id) =>
       loadAllAgents(agentsDir, pluginRoots, opts.memoryDir).find(
         (a) => a.id === id,

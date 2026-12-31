@@ -2,10 +2,11 @@
 // attempt, ends its task instead of leaving it `working` forever.
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { taskRunStarted } from "../src/core/app/tasks.ts";
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { Harness, text } from "./harness.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -35,7 +36,7 @@ function cutOff(by: Caller) {
   }
   const last = h.store.claimNext();
   if (!last) throw new Error("no last attempt");
-  taskRunStarted(h.store, last);
+  taskPorts(h.store).startTaskRun.execute(new StartTaskRunCommand(last));
   expect(h.store.recover()).toBe(1);
   return { task, message };
 }

@@ -12,14 +12,15 @@ import { decideApproval } from "../src/core/app/approvals.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { dismissStale } from "../src/core/app/dismiss.ts";
 import { cancelTask } from "../src/core/app/task-service.ts";
-import { settleAfterFailure } from "../src/core/app/tasks.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { answerQuestion } from "../src/features/questions/app/answer.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -141,7 +142,9 @@ describe("dismissal on cancel", () => {
       hops: 0,
     });
     h.store.fail(m.id, "boom");
-    settleAfterFailure(h.store, m, "failed", "boom", bus);
+    taskPorts(h.store, bus).failTaskRun.execute(
+      new FailTaskRunCommand(m, "failed", "boom"),
+    );
     expect(approval(own.id)?.reason).toBe("dismissed: boom");
     expect(approval(deep.id)?.status).toBe("rejected");
     expect(types().filter((t) => t === "approval_decided")).toHaveLength(2);

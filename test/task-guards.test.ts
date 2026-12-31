@@ -3,13 +3,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { taskFacts } from "../src/core/app/task-guards.ts";
-import { settleAfterCommit } from "../src/core/app/tasks.ts";
+import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
 import {
   budgetLeft,
   overBudget,
 } from "../src/core/task/domain/model/task-budget.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -175,7 +176,9 @@ describe("delegation guards (ADR 0067)", () => {
     h.store.complete(msg.id);
     // Another message keeps the thread busy, so the task does not settle.
     h.store.enqueue({ ...msg, body: "more" });
-    settleAfterCommit(h.store, msg, "writer", "", 0.25);
+    taskPorts(h.store).settleTaskRun.execute(
+      new SettleTaskRunCommand(msg, "writer", "", 0.25),
+    );
     expect(h.store.tasks.get(child.id)?.costUsd).toBe(0.25);
     expect(h.store.tasks.get(root.id)?.costUsd).toBe(0.25);
     // 3 - 0.25 spent - (1 - 0.25) still held by the open child.

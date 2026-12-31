@@ -1,36 +1,22 @@
 // Tasks ride on the message queue (ADR 0065): a task's work runs as messages
-// in its own thread `task:<id>`. This module moves tasks through their states
-// as turns start, commit and fail, and tells an agent caller what happened.
+// in its own thread `task:<id>`. This module applies a turn's task ops and a
+// cancel of a task's thread, and tells an agent caller what happened.
 
-import { registry } from "../../features/registry.ts";
 import type { EventPublisher } from "../../ports/events.ts";
 import type { MessageQueue } from "../../ports/store/queue.ts";
-import type {
-  Repositories,
-  Store,
-  Transactional,
-} from "../../ports/store/store.ts";
+import type { Repositories, Transactional } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Caller } from "../domain/caller.ts";
-import type { Action, AgentId, Envelope } from "../domain/types.ts";
+import type { Action, Envelope } from "../domain/types.ts";
 import { Task } from "../task/domain/model/task.ts";
 import type { TaskChange } from "../task/domain/model/task-change.ts";
 import {
   callerBody,
   hasInbox,
-  resumedBody,
   taskBody,
-  timedOutTwice,
 } from "../task/domain/model/task-notice.ts";
 import type { TaskState } from "../task/domain/model/task-state.ts";
-import {
-  type CancelledThread,
-  changed,
-  dismissThread,
-  emitCancelled,
-  endThread,
-} from "./dismiss.ts";
-import { timeoutCount } from "./task-timeout.ts";
+import { type CancelledThread, changed, endThread } from "./dismiss.ts";
 
 /** What the task operations read and write: the queue, tasks, and what waits on the human. */
 export type TaskOpsStore = Pick<
@@ -257,20 +243,6 @@ export function applyTaskOps(
 }
 
 /**
- * What a task that failed with nothing left to run takes with it: its thread's
- * waits and grants, and the tasks below. Runs inside the caller's transaction.
- */
-function dismissFailed(
-  store: TaskOpsStore,
-  task: Task,
-  why: string,
-): CancelledThread[] {
-  const waits = dismissThread(store, task.thread, why);
-  const own = { thread: task.thread, ids: [], ...waits };
-  return [...(changed(own) ? [own] : []), ...cancelSubtasks(store, task.id)];
-}
-
-/**
  * Cancels every task below `taskId` that is not final, and their queued and
  * running messages (ADR 0090). Their callers are not told: each caller is a
  * task above, which ended too. Runs inside the caller's transaction; returns
@@ -298,12 +270,6 @@ export function cancelSubtasks(
   return out;
 }
 
-/** Whether the thread still has work queued or running. */
-const busy = (store: TaskOpsStore, thread: string) =>
-  store
-    .threadMessages(thread)
-    .some((m) => m.status === "queued" || m.status === "claimed");
-
 /** The oldest question in the thread that waits on the human. */
 const pendingQuestionIn = (store: TaskOpsStore, thread: string) =>
   store.questions.pending().find((q) => q.thread === thread);
@@ -311,11 +277,6 @@ const pendingQuestionIn = (store: TaskOpsStore, thread: string) =>
 /** The oldest approval in the thread that waits on the human. */
 const pendingApprovalIn = (store: TaskOpsStore, thread: string) =>
   store.approvals.pending().find((a) => a.thread === thread);
-
-/** Whether something in the thread waits on the human: a question or an approval. */
-const waitsOnHuman = (store: TaskOpsStore, thread: string) =>
-  pendingQuestionIn(store, thread) !== undefined ||
-  pendingApprovalIn(store, thread) !== undefined;
 
 /**
  * Why a reply to a working task cannot help: it waits on a question or an
@@ -337,200 +298,6 @@ function whyHumanOnly(
   return a
     ? `task ${task.id} waits on an approval (${a.id}); only the human decides it, on the page or with \`pnpm cli approve ${a.id}\``
     : null;
-}
-
-/**
- * Whether the task waits on a task it created that is not final: its notice
- * will come back into the thread (ADR 0076).
- */
-const waitsOnSubtask = (store: TaskOpsStore, task: Task) =>
-  store.tasks.children(task.id).some((c) => !Task.isFinal(c.state));
-
-/** Whether a feature says the task waits on something of its own (ADR 0198). */
-const heldByFeature = (store: Store, task: Task) =>
-  registry.features.some((f) => f.holdsTask?.(store, task) ?? false);
-
-/**
- * Adds what a run cost to the thread's task and every task above it (ADR 0067),
- * also for a run that did not commit (ADR 0192). Nothing outside a task.
- */
-export function chargeTask(
-  store: Transactional & Pick<Repositories, "tasks">,
-  thread: string,
-  costUsd: number | undefined,
-): void {
-  const id = Task.idOf(thread);
-  if (!id || !costUsd) return;
-  store.transaction(() => {
-    for (const t of store.tasks.chain(id)) store.tasks.addCost(t.id, costUsd);
-  });
-}
-
-/**
- * After a turn in a task's thread committed (inside its transaction, after
- * `complete`): records `run.done`, and when the thread has nothing left to do,
- * completes the task with the output of its own agent's turn (or fails it if
- * another agent's turn ended the thread). Returns the caller's notice, if any,
- * and what the failure dismissed, to announce after the commit.
- */
-export function settleAfterCommit(
-  store: Store,
-  trigger: Envelope,
-  agent: AgentId,
-  output: string,
-  /** What the turn cost; added to the task and every ancestor (ADR 0067). */
-  costUsd?: number,
-): { notice: Envelope | null; ended: CancelledThread[] } {
-  const nothing = { notice: null, ended: [] };
-  const task = taskOf(store, trigger);
-  if (!task) return nothing;
-  chargeTask(store, task.thread, costUsd);
-  store.tasks.append(task.id, "run.done", {
-    messageId: trigger.id,
-    agent,
-    status: "done",
-  });
-  const current = store.tasks.get(task.id) as Task;
-  if (current.state !== "working") return nothing;
-  if (
-    busy(store, task.thread) ||
-    waitsOnHuman(store, task.thread) ||
-    waitsOnSubtask(store, current) ||
-    heldByFeature(store, current)
-  )
-    return nothing;
-  const quiet = `the thread went quiet after ${agent}'s turn, without an answer from ${task.agent}`;
-  const done =
-    agent === task.agent
-      ? move(store, task.id, "completed", {
-          result: output.trim() || "(no answer)",
-        })
-      : move(store, task.id, "failed", { error: quiet });
-  if (!done) return nothing;
-  const ended =
-    done.state === "failed" ? dismissFailed(store, done, quiet) : [];
-  return { notice: notifyCaller(store, done), ended };
-}
-
-/**
- * When a turn in a task's thread starts: the task is working, the run is
- * recorded. A task waiting for its caller's answer stays `input-required`:
- * only that answer (the `reply` op) resumes it, not a subtask's late notice,
- * so the turn that reads the notice cannot complete the task.
- */
-export function taskRunStarted(store: TaskOpsStore, message: Envelope): void {
-  const task = taskOf(store, message);
-  if (!task) return;
-  if (message.to === task.agent && task.state !== "input-required") {
-    move(store, task.id, "working");
-  }
-  store.tasks.append(task.id, "run.started", {
-    messageId: message.id,
-    agent: message.to,
-  });
-}
-
-/**
- * Fails a task and ends it as applyTaskOps ends a failed task: the thread,
- * the subtasks, then the caller's notice last. Runs inside the caller's
- * transaction; the notice and the cancelled threads are announced after it
- * commits. Nothing happens when the task cannot fail (it ended meanwhile).
- */
-export function endFailedTask(
-  store: TaskOpsStore,
-  task: Task,
-  error: string,
-): { notice: Envelope | null; ended: CancelledThread[] } {
-  const failed = move(store, task.id, "failed", { error });
-  if (!failed) return { notice: null, ended: [] };
-  const ended: CancelledThread[] = [];
-  const own = endThread(store, task.thread, failed.error ?? error);
-  if (changed(own)) ended.push(own);
-  ended.push(...cancelSubtasks(store, task.id));
-  return { notice: notifyCaller(store, failed), ended };
-}
-
-/**
- * Tells an agent caller its task was resumed after a stall, in the thread it
- * asked from (ADR 0117). Runs inside the caller's transaction; the caller emits
- * the returned message once it commits.
- */
-export function notifyResumed(
-  store: TaskOpsStore,
-  task: Task,
-  body: string,
-): Envelope | null {
-  return task.state === "working"
-    ? notifyCaller(store, task, undefined, body)
-    : null;
-}
-
-/**
- * When a turn in a task's thread did not commit. A released message that used
- * its last attempt is failed now rather than on the next claim, so the task
- * fails with its real error. When the thread has nothing left, the task fails.
- * A turn the runner's timer stopped (`timedOut`) is resumed once; the second
- * one fails the task even with attempts left (ADR 0116).
- */
-export function settleAfterFailure(
-  store: TaskOpsStore,
-  message: Envelope,
-  status: "released" | "failed" | "cancelled",
-  error: string,
-  events?: EventPublisher,
-  timedOut = false,
-): void {
-  const task = taskOf(store, message);
-  if (!task) return;
-  const ended: CancelledThread[] = [];
-  const notice = store.transaction(() => {
-    const stored = store.get(message.id);
-    const timeout = timedOut && status === "released";
-    const count = timeout ? timeoutCount(store, task.id) + 1 : 0;
-    // Resumed only when the message stays queued for another attempt. The
-    // event is written either way: a failed task with one keeps its worktree.
-    const resumed =
-      count === 1 &&
-      stored?.status === "queued" &&
-      stored.attempts < store.maxAttempts;
-    if (timeout) {
-      store.tasks.append(task.id, "run.timeout", {
-        messageId: message.id,
-        agent: message.to,
-        error,
-        count,
-        resumed,
-      });
-    }
-    if (
-      status === "released" &&
-      stored?.status === "queued" &&
-      (count >= 2 || stored.attempts >= store.maxAttempts)
-    ) {
-      store.fail(message.id, error);
-    }
-    store.tasks.append(task.id, "run.done", {
-      messageId: message.id,
-      agent: message.to,
-      status,
-      error,
-    });
-    if (count >= 2) {
-      const out = endFailedTask(store, task, timedOutTwice(error));
-      ended.push(...out.ended);
-      return out.notice;
-    }
-    if (status === "cancelled" || busy(store, task.thread)) {
-      return resumed && store.tasks.get(task.id)?.state === "working"
-        ? notifyCaller(store, task, undefined, resumedBody(task, error))
-        : null;
-    }
-    const failed = move(store, task.id, "failed", { error });
-    if (failed) ended.push(...dismissFailed(store, failed, error));
-    return failed ? notifyCaller(store, failed) : null;
-  });
-  emitCancelled({ ...(events && { events }) }, ended);
-  if (notice) events?.emit({ type: "message_queued", message: notice });
 }
 
 /**
