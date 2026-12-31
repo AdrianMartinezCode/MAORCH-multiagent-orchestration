@@ -1,0 +1,84 @@
+import type { Clock } from "../../../../ports/clock.ts";
+import type { EventPublisher } from "../../../../ports/events.ts";
+import type { MessageQueue } from "../../../../ports/store/queue.ts";
+import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
+import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
+import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
+import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
+import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
+import { ApprovalStaleError } from "../../domain/errors/approval-stale.error.ts";
+import { Approval } from "../../domain/model/approval.ts";
+import type {
+  DecideApprovalPort,
+  DecidedApproval,
+} from "../../ports/in/decide-approval.port.ts";
+import type { ApprovalRepository } from "../../ports/out/approval.repository.ts";
+import type { DecideApprovalCommand } from "./decide-approval.command.ts";
+
+export class DecideApprovalUseCase implements DecideApprovalPort {
+  constructor(
+    private readonly approvals: Pick<ApprovalRepository, "get" | "save">,
+    private readonly messages: Pick<MessageQueue, "get" | "enqueue">,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly dismissStaleWaits: DismissStaleWaitsPort,
+    private readonly announceEndedThreads: AnnounceEndedThreadsPort,
+    private readonly clock: Pick<Clock, "now">,
+    private readonly events: EventPublisher,
+  ) {}
+
+  execute(command: DecideApprovalCommand): DecidedApproval {
+    // `save` checks nothing: read, decide and save in one unit of work.
+    const out = this.unitOfWork.run(() => this.decide(command));
+    if ("stale" in out) {
+      this.announceEndedThreads.execute(
+        new AnnounceEndedThreadsCommand([out.stale]),
+      );
+      throw new ApprovalStaleError(command.id, out.stale.why);
+    }
+    const { approval, message } = out;
+    this.events.emit({ type: "approval_decided", approval });
+    this.events.emit({ type: "message_queued", message });
+    return { approval, message };
+  }
+
+  private decide({ caller, id, approve, reason }: DecideApprovalCommand) {
+    const waiting = this.approvals.get(id);
+    if (!waiting) throw new ApprovalNotFoundError(id);
+    const stale =
+      waiting.status === "pending"
+        ? this.dismissStaleWaits.execute(
+            new DismissStaleWaitsCommand(waiting.thread),
+          )
+        : null;
+    // Returned, not thrown, so the dismissal commits.
+    if (stale) return { stale };
+    const at = new Date(this.clock.now()).toISOString();
+    const approval = Approval.decide(
+      waiting,
+      approve,
+      { by: caller, reason },
+      at,
+    );
+    if (!approval) throw new ApprovalNotPendingError(id, waiting.status);
+    this.approvals.save(approval);
+    const trigger = this.messages.get(approval.messageId);
+    const what = `${Approval.summarize(approval)} (request ${approval.id})`;
+    const who = caller === "human" ? "" : ` by ${caller}`;
+    const body = approve
+      ? `Approved${who}: ${what}. Retry it now.`
+      : `Rejected${who}: ${what}${reason ? `: ${reason}` : ""}. Do not retry it.`;
+    const message = this.messages.enqueue({
+      thread: approval.thread,
+      from: caller,
+      to: approval.agent,
+      kind: "reply",
+      replyTo: approval.messageId,
+      cause: approval.messageId,
+      body,
+      hops: trigger?.hops ?? 0,
+    });
+    return { approval, message };
+  }
+}
