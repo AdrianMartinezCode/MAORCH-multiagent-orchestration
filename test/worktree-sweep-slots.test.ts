@@ -165,7 +165,7 @@ describe("the pull request slots of a sweep", () => {
 
     const planned = await planSweep({
       store,
-      definitions: fsDefinitions(agents),
+      specs: fsDefinitions(agents).specs,
       worktreesDir: trees,
       gh: fakeGh().gh,
       fetch: true,
@@ -193,7 +193,7 @@ describe("the pull request slots of a sweep", () => {
     const sweep = () =>
       runSweep({
         store,
-        definitions: fsDefinitions(agents),
+        specs: fsDefinitions(agents).specs,
         worktreesDir: trees,
         dataDir: join(root, "data"),
         gh,

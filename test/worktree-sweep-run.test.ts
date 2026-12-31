@@ -182,7 +182,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
   const { runSweep } = await sweepRun();
   return runSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: fsDefinitions(agents).specs,
     worktreesDir: trees,
     dataDir,
     gh,

@@ -354,7 +354,7 @@ describe("the worktree of a task that timed out twice is kept", () => {
   const instance = (id: string) => {
     const found = listInstances({
       store: h.store,
-      definitions: fsDefinitions(join(h.root, "agents")),
+      specs: fsDefinitions(join(h.root, "agents")).specs(),
       worktreesDir: join(h.root, "data", "worktrees"),
     }).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error(`no instance for ${id}`);

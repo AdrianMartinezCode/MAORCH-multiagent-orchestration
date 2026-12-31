@@ -35,6 +35,7 @@ import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
+import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import { CancelRegistry } from "../core/app/cancel.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
@@ -401,7 +402,14 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const stopSweeps = sweep
     ? startSweeps({
         sweep: (signal) =>
-          runSweep({ store, definitions, worktreesDir, ...sweep, signal }),
+          runSweep({
+            store,
+            specs: () =>
+              entities.agents.listSpecs.execute(new ListAgentSpecsQuery()),
+            worktreesDir,
+            ...sweep,
+            signal,
+          }),
         clock,
         warn,
       })

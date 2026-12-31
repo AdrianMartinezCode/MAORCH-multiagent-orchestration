@@ -147,7 +147,7 @@ function unpushed(extra: Partial<NewTask> = {}) {
 const plan = (days = 30, gh: Gh = fakeGh()) =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: fsDefinitions(agents).specs,
     worktreesDir: trees,
     gh,
     fetch: false,

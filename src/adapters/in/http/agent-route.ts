@@ -107,7 +107,7 @@ export function agentRoutes(app: Hono, deps: Deps): void {
       live: deps.live?.(id) ?? [],
       instances: listInstances({
         store: deps.store,
-        definitions: deps.definitions,
+        specs: deps.definitions.specs(),
         worktreesDir: deps.worktreesDir ?? defaultWorktreesDir(deps.agentsDir),
         agent: id,
       }).map(({ path: _, workspace: __, ...rest }) => rest),

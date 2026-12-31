@@ -173,7 +173,7 @@ describe("listInstances of a plugin agent's worktrees", () => {
     const agentsDir = coreAgents();
     return listInstances({
       store,
-      definitions: fsDefinitions(agentsDir, [plugin]),
+      specs: fsDefinitions(agentsDir, [plugin]).specs(),
       worktreesDir: worktreesDir(),
     });
   };
