@@ -95,6 +95,7 @@ function setup(over: Partial<Approval> = {}) {
         },
       },
     ),
+    { execute: () => true },
   );
   const listAsked: (Caller | undefined)[] = [];
   const useCase = new DecideApprovalUseCase(

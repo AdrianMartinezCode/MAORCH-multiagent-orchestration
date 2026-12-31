@@ -41,6 +41,7 @@ function setup() {
         },
       },
     ),
+    { execute: () => true },
   );
   const list = (caller: Caller) =>
     useCase.execute(new ListApprovalsQuery(caller)).map((a) => a.id);

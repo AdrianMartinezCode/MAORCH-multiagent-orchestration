@@ -40,11 +40,12 @@ export function approvalModule({
   const actionKeys = new SwiplActionKeyFactory();
   const request = new RequestApprovalUseCase(approvals, ids, clock);
   const listPending = new ListPendingApprovalsUseCase(approvals);
+  const checkGrant = new CheckApprovalGrantUseCase(externals);
   const list = new ListApprovalsUseCase(
     listPending,
     message.checkThreadVisible,
+    checkGrant,
   );
-  const checkGrant = new CheckApprovalGrantUseCase(externals);
   return {
     actionKeys,
     listPending,
