@@ -38,7 +38,7 @@ beforeEach(() => {
     tasks: taskPorts(store),
     ...projectDeps(fsProject(AGENTS)),
     ids: { taskId: () => "t_inv1" },
-    events: { emit: () => {} },
+    events: { publish: () => {} },
   } as unknown as FeatureDeps);
 });
 afterEach(() => {
