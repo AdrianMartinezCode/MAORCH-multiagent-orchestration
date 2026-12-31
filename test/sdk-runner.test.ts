@@ -170,7 +170,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
     const first = send("fix it");
     await dispatcher.runUntilIdle();
     expect(store.get(first.id)?.status).toBe("done");
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
     const opts = calls[0]?.options as Options;
     expect(opts).toMatchObject({
       model: "sonnet",
@@ -290,8 +290,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
       },
     ]);
     expect(
-      store.steps
-        .forMessage(msg.id)
+      store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call")
         .map((s) => s.kind === "tool_call" && s.decision?.rule),
     ).toEqual(["bash_allowed/2", "bash_allowed/2"]);
@@ -360,7 +360,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       },
     ]);
     const [message] = store.threadMessages(task.thread);
-    const steps = store.steps.forMessage(message?.id as string);
+    const steps = store.turns.steps(message?.id as string);
     expect(steps.filter((s) => s.parent === "toolu_Agent")).toHaveLength(2);
     expect(store.tasks.get(task.id)).toMatchObject({
       state: "completed",
@@ -565,7 +565,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       status: "queued",
       lastError: "agentbus MCP server is failed",
     });
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
   });
 
   it("releases with the error when query() throws", async () => {

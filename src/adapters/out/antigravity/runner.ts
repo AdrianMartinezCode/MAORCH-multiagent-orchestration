@@ -124,7 +124,7 @@ export class AntigravityRunner implements AgentRunner {
 
       const system = antigravitySystemPrompt(spec, workdir);
       const promptHash = sha256(system);
-      const session = store.getSession(spec.id, message.thread);
+      const session = store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
       const stream = new AgyTurnStream(turn, this.deps, {
         files,
@@ -209,7 +209,7 @@ export class AntigravityRunner implements AgentRunner {
       if (session && !stream.sawInit && !signal?.aborted) {
         // The conversation may be gone; the retry starts a new one.
         await whenFree(systemClock, "clear session", () =>
-          store.clearSession(spec.id, message.thread),
+          store.sessions.clear(spec.id, message.thread),
         );
       }
       return await this.release(message, error, exit.timedOut);

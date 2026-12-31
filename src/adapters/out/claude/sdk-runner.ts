@@ -279,7 +279,7 @@ export class ClaudeSdkRunner implements AgentRunner {
       turn = open;
       const system = claudeSystemPrompt(spec, workdir);
       const promptHash = sha256(system);
-      const session = this.deps.store.getSession(spec.id, message.thread);
+      const session = this.deps.store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
       const events = new TurnStream(
         open,
@@ -350,7 +350,7 @@ export class ClaudeSdkRunner implements AgentRunner {
         session?.id ?? null,
         soft,
       );
-      const resumed = this.deps.store.getSession(spec.id, message.thread);
+      const resumed = this.deps.store.sessions.find(spec.id, message.thread);
       if (
         budget !== undefined &&
         soft !== undefined &&
@@ -398,7 +398,7 @@ export class ClaudeSdkRunner implements AgentRunner {
       }
       if (session && error.includes(MISSING_SESSION)) {
         await whenFree(systemClock, "clear session", () =>
-          this.deps.store.clearSession(spec.id, message.thread),
+          this.deps.store.sessions.clear(spec.id, message.thread),
         );
       }
       return await whenFree(systemClock, "release turn", () =>

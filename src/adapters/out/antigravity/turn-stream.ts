@@ -39,7 +39,7 @@ export class AgyTurnStream {
   constructor(
     private readonly turn: OpenTurn,
     private readonly deps: {
-      store: Pick<SessionRepository, "saveSession">;
+      store: { sessions: Pick<SessionRepository, "save"> };
       events?: EventPublisher;
     },
     private readonly opts: {
@@ -73,7 +73,7 @@ export class AgyTurnStream {
     this.stop = stop;
     if (event.kind === "init") {
       this.sawInit = true;
-      this.deps.store.saveSession(
+      this.deps.store.sessions.save(
         this.turn.agent.id,
         this.turn.message.thread,
         {

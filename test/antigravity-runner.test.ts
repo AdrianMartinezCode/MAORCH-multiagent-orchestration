@@ -280,7 +280,7 @@ describe("AntigravityRunner with a fake agy", () => {
         .filter((r) => r.hook === "run_command")
         .map((r) => (r.reply as { decision: string }).decision),
     ).toEqual(["auto_approve", "deny"]);
-    expect(store.steps.forMessage(msg.id)).toEqual(
+    expect(store.turns.steps(msg.id)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "tool_call", name: "Read" }),
         expect.objectContaining({ kind: "tool_call", name: "send_message" }),
@@ -289,7 +289,7 @@ describe("AntigravityRunner with a fake agy", () => {
     expect(committed()).toMatchObject([
       { turn: { agent: "coder", outputText: "All done." } },
     ]);
-    const metrics = store.activity("coder").turns[0]?.metrics;
+    const metrics = store.turnReader.activity("coder").turns[0]?.metrics;
     expect(metrics).toMatchObject({
       inputTokens: 100,
       cachedTokens: 40,
@@ -492,7 +492,7 @@ describe("AntigravityRunner with a fake agy", () => {
     task();
     await dispatcher.runOnce();
     // The last step is the final reply: 100 in, 20 out, 40 read from the cache.
-    expect(store.activity("coder").turns[0]?.metrics).toMatchObject({
+    expect(store.turnReader.activity("coder").turns[0]?.metrics).toMatchObject({
       inputTokens: 18643,
       outputTokens: 101,
       cachedTokens: 17040,
@@ -504,7 +504,7 @@ describe("AntigravityRunner with a fake agy", () => {
     const { dispatcher } = setup({ usage: false });
     task();
     await dispatcher.runOnce();
-    const metrics = store.activity("coder").turns[0]?.metrics;
+    const metrics = store.turnReader.activity("coder").turns[0]?.metrics;
     expect(metrics).toMatchObject({
       inputTokens: 0,
       cachedTokens: 0,
@@ -518,18 +518,18 @@ describe("AntigravityRunner with a fake agy", () => {
     const msg = task();
     await dispatcher.runOnce();
     expect(
-      store.steps.forMessage(msg.id).filter((s) => s.kind === "model_call"),
+      store.turns.steps(msg.id).filter((s) => s.kind === "model_call"),
     ).toMatchObject([{ text: "Done." }]);
   });
 
   it("clears the session of a conversation agy does not know, then starts anew", async () => {
-    store.saveSession("coder", "t1", { id: "gone", promptHash: null });
+    store.sessions.save("coder", "t1", { id: "gone", promptHash: null });
     const { dispatcher, outcomes } = setup({ unknown: true });
     task();
     await dispatcher.runOnce();
     expect(outcomes[0]?.status).toBe("released");
     expect(outcomes[0]?.error).toContain('conversation "gone" not found');
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
     await dispatcher.runOnce();
     expect(outcomes[1]).toMatchObject({ status: "done" });
     expect(starts()[1]?.argv).not.toContain("--conversation");
@@ -609,7 +609,7 @@ describe("AntigravityRunner with a fake agy", () => {
     const { dispatcher } = setup();
     task("first");
     await dispatcher.runOnce();
-    const session = store.getSession("coder", "t1");
+    const session = store.sessions.find("coder", "t1");
     expect(session).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -638,7 +638,7 @@ describe("AntigravityRunner with a fake agy", () => {
   });
 
   it("clears the session when a resumed run fails before init", async () => {
-    store.saveSession("coder", "t1", { id: "gone", promptHash: null });
+    store.sessions.save("coder", "t1", { id: "gone", promptHash: null });
     const { dispatcher, outcomes } = setup({
       init: false,
       result: "none",
@@ -648,7 +648,7 @@ describe("AntigravityRunner with a fake agy", () => {
     await dispatcher.runOnce();
     expect(outcomes[0]?.status).toBe("released");
     expect(starts()[0]?.argv).toContain("gone");
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
   });
 
   it("never spawns agy when the preflight fails, and retries as usual", async () => {
@@ -886,11 +886,11 @@ describe("AntigravityRunner on agy errors", () => {
 
   it("keeps the stored session on an unknown model", async () => {
     const session = { id: "kept", promptHash: null };
-    store.saveSession("coder", "t1", session);
+    store.sessions.save("coder", "t1", session);
     const { dispatcher } = setup(unknownModel);
     task();
     await dispatcher.runOnce();
-    expect(store.getSession("coder", "t1")).toMatchObject(session);
+    expect(store.sessions.find("coder", "t1")).toMatchObject(session);
   });
 
   it.each([

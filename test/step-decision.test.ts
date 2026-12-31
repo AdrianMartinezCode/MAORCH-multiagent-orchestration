@@ -63,8 +63,8 @@ describe("a turn with a traced deny", () => {
     const trigger = h.fromHuman("planner", "write a haiku");
     await runner.runOnce();
 
-    const step = h.store.steps
-      .forMessage(trigger.id)
+    const step = h.store.turns
+      .steps(trigger.id)
       .find((s) => s.kind === "tool_call");
     expect(step).toMatchObject({
       kind: "tool_call",

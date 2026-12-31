@@ -1,12 +1,8 @@
 {
-  "src/adapters/in/http/agent/find-agent.route.ts": [
-    "import: src/core/turn/ports/out/turn.reader.ts"
-  ],
   "src/adapters/in/http/app.ts": [
     "banned: store",
     "import: src/core/message/ports/out/thread.reader.ts",
-    "import: src/core/gate/ports/out/action.policy.ts",
-    "import: src/core/turn/ports/out/turn.reader.ts"
+    "import: src/core/gate/ports/out/action.policy.ts"
   ],
   "src/adapters/in/http/gate-route.ts": [
     "import: src/core/message/ports/out/thread.reader.ts",
@@ -15,9 +11,6 @@
   ],
   "src/adapters/in/http/task/cancel-task.route.ts": [
     "store: src/ports/store/store.ts"
-  ],
-  "src/adapters/in/http/turn/list-turn-steps.route.ts": [
-    "import: src/core/turn/ports/out/turn.reader.ts"
   ],
   "src/adapters/in/mcp/server.ts": [
     "import: src/core/message/ports/out/thread.reader.ts",

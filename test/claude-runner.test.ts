@@ -294,7 +294,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     });
 
     // The fake prints one assistant reply before each tool call, as Claude does.
-    expect(store.steps.forMessage(msg.id)).toEqual([
+    expect(store.turns.steps(msg.id)).toEqual([
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -326,7 +326,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
 
     expect(argv).not.toContain("--effort");
 
-    expect(store.getSession("coder", "t1")).toMatchObject({
+    expect(store.sessions.find("coder", "t1")).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
@@ -388,7 +388,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
         ["tool:Bash", "bash_allowed/2"],
         ["tool:Bash", "bash_allowed/2"],
       ]);
-      const steps = store.steps.forMessage(msg.id);
+      const steps = store.turns.steps(msg.id);
       expect(steps.slice(0, 5)).toEqual([
         { kind: "model_call", round: 1 },
         {
@@ -431,8 +431,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       const { dispatcher } = setup(subagent(true));
       const msg = task();
       await dispatcher.runOnce();
-      const bash = store.steps
-        .forMessage(msg.id)
+      const bash = store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call" && s.name === "Bash");
       expect(bash.map((s) => s.parent)).toEqual(["toolu_1", "toolu_1"]);
     });
@@ -505,7 +505,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const live = events.filter((e) => e.type === "turn_metrics");
     expect(live.length).toBeGreaterThan(0);
     expect(live.at(-1)).toMatchObject({ agent: "coder", messageId: msg.id });
-    const [turn] = store.activity("coder").turns;
+    const [turn] = store.turnReader.activity("coder").turns;
     // The fake prints usage per reply and modelUsage on the result, like the real CLI.
     expect(turn?.metrics).toMatchObject({
       contextTokens: 1200,
@@ -555,7 +555,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const { dispatcher } = setup({});
     task("first");
     await dispatcher.runOnce();
-    const session = store.getSession("coder", "t1")?.id;
+    const session = store.sessions.find("coder", "t1")?.id;
     task("second");
     await dispatcher.runOnce();
     const [first, second] = records();
@@ -590,8 +590,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task("a", "t1");
     task("b", "t2");
     await dispatcher.runUntilIdle();
-    expect(store.getSession("coder", "t1")?.id).not.toBe(
-      store.getSession("coder", "t2")?.id,
+    expect(store.sessions.find("coder", "t1")?.id).not.toBe(
+      store.sessions.find("coder", "t2")?.id,
     );
     expect(records()[1]?.argv).not.toContain("--resume");
   });
@@ -741,7 +741,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
   });
 
   it("forgets a session whose transcript is gone, so the retry starts fresh", async () => {
-    store.saveSession("coder", "t1", {
+    store.sessions.save("coder", "t1", {
       id: "missing-session",
       promptHash: null,
     });
@@ -749,7 +749,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task();
     await dispatcher.runOnce();
     expect(outcomes[0]?.error).toContain("No conversation found");
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
     await dispatcher.runOnce();
     expect(outcomes[1]?.status).toBe("done");
   });

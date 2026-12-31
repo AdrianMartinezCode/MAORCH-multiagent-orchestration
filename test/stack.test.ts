@@ -171,7 +171,7 @@ describe("startStack (serve wiring)", () => {
         ["tool:Bash", "deny"],
       ]),
     );
-    expect(store.getSession("coder", "t1")).toBeTruthy();
+    expect(store.sessions.find("coder", "t1")).toBeTruthy();
   });
 
   it("decides with the Prolog rules: a denied send names can_message/2", async () => {

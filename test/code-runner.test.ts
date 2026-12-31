@@ -144,7 +144,7 @@ describe("runner: code (ADR 0084)", () => {
     expect((finished as { output: string }).output).toMatch(
       /^sent to lead \| .*can_message/,
     );
-    expect(store.steps.forMessage(trigger.id).map((s) => s.kind)).toEqual([
+    expect(store.turns.steps(trigger.id).map((s) => s.kind)).toEqual([
       "tool_call",
       "tool_call",
     ]);

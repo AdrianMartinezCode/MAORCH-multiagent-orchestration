@@ -49,29 +49,31 @@ const turn = (
   attempts?: Attempt[] | null,
 ) => {
   store.claimNext(msg.to);
-  store.saveTurn({
-    messageId: msg.id,
-    agent: msg.to,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 0,
-      cachedTokens: 0,
-      outputTokens: 0,
-      durationMs: 1000,
-      ...metrics,
-    },
-  });
-  store.complete(msg.id);
-  if (attempts !== null) {
-    store.steps.save(msg.id, [
-      {
-        kind: "model_call",
-        round: 1,
-        ...(attempts !== undefined && { attempts }),
+  store.turns.save(
+    {
+      messageId: msg.id,
+      agent: msg.to,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        durationMs: 1000,
+        ...metrics,
       },
-    ]);
-  }
+    },
+    attempts === null
+      ? []
+      : [
+          {
+            kind: "model_call",
+            round: 1,
+            ...(attempts !== undefined && { attempts }),
+          },
+        ],
+  );
+  store.complete(msg.id);
 };
 
 /** A delivery that ran once and then died. */

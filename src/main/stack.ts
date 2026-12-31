@@ -75,6 +75,7 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "./task-lifecycle.module.ts";
+import { turnModule } from "./turn.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -300,6 +301,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
+    ...turnModule(store.turnReader),
     gateQueries: gateQueriesModule({
       store,
       clock,
