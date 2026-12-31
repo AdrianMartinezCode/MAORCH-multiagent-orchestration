@@ -16,9 +16,7 @@ describe("ListTasksUseCase", () => {
       list: () => rows,
     });
     const ids = (all?: boolean, open?: boolean) =>
-      useCase
-        .execute(new ListTasksQuery("boss", all, open))
-        .map((t) => t.task_id);
+      useCase.execute(new ListTasksQuery("boss", all, open)).map((t) => t.id);
     expect(ids()).toEqual(["t_1"]);
     expect(ids(false, false)).toEqual(["t_1", "t_2"]);
     expect(ids(true)).toEqual(["t_1", "t_3"]);

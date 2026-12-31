@@ -628,8 +628,10 @@ function suffixFits(suffix: string, place: Place): boolean {
       return layer === "ports" && side === "in";
     case "error":
       return layer === "domain" || layer === "shared";
-    case "request":
+    // The tools of a turn answer with the same shapes as the MCP tools.
     case "response":
+      return layer === "engine" || (layer === "adapters" && side === "in");
+    case "request":
     case "route":
     case "routes":
     case "tool":

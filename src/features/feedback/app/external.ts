@@ -2,9 +2,9 @@
 // shows for a finished task, and what the session is told.
 
 import { subscribe } from "../../../core/app/notices.ts";
+import { taskResponse } from "../../../core/engine/task-tools/task.response.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import { shownTask as shown } from "../../../core/task/domain/model/task-view.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
 import { giveFeedback, listFeedback } from "./service.ts";
@@ -76,7 +76,7 @@ export const FEEDBACK_EXTERNAL: ExternalPart = {
         return {
           feedback: out.feedback,
           next: out.next,
-          ...(out.triageTask && { triage_task: shown(out.triageTask) }),
+          ...(out.triageTask && { triage_task: taskResponse(out.triageTask) }),
         };
       },
     },

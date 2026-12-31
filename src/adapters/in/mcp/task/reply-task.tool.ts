@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Caller } from "../../../../core/domain/caller.ts";
+import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
 import { ReplyTaskCommand } from "../../../../core/task/commands/reply-task/reply-task.command.ts";
-import { shownTask } from "../../../../core/task/domain/model/task-view.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { parseArgs, toolSchema } from "../tool-schema.ts";
@@ -23,7 +23,7 @@ export const replyTaskTool = {
     args: Record<string, unknown>,
   ) {
     const { task_id, message } = parseArgs(schema, args);
-    return shownTask(
+    return taskResponse(
       await deps.tasks.replyTask.execute(
         new ReplyTaskCommand(caller, task_id, message, "external"),
       ),

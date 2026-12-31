@@ -3,9 +3,9 @@ import type { ChainContext, ChainState } from "../../app/chain/types.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
 import { replyVia } from "../../task/domain/model/task-relation.ts";
-import { shownTask } from "../../task/domain/model/task-view.ts";
 import { ListSubtasksQuery } from "../../task/queries/list-subtasks/list-subtasks.query.ts";
 import { ListTasksQuery } from "../../task/queries/list-tasks/list-tasks.query.ts";
+import { taskLineResponse, taskResponse } from "./task.response.ts";
 import { asTask } from "./task-action.ts";
 
 /**
@@ -83,10 +83,10 @@ export function executeTask(
       if (!found) return `error: no task ${task.taskId}`;
       const events = store.tasks.events(found.id, 0, 100_000).slice(-10);
       const view = {
-        ...shownTask(found),
-        subtasks: ctx.tasks.listSubtasks.execute(
-          new ListSubtasksQuery(found.id),
-        ),
+        ...taskResponse(found),
+        subtasks: ctx.tasks.listSubtasks
+          .execute(new ListSubtasksQuery(found.id))
+          .map(taskLineResponse),
         events,
       };
       return JSON.stringify(view);
@@ -95,7 +95,7 @@ export function executeTask(
       const tasks = ctx.tasks.listTasks.execute(
         new ListTasksQuery(spec.id, task.all, task.open),
       );
-      return JSON.stringify({ tasks });
+      return JSON.stringify({ tasks: tasks.map(taskLineResponse) });
     }
   }
 }

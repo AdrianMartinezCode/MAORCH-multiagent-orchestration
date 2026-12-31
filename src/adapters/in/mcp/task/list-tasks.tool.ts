@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Caller } from "../../../../core/domain/caller.ts";
+import { taskLineResponse } from "../../../../core/engine/task-tools/task.response.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ListTasksQuery } from "../../../../core/task/queries/list-tasks/list-tasks.query.ts";
 import type {
@@ -49,8 +50,9 @@ export const listTasksTool = {
     return {
       tasks: deps.tasks.listTasks
         .execute(new ListTasksQuery(caller, false, open_only ?? true))
-        .map((t) => {
-          const w = waits.get(t.task_id);
+        .map((task) => {
+          const t = taskLineResponse(task);
+          const w = waits.get(task.id);
           return w ? { ...t, waits_on_human: w } : t;
         }),
     };

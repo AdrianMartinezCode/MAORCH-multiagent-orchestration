@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { Caller } from "../../../../core/domain/caller.ts";
-import { shownTask } from "../../../../core/task/domain/model/task-view.ts";
+import {
+  taskLineResponse,
+  taskResponse,
+} from "../../../../core/engine/task-tools/task.response.ts";
 import { GetTaskQuery } from "../../../../core/task/queries/get-task/get-task.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { FeatureDeps } from "../../../../features/feature-deps.ts";
@@ -37,12 +40,14 @@ export const getTaskTool = {
     const asked = events.findLast((e) => e.type === "task.state")?.data
       .question;
     return {
-      ...shownTask(task),
+      ...taskResponse(task),
       ...(task.state === "input-required" &&
         typeof asked === "string" && { question: asked }),
       // What features show for the task (ADR 0128).
       ...featureTaskView(deps, caller, task.id),
-      subtasks: deps.tasks.listSubtasks.execute(new ListSubtasksQuery(task.id)),
+      subtasks: deps.tasks.listSubtasks
+        .execute(new ListSubtasksQuery(task.id))
+        .map(taskLineResponse),
       events,
     };
   },
