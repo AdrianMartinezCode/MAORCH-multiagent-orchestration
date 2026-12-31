@@ -26,7 +26,10 @@ import {
   restoreSaved,
   saveCommit,
 } from "../src/adapters/git/sweep-saved.ts";
-import { ensureWorktree, repairRemovals } from "../src/adapters/git/worktree.ts";
+import {
+  ensureWorktree,
+  repairRemovals,
+} from "../src/adapters/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
@@ -264,9 +267,9 @@ describe("removal markers", () => {
   it("makes ensureWorktree refuse a folder a live process is removing", () => {
     const item = done();
     mark(item, process.pid);
-    expect(() =>
-      ensureWorktree("res", repo, trees, `task:${item.id}`),
-    ).toThrow(/being removed/);
+    expect(() => ensureWorktree("res", repo, trees, `task:${item.id}`)).toThrow(
+      /being removed/,
+    );
   });
 
   it("makes ensureWorktree restore what a dead process half removed", () => {
@@ -342,11 +345,7 @@ describe("what applySweep keeps and saves", () => {
       /unfinished/,
       (wt) => write(gitDir(wt), "CHERRY_PICK_HEAD", `${base}\n`),
     ],
-    [
-      "an unfinished bisect",
-      /unfinished/,
-      (wt) => git(wt, "bisect", "start"),
-    ],
+    ["an unfinished bisect", /unfinished/, (wt) => git(wt, "bisect", "start")],
     [
       "a ref under refs/worktree/",
       /refs of its own/,

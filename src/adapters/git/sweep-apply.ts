@@ -674,14 +674,7 @@ export async function applySweep(
       // The holds are sync database reads, and a kept item awaits nothing else.
       await yieldToEvents();
       if (deps.signal?.aborted) break;
-      const results = await applyItem(
-        deps,
-        item,
-        plan,
-        removals,
-        swept,
-        locks,
-      );
+      const results = await applyItem(deps, item, plan, removals, swept, locks);
       for (const result of results) {
         const entry: SweepEntry = {
           sweep: report.sweep,

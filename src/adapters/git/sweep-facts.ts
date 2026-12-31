@@ -78,7 +78,10 @@ async function ownState(path: string): Promise<string[]> {
     "refs/rewritten/",
   ]);
   const [first] = refs.split("\n");
-  return [...unfinished, ...(first ? [`it has refs of its own: ${first}`] : [])];
+  return [
+    ...unfinished,
+    ...(first ? [`it has refs of its own: ${first}`] : []),
+  ];
 }
 
 /**
