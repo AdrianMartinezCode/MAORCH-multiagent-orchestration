@@ -1,14 +1,12 @@
 import type { ChainContext } from "../../../core/app/chain/types.ts";
-import {
-  actingWorkspace,
-  pluginMarks,
-  taskFacts,
-  withTaskWorkspace,
-} from "../../../core/app/task-guards.ts";
-import { taskActionError, taskRelation } from "../../../core/app/tasks.ts";
+import { taskFacts, withTaskWorkspace } from "../../../core/app/task-guards.ts";
+import { taskActionError } from "../../../core/app/tasks.ts";
 import { resolveAction } from "../../../core/domain/address.ts";
 import type { TeamId } from "../../../core/domain/types.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { pluginMarks } from "../../../core/task/domain/model/task-event.ts";
+import { taskRelation } from "../../../core/task/domain/model/task-relation.ts";
+import { actingWorkspace } from "../../../core/task/domain/model/task-workspace.ts";
 import type { GateInput } from "../../../ports/gate.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
@@ -66,18 +64,23 @@ export function taskGateFacts(
       facts.budgetLeft -= pending.reduce((n, o) => n + (o.budgetUsd ?? 0), 0);
     }
     const own = Task.idOf(trigger.thread);
-    const workspace = actingWorkspace(store, trigger.thread, spec);
+    const current = store.tasks.ofThread(trigger.thread);
+    const workspace = actingWorkspace(current, spec);
     const withWorkspace = workspace ? { ...facts, workspace } : facts;
-    return own
-      ? { ...withWorkspace, ...pluginMarks(store, own) }
-      : withWorkspace;
+    if (!own) return withWorkspace;
+    const marks = pluginMarks(
+      store.tasks.eventsOfType(own, "plugin.landed"),
+      store.tasks.eventsOfType(own, "plugin.registered"),
+    );
+    return { ...withWorkspace, ...marks };
   }
   if (
     task.kind === "cancel_task" ||
     task.kind === "get_task" ||
     task.kind === "reply_task"
   ) {
-    return { relation: taskRelation(store, task.taskId, spec.id) ?? "other" };
+    const chain = store.tasks.chain(task.taskId);
+    return { relation: taskRelation(chain, spec.id) ?? "other" };
   }
   return undefined;
 }

@@ -2,9 +2,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
-import { budgetLeft, taskFacts } from "../src/core/app/task-guards.ts";
+import { taskFacts } from "../src/core/app/task-guards.ts";
 import { settleAfterCommit } from "../src/core/app/tasks.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
+import {
+  budgetLeft,
+  overBudget,
+} from "../src/core/task/domain/model/task-budget.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 
 let h: Harness;
@@ -34,6 +38,14 @@ const task = (agent: string, input = "x") =>
 
 const results = (messages: { role: string; content?: string }[]) =>
   messages.filter((m) => m.role === "tool").map((m) => m.content);
+
+describe("overBudget", () => {
+  it("is true only for a task that has spent its budget", () => {
+    expect(overBudget(null)).toBe(false);
+    expect(overBudget({ budgetUsd: 1, costUsd: 1 } as Task)).toBe(true);
+    expect(overBudget({ costUsd: 1 } as Task)).toBe(false);
+  });
+});
 
 describe("delegation guards (ADR 0067)", () => {
   it("denies a task back to an agent already in the chain", async () => {
@@ -167,7 +179,12 @@ describe("delegation guards (ADR 0067)", () => {
     expect(h.store.tasks.get(child.id)?.costUsd).toBe(0.25);
     expect(h.store.tasks.get(root.id)?.costUsd).toBe(0.25);
     // 3 - 0.25 spent - (1 - 0.25) still held by the open child.
-    expect(budgetLeft(h.store, h.store.tasks.get(root.id) as never)).toBe(2);
+    expect(
+      budgetLeft(
+        h.store.tasks.get(root.id) as never,
+        h.store.tasks.children(root.id),
+      ),
+    ).toBe(2);
     expect(taskFacts(h.store, "writer", Task.threadOf(child.id))).toEqual({
       depth: 2,
       chainAgents: ["writer", "planner", "human"],

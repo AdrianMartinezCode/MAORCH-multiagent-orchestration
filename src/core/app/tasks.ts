@@ -12,8 +12,14 @@ import type {
 } from "../../ports/store/store.ts";
 import type { ThreadQueries } from "../../ports/store/thread.ts";
 import type { Caller } from "../domain/caller.ts";
-import type { Action, AgentId, Envelope, TeamId } from "../domain/types.ts";
+import type { Action, AgentId, Envelope } from "../domain/types.ts";
 import { Task } from "../task/domain/model/task.ts";
+import type { TaskChange } from "../task/domain/model/task-change.ts";
+import {
+  callerBody,
+  hasInbox,
+  taskBody,
+} from "../task/domain/model/task-notice.ts";
 import type { TaskState } from "../task/domain/model/task-state.ts";
 import {
   type CancelledThread,
@@ -23,50 +29,6 @@ import {
   endThread,
 } from "./dismiss.ts";
 import { resumedBody, timedOutTwice, timeoutCount } from "./task-timeout.ts";
-
-/** A task change a turn asked for, applied only when the turn commits. */
-export type TaskOp =
-  | {
-      op: "create";
-      id: string;
-      agent: AgentId;
-      input: string;
-      requestedBy: Caller;
-      parentTaskId?: string;
-      /** From the target's cap and the parent's budget left (ADR 0067). */
-      budgetUsd?: number;
-      /** The repo the agent works in, normalised (ADR 0073). */
-      workspace?: string;
-      /** The `team:<id>` it was addressed to; `agent` is its lead (ADR 0096). */
-      team?: TeamId;
-      /** Absent for the human and outside callers: they read tasks instead. */
-      replyThread?: string;
-      cause?: string;
-    }
-  | {
-      op: "update";
-      taskId: string;
-      state: "input-required" | "completed" | "failed";
-      message: string;
-    }
-  | {
-      op: "reply";
-      taskId: string;
-      from: Caller;
-      message: string;
-      cause?: string;
-      /** How the reply reached a task its sender did not create (ADR 0114). */
-      via?: string;
-    }
-  | {
-      op: "cancel";
-      taskId: string;
-      by: Caller;
-      /** The thread the cancel is made from; absent outside an agent's turn. */
-      thread?: string;
-      /** Replaces `canceled by <by>`as the task's error and its subtasks' (ADR 0154: `plugin removed`). */
-      reason?: string;
-    };
 
 /** What the task operations read and write: the queue, tasks, and what waits on the human. */
 export type TaskOpsStore = Pick<
@@ -81,12 +43,6 @@ export type TaskOpsStore = Pick<
 export function taskOf(store: TaskOpsStore, message: Envelope): Task | null {
   return store.tasks.ofThread(message.thread);
 }
-
-/** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */
-const hasInbox = (caller: Caller) =>
-  caller !== "human" &&
-  !caller.startsWith("external:") &&
-  !caller.startsWith("evals:");
 
 /**
  * Why `actor` may not take a task action, or null. Checked before the gate:
@@ -130,64 +86,6 @@ export function taskActionError(
   return null;
 }
 
-/** How a task relates to a caller (ADR 0090). */
-export type TaskRelation = "own" | "below" | "other";
-
-/**
- * `own` when the caller created the task, `below` when it created a task
- * above it (the task is part of its work), `other` otherwise; null when
- * there is no such task.
- */
-export function taskRelation(
-  store: Pick<Repositories, "tasks">,
-  taskId: string,
-  caller: Caller,
-): TaskRelation | null {
-  const chain = store.tasks.chain(taskId);
-  if (!chain[0]) return null;
-  if (chain[0].requestedBy === caller) return "own";
-  return chain.some((t) => t.requestedBy === caller) ? "below" : "other";
-}
-
-/** How a reply reached a task its caller did not create (ADR 0114); undefined for its own caller or the human. */
-export function replyVia(
-  store: Pick<Repositories, "tasks">,
-  taskId: string,
-  caller: Caller,
-): string | undefined {
-  if (caller === "human") return undefined;
-  const relation = taskRelation(store, taskId, caller);
-  if (relation === "below") {
-    const above = store.tasks
-      .chain(taskId)
-      .find((t) => t.requestedBy === caller);
-    return above ? `ancestor ${above.id}` : undefined;
-  }
-  return relation === "other" ? "manages_tasks" : undefined;
-}
-
-/**
- * The first message of a task, as its agent reads it. A named folder is shown
- * so the agent can name it again in the tasks it creates (ADR 0076).
- */
-export const taskBody = (task: Task) =>
-  `Task ${task.id} from ${task.requestedBy}:\n\n${
-    task.workspace ? `Workspace: ${task.workspace}\n\n` : ""
-  }${task.input}`;
-
-/** What the caller reads when the task asks or ends. */
-function callerBody(task: Task, question?: string): string {
-  const head = `Task ${task.id} (${task.agent})`;
-  if (question !== undefined) {
-    return `${head} needs input:\n\n${question}\n\nAnswer with reply_task("${task.id}", ...).`;
-  }
-  if (task.state === "completed") {
-    return `${head} completed:\n\n${task.result ?? ""}`;
-  }
-  if (task.state === "failed") return `${head} failed: ${task.error ?? ""}`;
-  return `${head} was ${task.state}.`;
-}
-
 /**
  * Posts the task's news to an agent caller's inbox, in the thread it asked from.
  * `body` replaces the usual text (the first-timeout notice, ADR 0116).
@@ -228,7 +126,7 @@ function move(
  */
 export function applyTaskOps(
   store: TaskOpsStore,
-  ops: TaskOp[],
+  ops: TaskChange[],
 ): { queued: Envelope[]; cancelled: CancelledThread[] } {
   const queued: Envelope[] = [];
   const cancelled: CancelledThread[] = [];

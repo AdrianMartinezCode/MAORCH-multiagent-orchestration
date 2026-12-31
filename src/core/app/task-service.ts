@@ -20,7 +20,6 @@ import type { Workspace } from "../../ports/workspace.ts";
 import { resolveTarget } from "../domain/address.ts";
 import type { Caller } from "../domain/caller.ts";
 import { describeDecision } from "../domain/gate.ts";
-import { MAX_WAIT_SECONDS } from "../domain/task-limits.ts";
 import type {
   Action,
   AgentId,
@@ -30,29 +29,19 @@ import type {
 } from "../domain/types.ts";
 import { RefusedError } from "../shared/refused.error.ts";
 import { Task } from "../task/domain/model/task.ts";
-import type {
-  TaskEvent,
-  TaskEventType,
-} from "../task/domain/model/task-event.ts";
+import { newTaskBudget } from "../task/domain/model/task-budget.ts";
+import type { TaskChange } from "../task/domain/model/task-change.ts";
+import { MILESTONES, type TaskEvent } from "../task/domain/model/task-event.ts";
+import { replyVia, taskRelation } from "../task/domain/model/task-relation.ts";
+import { clampWait } from "../task/domain/model/task-wait.ts";
 import type { CancelRegistry } from "./cancel.ts";
 import { newEffectSink, runChain } from "./chain/run.ts";
 import { type TaskContext, taskSteps } from "./chain/task-steps.ts";
 import type { ChainState, EffectSink } from "./chain/types.ts";
 import { emitCancelled } from "./dismiss.ts";
 import { listTasks as listTaskLines } from "./queries/task-views.ts";
-import {
-  newTaskBudget,
-  siblingSpec,
-  taskFacts,
-  withTaskWorkspace,
-} from "./task-guards.ts";
-import {
-  applyTaskOps,
-  replyVia,
-  type TaskOp,
-  taskActionError,
-  taskRelation,
-} from "./tasks.ts";
+import { taskFacts, withTaskWorkspace } from "./task-guards.ts";
+import { applyTaskOps, taskActionError } from "./tasks.ts";
 
 /**
  * What task actions, and the feature routes and tools built on them, use: the
@@ -101,21 +90,6 @@ export type TaskServiceDeps = {
   parallel?: number;
 };
 
-/** The events an outside watcher gets; tool calls and run starts stay on the page. */
-export const MILESTONES: readonly TaskEventType[] = [
-  "task.state",
-  "subagent.started",
-  "subagent.done",
-  "run.done",
-  "run.timeout",
-  "run.stalled",
-];
-
-export { MAX_WAIT_SECONDS };
-
-const clampWait = (s: number | undefined, fallback: number) =>
-  Math.max(0, Math.min(MAX_WAIT_SECONDS, s ?? fallback));
-
 /**
  * Checks the action with the gate as `caller` and audits it on the tool-call
  * chain (ADR 0128), runs `effect` only when allowed, and throws unless allowed.
@@ -159,7 +133,7 @@ function throwOnDeny(state: ChainState<TaskContext>): void {
 }
 
 /** Applies ops in one transaction and announces what they queued and cancelled. */
-function apply(deps: TaskServiceDeps, ops: TaskOp[]): void {
+function apply(deps: TaskServiceDeps, ops: TaskChange[]): void {
   const { queued, cancelled } = deps.store.transaction(() =>
     applyTaskOps(deps.store, ops),
   );
@@ -262,7 +236,10 @@ export async function createTask(
   let id = "";
   await gated(deps, caller, action, facts, team, () => {
     id = deps.ids.taskId();
-    const capped = newTaskBudget(siblingSpec(deps.definitions, agent), facts);
+    const capped = newTaskBudget(
+      deps.definitions.spec(agent)?.maxBudgetUsd,
+      facts,
+    );
     const budgetUsd =
       req.budgetUsd === undefined
         ? capped
@@ -309,10 +286,11 @@ export async function replyTask(
   checkAsked(deps, taskId, asked);
   checkTask(deps, caller, action);
   // Its own task or one below it; the gate decides on another's (ADR 0114).
-  const relation = taskRelation(deps.store, taskId, caller) ?? "other";
+  const relation =
+    taskRelation(deps.store.tasks.chain(taskId), caller) ?? "other";
   await gated(deps, caller, action, { relation }, undefined, () => {
     checkAsked(deps, taskId, asked);
-    const via = replyVia(deps.store, taskId, caller);
+    const via = replyVia(deps.store.tasks.chain(taskId), caller);
     apply(deps, [
       { op: "reply", taskId, from: caller, message, ...(via && { via }) },
     ]);
@@ -328,7 +306,8 @@ export async function cancelTask(
   const action: Action = { kind: "cancel_task", taskId };
   checkTask(deps, caller, action);
   // Its own task or one below it; the gate decides on another's (ADR 0090).
-  const relation = taskRelation(deps.store, taskId, caller) ?? "other";
+  const relation =
+    taskRelation(deps.store.tasks.chain(taskId), caller) ?? "other";
   await gated(deps, caller, action, { relation }, undefined, () => {
     apply(deps, [{ op: "cancel", taskId, by: caller }]);
   });

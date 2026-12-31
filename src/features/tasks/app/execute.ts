@@ -2,14 +2,11 @@ import type {
   ChainContext,
   ChainState,
 } from "../../../core/app/chain/types.ts";
-import {
-  listTasks,
-  shownTask,
-  subtasksOf,
-} from "../../../core/app/queries/task-views.ts";
-import { newTaskBudget, siblingSpec } from "../../../core/app/task-guards.ts";
-import { replyVia } from "../../../core/app/tasks.ts";
+import { listTasks, subtasksOf } from "../../../core/app/queries/task-views.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
+import { newTaskBudget } from "../../../core/task/domain/model/task-budget.ts";
+import { replyVia } from "../../../core/task/domain/model/task-relation.ts";
+import { shownTask } from "../../../core/task/domain/model/task-view.ts";
 import type { FeatureAction } from "../../types.ts";
 import { asTask } from "./action.ts";
 
@@ -31,7 +28,7 @@ export function executeTask(
       const id = ctx.ids.taskId();
       const parent = Task.idOf(trigger.thread);
       const budgetUsd = newTaskBudget(
-        siblingSpec(ctx.definitions, task.agent),
+        ctx.definitions.spec(task.agent)?.maxBudgetUsd,
         facts ?? {},
       );
       ctx.taskOps.push({
@@ -60,7 +57,8 @@ export function executeTask(
       return `task ${taskId} becomes ${task.state} when your turn ends`;
     }
     case "reply_task": {
-      const via = replyVia(ctx.approvals.store, task.taskId, spec.id);
+      const chain = ctx.approvals.store.tasks.chain(task.taskId);
+      const via = replyVia(chain, spec.id);
       ctx.taskOps.push({
         op: "reply",
         taskId: task.taskId,

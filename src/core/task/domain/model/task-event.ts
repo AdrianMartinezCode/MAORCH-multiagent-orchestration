@@ -27,3 +27,30 @@ export type TaskEvent = {
   data: Record<string, unknown>;
   at: string;
 };
+
+/** The events an outside watcher gets; tool calls and run starts stay on the page. */
+export const MILESTONES: readonly TaskEventType[] = [
+  "task.state",
+  "subagent.started",
+  "subagent.done",
+  "run.done",
+  "run.timeout",
+  "run.stalled",
+];
+
+/**
+ * What a task recorded about plugins (ADR 0161): the checkouts an approved
+ * `land_plugin` landed and the plugins `register_plugin` added, from its
+ * `plugin.landed` and `plugin.registered` events. Empty lists are left out.
+ */
+export function pluginMarks(
+  landed: readonly TaskEvent[],
+  registered: readonly TaskEvent[],
+): { landedCheckouts?: string[]; registeredPlugins?: string[] } {
+  const checkouts = landed.map((e) => String(e.data.checkout));
+  const plugins = registered.map((e) => String(e.data.plugin));
+  return {
+    ...(checkouts.length > 0 && { landedCheckouts: checkouts }),
+    ...(plugins.length > 0 && { registeredPlugins: plugins }),
+  };
+}

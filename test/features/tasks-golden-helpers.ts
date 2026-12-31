@@ -31,12 +31,13 @@ import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import type { TaskServiceDeps } from "../../src/core/app/task-service.ts";
-import { type TaskOp, taskRunStarted } from "../../src/core/app/tasks.ts";
+import { taskRunStarted } from "../../src/core/app/tasks.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Envelope } from "../../src/core/domain/types.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
+import type { TaskChange as QueuedChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import type { Gate } from "../../src/ports/gate.ts";
@@ -262,7 +263,7 @@ export class TasksWorld {
     commit: boolean,
     held: {
       outgoing: ActContext["outgoing"];
-      taskOps: TaskOp[];
+      taskOps: QueuedChange[];
       audit?: AuditEntry[];
     },
   ) {

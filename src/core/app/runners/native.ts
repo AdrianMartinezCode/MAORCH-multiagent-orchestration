@@ -29,13 +29,14 @@ import type {
   TurnEvent,
   Usage,
 } from "../../domain/types.ts";
+import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import { type ActStore, type Outgoing, runTool } from "../act.ts";
 import type { ActionKey } from "../approvals.ts";
 import type { CancelRegistry } from "../cancel.ts";
 import { type CommitStore, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
 import { pluginsEnv, taskOfThread } from "../plugins-env.ts";
-import { chargeTask, type TaskOp } from "../tasks.ts";
+import { chargeTask } from "../tasks.ts";
 import { threadContext } from "../thread-context.ts";
 import { agentToolSpecs } from "../tools.ts";
 import { whenFree } from "../when-free.ts";
@@ -79,7 +80,7 @@ export type Effects = {
   toolCalls: ToolCall[];
   steps: TurnStep[];
   questions: NewQuestion[];
-  taskOps: TaskOp[];
+  taskOps: TaskChange[];
 };
 
 export const newEffects = (): Effects => ({

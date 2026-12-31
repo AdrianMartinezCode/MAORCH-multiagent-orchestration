@@ -9,10 +9,10 @@ import { FsAgent as Agent } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { commitTurn, type TurnCommit } from "../src/core/app/commit.ts";
-import type { TaskOp } from "../src/core/app/tasks.ts";
 import { modelTools, TOOL_SPECS } from "../src/core/app/tools.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { TaskChange } from "../src/core/task/domain/model/task-change.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
@@ -63,7 +63,7 @@ function commit(agent: string, extra: Partial<TurnCommit> = {}) {
   return trigger;
 }
 
-const giveUp: TaskOp = {
+const giveUp: TaskChange = {
   op: "update",
   taskId: "t_a",
   state: "failed",

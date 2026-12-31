@@ -3,8 +3,8 @@
 
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { workspaceOf } from "../../../core/app/task-workspace.ts";
 import type { AgentSpec } from "../../../core/domain/types.ts";
+import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import { isToolless } from "../../../features/context.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { ensureWorktree, git } from "../git/worktree.ts";
@@ -45,7 +45,7 @@ export function turnWorkdir(
   worktreesDir: string,
 ): string {
   if (isToolless(spec)) return noRepoDir(worktreesDir);
-  const ws = workspaceOf(store, spec, thread);
+  const ws = workspaceOf(store.tasks.ofThread(thread), spec);
   if (spec.worktree === false) {
     return ws && isRepo(ws.repo) ? ws.repo : noRepoDir(worktreesDir);
   }
