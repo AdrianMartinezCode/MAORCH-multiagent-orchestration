@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
@@ -33,7 +34,7 @@ let deps: LabelDeps;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
   deps = {
     store,
     ids: systemIds,
@@ -532,7 +533,7 @@ describe("cli evals label and calibration", () => {
 
   it("calibration prints a table with rubric, sha, model, n, TPR, TNR, kappa and the flag", async () => {
     const d = openDatabase(dbFile());
-    const s = new SqliteEvals(d);
+    const s = new SqliteEvals(d, new SqliteDecisionReader(d));
     const dev = idsIn("dev", 20);
     for (const [i, id] of dev.entries()) {
       seedTask(d, id);
