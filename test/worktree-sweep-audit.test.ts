@@ -272,6 +272,18 @@ describe("removal markers", () => {
     );
   });
 
+  it("keeps an uncommitted change under a marker a dead process left", () => {
+    const item = done();
+    writeFileSync(join(item.wt, "a.txt"), "edited by hand\n");
+    mark(item, deadPid());
+
+    expect(ensureWorktree("res", repo, trees, `task:${item.id}`)).toBe(item.wt);
+    expect(readFileSync(join(item.wt, "a.txt"), "utf8")).toBe(
+      "edited by hand\n",
+    );
+    expect(existsSync(markerOf(item.folder))).toBe(false);
+  });
+
   it("makes ensureWorktree restore what a dead process half removed", () => {
     const item = done();
     halfRemove(item.wt);

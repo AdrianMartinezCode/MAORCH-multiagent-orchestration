@@ -122,7 +122,12 @@ function restore({ repo, path }: Removal): void {
   // Without its own `.git`, git would read the repository around it.
   if (!existsSync(link)) throw new Error(`${path} has no .git file`);
   // Creates the files that are missing, and writes over none.
-  git(path, ["checkout-index", "--all", "--quiet"]);
+  try {
+    git(path, ["checkout-index", "--all", "--quiet"]);
+  } catch (error) {
+    // It also fails on a file that is there with other content, which stays.
+    if (git(path, ["ls-files", "--deleted"]) !== "") throw error;
+  }
 }
 
 /**
