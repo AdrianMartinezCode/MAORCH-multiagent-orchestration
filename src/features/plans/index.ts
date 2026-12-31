@@ -1,6 +1,6 @@
 // The plans of adaptive workflow runs (ADR 0120) as a feature module (ADR
 // 0136): get_plan, set_plan and update_plan. The plans store is the feature's
-// (`ports/store.ts`, `adapters/sqlite.ts`), and so are the plan view and the
+// (`ports/store.ts`, `adapters/out/sqlite/sqlite.ts`), and so are the plan view and the
 // adaptive kind's runtime (`app/adaptive-kind.ts`); the adaptive settings stay
 // in core, where the workflow library reads them.
 import { defineFeature } from "../adapter-types.ts";

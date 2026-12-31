@@ -1,6 +1,6 @@
 // The facts a scorecard counts (ADR 0162 §2), read from the core tables and
 // `eval_results`. Same shape as the metrics roll-up
-// (src/adapters/sqlite/queries/metrics-facts.ts): `turns t JOIN messages m`
+// (src/adapters/out/sqlite/queries/metrics-facts.ts): `turns t JOIN messages m`
 // and `@since IS NULL OR ...` filters. What the numbers mean is decided in
 // app/scorecard.ts; this file only selects and counts.
 import type Database from "better-sqlite3";

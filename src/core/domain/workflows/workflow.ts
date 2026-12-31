@@ -1,7 +1,7 @@
 // Workflows: a folder holding `WORKFLOW.md`, any other `.md` below it a file of
 // that workflow, a subfolder with its own `WORKFLOW.md` a sub-workflow (ADR 0108).
 // These are the types and the checks; the folders are read in
-// adapters/definitions/workflows.ts. Every problem is an AgentConfigError naming
+// adapters/out/definitions/workflows.ts. Every problem is an AgentConfigError naming
 // file and field.
 import { join } from "node:path";
 import { AgentConfigError } from "../agent-config/errors.ts";

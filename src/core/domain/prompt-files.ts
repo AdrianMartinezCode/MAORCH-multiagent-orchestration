@@ -1,7 +1,7 @@
 // The human's shared preferences (`user/USER.md`) and an agent's own voice
 // (`agents/<id>/SOUL.md`) as they reach the system message after the role
 // (ADR 0097). Agents never write either file. The files are read in
-// adapters/definitions/prompt-files.ts.
+// adapters/out/definitions/prompt-files.ts.
 import { join } from "node:path";
 
 /** Most characters of `user/USER.md` that reach a prompt. */

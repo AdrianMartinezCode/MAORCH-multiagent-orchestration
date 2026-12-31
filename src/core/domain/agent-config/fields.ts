@@ -21,7 +21,7 @@ export type Problem = (problem: string) => never;
 
 /**
  * Checks `capabilities:` and reads each one's options. The capabilities live
- * in an adapter (`adapters/capabilities/registry.ts`), so the caller passes
+ * in an adapter (`adapters/out/capabilities/registry.ts`), so the caller passes
  * the parser in.
  */
 export type ParseCapabilities = (
@@ -316,7 +316,7 @@ export const SKILLS: Field = list(
   { nonEmpty: true },
 );
 
-/** Capabilities from `src/adapters/capabilities/` with their options (ADR 0100). */
+/** Capabilities from `src/adapters/out/capabilities/` with their options (ADR 0100). */
 export const CAPABILITIES: Field = {
   key: "capabilities",
   read(value, config, fail, env) {

@@ -1,5 +1,5 @@
 // What the reaction reader is told and how its answer is checked (ADR 0172).
-// Pure: the call itself is in ../adapters/claude-reader.ts.
+// Pure: the call itself is in ../adapters/out/claude/claude-reader.ts.
 
 import {
   READ_RATINGS,

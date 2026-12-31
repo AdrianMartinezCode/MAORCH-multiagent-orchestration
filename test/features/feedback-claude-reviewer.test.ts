@@ -1,5 +1,5 @@
 // The note reviewer on the `claude` CLI (ADR 0184): the adapter that calls it
-// through an injected runner (adapters/claude-reviewer.ts). No real `claude` is
+// through an injected runner (adapters/out/claude/claude-reviewer.ts). No real `claude` is
 // ever run.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";

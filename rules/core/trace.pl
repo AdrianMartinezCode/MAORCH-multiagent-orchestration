@@ -2,7 +2,7 @@
 % interprets decide/4 with a meta-interpreter and logs every call, exit, redo,
 % fail and exception as facts, so a failed branch survives backtracking. It
 % returns the log as rows (a list of lists of atoms and numbers, the only shape
-% engine.once() hands back) and src/adapters/swipl/trace.ts builds the tree.
+% engine.once() hands back) and src/adapters/out/swipl/trace.ts builds the tree.
 % It changes no decision: the gate runs decide_steps/5 first and compares.
 %
 % Rows:  [n, Id, Parent, Kind, Goal, Pred, Module, File, Line, Index, Bindings, Extra]

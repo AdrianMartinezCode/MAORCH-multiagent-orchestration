@@ -24,12 +24,12 @@ Requirements:
                         ▼
                   src/contract ───────────────┐
                                               │ re-exports
-  src/main ──builds──► src/adapters/<tech>    ▼
-  (composition root)    sqlite swipl openai  src/core/app ──► src/ports ◄── implemented by adapters
-        │               claude http mcp cli   (engine, use      (interfaces)
-        │               definitions git        cases, queries)       │
-        │               system memory fake          │                 │
-        │               capabilities                ▼                 ▼
+  src/main ──builds──► src/adapters/          ▼
+  (composition root)    in: http mcp cli     src/core/app ──► src/ports ◄── implemented by adapters
+        │               out: sqlite swipl     (engine, use      (interfaces)
+        │               claude openai git      cases, queries)       │
+        │               definitions system          │                 │
+        │               and the rest                ▼                 ▼
         │                                     src/core/domain (pure: no I/O, no clock, no ids)
         └──wires──► src/features/<id>/{domain,app,ports,adapters} (same rules, through the registry)
 ```
@@ -41,7 +41,7 @@ Requirements:
 | `core/app` | `core/domain`, `ports`, `core/app`, the feature bridge (`features/{registry,types,context}.ts`) | `node:path`, `node:util` |
 | `features/*/app` | the above, its own feature's layers, and the `domain`/`ports`/`app` of features in its `dependsOn` | `node:path`, `node:util` |
 | feature bridge (`features/{registry,types,context}.ts`) | `core/domain`, `ports`, `core/app`, the bridge, `features/list.ts` | none |
-| `adapters/<tech>`, `features/*/adapters` | anything but `main` | their libraries |
+| `adapters/{in,out}/<tech>`, `features/*/adapters` | anything but `main` | their libraries |
 | `contract` | `core/domain`, `ports`, `app` layers, `contract` | none |
 | `sdk` | `core/domain`, `ports`, `contract`, `sdk` | none |
 | `main`, `src/cli.ts` | everything | everything |
@@ -181,7 +181,7 @@ runtime.register(reviewer, dev);
 - The folder is the agent and is versioned in git; inbox position and tasks survive restarts.
 - Notes the agent writes itself live outside the repo in `data/memory/<agent>/` (or `--memory <dir>`): `role/<topic>.md` for any project and `projects/<key>/<topic>.md` per repo. An old `memory/MEMORY.md` shows as a read-only `legacy` topic until `pnpm cli memory import` moves it ([ADR 0125](decisions/0125-scoped-agent-memory.md), [guide](guides/memory.md)).
 - `can_message`, `subscribes` and `route` (the family of the `runner:` kind) also become facts for the logic engine.
-- `capabilities:` opts an agent into shared powers such as a browser, each an MCP server per turn defined in `src/adapters/capabilities/` and gated by `capability_allowed/2` (ADR 0100, [guide](guides/capabilities.md)).
+- `capabilities:` opts an agent into shared powers such as a browser, each an MCP server per turn defined in `src/adapters/out/capabilities/` and gated by `capability_allowed/2` (ADR 0100, [guide](guides/capabilities.md)).
 - An optional `agent.ts` (own tools, ADR 0082) and restrict-only `rules/*.pl` per agent (ADR 0083); `agent.ts` hooks and `runner: code` (ADR 0084); per-agent `events.json` (ADR 0085) ([docs/research/agent-packages](research/agent-packages/README.md)).
 - `Agent` is our own class. A provider library only handles model calls (wrapped by `ModelAdapter`). No LangChain, no Claude Agent SDK.
 - `shared/` (at the project root) holds modules several `agent.ts` files import; shared rules are `rules/*.pl`; shared skills are `shared/skills/<name>/SKILL.md`, listed as `shared:<name>` in `skills:` and loaded as a second plugin (ADR 0127); the dev agents share four on sizing architecture to the project.
@@ -251,8 +251,8 @@ status: queued -> claimed -> done   (or failed after N attempts)
 - Delivery is at-least-once; the message id makes handling idempotent.
 - **One writer:** only the server process writes the database. Claude Code, the agentbus MCP server and other processes go through the server API.
 - **Leases** are deferred: one process owns the queue and `recover()` re-queues claims on start ([ADR 0036](decisions/0036-lease-renewal-deferred.md)); `run` and `serve` lock the database (`<db>.server.pid`) before that, so a second server exits instead of re-queuing the first one's turns ([ADR 0099](decisions/0099-one-server-per-database.md)). Parallel turns in that one process do not change this ([ADR 0050](decisions/0050-parallel-turns.md)).
-- **Repository and query ports** (`src/ports/store/`) for all storage, so Postgres would be a new implementation, not a rewrite: `MessageQueue`, `SessionRepo`, `AuditLog`, `TurnRepo`, one repository per entity (`TaskStore`, `ApprovalStore`, ...), and the read ports `ThreadQueries`, `MetricsQueries`, `AgentDetailsQueries`, `DbBrowser`, `LogQueries`. Code takes only the ports it uses (`Pick<Repositories, "tasks">` and the like); `Store` is all of them at once, named only by `main/`, the SQLite adapter, scripts and tests. `SqliteStore` is the one adapter object that implements them all, built in `main/`, over one connection. The repositories a feature owns (`plans`, `feedback`) are not in core: each lives in the feature's `ports/store.ts` (the interface, and the merge into `FeatureRepositories`) and `adapters/sqlite.ts`, and the feature's registry entry builds it from the shared database through its `stores` slot.
-- **Features are layered inside** (`src/features/<id>/{domain,app,ports,adapters}`, the registry entry in `index.ts`): pure rules in `domain/`, tools, interceptors and services in `app/`, the feature's own repositories and file access as `ports/`, and its routes, migrations, CLI commands and SQLite or file adapters in `adapters/`. Core reads the core slots of a feature through `features/types.ts` and `features/registry.ts`; the adapter slots (`routes`, `migrations`, `cli`, `stores`) are in `features/adapter-types.ts`, read only by the HTTP, SQLite and CLI adapters and `main/`. A feature's `app` may use the `app` of a feature it names in `dependsOn`.
+- **Repository and query ports** (`src/ports/store/`) for all storage, so Postgres would be a new implementation, not a rewrite: `MessageQueue`, `SessionRepo`, `AuditLog`, `TurnRepo`, one repository per entity (`TaskStore`, `ApprovalStore`, ...), and the read ports `ThreadQueries`, `MetricsQueries`, `AgentDetailsQueries`, `DbBrowser`, `LogQueries`. Code takes only the ports it uses (`Pick<Repositories, "tasks">` and the like); `Store` is all of them at once, named only by `main/`, the SQLite adapter, scripts and tests. `SqliteStore` is the one adapter object that implements them all, built in `main/`, over one connection. The repositories a feature owns (`plans`, `feedback`) are not in core: each lives in the feature's `ports/store.ts` (the interface, and the merge into `FeatureRepositories`) and `adapters/out/sqlite/sqlite.ts`, and the feature's registry entry builds it from the shared database through its `stores` slot.
+- **Features are layered inside** (`src/features/<id>/{domain,app,ports,adapters}`, the registry entry in `index.ts`): pure rules in `domain/`, tools, interceptors and services in `app/`, the feature's own repositories and file access as `ports/`, and its routes, migrations, CLI commands and SQLite or file adapters in `adapters/{in,out}/<tech>/`. Core reads the core slots of a feature through `features/types.ts` and `features/registry.ts`; the adapter slots (`routes`, `migrations`, `cli`, `stores`) are in `features/adapter-types.ts`, read only by the HTTP, SQLite and CLI adapters and `main/`. A feature's `app` may use the `app` of a feature it names in `dependsOn`.
 - **The page reads the server only through `src/contract/`** (`wire.ts`: type-only re-exports of every type the page reads; `views.ts`: the response shapes the HTTP adapters build). `test/layers.test.ts` fails on any other import from `web/src` into `src/`.
 - Claude Code session ids are stored; on restart, agents resume with `claude --resume <id>` in the same worktree.
 

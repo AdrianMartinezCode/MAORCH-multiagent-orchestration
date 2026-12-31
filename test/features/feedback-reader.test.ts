@@ -1,6 +1,6 @@
 // The reaction reader (ADR 0172): the rubric and the checks on the model's
 // answer (app/reader.ts), and the adapter that calls the `claude` CLI through an
-// injected runner (adapters/claude-reader.ts). No real `claude` is ever run.
+// injected runner (adapters/out/claude/claude-reader.ts). No real `claude` is ever run.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
