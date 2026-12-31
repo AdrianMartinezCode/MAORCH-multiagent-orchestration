@@ -83,7 +83,7 @@ const toRow = (t: Task): TaskRow => ({
   updated_at: t.updatedAt,
 });
 
-const toEvent =(r: EventRow): TaskEvent => ({
+const toEvent = (r: EventRow): TaskEvent => ({
   taskId: r.task_id,
   seq: r.seq,
   type: r.type,

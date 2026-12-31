@@ -67,8 +67,8 @@ describe("Task.move", () => {
     expect(
       Task.move(task, "completed", { result: "new result" }, AT),
     ).toMatchObject({ result: "new result", error: "old error" });
-    expect(
-      Task.move(task, "failed", { error: "new error" }, AT),
-    ).toMatchObject({ result: "old result", error: "new error" });
+    expect(Task.move(task, "failed", { error: "new error" }, AT)).toMatchObject(
+      { result: "old result", error: "new error" },
+    );
   });
 });
