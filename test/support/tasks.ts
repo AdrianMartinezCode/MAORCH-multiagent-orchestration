@@ -3,8 +3,12 @@
 
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import type { TaskServiceDeps } from "../../src/core/app/task-service.ts";
+import type { Caller } from "../../src/core/domain/caller.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
+import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
 import { type TaskModule, taskModule } from "../../src/main/task.module.ts";
 import {
@@ -38,6 +42,35 @@ export const taskApi = ({
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
 ): D & { tasks: TaskModule } => ({ ...deps, tasks: taskApi(deps) });
+
+// The calls of an outside caller, as the goldens write them.
+type Outside = { tasks: TaskServiceDeps["tasks"] };
+
+export const createTask = (
+  { tasks }: Outside,
+  caller: Caller,
+  req: { agent: string; input: string },
+) =>
+  tasks.createTask.execute(
+    new CreateTaskCommand(caller, req.agent, req.input, "external"),
+  );
+
+export const replyTask = (
+  { tasks }: Outside,
+  caller: Caller,
+  taskId: string,
+  message: string,
+) =>
+  tasks.replyTask.execute(
+    new ReplyTaskCommand(caller, taskId, message, "external"),
+  );
+
+export const cancelTask = (
+  { tasks }: Outside,
+  caller: Caller,
+  taskId: string,
+) =>
+  tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId, "external"));
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
 export const recordToolCalls = (store: Store, events: EventPublisher) => {

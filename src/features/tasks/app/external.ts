@@ -1,5 +1,5 @@
 // Outside callers' task tools on `/mcp/external` (ADR 0066, 0138): each runs
-// the task service as `caller`; core attaches the session's notices.
+// the task's use cases as `caller`; core attaches the session's notices.
 
 import { ListAgentsQuery } from "../../../core/agent/queries/list-agents/list-agents.query.ts";
 import { subscribe } from "../../../core/app/notices.ts";

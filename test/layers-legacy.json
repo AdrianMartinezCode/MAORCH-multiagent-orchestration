@@ -33,7 +33,6 @@
   "src/core/app/runners/native.ts",
   "src/core/app/runners/release.ts",
   "src/core/app/schedules.ts",
-  "src/core/app/task-feed.ts",
   "src/core/app/task-guards.ts",
   "src/core/app/task-service.ts",
   "src/core/app/task-timeout.ts",
