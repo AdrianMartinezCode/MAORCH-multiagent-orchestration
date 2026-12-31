@@ -1,7 +1,6 @@
 import type { Action } from "../../../domain/types.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
-import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
 import { TaskQuestionClosedError } from "../../domain/errors/task-question-closed.error.ts";
 import type { Task } from "../../domain/model/task.ts";
 import { replyVia, taskRelation } from "../../domain/model/task-relation.ts";
@@ -30,10 +29,7 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
   }: ReplyTaskCommand): Promise<Task> {
     const action: Action = { kind: "reply_task", taskId, message };
     this.checkAsked(taskId, asked);
-    const wrong = this.checkTaskAction.execute(
-      new CheckTaskActionQuery(action, caller),
-    );
-    if (wrong) throw new InvalidTaskError(wrong);
+    this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     // Its own task or one below it; the gate decides on another's (ADR 0114).
     const relation = taskRelation(this.tasks.chain(taskId), caller) ?? "other";
     await this.authorizeAction.execute(

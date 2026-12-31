@@ -40,14 +40,12 @@ export class CreateTaskUseCase implements CreateTaskPort {
     const { agent, team } = this.resolveTaskTarget.execute(
       new ResolveTaskTargetQuery(command.agent),
     );
-    const wrong = this.checkTaskAction.execute(
+    this.checkTaskAction.execute(
       new CheckTaskActionQuery({ kind: "create_task", agent, input }, caller),
     );
-    if (wrong) throw new InvalidTaskError(wrong);
     const ws = this.resolveTaskWorkspace.execute(
       new ResolveTaskWorkspaceQuery(agent, command.workspace),
     );
-    if ("error" in ws) throw new InvalidTaskError(ws.error);
     const action = { kind: "create_task" as const, agent, input, ...ws };
     const facts = this.findDelegationFacts.execute(
       new FindDelegationFactsQuery(caller),

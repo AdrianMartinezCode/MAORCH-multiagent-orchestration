@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Caller } from "../../../src/core/domain/caller.ts";
 import type { Action } from "../../../src/core/domain/types.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
+import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
 import { CheckTaskActionQuery } from "../../../src/core/task/queries/check-task-action/check-task-action.query.ts";
 import { CheckTaskActionUseCase } from "../../../src/core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { aQuestion } from "../fakes/a-question.ts";
@@ -15,8 +17,15 @@ describe("CheckTaskActionUseCase", () => {
       s.approvals,
       s.questions,
     );
-    const why = (action: Action, actor: Caller = "boss", thread?: string) =>
-      useCase.execute(new CheckTaskActionQuery(action, actor, thread));
+    const why = (action: Action, actor: Caller = "boss", thread?: string) => {
+      try {
+        useCase.execute(new CheckTaskActionQuery(action, actor, thread));
+        return null;
+      } catch (error) {
+        if (error instanceof DomainError) return error.message;
+        throw error;
+      }
+    };
     const mine = s.task("t_1");
     s.task("t_2", "completed");
     const reply = (taskId: string): Action => ({
@@ -48,5 +57,20 @@ describe("CheckTaskActionUseCase", () => {
     s.questions.items.push(aQuestion({ thread: mine.thread }));
     expect(why(reply("t_1"))).toMatch("human question (q1)");
     expect(why(reply("t_1"), "external:x")).toMatch("answer_question q1");
+  });
+
+  it("throws InvalidTaskError for a missing task", () => {
+    const s = setup();
+    const useCase = new CheckTaskActionUseCase(
+      s.tasks,
+      s.approvals,
+      s.questions,
+    );
+    const query = new CheckTaskActionQuery(
+      { kind: "cancel_task", taskId: "x" },
+      "boss",
+    );
+    expect(() => useCase.execute(query)).toThrow(InvalidTaskError);
+    expect(() => useCase.execute(query)).toThrow("no task x");
   });
 });

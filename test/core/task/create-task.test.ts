@@ -21,12 +21,15 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
     {
       execute: () => {
         calls.push("check");
-        return over.reason ?? null;
+        if (over.reason) throw new InvalidTaskError(over.reason);
       },
     },
     new FakeDefinitions([anAgentSpec({ maxBudgetUsd: 5 })]),
     {
-      execute: () => (over.error ? { error: over.error } : { workspace: "/w" }),
+      execute: () => {
+        if (over.error) throw new InvalidTaskError(over.error);
+        return { workspace: "/w" };
+      },
     },
     {
       execute: () => {

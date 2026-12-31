@@ -11,7 +11,11 @@ function setup(deny = false, reason: string | null = null) {
   const tasks = new InMemoryTaskRepository();
   const task = tasks.seed(aTask({ id: "t_1" }));
   const useCase = new CancelTaskUseCase(
-    { execute: () => reason },
+    {
+      execute: () => {
+        if (reason) throw new InvalidTaskError(reason);
+      },
+    },
     {
       execute: async () => {
         if (deny) throw new Error("denied");

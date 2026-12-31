@@ -22,7 +22,11 @@ function setup(
   const authorized: AuthorizeActionCommand[] = [];
   const task = aTask({ id: "t_1" });
   const useCase = new ReplyTaskUseCase(
-    { execute: () => over.reason ?? null },
+    {
+      execute: () => {
+        if (over.reason) throw new InvalidTaskError(over.reason);
+      },
+    },
     {
       execute: async (c) => {
         authorized.push(c);

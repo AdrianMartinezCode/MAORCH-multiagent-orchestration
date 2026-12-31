@@ -28,10 +28,9 @@ export function prepareTask(
   if ("error" in addressed) return addressed;
   let ready = addressed.action;
   const team = addressed.team;
-  const wrong = ctx.tasks.checkTaskAction.execute(
+  ctx.tasks.checkTaskAction.execute(
     new CheckTaskActionQuery(ready, spec.id, trigger.thread),
   );
-  if (wrong) return { error: wrong };
   if (ready.kind === "get_task" && !store.tasks.get(ready.taskId)) {
     return { error: `no task ${ready.taskId}` };
   }
@@ -39,7 +38,6 @@ export function prepareTask(
     const ws = ctx.tasks.resolveTaskWorkspace.execute(
       new ResolveTaskWorkspaceQuery(ready.agent, ready.workspace),
     );
-    if ("error" in ws) return ws;
     const { workspace: _, ...rest } = ready;
     ready = { ...rest, ...ws };
   }

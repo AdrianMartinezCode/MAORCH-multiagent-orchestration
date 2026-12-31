@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import { WorkspaceRefusedError } from "../../../src/core/task/domain/errors/workspace-refused.error.ts";
 import { ResolveTaskWorkspaceQuery } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import { ResolveTaskWorkspaceUseCase } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import type { Workspace } from "../../../src/ports/workspace.ts";
@@ -42,10 +43,11 @@ it("a loaded agent's workspace is what the workspace port answers", () => {
   expect(workspaces.asked).toEqual([["/r", spec, "sub"]]);
 });
 
-it("the workspace port's error is returned", () => {
+it("the workspace port's error is thrown", () => {
   const { useCase } = setup({ error: "not in a repo" });
   const query = new ResolveTaskWorkspaceQuery("worker", "sub");
-  expect(useCase.execute(query)).toStrictEqual({ error: "not in a repo" });
+  expect(() => useCase.execute(query)).toThrow(WorkspaceRefusedError);
+  expect(() => useCase.execute(query)).toThrow(/^not in a repo$/);
 });
 
 it("no workspace from the port stays none, even when a folder was asked for", () => {
