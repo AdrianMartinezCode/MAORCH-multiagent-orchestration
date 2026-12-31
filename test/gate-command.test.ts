@@ -122,6 +122,25 @@ describe("gate trace", () => {
     expect(out).toContain("decide(builder,");
   });
 
+  it("prints the stored trace as it is with --json", async () => {
+    const id = await audited("all", true);
+    const { out } = await cli("gate", "trace", String(id), "--json");
+    const store = new SqliteStore(db);
+    const traceId = store.decisions.find(id)?.traceId as number;
+    const stored = store.gateTraces.read(traceId) as string;
+    store.close();
+    expect(out).toBe(JSON.stringify(JSON.parse(stored), null, 2));
+  });
+
+  it("words a missing decision and a trace that was not kept", async () => {
+    const id = await audited("off", false);
+    expect((await cli("gate", "trace", String(id), "--json")).out).toBe(
+      `decision ${id} (allow bash_allowed/2): trace not recorded, ` +
+        "or already pruned. 'gate explain' evaluates it against the current rules.",
+    );
+    expect((await cli("gate", "trace", "999")).err).toBe("error: no decision 999");
+  });
+
   it("says when no trace was recorded, and fails on an unknown id", async () => {
     const id = await audited("off", false);
     const none = await cli("gate", "trace", String(id));
