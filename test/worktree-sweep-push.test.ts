@@ -21,6 +21,8 @@ import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
+import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md).
@@ -163,15 +165,13 @@ const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
 const sweep = async (gh: Gh) => apply(await plan(gh), gh);
 
 function complete(id: string) {
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
 }
 
 /** A completed task with one unpushed commit in its worktree. */
-function unpushed(
-  task: Partial<Parameters<typeof store.tasks.create>[0]> = {},
-) {
-  const id = store.tasks.create({
+function unpushed(task: Partial<NewTask> = {}) {
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -218,7 +218,7 @@ const publicGh = () => fakeGh([], false);
 
 /** A worktree item whose task is a child of a bug hunt team's task. */
 function huntChild() {
-  const lead = store.tasks.create({
+  const lead = seedTask(store.tasks, {
     agent: "bughunt-lead",
     team: "bughunt",
     requestedBy: "human",
@@ -358,7 +358,7 @@ describe("another repository's name in the thread", () => {
     const other = join(root, "zebraproj");
     git(root, "init", "-q", "-b", "main", other);
     complete(
-      store.tasks.create({
+      seedTask(store.tasks, {
         agent: "res",
         requestedBy: "human",
         input: "do it",

@@ -2,6 +2,7 @@
 
 import type { Caller } from "../src/core/domain/caller.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 /** A working task, with no message queued: it waits on the human. */
 export function waitingTask(
@@ -10,14 +11,14 @@ export function waitingTask(
   by: Caller,
   parent?: string,
 ) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent: `agent-${id}`,
     requestedBy: by,
     input: "work",
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
-  return store.tasks.setState(id, "working");
+  return moveTask(store.tasks, id, "working");
 }
 
 /** A pending approval in `thread`, asked by a turn on a finished message. */

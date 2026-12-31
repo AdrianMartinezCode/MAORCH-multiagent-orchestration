@@ -19,6 +19,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const SHARED: Subscriber = { caller: "external:term", session: "" };
 const T0 = "2026-03-01T10:00:00.000Z";
@@ -353,15 +354,15 @@ describe("the Stop hook sends the human's messages (ADR 0172)", () => {
 
     describe.each(failures)("when it %s", (_, reply) => {
       it("still wakes the session with the notice and stores the offset", async () => {
-        h.store.tasks.create({
+        seedTask(h.store.tasks, {
           id: "t_1",
           agent: "writer",
           requestedBy: "external:term",
           input: "Draft.",
         });
         subscribe(h.store, SHARED, "task:t_1");
-        h.store.tasks.setState("t_1", "working");
-        h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+        moveTask(h.store.tasks, "t_1", "working");
+        moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
         const lines = [
           ...created("c1", "t_1"),
           typed("u-1", T1, "Looks fine, thanks."),

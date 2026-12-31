@@ -16,6 +16,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
@@ -155,7 +156,7 @@ describe("a task whose thread went quiet", () => {
   it("voids its grants and cancels what still runs below it", () => {
     waitingTask(h.store, "t_a", "external:term");
     waitingTask(h.store, "t_b", "agent-t_a", "t_a");
-    h.store.tasks.setState("t_b", "completed");
+    moveTask(h.store.tasks, "t_b", "completed");
     waitingTask(h.store, "t_c", "agent-t_b", "t_b");
     const a = granted("task:t_a");
 

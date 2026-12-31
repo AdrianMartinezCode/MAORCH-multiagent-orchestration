@@ -8,6 +8,7 @@ import type { Caller } from "../src/core/domain/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
   new ReadTaskFeedUseCase(store.tasks).execute(
@@ -110,18 +111,19 @@ describe("task routes (ADR 0070)", () => {
   it("lists every unfinished task, however old, plus the newest finished ones", async () => {
     setup();
     const make = (input: string) =>
-      h.store.tasks.create({ agent: "writer", requestedBy: "human", input }).id;
+      seedTask(h.store.tasks, { agent: "writer", requestedBy: "human", input })
+        .id;
     const done = (input: string) => {
       const id = make(input);
-      h.store.tasks.setState(id, "canceled");
+      moveTask(h.store.tasks, id, "canceled");
       return id;
     };
     const oldOpen = make("open");
     done("oldest finished");
     const second = done("second");
     const waiting = make("waiting");
-    h.store.tasks.setState(waiting, "working");
-    h.store.tasks.setState(waiting, "input-required");
+    moveTask(h.store.tasks, waiting, "working");
+    moveTask(h.store.tasks, waiting, "input-required");
     const newest = done("newest");
     const res = await app.request(`${BASE}/api/tasks?limit=2`, {
       headers: auth,
@@ -175,8 +177,8 @@ describe("a reply names the question it answers", () => {
     ).json()) as { id: string };
     const events = () => h.store.tasks.events(id, 0, 100);
     const ask = (question: string) => {
-      h.store.tasks.setState(id, "working");
-      h.store.tasks.setState(id, "input-required", { question });
+      moveTask(h.store.tasks, id, "working");
+      moveTask(h.store.tasks, id, "input-required", { question });
       return events().findLast((e) => e.type === "task.state")?.seq;
     };
     const reply = (asked: number | undefined) =>
@@ -201,7 +203,7 @@ describe("a reply names the question it answers", () => {
   it("answers 409 when the task no longer waits for an answer", async () => {
     const { id, events, ask, reply } = await asking();
     const seq = ask("Which audience?");
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     const before = events();
     const res = await reply(seq);
     expect(res.status).toBe(409);
@@ -215,17 +217,17 @@ describe("external milestone feed (ADR 0070)", () => {
     const { runner } = setup();
     const start = h.store.tasks.latestCursor();
     await post("/api/tasks", { agent: "writer", input: "Human's task." });
-    const mine = h.store.tasks.create({
+    const mine = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "external:term",
       input: "Write\nthe intro.",
     });
-    h.store.tasks.setState(mine.id, "working");
+    moveTask(h.store.tasks, mine.id, "working");
     h.store.tasks.append(mine.id, "subagent.started", {
       subagent: "research-worker",
       description: "Sources on X",
     });
-    h.store.tasks.setState(mine.id, "input-required", {
+    moveTask(h.store.tasks, mine.id, "input-required", {
       question: "Which audience?",
     });
     const feed = feedSince(h.store, "external:term", start);
@@ -241,7 +243,7 @@ describe("external milestone feed (ADR 0070)", () => {
 
   it("hides tool calls and run boundaries", () => {
     setup();
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "human",
       input: "x",
@@ -263,7 +265,7 @@ describe("external milestone feed (ADR 0070)", () => {
     expect(res.headers.get("content-type")).toMatch(/text\/plain/);
     const reader = res.body?.getReader();
     if (!reader) throw new Error("no body");
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "external:term",
       input: "Go.",

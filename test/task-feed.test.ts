@@ -9,6 +9,7 @@ import {
   MAX_WAIT_SECONDS,
 } from "../src/core/task/domain/model/task-wait.ts";
 import { Harness } from "./harness.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -41,7 +42,7 @@ describe("pluginMarks", () => {
 
 describe("task feed lines for a timed-out run", () => {
   const timeout = (count: number, resumed?: boolean) => {
-    const task = h.store.tasks.create({
+    const task = seedTask(h.store.tasks, {
       id: "t_0000feed",
       agent: "writer",
       requestedBy: "external:term",
@@ -82,7 +83,7 @@ describe("task feed lines for a timed-out run", () => {
 
 describe("task feed lines for a stalled run", () => {
   const stalled = (resumed: boolean) => {
-    const task = h.store.tasks.create({
+    const task = seedTask(h.store.tasks, {
       id: "t_0000feed",
       agent: "writer",
       requestedBy: "external:term",

@@ -18,6 +18,7 @@ import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Definitions } from "../src/ports/definitions.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // Local `agent/` branches without the `<agent>@<thread>` form. One named
 // `agent/<agent>-...` or `agent/<agent>/...` is swept; `agent/<agent>` is the
@@ -94,7 +95,7 @@ beforeEach(() => {
   store = new SqliteStore(join(root, "agents.db"));
   // The sweep finds the repository through a stored task.
   complete(
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "do it",
@@ -122,8 +123,8 @@ function definitions(): Definitions {
 }
 
 function complete(id: string) {
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
 }
 
 function pr(number: number, head: string, headRefName: string) {
@@ -198,7 +199,7 @@ function unpushedBranch(name: string): string {
 
 /** A completed task with one unpushed commit that `other` holds too. */
 function unpushedAlsoOn(other: string) {
-  const id = store.tasks.create({
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -372,7 +373,7 @@ describe("the sweep and loose agent branches", () => {
 
   it("holds a loose branch that an open task names", async () => {
     git(repo, "branch", "agent/builder-old-fix", base);
-    const open = store.tasks.create({
+    const open = seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "look at builder-old-fix",

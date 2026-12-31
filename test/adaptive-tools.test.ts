@@ -20,6 +20,7 @@ import type { FeatureAction } from "../src/features/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
 let agentsDir: string;
@@ -106,12 +107,12 @@ const plan = (op: PlanAction["op"], workflow: string) =>
   ({ kind: "plan", op, workflow, args: {} }) as unknown as FeatureAction;
 
 const runTask = () => {
-  const t = store.tasks.create({
+  const t = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
     input: "Workflow: x\n\nAdd a health endpoint",
   });
-  store.tasks.setState(t.id, "working");
+  moveTask(store.tasks, t.id, "working");
   return t;
 };
 
@@ -153,7 +154,7 @@ describe("plan tools", () => {
 
   it("let the planner store the plan on its caller's task, and the lead run it", () => {
     const run = runTask();
-    const planning = store.tasks.create({
+    const planning = seedTask(store.tasks, {
       agent: "planner",
       requestedBy: "lead",
       parentTaskId: run.id,
@@ -206,17 +207,17 @@ describe("plan tools", () => {
         leadThread,
       ),
     ).toContain("approval approved (v1)");
-    const sub = store.tasks.create({
+    const sub = seedTask(store.tasks, {
       agent: "builder",
       requestedBy: "lead",
       parentTaskId: run.id,
       input: "Workflow: x, step: build\n\nAdd the endpoint",
     });
-    store.tasks.setState(sub.id, "working");
+    moveTask(store.tasks, sub.id, "working");
     expect(call("lead", "get_plan", { workflow: "x" }, leadThread)).toContain(
       "- build [running]",
     );
-    store.tasks.setState(sub.id, "completed", { result: "branch b" });
+    moveTask(store.tasks, sub.id, "completed", { result: "branch b" });
     const marked = call(
       "lead",
       "update_plan",

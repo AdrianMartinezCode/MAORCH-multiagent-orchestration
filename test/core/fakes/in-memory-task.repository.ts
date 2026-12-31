@@ -1,18 +1,11 @@
 import type { Caller } from "../../../src/core/domain/caller.ts";
-import {
-  type NewTask,
-  Task,
-} from "../../../src/core/task/domain/model/task.ts";
+import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type {
   TaskEvent,
   TaskEventType,
 } from "../../../src/core/task/domain/model/task-event.ts";
-import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
 import type { TaskRepository } from "../../../src/core/task/ports/out/task.repository.ts";
-import { aTask } from "./a-task.ts";
 import { aTaskEvent } from "./a-task-event.ts";
-
-type Outcome = { result?: string; error?: string; question?: string };
 
 const now = () => new Date().toISOString();
 
@@ -39,25 +32,6 @@ export class InMemoryTaskRepository implements TaskRepository {
 
   save(task: Task): void {
     if (this.rows.has(task.id)) this.store(task);
-  }
-
-  // create, setState and move only seed tests, as in the SQLite adapter.
-  create(t: NewTask): Task {
-    const id = t.id ?? `t_${this.rows.size.toString(16).padStart(8, "0")}`;
-    if (this.rows.has(id)) throw new Error(`task ${id} exists`);
-    const at = now();
-    this.seed(
-      aTask({
-        ...t,
-        id,
-        thread: Task.threadOf(id),
-        state: "submitted",
-        createdAt: at,
-        updatedAt: at,
-      }),
-    );
-    this.write(id, "task.state", { state: "submitted" });
-    return this.require(id);
   }
 
   get(id: string): Task | null {
@@ -87,37 +61,6 @@ export class InMemoryTaskRepository implements TaskRepository {
         return finished <= (opts.limit ?? 100);
       })
       .map((t) => ({ ...t }));
-  }
-
-  // Only seeds tests, as `create` above.
-  setState(id: string, state: TaskState, opts: Outcome = {}): Task {
-    const task = this.require(id);
-    if (!Task.canMove(task.state, state)) {
-      throw new Error(`task ${id} is ${task.state}, cannot become ${state}`);
-    }
-    const { result, error, question } = opts;
-    this.rows.set(id, {
-      ...task,
-      state,
-      ...(result !== undefined && { result }),
-      ...(error !== undefined && { error }),
-      updatedAt: now(),
-    });
-    this.write(id, "task.state", {
-      state,
-      from: task.state,
-      ...(result !== undefined && { result }),
-      ...(error !== undefined && { error }),
-      ...(question !== undefined && { question }),
-    });
-    return this.require(id);
-  }
-
-  // Only seeds tests, as `create` above.
-  move(id: string, state: TaskState, opts?: Outcome): Task | null {
-    const task = this.get(id);
-    if (!task || !Task.canMove(task.state, state)) return null;
-    return this.setState(id, state, opts);
   }
 
   addCost(id: string, usd: number): void {
@@ -188,12 +131,6 @@ export class InMemoryTaskRepository implements TaskRepository {
   /** As SQLite, which has no column for `workflow` and `step`. */
   private store({ workflow: _, step: __, ...task }: Task): void {
     this.rows.set(task.id, task);
-  }
-
-  private require(id: string): Task {
-    const task = this.get(id);
-    if (!task) throw new Error(`no task ${id}`);
-    return task;
   }
 
   /** By creation time, then by creation order (the sort is stable). */

@@ -24,6 +24,7 @@ import { Harness } from "./harness.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const SIX = [
@@ -381,13 +382,13 @@ describe("register_plugin", () => {
 
 describe("unregister_plugin and list_plugins", () => {
   function openTask(agent: string) {
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       id: "t_open",
       agent,
       requestedBy: "external:desk",
       input: "work",
     });
-    h.store.tasks.setState("t_open", "working");
+    moveTask(h.store.tasks, "t_open", "working");
     h.store.enqueue({
       thread: t.thread,
       from: "external:desk",

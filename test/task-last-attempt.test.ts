@@ -6,6 +6,7 @@ import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { Harness, text } from "./harness.ts";
+import { seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
@@ -16,7 +17,7 @@ afterEach(() => h.cleanup());
 
 /** A task whose message is on its last attempt when the server stops and starts. */
 function cutOff(by: Caller) {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "work",

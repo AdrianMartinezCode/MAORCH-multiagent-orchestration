@@ -24,6 +24,7 @@ import { Harness, text, toolCall } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { seedTask } from "../support/seed-task.ts";
 import { taskApi } from "../support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -302,7 +303,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
 
   it("adds the review's cost to the triage task's parent too", async () => {
     const { triage, note } = await setup();
-    const parent = h.store.tasks.create({
+    const parent = seedTask(h.store.tasks, {
       agent: "curator",
       requestedBy: "human",
       input: "Parent.",

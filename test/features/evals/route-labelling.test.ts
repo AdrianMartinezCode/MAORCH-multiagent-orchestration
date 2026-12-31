@@ -11,6 +11,7 @@ import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
 import { createApp } from "../../support/app.ts";
+import { seedTask } from "../../support/seed-task.ts";
 import { judge } from "./label-seed.ts";
 
 const TOKEN = "test-token";
@@ -65,7 +66,7 @@ const put = (body: unknown) =>
   });
 
 function task(id: string, requestedBy = "human") {
-  store.tasks.create({ id, agent: "builder", requestedBy, input: "do it" });
+  seedTask(store.tasks, { id, agent: "builder", requestedBy, input: "do it" });
 }
 function judged(id: string, hour = 10, rubric = "overall") {
   task(id);

@@ -13,6 +13,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -37,7 +38,7 @@ function world() {
   const token = h.store.externals.add("term").token;
   mkdirSync(join(h.root, "data", "externals"), { recursive: true });
   writeFileSync(join(h.root, "data", "externals", "term.token"), `${token}\n`);
-  h.store.tasks.create({
+  seedTask(h.store.tasks, {
     id: "t_1",
     agent: "writer",
     requestedBy: "external:term",
@@ -48,8 +49,8 @@ function world() {
     { caller: "external:term", session: "sess-a" },
     "task:t_1",
   );
-  h.store.tasks.setState("t_1", "working");
-  h.store.tasks.setState("t_1", "completed", { result: "Done." });
+  moveTask(h.store.tasks, "t_1", "working");
+  moveTask(h.store.tasks, "t_1", "completed", { result: "Done." });
   const transcript = join(h.root, "transcript.jsonl");
   writeFileSync(transcript, '{"type":"user"}\n');
   const up: typeof fetch = async (url, init) =>

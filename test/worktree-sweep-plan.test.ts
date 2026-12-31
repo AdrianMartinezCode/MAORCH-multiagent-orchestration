@@ -20,6 +20,7 @@ import {
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
 
@@ -113,7 +114,7 @@ function pr(number: number, head: string, headRefName = `pr-${number}`) {
 }
 
 const newTask = (extra: Partial<NewTask> = {}) =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -130,8 +131,8 @@ function worktree(id: string) {
 /** A completed task and its worktree. */
 function done(extra: Partial<NewTask> = {}) {
   const id = newTask(extra);
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   return worktree(id);
 }
 
@@ -195,10 +196,10 @@ describe("planSweep", () => {
 
   it("holds an item while a sibling task is working", async () => {
     const parentTaskId = newTask();
-    store.tasks.setState(parentTaskId, "working");
-    store.tasks.setState(parentTaskId, "completed");
+    moveTask(store.tasks, parentTaskId, "working");
+    moveTask(store.tasks, parentTaskId, "completed");
     const { folder } = unpushed({ parentTaskId });
-    store.tasks.setState(newTask({ parentTaskId }), "working");
+    moveTask(store.tasks, newTask({ parentTaskId }), "working");
     expectHeld(find(await plan(), folder));
   });
 
@@ -343,9 +344,9 @@ describe("planSweep", () => {
   it("keeps the folder of a timed out task but still pushes its commits", async () => {
     const timedOut = () => {
       const id = newTask();
-      store.tasks.setState(id, "working");
+      moveTask(store.tasks, id, "working");
       store.tasks.append(id, "run.timeout", {});
-      store.tasks.setState(id, "failed");
+      moveTask(store.tasks, id, "failed");
       return worktree(id);
     };
     const work = timedOut();

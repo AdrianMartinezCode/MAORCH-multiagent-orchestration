@@ -8,6 +8,7 @@ import type { NewTask, Task } from "../src/core/task/domain/model/task.ts";
 import type { TaskRepository } from "../src/core/task/ports/out/task.repository.ts";
 import { aTask } from "./core/fakes/a-task.ts";
 import { InMemoryTaskRepository } from "./core/fakes/in-memory-task.repository.ts";
+import { moveTask, seedTask, tryMoveTask } from "./support/seed-task.ts";
 
 type Opened = { tasks: TaskRepository; close: () => void };
 
@@ -57,7 +58,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
   });
 
   const newTask = (extra: Partial<NewTask> = {}) =>
-    tasks.create({
+    seedTask(tasks, {
       agent: "researcher",
       requestedBy: "external:term",
       input: "compare X and Y",
@@ -84,10 +85,10 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
 
     it("moves through states, recording each with result and error", () => {
       const t = newTask();
-      tasks.setState(t.id, "working");
-      tasks.setState(t.id, "input-required");
-      tasks.setState(t.id, "working");
-      const done = tasks.setState(t.id, "completed", {
+      moveTask(tasks, t.id, "working");
+      moveTask(tasks, t.id, "input-required");
+      moveTask(tasks, t.id, "working");
+      const done = moveTask(tasks, t.id, "completed", {
         result: "runs/x/report.md",
       });
       expect(done.state).toBe("completed");
@@ -105,14 +106,14 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
 
     it("refuses a move the machine does not allow, and changes nothing", () => {
       const t = newTask();
-      expect(() => tasks.setState(t.id, "completed")).toThrow(
+      expect(() => moveTask(tasks, t.id, "completed")).toThrow(
         /is submitted, cannot become completed/,
       );
-      tasks.setState(t.id, "canceled");
-      expect(() => tasks.setState(t.id, "working")).toThrow(/canceled/);
+      moveTask(tasks, t.id, "canceled");
+      expect(() => moveTask(tasks, t.id, "working")).toThrow(/canceled/);
       expect(tasks.get(t.id)?.state).toBe("canceled");
       expect(tasks.events(t.id)).toHaveLength(2);
-      expect(() => tasks.setState("t_missing", "working")).toThrow(/no task/);
+      expect(() => moveTask(tasks, "t_missing", "working")).toThrow(/no task/);
     });
 
     it("numbers events per task and reads after a cursor", () => {
@@ -310,7 +311,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       setClock(T0);
       const t = newTask();
       setClock(T1);
-      expect(tasks.setState(t.id, "working")).toMatchObject({
+      expect(moveTask(tasks, t.id, "working")).toMatchObject({
         createdAt: T0,
         updatedAt: T1,
       });
@@ -406,11 +407,11 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       const b = newTask({ requestedBy: "planner" });
       newTask({ requestedBy: "human" });
       expect(tasks.openCount("planner")).toBe(2);
-      tasks.setState(a.id, "working");
-      tasks.setState(b.id, "working");
-      tasks.setState(b.id, "input-required");
+      moveTask(tasks, a.id, "working");
+      moveTask(tasks, b.id, "working");
+      moveTask(tasks, b.id, "input-required");
       expect(tasks.openCount("planner")).toBe(2);
-      tasks.setState(a.id, "completed", { result: "ok" });
+      moveTask(tasks, a.id, "completed", { result: "ok" });
       expect(tasks.openCount("planner")).toBe(1);
     });
 
@@ -430,7 +431,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       const b = newTask({ requestedBy: "planner" });
       const c = newTask({ requestedBy: "planner" });
       const d = newTask();
-      tasks.setState(c.id, "canceled");
+      moveTask(tasks, c.id, "canceled");
       expect(ids(tasks.list({ limit: 2 }))).toEqual([d.id, c.id]);
       expect(ids(tasks.list({ limit: 2, requestedBy: "planner" }))).toEqual([
         c.id,
@@ -445,10 +446,10 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       const open2 = newTask();
       const done3 = newTask();
       const open3 = newTask();
-      for (const t of [done1, done2, done3]) tasks.setState(t.id, "canceled");
-      tasks.setState(open2.id, "working");
-      tasks.setState(open3.id, "working");
-      tasks.setState(open3.id, "input-required");
+      for (const t of [done1, done2, done3]) moveTask(tasks, t.id, "canceled");
+      moveTask(tasks, open2.id, "working");
+      moveTask(tasks, open3.id, "working");
+      moveTask(tasks, open3.id, "input-required");
       expect(ids(tasks.list({ allUnfinished: true, limit: 1 }))).toEqual([
         open3.id,
         done3.id,
@@ -464,7 +465,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       const otherDone = newTask();
       newTask();
       for (const t of [done1, done2, otherDone]) {
-        tasks.setState(t.id, "canceled");
+        moveTask(tasks, t.id, "canceled");
       }
       expect(
         ids(
@@ -489,7 +490,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       newTask();
       expect(tasks.get("t_missing")).toBeNull();
       expect(tasks.ofThread("task:t_missing")).toBeNull();
-      expect(tasks.move("t_missing", "working")).toBeNull();
+      expect(tryMoveTask(tasks, "t_missing", "working")).toBeNull();
       expect(tasks.events("t_missing")).toEqual([]);
       expect(tasks.eventsOfType("t_missing", "task.state")).toEqual([]);
       expect(tasks.chain("t_missing")).toEqual([]);
@@ -500,7 +501,7 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
 
     it("throws on setState of an unknown task, writing nothing", () => {
       const cursor = tasks.latestCursor();
-      expect(() => tasks.setState("t_missing", "working")).toThrow(/no task/);
+      expect(() => moveTask(tasks, "t_missing", "working")).toThrow(/no task/);
       expect(tasks.latestCursor()).toBe(cursor);
     });
 
@@ -610,11 +611,13 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
     it("makes an allowed move, storing opts and recording a task.state event", () => {
       const a = newTask();
       const b = newTask();
-      tasks.move(a.id, "working");
-      tasks.move(a.id, "input-required", { question: "which X?" });
-      tasks.move(a.id, "working");
-      const done = tasks.move(a.id, "completed", { result: "report.md" });
-      const failed = tasks.move(b.id, "failed", { error: "boom" });
+      tryMoveTask(tasks, a.id, "working");
+      tryMoveTask(tasks, a.id, "input-required", { question: "which X?" });
+      tryMoveTask(tasks, a.id, "working");
+      const done = tryMoveTask(tasks, a.id, "completed", {
+        result: "report.md",
+      });
+      const failed = tryMoveTask(tasks, b.id, "failed", { error: "boom" });
       expect(done).toMatchObject({ state: "completed", result: "report.md" });
       expect(done).toEqual(tasks.get(a.id));
       expect(failed).toMatchObject({ state: "failed", error: "boom" });
@@ -640,21 +643,25 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
     it("returns null for a refused move, and changes nothing", () => {
       const fresh = newTask();
       const done = newTask();
-      tasks.setState(done.id, "working");
-      tasks.setState(done.id, "completed", { result: "ok" });
+      moveTask(tasks, done.id, "working");
+      moveTask(tasks, done.id, "completed", { result: "ok" });
       const snapshot = () =>
         [fresh.id, done.id].map((id) => ({
           task: tasks.get(id),
           events: tasks.events(id),
         }));
       const before = snapshot();
-      expect(tasks.move(fresh.id, "completed", { result: "no" })).toBeNull();
-      expect(tasks.move(done.id, "working", { error: "no" })).toBeNull();
+      expect(
+        tryMoveTask(tasks, fresh.id, "completed", { result: "no" }),
+      ).toBeNull();
+      expect(
+        tryMoveTask(tasks, done.id, "working", { error: "no" }),
+      ).toBeNull();
       expect(snapshot()).toEqual(before);
     });
 
     it("returns null for an unknown id without throwing or writing", () => {
-      expect(tasks.move("t_missing", "working")).toBeNull();
+      expect(tryMoveTask(tasks, "t_missing", "working")).toBeNull();
       expect(tasks.events("t_missing")).toEqual([]);
     });
   });

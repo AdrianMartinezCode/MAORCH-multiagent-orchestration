@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
 import { TASK_STATES } from "../src/core/task/domain/model/task-state.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
@@ -22,7 +23,7 @@ afterEach(() => {
 });
 
 const newTask = () =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "researcher",
     requestedBy: "external:term",
     input: "compare X and Y",

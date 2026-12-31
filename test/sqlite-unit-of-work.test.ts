@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { SqliteUnitOfWork } from "../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
@@ -23,7 +24,7 @@ afterEach(() => {
 });
 
 const newTask = (input: string) =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "researcher",
     requestedBy: "external:term",
     input,

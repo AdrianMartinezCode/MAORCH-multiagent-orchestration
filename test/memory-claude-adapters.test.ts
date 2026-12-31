@@ -15,6 +15,7 @@ import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const X = "/r/x";
 const Y = "/r/y";
@@ -111,7 +112,7 @@ describe("API routes", () => {
   });
 
   it("GET /api/memory includes a task's workspace that has Claude notes", async () => {
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "x",

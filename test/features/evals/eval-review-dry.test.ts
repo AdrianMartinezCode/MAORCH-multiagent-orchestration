@@ -24,6 +24,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskApi, taskPorts } from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
@@ -103,14 +104,14 @@ const SCRIPT = [
 ];
 
 function seed() {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id: "t_dry00001",
     agent: "builder",
     requestedBy: "human",
     input: "Add slugify",
   });
-  store.tasks.setState("t_dry00001", "working");
-  store.tasks.setState("t_dry00001", "completed", { result: "done" });
+  moveTask(store.tasks, "t_dry00001", "working");
+  moveTask(store.tasks, "t_dry00001", "completed", { result: "done" });
   store.evals.createRun({
     id: "e_1",
     target: "builder",
@@ -259,14 +260,14 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     stopped = [];
     started = [];
     seed();
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_dry00002",
       agent: "builder",
       requestedBy: "human",
       input: "Add titleCase",
     });
-    store.tasks.setState("t_dry00002", "working");
-    store.tasks.setState("t_dry00002", "failed", { error: "tests failed" });
+    moveTask(store.tasks, "t_dry00002", "working");
+    moveTask(store.tasks, "t_dry00002", "failed", { error: "tests failed" });
     store.evals.createRun(runRow("e_live", "eval-lead"));
     store.evals.createRun(runRow("e_other", "human"));
     liveRuns.set("e_live", () => stopped.push("e_live"));

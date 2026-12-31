@@ -1,8 +1,7 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
-import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { Caller } from "../../../core/domain/caller.ts";
-import { type NewTask, Task } from "../../../core/task/domain/model/task.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type {
   TaskEvent,
   TaskEventType,
@@ -11,8 +10,6 @@ import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import { now } from "./rows.ts";
-
-export const newTaskId = () => `t_${randomBytes(4).toString("hex")}`;
 
 type TaskRow = {
   id: string;
@@ -121,41 +118,6 @@ export class SqliteTaskRepository implements TaskRepository {
       .run(toRow(task));
   }
 
-  // create, move and setState only seed tests now: the use cases call add and
-  // save (ADR 0206). A script replaces those calls, then the three go.
-  create(t: NewTask): Task {
-    const id = t.id ?? newTaskId();
-    const at = now();
-    return this.db
-      .transaction(() => {
-        this.db
-          .prepare(
-            `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, reply_thread,
-                              cause, input, state, budget_usd, workspace, team, cost_usd,
-                              created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?, ?, 0, ?, ?)`,
-          )
-          .run(
-            id,
-            t.agent,
-            t.requestedBy,
-            t.parentTaskId ?? null,
-            Task.threadOf(id),
-            t.replyThread ?? null,
-            t.cause ?? null,
-            t.input,
-            t.budgetUsd ?? null,
-            t.workspace ?? null,
-            t.team ?? null,
-            at,
-            at,
-          );
-        this.append(id, "task.state", { state: "submitted" });
-        return this.get(id) as Task;
-      })
-      .immediate();
-  }
-
   get(id: string): Task | null {
     const row = this.db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as
       | TaskRow
@@ -166,21 +128,6 @@ export class SqliteTaskRepository implements TaskRepository {
   ofThread(thread: string): Task | null {
     const id = Task.idOf(thread);
     return id ? this.get(id) : null;
-  }
-
-  // Only seeds tests, as `create` above.
-  move(
-    id: string,
-    state: TaskState,
-    opts: { result?: string; error?: string; question?: string } = {},
-  ): Task | null {
-    return this.db
-      .transaction(() => {
-        const task = this.get(id);
-        if (!task || !Task.canMove(task.state, state)) return null;
-        return this.setState(id, state, opts);
-      })
-      .immediate();
   }
 
   list(
@@ -210,40 +157,6 @@ export class SqliteTaskRepository implements TaskRepository {
             .all(...by, limit)
     ) as TaskRow[];
     return rows.map(toTask);
-  }
-
-  // Only seeds tests, as `create` above.
-  setState(
-    id: string,
-    state: TaskState,
-    opts: { result?: string; error?: string; question?: string } = {},
-  ): Task {
-    return this.db
-      .transaction(() => {
-        const task = this.get(id);
-        if (!task) throw new Error(`no task ${id}`);
-        if (!Task.canMove(task.state, state)) {
-          throw new Error(
-            `task ${id} is ${task.state}, cannot become ${state}`,
-          );
-        }
-        this.db
-          .prepare(
-            `UPDATE tasks SET state = ?, result = coalesce(?, result),
-                            error = coalesce(?, error), updated_at = ?
-           WHERE id = ?`,
-          )
-          .run(state, opts.result ?? null, opts.error ?? null, now(), id);
-        this.append(id, "task.state", {
-          state,
-          from: task.state,
-          ...(opts.result !== undefined && { result: opts.result }),
-          ...(opts.error !== undefined && { error: opts.error }),
-          ...(opts.question !== undefined && { question: opts.question }),
-        });
-        return this.get(id) as Task;
-      })
-      .immediate();
   }
 
   addCost(id: string, usd: number): void {

@@ -20,6 +20,7 @@ import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask } from "./support/seed-task.ts";
 import { taskApi, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
@@ -159,7 +160,7 @@ describe("dismissal on cancel", () => {
 describe("stale waits of ended tasks", () => {
   function ended() {
     waitingTask(h.store, "t_old", "human");
-    h.store.tasks.setState("t_old", "canceled");
+    moveTask(h.store.tasks, "t_old", "canceled");
   }
 
   it("refuses to decide or answer them, and dismisses them", () => {

@@ -21,6 +21,7 @@ import { GIVE_FEEDBACK } from "../../../src/features/feedback/app/agent-tool.ts"
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
@@ -46,15 +47,15 @@ function task(
   state: "working" | "completed",
   parent?: string,
 ) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Add slugify",
     ...(parent !== undefined && { parentTaskId: parent }),
   });
-  store.tasks.setState(id, "working");
-  if (state === "completed") store.tasks.setState(id, state);
+  moveTask(store.tasks, id, "working");
+  if (state === "completed") moveTask(store.tasks, id, state);
 }
 
 /** One script step per model request, in order; text once it is spent. */

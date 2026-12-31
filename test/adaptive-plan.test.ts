@@ -22,6 +22,7 @@ import {
 } from "../src/features/plans/app/check.ts";
 import { planView, stepStatuses } from "../src/features/plans/app/plan-view.ts";
 import type { PlanStep } from "../src/features/plans/ports/store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
 beforeEach(() => {
@@ -287,7 +288,7 @@ describe("plan store, revisions and approval", () => {
   afterEach(() => store.close());
 
   const task = () =>
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Workflow: x\n\nAdd a page",
@@ -379,17 +380,17 @@ describe("plan store, revisions and approval", () => {
       { approval: "not-required" },
     );
     const sub = (input: string) =>
-      store.tasks.create({
+      seedTask(store.tasks, {
         agent: "scout",
         requestedBy: "lead",
         parentTaskId: t.id,
         input,
       });
     const scout = sub("Workflow: x, step: scout\n\nMap it");
-    store.tasks.setState(scout.id, "working");
+    moveTask(store.tasks, scout.id, "working");
     // `file:` names a step when one step uses that template.
     const build = sub("Workflow: x, file: build.md\n\nBuild it");
-    store.tasks.setState(build.id, "working");
+    moveTask(store.tasks, build.id, "working");
     let view = planView(store.plans.get(t.id) as never, st, store.tasks);
     expect(view.steps.map((s) => [s.id, s.status, s.level])).toEqual([
       ["scout", "running", 0],
@@ -397,8 +398,8 @@ describe("plan store, revisions and approval", () => {
       ["review", "pending", 2],
     ]);
     expect(view.current).toEqual(["scout", "build"]);
-    store.tasks.setState(scout.id, "completed", { result: "ok" });
-    store.tasks.setState(build.id, "failed", { error: "boom" });
+    moveTask(store.tasks, scout.id, "completed", { result: "ok" });
+    moveTask(store.tasks, build.id, "failed", { error: "boom" });
     const statuses = stepStatuses(store.plans.get(t.id) as never, store.tasks);
     expect(statuses.get("scout")).toEqual({
       status: "done",

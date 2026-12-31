@@ -22,6 +22,7 @@ import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // A worktree's `data/browser/` (screenshots) moves to the files folder, so that
 // it does not keep the worktree.
@@ -136,14 +137,14 @@ async function sweep(removeTimeoutMs?: number) {
 
 /** A done, merged worktree with a screenshot in `data/browser/`. */
 function merged({ screenshot = true } = {}) {
-  const id = store.tasks.create({
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
     workspace: repo,
   }).id;
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   commit(wt, { [`${id}.txt`]: "work\n" });
   git(wt, "push", "-q", "origin", "HEAD:main");

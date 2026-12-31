@@ -19,6 +19,7 @@ import {
 } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // Files inside a tool cache that ignores itself do not keep a worktree.
 
@@ -113,14 +114,14 @@ describe("planSweep and tool caches", () => {
       "res/agent.md",
       "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
     );
-    const id = store.tasks.create({
+    const id = seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "do it",
       workspace: repo,
     }).id;
-    store.tasks.setState(id, "working");
-    store.tasks.setState(id, "completed");
+    moveTask(store.tasks, id, "working");
+    moveTask(store.tasks, id, "completed");
     const wt = ensureWorktree("res", repo, trees, `task:${id}`);
     write(wt, ".pytest_cache/.gitignore", "*\n");
     write(wt, ".pytest_cache/README.md", "cache\n");

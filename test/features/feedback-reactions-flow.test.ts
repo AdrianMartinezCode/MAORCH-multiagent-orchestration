@@ -21,6 +21,7 @@ import { systemClock, testClock } from "../clock.ts";
 import { Harness } from "../harness.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 
 const NOW = Date.parse("2026-12-24T12:00:00.000Z");
 const MIN = 60_000;
@@ -66,13 +67,13 @@ function finished(
     input?: string;
   } = {},
 ) {
-  const t = h.store.tasks.create({
+  const t = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: opts.requestedBy ?? CALLER,
     input: opts.input ?? "Draft the intro.",
   });
-  h.store.tasks.setState(t.id, "working");
-  h.store.tasks.setState(t.id, "completed", { result: "The draft." });
+  moveTask(h.store.tasks, t.id, "working");
+  moveTask(h.store.tasks, t.id, "completed", { result: "The draft." });
   touch(t.id, NOW - minutesAgo * MIN);
   return t.id;
 }
@@ -309,12 +310,12 @@ describe("readReactions", () => {
     });
 
     it("leaves out a task that is not final and one the caller may not read", async () => {
-      const open = h.store.tasks.create({
+      const open = seedTask(h.store.tasks, {
         agent: "writer",
         requestedBy: CALLER,
         input: "Still going.",
       });
-      h.store.tasks.setState(open.id, "working");
+      moveTask(h.store.tasks, open.id, "working");
       touch(open.id, NOW - 5 * MIN);
       const theirs = finished(10, { requestedBy: "external:other" });
       const mine = finished(15);
@@ -471,13 +472,13 @@ describe("POST /external/reactions", () => {
   }
 
   function liveTask() {
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: CALLER,
       input: "Draft the intro.",
     });
-    h.store.tasks.setState(t.id, "working");
-    h.store.tasks.setState(t.id, "completed", { result: "The draft." });
+    moveTask(h.store.tasks, t.id, "working");
+    moveTask(h.store.tasks, t.id, "completed", { result: "The draft." });
     // Ended one minute ago: inside the window the body names.
     touch(t.id, Date.now() - MIN);
     return t.id;

@@ -21,6 +21,7 @@ import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
@@ -55,7 +56,7 @@ function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
 
 /** A task for the writer with its first message queued in its thread. */
 function startTask(by: Caller = "human", working = true) {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "Draft the intro.",
@@ -69,7 +70,7 @@ function startTask(by: Caller = "human", working = true) {
     body: taskBody(task),
     hops: 0,
   });
-  if (working) h.store.tasks.setState(task.id, "working");
+  if (working) moveTask(h.store.tasks, task.id, "working");
   return { task, message };
 }
 
@@ -382,7 +383,7 @@ describe("work that is not stuck is left alone", () => {
     untouched(message.id, "queued", task.id);
     expect(h.store.tasks.get(task.id)?.state).toBe("submitted");
 
-    h.store.tasks.setState(task.id, "working");
+    moveTask(h.store.tasks, task.id, "working");
     expect(checkStalled(deps(), later(PAST))).toHaveLength(1);
   });
 
@@ -726,13 +727,13 @@ describe("the worktree of a task that stalled is kept", () => {
     );
     const worktrees = join(h.root, "data", "worktrees");
     ensureWorktree("res", join(h.root, "repo"), worktrees, `task:${id}`);
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id,
       agent: "res",
       requestedBy: "human",
       input: "x",
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     h.store.tasks.append(id, "run.stalled", {
       messageId: "m1",
       agent: "res",
@@ -741,7 +742,7 @@ describe("the worktree of a task that stalled is kept", () => {
       minutes: 21,
       resumed: false,
     });
-    h.store.tasks.setState(id, "failed", { error: "stalled: queued 21 min" });
+    moveTask(h.store.tasks, id, "failed", { error: "stalled: queued 21 min" });
 
     const found = listInstances({
       store: h.store,

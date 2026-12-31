@@ -19,6 +19,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
@@ -120,22 +121,22 @@ const decisions = (action: string) =>
 
 describe("a dry eval-investigate turn of eval-lead", () => {
   it("reads the report and a trace, closes it as one-off, and tells the builder", async () => {
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_b1",
       agent: "builder",
       requestedBy: "human",
       input: "Add slugify",
     });
-    store.tasks.setState("t_b1", "working");
+    moveTask(store.tasks, "t_b1", "working");
     // The builder's task stays open while a subtask runs, so it can hear.
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_sub",
       agent: "ops",
       requestedBy: "builder",
       input: "Check the server",
       parentTaskId: "t_b1",
     });
-    store.tasks.setState("t_sub", "working");
+    moveTask(store.tasks, "t_sub", "working");
 
     const first = setup("builder", [
       toolCall("report_behaviour", {

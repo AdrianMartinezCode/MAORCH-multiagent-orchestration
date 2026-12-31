@@ -25,6 +25,7 @@ import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
@@ -55,14 +56,14 @@ afterEach(() => {
 
 /** A task of `agent` asked by `by`, working. */
 function task(id: string, agent: string, by: string, parent?: string) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Add slugify",
     ...(parent !== undefined && { parentTaskId: parent }),
   });
-  store.tasks.setState(id, "working");
+  moveTask(store.tasks, id, "working");
 }
 
 /** One script step per model request, in order; text once it is spent. */

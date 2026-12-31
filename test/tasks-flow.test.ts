@@ -9,6 +9,7 @@ import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/
 import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { GateInput } from "../src/ports/gate.ts";
 import { Harness, lastToolResult, send, text, toolCall } from "./harness.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { recordToolCalls, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion } from "./waits.ts";
 
@@ -72,18 +73,18 @@ describe("task cost", () => {
         ];
       },
     });
-    const parent = h.store.tasks.create({
+    const parent = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "work",
     });
-    const child = h.store.tasks.create({
+    const child = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "planner",
       input: "work",
       parentTaskId: parent.id,
     });
-    h.store.tasks.setState(child.id, "working");
+    moveTask(h.store.tasks, child.id, "working");
     const message = h.store.enqueue({
       thread: child.thread,
       from: "planner",
@@ -230,14 +231,14 @@ describe("tasks between agents (ADR 0065)", () => {
 
   it("a subtask's late result does not end a task still waiting for its caller's answer", () => {
     const tasks = h.store.tasks;
-    tasks.create({
+    seedTask(tasks, {
       id: "t_parent",
       agent: "writer",
       requestedBy: "planner",
       input: "Plan",
     });
-    tasks.setState("t_parent", "working");
-    tasks.create({
+    moveTask(tasks, "t_parent", "working");
+    seedTask(tasks, {
       id: "t_child",
       agent: "planner",
       requestedBy: "writer",
@@ -245,9 +246,9 @@ describe("tasks between agents (ADR 0065)", () => {
       parentTaskId: "t_parent",
       replyThread: "task:t_parent",
     });
-    tasks.setState("t_child", "working");
-    tasks.setState("t_child", "completed", { result: "Duplicate report." });
-    tasks.setState("t_parent", "input-required", {
+    moveTask(tasks, "t_child", "working");
+    moveTask(tasks, "t_child", "completed", { result: "Duplicate report." });
+    moveTask(tasks, "t_parent", "input-required", {
       question: "Reply approve.",
     });
     // The child's completion notice wakes the parent's agent in its thread.
@@ -324,14 +325,14 @@ describe("tasks between agents (ADR 0065)", () => {
 
   /** An input-required task made by an outside caller, in no tree of the planner. */
   const outsideWaiting = () => {
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_0000face",
       agent: "writer",
       requestedBy: "external:desk",
       input: "Draft it.",
     });
-    h.store.tasks.setState("t_0000face", "working");
-    h.store.tasks.setState("t_0000face", "input-required", {
+    moveTask(h.store.tasks, "t_0000face", "working");
+    moveTask(h.store.tasks, "t_0000face", "input-required", {
       question: "Tone?",
     });
   };
@@ -387,7 +388,7 @@ describe("tasks between agents (ADR 0065)", () => {
       readFileSync(file, "utf8").replace("---\n", "---\nmanages_tasks: true\n"),
     );
     outsideWaiting();
-    h.store.tasks.setState("t_0000face", "working");
+    moveTask(h.store.tasks, "t_0000face", "working");
     h.fromHuman("planner", "go");
     await runner.runOnce();
     expect(h.store.tasks.get("t_0000face")?.state).toBe("working");
@@ -481,7 +482,7 @@ describe("tasks between agents (ADR 0065)", () => {
       writer: [],
     });
     outsideWaiting();
-    h.store.tasks.setState("t_0000face", "canceled");
+    moveTask(h.store.tasks, "t_0000face", "canceled");
     h.fromHuman("planner", "go");
     await runner.runOnce();
     expect(lastToolResult(fake("planner").requests[1]?.messages ?? [])).toBe(
@@ -496,7 +497,7 @@ describe("tasks between agents (ADR 0065)", () => {
       writer: [],
     });
     outsideWaiting();
-    h.store.tasks.setState("t_0000face", "working");
+    moveTask(h.store.tasks, "t_0000face", "working");
     wait();
     h.fromHuman("planner", "go");
     await runner.runOnce();

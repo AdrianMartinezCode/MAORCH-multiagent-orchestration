@@ -18,6 +18,7 @@ import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { noPrAttempts, runSweep } from "../src/adapters/out/git/sweep-run.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 // The five pull request slots of the worktree and branch sweep
 // (docs/plan/worktree-sweep/gaps.md, fix 4).
@@ -131,14 +132,14 @@ const now = () => Date.now() + 30 * DAY;
 /** Completed tasks with a worktree each, in the order the sweep takes them. */
 function items(count: number) {
   return Array.from({ length: count }, () => {
-    const id = store.tasks.create({
+    const id = seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "do it",
       workspace: repo,
     }).id;
-    store.tasks.setState(id, "working");
-    store.tasks.setState(id, "completed");
+    moveTask(store.tasks, id, "working");
+    moveTask(store.tasks, id, "completed");
     const wt = ensureWorktree("res", repo, trees, `task:${id}`);
     const folder = `res@task@${id}`;
     return { id, wt, folder, branch: `agent/${folder}` };

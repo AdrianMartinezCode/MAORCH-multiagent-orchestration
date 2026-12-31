@@ -14,6 +14,7 @@ import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
 
@@ -293,7 +294,7 @@ describe("metrics scope", () => {
   });
 
   it("limits to a task's thread", () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey",
@@ -317,7 +318,7 @@ describe("metrics by thread, task and model", () => {
 
   it("uses the task's cost when it is larger than its turns, never both", () => {
     at("2026-12-09T10:00:00.000Z");
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey",
@@ -340,7 +341,7 @@ describe("metrics by thread, task and model", () => {
 
   it("keeps the turns' sum when the task's cost is smaller", () => {
     at("2026-12-09T10:00:00.000Z");
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey",

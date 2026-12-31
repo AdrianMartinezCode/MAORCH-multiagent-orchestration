@@ -18,6 +18,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const SHARED: Subscriber = { caller: "external:term", session: "" };
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
@@ -46,7 +47,12 @@ beforeEach(() => {
 afterEach(() => h.cleanup());
 
 const task = (id: string, requestedBy = "external:term" as const) =>
-  h.store.tasks.create({ id, agent: "writer", requestedBy, input: "Draft." });
+  seedTask(h.store.tasks, {
+    id,
+    agent: "writer",
+    requestedBy,
+    input: "Draft.",
+  });
 
 /** Transcript lines as Claude Code writes them: a tool call, then its result. */
 function call(id: string, name: string, input: object, result: string) {
@@ -124,8 +130,8 @@ describe("claims from the session's transcript (ADR 0124)", () => {
     task("t_1");
     task("t_theirs", "external:other" as "external:term");
     subscribe(h.store, SHARED, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 
     const out = claimSubscriptions(h.store, fsDefinitions(agentsDir), A, {
       subscribe: [{ target: "task:t_1" }, { target: "task:t_theirs" }],
@@ -159,8 +165,8 @@ describe("the Stop hook claims, then wakes the session (ADR 0124)", () => {
       transcript,
       `${call("u1", "mcp__agentbus__create_task", {}, '{"task_id":"t_1"}').join("\n")}\n`,
     );
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 
     const errs: string[] = [];
     const code = await waitNoticesCommand("term", 7777, {

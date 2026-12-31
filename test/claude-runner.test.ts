@@ -28,6 +28,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
@@ -190,18 +191,18 @@ describe("ClaudeCodeRunner with a fake claude", () => {
 
   /** A working coder task under a parent task, its message queued. */
   function subtask() {
-    const parent = store.tasks.create({
+    const parent = seedTask(store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "work",
     });
-    const child = store.tasks.create({
+    const child = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "planner",
       input: "work",
       parentTaskId: parent.id,
     });
-    store.tasks.setState(child.id, "working");
+    moveTask(store.tasks, child.id, "working");
     const message = store.enqueue({
       thread: child.thread,
       from: "planner",

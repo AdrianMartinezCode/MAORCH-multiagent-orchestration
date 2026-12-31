@@ -25,6 +25,7 @@ import type { Gate, GateInput } from "../../src/ports/gate.ts";
 import type { AuditEntry } from "../../src/ports/store/audit.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { taskApi, withTasks } from "../support/tasks.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
@@ -105,7 +106,7 @@ export class World {
       input: string,
       parentTaskId?: string,
     ) =>
-      tasks.create({
+      seedTask(tasks, {
         id,
         agent,
         requestedBy,
@@ -116,22 +117,22 @@ export class World {
         }),
       });
     make(T.lead, "lead", "human", "Workflow: x\n\nAdd a health endpoint");
-    tasks.setState(T.lead, "working");
+    moveTask(tasks, T.lead, "working");
     make(T.rated, "writer", "human", "Write the README");
-    tasks.setState(T.rated, "working");
-    tasks.setState(T.rated, "completed", { result: "README written" });
+    moveTask(tasks, T.rated, "working");
+    moveTask(tasks, T.rated, "completed", { result: "README written" });
     make(T.triage, "lead", "human", "Triage feedback");
-    tasks.setState(T.triage, "working");
+    moveTask(tasks, T.triage, "working");
     make(T.child, "writer", "lead", "Draft the docs", T.lead);
-    tasks.setState(T.child, "working");
-    tasks.setState(T.child, "input-required", { question: "Which file?" });
+    moveTask(tasks, T.child, "working");
+    moveTask(tasks, T.child, "input-required", { question: "Which file?" });
     make(T.open, "writer", "lead", "Proofread", T.lead);
-    tasks.setState(T.open, "working");
+    moveTask(tasks, T.open, "working");
     make(T.done, "writer", "lead", "Old job", T.lead);
-    tasks.setState(T.done, "working");
-    tasks.setState(T.done, "completed", { result: "done" });
+    moveTask(tasks, T.done, "working");
+    moveTask(tasks, T.done, "completed", { result: "done" });
     make(T.other, "builder", "human", "Someone else's work");
-    tasks.setState(T.other, "working");
+    moveTask(tasks, T.other, "working");
     const fb = this.store.feedback.upsert({
       taskId: T.rated,
       agent: "writer",

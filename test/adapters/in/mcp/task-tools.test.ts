@@ -14,6 +14,7 @@ import type { Workspace } from "../../../../src/ports/workspace.ts";
 import { systemClock } from "../../../clock.ts";
 import { Harness } from "../../../harness.ts";
 import { prolog } from "../../../prolog.ts";
+import { moveTask, seedTask } from "../../../support/seed-task.ts";
 import { withTasks } from "../../../support/tasks.ts";
 
 type Args = Record<string, unknown>;
@@ -100,14 +101,14 @@ function idOf(out: unknown): string {
 
 /** `t_x`, term's own task, waiting on a question. */
 function waiting() {
-  h.store.tasks.create({
+  seedTask(h.store.tasks, {
     id: "t_x",
     agent: "writer",
     requestedBy: "external:term",
     input: "work",
   });
-  h.store.tasks.setState("t_x", "working");
-  h.store.tasks.setState("t_x", "input-required", { question: "Tone?" });
+  moveTask(h.store.tasks, "t_x", "working");
+  moveTask(h.store.tasks, "t_x", "input-required", { question: "Tone?" });
 }
 
 const valid = { agent: "writer", input: "x" };

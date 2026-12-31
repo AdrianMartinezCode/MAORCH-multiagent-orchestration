@@ -13,6 +13,7 @@ import type { ReportRecord } from "../../../src/features/evals/ports/store.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
 import { createApp } from "../../support/app.ts";
+import { seedTask } from "../../support/seed-task.ts";
 
 const TOKEN = "test-token";
 const BASE = "http://127.0.0.1:7777";
@@ -229,7 +230,7 @@ describe("POST /api/evals/reports", () => {
         })
       ).status,
     ).toBe(400);
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_trial",
       agent: "builder",
       requestedBy: "evals:e_1",

@@ -8,6 +8,7 @@ import type { Envelope } from "../src/core/domain/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
 
@@ -75,7 +76,7 @@ const approval = (msg: Envelope, key: string) =>
   }).approval;
 
 const taskWithMessage = (opts: { budgetUsd?: number } = {}) => {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: "researcher",
     requestedBy: "human",
     input: "Survey queue designs",
@@ -247,8 +248,8 @@ describe("thread summary failed", () => {
   it("is true when the thread's task failed", () => {
     const { task, msg } = taskWithMessage();
     finish("researcher");
-    store.tasks.setState(task.id, "working");
-    store.tasks.setState(task.id, "failed", { error: "gave up" });
+    moveTask(store.tasks, task.id, "working");
+    moveTask(store.tasks, task.id, "failed", { error: "gave up" });
     expect(store.get(msg.id)?.status).toBe("done");
     expect(summary(task.thread).failed).toBe(true);
   });

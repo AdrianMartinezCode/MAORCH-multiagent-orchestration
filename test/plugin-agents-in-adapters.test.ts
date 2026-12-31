@@ -21,6 +21,7 @@ import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -359,7 +360,7 @@ describe("pnpm cli with a registered plugin", () => {
       "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
     );
     const db = new SqliteStore(join(root, "data", "agents.db"));
-    const task = db.tasks.create({
+    const task = seedTask(db.tasks, {
       agent: "audio.mixer",
       requestedBy: "human",
       input: "Workflow: audio.flow\n\nAdd a filter",

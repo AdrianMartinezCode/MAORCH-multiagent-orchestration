@@ -30,6 +30,7 @@ import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 // --- adapter: where each entry point lives ---------------------------------
@@ -101,14 +102,14 @@ beforeEach(() => {
   projectKey(mem, "/r/b", { create: true });
   topic(join(mem, "projects", "a"), "pipeline", ["Deploy on tag."]);
   topic(join(mem, "projects", "b"), "secret-b", ["Not for a."]);
-  w.store.tasks.create({
+  seedTask(w.store.tasks, {
     id: WSP,
     agent: "lead",
     requestedBy: "human",
     input: "Work on a",
     workspace: "/r/a",
   });
-  w.store.tasks.setState(WSP, "working");
+  moveTask(w.store.tasks, WSP, "working");
   // The old notes file, for `memory import`.
   mkdirSync(join(w.agentsDir, "writer", "memory"), { recursive: true });
   writeFileSync(

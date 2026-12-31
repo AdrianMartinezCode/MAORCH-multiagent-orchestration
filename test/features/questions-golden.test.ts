@@ -22,6 +22,7 @@ import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 // --- adapter: where each entry point lives ---------------------------------
@@ -89,8 +90,13 @@ function ask(id: string, thread: string, extra: object = {}, agent = "lead") {
 
 /** A task in `task:<id>`, working (or as `states` take it). */
 function task(id: string, by: string, agent = "lead", states = ["working"]) {
-  w.store.tasks.create({ id, agent, requestedBy: by, input: "Draft the docs" });
-  for (const s of states) w.store.tasks.setState(id, s as "working");
+  seedTask(w.store.tasks, {
+    id,
+    agent,
+    requestedBy: by,
+    input: "Draft the docs",
+  });
+  for (const s of states) moveTask(w.store.tasks, id, s as "working");
 }
 
 async function cli(...args: string[]) {
@@ -369,7 +375,7 @@ describe("questions golden (before feature modules phase 4)", () => {
     const id = "t_ext00001";
     task(id, "external:term", "writer");
     check("external.subscribe", await call("subscribe", { target: id }));
-    w.store.tasks.setState(id, "input-required", { question: "Which file?" });
+    moveTask(w.store.tasks, id, "input-required", { question: "Which file?" });
     ask("q_ext", `task:${id}`, { question: "Deploy now?" }, "writer");
     check("external.listSubscriptions", await call("list_subscriptions"));
     check("external.readNotices", await call("read_notices"));

@@ -47,6 +47,7 @@ import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { taskApi, taskPorts, withTasks } from "../support/tasks.ts";
 import { Masker } from "./golden.ts";
 
@@ -165,7 +166,7 @@ export class TasksWorld {
     } = {},
   ) {
     const tasks = this.store.tasks;
-    tasks.create({
+    seedTask(tasks, {
       id,
       agent,
       requestedBy,
@@ -177,9 +178,9 @@ export class TasksWorld {
       ...(opts.budgetUsd !== undefined && { budgetUsd: opts.budgetUsd }),
     });
     const state = opts.state ?? "working";
-    if (state !== "submitted") tasks.setState(id, "working");
+    if (state !== "submitted") moveTask(tasks, id, "working");
     if (state === "input-required") {
-      tasks.setState(id, state, { question: "Seeded question?" });
+      moveTask(tasks, id, state, { question: "Seeded question?" });
     }
     if (opts.costUsd) tasks.addCost(id, opts.costUsd);
     this.changed();

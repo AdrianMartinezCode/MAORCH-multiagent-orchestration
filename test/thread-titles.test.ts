@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { seedTask } from "./support/seed-task.ts";
 import { applyChanges } from "./support/tasks.ts";
 
 let store: SqliteStore;
@@ -16,7 +17,7 @@ const titleOf = (thread: string) =>
 describe("thread titles", () => {
   it("titles a task thread by what was asked, not by an answer sent into it", () => {
     // A task whose own message is not in the thread (seeded, or imported).
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "Survey queue designs\nwith detail",

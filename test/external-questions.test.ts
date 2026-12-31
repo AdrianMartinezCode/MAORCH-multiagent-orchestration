@@ -10,6 +10,7 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -136,7 +137,7 @@ describe("answer_question proposes (ADR 0144)", () => {
     ask("task:t_x", "q-out");
     ask("chat-1", "q-chat");
     ask("task:t_c", "q-end");
-    h.store.tasks.setState("t_c", "canceled");
+    moveTask(h.store.tasks, "t_c", "canceled");
     for (const id of ["q-out", "q-chat", "q-end", "nope"]) {
       expect(
         await tool("answer_question", { question_id: id, choices: ["Yes"] }),
@@ -268,7 +269,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   it("still refuses a question of a canceled task", async () => {
     h.store.externals.setTrustAnswers("term", true);
     ask("task:t_c");
-    h.store.tasks.setState("t_c", "canceled");
+    moveTask(h.store.tasks, "t_c", "canceled");
     expect(await relay(["Yes"])).toMatch(/no pending question/);
     expect(h.store.threadMessages("task:t_c")).toEqual([]);
   });

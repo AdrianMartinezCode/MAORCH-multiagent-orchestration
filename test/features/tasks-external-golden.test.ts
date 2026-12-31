@@ -15,6 +15,7 @@ import type { GateResult } from "../../src/core/domain/types.ts";
 import type { GateInput } from "../../src/ports/gate.ts";
 import { systemClock } from "../clock.ts";
 import { createApp } from "../support/app.ts";
+import { moveTask } from "../support/seed-task.ts";
 import { golden } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
 
@@ -140,8 +141,8 @@ describe("outside task tools golden (before phase 8b)", () => {
     const waited = (async () => {
       await new Promise((r) => setTimeout(r, 100));
       const id = w.taskId("Do another thing");
-      w.store.tasks.setState(id, "working");
-      w.store.tasks.setState(id, "completed", { result: "all done" });
+      moveTask(w.store.tasks, id, "working");
+      moveTask(w.store.tasks, id, "completed", { result: "all done" });
     })();
     const ended = await call(c, "create_task", {
       agent: "single",
@@ -180,7 +181,7 @@ describe("outside task tools golden (before phase 8b)", () => {
     w.seed("t_e0000004", "single", "external:term");
     w.seed("t_f0000001", "boss", "human");
     w.seed("t_f0000002", "boss", "human", { state: "input-required" });
-    w.store.tasks.setState("t_e0000003", "completed", { result: "ok" });
+    moveTask(w.store.tasks, "t_e0000003", "completed", { result: "ok" });
     check("get_task", {
       ok: await call(c, "get_task", { task_id: "t_e0000001" }),
       waiting: await call(c, "get_task", { task_id: "t_e0000002" }),
@@ -231,8 +232,8 @@ describe("outside task tools golden (before phase 8b)", () => {
       input: "Ask me something",
     });
     const id = w.taskId("Ask me something");
-    w.store.tasks.setState(id, "working");
-    w.store.tasks.setState(id, "input-required", { question: "Which one?" });
+    moveTask(w.store.tasks, id, "working");
+    moveTask(w.store.tasks, id, "input-required", { question: "Which one?" });
     check("notices", {
       made,
       listed: await call(c, "list_tasks"),
@@ -278,7 +279,7 @@ describe("outside task tools golden (before phase 8b)", () => {
     w.seed("t_a0000001", "boss", "human", { state: "input-required" });
     w.seed("t_a0000002", "leaf", "boss", { parent: "t_a0000001" });
     w.seed("t_a0000003", "boss", "human", { state: "completed" });
-    w.store.tasks.setState("t_a0000003", "completed", { result: "fine" });
+    moveTask(w.store.tasks, "t_a0000003", "completed", { result: "fine" });
     check("api.get", {
       list: await http("/api/tasks"),
       limited: await http("/api/tasks?limit=1"),

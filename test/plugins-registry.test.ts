@@ -32,6 +32,7 @@ import { validate } from "../src/features/plugins/app/validate.ts";
 import { PluginError } from "../src/features/plugins/domain/plugin.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 const FIXTURE = join(
@@ -406,14 +407,14 @@ describe("validate", () => {
 describe("unregister", () => {
   /** An open task for `agent`, with a subtask under it for core's helper. */
   function openTask(id: string, agent: string, parent?: string) {
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       id,
       agent,
       requestedBy: parent ? "audio.mixer" : "external:desk",
       input: "work",
       ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     h.store.enqueue({
       thread: t.thread,
       from: "external:desk",
@@ -442,14 +443,14 @@ describe("unregister", () => {
   it("refuses while an agent of the plugin has an open task, listing it", () => {
     register(deps, { path: repo() });
     openTask("t_open", "audio.mixer");
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_done",
       agent: "audio.reviewer",
       requestedBy: "external:desk",
       input: "old",
     });
-    h.store.tasks.setState("t_done", "working");
-    h.store.tasks.setState("t_done", "completed", { result: "ok" });
+    moveTask(h.store.tasks, "t_done", "working");
+    moveTask(h.store.tasks, "t_done", "completed", { result: "ok" });
     const err = refusal(() => unregister(deps, "audio", {}));
     expect(err.code).toBe("open_tasks");
     expect(err.tasks).toEqual(["t_open"]);
@@ -487,14 +488,14 @@ describe("unregister", () => {
 
   it("with force announces the notice it queues for a core agent that asked", () => {
     register(deps, { path: repo() });
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_asked",
       agent: "audio.mixer",
       requestedBy: "planner",
       input: "work",
       replyThread: "chat",
     });
-    h.store.tasks.setState("t_asked", "working");
+    moveTask(h.store.tasks, "t_asked", "working");
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));

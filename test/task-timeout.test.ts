@@ -14,6 +14,7 @@ import type { Caller } from "../src/core/domain/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
   new ReadTaskFeedUseCase(store.tasks).execute(
@@ -105,7 +106,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
 
 /** A task for the writer, with its first message queued in its thread. */
 function startTask(by: Caller = "human") {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "Draft the intro.",
@@ -207,14 +208,14 @@ describe("a timed-out turn is resumed once", () => {
       body: "also this",
       hops: 0,
     });
-    const sub = h.store.tasks.create({
+    const sub = seedTask(h.store.tasks, {
       agent: "helper",
       requestedBy: "writer",
       input: "look it up",
       parentTaskId: task.id,
       replyThread: task.thread,
     });
-    h.store.tasks.setState(sub.id, "working");
+    moveTask(h.store.tasks, sub.id, "working");
     await dispatcher.runUntilIdle();
 
     expect(h.store.tasks.get(task.id)?.state).toBe("failed");
@@ -326,13 +327,13 @@ describe("the worktree of a task that timed out twice is kept", () => {
   function failedTask(id: string, timedOut: boolean) {
     const worktrees = join(h.root, "data", "worktrees");
     ensureWorktree("res", join(h.root, "repo"), worktrees, `task:${id}`);
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id,
       agent: "res",
       requestedBy: "human",
       input: "x",
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     if (timedOut) {
       h.store.tasks.append(id, "run.timeout", {
         messageId: "m1",
@@ -347,7 +348,7 @@ describe("the worktree of a task that timed out twice is kept", () => {
         count: 2,
       });
     }
-    h.store.tasks.setState(id, "failed", { error: "boom" });
+    moveTask(h.store.tasks, id, "failed", { error: "boom" });
   }
 
   const instance = (id: string) => {

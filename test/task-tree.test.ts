@@ -10,6 +10,7 @@ import { ListTasksQuery } from "../src/core/task/queries/list-tasks/list-tasks.q
 import { ListTasksUseCase } from "../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { applyChanges, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
@@ -20,14 +21,14 @@ afterEach(() => h.cleanup());
 
 /** A task with one queued message in its thread, as if it were running. */
 function task(id: string, agent: string, by: Caller, parent?: string) {
-  const t = h.store.tasks.create({
+  const t = seedTask(h.store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "work",
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
-  h.store.tasks.setState(id, "working");
+  moveTask(h.store.tasks, id, "working");
   const m = h.store.enqueue({
     thread: t.thread,
     from: by,
@@ -45,7 +46,7 @@ function tree() {
   task("t_a", "evaluator", "planner", "t_root");
   task("t_aa", "helper", "evaluator", "t_a");
   task("t_b", "generator", "planner", "t_root");
-  h.store.tasks.setState("t_b", "completed", { result: "ok" });
+  moveTask(h.store.tasks, "t_b", "completed", { result: "ok" });
 }
 
 const state = (id: string) => h.store.tasks.get(id)?.state;
@@ -164,14 +165,14 @@ describe("cancelling a task tree (ADR 0090)", () => {
         [text("Noted.")],
       ],
     });
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_mine",
       agent: "writer",
       requestedBy: "planner",
       input: "work",
       replyThread: "t1",
     });
-    h.store.tasks.setState("t_mine", "working");
+    moveTask(h.store.tasks, "t_mine", "working");
     h.fromHuman("planner", "drop that task", "chat");
     await runner.runUntilIdle();
 

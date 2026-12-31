@@ -11,6 +11,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -294,7 +295,7 @@ describe("outside callers (ADR 0066)", () => {
       requestedBy: "external:term" | "writer" | "planner",
       parentTaskId?: string,
     ) =>
-      h.store.tasks.create({
+      seedTask(h.store.tasks, {
         id,
         agent,
         requestedBy,
@@ -304,8 +305,8 @@ describe("outside callers (ADR 0066)", () => {
     mk("t_1", "writer", "external:term");
     mk("t_2", "planner", "writer", "t_1");
     mk("t_3", "writer", "planner", "t_2");
-    h.store.tasks.setState("t_3", "working");
-    h.store.tasks.setState("t_3", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_3", "working");
+    moveTask(h.store.tasks, "t_3", "input-required", { question: "Tone?" });
   }
   const messageEvents = (id: string) =>
     h.store.tasks.events(id).filter((e) => e.type === "message");
@@ -397,7 +398,7 @@ describe("outside callers (ADR 0066)", () => {
       input: "Draft it.",
     })) as { task_id: string };
     // The writer's turn handed part of it to the planner.
-    const sub = h.store.tasks.create({
+    const sub = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "writer",
       input: "Outline it.",
@@ -418,7 +419,7 @@ describe("outside callers (ADR 0066)", () => {
     ).toMatchObject({ state: "canceled", error: "canceled by external:term" });
     expect(h.store.tasks.get(id)?.state).not.toBe("canceled");
     // Cancelling the top task would also have stopped what is below it.
-    const sub2 = h.store.tasks.create({
+    const sub2 = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "writer",
       input: "Again.",

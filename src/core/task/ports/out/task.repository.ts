@@ -12,10 +12,6 @@ export interface TaskRepository {
   add(task: Task): void;
   /** Writes the task over the stored one; nothing when there is none. */
   save(task: Task): void;
-  // create, setState and move only seed tests now: the use cases call add and
-  // save (ADR 0206). A script replaces those calls, then the three go.
-  /** A new `submitted` task; its `task.state` event is `seq` 1. */
-  create(t: NewTask): Task;
   get(id: string): Task | null;
   /** The task whose thread this is; null for any other thread. */
   ofThread(thread: string): Task | null;
@@ -28,23 +24,6 @@ export interface TaskRepository {
     requestedBy?: Caller;
     allUnfinished?: boolean;
   }): Task[];
-  // Only seeds tests, as `create` above.
-  /**
-   * Moves the task and appends its `task.state` event, in one transaction.
-   * Throws on an unknown task or a move the state machine refuses.
-   */
-  setState(
-    id: string,
-    state: TaskState,
-    opts?: { result?: string; error?: string; question?: string },
-  ): Task;
-  // Only seeds tests, as `create` above.
-  /** `setState`, but null when the task is gone or the move is not allowed. */
-  move(
-    id: string,
-    state: TaskState,
-    opts?: { result?: string; error?: string; question?: string },
-  ): Task | null;
   addCost(id: string, usd: number): void;
   /** Appends one event with the task's next `seq`. */
   append(

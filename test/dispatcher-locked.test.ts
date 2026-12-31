@@ -12,6 +12,7 @@ import type { Envelope } from "../src/core/domain/types.ts";
 import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
+import { seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 // A locked database around the dispatcher's writes about claimed messages (ADR 0187).
@@ -130,7 +131,7 @@ const enqueue = (to: string, body: string, thread = `thread-${body}`) =>
   store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 function enqueueTask(to: string, body: string) {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: to,
     requestedBy: "human",
     input: body,

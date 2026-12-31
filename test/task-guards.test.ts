@@ -11,6 +11,7 @@ import {
 import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
 import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
@@ -91,13 +92,13 @@ describe("delegation guards (ADR 0067)", () => {
       writer: () => [text("done")],
     });
     frontmatter("writer", "accepts_tasks_from: [planner]\nmax_budget_usd: 4");
-    const parent = h.store.tasks.create({
+    const parent = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "x",
       budgetUsd: 5,
     });
-    h.store.tasks.setState(parent.id, "working");
+    moveTask(h.store.tasks, parent.id, "working");
     h.store.enqueue({
       thread: parent.thread,
       from: "human",
@@ -151,20 +152,20 @@ describe("delegation guards (ADR 0067)", () => {
   });
 
   it("rolls a turn's cost up the chain, and a parent's open children hold their budget", () => {
-    const root = h.store.tasks.create({
+    const root = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "x",
       budgetUsd: 3,
     });
-    const child = h.store.tasks.create({
+    const child = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "planner",
       input: "y",
       parentTaskId: root.id,
       budgetUsd: 1,
     });
-    h.store.tasks.setState(child.id, "working");
+    moveTask(h.store.tasks, child.id, "working");
     const msg = h.store.enqueue({
       thread: Task.threadOf(child.id),
       from: "planner",
@@ -203,7 +204,7 @@ describe("delegation guards (ADR 0067)", () => {
 
   it("holds a task's first message while its agent is at max_concurrent_tasks", () => {
     const enqueueTask = (input: string) => {
-      const t = h.store.tasks.create({
+      const t = seedTask(h.store.tasks, {
         agent: "writer",
         requestedBy: "human",
         input,
@@ -226,8 +227,8 @@ describe("delegation guards (ADR 0067)", () => {
     // The second task waits; the plain message behind it still runs.
     expect(h.store.claimNext(null, opts)?.id).toBe(other.id);
     expect(h.store.claimNext(null, opts)).toBeNull();
-    h.store.tasks.setState(first.id, "working");
-    h.store.tasks.setState(first.id, "completed", { result: "ok" });
+    moveTask(h.store.tasks, first.id, "working");
+    moveTask(h.store.tasks, first.id, "completed", { result: "ok" });
     h.store.complete(h.store.threadMessages(first.thread)[0]?.id as string);
     expect(h.store.claimNext(null, opts)?.body).toBe("b");
   });

@@ -17,6 +17,7 @@ import type { TurnEvent } from "../../../src/core/domain/types.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { moveTask } from "../../support/seed-task.ts";
 import { taskApi, taskPorts } from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
@@ -345,8 +346,8 @@ describe("a repeated case-only call", () => {
     "names the first task as %s once it ended that way",
     async (state) => {
       const { runner, fake, id } = await firstTurn();
-      if (state === "failed") store.tasks.setState(id, "working");
-      store.tasks.setState(id, state, { error: "it ended" });
+      if (state === "failed") moveTask(store.tasks, id, "working");
+      moveTask(store.tasks, id, state, { error: "it ended" });
       await runner.runOnce();
 
       expect(opsTasks().map((t) => t.id)).toEqual([id]);
