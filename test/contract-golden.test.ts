@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { proposeChange } from "../src/features/memory/app/changes.ts";
 import { noteId } from "../src/features/memory/app/notes.ts";
+import { mcpSuite } from "./contract/mcp.ts";
 import { buildWorld, type Opened, type World } from "./contract/world.ts";
 import { golden } from "./features/golden.ts";
 
@@ -851,13 +852,14 @@ const groups = [
   { file: golds("write"), cases: writes, more: [] },
 ];
 
-describe("http", () => {
-  let world: World;
-  beforeAll(async () => {
-    world = await buildWorld();
-  }, 120_000);
-  afterAll(() => world?.dispose());
+// One world for every area: the seed script runs once per process.
+let world: World;
+beforeAll(async () => {
+  world = await buildWorld();
+}, 120_000);
+afterAll(() => world?.dispose());
 
+describe("http", () => {
   async function answer1(c: Case) {
     const o = world.open();
     try {
@@ -964,3 +966,5 @@ describe("http", () => {
     }
   });
 });
+
+mcpSuite(() => world);

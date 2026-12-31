@@ -223,6 +223,8 @@ export type Opened = {
   events: EventBus;
   definitions: ReturnType<typeof fsDefinitions>;
   memoryRoot: string;
+  /** The turns whose tokens `/mcp` accepts. */
+  turns: TurnRegistry;
   /** A request to the app with the page token; `headers` replace it. */
   request: (
     path: string,
@@ -306,6 +308,7 @@ export async function buildWorld(): Promise<World> {
     const events = new EventBus();
     const cancels = new CancelRegistry(systemClock);
     cancels.follow(events);
+    const turns = new TurnRegistry(systemIds);
     const app = createApp({
       store,
       agentsDir,
@@ -313,7 +316,7 @@ export async function buildWorld(): Promise<World> {
       token: TOKEN,
       port: PORT,
       events,
-      turns: new TurnRegistry(systemIds),
+      turns,
       cancels,
       clock: systemClock,
       ids: systemIds,
@@ -347,6 +350,7 @@ export async function buildWorld(): Promise<World> {
       events,
       definitions,
       memoryRoot,
+      turns,
       request: async (path, init = {}) =>
         app.request(`${BASE}${path}`, {
           method: init.method ?? "GET",

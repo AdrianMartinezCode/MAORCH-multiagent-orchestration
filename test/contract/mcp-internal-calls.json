@@ -1,0 +1,1688 @@
+{
+  "amend_memory :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: amend_memory needs a 'feedback_id'"
+  },
+  "amend_memory :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: amend_memory needs a 'feedback_id'"
+  },
+  "ask_human :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: ask_human needs a non-empty string argument 'question'"
+  },
+  "ask_human :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: ask_human needs a non-empty string argument 'question'"
+  },
+  "cancel_eval_run :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: cancel_eval_run needs a non-empty 'run_id'"
+  },
+  "cancel_eval_run :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: cancel_eval_run needs a non-empty 'run_id'"
+  },
+  "cancel_task :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: cancel_task needs a non-empty string 'task_id'"
+  },
+  "cancel_task :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: cancel_task needs a non-empty string 'task_id'"
+  },
+  "close_report :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: close_report needs a non-empty 'report_id' and 'summary'"
+  },
+  "close_report :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: close_report needs a non-empty 'report_id' and 'summary'"
+  },
+  "conclude_run :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: conclude_run needs a non-empty 'run_id' and 'conclusions'"
+  },
+  "conclude_run :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: conclude_run needs a non-empty 'run_id' and 'conclusions'"
+  },
+  "create_task :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: create_task needs non-empty string arguments 'agent' and 'input'"
+  },
+  "create_task :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: create_task needs non-empty string arguments 'agent' and 'input'"
+  },
+  "forget :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: forget needs 'scope': role or project"
+  },
+  "forget :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: forget needs 'scope': role or project"
+  },
+  "get_calibration :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": [
+      {
+        "agentLabels": 0,
+        "agentModels": [],
+        "basis": "human",
+        "calibrated": false,
+        "fn": 0,
+        "fp": 0,
+        "humanLabels": 12,
+        "judgeModel": "groq-oss",
+        "kappa": 1,
+        "n": 12,
+        "reason": "n < 20",
+        "rubric": "covers-request",
+        "rubricSha": "<hash>",
+        "tn": 3,
+        "tnr": 1,
+        "tp": 9,
+        "tpr": 1,
+        "unknown": 0
+      },
+      {
+        "agentLabels": 0,
+        "agentModels": [],
+        "basis": "human",
+        "calibrated": true,
+        "fn": 2,
+        "fp": 0,
+        "humanLabels": 64,
+        "judgeModel": "groq-oss",
+        "kappa": 0.8817005545286506,
+        "n": 64,
+        "reason": null,
+        "rubric": "overall",
+        "rubricSha": "<hash>",
+        "tn": 9,
+        "tnr": 1,
+        "tp": 53,
+        "tpr": 0.9636363636363636,
+        "unknown": 0
+      }
+    ]
+  },
+  "get_calibration :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_calibration's 'rubric' must be a non-empty string"
+  },
+  "get_eval_run :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_eval_run needs a non-empty 'run_id'"
+  },
+  "get_eval_run :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_eval_run's 'run_id' must be a non-empty string"
+  },
+  "get_feedback :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: get_feedback needs a non-empty 'feedback_id'"
+  },
+  "get_feedback :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: get_feedback needs a non-empty 'feedback_id'"
+  },
+  "get_label_item :: missing arguments": {
+    "as": "x-labeller",
+    "isError": true,
+    "text": "error: your task names no item: it needs a line \"Label item <task_id>:<rubric>.\""
+  },
+  "get_label_item :: wrong types": {
+    "as": "x-labeller",
+    "isError": true,
+    "text": "error: 'task_id' must be a non-empty string"
+  },
+  "get_plan :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: get_plan needs a non-empty string 'workflow'"
+  },
+  "get_plan :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: get_plan needs a non-empty string 'workflow'"
+  },
+  "get_scorecard :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": {
+      "bucket": "week",
+      "errors": [],
+      "scorecards": [
+        {
+          "dimensions": ["success", "rating"],
+          "profile": "default",
+          "target": "architect",
+          "total": {
+            "canceled": 0,
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 0,
+              "good": 0,
+              "high": null,
+              "low": null,
+              "mixed": 0,
+              "n": 0,
+              "pass": 0,
+              "rate": null
+            },
+            "success": {
+              "failed": 0,
+              "high": 1,
+              "low": 0.7008472464490407,
+              "n": 9,
+              "pass": 9,
+              "rate": 1
+            },
+            "tasks": 10,
+            "week": "all"
+          },
+          "versions": [],
+          "weeks": [
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "tasks": 1,
+              "week": "2026-11-09"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "tasks": 1,
+              "week": "2026-11-16"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.34237195288961925,
+                "n": 2,
+                "pass": 2,
+                "rate": 1
+              },
+              "tasks": 2,
+              "week": "2026-11-23"
+            },
+            {
+              "<more>": 4,
+              "<digest>": "b325144570f96c43"
+            }
+          ]
+        },
+        {
+          "dimensions": ["success", "rating"],
+          "profile": "default",
+          "target": "audio.mixer",
+          "total": {
+            "canceled": 0,
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 0,
+              "good": 3,
+              "high": 1,
+              "low": 0.43849391955098227,
+              "mixed": 0,
+              "n": 3,
+              "pass": 3,
+              "rate": 1
+            },
+            "success": {
+              "failed": 1,
+              "high": 0.9699474141282697,
+              "low": 0.43649056343635395,
+              "n": 6,
+              "pass": 5,
+              "rate": 0.8333333333333334
+            },
+            "tasks": 7,
+            "week": "all"
+          },
+          "versions": [
+            {
+              "date": "<time>+01:00",
+              "sha": "<hash>",
+              "subject": "Gate traces show an assigned rule at the plugin.md, team.md or agent.md line of its rules: entry"
+            },
+            {
+              "date": "<time>+01:00",
+              "sha": "<hash>",
+              "subject": "The audio fixture has a layout test, and agents-folder.test.ts checks core and the fixture plugin's agents"
+            },
+            {
+              "date": "<time>+01:00",
+              "sha": "<hash>",
+              "subject": "A plugin shared skills are shared:plugin.name and shared:name is always core, and a plugin agent works in the plugin repo inside the manifest workspaces"
+            },
+            {
+              "<more>": 1,
+              "<digest>": "2e589614fad504c3"
+            }
+          ],
+          "weeks": [
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "tasks": 1,
+              "week": "2026-11-16"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 1,
+                "high": 0.7934567085261071,
+                "low": 0,
+                "n": 1,
+                "pass": 0,
+                "rate": 0
+              },
+              "tasks": 1,
+              "week": "2026-11-23"
+            },
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 1,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "mixed": 0,
+                "n": 1,
+                "pass": 1,
+                "rate": 1
+              },
+              "success": {
+                "failed": 0,
+                "high": 1,
+                "low": 0.34237195288961925,
+                "n": 2,
+                "pass": 2,
+                "rate": 1
+              },
+              "tasks": 2,
+              "week": "2026-11-30"
+            },
+            {
+              "<more>": 3,
+              "<digest>": "3c76483103697f70"
+            }
+          ]
+        },
+        {
+          "dimensions": ["success", "rating"],
+          "profile": "default",
+          "target": "audio.reviewer",
+          "total": {
+            "canceled": 0,
+            "rating": {
+              "auto": {
+                "bad": 0,
+                "good": 0,
+                "mixed": 0
+              },
+              "bad": 0,
+              "good": 0,
+              "high": null,
+              "low": null,
+              "mixed": 0,
+              "n": 0,
+              "pass": 0,
+              "rate": null
+            },
+            "success": {
+              "failed": 0,
+              "high": null,
+              "low": null,
+              "n": 0,
+              "pass": 0,
+              "rate": null
+            },
+            "tasks": 1,
+            "week": "all"
+          },
+          "versions": [
+            {
+              "date": "<time>+01:00",
+              "sha": "<hash>",
+              "subject": "The audio fixture has a layout test, and agents-folder.test.ts checks core and the fixture plugin's agents"
+            },
+            {
+              "date": "<time>+01:00",
+              "sha": "<hash>",
+              "subject": "Add the audio fixture plugin for the plugin loader tests"
+            }
+          ],
+          "weeks": [
+            {
+              "canceled": 0,
+              "rating": {
+                "auto": {
+                  "bad": 0,
+                  "good": 0,
+                  "mixed": 0
+                },
+                "bad": 0,
+                "good": 0,
+                "high": null,
+                "low": null,
+                "mixed": 0,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "success": {
+                "failed": 0,
+                "high": null,
+                "low": null,
+                "n": 0,
+                "pass": 0,
+                "rate": null
+              },
+              "tasks": 1,
+              "week": "2026-12-21"
+            }
+          ]
+        },
+        {
+          "<more>": 12,
+          "<digest>": "d3a609d109287e36"
+        }
+      ],
+      "since": null
+    }
+  },
+  "get_scorecard :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_scorecard's 'target' must be a non-empty string"
+  },
+  "get_self_measures :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": {
+      "findings": {
+        "becameCases": 0,
+        "total": 0
+      },
+      "judge": [
+        {
+          "judgeModel": "groq-oss",
+          "kappa": 1,
+          "n": 12,
+          "rubric": "covers-request",
+          "rubricSha": "<hash>"
+        },
+        {
+          "judgeModel": "groq-oss",
+          "kappa": 0.8817005545286506,
+          "n": 64,
+          "rubric": "overall",
+          "rubricSha": "<hash>"
+        }
+      ],
+      "proposals": {
+        "confirmed": 0,
+        "interval": null,
+        "refuted": 0,
+        "share": null
+      },
+      "spend": [
+        {
+          "costUsd": 0,
+          "week": "2026-W46"
+        },
+        {
+          "costUsd": 0.9,
+          "week": "2026-W50"
+        },
+        {
+          "costUsd": 1.35,
+          "week": "2026-W51"
+        }
+      ]
+    }
+  },
+  "get_self_measures :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_self_measures's 'since' must be a non-empty string"
+  },
+  "get_task :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: get_task needs a non-empty string 'task_id'"
+  },
+  "get_task :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: get_task needs a non-empty string 'task_id'"
+  },
+  "get_task_trace :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_task_trace needs a non-empty 'task_id'"
+  },
+  "get_task_trace :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: get_task_trace's 'offset' must be a whole number from 0"
+  },
+  "give_feedback :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: give_feedback needs a non-empty 'task_id'"
+  },
+  "give_feedback :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: give_feedback needs a non-empty 'task_id'"
+  },
+  "land_plugin :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: branch is required and must be a non-empty string"
+  },
+  "land_plugin :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: branch is required and must be a non-empty string"
+  },
+  "list_eval_runs :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": {
+      "runs": [
+        {
+          "costUsd": 0.44999999999999996,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "<time>",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-2",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "<time>",
+          "status": "completed",
+          "suite": "regression",
+          "target": "reviewer",
+          "trials": 3
+        },
+        {
+          "costUsd": 0.9,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "<time>",
+          "gitSha": "9a1c3e7",
+          "host": null,
+          "id": "run-demo-1",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "<time>",
+          "status": "completed",
+          "suite": "regression",
+          "target": "builder",
+          "trials": 3
+        },
+        {
+          "costUsd": 0.9,
+          "createdBy": "human",
+          "dirty": false,
+          "endedAt": "<time>",
+          "gitSha": "5d2b8f0",
+          "host": null,
+          "id": "run-demo-0",
+          "kind": "regression",
+          "pid": null,
+          "startedAt": "<time>",
+          "status": "completed",
+          "suite": "regression",
+          "target": "builder",
+          "trials": 3
+        },
+        {
+          "<more>": 1,
+          "<digest>": "21b0ce6d49afd1b3"
+        }
+      ]
+    }
+  },
+  "list_eval_runs :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: list_eval_runs's 'target' must be a non-empty string"
+  },
+  "list_feedback :: missing arguments": {
+    "as": "x-manager",
+    "isError": false,
+    "json": {
+      "feedback": [
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-23",
+          "rating": "mixed",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task0>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "builder",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-20",
+          "rating": "bad",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task1>",
+          "updatedAt": "<time>"
+        },
+        {
+          "actions": [],
+          "agent": "reviewer",
+          "categories": [],
+          "createdAt": "<time>",
+          "givenBy": "human",
+          "id": "fb-demo-25",
+          "rating": "good",
+          "source": "user",
+          "status": "noted",
+          "taskId": "<task2>",
+          "updatedAt": "<time>"
+        },
+        {
+          "<more>": 17,
+          "<digest>": "c906da3ebeb29aa5"
+        }
+      ]
+    }
+  },
+  "list_feedback :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: 'status' must be one of noted, new, triaging, applied, handed-off, dismissed"
+  },
+  "list_findings :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": {
+      "findings": []
+    }
+  },
+  "list_findings :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: list_findings' 'target' must be a non-empty string"
+  },
+  "list_label_queue :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": {
+      "byRubric": [
+        {
+          "count": 84,
+          "disagreeing": 4,
+          "rubric": "overall"
+        },
+        {
+          "count": 12,
+          "disagreeing": 0,
+          "rubric": "covers-request"
+        }
+      ],
+      "oldest": [
+        {
+          "agent": "scout",
+          "at": "<time>",
+          "disagrees": false,
+          "feedback": null,
+          "reason": "The result does what the request asked.",
+          "rubric": "overall",
+          "taskId": "<task0>",
+          "verdict": "pass"
+        },
+        {
+          "agent": "scout",
+          "at": "<time>",
+          "disagrees": false,
+          "feedback": null,
+          "reason": "The result does what the request asked.",
+          "rubric": "covers-request",
+          "taskId": "<task0>",
+          "verdict": "pass"
+        },
+        {
+          "agent": "reviewer",
+          "at": "<time>",
+          "disagrees": false,
+          "feedback": null,
+          "reason": "The result does what the request asked.",
+          "rubric": "overall",
+          "taskId": "<task1>",
+          "verdict": "pass"
+        },
+        {
+          "<more>": 7,
+          "<digest>": "a81445e969fe3f4f"
+        }
+      ],
+      "total": 96
+    }
+  },
+  "list_label_queue :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: list_label_queue's 'limit' must be a whole number from 1 to 50"
+  },
+  "list_plugins :: missing arguments": {
+    "as": "x-manager",
+    "isError": false,
+    "json": {
+      "plugins": [
+        {
+          "addedAt": "<time>",
+          "agents": ["audio.mixer", "audio.reviewer"],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [],
+          "id": "audio",
+          "manifestId": null,
+          "name": "Audio project agents",
+          "path": "test/fixtures/plugins/audio",
+          "rules": [
+            {
+              "rule": "no_verify_skip",
+              "strength": "firm"
+            }
+          ],
+          "skills": ["shared:audio.eq"],
+          "teams": ["audio.dev"],
+          "trust": "current",
+          "trustedHash": "<hash>",
+          "version": "0.1.0",
+          "workflows": ["audio.change"],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": ["video.editor"],
+          "broken": null,
+          "codeOff": ["video.encoder"],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "runner",
+              "file": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md",
+              "problem": "its code is not trusted: run `plugins trust video` after reading it"
+            }
+          ],
+          "id": "video",
+          "manifestId": null,
+          "name": "Video project agents",
+          "path": "test/fixtures/plugins/video",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.2.0",
+          "workflows": [],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": [],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "manages_tasks",
+              "file": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md",
+              "problem": "is not allowed in plugin 'broken': it acts on the whole server"
+            },
+            {
+              "field": "id",
+              "file": "test/fixtures/plugins/broken/.agentbus/plugin.md",
+              "problem": "is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+            }
+          ],
+          "id": "faulty",
+          "manifestId": "broken",
+          "name": "Broken project agents",
+          "path": "test/fixtures/plugins/broken",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.0.1",
+          "workflows": [],
+          "workspaces": []
+        }
+      ]
+    }
+  },
+  "list_plugins :: wrong types": {
+    "as": "x-manager",
+    "isError": false,
+    "json": {
+      "plugins": [
+        {
+          "addedAt": "<time>",
+          "agents": ["audio.mixer", "audio.reviewer"],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [],
+          "id": "audio",
+          "manifestId": null,
+          "name": "Audio project agents",
+          "path": "test/fixtures/plugins/audio",
+          "rules": [
+            {
+              "rule": "no_verify_skip",
+              "strength": "firm"
+            }
+          ],
+          "skills": ["shared:audio.eq"],
+          "teams": ["audio.dev"],
+          "trust": "current",
+          "trustedHash": "<hash>",
+          "version": "0.1.0",
+          "workflows": ["audio.change"],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": ["video.editor"],
+          "broken": null,
+          "codeOff": ["video.encoder"],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "runner",
+              "file": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md",
+              "problem": "its code is not trusted: run `plugins trust video` after reading it"
+            }
+          ],
+          "id": "video",
+          "manifestId": null,
+          "name": "Video project agents",
+          "path": "test/fixtures/plugins/video",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.2.0",
+          "workflows": [],
+          "workspaces": []
+        },
+        {
+          "addedAt": "<time>",
+          "agents": [],
+          "broken": null,
+          "codeOff": [],
+          "enabled": true,
+          "errors": [
+            {
+              "field": "manages_tasks",
+              "file": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md",
+              "problem": "is not allowed in plugin 'broken': it acts on the whole server"
+            },
+            {
+              "field": "id",
+              "file": "test/fixtures/plugins/broken/.agentbus/plugin.md",
+              "problem": "is 'broken' but the plugin was registered as 'faulty': remove and add it again"
+            }
+          ],
+          "id": "faulty",
+          "manifestId": "broken",
+          "name": "Broken project agents",
+          "path": "test/fixtures/plugins/broken",
+          "rules": [],
+          "skills": [],
+          "teams": [],
+          "trust": "none",
+          "trustedHash": "",
+          "version": "0.0.1",
+          "workflows": [],
+          "workspaces": []
+        }
+      ]
+    }
+  },
+  "list_reports :: missing arguments": {
+    "as": "x-runner",
+    "isError": false,
+    "json": {
+      "reports": [
+        {
+          "created_at": "<time>",
+          "expected": "<i>Plain</i> text.",
+          "id": "rp_demo_markup",
+          "investigation_task": null,
+          "kind": "other",
+          "reporter": "external:claude-code",
+          "status": "open",
+          "target": "reviewer",
+          "tasks": [],
+          "verdict": null,
+          "what": "Wrote <b>x</b> and **x** in its review and a link [x](javascript:alert(1))."
+        },
+        {
+          "created_at": "<time>",
+          "expected": null,
+          "id": "rp_demo_open",
+          "investigation_task": null,
+          "kind": "suspicious",
+          "reporter": "human",
+          "status": "open",
+          "target": "scout",
+          "tasks": ["<task0>"],
+          "verdict": null,
+          "what": "Its summary of the repo left out the web folder.\nNot sure it read it at all."
+        },
+        {
+          "created_at": "<time>",
+          "expected": null,
+          "id": "rp_demo_external",
+          "investigation_task": "<task2>",
+          "kind": "suspicious",
+          "reporter": "external:claude-code",
+          "status": "investigating",
+          "target": "builder",
+          "tasks": ["<task1>"],
+          "verdict": null,
+          "what": "Said the typecheck passed, but the task shows no run of it after the last edit."
+        },
+        {
+          "<more>": 3,
+          "<digest>": "afd38a600ce9aa8e"
+        }
+      ]
+    }
+  },
+  "list_reports :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: list_reports's 'status' must be one of open, investigating, closed"
+  },
+  "list_tasks :: missing arguments": {
+    "as": "lead",
+    "isError": false,
+    "json": {
+      "tasks": [
+        {
+          "agent": "builder",
+          "cost_usd": 0.4,
+          "parent_task_id": "<task1>",
+          "requested_by": "lead",
+          "state": "working",
+          "task_id": "<task0>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "reviewer",
+          "cost_usd": 0.3,
+          "parent_task_id": "<task3>",
+          "requested_by": "lead",
+          "state": "working",
+          "task_id": "<task2>",
+          "updated_at": "<time>"
+        },
+        {
+          "agent": "architect",
+          "cost_usd": 0,
+          "parent_task_id": "<task5>",
+          "requested_by": "lead",
+          "state": "working",
+          "task_id": "<task4>",
+          "updated_at": "<time>"
+        }
+      ]
+    }
+  },
+  "list_tasks :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: list_tasks 'open_only' and 'all' must be booleans"
+  },
+  "plugin_format :: missing arguments": {
+    "as": "x-manager",
+    "isError": false,
+    "json": {
+      "frontmatterLimits": [
+        "workspace and workspaces: inside the manifest's workspaces; default the repo.",
+        "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+        "capabilities: devserver is not allowed.",
+        {
+          "<more>": 3,
+          "<digest>": "90cf2df30d29b6f3"
+        }
+      ],
+      "layout": [
+        {
+          "path": ".agentbus/plugin.md",
+          "what": "The manifest: YAML frontmatter plus a description body. One plugin per repo."
+        },
+        {
+          "path": ".agentbus/agents/<name>/agent.md",
+          "what": "An agent: frontmatter (model, runner, workspace, can_message, skills, ...) and its system prompt. Its id is <plugin>.<name>, such as audio.mixer."
+        },
+        {
+          "path": ".agentbus/agents/<name>/SOUL.md",
+          "what": "The agent's stance and voice. Every agent has one."
+        },
+        {
+          "<more>": 5,
+          "<digest>": "9c6592b4509271a7"
+        }
+      ],
+      "loadErrors": [
+        "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
+        "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+        "A workspace or workspaces entry outside the manifest's workspaces.",
+        {
+          "<more>": 7,
+          "<digest>": "dad0a8e4d214bc61"
+        }
+      ],
+      "manifest": [
+        {
+          "field": "id",
+          "meaning": "1 to 32 characters of a-z, 0-9 and -. Not core, agent, team, external, shared or plugin. Prefix of every id the plugin adds.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "name",
+          "meaning": "A short title shown in lists.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "version",
+          "meaning": "Your own version, such as 0.1.0.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "<more>": 4,
+          "<digest>": "b1bb913a357b48a5"
+        }
+      ],
+      "rules": {
+        "delegate_only": {
+          "decisions": ["deny"],
+          "means": "The agent creates tasks only for the listed agents.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "delegate_only_or_ask": {
+          "decisions": ["ask", "deny"],
+          "means": "The agent creates tasks for the listed agents, asks the human first for any plugin agent (none for an agent of a plugin this same task registered), and creates none for another core agent.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm"]
+        },
+        "delegate_team_or": {
+          "decisions": ["deny"],
+          "means": "A team's lead creates tasks only for the other members of its team and for the listed agents across teams.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_except": {
+          "decisions": ["deny"],
+          "means": "The agent edits anywhere in its workspace except under the listed folders or files.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_only": {
+          "decisions": ["deny"],
+          "means": "The agent edits only inside one of the listed folders of its workspace.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "heldout_ask": {
+          "decisions": ["ask"],
+          "means": "Every read, search or command that names the ml-heldout folder asks first, and a grant covers that one exact call.",
+          "params": [],
+          "strengths": ["default", "firm"]
+        },
+        "local_pages": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine only (localhost and 127.0.0.1).",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "local_pages_and_mockups": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine and its own .html mockups under a runs/ folder.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_delegation": {
+          "decisions": ["deny"],
+          "means": "The agent creates no task for anyone.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_edit": {
+          "decisions": ["deny"],
+          "means": "The agent edits no file.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_heldout": {
+          "decisions": ["deny"],
+          "means": "The agent may not read the ml-heldout folder or name it in a command.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_verify_skip": {
+          "decisions": ["deny"],
+          "means": "A git commit or merge runs the repo's hooks: no --no-verify, nor -n on a commit, in any spelling.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "search_scope": {
+          "decisions": ["deny"],
+          "means": "A Grep or Glob stays inside the worktree or the ML store, so it cannot reach the held-out folder.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        }
+      }
+    }
+  },
+  "plugin_format :: wrong types": {
+    "as": "x-manager",
+    "isError": false,
+    "json": {
+      "frontmatterLimits": [
+        "workspace and workspaces: inside the manifest's workspaces; default the repo.",
+        "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+        "capabilities: devserver is not allowed.",
+        {
+          "<more>": 3,
+          "<digest>": "90cf2df30d29b6f3"
+        }
+      ],
+      "layout": [
+        {
+          "path": ".agentbus/plugin.md",
+          "what": "The manifest: YAML frontmatter plus a description body. One plugin per repo."
+        },
+        {
+          "path": ".agentbus/agents/<name>/agent.md",
+          "what": "An agent: frontmatter (model, runner, workspace, can_message, skills, ...) and its system prompt. Its id is <plugin>.<name>, such as audio.mixer."
+        },
+        {
+          "path": ".agentbus/agents/<name>/SOUL.md",
+          "what": "The agent's stance and voice. Every agent has one."
+        },
+        {
+          "<more>": 5,
+          "<digest>": "9c6592b4509271a7"
+        }
+      ],
+      "loadErrors": [
+        "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
+        "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+        "A workspace or workspaces entry outside the manifest's workspaces.",
+        {
+          "<more>": 7,
+          "<digest>": "dad0a8e4d214bc61"
+        }
+      ],
+      "manifest": [
+        {
+          "field": "id",
+          "meaning": "1 to 32 characters of a-z, 0-9 and -. Not core, agent, team, external, shared or plugin. Prefix of every id the plugin adds.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "name",
+          "meaning": "A short title shown in lists.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "version",
+          "meaning": "Your own version, such as 0.1.0.",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "<more>": 4,
+          "<digest>": "b1bb913a357b48a5"
+        }
+      ],
+      "rules": {
+        "delegate_only": {
+          "decisions": ["deny"],
+          "means": "The agent creates tasks only for the listed agents.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "delegate_only_or_ask": {
+          "decisions": ["ask", "deny"],
+          "means": "The agent creates tasks for the listed agents, asks the human first for any plugin agent (none for an agent of a plugin this same task registered), and creates none for another core agent.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm"]
+        },
+        "delegate_team_or": {
+          "decisions": ["deny"],
+          "means": "A team's lead creates tasks only for the other members of its team and for the listed agents across teams.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "agents",
+              "type": "agents"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_except": {
+          "decisions": ["deny"],
+          "means": "The agent edits anywhere in its workspace except under the listed folders or files.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "edit_only": {
+          "decisions": ["deny"],
+          "means": "The agent edits only inside one of the listed folders of its workspace.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            },
+            {
+              "name": "paths",
+              "type": "paths"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "heldout_ask": {
+          "decisions": ["ask"],
+          "means": "Every read, search or command that names the ml-heldout folder asks first, and a grant covers that one exact call.",
+          "params": [],
+          "strengths": ["default", "firm"]
+        },
+        "local_pages": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine only (localhost and 127.0.0.1).",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "local_pages_and_mockups": {
+          "decisions": ["deny"],
+          "means": "The agent's browser opens pages on this machine and its own .html mockups under a runs/ folder.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_delegation": {
+          "decisions": ["deny"],
+          "means": "The agent creates no task for anyone.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_edit": {
+          "decisions": ["deny"],
+          "means": "The agent edits no file.",
+          "params": [
+            {
+              "name": "name",
+              "type": "name"
+            }
+          ],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_heldout": {
+          "decisions": ["deny"],
+          "means": "The agent may not read the ml-heldout folder or name it in a command.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_verify_skip": {
+          "decisions": ["deny"],
+          "means": "A git commit or merge runs the repo's hooks: no --no-verify, nor -n on a commit, in any spelling.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "search_scope": {
+          "decisions": ["deny"],
+          "means": "A Grep or Glob stays inside the worktree or the ML store, so it cannot reach the held-out folder.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        }
+      }
+    }
+  },
+  "propose_change :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: propose_change needs a non-empty list 'proposals' or 'case_changes'"
+  },
+  "propose_change :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: propose_change: 'proposals' must be a list"
+  },
+  "read_workflow :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: read_workflow needs a non-empty string 'workflow' and, if given, a non-empty string 'file'"
+  },
+  "read_workflow :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: read_workflow needs a non-empty string 'workflow' and, if given, a non-empty string 'file'"
+  },
+  "recall :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: recall needs 'scope': role or project or claude"
+  },
+  "recall :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: recall needs 'scope': role or project or claude"
+  },
+  "record_finding :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: record_finding needs a non-empty 'task_id', 'target' and 'label'"
+  },
+  "record_finding :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: record_finding needs a non-empty 'task_id', 'target' and 'label'"
+  },
+  "register_plugin :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: repo is required and must be a non-empty string"
+  },
+  "register_plugin :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: repo is required and must be a non-empty string"
+  },
+  "remember :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: remember needs 'scope': role or project"
+  },
+  "remember :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: remember needs 'scope': role or project"
+  },
+  "reply_task :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: reply_task needs non-empty string arguments 'task_id' and 'message'"
+  },
+  "reply_task :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: reply_task needs non-empty string arguments 'task_id' and 'message'"
+  },
+  "report_behaviour :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: report_behaviour needs a non-empty 'target' and 'what'"
+  },
+  "report_behaviour :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: report_behaviour needs a non-empty 'target' and 'what'"
+  },
+  "resolve_feedback :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: resolve_feedback needs a non-empty 'feedback_id'"
+  },
+  "resolve_feedback :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: resolve_feedback needs a non-empty 'feedback_id'"
+  },
+  "run_eval :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: run_eval needs a non-empty 'target'"
+  },
+  "run_eval :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: run_eval's 'ref' must be a non-empty string"
+  },
+  "sample_tasks :: missing arguments": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: sample_tasks needs a non-empty 'target'"
+  },
+  "sample_tasks :: wrong types": {
+    "as": "x-runner",
+    "isError": true,
+    "text": "error: sample_tasks's 'n' must be a whole number from 1 to 50"
+  },
+  "scaffold_plugin :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: repo is required and must be a non-empty string"
+  },
+  "scaffold_plugin :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: agents must be a list of strings"
+  },
+  "send_message :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: send_message needs non-empty string arguments 'to' and 'body'"
+  },
+  "send_message :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: send_message needs non-empty string arguments 'to' and 'body'"
+  },
+  "set_plan :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: set_plan needs a non-empty string 'workflow'"
+  },
+  "set_plan :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: set_plan needs a non-empty string 'workflow'"
+  },
+  "submit_label :: missing arguments": {
+    "as": "x-labeller",
+    "isError": true,
+    "text": "error: 'verdict' must be pass, fail or unsure"
+  },
+  "submit_label :: wrong types": {
+    "as": "x-labeller",
+    "isError": true,
+    "text": "error: 'verdict' must be pass, fail or unsure"
+  },
+  "update_plan :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: update_plan needs a non-empty string 'workflow'"
+  },
+  "update_plan :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: update_plan needs a non-empty string 'workflow'"
+  },
+  "update_task :: missing arguments": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: update_task needs 'state' (one of input-required, completed, failed) and a non-empty 'message'"
+  },
+  "update_task :: wrong types": {
+    "as": "lead",
+    "isError": true,
+    "text": "error: update_task needs 'state' (one of input-required, completed, failed) and a non-empty 'message'"
+  },
+  "validate_plugin :: missing arguments": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: give exactly one of repo or id"
+  },
+  "validate_plugin :: wrong types": {
+    "as": "x-manager",
+    "isError": true,
+    "text": "error: repo must be a non-empty string"
+  }
+}
