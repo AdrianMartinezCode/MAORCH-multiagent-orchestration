@@ -34,6 +34,8 @@
 //   module, which may import its own.
 // - An entry point in adapters/in/<tech>/<entity>/ imports no store, and sits
 //   in the folder of the entity that owns it, as far as its file name says.
+// - No file under adapters/in/mcp/ imports answer-question or confirm-answer:
+//   an outside session only relays an answer (ADR 0144).
 // - A *.use-case.ts class implements a …Port, a port in ports/in extends
 //   UseCase of a command or a query, and every use case has a test
 //   (test/core/<entity>/<use-case>.test.ts).
@@ -827,6 +829,13 @@ function imports(file: string, source: string) {
   );
 }
 
+/** The tools an outside session calls. */
+const OUTSIDE_TOOLS = "src/adapters/in/mcp/";
+
+/** What answers a question as the human (ADR 0144): the port, command and use case. */
+const HUMAN_ANSWER =
+  /^src\/core\/question\/(?:ports\/in|commands)\/(?:answer-question|confirm-answer)[./]/;
+
 function srcViolations(
   file: string,
   source: string,
@@ -845,6 +854,9 @@ function srcViolations(
       }
       if (target === STORE_PORT && ENTITY_FOLDER.test(file)) {
         out.push(`store: ${file} -> ${target}`);
+      }
+      if (file.startsWith(OUTSIDE_TOOLS) && HUMAN_ANSWER.test(target)) {
+        out.push(`outside-answer: ${file} -> ${target}`);
       }
     } else if (!externalAllowed(from, external)) {
       out.push(`external: ${file} -> ${external}`);
