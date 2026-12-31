@@ -21,6 +21,7 @@ import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -43,6 +44,7 @@ const PAST = N + 1;
 function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
   return {
     store: h.store,
+    tasks: taskPorts(h.store, over.events),
     clock: systemClock,
     cancels: new CancelRegistry(systemClock),
     stallMs: STALL,

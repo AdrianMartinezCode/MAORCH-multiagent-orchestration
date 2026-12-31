@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";
@@ -191,6 +192,7 @@ describe("the run starter's end message", () => {
         findStalled(
           {
             store: w.store,
+            tasks: taskPorts(w.store),
             cancels: new CancelRegistry(systemClock),
             stallMs: 1,
             parallel: 1,
