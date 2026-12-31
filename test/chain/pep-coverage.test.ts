@@ -286,7 +286,7 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
 };
 const EFFECT_WRITE =
-  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|applyTaskOps\(|session\.call\(|tool\.run\(/;
+  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|applyTaskOps\(|applyTaskChanges\s*\.execute\(|session\.call\(|tool\.run\(/;
 
 it("effects are written only where the allow-list says", () => {
   const root = join(import.meta.dirname, "..", "..");
