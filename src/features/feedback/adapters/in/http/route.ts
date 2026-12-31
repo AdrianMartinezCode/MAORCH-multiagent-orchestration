@@ -4,8 +4,8 @@
 import type { Context, Hono } from "hono";
 import { bearer } from "../../../../../adapters/in/http/auth.ts";
 import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { parseReactionsBody, readReactions } from "../../../app/reactions.ts";
 import { giveFeedback, listFeedback } from "../../../app/service.ts";
 import { feedbackView } from "../../../app/view.ts";
@@ -27,7 +27,7 @@ function fail(c: Context, e: unknown) {
   throw e;
 }
 
-export function feedbackRoutes(app: Hono, deps: TaskServiceDeps): void {
+export function feedbackRoutes(app: Hono, deps: FeatureDeps): void {
   app.get("/api/feedback", (c) => {
     const limit = Number(c.req.query("limit") ?? 50);
     if (!Number.isInteger(limit) || limit <= 0) {

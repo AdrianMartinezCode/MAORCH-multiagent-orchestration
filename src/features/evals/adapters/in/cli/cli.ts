@@ -1,8 +1,8 @@
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { fsDefinitions } from "../../../../../adapters/out/definitions/definitions.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { corePluginRoot } from "../../../../../core/domain/plugin-root.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import {
   registeredRoots,
   registryFileFor,
@@ -361,7 +361,7 @@ async function labellingRun(ctx: Ctx, args: string[]): Promise<number> {
 async function report(
   ctx: Ctx,
   args: string[],
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
 ): Promise<number> {
   if (args.length !== 2) {
     throw new UsageError("evals report needs <target> and <what>");

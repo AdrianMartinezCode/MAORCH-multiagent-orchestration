@@ -34,7 +34,6 @@
   "src/core/app/runners/release.ts",
   "src/core/app/schedules.ts",
   "src/core/app/task-guards.ts",
-  "src/core/app/task-service.ts",
   "src/core/app/task-timeout.ts",
   "src/core/app/tasks.ts",
   "src/core/app/team-context.ts",

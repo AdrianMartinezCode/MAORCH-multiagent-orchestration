@@ -5,7 +5,7 @@
 // GOLDEN_RECORD=1 rewrites test/features/tasks-golden.json (then run pnpm
 // format); otherwise any difference fails. Every entry point is reached
 // through what stays: runTool, agentToolSpecs, the MCP endpoint, the
-// dispatcher and src/core/app/task-service.ts. Random task ids become `<taskN>`.
+// dispatcher and the use cases of src/core/task. Random task ids become `<taskN>`.
 import { join } from "node:path";
 import { describe, it } from "vitest";
 import { FsAgent as Agent } from "../../src/adapters/out/definitions/agents.ts";

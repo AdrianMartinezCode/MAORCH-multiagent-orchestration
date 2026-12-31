@@ -4,7 +4,6 @@
 import { ListAgentsQuery } from "../../../core/agent/queries/list-agents/list-agents.query.ts";
 import { subscribe } from "../../../core/app/notices.ts";
 import { listTeams } from "../../../core/app/queries/team-list.ts";
-import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { CancelTaskCommand } from "../../../core/task/commands/cancel-task/cancel-task.command.ts";
@@ -17,6 +16,7 @@ import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list
 import { ListTasksQuery } from "../../../core/task/queries/list-tasks/list-tasks.query.ts";
 import { WaitForTaskQuery } from "../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import { WatchTaskQuery } from "../../../core/task/queries/watch-task/watch-task.query.ts";
+import type { FeatureDeps } from "../../feature-deps.ts";
 import { registry } from "../../registry.ts";
 import type { ExternalPart, ExternalTool } from "../../types.ts";
 import {
@@ -41,7 +41,7 @@ const num = (v: unknown, name: string): number | undefined => {
 
 /** What features show for a task in `get_task` (ADR 0128), merged in load order. */
 const featureTaskView = (
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   caller: Caller,
   taskId: string,
 ): Record<string, unknown> =>

@@ -3,7 +3,6 @@
 // something (not a plain good rating) becomes a triage task for the agent
 // with handles_feedback, in the giver's own task tree, so the giver follows it.
 
-import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import type { Caller } from "../../../core/domain/caller.ts";
 import type { AgentId } from "../../../core/domain/types.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
@@ -16,6 +15,7 @@ import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
+import type { FeatureDeps } from "../../feature-deps.ts";
 import {
   CATEGORIES,
   FEEDBACK_STATUSES,
@@ -88,7 +88,7 @@ export function feedbackAgent(
 }
 
 /** The task, if `caller` may rate it: its own tree, or any task for the human. */
-function ratedTask(deps: TaskServiceDeps, caller: Caller, id: string): Task {
+function ratedTask(deps: FeatureDeps, caller: Caller, id: string): Task {
   if (caller !== "human") {
     return deps.tasks.getTask.execute(new GetTaskQuery(caller, id, 0)).task;
   }
@@ -112,7 +112,7 @@ function triageInput(f: Feedback, task: Task): string {
  * and starts its triage when it asks for something.
  */
 export async function giveFeedback(
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   caller: Caller,
   req: GiveFeedback,
 ): Promise<GivenFeedback> {

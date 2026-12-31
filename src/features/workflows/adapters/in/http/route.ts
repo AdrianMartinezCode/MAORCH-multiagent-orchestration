@@ -7,12 +7,12 @@ import type {
   WorkflowStepView,
 } from "../../../../../contract/views.ts";
 import { RunReader } from "../../../../../core/app/queries/workflow-runs.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { kindRuntime } from "../../../../../core/app/workflows/kind-runtime.ts";
 import type {
   WorkflowEntry,
   WorkflowListing,
 } from "../../../../../core/domain/workflows/listing.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 export type {
   WorkflowDetailView,
@@ -48,7 +48,7 @@ function rowOf(w: WorkflowEntry, listing: WorkflowListing): RowFields {
  */
 export function workflowsRoutes(
   app: Hono,
-  deps: Pick<TaskServiceDeps, "definitions" | "store">,
+  deps: Pick<FeatureDeps, "definitions" | "store">,
 ): void {
   app.get("/api/workflows", (c) => {
     const listing = deps.definitions.workflows();

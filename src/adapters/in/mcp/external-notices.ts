@@ -10,8 +10,8 @@ import {
   subscribe,
   waitingNow,
 } from "../../../core/app/notices.ts";
-import type { TaskServiceDeps } from "../../../core/app/task-service.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
+import type { FeatureDeps } from "../../../features/feature-deps.ts";
 import { registry } from "../../../features/registry.ts";
 import type {
   Subscriber,
@@ -77,7 +77,7 @@ export const subscriberName = (who: Subscriber) =>
   who.session ? `${who.caller}#${who.session}` : who.caller;
 
 export function callNoticeTool(
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   who: Subscriber,
   name: string,
   args: Record<string, unknown>,

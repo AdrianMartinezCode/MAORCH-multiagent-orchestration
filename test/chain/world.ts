@@ -16,9 +16,9 @@ import {
   type ToolOutcome,
 } from "../../src/core/app/act.ts";
 import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import type { TaskServiceDeps } from "../../src/core/app/task-service.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Envelope, GateResult } from "../../src/core/domain/types.ts";
+import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/ports/store.ts";
 import type { EventPublisher } from "../../src/ports/events.ts";
 import type { Gate, GateInput } from "../../src/ports/gate.ts";
@@ -269,7 +269,7 @@ export class World {
     const { gate, gateInputs } = this.scriptedGate(result);
     const audit: AuditEntry[] = [];
     const store = this.auditedStore(audit);
-    const deps: TaskServiceDeps = withTasks({
+    const deps: FeatureDeps = withTasks({
       clock: systemClock,
       ids: systemIds,
       store,

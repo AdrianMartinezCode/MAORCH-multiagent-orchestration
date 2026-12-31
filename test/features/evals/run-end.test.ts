@@ -9,7 +9,6 @@ import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
 import { CancelRegistry } from "../../../src/core/app/cancel.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import { findStalled } from "../../../src/core/app/watchdog.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
@@ -22,6 +21,7 @@ import { runEndMessage } from "../../../src/features/evals/app/run-end.ts";
 import type { RunReport } from "../../../src/features/evals/app/runner.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import { summarizeRun } from "../../../src/features/evals/domain/summary.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 
 const report = (o: Partial<RunReport> = {}): RunReport => ({
@@ -105,9 +105,9 @@ describe("the run starter's end message", () => {
       store,
       tasks: taskPorts(store),
       events: { emit: (e: unknown) => void events.push(e) },
-    } as unknown as TaskServiceDeps;
+    } as unknown as FeatureDeps;
     const fake =
-      (done: Promise<RunReport>): ((d: TaskServiceDeps) => EvalsService) =>
+      (done: Promise<RunReport>): ((d: FeatureDeps) => EvalsService) =>
       () =>
         ({
           startRun: () => ({ runId: "e_1", done, cancel: () => {} }),

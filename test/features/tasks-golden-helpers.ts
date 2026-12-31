@@ -29,7 +29,6 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
-import type { TaskServiceDeps } from "../../src/core/app/task-service.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
 import type { Envelope } from "../../src/core/domain/types.ts";
@@ -39,6 +38,7 @@ import type { Task } from "../../src/core/task/domain/model/task.ts";
 import type { TaskChange as QueuedChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
+import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Gate } from "../../src/ports/gate.ts";
 import type { AgentRunner } from "../../src/ports/runner.ts";
 import type { AuditEntry } from "../../src/ports/store/audit.ts";
@@ -421,7 +421,7 @@ export class TasksWorld {
   }
 
   /** Task-service deps with the recording gate and audit (ADR 0066). */
-  serviceDeps(): TaskServiceDeps {
+  serviceDeps(): FeatureDeps {
     const store = this.auditedStore();
     return withTasks({
       clock: systemClock,
@@ -433,7 +433,7 @@ export class TasksWorld {
     });
   }
 
-  /** One task-service call: its task or its error, the gate and audit rows, what changed. */
+  /** One task use case call: its task or its error, the gate and audit rows, what changed. */
   async service(label: string, run: () => Promise<Task>) {
     const g = this.gateLog.length;
     const au = this.storeAudit.length;

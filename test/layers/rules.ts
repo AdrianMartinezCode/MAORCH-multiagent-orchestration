@@ -152,8 +152,8 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
     "src/core/task/commands/change-tasks/change-tasks.use-case.ts",
     "src/core/app/cancel.ts", // the CancelRegistry type only
   ],
-  // `withTaskWorkspace` moves when E2 deletes core/app/task-service.ts and
-  // task-guards.ts in its next slices; E2 removes this.
+  // `withTaskWorkspace` moves when E2 deletes
+  // core/app/task-guards.ts in its next slices; E2 removes this.
   [
     "src/core/task/commands/create-task/create-task.use-case.ts",
     "src/core/app/task-guards.ts",
@@ -178,6 +178,7 @@ export const LEGACY_APP_IMPORTS: readonly AppPair[] = [
 const BRIDGE = new Set([
   "src/features/registry.ts",
   "src/features/types.ts",
+  "src/features/feature-deps.ts",
   "src/features/context.ts",
 ]);
 

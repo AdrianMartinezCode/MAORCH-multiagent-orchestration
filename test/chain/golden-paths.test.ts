@@ -79,7 +79,7 @@ async function native(
   };
 }
 
-/** A task-service call; a thrown DomainError is recorded with its code. */
+/** A task use case call; a thrown DomainError is recorded with its code. */
 async function external(
   name: string,
   gate: GateResult,

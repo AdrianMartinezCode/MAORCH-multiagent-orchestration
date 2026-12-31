@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fsDefinitions } from "../../../src/adapters/out/definitions/definitions.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import {
   readSignalInput,
   reportSignals,
@@ -25,6 +24,7 @@ import type {
 } from "../../../src/features/evals/domain/scorecard.ts";
 import { wilson } from "../../../src/features/evals/domain/stats.ts";
 import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { taskPorts } from "../../support/tasks.ts";
 
 // Saturday of the week of Monday 2026-12-14; the last full week is 2026-12-07.
@@ -367,7 +367,7 @@ describe("reportSignals: dedupe and the daily cap", () => {
       ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
       events: { emit: () => {} },
       clock: { now: () => now, every: () => () => {} },
-    }) as unknown as TaskServiceDeps;
+    }) as unknown as FeatureDeps;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "signals-"));

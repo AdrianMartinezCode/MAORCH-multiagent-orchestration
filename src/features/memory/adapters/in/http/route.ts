@@ -4,9 +4,9 @@
 import type { Context, Hono } from "hono";
 import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { RouteEnv } from "../../../../adapter-types.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import {
   ChangeConflictError,
   confirmChange,
@@ -18,7 +18,7 @@ import { loadOverview } from "../../out/fs/load-overview.ts";
 
 export function memoryRoutes(
   app: Hono,
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   env: RouteEnv,
 ): void {
   app.get("/api/memory", (c) =>

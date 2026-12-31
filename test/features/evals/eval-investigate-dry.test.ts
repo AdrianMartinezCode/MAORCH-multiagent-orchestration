@@ -14,8 +14,8 @@ import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
 import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -36,7 +36,7 @@ beforeEach(() => {
     definitions: fsDefinitions(AGENTS),
     ids: { taskId: () => "t_inv1" },
     events: { emit: () => {} },
-  } as unknown as TaskServiceDeps);
+  } as unknown as FeatureDeps);
 });
 afterEach(() => {
   setReportDeps(null);

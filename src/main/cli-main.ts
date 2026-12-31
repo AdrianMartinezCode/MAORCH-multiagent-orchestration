@@ -26,9 +26,9 @@ import {
 } from "../adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
-import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import { corePluginRoot } from "../core/domain/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
+import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
 import {
   registeredRoots,
@@ -447,7 +447,7 @@ async function taskDeps(
   },
   db: string,
   worktreesDir?: string,
-): Promise<TaskServiceDeps> {
+): Promise<FeatureDeps> {
   const { serverRoot } = corePluginRoot(agentsDir);
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
   const { gate } = prologDeps({

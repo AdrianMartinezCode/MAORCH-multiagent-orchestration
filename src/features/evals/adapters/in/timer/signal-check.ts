@@ -3,7 +3,7 @@
 // a `system` report for each signal app/signals.ts finds that was not reported
 // in the last 7 days. The same openReport as every other trigger decides what
 // a report starts; only a daily cap on the investigations is added here.
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { openReport } from "../../../app/reports.ts";
 import { scopeOf } from "../../../app/scorecard.ts";
 import {
@@ -31,7 +31,7 @@ export const SYSTEM_REPORTER = "system";
 
 /** The check needs the store and definitions, the clock and what an investigation task is made from. */
 export type SignalCheckDeps = Pick<
-  TaskServiceDeps,
+  FeatureDeps,
   "store" | "tasks" | "definitions" | "ids" | "events" | "clock"
 >;
 

@@ -4,9 +4,9 @@
 // what the task service gives it, set from the feature's `onStart`, because a
 // turn's context has no task service of its own.
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { judgesEvals } from "../../../app/field.ts";
 import {
@@ -53,10 +53,7 @@ export function investigationInput(report: ReportRecord): string {
  * server applies itself.
  */
 export function reportHubFor(
-  deps: Pick<
-    TaskServiceDeps,
-    "store" | "tasks" | "definitions" | "ids" | "events"
-  >,
+  deps: Pick<FeatureDeps, "store" | "tasks" | "definitions" | "ids" | "events">,
 ): ReportHub {
   return {
     startInvestigation(report) {
@@ -123,7 +120,7 @@ export function knownTarget(
  */
 export function reportDepsFor(
   deps: Pick<
-    TaskServiceDeps,
+    FeatureDeps,
     "store" | "tasks" | "definitions" | "ids" | "events" | "clock"
   >,
 ): ReportDeps {

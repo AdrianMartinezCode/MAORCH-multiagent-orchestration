@@ -8,7 +8,7 @@ import {
   type PluginsEnvSource,
   pluginsEnv,
 } from "../../../../../core/app/plugins-env.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { unregister } from "../../../app/unregister.ts";
 import { absolute, bad, refusing, text } from "./args.ts";
@@ -29,10 +29,10 @@ import {
 } from "./specs.ts";
 
 /** The use cases' deps for this server's registry; a server without one (a sandbox) says so. */
-const registryDeps = (deps: TaskServiceDeps) =>
+const registryDeps = (deps: FeatureDeps) =>
   registryOf(pluginsEnv(deps as PluginsEnvSource))();
 const registryFor =
-  (deps: TaskServiceDeps): Registry =>
+  (deps: FeatureDeps): Registry =>
   () =>
     registryDeps(deps);
 

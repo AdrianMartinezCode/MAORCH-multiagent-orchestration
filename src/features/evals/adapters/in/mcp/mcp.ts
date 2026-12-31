@@ -8,10 +8,10 @@
 // Reading a run needs no grant.
 
 import { subscribe } from "../../../../../core/app/notices.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { mayApprove } from "../../../../approvals/adapters/in/mcp/mcp.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
 import { SAMPLE_CAP_USD, SAMPLE_MAX_ITEMS } from "../../../app/sample.ts";
@@ -39,12 +39,12 @@ const text = (args: Record<string, unknown>, name: string): string => {
 const EXTERNAL_SUITES = ["regression", "capability"] as const;
 
 /** Whether the human granted `caller` the right to start eval runs. */
-const mayRun = (deps: TaskServiceDeps, caller: Caller) =>
+const mayRun = (deps: FeatureDeps, caller: Caller) =>
   mayApprove(deps.store, caller);
 
 /** The tools over the service `service` builds from the server's deps; tests pass a fake. */
 export function evalsExternal(
-  service: (deps: TaskServiceDeps) => EvalsService,
+  service: (deps: FeatureDeps) => EvalsService,
 ): ExternalPart {
   const RUN_EVAL: ExternalTool = {
     name: "run_eval",

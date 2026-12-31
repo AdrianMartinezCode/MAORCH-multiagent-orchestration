@@ -2,7 +2,7 @@
 // runs a dead process left `running` as `interrupted` (ADR 0162 §6), and says
 // which runs a restart must wait for (ADR 0091).
 import { hostname } from "node:os";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { markInterrupted } from "../../../app/recover.ts";
 import type { EvalsStore } from "../../../ports/store.ts";
 
@@ -30,7 +30,7 @@ export function liveRunsHold(deps: {
   return mine.length ? `${mine.length} eval run(s) in progress` : null;
 }
 
-export function interruptDeadRuns(deps: TaskServiceDeps): void {
+export function interruptDeadRuns(deps: FeatureDeps): void {
   markInterrupted({
     store: deps.store.evals,
     clock: deps.clock,

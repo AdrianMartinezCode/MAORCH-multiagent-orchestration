@@ -8,8 +8,8 @@ import { fsDefinitions } from "../src/adapters/out/definitions/definitions.ts";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { decideApproval } from "../src/core/app/approvals.ts";
-import type { TaskServiceDeps } from "../src/core/app/task-service.ts";
 import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
+import type { FeatureDeps } from "../src/features/feature-deps.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
 
@@ -497,7 +497,7 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
 
   it("is refused by giveFeedback itself with a 400", async () => {
     const { id } = await finished();
-    const deps = { store: h.store } as unknown as TaskServiceDeps;
+    const deps = { store: h.store } as unknown as FeatureDeps;
     await expect(
       giveFeedback(deps, "human", {
         taskId: id,

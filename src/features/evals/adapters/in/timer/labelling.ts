@@ -5,10 +5,10 @@
 // neither loses an item nor makes a second task.
 import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
 import { emitCancelled } from "../../../../../core/app/dismiss.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import type { AgentSpec } from "../../../../../core/domain/types.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import {
   buildItem,
   isLabeller,
@@ -37,7 +37,7 @@ export const LABEL_TRIAL_CALLER = "evals:label-trial";
 const NO_WORKSPACE = "/dev/null/no-repo";
 
 export type LabellingHubDeps = Pick<
-  TaskServiceDeps,
+  FeatureDeps,
   | "store"
   | "tasks"
   | "definitions"

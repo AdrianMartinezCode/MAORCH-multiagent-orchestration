@@ -9,7 +9,6 @@ import { runTool } from "../../../core/app/act.ts";
 import type { ActionKey } from "../../../core/app/approvals.ts";
 import type { CancelRegistry } from "../../../core/app/cancel.ts";
 import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
-import type { ServiceStore } from "../../../core/app/task-service.ts";
 import { threadContext } from "../../../core/app/thread-context.ts";
 import { agentToolSpecs } from "../../../core/app/tools.ts";
 import type { OpenTurn } from "../../../core/app/turns.ts";
@@ -18,6 +17,7 @@ import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
 import { stepDecision } from "../../../core/domain/gate.ts";
 import type { ToolCall } from "../../../core/domain/types.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
+import type { FeatureStore } from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -28,7 +28,7 @@ import type { ThreadQueries } from "../../../ports/store/thread.ts";
 import type { Workspace } from "../../../ports/workspace.ts";
 
 export type AgentbusDeps = {
-  store: ServiceStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+  store: FeatureStore & Pick<ThreadQueries, "threadTurns" | "threadTainted">;
   tasks: { applyTaskChanges: ApplyTaskChangesPort };
   gate: Gate;
   actionKey: ActionKey;

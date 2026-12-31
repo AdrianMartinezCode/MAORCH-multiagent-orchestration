@@ -7,7 +7,6 @@ import {
   summarize,
 } from "../../../../../core/app/approvals.ts";
 import { staleThread } from "../../../../../core/app/dismiss.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import type { Caller } from "../../../../../core/domain/caller.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
@@ -17,6 +16,7 @@ import { GetTaskQuery } from "../../../../../core/task/queries/get-task/get-task
 import type { EventPublisher } from "../../../../../ports/events.ts";
 import type { Approval } from "../../../../../ports/store/approval.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 
 const GRANTED = "Works only if the human granted this to you.";
@@ -120,7 +120,7 @@ export function callApprovalTool(
 }
 
 /** Only callers the human granted approvals see these tools (ADR 0134). */
-const offered = (deps: TaskServiceDeps, caller: Caller) =>
+const offered = (deps: FeatureDeps, caller: Caller) =>
   mayApprove(deps.store, caller);
 
 const tool = (

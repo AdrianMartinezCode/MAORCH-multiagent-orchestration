@@ -1,12 +1,12 @@
 // The evals service over the real stack (ADR 0162 §6): the task service and the
 // gate of a server, git, trial folders under `<data>/evals/workspaces` and the
 // case files of core and of every plugin. The CLI, the HTTP routes and the
-// agentbus tools each build it from their `TaskServiceDeps`.
+// agentbus tools each build it from their `FeatureDeps`.
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { defaultWorktreesDir } from "../../../../../adapters/out/claude/instances.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import type { Definitions } from "../../../../../ports/definitions.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { profileOf } from "../../../app/field.ts";
 import { buildItem, isLabeller } from "../../../app/item.ts";
 import { JUDGE_TARGET } from "../../../app/judge.ts";
@@ -70,7 +70,7 @@ export function judgeParallel(deps: { parallel?: number }): number {
   return usable(serverParallel) ? serverParallel : DEFAULT_JUDGE_PARALLEL;
 }
 
-export function evalsService(deps: TaskServiceDeps): EvalsService {
+export function evalsService(deps: FeatureDeps): EvalsService {
   const { definitions } = deps;
   const { serverRoot, definitionsDir } = definitions.root;
   return createEvalsService({
@@ -114,7 +114,7 @@ function profileLookup(definitions: Definitions) {
 /** The rubrics of `evals/rubrics/` and the model `eval-judge` is set to, both read on each call so an edit applies at once. */
 function evalJudge(
   definitions: Definitions,
-  store: TaskServiceDeps["store"],
+  store: FeatureDeps["store"],
 ): EvalJudge {
   const dir = definitions.root.definitionsDir;
   return {

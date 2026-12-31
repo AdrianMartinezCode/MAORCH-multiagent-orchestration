@@ -4,10 +4,6 @@ import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
 import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
 import { isSessionId } from "../../../core/app/notices.ts";
 import { postFromHuman, UnknownAgentError } from "../../../core/app/post.ts";
-import type {
-  ServiceStore,
-  TaskServiceDeps,
-} from "../../../core/app/task-service.ts";
 import { TurnRegistry } from "../../../core/app/turns.ts";
 import {
   type AgentRun,
@@ -21,6 +17,10 @@ import {
 import type { Webhook } from "../../../core/domain/sources.ts";
 import { agentSteps } from "../../../core/domain/workflows/listing.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
+import type {
+  FeatureDeps,
+  FeatureStore,
+} from "../../../features/feature-deps.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
@@ -59,7 +59,7 @@ import { threadRoutes } from "./threads-route.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
-export type AppStore = ServiceStore &
+export type AppStore = FeatureStore &
   Pick<MessageQueue, "queuedCounts"> &
   Pick<Repositories, "steps"> &
   ThreadQueries &
@@ -71,7 +71,7 @@ export type AppStore = ServiceStore &
 
 export type AppDeps = {
   store: AppStore;
-  tasks: TaskServiceDeps["tasks"];
+  tasks: FeatureDeps["tasks"];
   agentsDir: string;
   token: string;
   port: number;

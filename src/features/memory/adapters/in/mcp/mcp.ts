@@ -5,8 +5,8 @@
 // note or that confirms a change, and the gate denies these names to agents.
 
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { proposeChange } from "../../../app/changes.ts";
 import { findNote, listNotes, type NotesCtx } from "../../../app/notes.ts";
@@ -16,7 +16,7 @@ const DATA =
 const PROPOSES =
   "It changes nothing until the human confirms that one change on the Memory page or with `pnpm cli memory confirm <id>`.";
 
-const ctxOf = (deps: TaskServiceDeps): NotesCtx => ({
+const ctxOf = (deps: FeatureDeps): NotesCtx => ({
   store: deps.store,
   memoryRoot: deps.memoryRoot ?? defaultMemoryRoot(),
   definitions: deps.definitions,

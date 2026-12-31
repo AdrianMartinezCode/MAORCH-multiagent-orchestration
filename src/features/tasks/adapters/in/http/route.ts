@@ -11,11 +11,11 @@ import {
 } from "../../../../../adapters/in/http/sse.ts";
 import { cancelThread } from "../../../../../core/app/cancel.ts";
 import { RunReader } from "../../../../../core/app/queries/workflow-runs.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { CreateTaskCommand } from "../../../../../core/task/commands/create-task/create-task.command.ts";
 import { ReplyTaskCommand } from "../../../../../core/task/commands/reply-task/reply-task.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   const b = await c.req.json().catch(() => null);
@@ -29,7 +29,7 @@ function fail(c: Context, e: unknown) {
   throw e;
 }
 
-export function taskRoutes(app: Hono, deps: TaskServiceDeps): void {
+export function taskRoutes(app: Hono, deps: FeatureDeps): void {
   const { store } = deps;
   const pollMs = deps.pollMs ?? TASK_POLL_MS;
   // `workflow` and `step` are derived on the way out, never stored (ADR 0115).

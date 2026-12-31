@@ -5,8 +5,8 @@
 // nothing. Neither takes the item as an argument: the task's input names it.
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import type { ChainContext } from "../../../../../core/app/chain/types.ts";
-import type { TaskServiceDeps } from "../../../../../core/app/task-service.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { labelsEvals } from "../../../app/field.ts";
 import {
@@ -29,7 +29,7 @@ import { itemSource, traceSource } from "./item-tool.ts";
 
 /** The server's store, which a live label and its job are written through. */
 type LabelHub = {
-  store: Pick<TaskServiceDeps["store"], "transaction" | "evals">;
+  store: Pick<FeatureDeps["store"], "transaction" | "evals">;
 };
 
 let hub: LabelHub | null = null;
