@@ -1,16 +1,16 @@
 import type { Hono } from "hono";
 import type { EntityDeps } from "../../../core/app/act.ts";
+import { RunReader } from "../../../core/app/queries/workflow-runs.ts";
 import {
   conversationMessages,
   threadGraph,
-} from "../../../core/app/queries/graph.ts";
-import { instanceMetrics } from "../../../core/app/queries/instance-metrics.ts";
+} from "../../../core/message/domain/model/thread-graph.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import { instanceMetrics } from "../../../core/turn/domain/model/instance-metrics.ts";
 import {
   subagentRuns,
   threadSubagents,
-} from "../../../core/app/queries/subagents.ts";
-import { RunReader } from "../../../core/app/queries/workflow-runs.ts";
-import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+} from "../../../core/turn/domain/model/subagent.ts";
 import type {
   FeatureRepositories,
   Repositories,

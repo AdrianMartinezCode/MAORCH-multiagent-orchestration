@@ -1,5 +1,5 @@
-import type { Message } from "../../message/domain/model/message.ts";
-import type { SubagentUse } from "./subagents.ts";
+import type { SubagentUse } from "../../../turn/domain/model/subagent.ts";
+import type { Message } from "./message.ts";
 
 // The subconversation graph of one thread (ADR 0040, 0043), derived on read.
 
