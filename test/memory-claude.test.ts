@@ -13,9 +13,9 @@ import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ClaudePersonalNotesReader,
   defaultClaudeConfigDir,
-  fsClaudeNotes,
-} from "../src/features/memory/adapters/out/fs/claude-fs.ts";
+} from "../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
 import { NO_PROJECT, runMemoryTool } from "../src/features/memory/app/act.ts";
 import {
   bindClaudeNotes,
@@ -131,7 +131,7 @@ describe("claude reader", () => {
       "a.md": `${front("Testing", "How tests run", "feedback")}Run pnpm test.\n`,
       "b.md": `${front("Other", "Something", "bogus")}Body b.\n`,
     });
-    const src = fsClaudeNotes(cfg);
+    const src = new ClaudePersonalNotesReader(cfg);
     expect(src.projectsDir).toBe(join(cfg, "projects"));
     const r = src.notesFor(REPO);
     expect(r.exists).toBe(true);
@@ -158,7 +158,7 @@ describe("claude reader", () => {
       "bad.md": "---\nname: [oops\ndescription: x: y: z\n---\nbody here\n",
     });
     mkdirSync(join(notesDir(REPO), "folder.md"));
-    const r = fsClaudeNotes(cfg).notesFor(REPO);
+    const r = new ClaudePersonalNotesReader(cfg).notesFor(REPO);
     expect(r.notes.map((n) => [n.file, n.name, n.description, n.type])).toEqual(
       [
         ["bad.md", "bad", "", null],
@@ -170,7 +170,7 @@ describe("claude reader", () => {
   });
 
   it("reports a missing folder as empty without throwing", () => {
-    const r = fsClaudeNotes(cfg).notesFor("/h/none");
+    const r = new ClaudePersonalNotesReader(cfg).notesFor("/h/none");
     expect(r).toMatchObject({ exists: false, index: [], notes: [] });
   });
 });
@@ -199,7 +199,7 @@ describe("memory overview", () => {
     const orphan = join(memoryDir(mem, "b"), "projects", "orphan");
     topic(orphan, "lonely");
     claude(X, { "a.md": `${front("A", "about a", "user")}x\n` });
-    bindClaudeNotes(fsClaudeNotes(cfg));
+    bindClaudeNotes(new ClaudePersonalNotesReader(cfg));
     return key;
   }
 
@@ -240,7 +240,7 @@ describe("memory overview", () => {
     fixture();
     claude(REPO, { "MEMORY.md": "- [A](a.md) — h\n", "a.md": "text\n" });
     const before = snapshot(root);
-    const src = fsClaudeNotes(cfg);
+    const src = new ClaudePersonalNotesReader(cfg);
     src.notesFor(REPO);
     src.notesFor("/h/none");
     memoryOverview({ root: mem, agents, repos: [REPO, Y, "/h/none"] });
@@ -257,7 +257,7 @@ describe("recall with scope claude", () => {
       "a.md": `${front("Testing", "How tests run", "feedback")}Use pnpm, not npm.\n`,
       "b.md": `${front("B", "Other", "user")}Body b.\n`,
     });
-    bindClaudeNotes(fsClaudeNotes(cfg));
+    bindClaudeNotes(new ClaudePersonalNotesReader(cfg));
   });
 
   it("is parsed as a recall action and shown to the gate as [recall, claude]", () => {

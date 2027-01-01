@@ -8,15 +8,23 @@ import type { MessageQueue } from "../../../core/message/ports/out/message.queue
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Transactional } from "../../../ports/store/store.ts";
-import type { MemoryChangeRepos } from "../ports/out/note-change.repository.ts";
 import {
-  listTopics,
-  memoryFiles,
-  noteText,
-  readLegacy,
-  type Topic,
-} from "./files.ts";
+  type FoundNote,
+  type LocatedTopic,
+  matchesFilter,
+  type NoteFilter,
+  type NoteOrigin,
+  type NoteView,
+  noteId as noteIdOf,
+  noteTag,
+  noteViews,
+} from "../domain/model/note-view.ts";
+import type { MemoryScope } from "../domain/model/topic.ts";
+import type { MemoryChangeRepos } from "../ports/out/note-change.repository.ts";
+import { listTopics, memoryFiles, readLegacy } from "./files.ts";
 import { memoryDir } from "./names.ts";
+
+export type { FoundNote, NoteFilter, NoteView };
 
 /** What listing and changing notes read: the message and feedback a note's tag names, and the change records. */
 export type NotesStore = Pick<MessageQueue, "get"> &
@@ -37,49 +45,16 @@ export type NotesCtx = {
   agentsDir: string;
 };
 
-export type NoteView = {
-  id: string;
-  agent: string;
-  scope: "role" | "project";
-  project: { key: string; path: string | null } | null;
-  topic: string;
-  text: string;
-  origin_task: string | null;
-  created: string | null;
-  topic_modified: string | null;
-  read_only: boolean;
-  pending_change: string | null;
-};
+const digest = (text: string) => memoryFiles().digest(text);
 
-export type NoteFilter = {
-  scope?: "role" | "project";
-  project?: string;
-  topic?: string;
-};
-
-/** A note found by id, with what a write needs. */
-export type FoundNote = {
-  note: NoteView;
-  /** The note's line in the topic file, msg tag kept. */
-  line: string;
-  topic: Topic;
-  /** The scope folder holding the topic file. */
-  dir: string;
-};
-
-/** `n_` and 12 hex of a hash of where the note is and what it says: the same text gives the same id, an edit a new one. */
-export function noteId(
+/** The id of a note, hashed by the bound disk access. */
+export const noteId = (
   agent: string,
-  scope: "role" | "project",
+  scope: MemoryScope,
   projectKey: string | null,
   topic: string,
   text: string,
-): string {
-  const hash = memoryFiles().digest(
-    [agent, scope, projectKey ?? "", topic, text].join("\0"),
-  );
-  return `n_${hash.slice(0, 12)}`;
-}
+): string => noteIdOf(digest, agent, scope, projectKey, topic, text);
 
 /** The folders of one existing agent's notes; `not_found` for a name that is no agent (so `../x` never reaches a path). */
 export function agentFolders(
@@ -96,11 +71,8 @@ export function agentFolders(
 }
 
 /** Where a note of the tag came from: its task and when. */
-function origin(
-  store: NotesStore,
-  note: string,
-): { task: string | null; created: string | null } {
-  const tag = /<!-- msg:([^>]*?)\s*-->\s*$/.exec(note)?.[1];
+function origin(store: NotesStore, note: string): NoteOrigin {
+  const tag = noteTag(note);
   if (!tag) return { task: null, created: null };
   if (tag.startsWith("fb_")) {
     const fb = store.feedback?.get(tag);
@@ -114,15 +86,8 @@ function origin(
     : { task: null, created: null };
 }
 
-type Located = {
-  scope: "role" | "project";
-  project: { key: string; path: string | null } | null;
-  dir: string;
-  topic: Topic;
-};
-
 /** Every topic of one agent: legacy, role, then each project folder. */
-function locate(ctx: NotesCtx, agent: string): Located[] {
+function locate(ctx: NotesCtx, agent: string): LocatedTopic[] {
   const { memDir, agentDir } = agentFolders(ctx, agent);
   const legacy = readLegacy(agentDir);
   const role = join(memDir, "role");
@@ -149,35 +114,18 @@ function locate(ctx: NotesCtx, agent: string): Located[] {
   ];
 }
 
-function viewsOf(
+const viewsOf = (
   ctx: NotesCtx,
   agent: string,
-  at: Located,
+  at: LocatedTopic,
   pending: Map<string, string>,
-): { view: NoteView; note: string }[] {
-  const { scope, project, topic } = at;
-  return topic.notes.map((note) => {
-    const text = noteText(note);
-    const id = noteId(agent, scope, project?.key ?? null, topic.name, text);
-    const from = origin(ctx.store, note);
-    return {
-      note,
-      view: {
-        id,
-        agent,
-        scope,
-        project,
-        topic: topic.name,
-        text,
-        origin_task: from.task,
-        created: from.created,
-        topic_modified: topic.modified,
-        read_only: topic.readOnly === true,
-        pending_change: pending.get(id) ?? null,
-      },
-    };
+) =>
+  noteViews(at, {
+    agent,
+    digest,
+    originOf: (note) => origin(ctx.store, note),
+    pending,
   });
-}
 
 const pendingOf = (ctx: NotesCtx, agent: string) =>
   new Map(ctx.store.memoryChanges.pending(agent).map((c) => [c.noteId, c.id]));
@@ -190,12 +138,7 @@ export function listNotes(
 ): NoteView[] {
   const pending = pendingOf(ctx, agent);
   return locate(ctx, agent)
-    .filter(
-      (at) =>
-        (filter.scope === undefined || at.scope === filter.scope) &&
-        (filter.project === undefined || at.project?.key === filter.project) &&
-        (filter.topic === undefined || at.topic.name === filter.topic),
-    )
+    .filter((at) => matchesFilter(at, filter))
     .flatMap((at) => viewsOf(ctx, agent, at, pending).map((v) => v.view));
 }
 

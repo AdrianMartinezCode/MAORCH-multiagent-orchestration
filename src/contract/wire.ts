@@ -14,10 +14,10 @@ export type { InstanceMetrics } from "../core/turn/domain/model/instance-metrics
 export type { LiveTurn } from "../core/turn/domain/model/live-turn.ts";
 export type { TurnMetrics } from "../core/turn/domain/model/turn-metrics.ts";
 
-import type { MemoryView } from "../features/memory/app/view.ts";
+import type { MemoryView } from "../features/memory/domain/model/agent-memory.ts";
 
-export type { MemoryOverview } from "../features/memory/app/overview.ts";
-export type { MemoryTopicView } from "../features/memory/app/view.ts";
+export type { MemoryTopicView } from "../features/memory/domain/model/agent-memory.ts";
+export type { MemoryOverview } from "../features/memory/domain/model/memory-overview.ts";
 export type {
   ClaudeIndexEntry,
   ClaudeNote,

@@ -11,6 +11,9 @@ export type Topic = {
   readOnly?: boolean;
 };
 
+/** Role notes hold in any project; project notes in one repo only (ADR 0125). */
+export type MemoryScope = "role" | "project";
+
 /** One project folder of an agent's memory. */
 export type ProjectFolder = {
   key: string;
@@ -18,3 +21,49 @@ export type ProjectFolder = {
   /** The repo path in the folder's `.path`, or null. */
   path: string | null;
 };
+
+const TAG = /\s*<!-- msg:[^>]*-->\s*$/;
+
+/** A note without its msg tag. */
+export const noteText = (note: string) => note.replace(TAG, "").trim();
+
+/**
+ * Every non-empty line of the old MEMORY.md, headings and prose included,
+ * with a leading `- ` or `* ` bullet dropped, so an import loses nothing.
+ */
+export const legacyLines = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l !== "")
+    .map((l) => l.replace(/^[-*]\s+/, ""));
+
+/** The topic with the note; the same topic when one with that text is there. */
+export function addNote(topic: Topic, note: string, tag?: string): Topic {
+  const text = noteText(note);
+  if (topic.notes.some((n) => noteText(n) === text)) return topic;
+  const line = tag ? `${text} <!-- msg:${tag} -->` : text;
+  return { ...topic, notes: [...topic.notes, line] };
+}
+
+/** The notes whose text contains `part`, as they are stored. */
+export const matchingNotes = (topic: Topic, part: string) =>
+  topic.notes.filter((n) => noteText(n).includes(part));
+
+/**
+ * The texts of the notes that contain `part`, and the topic without the note
+ * when only one does; the same topic otherwise.
+ */
+export function removeNote(
+  topic: Topic,
+  part: string,
+): { topic: Topic; hits: string[] } {
+  const hits = matchingNotes(topic, part);
+  return {
+    topic:
+      hits.length === 1
+        ? { ...topic, notes: topic.notes.filter((n) => n !== hits[0]) }
+        : topic,
+    hits: hits.map(noteText),
+  };
+}

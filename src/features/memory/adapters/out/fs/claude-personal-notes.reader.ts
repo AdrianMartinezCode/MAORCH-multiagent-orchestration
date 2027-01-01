@@ -46,28 +46,31 @@ function readIndex(dir: string): ClaudeNotes["index"] {
 }
 
 /** Read-only notes of the repos under `<configDir>/projects`. */
-export function fsClaudeNotes(configDir: string): PersonalNotesReader {
-  const projectsDir = join(configDir, "projects");
-  return {
-    projectsDir,
-    notesFor(repo) {
-      const dir = join(projectsDir, encodeProjectPath(repo), "memory");
-      const empty = { project: repo, dir, exists: false, index: [], notes: [] };
-      try {
-        if (!existsSync(dir)) return empty;
-        const files = readdirSync(dir)
-          .filter((f) => f.endsWith(".md") && f !== INDEX)
-          .sort();
-        return {
-          project: repo,
-          dir,
-          exists: true,
-          index: readIndex(dir),
-          notes: files.flatMap((f) => readNote(dir, f)),
-        };
-      } catch {
-        return empty;
-      }
-    },
-  };
+export class ClaudePersonalNotesReader implements PersonalNotesReader {
+  /** Without `configDir`, the environment is read at each use, not here. */
+  constructor(private readonly configDir?: string) {}
+
+  get projectsDir(): string {
+    return join(this.configDir ?? defaultClaudeConfigDir(), "projects");
+  }
+
+  notesFor(repo: string): ClaudeNotes {
+    const dir = join(this.projectsDir, encodeProjectPath(repo), "memory");
+    const empty = { project: repo, dir, exists: false, index: [], notes: [] };
+    try {
+      if (!existsSync(dir)) return empty;
+      const files = readdirSync(dir)
+        .filter((f) => f.endsWith(".md") && f !== INDEX)
+        .sort();
+      return {
+        project: repo,
+        dir,
+        exists: true,
+        index: readIndex(dir),
+        notes: files.flatMap((f) => readNote(dir, f)),
+      };
+    } catch {
+      return empty;
+    }
+  }
 }
