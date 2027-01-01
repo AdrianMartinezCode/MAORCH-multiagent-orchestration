@@ -1,0 +1,303 @@
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import {
+  planSweep,
+  type SweepPlan,
+} from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+
+// An item built on the commits of a held one: a push of it would publish them
+// too (docs/plan/worktree-sweep/spec.md, "Holds").
+
+const DAY = 24 * 60 * 60 * 1000;
+
+let root: string;
+let origin: string;
+let repo: string;
+let agents: string;
+let trees: string;
+let store: SqliteStore;
+let marker: string;
+let oldPath: string | undefined;
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
+
+function write(cwd: string, path: string, text: string) {
+  mkdirSync(dirname(join(cwd, path)), { recursive: true });
+  writeFileSync(join(cwd, path), text);
+}
+
+/** Commits a new file of that name and returns the sha. */
+function commit(cwd: string, name: string): string {
+  write(cwd, `${name}.txt`, `${name}\n`);
+  git(cwd, "add", "-A");
+  git(cwd, "commit", "-qm", name);
+  return git(cwd, "rev-parse", "HEAD");
+}
+
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), "sweep-stacked-")));
+  origin = join(root, "origin.git");
+  repo = join(root, "repo");
+  agents = join(root, "agents");
+  trees = join(root, "worktrees");
+  // No test may reach the real `gh`.
+  marker = join(root, "real-gh-called");
+  const guard = join(root, "guard");
+  write(guard, "gh", `#!/bin/sh\necho x >> "${marker}"\nexit 1\n`);
+  chmodSync(join(guard, "gh"), 0o755);
+  oldPath = process.env.PATH;
+  process.env.PATH = `${guard}:${oldPath}`;
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  git(root, "clone", "-q", origin, repo);
+  git(repo, "config", "user.name", "t");
+  git(repo, "config", "user.email", "t@t");
+  git(repo, "config", "commit.gpgsign", "false");
+  git(repo, "checkout", "-q", "-b", "main");
+  commit(repo, "init");
+  git(repo, "push", "-q", "origin", "main");
+  write(
+    agents,
+    join("res", "agent.md"),
+    "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
+  );
+  store = new SqliteStore(join(root, "agents.db"));
+});
+afterEach(() => {
+  process.env.PATH = oldPath;
+  const called = existsSync(marker);
+  store.close();
+  rmSync(root, { recursive: true, force: true });
+  expect(called).toBe(false);
+});
+
+const flag = (args: readonly string[], name: string) =>
+  args[args.indexOf(name) + 1] ?? "";
+
+/** A private repo on a `gh` with `others` sweep pull requests open already. */
+function fakeGh(others = 0): Gh {
+  const pr = (number: number, headRefOid: string, headRefName: string) => ({
+    number,
+    state: "OPEN",
+    headRefOid,
+    headRefName,
+    baseRefName: "main",
+    mergeCommit: null,
+    mergedAt: null,
+  });
+  const prs = Array.from({ length: others }, (_, i) =>
+    pr(i + 1, git(origin, "rev-parse", "main"), `agentbus/other-${i}`),
+  );
+  return async (args) => {
+    if (args[0] === "repo") return JSON.stringify({ isPrivate: true });
+    if (args[1] !== "create") return JSON.stringify(prs);
+    const head = flag(args, "--head");
+    const sha = git(origin, "rev-parse", `refs/heads/${head}`);
+    prs.push(pr(prs.length + 1, sha, head));
+    return `https://example.invalid/pull/${prs.length}\n`;
+  };
+}
+
+const now = () => Date.now() + 30 * DAY;
+
+type Item = { id: string; wt: string; folder: string };
+
+/** Completed tasks of their own trees, in the order the sweep takes them. */
+function items(count: number): Item[] {
+  return Array.from({ length: count }, () => {
+    const { id } = seedTask(store.tasks, {
+      agent: "res",
+      requestedBy: "human",
+      input: "do it",
+      workspace: repo,
+    });
+    moveTask(store.tasks, id, "working");
+    moveTask(store.tasks, id, "completed");
+    const wt = ensureWorktree("res", repo, trees, `task:${id}`);
+    return { id, wt, folder: `res@task@${id}` };
+  }).sort((a, b) => a.folder.localeCompare(b.folder));
+}
+
+/** X with a commit, and Y, of another task tree, with its own on top of it. */
+function stacked() {
+  const [y, x] = items(2) as [Item, Item];
+  const below = commit(x.wt, "x");
+  git(y.wt, "reset", "-q", "--hard", below);
+  return { x, y, below, top: commit(y.wt, "y") };
+}
+
+/** A message waits in the item's thread. */
+const hold = (item: Item) =>
+  enqueue(store, {
+    thread: `task:${item.id}`,
+    from: "human",
+    to: "res",
+    kind: "tell",
+    body: "q",
+    hops: 0,
+  });
+
+/** The one waiting message is done. */
+function endHold() {
+  const claimed = store.claimNext();
+  if (!claimed) throw new Error("no message waits");
+  store.complete(claimed.id);
+}
+
+const plan = (gh: Gh) =>
+  planSweep({
+    store,
+    specs: () => fsProject(agents).agents.all(),
+    worktreesDir: trees,
+    gh,
+    fetch: true,
+    now,
+  });
+
+const apply = (planned: SweepPlan, gh: Gh) =>
+  applySweep(
+    {
+      store,
+      gh,
+      filesDir: join(root, "files"),
+      reportPath: join(root, "report.jsonl"),
+      now,
+    },
+    planned,
+  );
+
+const of = <T extends { folder: string }>(
+  list: readonly T[],
+  item: Item,
+): T => {
+  const found = list.find((i) => i.folder === item.folder);
+  if (!found) throw new Error(`no ${item.folder}`);
+  return found;
+};
+
+/** The commits on the remote that its default branch lacks. */
+const published = () =>
+  git(origin, "rev-list", "--all", "^main").split("\n").filter(Boolean);
+
+describe("an item built on a held item's commits", () => {
+  it("waits, names the held item and publishes nothing", async () => {
+    const { x, y, below } = stacked();
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    await apply(planned, gh);
+
+    expect({
+      plan: of(planned.items, y).action,
+      published: published(),
+    }).toEqual({ plan: "wait", published: [] });
+    const { reason } = of(planned.items, y);
+    expect(reason).toContain(below.slice(0, 7));
+    expect(reason).toContain(x.folder);
+    expect(reason).toContain("a message in its thread is queued");
+  });
+
+  it("goes at the next sweep once the hold ended", async () => {
+    const { x, y, below, top } = stacked();
+    hold(x);
+    const gh = fakeGh();
+    await apply(await plan(gh), gh);
+    expect(published()).toEqual([]);
+
+    endHold();
+    const { entries } = await apply(await plan(gh), gh);
+
+    expect(of(entries, y).action).toBe("pr-opened");
+    expect(of(entries, x).action).toBe("waiting");
+    expect(published().sort()).toEqual([below, top].sort());
+  });
+
+  it("waits when the held item went on after it was built on", async () => {
+    const { x, y } = stacked();
+    commit(x.wt, "x2");
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    await apply(planned, gh);
+
+    expect(of(planned.items, y).action).toBe("wait");
+    expect(published()).toEqual([]);
+  });
+
+  it("does not wait for a held commit on the default branch", async () => {
+    const { x, y, top } = stacked();
+    git(x.wt, "push", "-q", "origin", "HEAD:refs/heads/main");
+    hold(x);
+    const gh = fakeGh();
+
+    const { entries } = await apply(await plan(gh), gh);
+
+    expect(of(entries, y).action).toBe("pr-opened");
+    expect(published()).toEqual([top]);
+  });
+
+  it("does not wait for a held commit on another remote branch", async () => {
+    const { x, y, below, top } = stacked();
+    git(x.wt, "push", "-q", "origin", "HEAD:refs/heads/feature-x");
+    hold(x);
+    const gh = fakeGh();
+
+    const { entries } = await apply(await plan(gh), gh);
+
+    expect(of(entries, y).action).toBe("pr-opened");
+    expect(published().sort()).toEqual([below, top].sort());
+  });
+
+  it("waits when the hold starts between the plan and the push", async () => {
+    const { x, y } = stacked();
+    const gh = fakeGh();
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+
+    hold(x);
+    const { entries } = await apply(planned, gh);
+
+    expect(published()).toEqual([]);
+    const entry = of(entries, y);
+    expect(entry.action).toBe("waiting");
+    expect(entry.reason).toContain(x.folder);
+    // It was not tried, so it loses no turn for a slot.
+    expect(entry.noPr).toBeUndefined();
+  });
+
+  it("takes no pull request slot while it waits", async () => {
+    // Y comes first in folder order, so it would take the last slot.
+    const [y, x, free] = items(3) as [Item, Item, Item];
+    git(y.wt, "reset", "-q", "--hard", commit(x.wt, "x"));
+    commit(y.wt, "y");
+    commit(free.wt, "free");
+    hold(x);
+
+    const planned = await plan(fakeGh(4));
+
+    expect([y, free].map((i) => of(planned.items, i).action)).toEqual([
+      "wait",
+      "push-pr",
+    ]);
+  });
+});
