@@ -1,5 +1,6 @@
 // The plan of a task, for `GET /api/tasks/:id/plan` and `pnpm cli plan`.
 
+import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListSubtasksPort } from "../../../../core/task/ports/in/list-subtasks.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
@@ -36,8 +37,9 @@ export class FindTaskPlanUseCase implements FindTaskPlanPort {
     if (!workflow) return undefined;
     try {
       return readAdaptive(workflow);
-    } catch {
-      return undefined;
+    } catch (e) {
+      if (e instanceof AgentConfigError) return undefined;
+      throw e;
     }
   }
 }
