@@ -230,12 +230,25 @@ export function folderBlockers(
   ];
 }
 
-/**
- * The local branches the sweep does not take: holding a commit keeps it, and
- * what they reach is no held item's own.
- */
+/** The local branches the sweep does not take: holding a commit keeps it. */
 export const ownBranches = (repo: LocalRepo, agents: readonly AgentId[]) =>
   repo.branches.filter((b) => !agentbusBranch(b.name, agents));
+
+/**
+ * The own branches that no item's worktree has checked out: what they reach is
+ * no held item's own. An item's agent may have made the others itself.
+ */
+export function workspaceBranches(
+  repo: LocalRepo,
+  agents: readonly AgentId[],
+  items: readonly SweepItem[],
+): Branch[] {
+  const paths = new Set(items.map((item) => item.path));
+  const inItems = new Set(
+    repo.worktrees.filter((w) => paths.has(w.path)).map((w) => w.branch),
+  );
+  return ownBranches(repo, agents).filter((b) => !inItems.has(b.name));
+}
 
 /** The instance and static worktrees and `agent/` branches of one repo. */
 async function findItems(
@@ -762,7 +775,7 @@ async function planRepo(
       commonDir,
       remote,
       items,
-      ownBranches(repo, agents),
+      workspaceBranches(repo, agents, [...items, ...statics]),
     );
     oneRequestPerCommit(items, instances, remote, triedAt, heldInside);
     sayWhyHolderStays(items, instances);

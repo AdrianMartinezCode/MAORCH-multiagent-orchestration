@@ -47,6 +47,7 @@ import {
   type SweepStore,
   type SweepTip,
   scannedPush,
+  workspaceBranches,
 } from "./sweep-plan.ts";
 import { markRemoving } from "./worktree.ts";
 
@@ -175,7 +176,7 @@ async function othersHeld(
     dir,
     remote,
     [sha, ...others.flatMap((o) => o.tips.map((t) => t.sha))],
-    ownBranches(local, agents),
+    workspaceBranches(local, agents, items),
   );
   const pushed = publishedBy(sha);
   const sharing = others.flatMap((other) => {

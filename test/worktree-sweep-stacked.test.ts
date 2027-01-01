@@ -388,3 +388,74 @@ describe("an item built on the commits a held item inherited", () => {
     expect(published()).toEqual([]);
   });
 });
+
+// A branch checked out in an item's worktree is the item's, not the
+// workspace's own.
+describe("an item built on a branch a held item's agent made", () => {
+  /** X commits on a branch of its own naming, and Y builds on that commit. */
+  function switched() {
+    const [y, x] = items(2) as [Item, Item];
+    git(x.wt, "switch", "-q", "-c", "fix-login");
+    const below = commit(x.wt, "x");
+    git(y.wt, "reset", "-q", "--hard", below);
+    commit(y.wt, "y");
+    return { x, y, below };
+  }
+
+  it("waits for the held commit on the branch its agent switched to", async () => {
+    const { x, y, below } = switched();
+    hold(x);
+
+    const planned = await plan(fakeGh());
+
+    expect(of(planned.items, y).action).toBe("wait");
+    const { reason } = of(planned.items, y);
+    expect(reason).toContain(below.slice(0, 7));
+    expect(reason).toContain(x.folder);
+  });
+
+  it("waits when the hold on the switched item starts after the plan", async () => {
+    const { x, y } = switched();
+    const gh = fakeGh();
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+
+    hold(x);
+    const { entries } = await apply(planned, gh);
+
+    const entry = of(entries, y);
+    expect(entry.action).toBe("waiting");
+    expect(entry.reason).toContain(x.folder);
+    expect(published()).toEqual([]);
+  });
+
+  it("waits when the held item switched branch after the plan", async () => {
+    const { x, y } = stacked();
+    const gh = fakeGh();
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+
+    git(x.wt, "switch", "-q", "-c", "fix-login");
+    hold(x);
+    const { entries } = await apply(planned, gh);
+
+    expect(of(entries, y).action).toBe("waiting");
+    expect(published()).toEqual([]);
+  });
+
+  it("does not wait for a held commit merged into a human's branch", async () => {
+    const { x, y, below, top } = stacked();
+    const human = join(root, "human");
+    git(repo, "worktree", "add", "-q", "-b", "claude/topic", human, "main");
+    git(human, "merge", "-q", "--no-edit", below);
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+    const { entries } = await apply(planned, gh);
+
+    expect(of(entries, y).action).toBe("pr-opened");
+    expect(published().sort()).toEqual([below, top].sort());
+  });
+});
