@@ -18,53 +18,72 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
-import type {
-  PluginRoot,
-  PluginRoots,
-} from "../src/core/plugin/domain/model/plugin-root.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
 import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
 import { fsProject } from "./support/agents.ts";
 
-// The gate reads every spec on each decision; reading the agents/ folder
-// thousands of times takes minutes, so it is read once here and shared.
-// The gate reads them with loadAllSpecs (core and plugins), which does not
-// call the exported loadSpecs, so both are cached.
-vi.mock("../src/adapters/out/definitions/agents.ts", async (importOriginal) => {
-  const real =
-    await importOriginal<
-      typeof import("../src/adapters/out/definitions/agents.ts")
-    >();
-  const cache = new Map<string, AgentSpec[]>();
-  const cached = (key: string, read: () => AgentSpec[]): AgentSpec[] => {
-    let specs = cache.get(key);
-    if (!specs) {
-      specs = read();
-      cache.set(key, specs);
+// On each decision the gate checks every definition file for a change and
+// parses the `rules:` lists again: most of a decision's time, and about 9000
+// decisions are asked here over folders that do not change (ADR 0216). So both
+// are read once per gate, by the real code. That an edit applies on the next
+// decision is checked in spec-cache, prolog-gate and rule-assignments-gate
+// tests. The shared values are frozen: a decision that changed one would throw
+// and be recorded as rules_error/0, not leak into the next.
+const { deepFreeze } = vi.hoisted(() => {
+  const deepFreeze = <T>(value: T): T => {
+    if (typeof value === "object" && value !== null) {
+      Object.freeze(value);
+      for (const inner of Object.values(value)) deepFreeze(inner);
     }
-    return specs;
+    return value;
   };
-  return {
-    ...real,
-    loadSpecs: (root: string, memoryRoot?: string) =>
-      cached(`specs\n${root}\n${memoryRoot ?? ""}`, () =>
-        real.loadSpecs(root, memoryRoot),
-      ),
-    loadAllSpecs: (
-      root: string,
-      pluginRoots: PluginRoots,
-      memoryRoot?: string,
-    ) => {
-      const roots =
-        typeof pluginRoots === "function" ? pluginRoots() : pluginRoots;
-      return cached(
-        `all\n${root}\n${memoryRoot ?? ""}\n${JSON.stringify(roots)}`,
-        () => real.loadAllSpecs(root, roots, memoryRoot),
-      );
-    },
-  };
+  return { deepFreeze };
 });
+
+vi.mock(
+  "../src/adapters/out/definitions/spec-cache.ts",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../src/adapters/out/definitions/spec-cache.ts")
+      >();
+    const specLoader: typeof real.specLoader = (...args) => {
+      const load = real.specLoader(...args);
+      let specs: AgentSpec[] | undefined;
+      return () => {
+        specs ??= deepFreeze(load());
+        return specs;
+      };
+    };
+    return { ...real, specLoader };
+  },
+);
+
+vi.mock(
+  "../src/adapters/out/definitions/rule-assignments.ts",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../src/adapters/out/definitions/rule-assignments.ts")
+      >();
+    const cache = new Map<
+      string,
+      ReturnType<typeof real.loadRuleAssignments>
+    >();
+    const loadRuleAssignments: typeof real.loadRuleAssignments = (...args) => {
+      const key = JSON.stringify(args);
+      let found = cache.get(key);
+      if (!found) {
+        found = deepFreeze(real.loadRuleAssignments(...args));
+        cache.set(key, found);
+      }
+      return found;
+    };
+    return { ...real, loadRuleAssignments };
+  },
+);
 
 const PLUGIN_FIXTURE = join(
   import.meta.dirname,
@@ -100,8 +119,8 @@ describe("the gate's decisions over the real agents/ and teams/", () => {
     expect(specs.length).toBeGreaterThan(10);
   });
 
-  // One agent is asked about 300 cases, about 15 s on a quiet machine and over
-  // a minute on a busy one, so its cases go in tests of CHUNK each. Each chunk
+  // One agent is asked about 300 cases, a few seconds in all but more on a busy
+  // machine, so its cases go in tests of CHUNK each. Each chunk
   // compares its answers with its part of the agent's entry, and one more test
   // per agent compares the entry's case names with the cases asked, so a case
   // missing from or extra in the file fails whichever chunk runs alone.
