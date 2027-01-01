@@ -147,7 +147,7 @@ const section = (workspace: string | undefined) =>
       ...(workspace && { workspace }),
     } as unknown as AgentSpec,
     {
-      store: { tasks: { ofThread: () => null } },
+      tasks: { ofThread: () => null },
       thread: "t-main",
       memoryRoot,
     } as unknown as TurnContext,
