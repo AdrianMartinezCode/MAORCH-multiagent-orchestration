@@ -204,6 +204,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0206](0206-entity-first-code-standards.md) | Entity-first layout (supersedes the folder layout of 0142), one class per use case behind an in port, ports named by kind, zod at the edge, injection by hand; the standards are in [docs/standards](../standards/README.md) |
 | [0208](0208-sweep-push-runs-hooks.md) | The sweep pushes from the main checkout so the `pre-push` hook runs, never from the item's worktree; it keeps the item when a configured hooks folder is missing there or only the item's worktree has the hook (extends 0203) |
 | [0209](0209-reviewer-works-alone.md) | The `reviewer` works alone, without `bug-hunter` and `finding-validator` (a benchmark on six changes: as many bugs for less money); one review by default, two merged ones for a risky change, listed in team `dev`'s charter; no limit raised; amends 0076, 0086 and 0127 |
+| [0211](0211-one-full-suite-and-a-docs-check.md) | A full `pnpm test` takes a per-user `flock`, so one full suite runs on the machine at a time, and `pnpm check:docs` checks a docs-only change without it; extends 0201 |
 
 ## Template
 
