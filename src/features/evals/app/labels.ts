@@ -5,44 +5,17 @@ import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import { LabelError } from "../domain/errors/label.error.ts";
 import {
-  type CalibrationPair,
   type CalibrationRow,
-  calibrate,
-  isHumanLabel,
   type LabelQueueItem,
+  calibrationRows as rowsOf,
 } from "../domain/model/calibration.ts";
 import { cutMiddle, type Split, splitOf } from "../domain/model/judge.ts";
-import type {
-  CalibrationBasisOf,
-  IsCalibrated,
-} from "../domain/model/run-view.ts";
-import type { EvalsStore, ResolvedLabel } from "../ports/store.ts";
+import type { EvalsStore } from "../ports/store.ts";
 
-const judgeKey = (rubric: string, sha: string, model: string): string =>
-  [rubric, sha, model].join("\0");
-
-/** Whether a judge (rubric, version, model) is calibrated, from the rows of `calibrationRows`. */
-export function calibrationLookup(rows: CalibrationRow[]): IsCalibrated {
-  const calibrated = new Set(
-    rows
-      .filter((r) => r.calibrated)
-      .map((r) => judgeKey(r.rubric, r.rubricSha, r.judgeModel)),
-  );
-  return (rubric, sha, model) => calibrated.has(judgeKey(rubric, sha, model));
-}
-
-/** Whose labels calibrated a judge, from the same rows. */
-export function calibrationBasisLookup(
-  rows: CalibrationRow[],
-): CalibrationBasisOf {
-  const basis = new Map(
-    rows
-      .filter((r) => r.calibrated)
-      .map((r) => [judgeKey(r.rubric, r.rubricSha, r.judgeModel), r.basis]),
-  );
-  return (rubric, sha, model) =>
-    basis.get(judgeKey(rubric, sha, model)) ?? undefined;
-}
+export {
+  calibrationBasisLookup,
+  calibrationLookup,
+} from "../domain/model/calibration.ts";
 
 export type LabelDeps = {
   store: Pick<
@@ -223,67 +196,14 @@ export function labelQueueView(
   };
 }
 
-/**
- * One row per rubric, rubric version and judge model that has judged
- * anything: the judge's latest verdict of each task against the task's label,
- * on the dev split only. In order: the human's label, then the user's rating
- * (`overall` only), then an agent's label. The first two pair with every rubric
- * version; an agent's pairs only with the version it was made against.
- */
+/** The calibration of every judge (domain/model/calibration.ts), from the store's rows. */
 export function calibrationRows(
   deps: { store: Pick<EvalsStore, "labels" | "judgedItems"> },
   rubric?: string,
 ): CalibrationRow[] {
-  const dev = new Map<string, ResolvedLabel>();
-  for (const l of deps.store.labels(rubric)) {
-    if (l.split === "dev") dev.set(`${l.taskId}\0${l.rubric}`, l);
-  }
-  const groups = new Map<
-    string,
-    {
-      rubric: string;
-      rubricSha: string;
-      judgeModel: string;
-      pairs: CalibrationPair[];
-    }
-  >();
-  for (const j of deps.store.judgedItems(
-    rubric === undefined ? {} : { rubric },
-  )) {
-    const key = [j.rubric, j.rubricSha, j.judgeModel].join("\0");
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        rubric: j.rubric,
-        rubricSha: j.rubricSha,
-        judgeModel: j.judgeModel,
-        pairs: [],
-      };
-      groups.set(key, group);
-    }
-    const found = dev.get(`${j.taskId}\0${j.rubric}`);
-    // `rating` is set only behind an agent's label, so it wins over that one.
-    const label =
-      found?.rating ??
-      (found && (isHumanLabel(found.by) || found.rubricSha === j.rubricSha)
-        ? found
-        : undefined);
-    if (label) {
-      group.pairs.push({
-        taskId: j.taskId,
-        judge: j.verdict,
-        label: label.verdict,
-        by: label.by,
-        ...(label.model && { model: label.model }),
-      });
-    }
-  }
-  return [...groups.values()]
-    .map(({ pairs, ...id }) => ({ ...id, ...calibrate(pairs) }))
-    .sort(
-      (a, b) =>
-        a.rubric.localeCompare(b.rubric) ||
-        a.rubricSha.localeCompare(b.rubricSha) ||
-        a.judgeModel.localeCompare(b.judgeModel),
-    );
+  const labels = deps.store.labels(rubric);
+  return rowsOf(
+    labels,
+    deps.store.judgedItems(rubric === undefined ? {} : { rubric }),
+  );
 }

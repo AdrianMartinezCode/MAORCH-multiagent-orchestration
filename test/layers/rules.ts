@@ -302,6 +302,8 @@ function coreMayImport(
         (own &&
           (to.layer === "ports" ||
             (to.layer === from.layer && to.useCase === from.useCase))) ||
+        // The use cases of the feature share the one registry kept beside them.
+        (own && REGISTRIES_OUTSIDE_ENGINE.includes(target)) ||
         (isOutPort(to) && listed())
       );
     case "engine":
@@ -568,6 +570,14 @@ function folderNeeds(
   return undefined;
 }
 
+/**
+ * The one registry written as an exception in docs/standards/components.md:
+ * evals runs work of its own beyond a call.
+ */
+const REGISTRIES_OUTSIDE_ENGINE = [
+  "src/features/evals/commands/start-eval-run/eval-run.registry.ts",
+];
+
 /** Whether a file with this dot suffix belongs at `place`. */
 function suffixFits(suffix: string, place: Place): boolean {
   const { layer, side } = place;
@@ -770,7 +780,11 @@ function namingViolations(
     out.push(`suffix: ${file} -> none`);
   } else if (needs) {
     out.push(`folder: ${file} -> ${needs}`);
-  } else if (suffix && !suffixFits(suffix, place)) {
+  } else if (
+    suffix &&
+    !suffixFits(suffix, place) &&
+    !REGISTRIES_OUTSIDE_ENGINE.includes(file)
+  ) {
     out.push(`suffix: ${file} -> ${suffix}`);
   } else {
     const required = requiredExport(name, suffix);

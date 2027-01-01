@@ -3,23 +3,13 @@
 // It is registered as a feature action so the gate can name it, and offered to
 // no agent: an agent that names it is denied by `eval_check/2` (rules/features/evals.pl).
 import type { FeatureAction, FeatureTool } from "../../types.ts";
+import { type EvalCheck, evalCheck } from "../domain/model/eval-check.ts";
 
-export type EvalCheck = {
-  kind: "eval_check";
-  /** The agent or `team:<id>` under test. */
-  target: string;
-  /** The command, with its whitespace squashed. */
-  command: string;
-};
+export type { EvalCheck } from "../domain/model/eval-check.ts";
 
-/** The action for `command`, whitespace squashed the way the Bash rules read it. */
+/** The action for `command`, as the chain takes a feature's action. */
 export function evalCheckAction(target: string, command: string) {
-  const squashed = command.trim().replace(/\s+/g, " ");
-  return {
-    kind: "eval_check",
-    target,
-    command: squashed,
-  } as unknown as FeatureAction;
+  return evalCheck(target, command) as unknown as FeatureAction;
 }
 
 const asCheck = (a: FeatureAction) => a as unknown as EvalCheck;

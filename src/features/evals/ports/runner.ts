@@ -1,57 +1,18 @@
-// What the suite runner needs from outside (ADR 0162 §2, §4): git, trial
-// workspaces, the task service and commands. Time and ids are the core's
-// `Clock` and `IdGenerator` ports. The runner is app/runner.ts; adapters/ has the real ones.
-import type { EvalCase, Workspace } from "../domain/model/case.ts";
+// What the old suite runner (app/runner.ts) needs from outside (ADR 0162 §2,
+// §4). The use cases ask the ports of ports/out/ and the task ports of core
+// instead; this goes with app/.
 import type { EvalItem } from "../domain/model/judge.ts";
 import type { Rubric } from "../domain/model/rubric.ts";
+import type { EvalVersionGateway } from "./out/eval-version.gateway.ts";
+import type { TrialWorkspaceGateway } from "./out/trial-workspace.gateway.ts";
 
-/** A trial's own repo: a fresh one-commit repo from a fixture, or a worktree of a repo at a ref. */
-export type TrialWorkspace = {
-  /** The repo top the trial's task works in. */
-  path: string;
-  /** The commit the trial starts at: what a diff is read against. */
-  baseSha: string;
-  /** The repo a `repo:` workspace is a worktree of. */
-  source?: string;
-};
+export type { TrialWorkspace } from "./out/trial-workspace.gateway.ts";
 
-export interface EvalWorkspaces {
-  /** A fresh workspace for one trial; throws with the reason when it cannot be made. */
-  create(req: {
-    runId: string;
-    caseId: string;
-    trial: number;
-    workspace: Workspace;
-  }): Promise<TrialWorkspace>;
-  /**
-   * Removes the workspace and the worktree the task's agent made in it
-   * (`taskWorkdir`, none when it never ran). Never throws.
-   */
-  cleanup(ws: TrialWorkspace, taskWorkdir: string | null): Promise<void>;
-}
+export type EvalWorkspaces = Pick<TrialWorkspaceGateway, "create" | "cleanup">;
 
-/**
- * The cases of `target` at a git ref of the server repository, with the commit
- * and the tree they came from; the error says why the ref could not be read.
- */
-export type CasesAt = (
-  ref: string,
-  target: string,
-) => { cases: EvalCase[]; sha: string; tree: string } | { error: string };
+export type CasesAt = EvalVersionGateway["casesAt"];
 
-export interface EvalGit {
-  /**
-   * The commit the repo of `dir` is at (what its case files are read from), its
-   * tree, and whether `dir` holds uncommitted changes (ADR 0168 §2).
-   */
-  version(dir: string): {
-    sha: string | null;
-    tree?: string | null;
-    dirty: boolean;
-  };
-  /** Paths changed in `dir` against `baseSha`: commits, edits and new files. */
-  changedFiles(dir: string, baseSha: string): Promise<string[]>;
-}
+export type EvalGit = Pick<EvalVersionGateway, "version" | "changedFiles">;
 
 export type TaskSnapshot = {
   state: string;

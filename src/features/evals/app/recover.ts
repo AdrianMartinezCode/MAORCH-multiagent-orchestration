@@ -3,6 +3,7 @@
 // finish, so it is marked `interrupted`. A live pid, another host's run and a run
 // from before v21 (no pid) are left alone.
 import type { Clock } from "../../../core/shared/clock.ts";
+import { isDeadRun } from "../domain/model/eval-run.ts";
 import type { EvalRunRepository } from "../ports/out/eval-run.repository.ts";
 
 export type RecoverDeps = {
@@ -17,8 +18,7 @@ export function markInterrupted(deps: RecoverDeps): string[] {
   const endedAt = new Date(deps.clock.now()).toISOString();
   const marked: string[] = [];
   for (const run of deps.evalRuns.running()) {
-    if (run.pid === null || run.host !== deps.proc.host) continue;
-    if (deps.proc.alive(run.pid)) continue;
+    if (!isDeadRun(run, deps.proc)) continue;
     deps.evalRuns.interrupt(run.id, endedAt);
     marked.push(run.id);
   }

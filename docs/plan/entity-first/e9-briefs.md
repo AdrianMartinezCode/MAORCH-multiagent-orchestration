@@ -72,7 +72,7 @@ After slice 1. Check first that `src/features/evals/ports/out/eval-run.repositor
    - `run-trial`: one trial, today's `runTrial`, with its checks and grades.
    - `await-eval-task`: waits for a task until it is final or the time is over, then cancels it if it is not; answers the state, result and cost it saw before that. `run-trial` and `judge-item` share it.
    - `judge-item`, `judge-sample`: today's order of checks, cache keys, caps and parallel limit. The limit is a constructor value from `main`: the server's `parallel`, else 4.
-   - `tell-run-starter`: takes the wait and queues the message in one `UnitOfWork`, then publishes.
+   - `tell-run-end`: takes the wait and queues the message in one `UnitOfWork`, then publishes.
    - `cancel-eval-run`: today's four refusals in today's order, then marks the run and cancels the task in flight without waiting for it.
    - `recover-eval-runs`: marks this host's dead runs as interrupted, then tells the starter of every wait left. A run that is in the registry is left alone.
    - queries: `get-eval-run` (with the calibration of its judges, totals only for a held-out run when asked for an agent or an outside session, all of it for the page and the command, as today), `list-eval-runs`, `count-live-runs` (what a restart waits for), `get-eval-item`, `get-task-trace`.

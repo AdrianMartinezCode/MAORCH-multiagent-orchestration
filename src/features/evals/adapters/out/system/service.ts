@@ -6,8 +6,6 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { defaultWorktreesDir } from "../../../../../adapters/out/claude/instances.ts";
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
-import type { LoadedPlugin } from "../../../../../core/plugin/domain/model/plugin-manifest.ts";
-import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { profileOf } from "../../../app/field.ts";
@@ -17,8 +15,7 @@ import { createEvalsService, type EvalsService } from "../../../app/service.ts";
 import type { Profile } from "../../../domain/model/profile.ts";
 import type { EvalJudge } from "../../../ports/runner.ts";
 import { itemSource } from "../../in/mcp/item-tool.ts";
-import { type CaseLoad, type CaseSource, loadCases } from "../fs/cases.ts";
-import { loadHoldout } from "../fs/holdout.ts";
+import { loadAllCases } from "../fs/fs-case.repository.ts";
 import { loadProfiles } from "../fs/profiles.ts";
 import { loadRubrics } from "../fs/rubrics.ts";
 import { casesAtOf } from "../git/cases-at.ts";
@@ -26,39 +23,7 @@ import { GitEvalGit } from "../git/eval-git.ts";
 import { GitWorkspaces } from "../git/workspaces.ts";
 import { evalCommands, evalTasks } from "./runner-ports.ts";
 
-/**
- * Where case files are read from: core's folders, then each loaded plugin's with
- * its id, so a plugin agent's cases belong to `<plugin>.<name>` (ADR 0154, 0162 §9).
- */
-export function caseSources(
-  projectRoot: PluginRoot,
-  plugins: LoadedPlugin[],
-): CaseSource[] {
-  return [
-    { definitionsDir: projectRoot.definitionsDir },
-    ...plugins.map((p) => ({
-      definitionsDir: p.root.definitionsDir,
-      plugin: p.manifest.id,
-    })),
-  ];
-}
-
-/**
- * Every case the runner may run: the repo's and plugins' suites, then the held-out
- * cases of `<serverRoot>/data/evals-holdout/`, which sit outside every checkout
- * (ADR 0167).
- */
-export function loadAllCases(
-  projectRoot: PluginRoot,
-  plugins: LoadedPlugin[],
-): CaseLoad {
-  const repo = loadCases(caseSources(projectRoot, plugins));
-  const held = loadHoldout(join(projectRoot.serverRoot, "data"));
-  return {
-    cases: [...repo.cases, ...held.cases],
-    errors: [...repo.errors, ...held.errors],
-  };
-}
+export { caseSources, loadAllCases } from "../fs/fs-case.repository.ts";
 
 /** Judge tasks at once when neither the deps nor a server say; the default of `serve --parallel`. */
 const DEFAULT_JUDGE_PARALLEL = 4;

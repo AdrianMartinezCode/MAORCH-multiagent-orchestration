@@ -2,6 +2,54 @@
 // rubric, the hash that keys the cache, the split of a task id, the verdict
 // parser and the trimming of an item to what a judge can read. Pure.
 import { createHash } from "node:crypto";
+import type { Grade } from "./grade.ts";
+
+/** The agent that judges, and the most one judge call may spend. */
+export const JUDGE_TARGET = "eval-judge";
+export const JUDGE_BUDGET_USD = 0.35;
+/** How long a judge task may run before the runner cancels it. */
+export const DEFAULT_JUDGE_TIMEOUT_MS = 5 * 60 * 1000;
+
+export type JudgeGrade = Grade & {
+  cached: boolean;
+  costUsd: number;
+  /** A judge task was made for this grade, however it ended. */
+  created: boolean;
+  /** The keys of the cache, null when no judge answered or could be asked. */
+  judgeModel: string | null;
+  resultHash: string | null;
+};
+
+/** The grade of a rubric no file has. */
+export const noRubric = (rubric: string, dim: string): JudgeGrade => ({
+  dim,
+  cached: false,
+  costUsd: 0,
+  created: false,
+  grader: `judge:${rubric}`,
+  verdict: "unknown",
+  reason: `no rubric ${rubric}`,
+  judgeModel: null,
+  resultHash: null,
+});
+
+/**
+ * The verdict a stored row lets a judging reuse: pass and fail only, since an
+ * `unknown` is the record of a failure and the next judging tries again.
+ */
+export function reusedVerdict(
+  hit: { verdict: string; reason: string | null } | null,
+): { verdict: "pass" | "fail"; reason: string } | null {
+  if (!hit || (hit.verdict !== "pass" && hit.verdict !== "fail")) return null;
+  return {
+    verdict: hit.verdict,
+    reason: `cached: ${hit.reason ?? ""}`.trimEnd(),
+  };
+}
+
+/** What a judge task may spend, never over what is left to its caller. */
+export const judgeBudget = (leftUsd: number | undefined): number =>
+  Math.min(JUDGE_BUDGET_USD, leftUsd ?? JUDGE_BUDGET_USD);
 
 export type JudgeVerdict = "pass" | "fail" | "unknown";
 export type Split = "train" | "dev" | "test";
