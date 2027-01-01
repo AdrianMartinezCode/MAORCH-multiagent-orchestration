@@ -20,6 +20,7 @@ import { PrologReachReader } from "../adapters/out/swipl/prolog-reach.reader.ts"
 import { PrologRuleReader } from "../adapters/out/swipl/prolog-rule.reader.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../core/agent/domain/model/team.ts";
+import type { AgentRepository } from "../core/agent/ports/out/agent.repository.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { Catalogue } from "../core/gate/domain/model/rule-assignments.ts";
 import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
@@ -46,13 +47,20 @@ export function entityDeps(
   agentsDir: string,
   pluginRoots: PluginRoots,
   memoryDir?: string,
-): EntityDeps & { agents: AgentModule } {
+): EntityDeps & { agents: AgentModule; agentRepository: AgentRepository } {
   const workflows = new FsWorkflowRepository(agentsDir, pluginRoots);
+  const agentRepository = new FsAgentRepository(
+    agentsDir,
+    pluginRoots,
+    memoryDir,
+  );
   return {
     agents: agentModule({
-      agents: new FsAgentRepository(agentsDir, pluginRoots, memoryDir),
+      agents: agentRepository,
       teams: new FsTeamRepository(agentsDir, pluginRoots),
     }),
+    // For the dispatcher, which runs a turn over an agent's folder.
+    agentRepository,
     ...pluginModule({ plugins: new FsPluginRepository(pluginRoots) }),
     workflows,
     // Here and not in `workflow.module.ts`: a turn's context needs no store.
