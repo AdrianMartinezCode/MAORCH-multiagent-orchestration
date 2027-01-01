@@ -44,6 +44,24 @@ export function transcriptFrom(stdin: string): string | null {
   }
 }
 
+/** The system's code of an error, that of `fetch`'s cause included. */
+function errorCode(e: unknown): string | undefined {
+  if (typeof e !== "object" || e === null) return undefined;
+  if ("code" in e && typeof e.code === "string") return e.code;
+  return "cause" in e ? errorCode(e.cause) : undefined;
+}
+
+/** Logs why a best effort step did not happen; a file that is not there is expected. */
+function logFailure(
+  root: string,
+  session: string,
+  event: string,
+  e: unknown,
+): void {
+  const code = errorCode(e);
+  if (code !== "ENOENT") logWaiter(root, session, event, code ?? "error");
+}
+
 /**
  * Hands the server what the transcript shows this session created or
  * followed since the last read, so its notices reach this session even when
@@ -56,18 +74,19 @@ async function claimFromTranscript(
   transcript: string,
   post: (path: string, body: unknown, timeoutMs?: number) => Promise<Response>,
   reactionTimeoutMs: number,
-): Promise<"ok" | "fail" | null> {
+): Promise<string | null> {
   const path = join(root, offsetFile(session));
   let offset = 0;
   try {
     offset = Number(readFileSync(path, "utf8").trim()) || 0;
-  } catch {
-    // First read of this session.
+  } catch (e) {
+    logFailure(root, session, "offset", e); // None on the first read.
   }
   let read: { lines: string[]; next: number };
   try {
     read = linesSince(transcript, offset);
-  } catch {
+  } catch (e) {
+    logFailure(root, session, "transcript", e);
     return null; // No transcript to read.
   }
   const claim = claimsFrom(read.lines);
@@ -76,8 +95,9 @@ async function claimFromTranscript(
     try {
       const res = await post("/external/subscriptions", { session, ...claim });
       if (!res.ok) return "fail";
-    } catch {
-      return "fail";
+    } catch (e) {
+      const code = errorCode(e);
+      return code ? `fail ${code}` : "fail";
     }
   }
   await sendReactions(root, session, read.lines, claim, (body) =>
@@ -110,8 +130,9 @@ function saveWake(
     if (notices.length === 0) return;
     const wake: SavedWake = { notices, offset: statSync(transcript).size };
     writeFileSync(join(root, wakeFile(session)), JSON.stringify(wake));
-  } catch {
+  } catch (e) {
     // Best effort: without it a lost wake stays lost, as before.
+    logFailure(root, session, "wake-save", e);
   }
 }
 
@@ -136,8 +157,9 @@ function lostWake(
       const { lines } = linesSince(transcript, wake.offset);
       if (!lines.some((l) => l.includes(WAKE_HEADER))) return wake;
     }
-  } catch {
+  } catch (e) {
     // No saved wake, or one that cannot be read or checked.
+    logFailure(root, session, "wake-read", e);
   }
   saveWake(root, session, transcript, []);
   return null;
@@ -146,8 +168,8 @@ function lostWake(
 /**
  * Hands the server the human's own messages since the last read, so it can
  * rate the session's finished tasks from them (ADR 0172). Best effort and
- * silent: any failure is ignored, and with no message or no known task there
- * is no request at all.
+ * silent: a failure only reaches the waiter's log, and with no message or no
+ * known task there is no request at all.
  */
 async function sendReactions(
   root: string,
@@ -173,14 +195,17 @@ async function sendReactions(
         ...(m.prevAt && { prevAt: m.prevAt }),
         text: m.text,
       }));
-      await post({ session, tasks, messages: sent }).catch(() => {});
+      await post({ session, tasks, messages: sent }).catch((e: unknown) =>
+        logFailure(root, session, "reactions", e),
+      );
     }
     writeReactionState(root, session, {
       tasks,
       lastHumanAt: last?.at ?? state.lastHumanAt,
     });
-  } catch {
+  } catch (e) {
     // Never changes what the hook does.
+    logFailure(root, session, "reactions", e);
   }
 }
 
@@ -267,8 +292,8 @@ async function pollNotices(
     return body.notices && body.notices.length > 0
       ? { kind: "wake", notices: body.notices }
       : { kind: "again" };
-  } catch {
-    return { kind: "retry", reason: "error" };
+  } catch (e) {
+    return { kind: "retry", reason: errorCode(e) ?? "error" };
   }
 }
 
@@ -298,8 +323,12 @@ export async function waitNoticesCommand(
   let token: string;
   try {
     token = readFileSync(join(root, tokenFile(name)), "utf8").trim();
-  } catch {
-    return 0; // No saved token: nothing to wait for.
+  } catch (e) {
+    const code = errorCode(e);
+    if (code !== "ENOENT") {
+      logWaiter(root, session, "end", `token ${code ?? "error"}`);
+    }
+    return 0; // No token to use: nothing to wait for.
   }
   const release = takeOver(root, session);
   const log = (event: string, detail = "") =>
