@@ -5,6 +5,7 @@ import type { Graph, GraphNode } from "./graph.ts";
 import {
   activeExecutions,
   type DroppedJoin,
+  executionsUsed,
   leadsTo,
   maxExecutionsOf,
   type RunValues,
@@ -107,7 +108,7 @@ function takeArrivals(
     if (taken.ends.includes(node.id)) return taken;
     return { ...taken, ends: [...taken.ends, node.id] };
   }
-  if (taken.executions.length >= maxExecutionsOf(graph)) {
+  if (executionsUsed(taken) >= maxExecutionsOf(graph)) {
     return { ...taken, stopped: "cap" };
   }
   const number = runsOf(taken, node.id) + 1;

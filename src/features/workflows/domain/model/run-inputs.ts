@@ -1,6 +1,6 @@
 // What a node is given when it starts: its inputs and its instructions
 // (docs/plan/workflow-graphs/semantics.md, "Outcomes and outputs" and "Nested
-// workflows"). A `for_each` item will be one more kind of input.
+// workflows"). `run-items.ts` adds the item of a `for_each`.
 
 import type { GraphInput, GraphNode, GraphValue } from "./graph.ts";
 import { outputValue, returnedExecutions, type WorkflowRun } from "./run.ts";
@@ -28,6 +28,12 @@ export type NodeInput =
       /** A parameter of the run that is data. */
       readonly parameter: string;
       readonly value?: GraphValue;
+    }
+  | {
+      readonly name: string;
+      /** The item of the node's `for_each`, whole. */
+      readonly item: true;
+      readonly value: GraphValue;
     };
 
 function fromNode(
