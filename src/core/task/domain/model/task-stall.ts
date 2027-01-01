@@ -22,10 +22,15 @@ export type Stalled = {
 };
 
 export type StallCheck = {
-  /** Every queued or claimed message, with the task of its thread. */
-  active: readonly { message: ActiveMessage; task: Task | null }[];
-  /** When the turn of a message last made progress; none without a turn here. */
-  lastBeat: (messageId: string) => number | undefined;
+  /**
+   * Every queued or claimed message, with the task of its thread and when its
+   * turn last made progress; none without a turn here.
+   */
+  active: readonly {
+    message: ActiveMessage;
+    task: Task | null;
+    lastBeat: number | undefined;
+  }[];
   nowMs: number;
   stallMs: number;
   /** Whether the dispatcher could start one more turn. */
@@ -47,13 +52,13 @@ export function stalledWork(check: StallCheck): Stalled[] {
       .map(({ message }) => message.to),
   );
   const out: Stalled[] = [];
-  for (const { message, task } of active) {
+  for (const { message, task, lastBeat } of active) {
     if (task?.state !== "working") continue;
     let since: number;
     let kind: StallKind;
     if (message.status === "claimed") {
       // A claim with no turn in this process counts as silent from its claim.
-      since = check.lastBeat(message.id) ?? Date.parse(message.updatedAt);
+      since = lastBeat ?? Date.parse(message.updatedAt);
       kind = "silent";
     } else if (
       message.status === "queued" &&

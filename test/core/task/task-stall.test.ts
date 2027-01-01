@@ -38,8 +38,10 @@ const find = (
   } = {},
 ) =>
   stalledWork({
-    active: rows,
-    lastBeat: (id) => over.beats?.get(id),
+    active: rows.map((row) => ({
+      ...row,
+      lastBeat: over.beats?.get(row.message.id),
+    })),
     nowMs: now,
     stallMs: 20 * MIN,
     freeSlots: over.freeSlots ?? true,

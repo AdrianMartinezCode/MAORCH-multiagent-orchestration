@@ -73,8 +73,8 @@ export class WatchdogProcess {
       active: messages.map((message) => ({
         message,
         task: tasks.ofThread(message.thread),
+        lastBeat: cancels.lastBeat(message.id),
       })),
-      lastBeat: (id) => cancels.lastBeat(id),
       nowMs,
       stallMs,
       freeSlots: cancels.size < parallel,
