@@ -5,6 +5,9 @@ import type { ClaudeNotes } from "./personal-notes.ts";
 import { noteText, type Topic } from "./topic.ts";
 
 export const NOTE_MAX = 300;
+/** A note is one line. */
+export const noteLine = (raw: string): string => raw.replace(/\s+/g, " ").trim();
+export const isNoteTooLong = (line: string): boolean => line.length > NOTE_MAX;
 export const TOPIC_NOTES_MAX = 30;
 export const INDEX_MAX = 40;
 export const INLINE_MAX = 60;

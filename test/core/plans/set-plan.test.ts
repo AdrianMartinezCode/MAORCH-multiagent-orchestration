@@ -20,7 +20,7 @@ function setup() {
   };
   const useCase = new SetPlanUseCase(
     w.plans,
-    w.findTaskChain,
+    w.viewPlan,
     w.listSubtasks,
     w.recordTaskEvent,
     agentExists,

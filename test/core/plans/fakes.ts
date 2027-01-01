@@ -12,6 +12,7 @@ import {
   withApproval,
 } from "../../../src/features/plans/domain/model/plan.ts";
 import type { PlanRepository } from "../../../src/features/plans/ports/out/plan.repository.ts";
+import { ViewPlanUseCase } from "../../../src/features/plans/queries/view-plan/view-plan.use-case.ts";
 import { addRevision } from "../../support/plans.ts";
 
 const AT = "2026-01-01T00:00:00.000Z";
@@ -145,5 +146,14 @@ export function world() {
       { size: "small", rationale: "r", risks: [], steps, by: "lead" },
       { approval },
     );
-  return { plans, events, findTaskChain, listSubtasks, recordTaskEvent, seed };
+  const viewPlan = new ViewPlanUseCase(findTaskChain, listSubtasks);
+  return {
+    plans,
+    events,
+    findTaskChain,
+    listSubtasks,
+    viewPlan,
+    recordTaskEvent,
+    seed,
+  };
 }

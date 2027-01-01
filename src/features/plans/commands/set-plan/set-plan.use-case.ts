@@ -7,10 +7,8 @@ import { CheckAgentExistsQuery } from "../../../../core/agent/queries/check-agen
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { RecordTaskEventCommand } from "../../../../core/task/commands/record-task-event/record-task-event.command.ts";
-import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListSubtasksPort } from "../../../../core/task/ports/in/list-subtasks.port.ts";
 import type { RecordTaskEventPort } from "../../../../core/task/ports/in/record-task-event.port.ts";
-import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import { InvalidPlanError } from "../../domain/errors/invalid-plan.error.ts";
 import {
@@ -22,7 +20,6 @@ import { approvalFor, checkPlan } from "../../domain/model/plan-check.ts";
 import { sameAsRevision } from "../../domain/model/plan-draft.ts";
 import {
   type PlanView,
-  planView,
   stepAgent,
   stepStatuses,
 } from "../../domain/model/plan-progress.ts";
@@ -30,13 +27,15 @@ import type {
   SetPlanPort,
   SetPlanResult,
 } from "../../ports/in/set-plan.port.ts";
+import type { ViewPlanPort } from "../../ports/in/view-plan.port.ts";
 import type { PlanRepository } from "../../ports/out/plan.repository.ts";
+import { ViewPlanQuery } from "../../queries/view-plan/view-plan.query.ts";
 import type { SetPlanCommand } from "./set-plan.command.ts";
 
 export class SetPlanUseCase implements SetPlanPort {
   constructor(
     private readonly plans: Pick<PlanRepository, "get" | "addRevision">,
-    private readonly findTaskChain: FindTaskChainPort,
+    private readonly viewPlan: ViewPlanPort,
     private readonly listSubtasks: ListSubtasksPort,
     private readonly recordTaskEvent: RecordTaskEventPort,
     private readonly agentExists: CheckAgentExistsPort,
@@ -98,12 +97,6 @@ export class SetPlanUseCase implements SetPlanPort {
   }
 
   private view(plan: StoredPlan, { settings }: SetPlanCommand): PlanView {
-    const [task] = this.findTaskChain.execute(
-      new FindTaskChainQuery(plan.taskId),
-    );
-    return planView(plan, settings, {
-      task,
-      children: this.children(plan.taskId),
-    });
+    return this.viewPlan.execute(new ViewPlanQuery(plan, settings));
   }
 }

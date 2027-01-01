@@ -2,15 +2,15 @@
 // between read and write, as remember is.
 
 import type { Clock } from "../../../../core/shared/clock.ts";
-import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
 import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import { AmbiguousNoteError } from "../../domain/errors/ambiguous-note.error.ts";
 import { InvalidTopicError } from "../../domain/errors/invalid-topic.error.ts";
 import { NoteNotMatchedError } from "../../domain/errors/note-not-matched.error.ts";
 import { TopicNotFoundError } from "../../domain/errors/topic-not-found.error.ts";
+import { notesPlace } from "../../domain/model/memory-turn.ts";
 import { removeNote, requiredDir } from "../../domain/model/topic.ts";
-import { checkTopic, memoryDir } from "../../domain/model/topic-name.ts";
+import { checkTopic } from "../../domain/model/topic-name.ts";
 import type { ForgetNotePort } from "../../ports/in/forget-note.port.ts";
 import type { TopicRepository } from "../../ports/out/topic.repository.ts";
 import type { ForgetNoteCommand } from "./forget-note.command.ts";
@@ -29,8 +29,7 @@ export class ForgetNoteUseCase implements ForgetNotePort {
     const task = this.findThreadTask.execute(
       new FindThreadTaskQuery(turn.thread),
     );
-    const repo = workspaceOf(task, turn.agent)?.repo ?? null;
-    const agentMem = memoryDir(turn.memoryRoot, turn.agent.id);
+    const { agentMem, repo } = notesPlace(turn, task);
     const dir = requiredDir(this.topics.scopeDir(agentMem, repo, scope));
     const bad = checkTopic(topic);
     if (bad) throw new InvalidTopicError(bad);
