@@ -203,10 +203,12 @@ describe("a trial's task", () => {
     moveTask(store.tasks, id, "completed", { result: "all done" });
     store.tasks.addCost(id, 0.25);
     const snap = await awaitTask(id, 1000);
-    expect(snap).toMatchObject({
+    expect(snap).toEqual({
       state: "completed",
       result: "all done",
       costUsd: 0.25,
+      agent: "coder",
+      thread: `task:${id}`,
     });
     const wt = join(worktreesDir, `coder@task@${id}`);
     execFileSync(
@@ -254,7 +256,7 @@ describe("a case's command", () => {
     expect(rows[0]).toMatchObject({
       dimension: "cmd",
       verdict: "fail",
-      reason: expect.stringContaining("denied by eval_check"),
+      reason: "not allowed: denied by eval_check",
     });
   });
 
