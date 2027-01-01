@@ -15,7 +15,8 @@ import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-t
 import { ListLatestTaskEventsQuery } from "../../../../core/task/queries/list-latest-task-events/list-latest-task-events.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import type { MemoryScope } from "../../../memory/domain/model/topic.ts";
-import { memoryDir } from "../../../memory/domain/model/topic-name.ts";
+import type { ListScopeTopicsPort } from "../../../memory/ports/in/list-scope-topics.port.ts";
+import { ListScopeTopicsQuery } from "../../../memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import { FeedbackNotFoundError } from "../../domain/errors/feedback-not-found.error.ts";
 import {
   DETAIL_EVENTS,
@@ -27,7 +28,6 @@ import type {
   GetFeedbackDetailsPort,
 } from "../../ports/in/get-feedback-details.port.ts";
 import type { FeedbackRepository } from "../../ports/out/feedback.repository.ts";
-import type { RatedTopicsReader } from "../../ports/out/rated-topics.reader.ts";
 import type { GetFeedbackDetailsQuery } from "./get-feedback-details.query.ts";
 
 export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
@@ -38,7 +38,7 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
     private readonly listSubtasks: ListSubtasksPort,
     private readonly findAgent: FindAgentPort,
     private readonly findThreadTask: FindThreadTaskPort,
-    private readonly topics: RatedTopicsReader,
+    private readonly listScopeTopics: ListScopeTopicsPort,
   ) {}
 
   execute({
@@ -55,11 +55,10 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
     const repo = spec
       ? this.repoOf(spec, task?.thread ?? `task:${f.taskId}`)
       : null;
-    const dir = memoryDir(memoryRoot, f.agent);
     const topics = (scope: MemoryScope) =>
-      this.topics
-        .listTopics(this.topics.scopeDir(dir, repo, scope))
-        .map(shownTopic);
+      this.listScopeTopics
+        .execute(new ListScopeTopicsQuery(f.agent, memoryRoot, repo, scope))
+        .topics.map(shownTopic);
     return {
       feedback: feedbackView(f, triage),
       task: task

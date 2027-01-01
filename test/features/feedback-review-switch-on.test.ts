@@ -7,15 +7,14 @@ import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
-import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
+import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/feedback.commands.ts";
 import { ClaudeNoteReviewerGateway } from "../../src/features/feedback/adapters/out/claude/claude-note-reviewer.gateway.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import type {
   NoteReview,
   NoteReviewInput,
 } from "../../src/features/feedback/domain/model/note-review.ts";
-import { feedback } from "../../src/features/feedback/index.ts";
 import { wireFeatures } from "../../src/main/features.ts";
+import { feedbackGatewaysModule } from "../../src/main/feedback-gateways.module.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
@@ -67,9 +66,10 @@ beforeEach(() => {
 });
 afterEach(() => h.cleanup());
 
-/** What the server does when it starts. */
-const start = () =>
-  feedback.onStart?.({} as Parameters<NonNullable<typeof feedback.onStart>>[0]);
+/** What the server gives the features when it starts. */
+const start = () => {
+  h.noteReviewer = feedbackGatewaysModule().noteReviewer;
+};
 
 function patch(id: string, front: string) {
   const file = join(h.root, "agents", id, "agent.md");
@@ -153,7 +153,11 @@ function propose(fb: string, triage: string) {
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
-    features: featuresApi({ store: h.store, project }),
+    features: featuresApi({
+      store: h.store,
+      project,
+      noteReviewer: h.noteReviewer,
+    }),
     ...projectDeps(project),
     tasks: taskApi({
       store: h.store,
@@ -195,8 +199,7 @@ const notes = () =>
 const pending = () => h.store.approvals.pending();
 
 describe("switching on the note review (ADR 0184)", () => {
-  // Stays first: nothing in this file may have set a reviewer yet.
-  it("reviews a note with the Claude reviewer when the server starts and none was set", async () => {
+  it("reviews a note with the Claude reviewer the server gives when it starts", async () => {
     expect(vi.isMockFunction(ClaudeNoteReviewerGateway)).toBe(true);
     start();
     const { fb, triage } = await setup();
@@ -207,9 +210,7 @@ describe("switching on the note review (ADR 0184)", () => {
     expect(notes()).toEqual([`${NOTE} <!-- msg:${fb} -->`]);
   });
 
-  it("keeps a pinned null reviewer when the server starts, so the human is asked", async () => {
-    setNoteReviewer(null);
-    start();
+  it("has no reviewer without a started server, so the human is asked", async () => {
     const { fb, triage } = await setup();
     await propose(fb, triage);
 
@@ -218,9 +219,9 @@ describe("switching on the note review (ADR 0184)", () => {
     expect(notes()).toEqual([]);
   });
 
-  it("keeps a pinned other reviewer when the server starts", async () => {
+  it("reviews with whatever reviewer the features are given", async () => {
     const calls: NoteReviewInput[] = [];
-    setNoteReviewer({
+    h.noteReviewer = {
       async review(input): Promise<NoteReview> {
         calls.push(input);
         return {
@@ -230,8 +231,7 @@ describe("switching on the note review (ADR 0184)", () => {
           costUsd: null,
         };
       },
-    });
-    start();
+    };
     const { fb, triage } = await setup();
     await propose(fb, triage);
 
@@ -288,6 +288,10 @@ describe("switching on the note review (ADR 0184)", () => {
       {
         store: h.store,
         json: false,
+        features: featuresApi({
+          store: h.store,
+          project: fsProject(join(h.root, "agents")),
+        }),
         out: (line: string) => out.push(line),
       } as unknown as Parameters<typeof FEEDBACK_CLI.run>[0],
       [],

@@ -32,19 +32,24 @@ import type { EventSubscriber } from "../../src/core/shared/event.subscriber.ts"
 import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
+import type { CreateTaskPort } from "../../src/core/task/ports/in/create-task.port.ts";
 import type { TaskBranchReader } from "../../src/core/task/ports/out/task-branch.reader.ts";
 import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
+import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
+import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
+import type { NoteReviewerGateway } from "../../src/features/feedback/ports/out/note-reviewer.gateway.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
@@ -367,11 +372,18 @@ export const featuresApi = ({
   project,
   memoryRoot,
   pluginsFile,
+  noteReviewer,
+  createTask = {
+    // No gate here, so nothing may start a task unless the test says how.
+    execute: () => Promise.reject(new Error("featuresApi starts no task")),
+  },
 }: {
   store: FeatureDeps["store"];
   project: TestProject;
   memoryRoot?: string;
   pluginsFile?: string;
+  createTask?: CreateTaskPort;
+  noteReviewer?: NoteReviewerGateway | undefined;
 }): FeatureUseCases =>
   featureUseCases({
     ...(pluginsFile !== undefined && { pluginsFile }),
@@ -386,8 +398,23 @@ export const featuresApi = ({
     recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
     listTasks: new ListTasksUseCase(whole(store).tasks),
     ...cancellingPorts(store),
+    getTask: new GetTaskUseCase(store.tasks),
+    createTask,
+    noteReviewer,
+    chargeTask: chargeTaskApi(store),
+    listLatestTaskEvents: new ListLatestTaskEventsUseCase(store.tasks),
+    listPendingApprovals: new ListPendingApprovalsUseCase(store.approvals),
+    grantApproval: approvalApi({
+      store,
+      events: new EventBus(),
+      clock: systemClock,
+      ids: systemIds,
+    }).grant,
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
+
+export const chargeTaskApi = (store: FeatureDeps["store"]) =>
+  new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
 
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
@@ -403,12 +430,20 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   } => {
   const tasks = taskApi(deps);
   const entities = projectDeps(deps.project);
+  const approvals = approvalApi(deps);
   return {
     ...entities,
-    features: featureUseCases({ ...entities, ...tasks, ...deps }),
+    features: featureUseCases({
+      ...entities,
+      ...tasks,
+      chargeTask: chargeTaskApi(deps.store),
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
+      ...deps,
+    }),
     ...deps,
     tasks,
-    approvals: approvalApi(deps),
+    approvals,
     workflowViews: workflowModule({ ...entities, ...deps }),
     subscriptions: subscriptionsApi(
       deps.store,

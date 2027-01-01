@@ -12,7 +12,7 @@ The last epic. What no entity owned yet gets its place, the old folders go, and 
 | `src/ports/store/store.ts` | gone. `main` passes each repository; the SQLite class that opens the database gives them by field, as it does now |
 | `src/core/domain/worktree-sweep.ts` and `adapters/out/git/{sweep-plan,sweep-apply}.ts`, `listInstances` in `adapters/out/claude/instances.ts` | `core/worktree/`: what may be swept and why not in `domain/model/`, the git steps behind `WorktreeGateway`, queries `list-worktrees` and `plan-worktree-sweep`, command `sweep-worktrees` |
 | `src/ports/workspace.ts` | `core/worktree/ports/out/workspace.gateway.ts` |
-| `src/main/{stack,cli-main}.ts` | one file per thing they start, each under 300 lines; `stack.ts` and `cli-main.ts` only join them |
+| `src/main/{stack,cli-main}.ts` | one file per thing they start, each under 300 lines; `stack.ts` and `cli-main.ts` only join them. The reads that several modules build for themselves (`ListPendingApprovals`, `ListPendingQuestions`, `FindTaskChain`, `GetTask`, `ExplainAction`) are built once and passed |
 
 ## Slices
 

@@ -42,6 +42,8 @@ import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-too
 import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
+import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
+import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
 import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
@@ -90,6 +92,13 @@ export type StackOptions = {
    * for `plugins_changed` (ADR 0154). None, as in the sandbox scripts: no plugins.
    */
   pluginsFile?: string;
+  /**
+   * What reads reactions and reviews proposed notes with the `claude` command
+   * (ADR 0172, 0184). None, as in tests and the sandbox scripts: nothing is
+   * read and every note goes to the human.
+   */
+  reactionReader?: ReactionReaderGateway;
+  noteReviewer?: NoteReviewerGateway;
   /** Prolog rules; defaults to `rules/` next to the agents folder. */
   rulesDir?: string;
   /** Outside event sources; defaults to `config/events.json` next to the agents folder. */
@@ -304,6 +313,14 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     listTasks: tasks.listTasks,
     applyTaskChanges: lifecycle.applyTaskChanges,
     announceEndedThreads: lifecycle.announceEndedThreads,
+    getTask: tasks.getTask,
+    createTask: tasks.createTask,
+    chargeTask: tasks.chargeTask,
+    listLatestTaskEvents: tasks.listLatestTaskEvents,
+    listPendingApprovals: approvals.listPending,
+    grantApproval: approvals.grant,
+    reactionReader: opts.reactionReader,
+    noteReviewer: opts.noteReviewer,
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
     ...(listLoadableRoots && { listLoadableRoots }),

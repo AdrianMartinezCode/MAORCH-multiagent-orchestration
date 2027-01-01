@@ -2,11 +2,11 @@
 // a finished subtask it asked for. The rating is stored as source agent, status
 // noted, and never triaged. Gated as `rate_task(TaskId)`.
 
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import type { FeatureAction, FeatureTool } from "../../types.ts";
-import { CATEGORIES, RATINGS } from "../domain/model/feedback-values.ts";
-import { rateSubtask } from "./service.ts";
+import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { FeatureAction, FeatureTool } from "../../../../types.ts";
+import { RateSubtaskCommand } from "../../../commands/rate-subtask/rate-subtask.command.ts";
+import { CATEGORIES, RATINGS } from "../../../domain/model/feedback-values.ts";
 
 /** An agent's rating of one subtask; `rating` and the rest are checked when it runs. */
 type RateTask = {
@@ -71,9 +71,11 @@ export const GIVE_FEEDBACK: FeatureTool = {
     if (!current) {
       return "error: give_feedback works from a task, and this turn is not in one";
     }
-    const { kind: _kind, ...req } = asRate(action);
+    const { kind: _kind, taskId, ...given } = asRate(action);
     try {
-      const f = rateSubtask(ctx.store, ctx.spec.id, current, req);
+      const f = ctx.features.feedback.rateSubtask.execute(
+        new RateSubtaskCommand(ctx.spec.id, current, taskId, given),
+      );
       return `recorded your rating ${f.id} of task ${f.taskId} (${f.rating}); nobody triages it`;
     } catch (e) {
       if (e instanceof Error) return `error: ${e.message}`;

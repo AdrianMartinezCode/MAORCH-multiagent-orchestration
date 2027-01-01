@@ -114,7 +114,6 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/features/evals/app",
   "src/features/evals/domain",
   "src/features/evals/ports",
-  "src/features/feedback/app",
 ];
 
 export type AppPair = readonly [from: string, to: string];
@@ -606,6 +605,8 @@ function suffixFits(suffix: string, place: Place): boolean {
     case "tools":
     case "cli":
     case "commands":
+    // A step a feature adds to the chain of a tool call.
+    case "step":
       return layer === "adapters" && side === "in";
     case "mapper":
       return layer === "adapters";

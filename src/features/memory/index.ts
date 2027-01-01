@@ -32,6 +32,7 @@ import type { GetPersonalNotesPort } from "./ports/in/get-personal-notes.port.ts
 import type { ImportNotesPort } from "./ports/in/import-notes.port.ts";
 import type { ListNoteChangesPort } from "./ports/in/list-note-changes.port.ts";
 import type { ListNotesPort } from "./ports/in/list-notes.port.ts";
+import type { ListScopeTopicsPort } from "./ports/in/list-scope-topics.port.ts";
 import type { ProposeNoteChangePort } from "./ports/in/propose-note-change.port.ts";
 import type { RecallPersonalNotePort } from "./ports/in/recall-personal-note.port.ts";
 import type { RecallTopicPort } from "./ports/in/recall-topic.port.ts";
@@ -50,6 +51,7 @@ import { GetMemorySectionUseCase } from "./queries/get-memory-section/get-memory
 import { GetPersonalNotesUseCase } from "./queries/get-personal-notes/get-personal-notes.use-case.ts";
 import { ListNoteChangesUseCase } from "./queries/list-note-changes/list-note-changes.use-case.ts";
 import { ListNotesUseCase } from "./queries/list-notes/list-notes.use-case.ts";
+import { ListScopeTopicsUseCase } from "./queries/list-scope-topics/list-scope-topics.use-case.ts";
 import { RecallPersonalNoteUseCase } from "./queries/recall-personal-note/recall-personal-note.use-case.ts";
 import { RecallTopicUseCase } from "./queries/recall-topic/recall-topic.use-case.ts";
 
@@ -70,8 +72,7 @@ export type MemoryUseCases = {
   getAgentMemory: GetAgentMemoryPort;
   getMemorySection: GetMemorySectionPort;
   getPersonalNotes: GetPersonalNotesPort;
-  /** The topic files, for feedback, which reads them until its own slice. */
-  topics: Pick<TopicRepository, "listTopics" | "scopeDir">;
+  listScopeTopics: ListScopeTopicsPort;
 };
 
 declare module "../types.ts" {
@@ -157,7 +158,7 @@ export function memoryModule({
       findThreadTask,
     ),
     getPersonalNotes: new GetPersonalNotesUseCase(personalNotes),
-    topics,
+    listScopeTopics: new ListScopeTopicsUseCase(topics),
   };
 }
 

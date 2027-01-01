@@ -162,4 +162,6 @@ After slice 5. Every text, status and order of checks stays.
 4. **Use cases built once**: `GetAgentMemoryUseCase` and `GetMemorySectionUseCase` in `index.ts`; the unused `getMemorySection` entry goes.
 5. **Errors and edges**: `NoteNotFoundError` in place of `RefusedError` in `read-memory.tool.ts`; a `DomainError` for the unknown agent in `get-agent-memory.cli.ts`; `RejectNoteChangeRequest` with zod for the route, answering today's texts.
 
+6. **Feedback, small**: `adapters/in/mcp/arguments.ts` refuses with a `DomainError` of feedback's own instead of `RefusedError`, with today's text and kind.
+
 Tests to run: `test/core/memory`, `test/memory*.test.ts`, `test/cli-memory*.test.ts`, `test/agent-route-memory.test.ts`, `test/features/memory*`, `test/core/feedback`, `test/contract`, `test/contract-golden.test.ts`.
