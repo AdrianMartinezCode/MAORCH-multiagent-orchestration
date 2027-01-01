@@ -14,13 +14,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
-import { runSweep } from "../src/adapters/out/git/sweep-run.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { sweepPorts } from "./support/worktrees.ts";
+import { runSweep, sweepPorts } from "./support/worktrees.ts";
 
 // The five pull request slots of the worktree and branch sweep
 // (docs/plan/worktree-sweep/gaps.md, fix 4).
@@ -194,7 +193,7 @@ describe("the pull request slots of a sweep", () => {
     const { gh, tried } = fakeGh(heads);
     const sweep = () =>
       runSweep({
-        ...sweepPorts(store),
+        store,
         specs: () => fsProject(agents).agents.all(),
         worktreesDir: trees,
         dataDir: join(root, "data"),

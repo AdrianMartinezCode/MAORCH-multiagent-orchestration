@@ -14,7 +14,7 @@ import {
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import type { Gh } from "../adapters/out/git/sweep-exec.ts";
-import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
+import { startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
@@ -41,6 +41,7 @@ import type { IdGenerator } from "../core/shared/id.generator.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
+import { SweepWorktreesCommand } from "../core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
 import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
@@ -85,7 +86,7 @@ import {
 } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { worktreeListModule, worktreeModule } from "./worktree.module.ts";
+import { worktreeListModule, worktreeSweepModule } from "./worktree.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -496,17 +497,20 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     holding: () => dispatcher.holding,
   });
   const stopWatchdog = watchdog.start();
-  const { sweep } = opts;
-  const stopSweeps = sweep
+  const sweeps =
+    opts.sweep &&
+    worktreeSweepModule({
+      ...tasks,
+      ...threadReads,
+      listSpecs: entities.agents.listSpecs,
+      worktreesDir,
+      ...opts.sweep,
+      clock,
+    });
+  const stopSweeps = sweeps
     ? startSweeps({
         sweep: (signal) =>
-          runSweep({
-            ...worktreeModule({ ...tasks, ...threadReads }),
-            specs,
-            worktreesDir,
-            ...sweep,
-            signal,
-          }),
+          sweeps.sweepWorktrees.execute(new SweepWorktreesCommand(signal)),
         clock,
         warn,
       })

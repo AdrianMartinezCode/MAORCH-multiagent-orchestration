@@ -1,4 +1,3 @@
-import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { CancelThreadPort } from "../../../core/engine/cancel-thread/cancel-thread.port.ts";
 import type {
   ApprovalUseCases,
@@ -10,14 +9,15 @@ import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
+import { SweepWorktreesCommand } from "../../../core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
 import type { SweepEntry } from "../../../core/worktree/domain/model/sweep-report.ts";
+import type { GetLastSweepPort } from "../../../core/worktree/ports/in/get-last-sweep.port.ts";
+import type { PlanWorktreeSweepPort } from "../../../core/worktree/ports/in/plan-worktree-sweep.port.ts";
+import type { SweepWorktreesPort } from "../../../core/worktree/ports/in/sweep-worktrees.port.ts";
+import { GetLastSweepQuery } from "../../../core/worktree/queries/get-last-sweep/get-last-sweep.query.ts";
+import { PlanWorktreeSweepQuery } from "../../../core/worktree/queries/plan-worktree-sweep/plan-worktree-sweep.query.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { Store } from "../../../ports/store/store.ts";
-import { ghCli } from "../../out/git/sweep-exec.ts";
-import { planSweep } from "../../out/git/sweep-plan.ts";
-import type { SweepPorts } from "../../out/git/sweep-ports.ts";
-import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
-import { defaultWorktreesDir } from "../../out/git/worktrees-dir.ts";
 
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
@@ -56,20 +56,14 @@ export class UsageError extends Error {}
  * (docs/plan/worktree-sweep/spec.md). It does not fetch and changes nothing.
  */
 export async function worktreesPlan(
-  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
-    sweep: SweepPorts;
+  ctx: Pick<CommandContext, "out"> & {
+    planWorktreeSweep: PlanWorktreeSweepPort;
   },
-  opts: { worktreesDir?: string; dataDir?: string; json?: boolean } = {},
+  opts: { json?: boolean } = {},
 ): Promise<void> {
-  const plan = await planSweep({
-    ...ctx.sweep,
-    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
-    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
-    gh: ghCli(),
-    fetch: false,
-    // So that the PRs shown are those a sweep would try.
-    ...(opts.dataDir && { noPr: await noPrAttempts(opts.dataDir) }),
-  });
+  const plan = await ctx.planWorktreeSweep.execute(
+    new PlanWorktreeSweepQuery(),
+  );
   if (opts.json) {
     ctx.out(JSON.stringify(plan));
     return;
@@ -115,27 +109,22 @@ function printSweep(
 
 /** Runs one sweep now: it removes, pushes and opens draft PRs. */
 export async function worktreesPrune(
-  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
-    sweep: SweepPorts;
+  ctx: Pick<CommandContext, "out"> & {
+    sweepWorktrees: SweepWorktreesPort;
   },
-  dataDir: string,
-  opts: { worktreesDir?: string } = {},
 ): Promise<void> {
-  const { entries } = await runSweep({
-    ...ctx.sweep,
-    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
-    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
-    dataDir,
-  });
+  const { entries } = await ctx.sweepWorktrees.execute(
+    new SweepWorktreesCommand(),
+  );
   printSweep(ctx.out, entries);
 }
 
-/** Prints the last sweep recorded in `dataDir`. */
+/** Prints the last recorded sweep. */
 export async function worktreesReport(
-  dataDir: string,
+  getLastSweep: GetLastSweepPort,
   out: (line: string) => void,
 ): Promise<void> {
-  const entries = await lastSweep(dataDir);
+  const entries = await getLastSweep.execute(new GetLastSweepQuery());
   const [first] = entries;
   if (!first) {
     out("no sweep recorded");
