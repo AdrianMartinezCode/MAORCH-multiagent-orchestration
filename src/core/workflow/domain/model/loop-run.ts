@@ -194,9 +194,7 @@ export function loopOutcome(
   // Completed without a last pass (failed, unknown or never verified) is
   // accepted as it is, not passed.
   if (state === "completed") {
-    return last === undefined || last.verdict === "pass"
-      ? "passed"
-      : "accepted";
+    return last?.verdict === "pass" ? "passed" : "accepted";
   }
   if (state === "failed") return "failed";
   if (state === "canceled") return "canceled";
