@@ -4,6 +4,7 @@
 // catalogue type, written as quoted Prolog terms, never by pasting YAML text:
 // the text is consulted, so a pasted value could append a loosening `rule/4` or
 // a `:-` directive. Pure: the adapter reads the files.
+import { AGENT_ID } from "../../../agent/domain/model/agent-id.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import { isRecord } from "../../../shared/is-record.ts";
 
@@ -30,8 +31,6 @@ const STRENGTHS: readonly string[] = ["default", "firm", "invariant"];
 
 /** A rule's or parameter's own name: a plain Prolog atom. */
 const WORD = /^[a-z][a-z0-9_]*$/;
-/** An agent as written: its name, or `<plugin>.<name>`. */
-const AGENT = /^(?:[a-z0-9-]+\.)?[a-z][a-z0-9_-]*$/;
 /** One folder name inside a path: no `.`, `..` or empty segment can pass. */
 const SEGMENT = /^[A-Za-z0-9_@+~-][A-Za-z0-9._@+~-]*$/;
 
@@ -47,10 +46,16 @@ export function prologAtom(text: string): string {
   return `'${text.replace(/(['\\])/g, "\\$1")}'`;
 }
 
+/** An agent or a path of a list: one with a capital is quoted, bare or not. */
+function listItem(text: string): string {
+  const atom = prologAtom(text);
+  return atom === text && /[A-Z]/.test(text) ? `'${atom}'` : atom;
+}
+
 /** `uses(Rule).` or `uses(Rule, Strength).` for an assignment. */
 export function usesClause(a: RuleAssignment): string {
   const args = a.args.map((v) =>
-    Array.isArray(v) ? `[${v.map(prologAtom).join(", ")}]` : prologAtom(v),
+    Array.isArray(v) ? `[${v.map(listItem).join(", ")}]` : prologAtom(v),
   );
   const rule = args.length ? `${a.rule}(${args.join(", ")})` : a.rule;
   return a.strength === "default"
@@ -177,10 +182,10 @@ function checkValue(
       problem: `must be a list of ${type === "agents" ? "agent ids" : "paths"}`,
     };
   if (type === "agents") {
-    const wrong = list.find((a) => !AGENT.test(a));
+    const wrong = list.find((a) => !AGENT_ID.test(a));
     if (wrong !== undefined) {
       return {
-        problem: `${JSON.stringify(wrong)} is not an agent id (a-z, 0-9, - and _, or <plugin>.<name>)`,
+        problem: `${JSON.stringify(wrong)} is not an agent id (letters, digits, - and _, or <plugin>.<name>)`,
       };
     }
     return list.map(resolveAgent);

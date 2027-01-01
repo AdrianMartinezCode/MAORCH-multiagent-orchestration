@@ -333,9 +333,9 @@ describe("parseRuleAssignments: errors", () => {
     const bad: unknown[] = [
       "scout",
       [3],
-      ["Scout"],
+      ["a/b"],
       ["a b"],
-      ["-x"],
+      ["a:b"],
       ["a.b.c"],
       ["Audio.reviewer"],
       ["audio."],

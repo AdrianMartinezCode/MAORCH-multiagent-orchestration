@@ -4,10 +4,8 @@
 // adapters/out/definitions/workflows.ts. Every problem is an AgentConfigError naming
 // file and field.
 import { join } from "node:path";
-import {
-  type AgentNames,
-  qualified,
-} from "../../../plugin/domain/model/plugin-id.ts";
+import { AGENT_ID } from "../../../agent/domain/model/agent-id.ts";
+import type { AgentNames } from "../../../plugin/domain/model/plugin-id.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import {
   DEFAULT_KIND,
@@ -20,8 +18,6 @@ import {
 
 export const MAX_DEPTH = 3;
 export const NAME = /^[a-z0-9-]+$/;
-/** An `agent:` as written: an agent's name, or `<plugin>.<name>` (ADR 0154). */
-export const AGENT_ID = qualified("[a-z0-9-]+");
 const DESCRIPTION_MAX = 300;
 const ROOT_KEYS = ["name", "description", "kind"];
 const FILE_KEYS = ["name", "description", "agent", "gate", "next", "order"];
