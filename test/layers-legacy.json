@@ -6,7 +6,6 @@
   "src/features/evals/app/judge.ts",
   "src/features/evals/app/labels.ts",
   "src/features/evals/app/profiles.ts",
-  "src/features/evals/app/render.ts",
   "src/features/evals/app/run-end.ts",
   "src/features/evals/app/runner.ts",
   "src/features/evals/app/sample.ts",

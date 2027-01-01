@@ -1,14 +1,17 @@
-// A scorecard as text lines for `pnpm cli evals scorecard` (ADR 0162 §2).
-import type { CalibrationBasis } from "../domain/model/calibration.ts";
+// `pnpm cli evals scorecard`: scorecards of agents and teams as text (ADR 0162 §2).
+import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
+import type { CalibrationBasis } from "../../../domain/model/calibration.ts";
 import type {
   Rate,
   Scorecard,
+  ScorecardsView,
   ScorecardWeek,
-} from "../domain/model/scorecard.ts";
-import type { SelfMeasures } from "../domain/model/self-measures.ts";
-
-const percent = (x: number | null) =>
-  x === null ? "-" : `${Math.round(x * 100)}`;
+} from "../../../domain/model/scorecard.ts";
+import { parseSince } from "../../../domain/model/since.ts";
+import { GetScorecardsQuery } from "../../../queries/get-scorecards/get-scorecards.query.ts";
+import type { Ctx } from "./flags.cli.ts";
+import { num, percent, usd } from "./format.cli.ts";
 
 /** `41/52 79% [66-88%]`, or `0/0 -` when nothing was judged. */
 function rate(r: Rate): string {
@@ -17,34 +20,7 @@ function rate(r: Rate): string {
     : `${r.pass}/${r.n} ${percent(r.rate)}% [${percent(r.low)}-${percent(r.high)}%]`;
 }
 
-const num = (x: number | null, digits = 1) =>
-  x === null ? "-" : x.toFixed(digits);
-
-const usd = (x: number | null) => (x === null ? "-" : `$${x.toFixed(2)}`);
-
 const seconds = (x: number | null) => (x === null ? "-" : `${Math.round(x)}s`);
-
-/** The evals team's self-measures as text lines (ADR 0162 §7). */
-export function selfMeasuresLines(m: SelfMeasures): string[] {
-  const { proposals, findings } = m;
-  const share =
-    proposals.share === null
-      ? "-"
-      : `${percent(proposals.share)}%${proposals.interval ? ` [${percent(proposals.interval.low)}-${percent(proposals.interval.high)}%]` : ""}`;
-  return [
-    `proposals confirmed   ${proposals.confirmed}/${proposals.confirmed + proposals.refuted} ${share}`,
-    `findings -> cases     ${findings.becameCases}/${findings.total}`,
-    ...(m.judge.length === 0
-      ? ["judge agreement      no judged items"]
-      : m.judge.map(
-          (j) =>
-            `judge agreement      ${j.rubric}@${j.rubricSha.slice(0, 7)} ${j.judgeModel || "-"} n=${j.n} kappa=${num(j.kappa, 2)}`,
-        )),
-    ...(m.spend.length === 0
-      ? ["eval spend           no runs"]
-      : m.spend.map((w) => `eval spend           ${w.week} ${usd(w.costUsd)}`)),
-  ];
-}
 
 /** `, auto +3 (2 good, 1 mixed)`: tasks rated by a reaction only; empty when none. */
 function autoRating(auto: { good: number; mixed: number; bad: number }) {
@@ -125,4 +101,44 @@ export function scorecardLines(card: Scorecard): string[] {
     );
   }
   return lines;
+}
+
+export function scorecardCommand(ctx: Ctx, args: string[]): number {
+  const [target, ...extra] = args;
+  if (extra.length > 0) {
+    throw new UsageError("evals scorecard needs at most one <target>");
+  }
+  const since = ctx.flags.since;
+  if (since !== undefined && typeof since !== "string") {
+    throw new UsageError("--since needs a value");
+  }
+  let view: ScorecardsView;
+  try {
+    view = ctx.features.evals.scorecards.getScorecards.execute(
+      new GetScorecardsQuery({
+        ...(target && { target }),
+        since: parseSince(since, Date.now()),
+      }),
+    );
+  } catch (e) {
+    if (e instanceof ScorecardsError && e.code === "bad_request") {
+      throw new UsageError(e.message);
+    }
+    throw e;
+  }
+  for (const e of view.errors) {
+    ctx.err(`${e.file}${e.field ? ` ${e.field}` : ""}: ${e.problem}`);
+  }
+  // A named target whose profile is not there has no scorecard to show.
+  if (target && view.scorecards.length === 0) return 1;
+  if (ctx.json) {
+    ctx.out(JSON.stringify(view, null, 2));
+    return 0;
+  }
+  view.scorecards.forEach((card, i) => {
+    if (i > 0) ctx.out("");
+    for (const line of scorecardLines(card)) ctx.out(line);
+  });
+  if (view.scorecards.length === 0) ctx.out("no scorecards");
+  return 0;
 }

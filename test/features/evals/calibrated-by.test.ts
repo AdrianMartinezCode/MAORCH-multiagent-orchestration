@@ -12,27 +12,28 @@ import type {
   EvalRunView,
   ScorecardsView,
 } from "../../../src/contract/evals.ts";
+import { scorecardLines } from "../../../src/features/evals/adapters/in/cli/get-scorecards.cli.ts";
 import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { calibrationBasisLookup } from "../../../src/features/evals/app/labels.ts";
-import { scorecardLines } from "../../../src/features/evals/app/render.ts";
 import {
-  buildScorecard,
-  scorecardFor,
-} from "../../../src/features/evals/app/scorecard.ts";
-import type { CalibrationRow } from "../../../src/features/evals/domain/model/calibration.ts";
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  type CalibrationRow,
+  calibrationBasisLookup,
+} from "../../../src/features/evals/domain/model/calibration.ts";
 import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
 import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
-import type {
-  EvalsStore,
-  SampledGrade,
-} from "../../../src/features/evals/ports/store.ts";
+import { buildScorecard } from "../../../src/features/evals/domain/model/scorecard.ts";
+import type { SampledGrade } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
+import type { EvalsStore } from "../../../src/features/evals/ports/store.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
 import { createApp } from "../../support/app.ts";
 import { idsIn, judge, MODEL, SHA, seedTask } from "./label-seed.ts";
+import { scorecardOf } from "./scorecards-view.ts";
 
 const profile: Profile = {
   name: "writer",
@@ -137,9 +138,10 @@ const results = [
 describe("calibratedBy", () => {
   it("marks a tile calibrated on agent labels only, and the scorecard says so", () => {
     const db = openDatabase(":memory:");
-    const store = new SqliteEvals(db, new SqliteDecisionReader(db));
-    agentCalibrated(db, store, "writer");
-    const card = scorecardFor(store, "writer", profile);
+    const decisions = new SqliteDecisionReader(db);
+    agentCalibrated(db, new SqliteEvals(db, decisions), "writer");
+    const repos = sqliteEvalsRepository(db, decisions);
+    const card = scorecardOf(repos, "writer", profile);
     db.close();
     expect(card.total.judged?.["covers-request"]).toMatchObject({
       calibrated: true,
