@@ -5,9 +5,6 @@ import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   UsageError,
-  worktreesPlan,
-  worktreesPrune,
-  worktreesReport,
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
@@ -19,6 +16,9 @@ import {
 } from "../adapters/in/cli/message/message.commands.ts";
 import { listModelsCli } from "../adapters/in/cli/model/list-models.cli.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
+import { worktreesReport } from "../adapters/in/cli/worktree/get-last-sweep.cli.ts";
+import { worktreesPlan } from "../adapters/in/cli/worktree/plan-worktree-sweep.cli.ts";
+import { worktreesPrune } from "../adapters/in/cli/worktree/sweep-worktrees.cli.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";

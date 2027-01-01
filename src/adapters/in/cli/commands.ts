@@ -9,13 +9,6 @@ import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
-import { SweepWorktreesCommand } from "../../../core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
-import type { SweepEntry } from "../../../core/worktree/domain/model/sweep-report.ts";
-import type { GetLastSweepPort } from "../../../core/worktree/ports/in/get-last-sweep.port.ts";
-import type { PlanWorktreeSweepPort } from "../../../core/worktree/ports/in/plan-worktree-sweep.port.ts";
-import type { SweepWorktreesPort } from "../../../core/worktree/ports/in/sweep-worktrees.port.ts";
-import { GetLastSweepQuery } from "../../../core/worktree/queries/get-last-sweep/get-last-sweep.query.ts";
-import { PlanWorktreeSweepQuery } from "../../../core/worktree/queries/plan-worktree-sweep/plan-worktree-sweep.query.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { Store } from "../../../ports/store/store.ts";
 
@@ -50,86 +43,3 @@ export type CommandContext = {
 
 /** A bad command line: the usage text follows the message, exit code 2. */
 export class UsageError extends Error {}
-
-/**
- * Shows what the worktree and branch sweep would do with each item
- * (docs/plan/worktree-sweep/spec.md). It does not fetch and changes nothing.
- */
-export async function worktreesPlan(
-  ctx: Pick<CommandContext, "out"> & {
-    planWorktreeSweep: PlanWorktreeSweepPort;
-  },
-  opts: { json?: boolean } = {},
-): Promise<void> {
-  const plan = await ctx.planWorktreeSweep.execute(
-    new PlanWorktreeSweepQuery(),
-  );
-  if (opts.json) {
-    ctx.out(JSON.stringify(plan));
-    return;
-  }
-  const list = (repo: string | null) => {
-    for (const i of plan.items.filter((i) => i.repo === repo)) {
-      ctx.out(`${i.folder}  ${i.action}  ${i.reason}`);
-    }
-  };
-  for (const repo of plan.repos) {
-    ctx.out(`repo ${repo.commonDir}`);
-    if (repo.error !== null) ctx.out(repo.error);
-    list(repo.commonDir);
-    if (repo.evalTrials > 0) {
-      ctx.out(`eval trial worktrees: ${repo.evalTrials}`);
-    }
-  }
-  list(null);
-  const totals = Object.entries(plan.totals).map(([a, n]) => `${a} ${n}`);
-  ctx.out(`totals: ${totals.join(", ")}`);
-}
-
-/** One line per thing a sweep did, then how many of each. */
-function printSweep(
-  out: (line: string) => void,
-  entries: readonly SweepEntry[],
-): void {
-  const totals = { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 };
-  for (const e of entries) {
-    totals[e.action]++;
-    const details = [
-      e.reason,
-      ...(e.pr ? [e.pr] : []),
-      ...(e.movedTo
-        ? [`ignored or untracked files moved to ${e.movedTo}`]
-        : []),
-    ];
-    out(`${e.folder}  ${e.action}  ${details.join("  ")}`);
-  }
-  const counts = Object.entries(totals).map(([a, n]) => `${a} ${n}`);
-  out(`totals: ${counts.join(", ")}`);
-}
-
-/** Runs one sweep now: it removes, pushes and opens draft PRs. */
-export async function worktreesPrune(
-  ctx: Pick<CommandContext, "out"> & {
-    sweepWorktrees: SweepWorktreesPort;
-  },
-): Promise<void> {
-  const { entries } = await ctx.sweepWorktrees.execute(
-    new SweepWorktreesCommand(),
-  );
-  printSweep(ctx.out, entries);
-}
-
-/** Prints the last recorded sweep. */
-export async function worktreesReport(
-  getLastSweep: GetLastSweepPort,
-  out: (line: string) => void,
-): Promise<void> {
-  const entries = await getLastSweep.execute(new GetLastSweepQuery());
-  const [first] = entries;
-  if (!first) {
-    out("no sweep recorded");
-    return;
-  }
-  out(`sweep ${first.sweep}`);
-  printSweep(out, entries);
-}

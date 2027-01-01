@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { createApp } from "../adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../adapters/in/http/start.ts";
+import { startSweeps } from "../adapters/in/timer/sweep-worktrees.ts";
 import type { AntigravitySettings } from "../adapters/out/antigravity/antigravity.runner.ts";
 import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
 import type { ClaudeCliSettings } from "../adapters/out/claude/claude-cli.runner.ts";
@@ -14,7 +15,6 @@ import {
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import type { Gh } from "../adapters/out/git/sweep-exec.ts";
-import { startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
@@ -41,7 +41,6 @@ import type { IdGenerator } from "../core/shared/id.generator.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
-import { SweepWorktreesCommand } from "../core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
 import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
@@ -509,8 +508,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     });
   const stopSweeps = sweeps
     ? startSweeps({
-        sweep: (signal) =>
-          sweeps.sweepWorktrees.execute(new SweepWorktreesCommand(signal)),
+        sweepWorktrees: sweeps.sweepWorktrees,
         clock,
         warn,
       })

@@ -1,6 +1,8 @@
 // The server's hourly timer of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md).
 import type { Clock } from "../../../core/shared/clock.ts";
+import { SweepWorktreesCommand } from "../../../core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
+import type { SweepWorktreesPort } from "../../../core/worktree/ports/in/sweep-worktrees.port.ts";
 
 export const SWEEP_MS = 3_600_000;
 
@@ -10,7 +12,7 @@ export const SWEEP_MS = 3_600_000;
  * has ended.
  */
 export function startSweeps(deps: {
-  sweep: (signal: AbortSignal) => Promise<unknown>;
+  sweepWorktrees: SweepWorktreesPort;
   clock: Clock;
   warn: (line: string) => void;
 }): () => Promise<void> {
@@ -19,7 +21,8 @@ export function startSweeps(deps: {
   const tick = () => {
     if (running || stop.signal.aborted) return;
     // The async wrapper turns a sync throw into a rejection.
-    running = (async () => deps.sweep(stop.signal))()
+    running = (async () =>
+      deps.sweepWorktrees.execute(new SweepWorktreesCommand(stop.signal)))()
       .then(
         () => {},
         (error) => {

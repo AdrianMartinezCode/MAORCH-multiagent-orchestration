@@ -31,7 +31,7 @@ import { runSweep } from "./support/worktrees.ts";
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
-const sweepRun = () => import("../src/adapters/out/git/sweep-run.ts");
+const sweepRun = () => import("../src/adapters/in/timer/sweep-worktrees.ts");
 
 let root: string;
 let origin: string;
@@ -350,7 +350,15 @@ describe("startSweeps", () => {
     const time = fakeClock();
     const warnings: string[] = [];
     const stop = startSweeps({
-      sweep: run,
+      sweepWorktrees: {
+        // Not async: a sync throw of `run` must reach the timer as one.
+        execute: ({ signal = new AbortController().signal }) =>
+          run(signal).then(() => ({
+            sweep: "",
+            entries: [],
+            totals: { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 },
+          })),
+      },
       clock: time.clock,
       warn: (line) => warnings.push(line),
     });
