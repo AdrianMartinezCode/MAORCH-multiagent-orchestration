@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MEMORY_CLI } from "../../../src/features/memory/adapters/in/cli/memory.commands.ts";
 import { moveWorktreeNotesCli } from "../../../src/features/memory/adapters/in/cli/move-worktree-notes.cli.ts";
 import { FsMemoryFolderRepository } from "../../../src/features/memory/adapters/out/fs/fs-memory-folder.repository.ts";
 import { FsTopicRepository } from "../../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
@@ -390,6 +391,32 @@ describe("memory move-worktrees", () => {
     const result = await move();
 
     expect(result.moves[0]?.index).toBe(45);
+  });
+
+  it("passes the command line flags to the move", () => {
+    const from = project("feature-tree", worktree, { style: ["a"] });
+    const otherTree = addWorktree(repo, join(dir, "other-tree"), "other");
+    const held = project("other-tree", otherTree, { style: ["b"] });
+    const run = (flags: Record<string, string | boolean | string[]>) =>
+      MEMORY_CLI.run(
+        {
+          out: () => {},
+          flags: { memory: memoryRoot, ...flags },
+          features: {
+            memory: {
+              moveWorktreeNotes: useCase(),
+              listNoteChanges: { execute: () => [] },
+            },
+          },
+        } as never,
+        ["move-worktrees"],
+      );
+
+    run({ "dry-run": true });
+    expect([existsSync(from), existsSync(held)]).toEqual([true, true]);
+    run({ skip: ["other-tree"] });
+
+    expect([existsSync(from), existsSync(held)]).toEqual([false, true]);
   });
 
   it("prints a dry run of one merge", async () => {
