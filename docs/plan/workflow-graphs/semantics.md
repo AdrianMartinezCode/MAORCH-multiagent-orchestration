@@ -13,7 +13,7 @@ An edge has `from`, `to` and what takes it:
 | `exhausted` | a loop edge of this node was due and has been taken `max_times` already, or its target has reached `max_runs` |
 | `unchanged` | a loop edge was due, and the `list` output it names holds the same findings as in this node's previous execution, compared with the normalised key that verification loops use today (`findingKey`) |
 
-- A **loop edge** is an edge with `max_times` (1 to 10). Every other edge is a **forward edge**.
+- A **loop edge** is an edge with `max_times` (1 to 10). It leads back: its target leads to its node by forward edges, or is that node. Every other edge is a **forward edge**.
 - `to` may be `$owner`: the run stops there and wakes the owner to decide.
 - An `error` without an edge goes to `$owner`. `exhausted` needs an edge wherever a loop edge leaves.
 - An edge is counted by `from`, `to` and `on`, so drawing it again does not reset its count.
