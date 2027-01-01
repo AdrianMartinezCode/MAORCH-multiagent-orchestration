@@ -22,6 +22,7 @@ import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/mo
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetEvalRunUseCase } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.use-case.ts";
 import { GetTaskTraceUseCase } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { ListEvalRunsUseCase } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.use-case.ts";
 import type {
   FeatureAction,
@@ -123,7 +124,11 @@ function ctx(): ChainContext {
     {
       listEvalRuns: new ListEvalRunsUseCase(evalRuns),
       getEvalRun: new GetEvalRunUseCase(evalRuns, evalLabels, judgedItems),
-      getTaskTrace: new GetTaskTraceUseCase(findTaskChain, evalTasks, evalRuns),
+      getTaskTrace: new GetTaskTraceUseCase(
+        findTaskChain,
+        evalTasks,
+        new IsHeldOutUseCase(findTaskChain, evalRuns),
+      ),
     },
     {
       spec: { id: "eval-designer" },

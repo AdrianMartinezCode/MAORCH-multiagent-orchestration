@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import { ListLabellingItemsUseCase } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeRubrics } from "./fakes.ts";
@@ -23,17 +24,18 @@ function setup(
   jobs = new FakeLabelJobs(),
   labels = new FakeLabels(),
 ) {
+  const chains = new FakeChains(
+    aTask({ id: "t_label", costUsd: 0.25 }),
+    aHeldOutTask("t_held"),
+  );
   const useCase = new ListLabellingItemsUseCase(
     labels,
     new FakeJudged(judged),
     jobs,
     new FakeRubrics(),
     { rating: () => null },
-    new FakeChains(
-      aTask({ id: "t_label", costUsd: 0.25 }),
-      aHeldOutTask("t_held"),
-    ),
-    holdoutRuns(),
+    chains,
+    new IsHeldOutUseCase(chains, holdoutRuns()),
     new FakeAgents([anAgentSpec()]),
     clock,
   );

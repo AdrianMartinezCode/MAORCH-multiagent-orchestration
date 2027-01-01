@@ -22,6 +22,7 @@ import type { LabelJob } from "../../../src/features/evals/domain/model/label-jo
 import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
 import { judge, rate, SHA } from "./label-seed.ts";
@@ -160,7 +161,11 @@ function builtUseCases() {
     new FsRubricRepository(repo),
     deps.findAgent,
   );
-  return evalLabelsModule(deps, getEvalItem);
+  return evalLabelsModule(
+    deps,
+    getEvalItem,
+    new IsHeldOutUseCase(deps.findTaskChain, own.evalRuns),
+  );
 }
 
 function ctx(): ChainContext {

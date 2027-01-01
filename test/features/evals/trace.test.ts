@@ -6,6 +6,7 @@ import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import type { TrajectoryStep } from "../../../src/features/evals/domain/model/judge.ts";
 import { GetTaskTraceQuery } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.query.ts";
 import { GetTaskTraceUseCase } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 
 type TraceSource = {
   task(id: string): {
@@ -24,17 +25,18 @@ type Reads = ConstructorParameters<typeof GetTaskTraceUseCase>;
 
 /** The text `get_task_trace` gives: the trace, or `error: ...`. */
 function taskTrace(src: TraceSource, id: string, offset?: number): string {
+  const chains = {
+    execute: () => {
+      const task = src.task(id);
+      return task ? [task] : [];
+    },
+  } as unknown as Reads[0];
   const read = new GetTaskTraceUseCase(
-    {
-      execute: () => {
-        const task = src.task(id);
-        return task ? [task] : [];
-      },
-    } as unknown as Reads[0],
+    chains,
     { trajectory: (thread: string) => src.trajectory(thread) } as Reads[1],
-    {
+    new IsHeldOutUseCase(chains, {
       get: (runId: string) => ({ suite: src.suiteOf(runId) }),
-    } as unknown as Reads[2],
+    } as unknown as ConstructorParameters<typeof IsHeldOutUseCase>[1]),
   );
   try {
     return (

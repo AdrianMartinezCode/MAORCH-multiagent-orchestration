@@ -9,6 +9,7 @@ import type { LabelJob } from "../../../src/features/evals/domain/model/label-jo
 import { dispatchable } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { ListLabellingItemsUseCase } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.use-case.ts";
 import { judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
@@ -38,6 +39,15 @@ const view = (filter?: Filter) => {
   const repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   const sha = (name: string) =>
     name in shas ? (shas[name] as string | null) : SHA;
+  const chains = {
+    // A held-out task was requested by a run of the holdout suite.
+    execute: ({ id }: { id: string }) => [
+      {
+        requestedBy: held.has(id) ? "evals:e_h" : "human",
+        costUsd: costs.get(id),
+      },
+    ],
+  } as unknown as Reads[5];
   return new ListLabellingItemsUseCase(
     repos.evalLabels,
     repos.judgedItems,
@@ -49,16 +59,10 @@ const view = (filter?: Filter) => {
       },
     } as unknown as Reads[3],
     repos.evalTasks,
-    {
-      // A held-out task was requested by a run of the holdout suite.
-      execute: ({ id }: { id: string }) => [
-        {
-          requestedBy: held.has(id) ? "evals:e_h" : "human",
-          costUsd: costs.get(id),
-        },
-      ],
-    } as unknown as Reads[5],
-    { get: () => ({ suite: "holdout" }) } as unknown as Reads[6],
+    chains,
+    new IsHeldOutUseCase(chains, {
+      get: () => ({ suite: "holdout" }),
+    } as unknown as ConstructorParameters<typeof IsHeldOutUseCase>[1]),
     {
       execute: ({ id }: { id: string }) =>
         id === "eval-labeller" || id === "eval-labeller-sonnet"

@@ -12,6 +12,7 @@ import type {
 } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import type { GetEvalItemQuery } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.query.ts";
 import type { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeUseCase } from "./fakes.ts";
@@ -60,8 +61,10 @@ function setup(options: Options = {}) {
   const useCase = new LabelItemUseCase(
     new FakeAgents([anAgentSpec({ id: "worker" })]),
     getItem,
-    new FakeChains(options.judged ?? aTask()),
-    holdoutRuns(),
+    new IsHeldOutUseCase(
+      new FakeChains(options.judged ?? aTask()),
+      holdoutRuns(),
+    ),
     jobs,
     list,
     start,

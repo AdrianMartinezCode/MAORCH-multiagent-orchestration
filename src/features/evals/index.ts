@@ -111,7 +111,11 @@ export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => {
   return {
     ...runs,
     ...reports,
-    ...evalLabelsModule(deps, runs.judging.getEvalItem),
+    ...evalLabelsModule(
+      deps,
+      runs.judging.getEvalItem,
+      runs.judging.isHeldOut,
+    ),
     scorecards: evalScorecardsModule(deps, reports.reports),
   };
 };

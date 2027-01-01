@@ -1,11 +1,8 @@
 // Labels one named item now (L2), whatever the switch and the daily cap say.
 import type { FindAgentPort } from "../../../../core/agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-agent.query.ts";
-import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
-import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { LabellingRefusedError } from "../../domain/errors/labelling-refused.error.ts";
 import { isLabeller, parseItemRef } from "../../domain/model/eval-item.ts";
-import { heldOut } from "../../domain/model/held-out.ts";
 import {
   jobsOf,
   LABEL_CALLER,
@@ -14,12 +11,13 @@ import {
   workingJobs,
 } from "../../domain/model/label-job.ts";
 import type { GetEvalItemPort } from "../../ports/in/get-eval-item.port.ts";
+import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { LabelItemPort } from "../../ports/in/label-item.port.ts";
 import type { ListLabellingItemsPort } from "../../ports/in/list-labelling-items.port.ts";
 import type { StartLabellingTaskPort } from "../../ports/in/start-labelling-task.port.ts";
-import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
 import type { LabelJobRepository } from "../../ports/out/label-job.repository.ts";
 import { GetEvalItemQuery } from "../../queries/get-eval-item/get-eval-item.query.ts";
+import { IsHeldOutQuery } from "../../queries/is-held-out/is-held-out.query.ts";
 import { ListLabellingItemsQuery } from "../../queries/list-labelling-items/list-labelling-items.query.ts";
 import { StartLabellingTaskCommand } from "../start-labelling-task/start-labelling-task.command.ts";
 import type { LabelItemCommand } from "./label-item.command.ts";
@@ -28,8 +26,7 @@ export class LabelItemUseCase implements LabelItemPort {
   constructor(
     private readonly findAgent: FindAgentPort,
     private readonly getEvalItem: GetEvalItemPort,
-    private readonly findTaskChain: FindTaskChainPort,
-    private readonly evalRuns: Pick<EvalRunRepository, "get">,
+    private readonly isHeldOut: IsHeldOutPort,
     private readonly labelJobs: Pick<LabelJobRepository, "settings" | "list">,
     private readonly listLabellingItems: ListLabellingItemsPort,
     private readonly startLabellingTask: StartLabellingTaskPort,
@@ -45,8 +42,7 @@ export class LabelItemUseCase implements LabelItemPort {
     // Refuses an unknown task or rubric, and the judge's and labellers' tasks.
     this.getEvalItem.execute(new GetEvalItemQuery(ref));
     const { taskId, rubric } = parsed;
-    const chain = this.findTaskChain.execute(new FindTaskChainQuery(taskId));
-    if (heldOut(chain, (id) => this.evalRuns.get(id)?.suite ?? null)) {
+    if (this.isHeldOut.execute(new IsHeldOutQuery(taskId))) {
       throw new LabellingRefusedError(
         `task ${taskId} belongs to a held-out run: not labelled`,
       );

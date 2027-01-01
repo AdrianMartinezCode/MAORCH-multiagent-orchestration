@@ -11,7 +11,6 @@ import { HeldOutTaskError } from "../../domain/errors/held-out-task.error.ts";
 import { LabellingRefusedError } from "../../domain/errors/labelling-refused.error.ts";
 import { TraceOffsetError } from "../../domain/errors/trace-offset.error.ts";
 import { isLabeller, tasksUnder } from "../../domain/model/eval-item.ts";
-import { heldOut } from "../../domain/model/held-out.ts";
 import {
   cutMiddle,
   MAX_ITEM_CHARS,
@@ -20,10 +19,11 @@ import {
 import { traceText } from "../../domain/model/task-trace.ts";
 import type { GetLabelItemPort } from "../../ports/in/get-label-item.port.ts";
 import type { GetTaskLabelItemPort } from "../../ports/in/get-task-label-item.port.ts";
+import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { AgentWorktreeGateway } from "../../ports/out/agent-worktree.gateway.ts";
-import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
 import { GetTaskLabelItemQuery } from "../get-task-label-item/get-task-label-item.query.ts";
+import { IsHeldOutQuery } from "../is-held-out/is-held-out.query.ts";
 import type { GetLabelItemQuery } from "./get-label-item.query.ts";
 
 export class GetLabelItemUseCase implements GetLabelItemPort {
@@ -33,7 +33,7 @@ export class GetLabelItemUseCase implements GetLabelItemPort {
     private readonly findTaskChain: FindTaskChainPort,
     private readonly findAgent: FindAgentPort,
     private readonly evalTasks: Pick<EvalTaskReader, "trajectory">,
-    private readonly evalRuns: Pick<EvalRunRepository, "get">,
+    private readonly isHeldOut: IsHeldOutPort,
     private readonly worktrees: Pick<AgentWorktreeGateway, "branch">,
   ) {}
 
@@ -74,8 +74,9 @@ export class GetLabelItemUseCase implements GetLabelItemPort {
     const chain = this.findTaskChain.execute(new FindTaskChainQuery(id));
     const task = chain[0];
     if (!task) throw new LabellingRefusedError(`no task ${id}`);
-    const suiteOf = (run: string) => this.evalRuns.get(run)?.suite ?? null;
-    if (heldOut(chain, suiteOf)) throw new HeldOutTaskError(id);
+    if (this.isHeldOut.execute(new IsHeldOutQuery(id))) {
+      throw new HeldOutTaskError(id);
+    }
     const read = traceText(
       task,
       this.evalTasks.trajectory(task.thread).map((s, step) => ({ step, ...s })),

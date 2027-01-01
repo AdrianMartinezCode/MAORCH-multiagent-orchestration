@@ -10,6 +10,7 @@ import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/
 import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetLabelQueueSummaryUseCase } from "../../../src/features/evals/queries/get-label-queue-summary/get-label-queue-summary.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import type {
   FeatureAction,
   FeatureTool,
@@ -74,10 +75,12 @@ function ctx(): ChainContext {
     repos.evalLabels,
     repos.judgedItems,
     repos.evalTasks,
-    {
-      execute: (q) => chain(q.id),
-    } as ConstructorParameters<typeof GetLabelQueueSummaryUseCase>[3],
-    repos.evalRuns,
+    new IsHeldOutUseCase(
+      {
+        execute: (q) => chain(q.id),
+      } as ConstructorParameters<typeof IsHeldOutUseCase>[0],
+      repos.evalRuns,
+    ),
   );
   return {
     spec: { id: "eval-lead" },

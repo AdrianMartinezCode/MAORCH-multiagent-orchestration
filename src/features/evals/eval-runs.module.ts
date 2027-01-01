@@ -37,6 +37,7 @@ import type { CountLiveRunsPort } from "./ports/in/count-live-runs.port.ts";
 import type { GetEvalItemPort } from "./ports/in/get-eval-item.port.ts";
 import type { GetEvalRunPort } from "./ports/in/get-eval-run.port.ts";
 import type { GetTaskTracePort } from "./ports/in/get-task-trace.port.ts";
+import type { IsHeldOutPort } from "./ports/in/is-held-out.port.ts";
 import type { JudgeSamplePort } from "./ports/in/judge-sample.port.ts";
 import type { ListEvalRunsPort } from "./ports/in/list-eval-runs.port.ts";
 import type { RecoverEvalRunsPort } from "./ports/in/recover-eval-runs.port.ts";
@@ -49,6 +50,7 @@ import { CountLiveRunsUseCase } from "./queries/count-live-runs/count-live-runs.
 import { GetEvalItemUseCase } from "./queries/get-eval-item/get-eval-item.use-case.ts";
 import { GetEvalRunUseCase } from "./queries/get-eval-run/get-eval-run.use-case.ts";
 import { GetTaskTraceUseCase } from "./queries/get-task-trace/get-task-trace.use-case.ts";
+import { IsHeldOutUseCase } from "./queries/is-held-out/is-held-out.use-case.ts";
 import { ListEvalRunsUseCase } from "./queries/list-eval-runs/list-eval-runs.use-case.ts";
 
 /** Suite runs: what their entry points and the server's start ask. */
@@ -65,6 +67,7 @@ export type EvalRunsUseCases = {
 /** The judge's item and the sample of real tasks. */
 export type EvalJudgingUseCases = {
   getEvalItem: GetEvalItemPort;
+  isHeldOut: IsHeldOutPort;
   judgeSample: JudgeSamplePort;
 };
 
@@ -112,6 +115,7 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
     rubrics,
     findAgent,
   );
+  const isHeldOut = new IsHeldOutUseCase(findTaskChain, evalRuns);
   const awaitEvalTask = new AwaitEvalTaskUseCase(
     deps.waitForTask,
     cancelTask,
@@ -177,10 +181,15 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
       countLiveRuns: new CountLiveRunsUseCase(evalRuns, runProcess),
       getEvalRun: new GetEvalRunUseCase(evalRuns, deps.evalLabels, judgedItems),
       listEvalRuns: new ListEvalRunsUseCase(evalRuns),
-      getTaskTrace: new GetTaskTraceUseCase(findTaskChain, evalTasks, evalRuns),
+      getTaskTrace: new GetTaskTraceUseCase(
+        findTaskChain,
+        evalTasks,
+        isHeldOut,
+      ),
     },
     judging: {
       getEvalItem,
+      isHeldOut,
       judgeSample: new JudgeSampleUseCase(
         judgedItems,
         evalRuns,
