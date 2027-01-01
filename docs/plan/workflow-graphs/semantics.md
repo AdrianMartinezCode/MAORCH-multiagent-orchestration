@@ -122,12 +122,14 @@ Such a parameter may choose the agent of a node only when its declaration lists 
 
 ## `for_each`
 
-- Runs the node once per item, at most `at_once` side by side.
+- Runs the node once per item, at most `at_once` side by side. The node is one execution in the run: it starts once, ends once, and its edges are taken once.
 - More items than the limit: the first ones run, and the rest are returned as the output `left_out`. Nothing is dropped in silence.
-- It returns a list with the item, outcome and outputs of each.
+- It returns `results`, a list with the item, outcome and outputs of each, in the order of the items. The 16 KB cap holds for each output of each item, not for the list.
 - The outcome is the worst among the items. A node lists its outcomes from best to worst for this.
-- A failed item fails the node, unless `allow_failed_items` is set; then the failed ones are listed as an output.
+- A failed item fails the node, unless `allow_failed_items` is set; then the failed ones are listed as `failed_items`, and the outcome is the worst of the others, or `error` when all failed. Either way the items that already run finish, and after a failure that is not allowed no new one starts.
 - With no items the node ends with its best outcome.
+- Each item counts as one of the run's 100 executions. An item that would pass the cap is not started: it goes to `left_out`, and the run is marked as cut short.
+- An item that waits for an answer or an approval is held on its own; the others go on. When an item has no outcome, the owner decides for that item: an outcome with its outputs, run it again, or count it as failed.
 
 ## The owner
 
@@ -174,10 +176,10 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 ## Revising
 
 - A new version needs a reason and passes all checks.
-- Nodes that ran, are running or have an arrival keep their id, kind and agent.
-- An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop: the caps on executions and revisions hold for the whole run.
+- Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
+- An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.
-- Marks stay when their two nodes exist and the first still leads to the second by forward edges. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
+- Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
 - Because of that, and because a node may run that the first graph did not have, a required input can turn out to have no value when its node is due. Then the node does not start, and the owner decides.
 - A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
 
