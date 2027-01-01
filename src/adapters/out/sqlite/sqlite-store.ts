@@ -52,6 +52,7 @@ import {
   SqliteGateTraceRepository,
   type TraceLimits,
 } from "./sqlite-gate-trace.repository.ts";
+import { SqliteMetricsReader } from "./sqlite-metrics.reader.ts";
 import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
 import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
 import { SqliteSessionRepository } from "./sqlite-session.repository.ts";
@@ -108,6 +109,7 @@ export class SqliteStore implements Store {
   readonly subscriptions: SubscriptionRepository;
   readonly traceSettings: TraceSettingsRepository;
   readonly gateTraces: SqliteGateTraceRepository;
+  readonly metricsReader: SqliteMetricsReader;
   /** Rules versions already stored, so the files of each are written once. */
   private readonly seenVersions = new Set<string>();
   readonly decisions: DecisionReader;
@@ -118,6 +120,7 @@ export class SqliteStore implements Store {
     this.traceSettings = new SqliteTraceSettingsRepository(this.db);
     this.gateTraces = new SqliteGateTraceRepository(this.db, opts);
     this.decisions = new SqliteDecisionReader(this.db);
+    this.metricsReader = new SqliteMetricsReader(this.db);
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);

@@ -2,14 +2,12 @@
 // those. The numbers must be the ones of grouping every step ever stored.
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  type MetricsScope,
-  readFacts,
-} from "../src/adapters/out/sqlite/queries/metrics-facts.ts";
+import { readFacts } from "../src/adapters/out/sqlite/queries/metrics-facts.ts";
 import { metricsTurns } from "../src/adapters/out/sqlite/queries/metrics-rollup.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
-import { metricsTurnRows } from "../src/core/app/queries/metrics-series.ts";
-import type { TurnFact } from "../src/ports/store/metrics-facts.ts";
+import type { TurnFact } from "../src/core/metrics/domain/model/metrics-facts.ts";
+import type { MetricsScope } from "../src/core/metrics/domain/model/metrics-scope.ts";
+import { metricsTurnRows } from "../src/core/metrics/domain/model/metrics-turn.ts";
 import { MIDDLE, plansOf, seedHistory } from "./history-db.ts";
 
 /** The turns as they were read before: every step grouped, then joined. */

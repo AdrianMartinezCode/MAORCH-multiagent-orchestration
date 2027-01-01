@@ -16,6 +16,7 @@ import type { GateTraceRepository } from "../../core/gate/ports/out/gate-trace.r
 import type { TraceSettingsRepository } from "../../core/gate/ports/out/trace-settings.repository.ts";
 import type { MessageQueue } from "../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
+import type { MetricsReader } from "../../core/metrics/ports/out/metrics.reader.ts";
 import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
 import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
@@ -59,6 +60,8 @@ export interface Repositories {
   readonly traceSettings: TraceSettingsRepository;
   /** The kept traces (ADR 0153). */
   readonly gateTraces: GateTraceRepository;
+  /** The facts a metrics roll-up reads. */
+  readonly metricsReader: MetricsReader;
 }
 
 /**

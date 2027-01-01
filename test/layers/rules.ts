@@ -109,7 +109,6 @@ const PLURAL_ENTITIES = ["metrics"];
  */
 export const LEGACY_ROOTS: readonly string[] = [
   "src/core/domain",
-  "src/core/app",
   "src/ports",
 ];
 
