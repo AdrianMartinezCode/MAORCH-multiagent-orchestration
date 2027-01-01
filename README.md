@@ -1,6 +1,6 @@
-# multi-agent-orchestration
+# MAORCH
 
-A local TypeScript environment for running a team of LLM agents that work together. Each agent is a folder of markdown files. Agents talk to each other through a durable SQLite queue, and every action they take is checked by one gate written in Prolog. Claude Code runs as one more agent behind the same contract, and your own Claude sessions (terminal or Desktop) can hand the agents tasks and watch them run live.
+MAORCH (multi-agent orchestration) is a local TypeScript environment for running a team of LLM agents that work together. Each agent is a folder of markdown files. Agents talk to each other through a durable SQLite queue, and every action they take is checked by one gate written in Prolog. Claude Code runs as one more agent behind the same contract, and your own Claude sessions (terminal or Desktop) can hand the agents tasks and watch them run live.
 
 It is an experimental project, built in small iterations with every design choice written down as an ADR. It runs on your machine only.
 

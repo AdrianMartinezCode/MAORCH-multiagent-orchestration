@@ -4,7 +4,7 @@ Guidance for Claude Code (and humans) working in this repository.
 
 ## Purpose
 
-A local-only TypeScript environment for orchestrating multiple LLM agents. The goals:
+MAORCH is a local-only TypeScript environment for orchestrating multiple LLM agents. The goals:
 
 - **Our own `Agent` class and loop.** We write the loop (claim message, build context, call model, run tools, save) ourselves. A library is used only for model calls.
 - **Agents are folders of markdown files.** Each agent owns a folder (`agent.md` with frontmatter + system prompt, `rules/`, `knowledge/`, `skills/`). Edits apply on the agent's next turn. Learned notes live outside the repo in `data/memory/<agent>/`, by role and by project ([ADR 0125](docs/decisions/0125-scoped-agent-memory.md)).
