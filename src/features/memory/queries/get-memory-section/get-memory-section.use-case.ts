@@ -2,8 +2,6 @@
 // plus the turn's project notes when the turn has a workspace.
 
 import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
-import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thread-task.port.ts";
-import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import { claudeMemory } from "../../domain/model/claude-memory.ts";
 import {
   renderClaudeNotes,
@@ -22,17 +20,11 @@ export class GetMemorySectionUseCase implements GetMemorySectionPort {
       "readLegacy" | "listTopics" | "projectKey" | "scopeDir"
     >,
     private readonly personalNotes: Pick<PersonalNotesReader, "notesFor">,
-    private readonly findThreadTask: FindThreadTaskPort,
   ) {}
 
-  execute({ agent, thread, memoryRoot }: GetMemorySectionQuery): string {
+  execute({ agent, turn, memoryRoot }: GetMemorySectionQuery): string {
     const repo =
-      thread === null
-        ? null
-        : (workspaceOf(
-            this.findThreadTask.execute(new FindThreadTaskQuery(thread)),
-            agent,
-          )?.repo ?? null);
+      turn === null ? null : (workspaceOf(turn.task, agent)?.repo ?? null);
     const dir = memoryDir(memoryRoot, agent.id);
     const block = renderMemory({
       legacy: this.topics.readLegacy(agent.dir),

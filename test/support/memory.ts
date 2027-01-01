@@ -40,6 +40,7 @@ import { memoryDir } from "../../src/features/memory/domain/model/topic-name.ts"
 import {
   memoryFeature,
   memoryModule,
+  memoryReads,
 } from "../../src/features/memory/index.ts";
 import { GetAgentMemoryQuery } from "../../src/features/memory/queries/get-agent-memory/get-agent-memory.query.ts";
 import { GetAgentMemoryUseCase } from "../../src/features/memory/queries/get-agent-memory/get-agent-memory.use-case.ts";
@@ -53,7 +54,8 @@ import type { Repositories } from "../../src/ports/store/store.ts";
 const topics = new FsTopicRepository();
 // Reads CLAUDE_CONFIG_DIR on each call: a test points it elsewhere.
 const personalNotes = new ClaudePersonalNotesReader();
-const feature = memoryFeature({ topics, personalNotes });
+const reads = memoryReads({ topics, personalNotes });
+const feature = memoryFeature(reads);
 
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
@@ -241,6 +243,7 @@ const modules = ({ store, agents, agentsDir }: NotesCtx) =>
     listRecentTasks: new ListRecentTasksUseCase(store.tasks),
     findMessage: new FindMessageUseCase(store),
     agentsDir,
+    getAgentMemory: reads.getAgentMemory,
     ids: systemIds,
     clock: systemClock,
   });
