@@ -5,7 +5,7 @@ import {
 import {
   type AdaptiveSettings,
   readAdaptive,
-} from "../../../../../core/domain/workflows/adaptive-settings.ts";
+} from "../../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { planView } from "../../../app/plan-view.ts";
 

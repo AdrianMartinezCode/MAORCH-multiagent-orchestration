@@ -1,7 +1,7 @@
 // The `## Memory` block (ADR 0125): an index of the role topics and of this
 // turn's project topics, with `load: always` topics' notes inlined.
 import { resolve } from "node:path";
-import type { ClaudeNotes } from "../ports/claude-notes.ts";
+import type { ClaudeNotes } from "../domain/model/personal-notes.ts";
 import { listTopics, noteText, readLegacy, type Topic } from "./files.ts";
 import { projectKey, scopeDir } from "./names.ts";
 

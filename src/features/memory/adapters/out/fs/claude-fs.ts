@@ -1,19 +1,19 @@
-// `ClaudeNotesSource` on the local disk (ADR 0151): reads
+// `PersonalNotesReader` on the local disk (ADR 0151): reads
 // `<config>/projects/<encoded repo>/memory/`. It opens files for reading only.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
+import type {
+  ClaudeNote,
+  ClaudeNotes,
+} from "../../../domain/model/personal-notes.ts";
 import {
   claudeNote,
   encodeProjectPath,
   parseIndex,
-} from "../../../domain/claude.ts";
-import type {
-  ClaudeNote,
-  ClaudeNotes,
-  ClaudeNotesSource,
-} from "../../../ports/claude-notes.ts";
+} from "../../../domain/model/personal-notes.ts";
+import type { PersonalNotesReader } from "../../../ports/out/personal-notes.reader.ts";
 
 const INDEX = "MEMORY.md";
 
@@ -46,7 +46,7 @@ function readIndex(dir: string): ClaudeNotes["index"] {
 }
 
 /** Read-only notes of the repos under `<configDir>/projects`. */
-export function fsClaudeNotes(configDir: string): ClaudeNotesSource {
+export function fsClaudeNotes(configDir: string): PersonalNotesReader {
   const projectsDir = join(configDir, "projects");
   return {
     projectsDir,

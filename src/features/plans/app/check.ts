@@ -6,13 +6,13 @@
 import {
   type AdaptiveSettings,
   needsApproval,
-} from "../../../core/domain/workflows/adaptive-settings.ts";
+} from "../../../core/workflow/domain/model/adaptive-settings.ts";
 import type {
   ApprovalChange,
   PlanStep,
   StepStatus,
   StoredPlan,
-} from "../ports/store.ts";
+} from "../domain/model/plan.ts";
 import { stepAgent } from "./plan-view.ts";
 
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;

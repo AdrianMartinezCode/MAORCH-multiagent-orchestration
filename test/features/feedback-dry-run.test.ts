@@ -26,10 +26,10 @@ import {
   reportLines,
 } from "../../src/features/feedback/app/dry-run.ts";
 import type {
-  ReactionReader,
   ReaderInput,
   ReaderOutput,
-} from "../../src/features/feedback/ports/reader.ts";
+} from "../../src/features/feedback/domain/model/reaction-reading.ts";
+import type { ReactionReaderGateway } from "../../src/features/feedback/ports/reader.ts";
 import { main } from "../../src/main/cli-main.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 
@@ -43,7 +43,7 @@ function fakeReader(
   answer: (input: ReaderInput) => ReaderOutput | Promise<ReaderOutput>,
 ) {
   const calls: ReaderInput[] = [];
-  const reader: ReactionReader = {
+  const reader: ReactionReaderGateway = {
     async read(input) {
       calls.push(input);
       return answer(input);
@@ -432,7 +432,7 @@ describe("pnpm cli feedback reactions dry-run", () => {
     costUsd: 0.0021,
   };
 
-  function io(reader: ReactionReader, extra: { model?: string } = {}) {
+  function io(reader: ReactionReaderGateway, extra: { model?: string } = {}) {
     const out: string[] = [];
     return {
       out,

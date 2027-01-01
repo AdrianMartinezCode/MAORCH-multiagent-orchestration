@@ -1,7 +1,7 @@
 // What a use case asks of a repo on disk (ADR 0154): its git state, its folder
 // of the human's home, its manifest and the code the trust hash pins.
-import type { PluginIssue, Trust } from "../domain/plugin.ts";
-import type { TemplateFile } from "../domain/scaffold.ts";
+import type { PluginIssue, Trust } from "../../domain/plugin.ts";
+import type { TemplateFile } from "../../domain/scaffold.ts";
 
 /** What the plugin's manifest says, as the registry needs it. */
 export type ManifestInfo = { id: string; name: string; version: string };
@@ -22,7 +22,7 @@ export type Inspection = {
   errors: PluginIssue[];
 };
 
-export interface PluginSource {
+export interface PluginSourceReader {
   exists(path: string): boolean;
   isGitRepo(repo: string): boolean;
   /** Whether `path` lies inside the human's home folder (symlinks resolved). */

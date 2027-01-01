@@ -9,10 +9,10 @@ import type { Clock } from "../../../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { PluginsDeps } from "../../../app/deps.ts";
 import { loadableRoots } from "../../../app/roots.ts";
-import type { PluginRegistry } from "../../../ports/registry.ts";
-import { DiskPluginSource } from "./disk-source.ts";
-import { EmittingRegistry } from "./emitting-registry.ts";
-import { FilePluginRegistry } from "./file-registry.ts";
+import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
+import { FsPluginEntryRepository } from "./fs-plugin-entry.repository.ts";
+import { FsPluginSourceReader } from "./fs-plugin-source.reader.ts";
+import { PublishingPluginEntryRepository } from "./publishing-plugin-entry.repository.ts";
 
 /**
  * Where a server keeps its registry: `plugins.json` beside its database, so
@@ -23,9 +23,9 @@ export const registryFileFor = (db: string | undefined): string =>
   join(dirname(db ?? join("data", "agents.db")), "plugins.json");
 
 /** The repos on disk and the human's home folder, for use cases that need no registry. */
-export const diskSource = (): DiskPluginSource =>
+export const diskSource = (): FsPluginSourceReader =>
   // `os.homedir()` reads $HOME on each call, so a test points it at a temp folder.
-  new DiskPluginSource({ home: homedir() });
+  new FsPluginSourceReader({ home: homedir() });
 
 /** The core agents: each folder of this server's `agents/` that has an `agent.md` (ADR 0165). */
 function coreAgentIds(agentsDir: string): string[] {
@@ -54,9 +54,11 @@ export function pluginsDeps(opts: {
   /** Set where the server's event bus is; the CLI has none and the server polls the file instead. */
   events?: EventPublisher;
 }): PluginsDeps {
-  const file: PluginRegistry = new FilePluginRegistry(opts.file);
+  const file: PluginEntryRepository = new FsPluginEntryRepository(opts.file);
   return {
-    registry: opts.events ? new EmittingRegistry(file, opts.events) : file,
+    registry: opts.events
+      ? new PublishingPluginEntryRepository(file, opts.events)
+      : file,
     source: diskSource(),
     clock: opts.clock ?? systemClock,
     serverRoot: opts.serverRoot,
@@ -79,7 +81,7 @@ export const registeredRoots = (
   serverRoot: string,
 ): readonly PluginRoot[] =>
   loadableRoots({
-    registry: new FilePluginRegistry(file),
+    registry: new FsPluginEntryRepository(file),
     source: diskSource(),
     serverRoot,
   });

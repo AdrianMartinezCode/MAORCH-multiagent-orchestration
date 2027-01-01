@@ -4,7 +4,6 @@ import type { ListAgentListingsPort } from "../../../../core/agent/ports/in/list
 import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
 import type { EntityDeps } from "../../../../core/engine/entity-use-cases.ts";
 import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
@@ -19,6 +18,7 @@ import {
   runState,
   shownState,
 } from "../../../../core/turn/domain/model/live-turn.ts";
+import { agentSteps } from "../../../../core/workflow/domain/model/workflow-listing.ts";
 import {
   type AgentResponse,
   agentResponse,

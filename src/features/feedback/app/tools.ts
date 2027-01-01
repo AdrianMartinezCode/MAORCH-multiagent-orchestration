@@ -7,7 +7,10 @@ import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import type { MemoryScope } from "../../memory/app/act.ts";
 import { noteText } from "../../memory/app/files.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
-import { FEEDBACK_STATUSES, RESOLUTIONS } from "../domain/values.ts";
+import {
+  FEEDBACK_STATUSES,
+  RESOLUTIONS,
+} from "../domain/model/feedback-values.ts";
 import { prepareFeedbackAction, runFeedbackTool } from "./curate.ts";
 import { handlesFeedback } from "./field.ts";
 

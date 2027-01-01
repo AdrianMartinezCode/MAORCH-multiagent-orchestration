@@ -7,13 +7,13 @@ import type {
   Transactional,
 } from "../../../ports/store/store.ts";
 import { type PluginEntry, PluginError } from "../domain/plugin.ts";
-import type { PluginRegistry } from "../ports/registry.ts";
-import type { PluginSource } from "../ports/source.ts";
+import type { PluginEntryRepository } from "../ports/out/plugin-entry.repository.ts";
+import type { PluginSourceReader } from "../ports/out/plugin-source.reader.ts";
 
 /** What every use case of the plugins feature reads and writes. */
 export type PluginsDeps = {
-  registry: PluginRegistry;
-  source: PluginSource;
+  registry: PluginEntryRepository;
+  source: PluginSourceReader;
   clock: Clock;
   /** This server's root: where `data/`, `rules/` and `config/` are (ADR 0154, decision 2). */
   serverRoot: string;

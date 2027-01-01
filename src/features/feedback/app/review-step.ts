@@ -23,7 +23,10 @@ import {
 } from "../../memory/app/files.ts";
 import { memoryDir, scopeDir } from "../../memory/app/names.ts";
 import { projectOf } from "../../memory/app/scope.ts";
-import type { Feedback, FeedbackAction as Recorded } from "../ports/store.ts";
+import type {
+  Feedback,
+  FeedbackAction as Recorded,
+} from "../domain/model/feedback.ts";
 import type {
   NoteReview,
   NoteReviewer,

@@ -1,17 +1,17 @@
 // The human's Claude Code notes as the memory feature uses them (ADR 0151):
 // the bound source, and the `recall(claude)` tool. Nothing here writes.
-import { checkClaudeTopic } from "../domain/claude.ts";
-import type { ClaudeNotesSource } from "../ports/claude-notes.ts";
+import { checkClaudeTopic } from "../domain/model/personal-notes.ts";
+import type { PersonalNotesReader } from "../ports/out/personal-notes.reader.ts";
 
-let current: ClaudeNotesSource | undefined;
+let current: PersonalNotesReader | undefined;
 
 /** Binds the disk access; `main/` calls it once with the file adapter. */
-export function bindClaudeNotes(source: ClaudeNotesSource): void {
+export function bindClaudeNotes(source: PersonalNotesReader): void {
   current = source;
 }
 
 /** The bound source; throws when `main/` has not wired it. */
-export function claudeNotes(): ClaudeNotesSource {
+export function claudeNotes(): PersonalNotesReader {
   if (!current) {
     throw new Error("claude notes are not wired: call wireFeatures() first");
   }

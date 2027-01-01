@@ -17,20 +17,20 @@ import type {
   Transactional,
 } from "../../../ports/store/store.ts";
 import type { FeatureDeps } from "../../feature-deps.ts";
+import type { Feedback } from "../domain/model/feedback.ts";
+import type {
+  FeedbackCategory,
+  FeedbackSource,
+  FeedbackStatus,
+  Rating,
+} from "../domain/model/feedback-values.ts";
 import {
   CATEGORIES,
   FEEDBACK_STATUSES,
   GIVEN_SOURCES,
   RATINGS,
-} from "../domain/values.ts";
-import type {
-  Feedback,
-  FeedbackCategory,
-  FeedbackRepos,
-  FeedbackSource,
-  FeedbackStatus,
-  Rating,
-} from "../ports/store.ts";
+} from "../domain/model/feedback-values.ts";
+import type { FeedbackRepos } from "../ports/out/feedback.repository.ts";
 import { handlesFeedback } from "./field.ts";
 import { type FeedbackView, feedbackView } from "./view.ts";
 

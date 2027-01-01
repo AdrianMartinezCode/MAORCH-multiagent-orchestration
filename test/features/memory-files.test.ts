@@ -27,7 +27,7 @@ const topic = (name: string, notes: string[]) => ({
   notes,
 });
 
-describe("MemoryFiles (file adapter)", () => {
+describe("TopicRepository (file adapter)", () => {
   it("writes a topic with a modified time, reads it back and lists it", () => {
     const files = fsMemoryFiles();
     files.writeTopic(join(dir, "role"), topic("b", ["one"]), new Date(5));

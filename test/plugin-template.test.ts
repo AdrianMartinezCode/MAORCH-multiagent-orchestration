@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { readPluginManifest } from "../src/adapters/out/definitions/plugin-manifest.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
+import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
 import {
   scaffoldFiles,
   TEMPLATE_PLUGIN,
@@ -30,7 +30,7 @@ describe("the plugin template", () => {
   it("validates as a plugin with no error and no warning", () => {
     const { home, drop } = tempHome();
     try {
-      const found = new DiskPluginSource({ home }).inspect(
+      const found = new FsPluginSourceReader({ home }).inspect(
         TEMPLATE_REPO,
         repo,
         "",
@@ -65,7 +65,7 @@ describe("the plugin template", () => {
   it("is what scaffold gives for its own id and its one agent", () => {
     const { home, drop } = tempHome();
     try {
-      const template = new DiskPluginSource({ home }).template();
+      const template = new FsPluginSourceReader({ home }).template();
       expect(template.map((f) => f.path).sort()).toEqual([
         "agents/assistant/SOUL.md",
         "agents/assistant/agent.md",

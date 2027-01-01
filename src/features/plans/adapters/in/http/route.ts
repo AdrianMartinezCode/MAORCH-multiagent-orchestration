@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import {
   type AdaptiveSettings,
   readAdaptive,
-} from "../../../../../core/domain/workflows/adaptive-settings.ts";
+} from "../../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { Repositories } from "../../../../../ports/store/store.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { planView } from "../../../app/plan-view.ts";

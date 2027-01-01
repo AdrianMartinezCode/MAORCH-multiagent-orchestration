@@ -12,7 +12,7 @@ import { applyImport, knownKeys, planImport } from "../../../app/import.ts";
 import { memoryDir } from "../../../app/names.ts";
 import type { NotesCtx } from "../../../app/notes.ts";
 import { type MemoryTopicView, memoryView } from "../../../app/view.ts";
-import type { MemoryChange } from "../../../ports/changes.ts";
+import type { MemoryChange } from "../../../domain/model/note-change.ts";
 import { memoryClaude, memoryProjects } from "./cli-views.ts";
 
 const optional = (v: string | boolean | string[] | undefined) =>

@@ -5,25 +5,29 @@ import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import { now } from "../../../../../adapters/out/sqlite/rows.ts";
 import type { Caller } from "../../../../../core/shared/caller.ts";
-import {
-  DEFAULT_REACTION_SETTINGS,
-  parseReactionSettings,
-} from "../../../domain/values.ts";
 import type {
   Feedback,
   FeedbackAction,
   FeedbackQuery,
+  NewFeedback,
+  ReadResult,
+} from "../../../domain/model/feedback.ts";
+import type {
   FeedbackSource,
   FeedbackStatus,
-  FeedbackStore,
-  NewFeedback,
   Rating,
-  ReactionReads,
   ReactionSettings,
-  ReactionSettingsStore,
-  ReadResult,
   Resolution,
-} from "../../../ports/store.ts";
+} from "../../../domain/model/feedback-values.ts";
+import {
+  DEFAULT_REACTION_SETTINGS,
+  parseReactionSettings,
+} from "../../../domain/model/feedback-values.ts";
+import type {
+  FeedbackRepository,
+  ReactionReadRepository,
+  ReactionSettingsRepository,
+} from "../../../ports/out/feedback.repository.ts";
 
 type FeedbackRow = {
   id: string;
@@ -68,7 +72,9 @@ export const newFeedbackId = () => `fb_${randomBytes(4).toString("hex")}`;
 const SETTINGS_KEY = "feedback.reactions";
 
 /** The reactions setting in the `settings` table (ADR 0172), as the gate's trace setting is. */
-export class SqliteReactionSettings implements ReactionSettingsStore {
+export class SqliteReactionSettingsRepository
+  implements ReactionSettingsRepository
+{
   constructor(private readonly db: Database.Database) {}
 
   get(): ReactionSettings {
@@ -100,7 +106,7 @@ export class SqliteReactionSettings implements ReactionSettingsStore {
 }
 
 /** The `reaction_reads` table (ADR 0172). */
-export class SqliteReactionReads implements ReactionReads {
+export class SqliteReactionReadRepository implements ReactionReadRepository {
   constructor(private readonly db: Database.Database) {}
 
   claim(
@@ -144,7 +150,7 @@ export class SqliteReactionReads implements ReactionReads {
   }
 }
 
-export class SqliteFeedback implements FeedbackStore {
+export class SqliteFeedbackRepository implements FeedbackRepository {
   constructor(private readonly db: Database.Database) {}
 
   get(id: string): Feedback | null {

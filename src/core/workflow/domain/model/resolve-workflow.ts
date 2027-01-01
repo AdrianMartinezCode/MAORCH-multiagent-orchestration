@@ -2,8 +2,8 @@
 // folder, else its team's, else the shared one; a team's name is the team's
 // folder, else the shared one. `hasWorkflow` says whether a folder holds one.
 import { join } from "node:path";
-import type { AgentId, TeamId } from "../../agent/domain/model/agent-id.ts";
-import { AgentConfigError } from "../../shared/agent-config.error.ts";
+import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 
 export type WorkflowOwner =
   | { kind: "agent"; id: AgentId }

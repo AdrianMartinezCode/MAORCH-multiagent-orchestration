@@ -10,7 +10,9 @@ import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Feedback, FeedbackRepos, Rating } from "../ports/store.ts";
+import type { Feedback } from "../domain/model/feedback.ts";
+import type { Rating } from "../domain/model/feedback-values.ts";
+import type { FeedbackRepos } from "../ports/out/feedback.repository.ts";
 import { TEXT_MAX } from "./service.ts";
 
 export type Reaction = {

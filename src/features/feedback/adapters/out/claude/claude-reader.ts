@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildPrompt, parseReading, RUBRIC } from "../../../app/reader.ts";
 import type {
-  ReactionReader,
   ReaderInput,
   ReaderOutput,
-} from "../../../ports/reader.ts";
+} from "../../../domain/model/reaction-reading.ts";
+import type { ReactionReaderGateway } from "../../../ports/reader.ts";
 
 export const READ_TIMEOUT_MS = 30_000;
 
@@ -102,7 +102,7 @@ async function readOnce(
 export function createClaudeReader(
   run: Runner = execRunner,
   env: NodeJS.ProcessEnv = process.env,
-): ReactionReader {
+): ReactionReaderGateway {
   return {
     read(input) {
       const next = chain.then(() => readOnce(run, env, input));

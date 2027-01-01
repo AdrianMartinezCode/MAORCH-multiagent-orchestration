@@ -10,11 +10,11 @@ import type {
   PlanApproval,
   PlanRevision,
   PlanStep,
-  PlanStore,
   StepMark,
   StepStatus,
   StoredPlan,
-} from "../../../ports/store.ts";
+} from "../../../domain/model/plan.ts";
+import type { PlanRepository } from "../../../ports/store.ts";
 
 export const PLAN_APPROVALS = allOf<PlanApproval>()([
   "pending",
@@ -54,7 +54,7 @@ type MarkRow = {
   updated_at: string;
 };
 
-export class SqlitePlans implements PlanStore {
+export class SqlitePlanRepository implements PlanRepository {
   constructor(private readonly db: Database.Database) {}
 
   get(taskId: string): StoredPlan | null {

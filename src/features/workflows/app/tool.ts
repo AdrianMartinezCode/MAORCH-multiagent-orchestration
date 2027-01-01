@@ -2,7 +2,7 @@
 // agent may read, or one of its files. The folder is reloaded on every call, so
 // an edit shows at once. The gate has already allowed the path.
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import { renderRouter } from "../../../core/domain/workflows/router.ts";
+import { renderRouter } from "../../../core/workflow/domain/model/workflow-router.ts";
 import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 

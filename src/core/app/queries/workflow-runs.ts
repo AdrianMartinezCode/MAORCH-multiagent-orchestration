@@ -2,17 +2,17 @@
 // nothing is stored (ADR 0115). A task is about a workflow when its input starts
 // `Workflow: <name>`.
 
+import { Task } from "../../task/domain/model/task.ts";
+import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
+import type { Workflow } from "../../workflow/domain/model/workflow.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
-} from "../../domain/workflows/listing.ts";
+} from "../../workflow/domain/model/workflow-listing.ts";
 import {
   runWorkflowName,
   workflowRequest,
-} from "../../domain/workflows/title.ts";
-import type { Workflow } from "../../domain/workflows/workflow.ts";
-import { Task } from "../../task/domain/model/task.ts";
-import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
+} from "../../workflow/domain/model/workflow-title.ts";
 import type { WorkflowRepository } from "../../workflow/ports/out/workflow.repository.ts";
 import {
   type KindRunStep,

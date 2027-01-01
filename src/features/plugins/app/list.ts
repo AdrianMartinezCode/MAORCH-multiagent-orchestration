@@ -1,5 +1,5 @@
 import type { PluginEntry, PluginIssue, Trust } from "../domain/plugin.ts";
-import type { RuleName } from "../ports/source.ts";
+import type { RuleName } from "../ports/out/plugin-source.reader.ts";
 import type { PluginsDeps } from "./deps.ts";
 import { brokenReason } from "./roots.ts";
 

@@ -19,8 +19,8 @@ import {
   REACTION_MODELS,
   type ReactionModel,
   type ReactionSettings,
-} from "../../../domain/values.ts";
-import type { ReactionReader } from "../../../ports/reader.ts";
+} from "../../../domain/model/feedback-values.ts";
+import type { ReactionReaderGateway } from "../../../ports/reader.ts";
 import { createClaudeReader } from "../../out/claude/claude-reader.ts";
 
 const REACTIONS_USAGE =
@@ -150,7 +150,7 @@ export async function dryRunCommand(
     db: string;
     model?: string | undefined;
     out: (line: string) => void;
-    reader?: ReactionReader;
+    reader?: ReactionReaderGateway;
   },
 ): Promise<void> {
   if (files.length === 0) {

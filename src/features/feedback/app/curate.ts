@@ -21,13 +21,16 @@ import { runMemoryTool } from "../../memory/app/act.ts";
 import { listTopics, noteText } from "../../memory/app/files.ts";
 import { memoryDir, scopeDir } from "../../memory/app/names.ts";
 import { projectOf } from "../../memory/app/scope.ts";
-import { FEEDBACK_STATUSES, RESOLUTIONS } from "../domain/values.ts";
+import type { Feedback } from "../domain/model/feedback.ts";
 import type {
-  Feedback,
-  FeedbackRepos,
   FeedbackStatus,
   Resolution,
-} from "../ports/store.ts";
+} from "../domain/model/feedback-values.ts";
+import {
+  FEEDBACK_STATUSES,
+  RESOLUTIONS,
+} from "../domain/model/feedback-values.ts";
+import type { FeedbackRepos } from "../ports/out/feedback.repository.ts";
 import type { FeedbackAction } from "./tools.ts";
 import { feedbackView } from "./view.ts";
 

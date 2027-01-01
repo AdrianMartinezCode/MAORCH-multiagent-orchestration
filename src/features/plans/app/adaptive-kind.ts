@@ -4,7 +4,7 @@
 // this feature registers the runtime through its `workflowKinds` slot.
 
 import type { KindRuntime } from "../../../core/app/workflows/kind-runtime.ts";
-import { readAdaptive } from "../../../core/domain/workflows/adaptive-settings.ts";
+import { readAdaptive } from "../../../core/workflow/domain/model/adaptive-settings.ts";
 import { type AdaptiveKindView, planView } from "./plan-view.ts";
 
 export const adaptiveRuntime: KindRuntime = {

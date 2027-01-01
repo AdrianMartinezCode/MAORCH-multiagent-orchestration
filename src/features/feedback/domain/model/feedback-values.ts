@@ -1,6 +1,6 @@
 // The values feedback may take (ADR 0126), as types and as runtime lists the
 // tools, routes and store check against.
-import { allOf } from "../../../core/shared/all-of.ts";
+import { allOf } from "../../../../core/shared/all-of.ts";
 
 export type Rating = "good" | "mixed" | "bad";
 

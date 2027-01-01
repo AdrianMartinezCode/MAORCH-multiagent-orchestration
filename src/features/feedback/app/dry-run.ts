@@ -3,7 +3,8 @@
 // transcripts and the database are read by the adapter that calls it.
 
 import type { Task } from "../../../core/task/domain/model/task.ts";
-import type { ReactionReader, ReadRating } from "../ports/reader.ts";
+import type { ReadRating } from "../domain/model/reaction-reading.ts";
+import type { ReactionReaderGateway } from "../ports/reader.ts";
 import { candidatesAmong } from "./reactions.ts";
 
 export type DryRunMessage = {
@@ -40,7 +41,7 @@ export type DryRunReport = {
 
 export type DryRunDeps = {
   taskOf(id: string): Task | null;
-  reader: ReactionReader;
+  reader: ReactionReaderGateway;
   model: string;
 };
 

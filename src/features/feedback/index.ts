@@ -10,10 +10,10 @@ import {
   FEEDBACK_MIGRATION_V26,
 } from "./adapters/out/sqlite/migration.ts";
 import {
-  SqliteFeedback,
-  SqliteReactionReads,
-  SqliteReactionSettings,
-} from "./adapters/out/sqlite/sqlite.ts";
+  SqliteFeedbackRepository,
+  SqliteReactionReadRepository,
+  SqliteReactionSettingsRepository,
+} from "./adapters/out/sqlite/sqlite-feedback.repository.ts";
 import { GIVE_FEEDBACK } from "./app/agent-tool.ts";
 import { FEEDBACK_EXTERNAL } from "./app/external.ts";
 import { feedbackFacts, HANDLES_FEEDBACK } from "./app/field.ts";
@@ -32,9 +32,9 @@ export const feedback = defineFeature({
     FEEDBACK_MIGRATION_V26,
   ],
   stores: (db) => ({
-    feedback: new SqliteFeedback(db),
-    reactionSettings: new SqliteReactionSettings(db),
-    reactionReads: new SqliteReactionReads(db),
+    feedback: new SqliteFeedbackRepository(db),
+    reactionSettings: new SqliteReactionSettingsRepository(db),
+    reactionReads: new SqliteReactionReadRepository(db),
   }),
   routes: feedbackRoutes,
   // The rated agent reviews a proposed note before the human is asked (ADR 0184).

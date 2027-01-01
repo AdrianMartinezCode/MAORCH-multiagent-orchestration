@@ -1,11 +1,11 @@
 import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { PluginEntry } from "../../../domain/plugin.ts";
-import type { PluginRegistry } from "../../../ports/registry.ts";
+import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
 
 /** A registry that says `plugins_changed` on the live events after each write (ADR 0154). */
-export class EmittingRegistry implements PluginRegistry {
+export class PublishingPluginEntryRepository implements PluginEntryRepository {
   constructor(
-    private readonly inner: PluginRegistry,
+    private readonly inner: PluginEntryRepository,
     private readonly events: EventPublisher,
   ) {}
 

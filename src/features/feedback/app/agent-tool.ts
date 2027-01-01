@@ -5,7 +5,7 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
-import { CATEGORIES, RATINGS } from "../domain/values.ts";
+import { CATEGORIES, RATINGS } from "../domain/model/feedback-values.ts";
 import { rateSubtask } from "./service.ts";
 
 /** An agent's rating of one subtask; `rating` and the rest are checked when it runs. */

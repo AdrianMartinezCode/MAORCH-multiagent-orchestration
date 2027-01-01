@@ -3,7 +3,7 @@
 // holds the exact note id and texts, and confirm applies exactly that, once:
 // it is not an approval (ADR 0037), which an agent's retried call would use up.
 import { RefusedError } from "../../../core/shared/refused.error.ts";
-import type { MemoryChange } from "../ports/changes.ts";
+import type { MemoryChange } from "../domain/model/note-change.ts";
 import { noteText, writeTopic } from "./files.ts";
 import { findNote, type NotesCtx } from "./notes.ts";
 import { NOTE_MAX } from "./render.ts";

@@ -3,15 +3,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { teamRoles } from "../../../core/agent/domain/model/team.ts";
-import type {
-  WorkflowEntry,
-  WorkflowListing,
-  WorkflowLoadError,
-} from "../../../core/domain/workflows/listing.ts";
-import {
-  type WorkflowOwner,
-  workflowsDirOf,
-} from "../../../core/domain/workflows/resolve.ts";
 import {
   folderName,
   type PluginScope,
@@ -19,6 +10,15 @@ import {
 } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import {
+  type WorkflowOwner,
+  workflowsDirOf,
+} from "../../../core/workflow/domain/model/resolve-workflow.ts";
+import type {
+  WorkflowEntry,
+  WorkflowListing,
+  WorkflowLoadError,
+} from "../../../core/workflow/domain/model/workflow-listing.ts";
 import { loadAgents } from "./agents.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadTeams } from "./teams.ts";

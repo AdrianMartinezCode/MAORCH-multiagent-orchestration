@@ -3,12 +3,12 @@
 // ../adapters/out/claude/claude-reviewer.ts.
 
 import type { Caller } from "../../../core/shared/caller.ts";
+import type { ReviewVerdict } from "../domain/model/feedback.ts";
 import type {
   FeedbackCategory,
   FeedbackSource,
   Rating,
-  ReviewVerdict,
-} from "../ports/store.ts";
+} from "../domain/model/feedback-values.ts";
 import { closeSafe, jsonOf } from "./reader.ts";
 
 export type NoteReviewInput = {

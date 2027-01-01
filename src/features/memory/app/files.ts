@@ -1,8 +1,10 @@
 // Topic files of agent memory (ADR 0125): frontmatter with `description`,
 // `load: always` and `modified`, then one `- note <!-- msg:id -->` per line.
-// The disk access is behind the `MemoryFiles` port (`ports/files.ts`); the
+// The disk access is behind the `TopicRepository` port (`ports/files.ts`); the
 // functions here are the note rules and the calls the feature code makes.
-import type { MemoryFiles, Topic } from "../ports/files.ts";
+
+import type { Topic } from "../domain/model/topic.ts";
+import type { TopicRepository } from "../ports/out/topic.repository.ts";
 
 export type { Topic };
 
@@ -22,15 +24,15 @@ export const legacyLines = (text: string) =>
     .filter((l) => l !== "")
     .map((l) => l.replace(/^[-*]\s+/, ""));
 
-let current: MemoryFiles | undefined;
+let current: TopicRepository | undefined;
 
 /** Binds the disk access; `main/` calls it once with the file adapter. */
-export function bindMemoryFiles(files: MemoryFiles): void {
+export function bindMemoryFiles(files: TopicRepository): void {
   current = files;
 }
 
 /** The bound disk access; throws when `main/` has not wired it. */
-export function memoryFiles(): MemoryFiles {
+export function memoryFiles(): TopicRepository {
   if (!current) {
     throw new Error("memory files are not wired: call wireFeatures() first");
   }

@@ -14,12 +14,13 @@ import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Candidate, ReactionReader, Reading } from "../ports/reader.ts";
+import type { ReadOutcome } from "../domain/model/feedback-values.ts";
+import type { Candidate, Reading } from "../domain/model/reaction-reading.ts";
 import type {
   FeedbackRepos,
   ReactionRepos,
-  ReadOutcome,
-} from "../ports/store.ts";
+} from "../ports/out/feedback.repository.ts";
+import type { ReactionReaderGateway } from "../ports/reader.ts";
 import { recordReaction } from "./reaction-rating.ts";
 import { SUMMARY_MAX } from "./reader.ts";
 
@@ -57,7 +58,7 @@ export type ReactionDeps = {
     Pick<Repositories, "tasks"> &
     Transactional;
   tasks: { getTask: GetTaskPort };
-  reader: ReactionReader;
+  reader: ReactionReaderGateway;
   clock: Clock;
   /** One line to stderr by default. */
   log?: (line: string) => void;

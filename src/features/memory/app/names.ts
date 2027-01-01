@@ -35,7 +35,7 @@ export function sanitizeKey(repo: string): string {
  * The key of `repo` under `<agentMemDir>/projects`: the sanitised basename,
  * or `<base>-<6 hex>` when another repo already holds that folder. A read
  * creates nothing; with `create` the folder and its `.path` are written (the
- * `MemoryFiles` port does the disk work).
+ * `TopicRepository` port does the disk work).
  */
 export function projectKey(
   agentMemDir: string,

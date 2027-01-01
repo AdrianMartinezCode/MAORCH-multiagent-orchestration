@@ -6,7 +6,11 @@ import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { SubscribeCommand } from "../../../core/subscription/commands/subscribe/subscribe.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart } from "../../types.ts";
-import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
+import {
+  CATEGORIES,
+  FEEDBACK_STATUSES,
+  RATINGS,
+} from "../domain/model/feedback-values.ts";
 import { giveFeedback, listFeedback } from "./service.ts";
 import { feedbackView } from "./view.ts";
 

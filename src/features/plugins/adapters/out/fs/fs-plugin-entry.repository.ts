@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import type { PluginEntry } from "../../../domain/plugin.ts";
-import type { PluginRegistry } from "../../../ports/registry.ts";
+import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
 
 /** The file's own names for the fields (snake_case, as the plan writes them). */
 type Row = {
@@ -24,7 +24,7 @@ type Row = {
 const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
 
-export class FilePluginRegistry implements PluginRegistry {
+export class FsPluginEntryRepository implements PluginEntryRepository {
   constructor(private readonly file: string) {}
 
   read(): PluginEntry[] {

@@ -4,7 +4,7 @@
 // plan tools, checks, CLI, route, page view and run step are the plans feature
 // (ADR 0136; features/plans/app/adaptive-kind.ts).
 import { FILE_KEYS, ROOT_KEYS, readAdaptive } from "../adaptive-settings.ts";
-import type { WorkflowKindDef } from "./types.ts";
+import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
 export const adaptive: WorkflowKindDef = {
   // Read on use: a feature module can load this file before settings.ts is done.

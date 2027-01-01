@@ -1,4 +1,4 @@
-// `MemoryFiles` on the local disk (ADR 0125): topic files with frontmatter,
+// `TopicRepository` on the local disk (ADR 0125): topic files with frontmatter,
 // project folders with a `.path` file, and the legacy MEMORY.md.
 import { createHash } from "node:crypto";
 import {
@@ -16,11 +16,8 @@ import { stringify } from "yaml";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
 import { legacyLines } from "../../../app/files.ts";
 import { LEGACY_TOPIC, sanitizeKey } from "../../../app/names.ts";
-import type {
-  MemoryFiles,
-  ProjectFolder,
-  Topic,
-} from "../../../ports/files.ts";
+import type { ProjectFolder, Topic } from "../../../domain/model/topic.ts";
+import type { TopicRepository } from "../../../ports/out/topic.repository.ts";
 
 const noteLines = (body: string) =>
   body
@@ -134,7 +131,7 @@ function projects(agentMemDir: string): ProjectFolder[] {
 }
 
 /** The one implementation, built in `main/`. */
-export function fsMemoryFiles(): MemoryFiles {
+export function fsMemoryFiles(): TopicRepository {
   return {
     readTopic,
     listTopics,

@@ -2,7 +2,7 @@
 
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Feedback } from "../ports/store.ts";
+import type { Feedback } from "../domain/model/feedback.ts";
 
 export type FeedbackView = Feedback & {
   /** The triage task's state, so a failed or stopped triage shows. */

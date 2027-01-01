@@ -1,27 +1,6 @@
-// The memory feature's file access (ADR 0125, 0142): what the topic files, the
-// project folders and the legacy MEMORY.md need from the disk. The feature code
-// holds no `node:fs`; `adapters/out/fs/fs.ts` implements this and `main/` wires it.
+import type { ProjectFolder, Topic } from "../../domain/model/topic.ts";
 
-export type Topic = {
-  name: string;
-  description: string;
-  always: boolean;
-  /** ISO time of the last write, or null when unknown. */
-  modified: string | null;
-  /** Note lines without the leading `- `, msg tags kept. */
-  notes: string[];
-  readOnly?: boolean;
-};
-
-/** One project folder of an agent's memory. */
-export type ProjectFolder = {
-  key: string;
-  dir: string;
-  /** The repo path in the folder's `.path`, or null. */
-  path: string | null;
-};
-
-export interface MemoryFiles {
+export interface TopicRepository {
   /** One topic file, or null when it does not exist. */
   readTopic(dir: string, name: string): Topic | null;
   /** Every topic in a scope folder, sorted by name; a broken file is left out. */

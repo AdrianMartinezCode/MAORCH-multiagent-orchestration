@@ -11,7 +11,7 @@ import { kindRuntime } from "../../../../../core/app/workflows/kind-runtime.ts";
 import type {
   WorkflowEntry,
   WorkflowListing,
-} from "../../../../../core/domain/workflows/listing.ts";
+} from "../../../../../core/workflow/domain/model/workflow-listing.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 export type {

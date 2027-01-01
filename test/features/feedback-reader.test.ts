@@ -13,7 +13,7 @@ import {
   RUBRIC,
   SUMMARY_MAX,
 } from "../../src/features/feedback/app/reader.ts";
-import type { ReaderInput } from "../../src/features/feedback/ports/reader.ts";
+import type { ReaderInput } from "../../src/features/feedback/domain/model/reaction-reading.ts";
 
 const input = (over: Partial<ReaderInput> = {}): ReaderInput => ({
   text: "fine, merged; next time keep the changelog short",

@@ -4,12 +4,12 @@
 // iteration is the line's `iteration: n/N`, else counted from maker tasks.
 // A verifier's verdict is the first line of its result.
 
+import { Task } from "../../task/domain/model/task.ts";
+import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import type {
   LoopFile,
   LoopSettings,
-} from "../../domain/workflows/kinds/verification-loop.ts";
-import { Task } from "../../task/domain/model/task.ts";
-import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
+} from "../../workflow/domain/model/kinds/verification-loop.ts";
 import type { WorkflowRunView } from "./workflow-runs.ts";
 
 export type Verdict = "pass" | "fail" | "unknown";

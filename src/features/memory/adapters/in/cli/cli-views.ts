@@ -5,7 +5,7 @@ import { ListAgentListingsQuery } from "../../../../../core/agent/queries/list-a
 import { claudeNotes } from "../../../app/claude.ts";
 import type { MemoryOverview } from "../../../app/overview.ts";
 import type { MemoryTopicView } from "../../../app/view.ts";
-import type { ClaudeNotes } from "../../../ports/claude-notes.ts";
+import type { ClaudeNotes } from "../../../domain/model/personal-notes.ts";
 import { loadOverview } from "../../out/fs/load-overview.ts";
 
 const topicLines = (topics: MemoryTopicView[], indent: string): string[] =>

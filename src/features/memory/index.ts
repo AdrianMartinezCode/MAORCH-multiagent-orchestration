@@ -4,7 +4,7 @@ import { MEMORY_CLI } from "./adapters/in/cli/cli.ts";
 import { memoryRoutes } from "./adapters/in/http/route.ts";
 import { MEMORY_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
 import { MEMORY_MIGRATION } from "./adapters/out/sqlite/migration.ts";
-import { SqliteMemoryChanges } from "./adapters/out/sqlite/sqlite-changes.ts";
+import { SqliteNoteChangeRepository } from "./adapters/out/sqlite/sqlite-note-change.repository.ts";
 import { CLAUDE_MEMORY, claudeMemoryFacts } from "./app/claude-field.ts";
 import { memoryContext } from "./app/context.ts";
 import { memoryDir } from "./app/names.ts";
@@ -24,7 +24,7 @@ export const memory = defineFeature({
   // Outside sessions list and read notes and propose changes (ADR 0169).
   external: MEMORY_EXTERNAL,
   migrations: [MEMORY_MIGRATION],
-  stores: (db) => ({ memoryChanges: new SqliteMemoryChanges(db) }),
+  stores: (db) => ({ memoryChanges: new SqliteNoteChangeRepository(db) }),
   // Role and every project's topics (ADR 0125).
   agentView: (agent) => ({
     memory: memoryView(memoryDir(agent.memoryRoot, agent.id), agent.dir),

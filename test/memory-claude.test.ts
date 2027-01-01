@@ -32,7 +32,7 @@ import {
   checkClaudeTopic,
   encodeProjectPath,
   parseIndex,
-} from "../src/features/memory/domain/claude.ts";
+} from "../src/features/memory/domain/model/personal-notes.ts";
 import type { Store } from "../src/ports/store/store.ts";
 
 let root: string;

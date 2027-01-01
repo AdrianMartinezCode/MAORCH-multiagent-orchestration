@@ -2,8 +2,8 @@
 // stored (ADR 0108), the prompt block listing an agent's workflows, and the
 // checks on reading one file (the reading is in adapters/out/definitions/workflows.ts).
 import { isAbsolute } from "node:path";
-import type { WorkflowDef } from "../../agent/domain/model/agent-spec.ts";
-import { kindDef } from "./kinds/index.ts";
+import type { WorkflowDef } from "../../../agent/domain/model/agent-spec.ts";
+import { kindDef } from "./kinds/workflow-kind.ts";
 import type { Workflow, WorkflowFile } from "./workflow.ts";
 
 export const MAX_FILE_BYTES = 64 * 1024;

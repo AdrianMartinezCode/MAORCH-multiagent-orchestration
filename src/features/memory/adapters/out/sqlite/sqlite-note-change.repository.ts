@@ -7,9 +7,9 @@ import type {
   ChangeOp,
   ChangeStatus,
   MemoryChange,
-  MemoryChangeStore,
   NewMemoryChange,
-} from "../../../ports/changes.ts";
+} from "../../../domain/model/note-change.ts";
+import type { NoteChangeRepository } from "../../../ports/out/note-change.repository.ts";
 
 type ChangeRow = {
   id: string;
@@ -49,7 +49,7 @@ const toChange = (r: ChangeRow): MemoryChange => ({
 
 export const newChangeId = () => `mc_${randomBytes(4).toString("hex")}`;
 
-export class SqliteMemoryChanges implements MemoryChangeStore {
+export class SqliteNoteChangeRepository implements NoteChangeRepository {
   constructor(private readonly db: Database.Database) {}
 
   propose(c: NewMemoryChange): MemoryChange {

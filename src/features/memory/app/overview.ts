@@ -1,7 +1,7 @@
 // Every agent's notes grouped by project, with the human's Claude Code notes
 // next to them (ADR 0151). Reads only.
 import { resolve } from "node:path";
-import type { ClaudeNotes } from "../ports/claude-notes.ts";
+import type { ClaudeNotes } from "../domain/model/personal-notes.ts";
 import { claudeNotes } from "./claude.ts";
 import { memoryDir, sanitizeKey } from "./names.ts";
 import { type MemoryTopicView, memoryView } from "./view.ts";

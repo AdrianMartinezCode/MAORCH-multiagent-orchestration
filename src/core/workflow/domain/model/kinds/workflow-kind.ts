@@ -2,8 +2,8 @@
 // `sequence` is the default. A new kind is a file here plus a line below.
 import { adaptive } from "./adaptive.ts";
 import { sequence } from "./sequence.ts";
-import type { WorkflowKindDef } from "./types.ts";
 import { verificationLoop } from "./verification-loop.ts";
+import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
 export const WORKFLOW_KINDS = {
   sequence,
@@ -23,4 +23,4 @@ export function kindDef(kind: WorkflowKind): WorkflowKindDef {
   return WORKFLOW_KINDS[kind];
 }
 
-export type { WorkflowKindDef } from "./types.ts";
+export type { WorkflowKindDef } from "./workflow-kind-def.ts";

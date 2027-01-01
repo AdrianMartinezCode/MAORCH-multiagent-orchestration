@@ -14,10 +14,10 @@ import {
   readReactions,
 } from "../../src/features/feedback/app/reactions.ts";
 import type {
-  ReactionReader,
   ReaderInput,
   ReaderOutput,
-} from "../../src/features/feedback/ports/reader.ts";
+} from "../../src/features/feedback/domain/model/reaction-reading.ts";
+import type { ReactionReaderGateway } from "../../src/features/feedback/ports/reader.ts";
 import { systemClock, testClock } from "../clock.ts";
 import { Harness } from "../harness.ts";
 import { prolog } from "../prolog.ts";
@@ -47,7 +47,7 @@ function fakeReader(
   answer: (input: ReaderInput) => ReaderOutput | Promise<ReaderOutput>,
 ) {
   const calls: ReaderInput[] = [];
-  const reader: ReactionReader = {
+  const reader: ReactionReaderGateway = {
     async read(input) {
       calls.push(input);
       return answer(input);
@@ -131,7 +131,7 @@ function body(
   };
 }
 
-function deps(reader: ReactionReader) {
+function deps(reader: ReactionReaderGateway) {
   const log: string[] = [];
   return {
     log,

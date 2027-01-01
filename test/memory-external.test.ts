@@ -18,7 +18,7 @@ import {
 import { readTopic, writeTopic } from "../src/features/memory/app/files.ts";
 import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
 import { type NoteView, noteId } from "../src/features/memory/app/notes.ts";
-import type { MemoryChange } from "../src/features/memory/ports/changes.ts";
+import type { MemoryChange } from "../src/features/memory/domain/model/note-change.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";

@@ -20,8 +20,8 @@ import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
 import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
 import { disable, enable } from "../src/features/plugins/app/enable.ts";
 import { list } from "../src/features/plugins/app/list.ts";
@@ -54,8 +54,8 @@ beforeEach(() => {
   h = new Harness();
   home = mkdtempSync(join(tmpdir(), "plugins-home-"));
   deps = {
-    registry: new FilePluginRegistry(registryFile()),
-    source: new DiskPluginSource({ home }),
+    registry: new FsPluginEntryRepository(registryFile()),
+    source: new FsPluginSourceReader({ home }),
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot: h.root,
     coreAgents: () => [],

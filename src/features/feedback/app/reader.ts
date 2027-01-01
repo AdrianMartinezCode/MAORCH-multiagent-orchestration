@@ -6,7 +6,7 @@ import {
   type ReaderInput,
   type Reading,
   type ReadRating,
-} from "../ports/reader.ts";
+} from "../domain/model/reaction-reading.ts";
 
 /** Longest request or result summary sent to the reader. */
 export const SUMMARY_MAX = 400;

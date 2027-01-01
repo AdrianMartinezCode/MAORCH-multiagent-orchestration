@@ -7,7 +7,7 @@ import { defineFeature } from "../adapter-types.ts";
 import { PLANS_CLI } from "./adapters/in/cli/cli.ts";
 import { planRoutes } from "./adapters/in/http/route.ts";
 import { PLANS_MIGRATION } from "./adapters/out/sqlite/migration.ts";
-import { SqlitePlans } from "./adapters/out/sqlite/sqlite.ts";
+import { SqlitePlanRepository } from "./adapters/out/sqlite/sqlite-plan.repository.ts";
 import { adaptiveRuntime } from "./app/adaptive-kind.ts";
 import { PLAN_TOOLS } from "./app/tool.ts";
 
@@ -16,7 +16,7 @@ export const plans = defineFeature({
   tools: PLAN_TOOLS,
   workflowKinds: { adaptive: adaptiveRuntime },
   migrations: [PLANS_MIGRATION],
-  stores: (db) => ({ plans: new SqlitePlans(db) }),
+  stores: (db) => ({ plans: new SqlitePlanRepository(db) }),
   cli: PLANS_CLI,
   routes: planRoutes,
   dependsOn: ["workflows"],

@@ -1,15 +1,9 @@
 // The human's Claude Code notes for a repo, read-only (ADR 0151). The feature
 // code holds no `node:fs`; `adapters/out/fs/claude-fs.ts` implements this and `main/`
-// wires it. The note types are in `domain/claude.ts`, which builds them.
-import type { ClaudeNotes } from "../domain/claude.ts";
+// wires it. The note types are in `domain/model/personal-notes.ts`, which builds them.
+import type { ClaudeNotes } from "../../domain/model/personal-notes.ts";
 
-export type {
-  ClaudeIndexEntry,
-  ClaudeNote,
-  ClaudeNotes,
-} from "../domain/claude.ts";
-
-export interface ClaudeNotesSource {
+export interface PersonalNotesReader {
   /** `<config dir>/projects`, the folder holding every repo's notes. */
   projectsDir: string;
   /** The repo's notes; never throws, and a missing folder is `exists: false`. */

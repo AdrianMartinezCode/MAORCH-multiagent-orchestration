@@ -31,9 +31,9 @@ import type { TemplateFile } from "../../../domain/scaffold.ts";
 import type {
   Inspection,
   ManifestInfo,
-  PluginSource,
+  PluginSourceReader,
   RuleName,
-} from "../../../ports/source.ts";
+} from "../../../ports/out/plugin-source.reader.ts";
 
 /** The error as file, field and the problem alone (the message repeats the first two). */
 function issueOf(err: unknown, fallbackFile: string): PluginIssue {
@@ -83,7 +83,7 @@ function ruleName(entry: unknown): RuleName {
   };
 }
 
-export class DiskPluginSource implements PluginSource {
+export class FsPluginSourceReader implements PluginSourceReader {
   /** `home` is the human's home folder: `os.homedir()`, or a temp folder in a test. */
   constructor(private readonly opts: { home: string }) {}
 

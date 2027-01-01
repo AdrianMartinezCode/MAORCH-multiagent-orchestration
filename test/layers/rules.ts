@@ -115,16 +115,12 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/features/evals/domain",
   "src/features/evals/ports",
   "src/features/feedback/app",
-  "src/features/feedback/domain",
   "src/features/feedback/ports",
   "src/features/memory/app",
-  "src/features/memory/domain",
-  "src/features/memory/ports",
   "src/features/plans/app",
   "src/features/plans/ports",
   "src/features/plugins/app",
   "src/features/plugins/domain",
-  "src/features/plugins/ports",
   "src/features/workflows/app",
 ];
 

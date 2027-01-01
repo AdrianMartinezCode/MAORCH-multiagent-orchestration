@@ -16,13 +16,13 @@ import {
   parseVerdict,
 } from "../src/core/app/queries/verification-loop-runs.ts";
 import type { VerificationLoopView } from "../src/core/app/workflows/verification-loop.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import {
   loopFiles,
   loopSettings,
-} from "../src/core/domain/workflows/kinds/verification-loop.ts";
-import { renderRouter } from "../src/core/domain/workflows/router.ts";
-import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
-import type { Task } from "../src/core/task/domain/model/task.ts";
+} from "../src/core/workflow/domain/model/kinds/verification-loop.ts";
+import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";

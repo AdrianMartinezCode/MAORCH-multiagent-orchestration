@@ -22,7 +22,7 @@ export type {
   ClaudeIndexEntry,
   ClaudeNote,
   ClaudeNotes,
-} from "../features/memory/ports/claude-notes.ts";
+} from "../features/memory/domain/model/personal-notes.ts";
 
 import type { AgentDetails as CoreAgentDetails } from "./views.ts";
 
@@ -40,10 +40,6 @@ export type {
 } from "../core/app/queries/verification-loop-runs.ts";
 export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
-export type {
-  LoopFile,
-  LoopSettings,
-} from "../core/domain/workflows/kinds/verification-loop.ts";
 export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
 export type {
   Message as Envelope,
@@ -60,6 +56,10 @@ export type {
   SubagentUse,
 } from "../core/turn/domain/model/subagent.ts";
 export type { TurnStep } from "../core/turn/domain/model/turn-step.ts";
+export type {
+  LoopFile,
+  LoopSettings,
+} from "../core/workflow/domain/model/kinds/verification-loop.ts";
 // The adaptive kind's plan view (ADR 0120).
 export type {
   AdaptiveKindView,

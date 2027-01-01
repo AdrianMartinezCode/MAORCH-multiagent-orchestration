@@ -9,16 +9,16 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { parseReactionsBody, readReactions } from "../../../app/reactions.ts";
 import { giveFeedback, listFeedback } from "../../../app/service.ts";
 import { feedbackView } from "../../../app/view.ts";
-import type { ReactionReader } from "../../../ports/reader.ts";
+import type { ReactionReaderGateway } from "../../../ports/reader.ts";
 
-let reader: ReactionReader | null = null;
+let reader: ReactionReaderGateway | null = null;
 
 /**
  * Sets (or with null clears) the reader `POST /external/reactions` uses. The
  * feature's `onStart` sets the `claude` one, so a route in a test or a process
  * that never started reads nothing (ADR 0172).
  */
-export function setReactionReader(next: ReactionReader | null): void {
+export function setReactionReader(next: ReactionReaderGateway | null): void {
   reader = next;
 }
 

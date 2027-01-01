@@ -7,8 +7,8 @@ import { join } from "node:path";
 import {
   type AgentNames,
   qualified,
-} from "../../plugin/domain/model/plugin-id.ts";
-import { AgentConfigError } from "../../shared/agent-config.error.ts";
+} from "../../../plugin/domain/model/plugin-id.ts";
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import {
   DEFAULT_KIND,
   isWorkflowKind,
@@ -16,7 +16,7 @@ import {
   WORKFLOW_KINDS,
   type WorkflowKind,
   type WorkflowKindDef,
-} from "./kinds/index.ts";
+} from "./kinds/workflow-kind.ts";
 
 export const MAX_DEPTH = 3;
 export const NAME = /^[a-z0-9-]+$/;

@@ -20,8 +20,8 @@ import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { watchRegistryFile } from "../src/features/plugins/adapters/in/timer/watch.ts";
-import { EmittingRegistry } from "../src/features/plugins/adapters/out/fs/emitting-registry.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import { PublishingPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/publishing-plugin-entry.repository.ts";
 import { registry as featureRegistry } from "../src/features/registry.ts";
 import { main } from "../src/main/cli-main.ts";
 import { wireFeatures } from "../src/main/features.ts";
@@ -257,8 +257,8 @@ describe("plugins_changed", () => {
   it("a registry write emits it on the live events, a read does not", () => {
     const bus = new EventBus();
     const events = seen(bus);
-    const reg = new EmittingRegistry(
-      new FilePluginRegistry(dataFile("plugins.json")),
+    const reg = new PublishingPluginEntryRepository(
+      new FsPluginEntryRepository(dataFile("plugins.json")),
       bus,
     );
     reg.read();

@@ -8,7 +8,7 @@ import type { MessageQueue } from "../../../core/message/ports/out/message.queue
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Transactional } from "../../../ports/store/store.ts";
-import type { MemoryChangeRepos } from "../ports/changes.ts";
+import type { MemoryChangeRepos } from "../ports/out/note-change.repository.ts";
 import {
   listTopics,
   memoryFiles,

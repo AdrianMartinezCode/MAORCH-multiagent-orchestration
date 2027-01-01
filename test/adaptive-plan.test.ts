@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,
-} from "../src/core/domain/workflows/adaptive-settings.ts";
-import { renderRouter } from "../src/core/domain/workflows/router.ts";
-import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
+} from "../src/core/workflow/domain/model/adaptive-settings.ts";
+import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
 import {
   approvalFor,
   checkPlan,
@@ -21,7 +21,7 @@ import {
   readDraft,
 } from "../src/features/plans/app/check.ts";
 import { planView, stepStatuses } from "../src/features/plans/app/plan-view.ts";
-import type { PlanStep } from "../src/features/plans/ports/store.ts";
+import type { PlanStep } from "../src/features/plans/domain/model/plan.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
