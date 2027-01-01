@@ -27,6 +27,15 @@ export const SAMPLE_MAX_ITEMS = 40;
 /** The requester judge tasks of the sampler carry. */
 export const SAMPLE_REQUESTER = "evals:judge";
 
+/** Judge tasks at once when no server says; the default of `serve --parallel`. */
+const DEFAULT_JUDGE_PARALLEL = 4;
+
+/** The judge tasks to run at once: the server's limit when it is a whole number from 1 up (ADR 0168 §7). */
+export const judgeParallel = (server: number | undefined): number =>
+  server !== undefined && Number.isInteger(server) && server >= 1
+    ? server
+    : DEFAULT_JUDGE_PARALLEL;
+
 const DAY_MS = 86_400_000;
 /** Sums of cents drift in floating point; the cap is met within this. */
 const CAP_EPSILON = 1e-9;

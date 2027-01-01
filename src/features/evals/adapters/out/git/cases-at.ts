@@ -13,7 +13,7 @@ import {
   SUITES,
 } from "../../../domain/model/case.ts";
 import { parseRubric } from "../../../domain/model/rubric.ts";
-import type { CasesAt } from "../../../ports/runner.ts";
+import type { EvalVersionGateway } from "../../../ports/out/eval-version.gateway.ts";
 import { addCase, type CaseLoad } from "../fs/cases.ts";
 import { isSafeRef, resolveRef } from "./eval-git.ts";
 
@@ -135,9 +135,9 @@ export function fileErrorAt(
   }
 }
 
-/** The `casesAt` a service uses: the repo at `dir` is the server's checkout. */
+/** The gateway's `casesAt`: the repo at `dir` is the server's checkout. */
 export const casesAtOf =
-  (dir: string): CasesAt =>
+  (dir: string): EvalVersionGateway["casesAt"] =>
   (ref, target) => {
     const out = loadCasesAt(dir, ref, target);
     return "error" in out

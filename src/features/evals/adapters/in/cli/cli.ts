@@ -9,8 +9,8 @@ import {
   SAMPLE_CAP_USD,
   SAMPLE_MAX_ITEMS,
 } from "../../../domain/model/judge-sample.ts";
+import { loadAllCases } from "../../out/fs/all-cases.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
-import { loadAllCases } from "../../out/system/service.ts";
 import { labellingSwitch } from "./change-labelling-settings.cli.ts";
 import { type Ctx, one } from "./flags.cli.ts";
 import { calibrationCommand } from "./get-calibration.cli.ts";

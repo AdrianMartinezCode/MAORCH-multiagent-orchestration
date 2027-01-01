@@ -1,17 +1,17 @@
-// The evals service every surface shares (ADR 0162): startRun returns the run id
-// at once, getRun gives the grid, listRuns the rows. Fake ports, a real store.
+// The use cases every surface shares for runs (ADR 0162): a start returns the run
+// id at once, get-eval-run gives the grid, list-eval-runs the rows. Fake ports, a
+// real store.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import {
-  createEvalsService,
-  type EvalsService,
-} from "../../../src/features/evals/app/service.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
+import { GetEvalRunQuery } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.query.ts";
+import { GetEvalRunUseCase } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.use-case.ts";
+import { ListEvalRunsQuery } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.query.ts";
+import { ListEvalRunsUseCase } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.use-case.ts";
+import { type RunnerDeps, startRun } from "../../support/eval-runner.ts";
 
-let db: ReturnType<typeof openDatabase>;
-let service: EvalsService;
+let store: SqliteStore;
+let service: ReturnType<typeof makeService>;
 let release: () => void;
 let ids = 0;
 
@@ -28,14 +28,41 @@ const aCase = (target: string, id: string, trials = 2): EvalCase => ({
   input: "Do it.",
 });
 
+/** Starts and reads runs of the real store, the fakes doing the rest. */
+function makeService(fakes: Omit<RunnerDeps, "store">) {
+  const deps: RunnerDeps = {
+    ...fakes,
+    store: {
+      createRun: (run) => store.evalRuns.create(run),
+      finishRun: (id, end) => store.evalRuns.finish(id, end),
+      addResult: (r) => store.evalRuns.addResult(r),
+      taskCounts: (id, tree) => store.evalTasks.counts(id, tree),
+      cachedVerdict: (...key) => store.judgedItems.cachedVerdict(...key),
+    },
+  };
+  const get = new GetEvalRunUseCase(
+    store.evalRuns,
+    store.evalLabels,
+    store.judgedItems,
+  );
+  const list = new ListEvalRunsUseCase(store.evalRuns);
+  return {
+    startRun: (
+      target: string,
+      opts: Omit<Parameters<typeof startRun>[1], "target">,
+    ) => startRun(deps, { target, ...opts }),
+    getRun: (id: string) => get.execute(new GetEvalRunQuery(id)),
+    listRuns: (target?: string) => list.execute(new ListEvalRunsQuery(target)),
+  };
+}
+
 beforeEach(() => {
-  db = openDatabase(":memory:");
+  store = new SqliteStore(":memory:");
   ids = 0;
   const gate = new Promise<void>((r) => {
     release = r;
   });
-  service = createEvalsService({
-    store: new SqliteEvals(db, new SqliteDecisionReader(db)),
+  service = makeService({
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
     ids: { shortId: () => `id${ids++}` },
     git: {
@@ -62,9 +89,9 @@ beforeEach(() => {
     cases: () => [aCase("builder", "one"), aCase("reviewer", "two", 1)],
   });
 });
-afterEach(() => db.close());
+afterEach(() => store.close());
 
-describe("evals service", () => {
+describe("runs over the store", () => {
   it("startRun returns the run id at once and getRun follows the run", async () => {
     const started = service.startRun("builder", { createdBy: "human" });
     if ("error" in started) throw new Error(started.error);
@@ -74,7 +101,11 @@ describe("evals service", () => {
     await started.done;
     const view = service.getRun(started.runId);
     expect(view?.run.status).toBe("completed");
-    expect(view?.cases[0]).toMatchObject({ caseId: "one", n: 2, c: 2 });
+    expect(view && "cases" in view ? view.cases[0] : null).toMatchObject({
+      caseId: "one",
+      n: 2,
+      c: 2,
+    });
     expect(view?.passAt1).toBe(1);
   });
 
@@ -95,8 +126,7 @@ describe("evals service", () => {
 
   it("a run with a ref reads its cases from the ref and the store keeps the ref, the commit and the tree", async () => {
     release();
-    const withRef = createEvalsService({
-      store: new SqliteEvals(db, new SqliteDecisionReader(db)),
+    const withRef = makeService({
       clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
       ids: { shortId: () => `ref${ids++}` },
       git: {

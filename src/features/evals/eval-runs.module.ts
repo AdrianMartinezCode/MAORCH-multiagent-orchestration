@@ -31,6 +31,7 @@ import { RunTrialUseCase } from "./commands/run-trial/run-trial.use-case.ts";
 import { EvalRunRegistry } from "./commands/start-eval-run/eval-run.registry.ts";
 import { StartEvalRunUseCase } from "./commands/start-eval-run/start-eval-run.use-case.ts";
 import { TellRunEndUseCase } from "./commands/tell-run-end/tell-run-end.use-case.ts";
+import { judgeParallel } from "./domain/model/judge-sample.ts";
 import type { CancelEvalRunPort } from "./ports/in/cancel-eval-run.port.ts";
 import type { CountLiveRunsPort } from "./ports/in/count-live-runs.port.ts";
 import type { GetEvalItemPort } from "./ports/in/get-eval-item.port.ts";
@@ -92,9 +93,6 @@ export type EvalRunsModuleDeps = {
   /** Turns the server runs at once; the judge sample uses no more (ADR 0168 §7). */
   parallel?: number | undefined;
 };
-
-/** Judge tasks at once when no server says; the default of `serve --parallel`. */
-const DEFAULT_JUDGE_PARALLEL = 4;
 
 /** The use cases of runs and judging, over the one registry of this process. */
 export function evalRunsModule(deps: EvalRunsModuleDeps): {
@@ -191,9 +189,7 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
         findAgent,
         clock,
         ids,
-        parallel !== undefined && Number.isInteger(parallel) && parallel >= 1
-          ? parallel
-          : DEFAULT_JUDGE_PARALLEL,
+        judgeParallel(parallel),
       ),
     },
   };

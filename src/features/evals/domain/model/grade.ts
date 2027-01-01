@@ -1,6 +1,6 @@
 // The code graders of a trial (ADR 0162 §4): pure checks over what a trial left
-// behind. The `run` check needs a command run, so the runner does that one
-// (app/runner.ts); everything else is here.
+// behind. The `run` check needs a command run, so the `run-trial` use case does
+// that one; everything else is here.
 import type { Check } from "./case.ts";
 import type { Verdict } from "./stats.ts";
 

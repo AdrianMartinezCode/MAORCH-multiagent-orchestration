@@ -7,7 +7,10 @@ import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import type { Workspace } from "../../../domain/model/case.ts";
-import type { EvalWorkspaces, TrialWorkspace } from "../../../ports/runner.ts";
+import type {
+  TrialWorkspace,
+  TrialWorkspaceGateway,
+} from "../../../ports/out/trial-workspace.gateway.ts";
 
 const run = promisify(execFile);
 
@@ -24,7 +27,9 @@ const IDENTITY = [
   "commit.gpgsign=false",
 ];
 
-export class GitWorkspaces implements EvalWorkspaces {
+export class GitWorkspaces
+  implements Pick<TrialWorkspaceGateway, "create" | "cleanup">
+{
   /**
    * `root` holds the trial folders (`<data>/evals/workspaces`), `fixturesDir`
    * the fixture folders (`<project>/evals/fixtures`).

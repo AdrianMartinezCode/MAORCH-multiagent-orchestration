@@ -8,11 +8,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
-import { SAMPLE_MAX_ITEMS } from "../../../src/features/evals/app/sample.ts";
 import type { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-sample/judge-sample.command.ts";
 import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/eval-run-refused.error.ts";
 import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import { SAMPLE_MAX_ITEMS } from "../../../src/features/evals/domain/model/judge-sample.ts";
 import {
   holdoutTotals,
   type RunView,
