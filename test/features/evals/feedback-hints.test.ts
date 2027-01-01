@@ -11,6 +11,8 @@ const view = (requestedBy: string) => {
   const findTaskFeedback = new FindTaskFeedbackUseCase(
     { of: () => null },
     { execute: () => [task as unknown as Task] },
+    // With no feedback given there is nothing to view.
+    { execute: ({ feedback }) => feedback },
   );
   const deps = {
     features: { feedback: { findTaskFeedback } },

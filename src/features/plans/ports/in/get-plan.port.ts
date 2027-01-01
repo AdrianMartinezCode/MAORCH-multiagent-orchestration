@@ -5,6 +5,8 @@ import type { GetPlanQuery } from "../../queries/get-plan/get-plan.query.ts";
 
 export type AgentPlan = {
   taskId: string;
+  /** The loaded workflow's name. */
+  workflow: string;
   settings: AdaptiveSettings;
   /** Null while the run has no plan. */
   view: PlanView | null;

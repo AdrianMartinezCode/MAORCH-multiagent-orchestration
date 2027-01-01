@@ -13,6 +13,8 @@ export type ListEntry = {
   running: boolean;
   needsYou: number;
   failed: boolean;
+  /** The human stopped the thread: neutral, not a failure (ADR 0111). */
+  cancelled: boolean;
   /** Agents that took part, for search. */
   agents: string[];
   taskIds: string[];
@@ -40,11 +42,14 @@ export function listEntries(
     const last = rows.at(-1)?.message;
     const lastFailed =
       last?.status === "failed" && last.lastError !== CANCELLED;
+    const failed = !running && (thread.failed || lastFailed);
     return {
       thread,
       running,
       needsYou: Math.max(thread.needsYou, live),
-      failed: !running && (thread.failed || lastFailed),
+      failed,
+      // The server's word: the page's rows are not updated by a stop.
+      cancelled: !running && !failed && thread.cancelled === true,
       agents: [
         ...new Set([
           ...participants(state, id),
@@ -63,15 +68,12 @@ export function listEntries(
  * activity text and the header's status all read it, so they agree.
  */
 export function entryState(
-  e: Pick<ListEntry, "failed" | "needsYou" | "running">,
-): "failed" | "waiting" | "running" | "done" {
-  return e.failed
-    ? "failed"
-    : e.needsYou > 0
-      ? "waiting"
-      : e.running
-        ? "running"
-        : "done";
+  e: Pick<ListEntry, "cancelled" | "failed" | "needsYou" | "running">,
+): "failed" | "waiting" | "running" | "cancelled" | "done" {
+  if (e.failed) return "failed";
+  if (e.needsYou > 0) return "waiting";
+  if (e.running) return "running";
+  return e.cancelled ? "cancelled" : "done";
 }
 
 /** What waits for the human in a thread row: "Question", "2 approvals", "3 need you". */

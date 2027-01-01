@@ -18,16 +18,14 @@ import type { MemoryScope } from "../../../memory/domain/model/topic.ts";
 import type { ListScopeTopicsPort } from "../../../memory/ports/in/list-scope-topics.port.ts";
 import { ListScopeTopicsQuery } from "../../../memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import { FeedbackNotFoundError } from "../../domain/errors/feedback-not-found.error.ts";
-import {
-  DETAIL_EVENTS,
-  feedbackView,
-  shownTopic,
-} from "../../domain/model/feedback-view.ts";
+import { DETAIL_EVENTS, shownTopic } from "../../domain/model/feedback-view.ts";
 import type {
   FeedbackDetails,
   GetFeedbackDetailsPort,
 } from "../../ports/in/get-feedback-details.port.ts";
+import type { ViewFeedbackPort } from "../../ports/in/view-feedback.port.ts";
 import type { FeedbackRepository } from "../../ports/out/feedback.repository.ts";
+import { ViewFeedbackQuery } from "../view-feedback/view-feedback.query.ts";
 import type { GetFeedbackDetailsQuery } from "./get-feedback-details.query.ts";
 
 export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
@@ -39,6 +37,7 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
     private readonly findAgent: FindAgentPort,
     private readonly findThreadTask: FindThreadTaskPort,
     private readonly listScopeTopics: ListScopeTopicsPort,
+    private readonly viewFeedback: ViewFeedbackPort,
   ) {}
 
   execute({
@@ -48,9 +47,7 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
     const f = this.feedback.get(feedbackId);
     if (!f) throw new FeedbackNotFoundError(feedbackId);
     const task = this.taskOf(f.taskId);
-    const [triage] = f.triageTaskId
-      ? this.findTaskChain.execute(new FindTaskChainQuery(f.triageTaskId))
-      : [];
+    const view = this.viewFeedback.execute(new ViewFeedbackQuery(f));
     const spec = this.findAgent.execute(new FindAgentQuery(f.agent)) ?? null;
     const repo = spec
       ? this.repoOf(spec, task?.thread ?? `task:${f.taskId}`)
@@ -60,7 +57,7 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
         .execute(new ListScopeTopicsQuery(f.agent, memoryRoot, repo, scope))
         .topics.map(shownTopic);
     return {
-      feedback: feedbackView(f, triage),
+      feedback: view,
       task: task
         ? {
             task,

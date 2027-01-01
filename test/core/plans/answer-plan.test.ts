@@ -12,6 +12,7 @@ function setup() {
     w.findTaskChain,
     w.listSubtasks,
     w.recordTaskEvent,
+    { run: (work) => work() },
   );
   const approve = () =>
     useCase.execute(

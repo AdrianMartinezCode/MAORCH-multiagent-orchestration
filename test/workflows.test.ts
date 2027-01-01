@@ -435,8 +435,9 @@ describe("gate", () => {
       const { read, tool } = setup();
       wf("workflows/dev-change", "emergency");
       expect(await read("dev-change/nope")).toBe("allow");
-      expect(tool("dev-change/nope")).toBe(
-        "error: no workflow 'dev-change/nope'",
+      // The tool writes this as "error: ...".
+      expect(() => tool("dev-change/nope")).toThrow(
+        "no workflow 'dev-change/nope'",
       );
       expect(await read("other/x")).toBe("deny");
       expect(await read("dev-change/emergency", "ops")).toBe("deny");

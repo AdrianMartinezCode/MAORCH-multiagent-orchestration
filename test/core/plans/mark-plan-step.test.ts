@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  readStep,
+  readStepStatus,
+} from "../../../src/features/plans/adapters/in/turn/plan.args.ts";
 import { MarkPlanStepCommand } from "../../../src/features/plans/commands/mark-plan-step/mark-plan-step.command.ts";
 import { MarkPlanStepUseCase } from "../../../src/features/plans/commands/mark-plan-step/mark-plan-step.use-case.ts";
 import { InvalidPlanCallError } from "../../../src/features/plans/domain/errors/invalid-plan-call.error.ts";
@@ -12,10 +16,18 @@ function setup() {
     w.findTaskChain,
     w.listSubtasks,
     w.recordTaskEvent,
+    { run: (work) => work() },
   );
-  const mark = (step: unknown, status: unknown, note?: string) =>
+  const mark = (step: string, status: string, note?: string) =>
     useCase.execute(
-      new MarkPlanStepCommand("t_root", settings, "lead", step, status, note),
+      new MarkPlanStepCommand(
+        "t_root",
+        settings,
+        "lead",
+        readStep(step),
+        readStepStatus(status),
+        note,
+      ),
     );
   return { ...w, mark };
 }

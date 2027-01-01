@@ -4,10 +4,8 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import type { ReactionSettings } from "../../domain/model/feedback-values.ts";
 import { utcDay } from "../../domain/model/reaction-candidates.ts";
 import type { GetReactionSettingsPort } from "../../ports/in/get-reaction-settings.port.ts";
-import type {
-  ReactionReadRepository,
-  ReactionSettingsRepository,
-} from "../../ports/out/feedback.repository.ts";
+import type { ReactionReadRepository } from "../../ports/out/reaction-read.repository.ts";
+import type { ReactionSettingsRepository } from "../../ports/out/reaction-settings.repository.ts";
 import type { GetReactionSettingsQuery } from "./get-reaction-settings.query.ts";
 
 export class GetReactionSettingsUseCase implements GetReactionSettingsPort {

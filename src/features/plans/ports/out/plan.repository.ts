@@ -1,6 +1,5 @@
 import type {
   ApprovalChange,
-  NewRevision,
   StepStatus,
   StoredPlan,
 } from "../../domain/model/plan.ts";
@@ -9,13 +8,8 @@ export interface PlanRepository {
   get(taskId: string): StoredPlan | null;
   /** Plans of runs of `workflow`, newest first. */
   byWorkflow(workflow: string): StoredPlan[];
-  /** Adds the next revision (version 1 creates the plan) with its approval state. */
-  revise(
-    taskId: string,
-    workflow: string,
-    rev: NewRevision,
-    approval: ApprovalChange,
-  ): StoredPlan;
+  /** Stores the newest revision of `plan` and its state (version 1 creates the plan). */
+  addRevision(plan: StoredPlan): StoredPlan;
   setApproval(taskId: string, change: ApprovalChange): StoredPlan;
   mark(
     taskId: string,

@@ -1,9 +1,9 @@
 // Runs every check of a landing again against the approved commit, then
 // fast-forwards the checkout to it (ADR 0160). A refusal changes nothing.
 import { resolve } from "node:path";
-import { RefusedError } from "../../../../core/shared/refused.error.ts";
 import { RecordTaskEventCommand } from "../../../../core/task/commands/record-task-event/record-task-event.command.ts";
 import type { RecordTaskEventPort } from "../../../../core/task/ports/in/record-task-event.port.ts";
+import { LandingRefusedError } from "../../domain/errors/landing-refused.error.ts";
 import {
   LANDING_CHECKS,
   type Landed,
@@ -16,7 +16,10 @@ import type { LandPluginCommand } from "./land-plugin.command.ts";
 
 export class LandPluginUseCase implements LandPluginPort {
   constructor(
-    private readonly gateway: PluginLandingGateway,
+    private readonly gateway: Pick<
+      PluginLandingGateway,
+      "taskBranch" | "head" | "read" | "fastForward"
+    >,
     private readonly recordTaskEvent: RecordTaskEventPort,
   ) {}
 
@@ -29,7 +32,7 @@ export class LandPluginUseCase implements LandPluginPort {
       if (check === "fast_forward") from = this.gateway.head(checkout);
       fact = this.gateway.read(check, { checkout, source, sha });
       const refusal = landingRefusal({ branch, checkout, sha, source }, fact);
-      if (refusal !== null) throw new RefusedError(refusal, "invalid");
+      if (refusal !== null) throw new LandingRefusedError(refusal);
     }
     this.gateway.fastForward(checkout, sha);
     if (taskId !== undefined) {

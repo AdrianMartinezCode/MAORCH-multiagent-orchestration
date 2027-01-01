@@ -98,7 +98,7 @@ const SPECS: ToolSpec[] = [
   {
     name: "forget",
     description:
-      "Remove the one note of a topic that contains the given text, such as a wrong or stale note.",
+      "Remove the one note of a topic that contains the given text, such as a wrong or stale note. A note whose whole text is the given text wins.",
     parameters: {
       type: "object",
       properties: {

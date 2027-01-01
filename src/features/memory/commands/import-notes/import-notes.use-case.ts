@@ -75,24 +75,49 @@ export class ImportNotesUseCase implements ImportNotesPort {
   /**
    * Writes the plan's topics, then deletes the legacy file and its empty
    * folder; throws and keeps the file when fewer lines were written than read.
+   * A failed import puts the topics back, so a retry duplicates nothing.
    */
   private apply(agentMemDir: string, plan: ImportPlan): void {
-    let written = this.addImported(join(agentMemDir, "role"), plan.role);
-    for (const p of plan.projects) {
-      const key = this.topics.projectKey(agentMemDir, p.path, { create: true });
-      const dir = join(agentMemDir, "projects", key);
-      written += this.addImported(dir, p.notes);
+    const undo: (() => void)[] = [];
+    try {
+      let written = this.addImported(
+        join(agentMemDir, "role"),
+        plan.role,
+        undo,
+      );
+      for (const p of plan.projects) {
+        const key = this.topics.projectKey(agentMemDir, p.path, {
+          create: true,
+        });
+        const dir = join(agentMemDir, "projects", key);
+        written += this.addImported(dir, p.notes, undo);
+      }
+      const text = this.topics.readLegacyText(plan.file);
+      const lost = importShortfall(plan.file, written, text);
+      if (lost) throw new ImportShortfallError(lost);
+      this.topics.removeLegacy(plan.file);
+    } catch (e) {
+      for (const restore of undo) restore();
+      throw e;
     }
-    const text = this.topics.readLegacyText(plan.file);
-    const lost = importShortfall(plan.file, written, text);
-    if (lost) throw new ImportShortfallError(lost);
-    this.topics.removeLegacy(plan.file);
   }
 
-  /** Appends notes to the `imported` topic in `dir`; returns how many of them the file now holds. */
-  private addImported(dir: string, notes: string[]): number {
+  /**
+   * Appends notes to the `imported` topic in `dir`; returns how many of them the
+   * file now holds. `undo` collects what puts the topic back.
+   */
+  private addImported(
+    dir: string,
+    notes: string[],
+    undo: (() => void)[],
+  ): number {
     if (notes.length === 0) return 0;
     const existing = this.topics.readTopic(dir, IMPORTED_TOPIC);
+    // With no notes the topic's file is deleted.
+    const before = existing ?? withImported(null, []);
+    undo.push(() =>
+      this.topics.writeTopic(dir, before, new Date(this.clock.now())),
+    );
     this.topics.writeTopic(
       dir,
       withImported(existing, notes),

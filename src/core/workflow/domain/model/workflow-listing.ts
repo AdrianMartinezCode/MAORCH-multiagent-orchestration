@@ -7,39 +7,51 @@ import type { Workflow } from "./workflow.ts";
 import { byOrder } from "./workflow-router.ts";
 
 export type WorkflowEntry = {
-  name: string;
-  owner: "shared" | "agent" | "team";
-  ownerId?: string;
+  readonly name: string;
+  readonly owner: "shared" | "agent" | "team";
+  readonly ownerId?: string;
   /** Absent when the folder fails to load. */
-  description?: string;
+  readonly description?: string;
   /** `kind:` of `WORKFLOW.md` (ADR 0122); absent when the folder fails to load. */
-  kind?: WorkflowKind;
-  files?: number;
-  subWorkflows?: number;
+  readonly kind?: WorkflowKind;
+  readonly files?: number;
+  readonly subWorkflows?: number;
   /** `agent:<id>` and `team:<id>` that name it. */
-  attachedBy: string[];
-  dir: string;
+  readonly attachedBy: readonly string[];
+  readonly dir: string;
 };
 
 /** A folder that fails to load; `dir` says which entry it belongs to. */
-export type WorkflowLoadError = { file: string; message: string; dir: string };
+export type WorkflowLoadError = {
+  readonly file: string;
+  readonly message: string;
+  readonly dir: string;
+};
 
 export type WorkflowListing = {
-  workflows: WorkflowEntry[];
-  errors: WorkflowLoadError[];
+  readonly workflows: readonly WorkflowEntry[];
+  readonly errors: readonly WorkflowLoadError[];
   /** Attached names that resolve nowhere. */
-  unresolved: { by: string; name: string }[];
+  readonly unresolved: readonly {
+    readonly by: string;
+    readonly name: string;
+  }[];
 };
 
 /** One step of a workflow: a file at its root, in router order. */
 export type WorkflowStep = {
-  id: string;
-  order?: number;
-  title: string;
-  agent?: string;
-  gate?: "human";
-  next?: string[];
+  readonly id: string;
+  readonly order?: number;
+  readonly title: string;
+  readonly agent?: string;
+  readonly gate?: "human";
+  readonly next?: readonly string[];
 };
+
+/** What reading a workflow's folder gave: the workflow, or why it is broken. */
+export type WorkflowFolder =
+  | { readonly workflow: Workflow }
+  | { readonly broken: string };
 
 /** The root files of a loaded workflow as steps. */
 export function stepsOf(wf: Workflow): WorkflowStep[] {
@@ -75,12 +87,12 @@ export function attachedNames(
 
 /**
  * The workflows an agent reads (its own and its team's) in which a step names
- * it, with those steps' ids. A workflow that fails to load is left out.
- * `load` reads the workflow in a folder.
+ * it, with those steps' ids. `folders` is what each folder read as, by dir; a
+ * broken one is left out.
  */
 export function agentSteps(
   listing: WorkflowListing,
-  load: (dir: string) => Workflow,
+  folders: ReadonlyMap<string, WorkflowFolder>,
   agent: string,
   team?: string,
 ): { name: string; steps: string[] }[] {
@@ -89,14 +101,13 @@ export function agentSteps(
   for (const w of listing.workflows) {
     if (!w.attachedBy.some((b) => by.includes(b))) continue;
     if (out.some((o) => o.name === w.name)) continue;
-    try {
-      const steps = stepsOf(load(w.dir))
-        .filter((s) => s.agent === agent)
-        .map((s) => s.id);
-      if (steps.length > 0) out.push({ name: w.name, steps });
-    } catch {
-      // A broken folder has no steps to show.
-    }
+    const folder = folders.get(w.dir);
+    // A broken folder has no steps to show.
+    if (!folder || "broken" in folder) continue;
+    const steps = stepsOf(folder.workflow)
+      .filter((s) => s.agent === agent)
+      .map((s) => s.id);
+    if (steps.length > 0) out.push({ name: w.name, steps });
   }
   return out;
 }

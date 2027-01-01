@@ -7,9 +7,7 @@ import type {
   FeedbackSource,
   FeedbackStatus,
   Rating,
-  ReactionSettings,
   ReadOutcome,
-  Resolution,
 } from "./feedback-values.ts";
 
 /** What the rated agent said of a proposed note; `failed` is no usable answer (ADR 0184). */
@@ -18,68 +16,74 @@ export type ReviewVerdict = "accept" | "reject" | "unsure" | "failed";
 /** Something done about a feedback, kept as its provenance. */
 export type FeedbackAction =
   | {
-      kind: "memory";
-      op: "remember" | "forget";
-      agent: AgentId;
-      scope: "role" | "project";
-      topic: string;
-      note: string;
-      by: AgentId;
-      at: string;
+      readonly kind: "memory";
+      readonly op: "remember" | "forget";
+      readonly agent: AgentId;
+      readonly scope: "role" | "project";
+      readonly topic: string;
+      readonly note: string;
+      readonly by: AgentId;
+      readonly at: string;
     }
-  | { kind: "task"; taskId: string; agent: AgentId; by: AgentId; at: string }
+  | {
+      readonly kind: "task";
+      readonly taskId: string;
+      readonly agent: AgentId;
+      readonly by: AgentId;
+      readonly at: string;
+    }
   | {
       /** The rated agent's review of a note proposed for it (ADR 0184). */
-      kind: "review";
-      op: "remember" | "forget";
-      scope: "role" | "project";
-      topic: string;
-      note: string;
-      agent: AgentId;
-      verdict: ReviewVerdict;
-      reason: string;
-      model: string;
-      costUsd: number | null;
+      readonly kind: "review";
+      readonly op: "remember" | "forget";
+      readonly scope: "role" | "project";
+      readonly topic: string;
+      readonly note: string;
+      readonly agent: AgentId;
+      readonly verdict: ReviewVerdict;
+      readonly reason: string;
+      readonly model: string;
+      readonly costUsd: number | null;
       /** The triage task the note was proposed in. */
-      task: string;
-      at: string;
+      readonly task: string;
+      readonly at: string;
     };
 
 export type Feedback = {
   /** `fb_` + 8 hex. */
-  id: string;
-  taskId: string;
+  readonly id: string;
+  readonly taskId: string;
   /** The agent whose result was rated. */
-  agent: AgentId;
-  givenBy: Caller;
-  source: FeedbackSource;
-  rating: Rating;
-  categories: FeedbackCategory[];
-  comment?: string;
+  readonly agent: AgentId;
+  readonly givenBy: Caller;
+  readonly source: FeedbackSource;
+  readonly rating: Rating;
+  readonly categories: readonly FeedbackCategory[];
+  readonly comment?: string;
   /** What the right result would have been. */
-  expected?: string;
+  readonly expected?: string;
   /** The human's words a reaction rating was read from (ADR 0172). */
-  quote?: string;
-  status: FeedbackStatus;
-  triageTaskId?: string;
+  readonly quote?: string;
+  readonly status: FeedbackStatus;
+  readonly triageTaskId?: string;
   /** The feedback agent's summary of what it did and why. */
-  resolution?: string;
-  actions: FeedbackAction[];
-  createdAt: string;
-  updatedAt: string;
+  readonly resolution?: string;
+  readonly actions: readonly FeedbackAction[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
 };
 
 export type NewFeedback = {
-  taskId: string;
-  agent: AgentId;
-  givenBy: Caller;
-  source: FeedbackSource;
-  rating: Rating;
-  categories: FeedbackCategory[];
-  comment?: string;
-  expected?: string;
-  quote?: string;
-  status: FeedbackStatus;
+  readonly taskId: string;
+  readonly agent: AgentId;
+  readonly givenBy: Caller;
+  readonly source: FeedbackSource;
+  readonly rating: Rating;
+  readonly categories: readonly FeedbackCategory[];
+  readonly comment?: string;
+  readonly expected?: string;
+  readonly quote?: string;
+  readonly status: FeedbackStatus;
 };
 
 export type FeedbackQuery = {

@@ -22,7 +22,7 @@ import {
 import type { FeatureAction } from "../src/features/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
-import { fsProject, projectDeps } from "./support/agents.ts";
+import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { featuresApi } from "./support/tasks.ts";
@@ -102,7 +102,6 @@ const call = (
   if ("error" in parsed) return `error: ${parsed.error}`;
   return runPlanTool(parsed.action as unknown as PlanAction, {
     features: featuresApi({ store, project: fsProject(agentsDir) }),
-    workflows: projectDeps(fsProject(agentsDir)).workflows,
     spec: spec(who),
     thread,
   });

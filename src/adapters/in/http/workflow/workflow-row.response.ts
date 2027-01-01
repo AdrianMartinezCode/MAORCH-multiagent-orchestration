@@ -19,7 +19,7 @@ export function workflowRowResponse(
     ...(w.kind !== undefined && { kind: w.kind }),
     files: w.files ?? 0,
     subWorkflows: w.subWorkflows ?? 0,
-    attachedBy: w.attachedBy,
+    attachedBy: [...w.attachedBy],
     errors,
   };
 }

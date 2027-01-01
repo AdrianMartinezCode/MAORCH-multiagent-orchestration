@@ -26,7 +26,7 @@ export type NoteReviewInput = {
   };
   feedback: {
     rating: Rating;
-    categories: FeedbackCategory[];
+    categories: readonly FeedbackCategory[];
     comment?: string;
     expected?: string;
     givenBy: Caller;

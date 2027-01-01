@@ -17,12 +17,11 @@ export class TrustPluginUseCase implements TrustPluginPort {
   ) {}
 
   execute({ id }: TrustPluginCommand) {
-    const entry = entryOf(this.registry.read(), id);
+    const entries = this.registry.read();
+    const entry = entryOf(entries, id);
     requireRepoToTrust(entry, this.source.exists(entry.path));
     const { files, hash } = this.source.pinned(entry.path);
-    this.registry.write(
-      withEntry(this.registry.read(), { ...entry, trustedHash: hash }),
-    );
+    this.registry.write(withEntry(entries, { ...entry, trustedHash: hash }));
     return { id, files, hash };
   }
 }

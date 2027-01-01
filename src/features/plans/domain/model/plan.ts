@@ -17,60 +17,105 @@ export type PlanApproval = "pending" | "approved" | "rejected" | "not-required";
 
 export type PlanStep = {
   /** Unique in the plan: `scout`, `build-api`. */
-  id: string;
+  readonly id: string;
   /** A step template (a file with `when:`) of the workflow's library. */
-  template: string;
-  title: string;
+  readonly template: string;
+  readonly title: string;
   /** Who does it; the template's agent when absent, the lead when neither has one. */
-  agent?: string;
-  dependsOn: string[];
-  gate?: "human";
-  acceptance: string[];
+  readonly agent?: string;
+  readonly dependsOn: readonly string[];
+  readonly gate?: "human";
+  readonly acceptance: readonly string[];
 };
 
 export type PlanRevision = {
-  version: number;
-  size: string;
-  rationale: string;
-  risks: string[];
-  steps: PlanStep[];
+  readonly version: number;
+  readonly size: string;
+  readonly rationale: string;
+  readonly risks: readonly string[];
+  readonly steps: readonly PlanStep[];
   /** Why this version replaced the last; absent on version 1. */
-  reason?: string;
-  by: string;
-  createdAt: string;
+  readonly reason?: string;
+  readonly by: string;
+  readonly createdAt: string;
 };
 
 export type StepMark = {
-  status: StepStatus;
-  note?: string;
-  by: string;
-  at: string;
+  readonly status: StepStatus;
+  readonly note?: string;
+  readonly by: string;
+  readonly at: string;
 };
 
 export type StoredPlan = {
-  taskId: string;
-  workflow: string;
+  readonly taskId: string;
+  readonly workflow: string;
   /** The newest revision's version. */
-  version: number;
-  approval: PlanApproval;
+  readonly version: number;
+  readonly approval: PlanApproval;
   /** The version the approval holds for. */
-  approvedVersion?: number;
-  approvalBy?: string;
-  approvalNote?: string;
-  createdAt: string;
-  updatedAt: string;
+  readonly approvedVersion?: number;
+  readonly approvalBy?: string;
+  readonly approvalNote?: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
   /** Oldest first; the last is the current plan. */
-  revisions: PlanRevision[];
+  readonly revisions: readonly PlanRevision[];
   /** Explicit step statuses by step id, kept across revisions. */
-  marks: Record<string, StepMark>;
+  readonly marks: Readonly<Record<string, StepMark>>;
 };
 
 export type NewRevision = Omit<PlanRevision, "version" | "createdAt">;
 
 export type ApprovalChange = {
-  approval: PlanApproval;
-  by?: string;
-  note?: string;
+  readonly approval: PlanApproval;
+  readonly by?: string;
+  readonly note?: string;
   /** For `approved`: the version it holds for; the newest by default. */
-  version?: number;
+  readonly version?: number;
 };
+
+/**
+ * `previous` with `revision` as its next version, in the approval state given;
+ * version 1 when there is no `previous`. The marks stay.
+ */
+export function revisePlan(
+  previous: StoredPlan | null,
+  {
+    taskId,
+    workflow,
+    revision,
+    approval: { approval, by, note, version: approved },
+    at,
+  }: {
+    readonly taskId: string;
+    readonly workflow: string;
+    readonly revision: NewRevision;
+    readonly approval: ApprovalChange;
+    readonly at: string;
+  },
+): StoredPlan {
+  const version = (previous?.version ?? 0) + 1;
+  const approvedVersion =
+    approval === "approved"
+      ? (approved ?? version)
+      : approval === "not-required"
+        ? version
+        : undefined;
+  return {
+    taskId,
+    workflow: previous?.workflow ?? workflow,
+    version,
+    approval,
+    ...(approvedVersion !== undefined && { approvedVersion }),
+    ...(by !== undefined && { approvalBy: by }),
+    ...(note !== undefined && { approvalNote: note }),
+    createdAt: previous?.createdAt ?? at,
+    updatedAt: at,
+    revisions: [
+      ...(previous?.revisions ?? []),
+      { ...revision, version, createdAt: at },
+    ],
+    marks: previous?.marks ?? {},
+  };
+}

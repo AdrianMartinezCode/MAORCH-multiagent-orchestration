@@ -58,7 +58,7 @@ The design is in [ADR 0149](../decisions/0149-one-memory-for-claude-agents.md).
 | --- | --- |
 | `remember(note, scope, topic, description?, always?)` | Adds a note. A new topic needs a `description`. |
 | `recall(scope, topic)` | Returns a topic's description and notes. |
-| `forget(scope, topic, note)` | Removes the one note that contains `note`. |
+| `forget(scope, topic, note)` | Removes the one note that contains `note`; a note whose whole text is `note` wins. |
 
 Limits: 300 characters per note, 30 notes per topic, 40 topics in the index, 60 inlined `always` notes.
 

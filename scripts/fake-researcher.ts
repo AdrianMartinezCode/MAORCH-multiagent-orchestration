@@ -59,7 +59,14 @@ export function fakeResearcher(opts: { stepMs?: number } = {}): QueryFn {
     const session = `fake-session-${run}`;
     async function* script(): AsyncGenerator<SDKMessage> {
       const taskId = prompt.match(/\bTask (t_[0-9a-f]+)/)?.[1] ?? `run-${run}`;
-      const question = prompt.split("\n\n").slice(1).join(" ").trim();
+      // The question follows the paragraph that names the task; runtime notes
+      // (budget, turn limit) may come before it.
+      const parts = prompt.split("\n\n");
+      const header = parts.findIndex((p) => p.includes(taskId));
+      const question = parts
+        .slice(header + 1)
+        .join(" ")
+        .trim();
       yield msg({
         type: "system",
         subtype: "init",

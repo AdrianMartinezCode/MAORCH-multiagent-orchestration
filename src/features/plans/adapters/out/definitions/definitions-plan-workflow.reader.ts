@@ -10,6 +10,10 @@ export class DefinitionsPlanWorkflowReader implements PlanWorkflowReader {
     >,
   ) {}
 
+  load(dir: string): Workflow {
+    return this.workflows.workflow(dir);
+  }
+
   find(name: string): Workflow | null {
     const entry = this.workflows
       .workflows()

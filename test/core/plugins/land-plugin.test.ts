@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { RefusedError } from "../../../src/core/shared/refused.error.ts";
 import { RecordTaskEventCommand } from "../../../src/core/task/commands/record-task-event/record-task-event.command.ts";
 import { LandPluginCommand } from "../../../src/features/plugins/commands/land-plugin/land-plugin.command.ts";
 import { LandPluginUseCase } from "../../../src/features/plugins/commands/land-plugin/land-plugin.use-case.ts";
+import { LandingRefusedError } from "../../../src/features/plugins/domain/errors/landing-refused.error.ts";
 import { FakeLandingGateway, RecordingTaskEvents } from "./fakes.ts";
 
 function setup() {
@@ -52,7 +52,7 @@ describe("LandPluginUseCase", () => {
     const s = setup();
     s.gateway.current = "dev";
     s.gateway.status = " M a";
-    expect(() => s.land("t_1")).toThrow(RefusedError);
+    expect(() => s.land("t_1")).toThrow(LandingRefusedError);
     expect(() => s.land("t_1")).toThrow(
       "land_plugin: the checkout is on 'dev', not 'main'; it lands only on the branch you named",
     );

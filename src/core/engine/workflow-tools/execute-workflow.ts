@@ -1,4 +1,5 @@
 import type { FeatureTool } from "../../../features/types.ts";
+import { DomainError } from "../../shared/domain.error.ts";
 import { ReadWorkflowQuery } from "../../workflow/queries/read-workflow/read-workflow.query.ts";
 import { asRead } from "./workflow-action.ts";
 
@@ -8,7 +9,12 @@ export const executeWorkflow: NonNullable<FeatureTool["execute"]> = (
   ctx,
 ) => {
   const { workflow, file } = asRead(action);
-  return ctx.readWorkflow.execute(
-    new ReadWorkflowQuery(ctx.spec.workflows, workflow, file),
-  );
+  try {
+    return ctx.readWorkflow.execute(
+      new ReadWorkflowQuery(ctx.spec.workflows, workflow, file),
+    );
+  } catch (err) {
+    if (err instanceof DomainError) return `error: ${err.message}`;
+    throw err;
+  }
 };

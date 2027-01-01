@@ -6,12 +6,12 @@ import { readAdaptive } from "../../../src/core/workflow/domain/model/adaptive-s
 import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
 import type {
   ApprovalChange,
-  NewRevision,
   PlanStep,
   StepStatus,
   StoredPlan,
 } from "../../../src/features/plans/domain/model/plan.ts";
 import type { PlanRepository } from "../../../src/features/plans/ports/out/plan.repository.ts";
+import { addRevision } from "../../support/plans.ts";
 
 const AT = "2026-01-01T00:00:00.000Z";
 
@@ -24,28 +24,8 @@ export class MapPlans implements PlanRepository {
   byWorkflow(workflow: string) {
     return [...this.all.values()].filter((p) => p.workflow === workflow);
   }
-  revise(
-    taskId: string,
-    workflow: string,
-    rev: NewRevision,
-    approval: ApprovalChange,
-  ) {
-    const old = this.get(taskId);
-    const version = (old?.version ?? 0) + 1;
-    this.all.set(taskId, {
-      taskId,
-      workflow,
-      version,
-      approval: approval.approval,
-      createdAt: old?.createdAt ?? AT,
-      updatedAt: AT,
-      revisions: [
-        ...(old?.revisions ?? []),
-        { ...rev, version, createdAt: AT },
-      ],
-      marks: old?.marks ?? {},
-    });
-    return this.setApproval(taskId, approval);
+  addRevision(plan: StoredPlan) {
+    return this.save(plan);
   }
   setApproval(taskId: string, { approval, by, note, version }: ApprovalChange) {
     const plan = this.need(taskId);
@@ -166,7 +146,8 @@ export function world() {
     approval: ApprovalChange["approval"] = "pending",
     name = "ship",
   ) =>
-    plans.revise(
+    addRevision(
+      plans,
       "t_root",
       name,
       { size: "small", rationale: "r", risks: [], steps, by: "lead" },

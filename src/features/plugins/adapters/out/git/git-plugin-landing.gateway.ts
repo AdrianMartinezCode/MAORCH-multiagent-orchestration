@@ -11,7 +11,7 @@ import {
   type Exec,
   execReal,
 } from "../../../../../adapters/out/system/self-update.ts";
-import { RefusedError } from "../../../../../core/shared/refused.error.ts";
+import { LandingGitError } from "../../../domain/errors/landing-git.error.ts";
 import type {
   LandingChange,
   LandingCheck,
@@ -47,9 +47,8 @@ function step<T>(what: string, run: () => T): T {
     return run();
   } catch (e) {
     const err = e as { stderr?: unknown; message: string };
-    throw new RefusedError(
+    throw new LandingGitError(
       `land_plugin: ${what} failed: ${String(err.stderr ?? err.message).trim()}`,
-      "invalid",
     );
   }
 }
@@ -144,7 +143,7 @@ export class GitPluginLandingGateway implements PluginLandingGateway {
     );
     // Nothing to land needs no look at what is pinned.
     if (changes.length === 0) return [];
-    const pinned = pinnedNow(checkout);
+    const pinned = step("reading the plugin's code", () => pinnedNow(checkout));
     return changes.map((c) => ({
       ...c,
       covered:

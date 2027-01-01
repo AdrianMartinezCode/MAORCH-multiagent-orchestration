@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatRoute, parseRoute, type Route } from "../route.ts";
 
-const here = (): Route =>
-  parseRoute(window.location.pathname, window.location.search);
+const here = (): Route => {
+  const { pathname, search, hash } = window.location;
+  return parseRoute(pathname, search, hash);
+};
 
 /** The page's address as state: `navigate` pushes history, Back and Forward come back here (ADR 0112). */
 export function useRoute(): [
@@ -17,7 +19,8 @@ export function useRoute(): [
   }, []);
   const navigate = useCallback((next: Route, opts?: { replace?: boolean }) => {
     const url = formatRoute(next);
-    if (url !== window.location.pathname + window.location.search) {
+    const { pathname, search, hash } = window.location;
+    if (url !== pathname + search + hash) {
       window.history[opts?.replace ? "replaceState" : "pushState"](
         null,
         "",
