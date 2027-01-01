@@ -6,6 +6,7 @@ import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/
 import { SendMessageCommand } from "../../../src/core/message/commands/send-message/send-message.command.ts";
 import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 import { CheckThreadBusyUseCase } from "../../../src/core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
+import { FindMessageUseCase } from "../../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -138,6 +139,9 @@ export function setup() {
       branches,
     ),
     cancelThread: new CancelThreadTaskUseCase(moveTask, cancelSubtasks, notify),
-    record: new RecordTaskToolCallUseCase(tasks, queue),
+    record: new RecordTaskToolCallUseCase(
+      tasks,
+      new FindMessageUseCase(queue),
+    ),
   };
 }

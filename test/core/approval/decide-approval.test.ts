@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DecideApprovalCommand } from "../../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
+import { FindMessageUseCase } from "../../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { ApprovalNotFoundError } from "../../../src/core/approval/domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../../src/core/approval/domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../../src/core/approval/domain/errors/approval-stale.error.ts";
@@ -104,7 +105,7 @@ function setup(over: Partial<Approval> = {}) {
   const listAsked: (Caller | undefined)[] = [];
   const useCase = new DecideApprovalUseCase(
     approvals,
-    messages,
+    new FindMessageUseCase(messages),
     sendMessageInto(messages),
     unitOfWork,
     {

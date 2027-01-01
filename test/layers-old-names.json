@@ -5,19 +5,10 @@
   ],
   "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
   "src/adapters/out/system/clock.ts": ["naming: Clock"],
-  "src/core/approval/commands/decide-approval/decide-approval.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
-  "src/core/question/commands/answer-question/answer-question.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
   "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts": [
     "import: src/core/message/ports/out/message.queue.ts"
   ],
   "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
-  "src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts": [
     "import: src/core/message/ports/out/message.queue.ts"
   ],
   "src/core/turn/ports/out/agent.runner.ts": [

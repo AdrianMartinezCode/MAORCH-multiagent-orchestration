@@ -15,7 +15,6 @@ import { ListApprovalsUseCase } from "../core/approval/queries/list-approvals/li
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { ListRejectedApprovalsUseCase } from "../core/approval/queries/list-rejected-approvals/list-rejected-approvals.use-case.ts";
 import type { ApprovalUseCases } from "../core/engine/entity-use-cases.ts";
-import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -43,8 +42,7 @@ export function approvalModule({
 }: {
   /** From `readsModule`, over the same store. */
   reads: Pick<Reads, "listPendingApprovals">;
-  store: { approvals: ApprovalRepository } & Pick<MessageQueue, "get"> &
-    Transactional;
+  store: { approvals: ApprovalRepository } & Transactional;
   /** From `externalCallerModule`, over the same store. */
   externalCallers: Pick<ExternalCallerModule, "find">;
   events: EventPublisher;
@@ -76,7 +74,7 @@ export function approvalModule({
     ),
     decide: new DecideApprovalUseCase(
       approvals,
-      store,
+      message.findMessage,
       message.sendMessage,
       unitOfWork,
       message.dismissStaleWaits,

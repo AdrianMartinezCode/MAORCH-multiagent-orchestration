@@ -3,7 +3,6 @@
 
 import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
-import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import { AnswerQuestionUseCase } from "../core/question/commands/answer-question/answer-question.use-case.ts";
 import { AskQuestionsUseCase } from "../core/question/commands/ask-questions/ask-questions.use-case.ts";
 import { ConfirmAnswerUseCase } from "../core/question/commands/confirm-answer/confirm-answer.use-case.ts";
@@ -49,8 +48,7 @@ export function questionModule({
   message,
   externalCallers,
 }: {
-  store: Transactional &
-    Pick<MessageQueue, "get"> & { questions: QuestionRepository };
+  store: Transactional & { questions: QuestionRepository };
   /** From `readsModule`, over the same store. */
   reads: Pick<Reads, "listPendingQuestions">;
   events: EventPublisher;
@@ -65,7 +63,7 @@ export function questionModule({
   const answerQuestion = new AnswerQuestionUseCase(
     unitOfWork,
     questions,
-    store,
+    message.findMessage,
     message.sendMessage,
     message.dismissStaleWaits,
     message.announceEndedThreads,

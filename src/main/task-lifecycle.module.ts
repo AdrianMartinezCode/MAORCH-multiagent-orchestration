@@ -174,7 +174,10 @@ export function taskLifecycleModule({
     listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),
-    recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
+    recordTaskToolCall: new RecordTaskToolCallUseCase(
+      tasks,
+      message.findMessage,
+    ),
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,
       moveTask,

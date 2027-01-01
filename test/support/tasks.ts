@@ -340,7 +340,7 @@ export const decideApproval = (
   const { checkGrant, list } = approvalApi({ store, events });
   return new DecideApprovalUseCase(
     all.approvals,
-    all,
+    message.findMessage,
     message.sendMessage,
     new SqliteUnitOfWork(all),
     ended.dismissStaleWaits,

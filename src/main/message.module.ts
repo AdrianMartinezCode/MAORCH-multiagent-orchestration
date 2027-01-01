@@ -63,6 +63,7 @@ export type MessageModule = {
   checkThreadBusy: CheckThreadBusyPort;
   /** What the gate is told about the thread of a message. */
   getThreadContext: GetThreadContextPort;
+  findMessage: FindMessagePort;
 };
 
 /** The message queries that need only the queue, for what is built without the whole module. */
@@ -176,5 +177,6 @@ export function messageModule({
     sendMessage: new SendMessageUseCase(store, ids, clock),
     checkThreadBusy: new CheckThreadBusyUseCase(store),
     getThreadContext: new GetThreadContextUseCase(store),
+    ...messageReadsModule(store),
   };
 }
