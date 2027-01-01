@@ -19,6 +19,7 @@ import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
+import type { Reads } from "./reads.module.ts";
 
 export type QuestionModule = {
   askQuestions: AskQuestionsPort;
@@ -29,14 +30,26 @@ export type QuestionModule = {
   listPendingQuestions: ListPendingQuestionsPort;
 };
 
+/** What is pending, for `readsModule`. */
+export function questionReadsModule(questions: Store["questions"]): {
+  listPendingQuestions: ListPendingQuestionsPort;
+} {
+  return {
+    listPendingQuestions: new ListPendingQuestionsUseCase(questions),
+  };
+}
+
 export function questionModule({
   store,
+  reads,
   events,
   clock,
   message,
   externalCallers,
 }: {
   store: Store;
+  /** From `readsModule`, over the same store. */
+  reads: Pick<Reads, "listPendingQuestions">;
   events: EventPublisher;
   clock: Clock;
   /** From `externalCallerModule`, over the same store. */
@@ -72,6 +85,6 @@ export function questionModule({
       new CheckAnswerTrustUseCase(externalCallers.find),
       confirmAnswer,
     ),
-    listPendingQuestions: new ListPendingQuestionsUseCase(questions),
+    listPendingQuestions: reads.listPendingQuestions,
   };
 }

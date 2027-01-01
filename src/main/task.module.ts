@@ -6,10 +6,8 @@ import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts"
 import type { FindAgentPort } from "../core/agent/ports/in/find-agent.port.ts";
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
-import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { AuthorizeActionPort } from "../core/gate/ports/in/authorize-action.port.ts";
 import type { PluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
-import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -88,7 +86,7 @@ export function taskModule({
   pollMs,
 }: {
   lifecycle: TaskLifecycleModule;
-  store: Pick<Store, "tasks" | "approvals" | "questions"> &
+  store: Pick<Store, "tasks"> &
     ConstructorParameters<typeof SqliteUnitOfWork>[0];
   /** From `gateModule`. */
   authorizeAction: AuthorizeActionPort;
@@ -106,15 +104,14 @@ export function taskModule({
   /** How often a wait looks at the store; 250 ms by default. */
   pollMs?: number;
 }): TaskModule {
-  const { tasks, approvals, questions } = store;
+  const { tasks } = store;
+  const { getTask, listPendingApprovals, listPendingQuestions } = lifecycle;
   const changeTasks = new ChangeTasksUseCase(
     new SqliteUnitOfWork(store),
     lifecycle.applyTaskChanges,
     events,
     lifecycle.announceEndedThreads,
   );
-  const listPendingApprovals = new ListPendingApprovalsUseCase(approvals);
-  const listPendingQuestions = new ListPendingQuestionsUseCase(questions);
   const checkTaskAction = new CheckTaskActionUseCase(
     tasks,
     listPendingApprovals,
@@ -126,7 +123,6 @@ export function taskModule({
     projectRoot,
     workspace,
   );
-  const { getTask } = lifecycle;
   return {
     ...lifecycle,
     authorizeAction,

@@ -4,8 +4,6 @@
 
 import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
-import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -50,9 +48,11 @@ import { ListTaskEventsOfTypeUseCase } from "../core/task/queries/list-task-even
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
+import type { Reads } from "./reads.module.ts";
 
 /** With the ports of a thread's end, which its callers need beside these. */
-export type TaskLifecycleModule = MessageModule & {
+export type TaskLifecycleModule = MessageModule &
+  Pick<Reads, "listPendingApprovals" | "listPendingQuestions"> & {
   applyTaskChanges: ApplyTaskChangesPort;
   cancelSubtasks: CancelSubtasksPort;
   cancelThreadTask: CancelThreadTaskPort;
@@ -74,25 +74,39 @@ export type TaskLifecycleModule = MessageModule & {
   startTaskRun: StartTaskRunPort;
 };
 
+export type TaskReadsModule = {
+  findThreadTask: FindThreadTaskPort;
+  findTaskChain: FindTaskChainPort;
+  listRecentTasks: ListRecentTasksPort;
+  listSubtasks: ListSubtasksPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
+  getTask: GetTaskPort;
+};
+
 /** The task reads that need only the repository, for what is built without the whole module. */
-export function taskReadsModule(tasks: Store["tasks"]) {
+export function taskReadsModule(tasks: Store["tasks"]): TaskReadsModule {
   return {
     findThreadTask: new FindThreadTaskUseCase(tasks),
     findTaskChain: new FindTaskChainUseCase(tasks),
     listRecentTasks: new ListRecentTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),
     listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+    // Answered by a server without a gate too.
+    getTask: new GetTaskUseCase(tasks),
   };
 }
 
 export function taskLifecycleModule({
   store,
+  reads,
   events,
   clock,
   message,
   taskBranches = { unmerged: () => null },
 }: {
   store: Store;
+  /** From `readsModule`, over the same store. */
+  reads: Reads;
   events: EventPublisher;
   clock: Clock;
   /** From `messageModule`, over the same store and bus. */
@@ -100,7 +114,7 @@ export function taskLifecycleModule({
   /** Where a task's work is; none for a caller that runs no turns. */
   taskBranches?: TaskBranchReader;
 }): TaskLifecycleModule {
-  const { tasks, approvals, questions } = store;
+  const { tasks } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const moveTask = new MoveTaskUseCase(tasks, clock);
   const { endThread, dismissThreadWaits, announceEndedThreads, sendMessage } =
@@ -135,8 +149,7 @@ export function taskLifecycleModule({
       notifyTaskCaller,
     ),
     chargeTask,
-    // Two reads a server without a gate answers too.
-    getTask: new GetTaskUseCase(tasks),
+    // A read a server without a gate answers too.
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
     failTask,
     failTaskRun: new FailTaskRunUseCase(
@@ -150,7 +163,7 @@ export function taskLifecycleModule({
       announceEndedThreads,
       taskBranches,
     ),
-    ...taskReadsModule(tasks),
+    ...reads,
     listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),
@@ -159,8 +172,8 @@ export function taskLifecycleModule({
       tasks,
       moveTask,
       checkThreadBusy,
-      new ListPendingApprovalsUseCase(approvals),
-      new ListPendingQuestionsUseCase(questions),
+      reads.listPendingApprovals,
+      reads.listPendingQuestions,
       new RegistryTaskHoldReader(store),
       chargeTask,
       failTask,

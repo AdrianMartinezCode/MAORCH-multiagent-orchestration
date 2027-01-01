@@ -19,15 +19,28 @@ import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
+import type { Reads } from "./reads.module.ts";
+
+/** What is pending, for `readsModule`. */
+export function approvalReadsModule(approvals: Store["approvals"]): {
+  listPendingApprovals: ApprovalUseCases["listPending"];
+} {
+  return {
+    listPendingApprovals: new ListPendingApprovalsUseCase(approvals),
+  };
+}
 
 export function approvalModule({
   store,
+  reads,
   events,
   clock,
   ids,
   message,
   externalCallers,
 }: {
+  /** From `readsModule`, over the same store. */
+  reads: Pick<Reads, "listPendingApprovals">;
   store: Pick<Store, "approvals" | "get" | "transaction">;
   /** From `externalCallerModule`, over the same store. */
   externalCallers: Pick<ExternalCallerModule, "find">;
@@ -41,7 +54,7 @@ export function approvalModule({
   const unitOfWork = new SqliteUnitOfWork(store);
   const actionKeys = new SwiplActionKeyFactory();
   const request = new RequestApprovalUseCase(approvals, ids, clock);
-  const listPending = new ListPendingApprovalsUseCase(approvals);
+  const listPending = reads.listPendingApprovals;
   const checkGrant = new CheckApprovalGrantUseCase(externalCallers.find);
   const list = new ListApprovalsUseCase(
     listPending,

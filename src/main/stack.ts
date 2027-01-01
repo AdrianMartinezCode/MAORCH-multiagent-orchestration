@@ -77,6 +77,7 @@ import { metricsModule } from "./metrics.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
+import { readsModule } from "./reads.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
@@ -171,10 +172,12 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const message = messageModule({ store, events, clock, ids });
+  const reads = readsModule(store);
+  const message = messageModule({ store, reads, events, clock, ids });
   const externalCallers = externalCallerModule({ store, clock, ids });
   const lifecycle = taskLifecycleModule({
     store,
+    reads,
     events,
     clock,
     message,
@@ -272,11 +275,19 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       events,
     }),
-    ...questionModule({ store, events, clock, message, externalCallers }),
+    ...questionModule({
+      store,
+      reads,
+      events,
+      clock,
+      message,
+      externalCallers,
+    }),
     ...cancellingModule({ ...lifecycle, store, cancels, events }),
   };
   const approvals = approvalModule({
     store,
+    reads,
     events,
     clock,
     ids,

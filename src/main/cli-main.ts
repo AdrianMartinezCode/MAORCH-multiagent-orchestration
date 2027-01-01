@@ -55,6 +55,7 @@ import {
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule, registryFileFor } from "./plugin-root.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
+import { readsModule } from "./reads.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -247,8 +248,10 @@ export async function main(
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
+  const reads = readsModule(store);
   const message = messageModule({
     store,
+    reads,
     events,
     clock: systemClock,
     ids: systemIds,
@@ -260,6 +263,7 @@ export async function main(
   });
   const question = questionModule({
     store,
+    reads,
     events,
     clock: systemClock,
     message,
@@ -267,6 +271,7 @@ export async function main(
   });
   const lifecycle = taskLifecycleModule({
     store,
+    reads,
     events,
     clock: systemClock,
     message,
@@ -278,6 +283,7 @@ export async function main(
   };
   const approvals = approvalModule({
     store,
+    reads,
     events,
     clock: systemClock,
     ids: systemIds,
