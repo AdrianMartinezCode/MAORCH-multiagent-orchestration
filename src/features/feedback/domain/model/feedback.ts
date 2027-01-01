@@ -7,9 +7,7 @@ import type {
   FeedbackSource,
   FeedbackStatus,
   Rating,
-  ReactionSettings,
   ReadOutcome,
-  Resolution,
 } from "./feedback-values.ts";
 
 /** What the rated agent said of a proposed note; `failed` is no usable answer (ADR 0184). */

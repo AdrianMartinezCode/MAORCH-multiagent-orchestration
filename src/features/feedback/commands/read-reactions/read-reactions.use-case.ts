@@ -20,11 +20,9 @@ import {
 import type { Reading } from "../../domain/model/reaction-reading.ts";
 import type { ReadReactionsPort } from "../../ports/in/read-reactions.port.ts";
 import type { RecordReactionPort } from "../../ports/in/record-reaction.port.ts";
-import type {
-  ReactionReadRepository,
-  ReactionSettingsRepository,
-} from "../../ports/out/feedback.repository.ts";
+import type { ReactionReadRepository } from "../../ports/out/reaction-read.repository.ts";
 import type { ReactionReaderGateway } from "../../ports/out/reaction-reader.gateway.ts";
+import type { ReactionSettingsRepository } from "../../ports/out/reaction-settings.repository.ts";
 import { RecordReactionCommand } from "../record-reaction/record-reaction.command.ts";
 import type { ReadReactionsCommand } from "./read-reactions.command.ts";
 

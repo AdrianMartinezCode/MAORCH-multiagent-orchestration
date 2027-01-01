@@ -17,11 +17,9 @@ import {
   type ReactionSettings,
   type Resolution,
 } from "../../../src/features/feedback/domain/model/feedback-values.ts";
-import type {
-  FeedbackRepository,
-  ReactionReadRepository,
-  ReactionSettingsRepository,
-} from "../../../src/features/feedback/ports/out/feedback.repository.ts";
+import type { FeedbackRepository } from "../../../src/features/feedback/ports/out/feedback.repository.ts";
+import type { ReactionReadRepository } from "../../../src/features/feedback/ports/out/reaction-read.repository.ts";
+import type { ReactionSettingsRepository } from "../../../src/features/feedback/ports/out/reaction-settings.repository.ts";
 import type { Topic } from "../../../src/features/memory/domain/model/topic.ts";
 import type {
   ListScopeTopicsPort,

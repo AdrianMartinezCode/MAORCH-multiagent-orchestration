@@ -29,11 +29,9 @@ import {
   FEEDBACK_MIGRATION_V25,
   FEEDBACK_MIGRATION_V26,
 } from "./adapters/out/sqlite/migration.ts";
-import {
-  SqliteFeedbackRepository,
-  SqliteReactionReadRepository,
-  SqliteReactionSettingsRepository,
-} from "./adapters/out/sqlite/sqlite-feedback.repository.ts";
+import { SqliteFeedbackRepository } from "./adapters/out/sqlite/sqlite-feedback.repository.ts";
+import { SqliteReactionReadRepository } from "./adapters/out/sqlite/sqlite-reaction-read.repository.ts";
+import { SqliteReactionSettingsRepository } from "./adapters/out/sqlite/sqlite-reaction-settings.repository.ts";
 import { AmendMemoryUseCase } from "./commands/amend-memory/amend-memory.use-case.ts";
 import { ChangeReactionSettingsUseCase } from "./commands/change-reaction-settings/change-reaction-settings.use-case.ts";
 import { ConfirmReactionUseCase } from "./commands/confirm-reaction/confirm-reaction.use-case.ts";
@@ -62,13 +60,11 @@ import type { ReadReactionsPort } from "./ports/in/read-reactions.port.ts";
 import type { RecordReactionPort } from "./ports/in/record-reaction.port.ts";
 import type { ResolveFeedbackPort } from "./ports/in/resolve-feedback.port.ts";
 import type { ReviewNotePort } from "./ports/in/review-note.port.ts";
-import type {
-  FeedbackRepository,
-  ReactionReadRepository,
-  ReactionSettingsRepository,
-} from "./ports/out/feedback.repository.ts";
+import type { FeedbackRepository } from "./ports/out/feedback.repository.ts";
 import type { NoteReviewerGateway } from "./ports/out/note-reviewer.gateway.ts";
+import type { ReactionReadRepository } from "./ports/out/reaction-read.repository.ts";
 import type { ReactionReaderGateway } from "./ports/out/reaction-reader.gateway.ts";
+import type { ReactionSettingsRepository } from "./ports/out/reaction-settings.repository.ts";
 import { FindTaskFeedbackUseCase } from "./queries/find-task-feedback/find-task-feedback.use-case.ts";
 import { FindTriagedFeedbackUseCase } from "./queries/find-triaged-feedback/find-triaged-feedback.use-case.ts";
 import { GetFeedbackUseCase } from "./queries/get-feedback/get-feedback.use-case.ts";
