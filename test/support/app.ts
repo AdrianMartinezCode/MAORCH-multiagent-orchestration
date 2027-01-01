@@ -14,6 +14,7 @@ import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.reg
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
+import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import type { TaskWorkspaceGateway } from "../../src/core/task/ports/out/task-workspace.gateway.ts";
 import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
@@ -138,6 +139,7 @@ export function createApp({
       cancelTask: tasks.cancelTask,
       waitForTask: tasks.waitForTask,
       sendMessage: tasks.sendMessage,
+      findMessage: new FindMessageUseCase(deps.store),
       chargeTask: chargeTaskApi(deps.store),
       listLatestTaskEvents: tasks.listLatestTaskEvents,
       listPendingApprovals: approvals.listPending,

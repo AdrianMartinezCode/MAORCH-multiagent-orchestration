@@ -8,12 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
-import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import {
   dispatcherProcess,
   type WatchdogModuleDeps,

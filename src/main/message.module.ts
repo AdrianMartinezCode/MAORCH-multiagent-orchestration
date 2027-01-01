@@ -9,20 +9,24 @@ import type { ApprovalRepository } from "../core/approval/ports/out/approval.rep
 import { ListOpenApprovalsUseCase } from "../core/approval/queries/list-open-approvals/list-open-approvals.use-case.ts";
 import type { AgentUseCases } from "../core/engine/entity-use-cases.ts";
 import { AnnounceEndedThreadsUseCase } from "../core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
+import { CancelThreadMessagesUseCase } from "../core/message/commands/cancel-thread-messages/cancel-thread-messages.use-case.ts";
 import { DismissAllStaleWaitsUseCase } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.use-case.ts";
 import { DismissStaleWaitsUseCase } from "../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../core/message/commands/end-thread/end-thread.use-case.ts";
+import { FailMessageUseCase } from "../core/message/commands/fail-message/fail-message.use-case.ts";
 import { PostHumanMessageUseCase } from "../core/message/commands/post-human-message/post-human-message.use-case.ts";
 import { PostWebhookMessageUseCase } from "../core/message/commands/post-webhook-message/post-webhook-message.use-case.ts";
 import { SendMessageUseCase } from "../core/message/commands/send-message/send-message.use-case.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { CancelThreadMessagesPort } from "../core/message/ports/in/cancel-thread-messages.port.ts";
 import type { CheckThreadBusyPort } from "../core/message/ports/in/check-thread-busy.port.ts";
 import type { CountQueuedMessagesPort } from "../core/message/ports/in/count-queued-messages.port.ts";
 import type { DismissAllStaleWaitsPort } from "../core/message/ports/in/dismiss-all-stale-waits.port.ts";
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { DismissThreadWaitsPort } from "../core/message/ports/in/dismiss-thread-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { FailMessagePort } from "../core/message/ports/in/fail-message.port.ts";
 import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
 import type { ListThreadMessagesPort } from "../core/message/ports/in/list-thread-messages.port.ts";
@@ -63,14 +67,11 @@ export type MessageModule = {
   checkThreadBusy: CheckThreadBusyPort;
   /** What the gate is told about the thread of a message. */
   getThreadContext: GetThreadContextPort;
-};
-
-/** The message queries that need only the queue, for what is built without the whole module. */
-export function messageReadsModule(store: Pick<MessageQueue, "get">): {
   findMessage: FindMessagePort;
-} {
-  return { findMessage: new FindMessageUseCase(store) };
-}
+  /** Both run inside the caller's transaction. */
+  cancelThreadMessages: CancelThreadMessagesPort;
+  failMessage: FailMessagePort;
+};
 
 /** A thread's messages, for what is built without the whole module. */
 export function threadReadsModule(
@@ -176,5 +177,8 @@ export function messageModule({
     sendMessage: new SendMessageUseCase(store, ids, clock),
     checkThreadBusy: new CheckThreadBusyUseCase(store),
     getThreadContext: new GetThreadContextUseCase(store),
+    findMessage: new FindMessageUseCase(store),
+    cancelThreadMessages: new CancelThreadMessagesUseCase(store),
+    failMessage: new FailMessageUseCase(store),
   };
 }

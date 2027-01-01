@@ -5,6 +5,7 @@
 import { type HookCallback, query } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import type { AgentRunner } from "../../../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
@@ -24,7 +25,6 @@ import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.por
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
-import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { isToolless } from "../../../features/context.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";

@@ -3,8 +3,9 @@ import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stal
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { FindMessagePort } from "../../../message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
-import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import { FindMessageQuery } from "../../../message/queries/find-message/find-message.query.ts";
 import type { Caller } from "../../../shared/caller.ts";
 import type { Clock } from "../../../shared/clock.ts";
 import type { EventPublisher } from "../../../shared/event.publisher.ts";
@@ -29,7 +30,7 @@ import type { DecideApprovalCommand } from "./decide-approval.command.ts";
 export class DecideApprovalUseCase implements DecideApprovalPort {
   constructor(
     private readonly approvals: Pick<ApprovalRepository, "get" | "save">,
-    private readonly messages: Pick<MessageQueue, "get">,
+    private readonly findMessage: FindMessagePort,
     private readonly sendMessage: SendMessagePort,
     private readonly unitOfWork: UnitOfWork,
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
@@ -88,7 +89,9 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     );
     if (!approval) throw new ApprovalNotPendingError(id, waiting.status);
     this.approvals.save(approval);
-    const trigger = this.messages.get(approval.messageId);
+    const trigger = this.findMessage.execute(
+      new FindMessageQuery(approval.messageId),
+    );
     const what = `${Approval.summarize(approval)} (request ${approval.id})`;
     const who = caller === "human" ? "" : ` by ${caller}`;
     const body = approve

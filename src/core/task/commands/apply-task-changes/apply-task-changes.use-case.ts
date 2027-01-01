@@ -1,3 +1,4 @@
+import { CancelThreadMessagesCommand } from "../../../message/commands/cancel-thread-messages/cancel-thread-messages.command.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
@@ -5,9 +6,9 @@ import type {
   Message,
   NewMessage,
 } from "../../../message/domain/model/message.ts";
+import type { CancelThreadMessagesPort } from "../../../message/ports/in/cancel-thread-messages.port.ts";
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
-import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import type { Clock } from "../../../shared/clock.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { TaskChangeResult } from "../../domain/model/task-change.ts";
@@ -30,7 +31,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   constructor(
     private readonly tasks: Pick<TaskRepository, "get" | "add" | "append">,
     private readonly moveTask: MoveTaskPort,
-    private readonly queue: Pick<MessageQueue, "cancelThread">,
+    private readonly cancelThreadMessages: CancelThreadMessagesPort,
     private readonly sendMessage: SendMessagePort,
     private readonly endThread: EndThreadPort,
     private readonly cancelSubtasks: CancelSubtasksPort,
@@ -99,10 +100,12 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
           // thread's questions and approvals, stay. Done before the notice.
           let body: string | undefined;
           if (task.state === "completed") {
-            const ids = this.queue.cancelThread(
-              task.thread,
-              "task completed",
-              task.agent,
+            const ids = this.cancelThreadMessages.execute(
+              new CancelThreadMessagesCommand(
+                task.thread,
+                "task completed",
+                task.agent,
+              ),
             );
             const dropped = ids.length;
             if (dropped > 0) {

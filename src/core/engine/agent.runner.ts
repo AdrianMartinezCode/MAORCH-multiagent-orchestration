@@ -1,6 +1,6 @@
-import type { AgentFolderReader } from "../../../agent/ports/out/agent-folder.reader.ts";
-import type { Message } from "../../../message/domain/model/message.ts";
-import type { TurnResult } from "../../domain/model/turn.ts";
+import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
+import type { Message } from "../message/domain/model/message.ts";
+import type { TurnResult } from "../turn/domain/model/turn.ts";
 
 /**
  * Runs one turn for a claimed message (ADR 0004, trimmed in ADR 0020). The runner

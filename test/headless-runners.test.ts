@@ -17,13 +17,13 @@ import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../src/core/engine/commit-turn/commit-turn.port.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { ReleaseTurnCommand } from "../src/core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../src/core/engine/release-turn/release-turn.port.ts";
 import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
-import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
 import {
   antigravityRunnerModule,

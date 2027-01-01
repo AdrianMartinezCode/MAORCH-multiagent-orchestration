@@ -7,6 +7,7 @@ import {
   type RunToolCallDeps,
   RunToolCallUseCase,
 } from "../../src/core/engine/run-tool-call/run-tool-call.use-case.ts";
+import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
@@ -40,6 +41,7 @@ export const withToolCalls = <
     listTasks: deps.tasks.listTasks,
     ...cancellingPorts(deps.store),
     ...noTaskWork,
+    findMessage: new FindMessageUseCase(deps.store),
     // The tools of a turn start no task through a feature.
     createTask: {
       execute: () => Promise.reject(new Error("withToolCalls starts no task")),

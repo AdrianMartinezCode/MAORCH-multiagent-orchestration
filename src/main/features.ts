@@ -6,8 +6,8 @@ import type { ListRejectedApprovalsPort } from "../core/approval/ports/in/list-r
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
-import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -50,7 +50,6 @@ import type {
   FeatureUseCases,
 } from "../features/types.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
-import { messageReadsModule } from "./message.module.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";
 
 /**
@@ -63,9 +62,8 @@ export function wireFeatures(): void {
 
 /** What the features' use cases are built from. */
 export type FeatureUseCasesDeps = EntityDeps & {
-  /** The features' repositories, what their units of work open on, and the message they read. */
+  /** The features' repositories and what their units of work open on. */
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    Pick<MessageQueue, "get"> &
     FeatureRepositories;
   clock: Clock;
   ids: IdGenerator;
@@ -99,6 +97,7 @@ export type FeatureUseCasesDeps = EntityDeps & {
   cancelTask: CancelTaskPort;
   waitForTask: WaitForTaskPort;
   sendMessage: SendMessagePort;
+  findMessage: FindMessagePort;
   gate: Pick<ActionPolicy, "decide">;
   /** The folder of the agents' instance worktrees when it is not the default. */
   worktreesDir?: string | undefined;
@@ -154,7 +153,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     listAgentListings: agents.listListings,
     findThreadTask: deps.findThreadTask,
     listRecentTasks: deps.listRecentTasks,
-    findMessage: messageReadsModule(store).findMessage,
+    findMessage: deps.findMessage,
     agentsDir: deps.agentsDir,
     getAgentMemory: MEMORY_READS.getAgentMemory,
     ids: deps.ids,

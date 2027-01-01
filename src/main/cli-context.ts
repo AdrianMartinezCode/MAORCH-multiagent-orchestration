@@ -127,6 +127,7 @@ export function openCliContext(
           (await startTasks()).tasks.waitForTask.execute(query),
       },
       sendMessage: tasks.sendMessage,
+      findMessage: message.findMessage,
       gate: {
         decide: async (input) => (await startTasks()).gate.decide(input),
       },

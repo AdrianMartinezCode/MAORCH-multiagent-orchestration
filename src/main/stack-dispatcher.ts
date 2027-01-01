@@ -3,8 +3,8 @@
 import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import type { AgentRunner } from "../core/engine/agent.runner.ts";
 import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
-import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import {
   codeRunnerModule,
   dispatcherProcess,

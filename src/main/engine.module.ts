@@ -4,6 +4,7 @@ import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.t
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CapabilityGateway } from "../core/agent/ports/out/capability.gateway.ts";
 import type { SettleApprovalPort } from "../core/approval/ports/in/settle-approval.port.ts";
+import type { AgentRunner } from "../core/engine/agent.runner.ts";
 import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
 import { CancelThreadUseCase } from "../core/engine/cancel-thread/cancel-thread.use-case.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
@@ -56,7 +57,6 @@ import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-cal
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
-import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import type { TurnRepository } from "../core/turn/ports/out/turn.repository.ts";
 
 export type EngineModuleDeps = {

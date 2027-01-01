@@ -22,6 +22,7 @@ import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.reg
 import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
+import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
@@ -340,7 +341,7 @@ export const decideApproval = (
   const { checkGrant, list } = approvalApi({ store, events });
   return new DecideApprovalUseCase(
     all.approvals,
-    all,
+    message.findMessage,
     message.sendMessage,
     new SqliteUnitOfWork(all),
     ended.dismissStaleWaits,
@@ -390,6 +391,7 @@ export const featuresApi = ({
     createTask,
     noteReviewer,
     ...noTaskWork,
+    findMessage: new FindMessageUseCase(store),
     gate: {
       decide: () => Promise.reject(new Error("featuresApi has no gate")),
     },

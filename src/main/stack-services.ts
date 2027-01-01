@@ -139,6 +139,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     cancelTask: tasks.cancelTask,
     waitForTask: tasks.waitForTask,
     sendMessage: lifecycle.sendMessage,
+    findMessage: message.findMessage,
     gate,
     worktreesDir,
     parallel: opts.parallel,

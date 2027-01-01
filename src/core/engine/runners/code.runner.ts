@@ -12,7 +12,7 @@ import { GetThreadContextQuery } from "../../message/queries/get-thread-context/
 import type { Clock } from "../../shared/clock.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
-import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
+import type { AgentRunner } from "../agent.runner.ts";
 import { CommitTurnCommand } from "../commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../commit-turn/commit-turn.port.ts";
 import { ReleaseTurnCommand } from "../release-turn/release-turn.command.ts";
