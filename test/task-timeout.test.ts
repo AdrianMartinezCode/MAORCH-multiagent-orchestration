@@ -27,11 +27,11 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
     new ReadTaskFeedQuery(caller, cursor),
   );
 
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
-import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";

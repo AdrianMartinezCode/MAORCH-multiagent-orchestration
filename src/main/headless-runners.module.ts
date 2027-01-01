@@ -13,6 +13,7 @@ import {
   type ClaudeSdkSettings,
 } from "../adapters/out/claude/claude-sdk.runner.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import type { AgentRunner } from "../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import type { DecideToolUsePort } from "../core/engine/decide-tool-use/decide-tool-use.port.ts";
 import type { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
@@ -22,7 +23,6 @@ import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
-import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import type { SessionRepository } from "../core/turn/ports/out/session.repository.ts";
 
 export type HeadlessRunnerModuleDeps = {
