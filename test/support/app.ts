@@ -98,6 +98,8 @@ export function createApp({
       ...entities,
       events,
       findTaskChain: tasks.findTaskChain,
+      findThreadTask: tasks.findThreadTask,
+      listRecentTasks: tasks.listRecentTasks,
       listSubtasks: tasks.listSubtasks,
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
     }),

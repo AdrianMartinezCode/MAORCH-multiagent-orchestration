@@ -288,7 +288,10 @@ export async function main(
       ids: systemIds,
       findTaskChain: tasks.findTaskChain,
       listSubtasks: tasks.listSubtasks,
+      findThreadTask: tasks.findThreadTask,
+      listRecentTasks: tasks.listRecentTasks,
       recordTaskEvent: tasks.recordTaskEvent,
+      pluginsFile: registryFileFor(values.db),
     }),
     workflowViews: workflowModule({
       store,
@@ -446,7 +449,14 @@ export async function main(
             err: io.err,
             taskDeps: () =>
               taskDeps(
-                { store, tasks, approvals, externalCallers, entities },
+                {
+                  store,
+                  tasks,
+                  approvals,
+                  externalCallers,
+                  entities,
+                  features: ctx.features,
+                },
                 values.db,
                 values.worktrees,
               ),
@@ -552,7 +562,8 @@ async function taskDeps(
     approvals,
     externalCallers,
     entities,
-  }: Pick<CommandContext, "store"> & {
+    features,
+  }: Pick<CommandContext, "store" | "features"> & {
     approvals: FeatureDeps["approvals"];
     externalCallers: ExternalCallerModule;
     tasks: TaskLifecycleModule & QuestionModule & CancellingModule;
@@ -588,16 +599,7 @@ async function taskDeps(
   });
   return {
     store,
-    features: featureUseCases({
-      store,
-      ...entities,
-      clock: systemClock,
-      ids: systemIds,
-      findTaskChain: tasks.findTaskChain,
-      listSubtasks: tasks.listSubtasks,
-      recordTaskEvent: tasks.recordTaskEvent,
-      pluginsFile: registryFileFor(db),
-    }),
+    features,
     approvals,
     workflowViews: workflowModule({
       store,

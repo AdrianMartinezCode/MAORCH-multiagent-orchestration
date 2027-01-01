@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { AgentNotFoundError } from "../../../../core/agent/domain/errors/agent-not-found.error.ts";
 import type { CheckAgentExistsPort } from "../../../../core/agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { FindMessagePort } from "../../../../core/message/ports/in/find-message.port.ts";
+import { FindMessageQuery } from "../../../../core/message/queries/find-message/find-message.query.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import {
   type FoundNote,
@@ -29,9 +31,7 @@ export class ListNotesUseCase implements ListNotesPort {
     private readonly noteChanges: Pick<NoteChangeRepository, "pending">,
     private readonly checkAgentExists: CheckAgentExistsPort,
     /** The message a note's tag names. */
-    private readonly messages: {
-      get(id: string): { thread: string; createdAt: string } | null;
-    },
+    private readonly findMessage: FindMessagePort,
     /** The feedback a note's tag names; a server may keep none. */
     private readonly feedback:
       | { get(id: string): { taskId: string; createdAt: string } | null }
@@ -93,7 +93,7 @@ export class ListNotesUseCase implements ListNotesPort {
       const fb = this.feedback?.get(tag);
       return fb ? { task: fb.taskId, created: fb.createdAt } : none;
     }
-    const msg = this.messages.get(tag);
+    const msg = this.findMessage.execute(new FindMessageQuery(tag));
     return msg ? { task: Task.idOf(msg.thread), created: msg.createdAt } : none;
   }
 }

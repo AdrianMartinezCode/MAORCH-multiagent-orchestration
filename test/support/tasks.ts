@@ -38,7 +38,9 @@ import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { TaskBranchReader } from "../../src/core/task/ports/out/task-branch.reader.ts";
 import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
+import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
+import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
@@ -362,6 +364,8 @@ export const featuresApi = ({
     clock: systemClock,
     ids: systemIds,
     findTaskChain: new FindTaskChainUseCase(store.tasks),
+    findThreadTask: new FindThreadTaskUseCase(store.tasks),
+    listRecentTasks: new ListRecentTasksUseCase(store.tasks),
     listSubtasks: new ListSubtasksUseCase(store.tasks),
     recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
     ...(memoryRoot !== undefined && { memoryRoot }),

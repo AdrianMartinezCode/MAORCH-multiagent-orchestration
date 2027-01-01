@@ -16,17 +16,16 @@ import type {
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import {
-  listTopics,
   matchingNotes,
   noteText,
   type Topic,
-} from "../../memory/app/files.ts";
-import { memoryDir, scopeDir } from "../../memory/app/names.ts";
-import { projectOf } from "../../memory/app/scope.ts";
+} from "../../memory/domain/model/topic.ts";
+import { memoryDir } from "../../memory/domain/model/topic-name.ts";
 import type {
   Feedback,
   FeedbackAction as Recorded,
 } from "../domain/model/feedback.ts";
+import { repoOf } from "./curate.ts";
 import type {
   NoteReview,
   NoteReviewer,
@@ -292,9 +291,9 @@ function dirOf(
   const { store } = ctx;
   const thread =
     store.tasks.get(feedback.taskId)?.thread ?? `task:${feedback.taskId}`;
-  return scopeDir(
+  return ctx.features.memory.topics.scopeDir(
     memoryDir(ctx.agent.memoryRoot, feedback.agent),
-    projectOf(store, spec, thread),
+    repoOf(store, spec, thread),
     scope,
   );
 }
@@ -306,9 +305,9 @@ const topicOf = (
   feedback: Feedback,
   action: AmendMemory,
 ): Topic | undefined =>
-  listTopics(dirOf(ctx, spec, feedback, action.scope)).find(
-    (t) => t.name === action.topic,
-  );
+  ctx.features.memory.topics
+    .listTopics(dirOf(ctx, spec, feedback, action.scope))
+    .find((t) => t.name === action.topic);
 
 /** What the rated agent sees: the note, the feedback, the task and its notes. */
 function reviewInput(

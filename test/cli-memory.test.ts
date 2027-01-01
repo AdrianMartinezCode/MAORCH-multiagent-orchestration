@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
 import { main } from "../src/main/cli-main.ts";
+import { writeTopic } from "./support/memory.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let root: string;

@@ -7,7 +7,7 @@ import type { Hono } from "hono";
 import type { CommandContext } from "../adapters/in/cli/commands.ts";
 import type { FeatureRepositories } from "../ports/store/store.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
-import type { Feature } from "./types.ts";
+import type { Feature, FeatureUseCases } from "./types.ts";
 
 /** A schema step with its global `user_version` number; runs after the core schema. */
 export type Migration = {
@@ -33,6 +33,8 @@ export type CliCommand = {
        * command that starts work; the rules engine starts on the first call.
        */
       taskDeps: () => Promise<FeatureDeps>;
+      /** What the features offer, each its own use cases. */
+      features: FeatureUseCases;
     },
     args: string[],
   ) => Promise<number | undefined> | Promise<void> | number | undefined | void;

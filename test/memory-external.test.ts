@@ -10,15 +10,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import {
-  ChangeConflictError,
-  confirmChange,
-  rejectChange,
-} from "../src/features/memory/app/changes.ts";
-import { readTopic, writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
-import { type NoteView, noteId } from "../src/features/memory/app/notes.ts";
+import { ChangeConflictError } from "../src/features/memory/domain/errors/change-conflict.error.ts";
 import type { MemoryChange } from "../src/features/memory/domain/model/note-change.ts";
+import type { NoteView } from "../src/features/memory/domain/model/note-view.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
@@ -26,6 +20,15 @@ import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { addExternal, trustExternal } from "./support/externals.ts";
+import {
+  confirmChange,
+  memoryDir,
+  noteId,
+  projectKey,
+  readTopic,
+  rejectChange,
+  writeTopic,
+} from "./support/memory.ts";
 import { enqueue } from "./support/messages.ts";
 
 let h: Harness;

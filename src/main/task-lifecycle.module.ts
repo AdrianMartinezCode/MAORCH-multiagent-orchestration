@@ -28,6 +28,7 @@ import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
 import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
+import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
@@ -37,6 +38,7 @@ import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
+import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
@@ -51,6 +53,7 @@ export type TaskLifecycleModule = MessageModule & {
   failTaskRun: FailTaskRunPort;
   findThreadTask: FindThreadTaskPort;
   findTaskChain: FindTaskChainPort;
+  listRecentTasks: ListRecentTasksPort;
   listSubtasks: ListSubtasksPort;
   notifyTaskCaller: NotifyTaskCallerPort;
   recordTaskEvent: RecordTaskEventPort;
@@ -123,6 +126,7 @@ export function taskLifecycleModule({
     ),
     findThreadTask: new FindThreadTaskUseCase(tasks),
     findTaskChain: new FindTaskChainUseCase(tasks),
+    listRecentTasks: new ListRecentTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),

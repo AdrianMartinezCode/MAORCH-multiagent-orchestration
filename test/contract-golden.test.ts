@@ -9,8 +9,6 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
-import { proposeChange } from "../src/features/memory/app/changes.ts";
-import { noteId } from "../src/features/memory/app/notes.ts";
 import { cliSuite } from "./contract/cli.ts";
 import { mcpSuite } from "./contract/mcp.ts";
 import {
@@ -22,6 +20,7 @@ import {
 import { golden } from "./features/golden.ts";
 import { projectDeps } from "./support/agents.ts";
 import { addExternal } from "./support/externals.ts";
+import { noteId, proposeChange } from "./support/memory.ts";
 import { enqueue } from "./support/messages.ts";
 import { seedProposal } from "./support/seed-question.ts";
 

@@ -4,8 +4,7 @@
 
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
-import type { MemoryScope } from "../../memory/app/act.ts";
-import { noteText } from "../../memory/app/files.ts";
+import { type MemoryScope, noteText } from "../../memory/domain/model/topic.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 import {
   FEEDBACK_STATUSES,
@@ -174,6 +173,7 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
       thread: ctx.trigger.thread,
       agents: ctx.agents,
       memoryRoot: ctx.agent.memoryRoot,
+      memory: ctx.features.memory,
       clock: ctx.clock,
     }),
 }));

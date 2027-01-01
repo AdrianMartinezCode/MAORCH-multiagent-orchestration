@@ -27,7 +27,6 @@ import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-curso
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
 import type { GetTaskPagePort } from "../core/task/ports/in/get-task-page.port.ts";
 import type { ListLatestTaskEventsPort } from "../core/task/ports/in/list-latest-task-events.port.ts";
-import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { ListTasksWaitingOnHumanPort } from "../core/task/ports/in/list-tasks-waiting-on-human.port.ts";
@@ -43,7 +42,6 @@ import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/g
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import { GetTaskPageUseCase } from "../core/task/queries/get-task-page/get-task-page.use-case.ts";
 import { ListLatestTaskEventsUseCase } from "../core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
-import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListTaskEventsOfTypeUseCase } from "../core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { ListTasksWaitingOnHumanUseCase } from "../core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts";
@@ -72,7 +70,6 @@ export type TaskModule = TaskLifecycleModule & {
   findThreadTask: FindThreadTaskPort;
   listLatestTaskEvents: ListLatestTaskEventsPort;
   listTaskEventsOfType: ListTaskEventsOfTypePort;
-  listRecentTasks: ListRecentTasksPort;
   listTasksWaitingOnHuman: ListTasksWaitingOnHumanPort;
   getTaskPage: GetTaskPagePort;
   readTaskEvents: ReadTaskEventsPort;
@@ -172,7 +169,6 @@ export function taskModule({
     listTasks: new ListTasksUseCase(tasks),
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
     listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
-    listRecentTasks: new ListRecentTasksUseCase(tasks),
     listTasksWaitingOnHuman: new ListTasksWaitingOnHumanUseCase(
       listPendingApprovals,
       listPendingQuestions,

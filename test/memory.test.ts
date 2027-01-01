@@ -15,21 +15,21 @@ import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
 import { featureContext } from "../src/features/context.ts";
-import {
-  type MemoryToolContext,
-  type RememberAction,
-  runMemoryTool,
-} from "../src/features/memory/app/act.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
+import type { RememberAction } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import {
   checkTopic,
+  sanitizeKey,
+} from "../src/features/memory/domain/model/topic-name.ts";
+import type { Store } from "../src/ports/store/store.ts";
+import {
+  type MemoryToolContext,
   memoryDir,
   projectKey,
-  sanitizeKey,
-} from "../src/features/memory/app/names.ts";
-import { renderMemory } from "../src/features/memory/app/render.ts";
-import { projectOf } from "../src/features/memory/app/scope.ts";
-import type { Store } from "../src/ports/store/store.ts";
+  projectOf,
+  renderMemory,
+  runMemoryTool,
+  writeTopic,
+} from "./support/memory.ts";
 
 let root: string;
 let agentDir: string;

@@ -8,6 +8,8 @@ import {
 } from "../../src/core/engine/run-tool-call/run-tool-call.use-case.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
+import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
+import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import {
   type DecideToolUseModuleDeps,
@@ -29,6 +31,8 @@ export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
   runToolCall: new RunToolCallUseCase({
     features: featureUseCases({
       findTaskChain: new FindTaskChainUseCase(deps.store.tasks),
+      findThreadTask: new FindThreadTaskUseCase(deps.store.tasks),
+      listRecentTasks: new ListRecentTasksUseCase(deps.store.tasks),
       listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
       ...deps,

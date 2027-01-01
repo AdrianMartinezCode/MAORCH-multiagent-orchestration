@@ -293,6 +293,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     events,
     findTaskChain: tasks.findTaskChain,
+    findThreadTask: tasks.findThreadTask,
+    listRecentTasks: tasks.listRecentTasks,
     listSubtasks: tasks.listSubtasks,
     recordTaskEvent: tasks.recordTaskEvent,
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),

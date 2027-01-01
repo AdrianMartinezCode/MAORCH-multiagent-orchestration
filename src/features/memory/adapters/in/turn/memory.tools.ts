@@ -1,6 +1,48 @@
-import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
-import type { FeatureAction, FeatureTool } from "../../types.ts";
-import { type MemoryAction, type MemoryScope, runMemoryTool } from "./act.ts";
+// remember, recall and forget (ADR 0125), the tools of a turn. Writes happen
+// outside the commit; a replayed turn finds the same text and adds nothing
+// (ADR 0014). A refusal is the text `error: ...`.
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import type { ToolSpec } from "../../../../../core/turn/domain/model/tool-call.ts";
+import type { FeatureAction, FeatureTool } from "../../../../types.ts";
+import { ForgetNoteCommand } from "../../../commands/forget-note/forget-note.command.ts";
+import { RememberNoteCommand } from "../../../commands/remember-note/remember-note.command.ts";
+import type { MemoryTurn } from "../../../domain/model/memory-turn.ts";
+import { type MemoryScope, noteText } from "../../../domain/model/topic.ts";
+import { RecallPersonalNoteQuery } from "../../../queries/recall-personal-note/recall-personal-note.query.ts";
+import { RecallTopicQuery } from "../../../queries/recall-topic/recall-topic.query.ts";
+
+export type RememberAction = {
+  kind: "remember";
+  note: string;
+  scope: MemoryScope;
+  topic: string;
+  description?: string;
+  always?: boolean;
+};
+export type RecallAction = {
+  kind: "recall";
+  scope: MemoryScope;
+  topic: string;
+};
+export type ForgetAction = {
+  kind: "forget";
+  scope: MemoryScope;
+  topic: string;
+  note: string;
+};
+/** Reads one of the human's Claude Code notes for the turn's project (ADR 0151). */
+export type RecallClaudeAction = {
+  kind: "recall";
+  scope: "claude";
+  topic: string;
+};
+/** What remember, recall and forget ask for. */
+export type MemoryAction =
+  | RememberAction
+  | RecallAction
+  | RecallClaudeAction
+  | ForgetAction;
 
 const scope = {
   type: "string",
@@ -19,7 +61,6 @@ const topic = {
   description: "Topic name: lowercase words joined by '-', such as testing",
 };
 
-/** remember, recall and forget (ADR 0125). */
 const SPECS: ToolSpec[] = [
   {
     name: "remember",
@@ -76,6 +117,53 @@ const SPECS: ToolSpec[] = [
 const asFeature = (action: MemoryAction) => action as unknown as FeatureAction;
 const asMemory = (action: FeatureAction) => action as unknown as MemoryAction;
 
+function reply(action: MemoryAction, ctx: ChainContext): string {
+  const { memory } = ctx.features;
+  const turn: MemoryTurn = {
+    agent: ctx.spec,
+    thread: ctx.trigger.thread,
+    memoryRoot: ctx.agent.memoryRoot,
+  };
+  if (action.scope === "claude") {
+    const note = memory.recallPersonalNote.execute(
+      new RecallPersonalNoteQuery(turn, action.topic),
+    );
+    return [
+      `claude note ${note.file}${note.type ? ` (${note.type})` : ""}: ${note.description}`,
+      "",
+      note.body,
+    ].join("\n");
+  }
+  const { scope, topic } = action;
+  if (action.kind === "recall") {
+    const found = memory.recallTopic.execute(
+      new RecallTopicQuery(turn, scope, topic),
+    );
+    return [
+      `${scope} topic ${found.name}: ${found.description}`,
+      ...found.notes.map((n) => `- ${noteText(n)}`),
+    ].join("\n");
+  }
+  if (action.kind === "forget") {
+    const { notes } = memory.forgetNote.execute(
+      new ForgetNoteCommand(turn, scope, topic, action.note),
+    );
+    return `removed from ${scope} memory, topic ${topic} (${notes} notes left)`;
+  }
+  const { added, notes } = memory.rememberNote.execute(
+    new RememberNoteCommand(turn, scope, topic, action.note, {
+      ...(action.description !== undefined && {
+        description: action.description,
+      }),
+      ...(action.always !== undefined && { always: action.always }),
+      tag: ctx.trigger.id,
+    }),
+  );
+  return added
+    ? `saved to ${scope} memory, topic ${topic} (${notes} notes)`
+    : "already saved";
+}
+
 /** The tools as the registry lists them: every agent with memory has them. */
 export const MEMORY_TOOLS: FeatureTool[] = SPECS.map((t) => ({
   name: t.name,
@@ -92,15 +180,14 @@ export const MEMORY_TOOLS: FeatureTool[] = SPECS.map((t) => ({
     const a = asMemory(action);
     return [a.kind, a.scope];
   },
-  // Effects outside the commit; a replayed turn finds the same text and adds nothing (ADR 0014, 0125).
-  execute: (action, ctx) =>
-    runMemoryTool(asMemory(action), {
-      spec: ctx.spec,
-      store: ctx.store,
-      thread: ctx.trigger.thread,
-      tag: ctx.trigger.id,
-      memoryRoot: ctx.agent.memoryRoot,
-    }),
+  execute: (action, ctx) => {
+    try {
+      return reply(asMemory(action), ctx);
+    } catch (e) {
+      if (e instanceof DomainError) return `error: ${e.message}`;
+      throw e;
+    }
+  },
 }));
 
 const nonEmpty = (v: unknown): v is string =>

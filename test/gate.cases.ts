@@ -4,7 +4,7 @@
 import type { AskHuman } from "../src/core/engine/question-tools/question-action.ts";
 import type { FeedbackSpec } from "../src/features/feedback/app/field.ts";
 import type { FeedbackAction } from "../src/features/feedback/app/tools.ts";
-import type { MemoryAction } from "../src/features/memory/app/act.ts";
+import type { MemoryAction } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 
 /** A memory action as the registry's tools make it (ADR 0132). */

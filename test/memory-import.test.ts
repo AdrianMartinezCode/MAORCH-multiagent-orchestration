@@ -11,14 +11,23 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { readTopic } from "../src/features/memory/app/files.ts";
+import { FsTopicRepository } from "../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
+import type { Topic } from "../src/features/memory/domain/model/topic.ts";
 import {
   applyImport,
   knownKeys,
+  memoryDir,
   planImport,
-} from "../src/features/memory/app/import.ts";
-import { memoryDir } from "../src/features/memory/app/names.ts";
+  readTopic,
+} from "./support/memory.ts";
 import { seedTask } from "./support/seed-task.ts";
+
+/** A disk that keeps only the first note of each topic it writes. */
+class LossyTopicRepository extends FsTopicRepository {
+  override writeTopic(dir: string, topic: Topic, at?: Date) {
+    super.writeTopic(dir, { ...topic, notes: topic.notes.slice(0, 1) }, at);
+  }
+}
 
 let root: string;
 let agentDir: string;
@@ -66,9 +75,7 @@ describe("planImport and applyImport", () => {
     legacy(
       "# Old notes\n\n* star bullet\n- same note <!-- msg:a -->\n- same note <!-- msg:b -->\nplain prose\n",
     );
-    const plan = planImport(agentDir, new Map());
-    if (!plan) throw new Error("no plan");
-    applyImport(mem, plan);
+    applyImport(mem, agentDir, store);
     expect(notes(join(mem, "role"))).toEqual([
       "# Old notes",
       "star bullet",
@@ -81,10 +88,9 @@ describe("planImport and applyImport", () => {
 
   it("keeps the legacy file when fewer lines were written than read", () => {
     legacy("- one\n- two\n");
-    const plan = planImport(agentDir, new Map());
-    if (!plan) throw new Error("no plan");
-    plan.role = ["one"];
-    expect(() => applyImport(mem, plan)).toThrow(/wrote 1 of its 2 lines/);
+    expect(() =>
+      applyImport(mem, agentDir, store, new LossyTopicRepository()),
+    ).toThrow(/wrote 1 of its 2 lines/);
     expect(existsSync(join(agentDir, "memory", "MEMORY.md"))).toBe(true);
   });
 
@@ -107,8 +113,7 @@ describe("planImport and applyImport", () => {
     );
     const plan = planImport(agentDir, knownKeys(store, []));
     expect(plan?.file).toBe(join(agentDir, "memory", "MEMORY.md"));
-    if (!plan) throw new Error("no plan");
-    applyImport(mem, plan);
+    applyImport(mem, agentDir, store);
 
     const tta = join(mem, "projects", "text-to-audio");
     const ml = join(mem, "projects", "ml-test-repo");

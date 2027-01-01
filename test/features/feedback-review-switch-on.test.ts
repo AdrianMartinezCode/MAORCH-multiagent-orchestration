@@ -15,7 +15,6 @@ import type {
 } from "../../src/features/feedback/app/note-review.ts";
 import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import { feedback } from "../../src/features/feedback/index.ts";
-import { readTopic } from "../../src/features/memory/app/files.ts";
 import { wireFeatures } from "../../src/main/features.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
@@ -24,6 +23,7 @@ import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { addExternal } from "../support/externals.ts";
+import { readTopic } from "../support/memory.ts";
 import { enqueue } from "../support/messages.ts";
 import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 

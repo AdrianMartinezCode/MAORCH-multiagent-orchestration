@@ -2,7 +2,9 @@ import type { FullFeature } from "../features/adapter-types.ts";
 import { approvals } from "../features/approvals/index.ts";
 import { evals } from "../features/evals/index.ts";
 import { feedback } from "../features/feedback/index.ts";
-import { memory } from "../features/memory/index.ts";
+import { ClaudePersonalNotesReader } from "../features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import { FsTopicRepository } from "../features/memory/adapters/out/fs/fs-topic.repository.ts";
+import { memoryFeature } from "../features/memory/index.ts";
 import { plans } from "../features/plans/index.ts";
 import { plugins } from "../features/plugins/index.ts";
 import { questions } from "../features/questions/index.ts";
@@ -15,7 +17,11 @@ export const FEATURES: FullFeature[] = [
   tasks,
   workflows,
   plans,
-  memory,
+  memoryFeature({
+    topics: new FsTopicRepository(),
+    // Reads the environment lazily, so a test can point it elsewhere.
+    personalNotes: new ClaudePersonalNotesReader(),
+  }),
   feedback,
   questions,
   approvals,
