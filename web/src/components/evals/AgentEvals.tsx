@@ -273,7 +273,9 @@ export function AgentEvals({ target, name }: Props) {
       </section>
       {eff && (
         <section className="ev-card" aria-label="Efficiency">
-          <h3>Efficiency · vs the {data.range === "4w" ? 4 : 8} weeks before</h3>
+          <h3>
+            Efficiency · vs the {data.range === "4w" ? 4 : 8} weeks before
+          </h3>
           <dl className="ev-cells">
             {(
               [

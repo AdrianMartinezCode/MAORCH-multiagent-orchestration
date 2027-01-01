@@ -29,11 +29,7 @@ describe("ExplainForm agent", () => {
       <ExplainForm agents={[]} query={{}} onRoute={onRoute} />,
     );
     rerender(
-      <ExplainForm
-        agents={["builder", "lead"]}
-        query={{}}
-        onRoute={onRoute}
-      />,
+      <ExplainForm agents={["builder", "lead"]} query={{}} onRoute={onRoute} />,
     );
     fireEvent.change(screen.getByRole("textbox", { name: "Action term" }), {
       target: { value: "tool('Bash',bash('ls','ls'))" },

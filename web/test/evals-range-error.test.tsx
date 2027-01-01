@@ -7,8 +7,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AgentEvals } from "../src/components/evals/AgentEvals.tsx";
 import { EvalsView } from "../src/components/EvalsView.tsx";
+import { AgentEvals } from "../src/components/evals/AgentEvals.tsx";
 import { RANGE_LABEL, rateFrom } from "../src/evals.ts";
 import { weekStart } from "../src/evals-view.ts";
 
