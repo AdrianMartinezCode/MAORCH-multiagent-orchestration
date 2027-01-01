@@ -21,6 +21,8 @@ export type TaskChange =
       parentTaskId?: string;
       /** From the target's cap and the parent's budget left (ADR 0067). */
       budgetUsd?: number;
+      /** The budget the creator asked for, as it gave it. */
+      requestedBudgetUsd?: number;
       /** The repo the agent works in, normalised (ADR 0073). */
       workspace?: string;
       /** The `team:<id>` it was addressed to; `agent` is its lead (ADR 0096). */

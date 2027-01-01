@@ -35,8 +35,9 @@ export class CreateTaskUseCase implements CreateTaskPort {
   ) {}
 
   async execute(command: CreateTaskCommand): Promise<Task> {
-    const { caller, input } = command;
+    const { caller, input, requestedBudgetUsd } = command;
     Task.checkInput(input);
+    Task.checkRequestedBudget(requestedBudgetUsd);
     const { agent, team } = this.resolveTaskTarget.execute(
       new ResolveTaskTargetQuery(command.agent),
     );
@@ -58,6 +59,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
       this.findAgent.execute(new FindAgentQuery(agent))?.maxBudgetUsd,
       facts,
       command.budgetUsd,
+      requestedBudgetUsd,
     );
     this.changeTasks.execute(
       new ChangeTasksCommand([
@@ -68,6 +70,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
           input,
           requestedBy: caller,
           ...(budgetUsd !== undefined && { budgetUsd }),
+          ...(requestedBudgetUsd !== undefined && { requestedBudgetUsd }),
           ...(action.workspace && { workspace: action.workspace }),
           ...(team && { team }),
           ...(command.effort && { effort: command.effort }),

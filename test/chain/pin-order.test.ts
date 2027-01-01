@@ -4,9 +4,18 @@
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { afterAll, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import type { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
@@ -20,6 +29,7 @@ import { toolCallModule } from "../../src/main/tool-call.module.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
+import { installProbes } from "../support/probe-feature.ts";
 import {
   approvalApi,
   featuresApi,
@@ -31,6 +41,98 @@ import { ALLOW, DENY, World } from "./world.ts";
 
 const world = new World();
 afterAll(() => world.cleanup());
+
+describe("a tool offered by turn", () => {
+  let probes: ReturnType<typeof installProbes>;
+  beforeAll(() => {
+    probes = installProbes();
+  });
+  afterAll(() => probes.remove());
+  beforeEach(() => {
+    probes.ran.length = 0;
+  });
+
+  /** An MCP client of the agentbus server of lead's turn in `thread`. */
+  async function agentbusClient(thread: string) {
+    const { gate, gateInputs } = world.scriptedGate(ALLOW);
+    const project = fsProject(world.agentsDir);
+    const tasks = taskApi({
+      store: world.store,
+      gate,
+      project,
+      clock: systemClock,
+      ...hostPorts,
+    });
+    const deps = {
+      tasks,
+      ...toolCallModule({
+        auditLog: world.store,
+        tasks,
+        gate,
+        approvals: approvalApi({ store: world.store }),
+        features: featuresApi({ store: world.store, project }),
+        ...projectDeps(project),
+        ids: hostPorts.ids,
+        clock: systemClock,
+        toolOffers: new RegistryToolOfferReader(world.store),
+      }),
+    };
+    const turn = openTurn(thread);
+    const client = new Client({ name: "test", version: "0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("http://127.0.0.1/mcp"), {
+        fetch: async (url, init) =>
+          handleAgentbus(new Request(String(url), init), turn, deps),
+      }),
+    );
+    onTestFinished(() => client.close());
+    return { client, gateInputs };
+  }
+
+  const probeNames = async (thread: string) => {
+    const { client } = await agentbusClient(thread);
+    const { tools } = await client.listTools();
+    return tools.map((t) => t.name).filter((n) => n.endsWith("_probe"));
+  };
+
+  it("is listed by agentbus only in a turn it is offered in", async () => {
+    expect(await probeNames("offered-to-lead")).toEqual([
+      "gated_probe",
+      "plain_probe",
+    ]);
+    expect(await probeNames("t1")).toEqual(["plain_probe"]);
+  });
+
+  it("is unknown to an agentbus call in a turn it is not offered in", async () => {
+    const { client, gateInputs } = await agentbusClient("t1");
+    const call = async (name: string) =>
+      (await client.callTool({ name, arguments: {} })).content;
+    expect(await call("gated_probe")).toEqual([
+      { type: "text", text: "error: unknown tool 'gated_probe'" },
+    ]);
+    expect(gateInputs).toEqual([]);
+    expect(probes.ran).toEqual([]);
+    expect(await call("plain_probe")).toEqual([
+      { type: "text", text: "plain_probe ran" },
+    ]);
+  });
+
+  it("is unknown to a native call, unless offered in the turn", async () => {
+    const refused = await world.call("gated_probe", {}, ALLOW, {
+      thread: "t1",
+    });
+    expect(refused.outcome.content).toBe("error: unknown tool 'gated_probe'");
+    expect(refused.gateInputs).toEqual([]);
+    expect(refused.audit).toEqual([]);
+    expect(probes.ran).toEqual([]);
+
+    const offered = await world.call("gated_probe", {}, ALLOW, {
+      thread: "offered-to-lead",
+    });
+    expect(offered.outcome.content).toBe("gated_probe ran");
+    expect(offered.gateInputs).toHaveLength(1);
+  });
+});
 
 it("CORE_STEPS are these stages and ids, in this order", () => {
   expect(CORE_STEPS.map((s) => [s.stage, s.id])).toEqual([
@@ -72,13 +174,13 @@ function recorder() {
   return { log, store, events };
 }
 
-function openTurn() {
+function openTurn(thread = "t1") {
   return new OpenTurnRegistry(systemIds).open({
     agent: new Agent({
       dir: join(world.agentsDir, "lead"),
       memoryRoot: world.memoryRoot,
     }),
-    message: world.trigger("t1"),
+    message: world.trigger(thread),
     workdir: world.root,
   });
 }
@@ -108,6 +210,7 @@ async function sendViaAgentbus(result: GateResult) {
       ...projectDeps(project),
       ids: hostPorts.ids,
       clock: systemClock,
+      toolOffers: new RegistryToolOfferReader(store),
     }),
   };
   const transport = new StreamableHTTPClientTransport(

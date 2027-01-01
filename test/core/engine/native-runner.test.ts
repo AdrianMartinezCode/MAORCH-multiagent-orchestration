@@ -2,12 +2,20 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 import { FsAgentFolderReader } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import {
   FakeModel,
   type FakeScript,
 } from "../../../src/adapters/out/fake/fake-model.ts";
+import { RegistryToolOfferReader } from "../../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type {
@@ -32,6 +40,7 @@ import type { ChargeTaskPort } from "../../../src/core/task/ports/in/charge-task
 import type { TurnResult } from "../../../src/core/turn/domain/model/turn.ts";
 import { systemClock } from "../../clock.ts";
 import { enqueue } from "../../support/messages.ts";
+import { installProbes } from "../../support/probe-feature.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
 
 class FakeChargeTask implements ChargeTaskPort {
@@ -144,6 +153,7 @@ const nativeRunner = (fakes: Fakes) =>
     fakes.capabilities,
     fakes.getThreadContext,
     fakes.runToolCall,
+    new RegistryToolOfferReader(fakes.store),
     fakes.commitTurn,
     fakes.releaseTurn,
     fakes.chargeTask,
@@ -181,7 +191,11 @@ describe("NativeRunner", () => {
   /** A claimed message for an agent running on `script`. */
   const start = (
     script: FakeScript,
-    opts: { capabilities?: boolean; signal?: AbortSignal } = {},
+    opts: {
+      capabilities?: boolean;
+      signal?: AbortSignal;
+      thread?: string;
+    } = {},
   ) => {
     fakes.model = new FakeModel(script);
     const dir = join(root, "agents", "writer");
@@ -192,7 +206,7 @@ describe("NativeRunner", () => {
       `---\nmodel: m\ncan_message: []\n${capabilities}---\nYou are writer.\n`,
     );
     enqueue(fakes.store, {
-      thread: "t1",
+      thread: opts.thread ?? "t1",
       from: "human",
       to: "writer",
       kind: "tell",
@@ -330,6 +344,24 @@ describe("NativeRunner", () => {
     expect(fakes.commitTurn.commands).toHaveLength(1);
     expect(fakes.releaseTurn.errors).toEqual([]);
     expect(fakes.capabilities.closes).toBe(1);
+  });
+
+  it("offers the model a tool only in the turns it is offered in", async () => {
+    onTestFinished(installProbes().remove);
+    const probeNames = async (thread: string) => {
+      await start([[text("done")]], { thread }).deliver();
+      // The fake commit completes nothing: free the agent for the next claim.
+      fakes.store.cancelThread(thread, "seen");
+      return fakes.model.requests[0]?.tools
+        ?.map((t) => t.name)
+        .filter((n) => n.endsWith("_probe"));
+    };
+
+    expect(await probeNames("t1")).toEqual(["plain_probe"]);
+    expect(await probeNames("offered-to-writer")).toEqual([
+      "gated_probe",
+      "plain_probe",
+    ]);
   });
 
   it("reports a message cancelled during the round as cancelled", async () => {

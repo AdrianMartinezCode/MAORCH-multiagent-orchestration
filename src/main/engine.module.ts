@@ -51,6 +51,7 @@ import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-cal
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import type { ToolOfferReader } from "../core/turn/ports/out/tool-offer.reader.ts";
 import type { TurnRepository } from "../core/turn/ports/out/turn.repository.ts";
 
 export type EngineModuleDeps = {
@@ -205,6 +206,7 @@ export type NativeRunnerModuleDeps = {
   models: ModelGatewayFactory;
   capabilities: CapabilityGateway;
   runToolCall: RunToolCallPort;
+  toolOffers: ToolOfferReader;
   clock: Clock;
   events?: EventPublisher | undefined;
 };
@@ -221,6 +223,7 @@ export function nativeRunnerModule(d: NativeRunnerModuleDeps): {
       d.capabilities,
       d.tasks.getThreadContext,
       d.runToolCall,
+      d.toolOffers,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
       d.tasks.chargeTask,

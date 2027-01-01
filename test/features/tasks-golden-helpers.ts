@@ -18,6 +18,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
@@ -325,6 +326,7 @@ export class TasksWorld {
       }),
       ids: systemIds,
       clock: systemClock,
+      toolOffers: new RegistryToolOfferReader(this.store),
       approvals: approvalApi({ store: this.store }),
       audit: (e) => audit.push(e),
       outgoing: [],

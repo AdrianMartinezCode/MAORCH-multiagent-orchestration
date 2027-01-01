@@ -94,6 +94,16 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       expect(tasks.get(plain.id)).not.toHaveProperty("notifiesCaller");
     });
 
+    it("keeps a task's requested budget, absent when not given", () => {
+      const set = newTask({ budgetUsd: 2, requestedBudgetUsd: 4 });
+      const plain = newTask({ budgetUsd: 2 });
+      expect(tasks.get(set.id)).toMatchObject({
+        budgetUsd: 2,
+        requestedBudgetUsd: 4,
+      });
+      expect(tasks.get(plain.id)).not.toHaveProperty("requestedBudgetUsd");
+    });
+
     it("moves through states, recording each with result and error", () => {
       const t = newTask();
       moveTask(tasks, t.id, "working");

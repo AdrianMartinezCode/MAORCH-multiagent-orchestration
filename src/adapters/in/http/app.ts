@@ -5,6 +5,7 @@ import type {
   EntityDeps,
   ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
+import type { ListTurnToolsPort } from "../../../core/engine/list-turn-tools/list-turn-tools.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { RefuseToolUsePort } from "../../../core/engine/refuse-tool-use/refuse-tool-use.port.ts";
 import type { RunToolCallPort } from "../../../core/engine/run-tool-call/run-tool-call.port.ts";
@@ -85,6 +86,8 @@ export type AppDeps = {
   refuseToolUse: RefuseToolUsePort;
   /** What a tool call of `/mcp` runs on. */
   runToolCall: RunToolCallPort;
+  /** Which tools `/mcp` lists for a turn. */
+  listTurnTools: ListTurnToolsPort;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
   /** Checks an outside caller's token, for its own routes (ADR 0066). */
@@ -238,6 +241,7 @@ export function createApp(deps: AppDeps): Hono {
     return handleAgentbus(c.req.raw, turn, {
       runToolCall: deps.runToolCall,
       tasks: deps.tasks,
+      listTurnTools: deps.listTurnTools,
     });
   });
 

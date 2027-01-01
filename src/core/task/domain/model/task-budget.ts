@@ -14,19 +14,20 @@ export function budgetLeft(
   return parent.budgetUsd - parent.costUsd - held;
 }
 
+const smallest = (...limits: (number | undefined)[]): number | undefined => {
+  const given = limits.filter((n): n is number => n !== undefined);
+  return given.length > 0 ? Math.min(...given) : undefined;
+};
+
 /**
  * A new task's budget: the smallest of the target's cap, what the parent has
- * left and the limit the caller asked for.
+ * left and the limits the caller asked for.
  */
 export function newTaskBudget(
   cap: number | undefined,
   facts: { budgetLeft?: number },
-  asked?: number,
+  ...asked: (number | undefined)[]
 ): number | undefined {
-  const limits = [cap, facts.budgetLeft].filter(
-    (n): n is number => n !== undefined,
-  );
-  const capped =
-    limits.length > 0 ? Math.max(0, Math.min(...limits)) : undefined;
-  return asked === undefined ? capped : Math.min(capped ?? asked, asked);
+  const held = smallest(cap, facts.budgetLeft);
+  return smallest(held === undefined ? undefined : Math.max(0, held), ...asked);
 }

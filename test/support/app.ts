@@ -8,11 +8,13 @@ import {
 import { GitWorkspaceGateway } from "../../src/adapters/out/git/git-workspace.gateway.ts";
 import { defaultWorktreesDir } from "../../src/adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
 import type {
   EntityDeps,
   TaskReads,
 } from "../../src/core/engine/entity-use-cases.ts";
+import { ListTurnToolsUseCase } from "../../src/core/engine/list-turn-tools/list-turn-tools.use-case.ts";
 import { LiveAgentRegistry } from "../../src/core/engine/live-agent.registry.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
@@ -67,6 +69,7 @@ type Filled =
   | "decideToolUse"
   | "refuseToolUse"
   | "runToolCall"
+  | "listTurnTools"
   | "tables"
   | "tasks"
   | "workflowViews"
@@ -169,7 +172,9 @@ export function createApp({
     ids: deps.ids,
   });
   const { getAgentActivity, listTurnSteps } = turnModule(deps.store.turnReader);
+  const toolOffers = new RegistryToolOfferReader(deps.store);
   return app({
+    listTurnTools: deps.listTurnTools ?? new ListTurnToolsUseCase(toolOffers),
     turns: deps.turns ?? new OpenTurnRegistry(deps.ids),
     tables: deps.store.dbTables,
     agentPages: agentPagesModule({
@@ -244,6 +249,7 @@ export function createApp({
         ids: deps.ids,
         clock: deps.clock,
         events,
+        toolOffers,
       }).runToolCall,
     tasks,
   });

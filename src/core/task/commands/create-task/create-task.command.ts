@@ -12,5 +12,7 @@ export class CreateTaskCommand {
     readonly budgetUsd?: number,
     /** The effort of the task's turns, in place of the agent's own. */
     readonly effort?: Effort,
+    /** The budget a person or outside session gave; remembered on the task. */
+    readonly requestedBudgetUsd?: number,
   ) {}
 }

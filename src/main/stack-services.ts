@@ -4,6 +4,7 @@
 import { join } from "node:path";
 import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
+import { RegistryToolOfferReader } from "../adapters/out/registry/registry-tool-offer.reader.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { approvalModule } from "./approval.module.ts";
@@ -156,6 +157,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     ids,
     clock,
     events,
+    toolOffers: new RegistryToolOfferReader(store),
   });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,

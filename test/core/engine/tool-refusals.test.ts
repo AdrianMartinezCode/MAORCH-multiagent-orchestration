@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { FsAgentFolderReader } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
+import { RegistryToolOfferReader } from "../../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import {
   RunToolCallCommand,
@@ -46,6 +47,7 @@ const chain = () => {
   const effects = newEffects();
   const written: AuditEntry[] = [];
   const useCase = new RunToolCallUseCase({
+    toolOffers: new RegistryToolOfferReader(store),
     auditLog: {
       audit: (entry) => {
         written.push(entry);

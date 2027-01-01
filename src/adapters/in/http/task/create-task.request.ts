@@ -8,6 +8,7 @@ const schema = z.object({
   agent: z.string(),
   input: z.string(),
   workspace: z.string().optional(),
+  budget_usd: z.number().optional(),
 });
 
 export class CreateTaskRequest {
@@ -16,16 +17,27 @@ export class CreateTaskRequest {
   static parse(body: unknown): CreateTaskRequest {
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
+      // The shape's text is the old one; only a bad budget is told apart.
       throw wrongShape(
-        'expected JSON { "agent": string, "input": string, "workspace"?: string }',
+        parsed.error.issues.every((i) => i.path[0] === "budget_usd")
+          ? "budget_usd must be a positive number"
+          : 'expected JSON { "agent": string, "input": string, "workspace"?: string }',
       );
     }
     return new CreateTaskRequest(parsed.data);
   }
 
   toCommand(caller: Caller): CreateTaskCommand {
-    const { agent, input, workspace } = this.data;
-    // An empty workspace counts as none.
-    return new CreateTaskCommand(caller, agent, input, workspace || undefined);
+    const { agent, input, workspace, budget_usd } = this.data;
+    return new CreateTaskCommand(
+      caller,
+      agent,
+      input,
+      // An empty workspace counts as none.
+      workspace || undefined,
+      undefined,
+      undefined,
+      budget_usd,
+    );
   }
 }

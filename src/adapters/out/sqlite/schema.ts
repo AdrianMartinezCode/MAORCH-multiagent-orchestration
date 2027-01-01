@@ -193,7 +193,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   -- The effort of its turns, and whether its caller is told (version 29, ADR 0221).
   effort         TEXT,
   notifies_caller INTEGER NOT NULL DEFAULT 1,
-  cost_usd      REAL NOT NULL DEFAULT 0,
+  -- The budget its creator asked for; budget_usd is the one it got (version 29).
+  requested_budget_usd REAL,
+  cost_usd     REAL NOT NULL DEFAULT 0,
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL
 );
@@ -309,6 +311,8 @@ export function openDatabase(path: string): Database.Database {
     // v29 (ADR 0221): a task's own effort, and a task that tells no caller.
     ["tasks", "effort", "TEXT"],
     ["tasks", "notifies_caller", "INTEGER NOT NULL DEFAULT 1"],
+    // v29 too: the budget a task's creator asked for.
+    ["tasks", "requested_budget_usd", "REAL"],
   ]) {
     const have = db.pragma(`table_info(${table})`) as { name: string }[];
     if (have.length > 0 && !have.some((c) => c.name === column)) {
