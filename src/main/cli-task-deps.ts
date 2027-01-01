@@ -20,7 +20,6 @@ import type { ServerContext } from "./run.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
-import { workflowModule } from "./workflow.module.ts";
 
 /** What the first command that starts work builds: the features' deps and the gate. */
 export type StartedTasks = FeatureDeps & { gate: ActionPolicy };
@@ -36,7 +35,9 @@ export async function taskDeps({
   externalCallers,
   entities,
   features,
+  workflowViews,
 }: Pick<ServerContext, "store" | "features"> & {
+  workflowViews: FeatureDeps["workflowViews"];
   approvals: FeatureDeps["approvals"];
   externalCallers: ExternalCallerModule;
   tasks: TaskLifecycleModule & QuestionModule & CancellingModule;
@@ -72,12 +73,7 @@ export async function taskDeps({
   return {
     features,
     approvals,
-    workflowViews: workflowModule({
-      store,
-      workflows: entities.workflows,
-      agentsDir: entities.agentsDir,
-      listSubtasks: tasks.listSubtasks,
-    }),
+    workflowViews,
     subscriptions: subscriptionModule({
       findTaskChain: tasks.findTaskChain,
       store,

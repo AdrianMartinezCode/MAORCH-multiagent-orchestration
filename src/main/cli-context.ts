@@ -74,6 +74,12 @@ export function openCliContext(
     externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
+  const workflowViews = workflowModule({
+    store,
+    workflows: entities.workflows,
+    agentsDir: entities.agentsDir,
+    listSubtasks: tasks.listSubtasks,
+  });
   // What starts a task (the gate, the real createTask) is built on first use.
   let started: Promise<StartedTasks> | undefined;
   const startTasks = (): Promise<StartedTasks> => {
@@ -84,6 +90,7 @@ export function openCliContext(
       externalCallers,
       entities,
       features: ctx.features,
+      workflowViews,
     });
     return started;
   };
@@ -133,12 +140,7 @@ export function openCliContext(
       },
       worktreesDir: values.worktrees,
     }),
-    workflowViews: workflowModule({
-      store,
-      workflows: entities.workflows,
-      agentsDir: entities.agentsDir,
-      listSubtasks: tasks.listSubtasks,
-    }),
+    workflowViews,
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
