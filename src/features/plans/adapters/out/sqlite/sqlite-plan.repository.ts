@@ -117,7 +117,9 @@ export class SqlitePlanRepository implements PlanRepository {
           );
       })
       .immediate();
-    return this.get(plan.taskId) as StoredPlan;
+    const stored = this.get(plan.taskId);
+    if (!stored) throw new Error(`no plan for task ${plan.taskId}`);
+    return stored;
   }
 
   setApproval(taskId: string, change: ApprovalChange): StoredPlan {
