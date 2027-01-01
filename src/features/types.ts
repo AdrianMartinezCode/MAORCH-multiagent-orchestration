@@ -24,14 +24,13 @@ import type {
   Repositories,
   Store,
 } from "../ports/store/store.ts";
+import type { FeatureDeps } from "./feature-deps.ts";
 
 /** What a workflow kind reads from: tasks, the features' own repositories and the `agents/` folder. */
 export type WorkflowKindDeps = {
   store: Pick<Repositories, "tasks"> & Partial<FeatureRepositories>;
   agentsDir: string;
 };
-
-import type { FeatureDeps } from "./feature-deps.ts";
 
 export type { FieldSpec };
 
