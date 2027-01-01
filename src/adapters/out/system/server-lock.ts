@@ -21,8 +21,9 @@ export const lockPath = (db: string) => `${db}.server.pid`;
 
 /**
  * Takes the database for this process: writes its pid to `<db>.server.pid`.
- * Throws when another running process holds it; a file left by a process
- * that is gone is taken over. `release` removes the file if it is still ours.
+ * Throws when another running process holds it, or when the lock cannot be
+ * read; a file left by a process that is gone is taken over. `release` removes
+ * the file if it is still ours.
  */
 export function lockDatabase(
   db: string,
@@ -38,12 +39,14 @@ export function lockDatabase(
       if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
     }
     const holder = readHolder(path);
-    if (holder !== null && holder !== pid && alive(holder)) {
+    // Gone since: free, and the next try takes it.
+    if (holder === null) continue;
+    if (holder !== pid && alive(holder)) {
       throw new Error(
         `another server (pid ${holder}) is using ${db}; stop it first (or remove ${path} if that pid is not a server)`,
       );
     }
-    // Left by a process that is gone, or unreadable: take it over.
+    // Left by a process that is gone: take it over.
     try {
       unlinkSync(path);
     } catch {
@@ -53,20 +56,30 @@ export function lockDatabase(
   throw new Error(`could not lock ${db}: ${path} keeps coming back`);
 }
 
+/**
+ * The pid in the lock, null when there is no lock. Throws when there is one
+ * and it names no pid: we cannot tell then that its server is gone.
+ */
 function readHolder(path: string): number | null {
+  const unreadable = (why: string) =>
+    new Error(
+      `cannot read the lock ${path} (${why}); remove it if no server is using this database`,
+    );
+  let text: string;
   try {
-    const pid = Number.parseInt(readFileSync(path, "utf8").trim(), 10);
-    return Number.isInteger(pid) && pid > 0 ? pid : null;
-  } catch {
-    return null;
+    text = readFileSync(path, "utf8").trim();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw unreadable((err as Error).message);
   }
+  if (!/^[1-9]\d*$/.test(text)) throw unreadable("it holds no pid");
+  return Number(text);
 }
 
 function releaseIfOurs(path: string, pid: number): void {
-  if (readHolder(path) !== pid) return;
   try {
-    unlinkSync(path);
+    if (readHolder(path) === pid) unlinkSync(path);
   } catch {
-    // Already gone.
+    // Unreadable or already gone: not ours to remove.
   }
 }

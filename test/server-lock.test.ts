@@ -66,6 +66,49 @@ describe("lockDatabase", () => {
   it("processAlive knows this process", () => {
     expect(processAlive(process.pid)).toBe(true);
   });
+
+  const thrown = (fn: () => unknown): string => {
+    try {
+      fn();
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    return "did not throw";
+  };
+
+  it("throws naming the path and reason for a lock it cannot read, and leaves it", () => {
+    mkdirSync(lockPath(db));
+    const message = thrown(() => lockDatabase(db, 5678, () => false));
+    expect(message).toContain(lockPath(db));
+    expect(message).toContain("EISDIR");
+    expect(existsSync(lockPath(db))).toBe(true);
+  });
+
+  it.each(["", "abc"])(
+    "throws for a lock holding %j instead of a pid, and leaves it",
+    (content) => {
+      writeFileSync(lockPath(db), content);
+      expect(thrown(() => lockDatabase(db, 5678, () => false))).toContain(
+        lockPath(db),
+      );
+      expect(readFileSync(lockPath(db), "utf8")).toBe(content);
+    },
+  );
+
+  it("release removes nothing when the lock became unreadable", () => {
+    const lock = lockDatabase(db, 1234, () => true);
+    rmSync(lockPath(db));
+    mkdirSync(lockPath(db));
+    expect(() => lock.release()).not.toThrow();
+    expect(existsSync(lockPath(db))).toBe(true);
+  });
+
+  it("takes over a lock holding its own pid", () => {
+    writeFileSync(lockPath(db), "1234\n");
+    const lock = lockDatabase(db, 1234, () => true);
+    lock.release();
+    expect(existsSync(lockPath(db))).toBe(false);
+  });
 });
 
 describe("a second server on the same database", () => {
