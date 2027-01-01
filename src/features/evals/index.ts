@@ -75,6 +75,11 @@ import {
   type EvalRunsUseCases,
   evalRunsModule,
 } from "./eval-runs.module.ts";
+import {
+  type EvalScorecardsModuleDeps,
+  evalScorecardsModule,
+  type ScorecardUseCases,
+} from "./eval-scorecards.module.ts";
 
 /** What evals offers its entry points, part by part. */
 export type EvalsUseCases = {
@@ -84,6 +89,7 @@ export type EvalsUseCases = {
   findings: FindingUseCases;
   labels: LabelUseCases;
   labelling: LabellingUseCases;
+  scorecards: ScorecardUseCases;
 };
 
 declare module "../types.ts" {
@@ -94,15 +100,18 @@ declare module "../types.ts" {
 
 export type EvalsModuleDeps = EvalRunsModuleDeps &
   EvalReportsModuleDeps &
-  EvalLabelsModuleDeps;
+  EvalLabelsModuleDeps &
+  EvalScorecardsModuleDeps;
 
 /** Evals' use cases, built once per process. */
 export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => {
   const runs = evalRunsModule(deps);
+  const reports = evalReportsModule(deps);
   return {
     ...runs,
-    ...evalReportsModule(deps),
+    ...reports,
     ...evalLabelsModule(deps, runs.judging.getEvalItem),
+    scorecards: evalScorecardsModule(deps, reports.reports),
   };
 };
 
