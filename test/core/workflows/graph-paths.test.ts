@@ -7,7 +7,6 @@ import {
   OWNER,
 } from "../../../src/features/workflows/domain/model/graph.ts";
 import {
-  alwaysReturnedBefore,
   forwardCycle,
   forwardEdges,
   forwardReach,
@@ -16,6 +15,7 @@ import {
   reach,
   sideBySideMeetings,
 } from "../../../src/features/workflows/domain/model/graph-paths.ts";
+import { alwaysReturnedBefore } from "../../../src/features/workflows/domain/model/graph-returns.ts";
 
 type Extra = Partial<Omit<GraphEdge, "from" | "to">>;
 
