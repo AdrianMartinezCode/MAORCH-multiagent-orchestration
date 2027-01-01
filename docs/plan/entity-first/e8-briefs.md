@@ -28,6 +28,8 @@ Check first that `src/core/workflow/domain/model/workflow-listing.ts` and `src/m
    Unit tests for each in `test/core/workflow/`, moved from `test/workflow-runs.test.ts` and `test/verification-loop.test.ts` where they test these rules.
 4. **The entry points.** `src/main/workflow.module.ts` builds the queries once. The task, thread and message routes ask `annotateTasks` and `listThreadWorkflows` instead of a `reader()`. `src/features/workflows/adapters/in/{http,cli}` go to `src/adapters/in/{http,cli}/workflow/`, one file per route and command. `read_workflow` goes to `src/core/engine/workflow-tools/` in the shape of `question-tools`. `src/features/workflows/index.ts` stays as the entry in the feature list, as `src/features/questions/index.ts` does. The `workflows` field that holds the `WorkflowRepository` in `EntityDeps` stays for the plans feature; the new use cases get a field of their own beside it.
 
+5. **One command to record an event on a task.** Plans, plugins and feedback append events to a task through its repository. `src/core/task/commands/record-task-event/` with `RecordTaskEventPort` does that one thing: synchronous, usable inside a caller's transaction, publishing nothing the repository does not announce already. `task-lifecycle.module.ts` builds it. Nothing calls it yet.
+
 Another task changes `src/features/memory`. Leave `src/features/{memory,feedback,plugins,evals}` alone, except evals' import of `parseVerdict` and what the slot of point 2 needs in `src/features/plans`.
 
 Tests to run: `test/core/workflow`, `test/workflow*.test.ts`, `test/verification-loop.test.ts`, `test/adaptive*.test.ts`, `test/plan*.test.ts`, `test/features/{workflows,plans,tasks}*.test.ts`, `test/tasks-route.test.ts`, `test/thread-summary.test.ts`, `test/server.test.ts`, `test/contract`, `test/features/registry.test.ts`.
@@ -52,3 +54,37 @@ Check first that `src/features/memory/ports/out/topic.repository.ts` and `src/ma
 Another task changes `src/core/workflow`, `src/core/app`, the workflow entry points and the task, thread and message routes: leave those.
 
 Tests to run: `test/memory*.test.ts`, `test/cli-memory*.test.ts`, `test/agent-route-memory.test.ts`, `test/features/memory*`, `test/features/feedback*.test.ts`, `test/feedback*.test.ts`, `test/plugin-server-paths.test.ts`, `test/agent-details.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`.
+
+## E8 slice 3: plans
+
+After slice 1, points 1 to 5. Check first that `src/core/task/ports/in/record-task-event.port.ts` exists; if not, you are on a wrong base: stop and say so.
+
+1. **Rules go to `src/features/plans/domain/model/`, pure.** `plan-draft.ts` gets `PlanDraft`, `readDraft` and whether a draft equals the last revision (the `isDeepStrictEqual` in `tool.ts`); `plan-check.ts` gets `checkPlan`, `approvalFor`, `findCycle`; `plan-progress.ts` gets `stepStatuses`, `planView`, `stepAgent` and the view types, given the run's task and its children instead of the task repository. `src/contract` keeps exporting the same view types. The port is `ports/out/plan.repository.ts`.
+2. **Use cases**, each with its port, command or query and a unit test in `test/features/plans/`:
+   - `set-plan`: checks the draft and stores a version. Answers stored or unchanged, with the view. An invalid draft is an `InvalidPlanError` (kind `invalid`) that carries every problem.
+   - `mark-plan-step` and `answer-plan`: the two halves of `update_plan`. Arguments the tool can check alone (both given, a wrong word) are refused in the tool, in today's order.
+   - `get-plan`: the plan of an agent's run, for the tool.
+   - `find-task-plan`: the plan of a task id for the route and the command, with settings when the workflow's folder loads and agents as written when it does not; `null` when there is none.
+   Which task a call means (`runTask`) is one pure rule given the task chain from `FindTaskChainPort`. The event `plan.updated` is written through `RecordTaskEventPort`, after the plan, as now. Nothing here opens a transaction today: keep that.
+3. **Entry points.** `app/tool.ts` goes to `adapters/in/turn/plan.tools.ts` with its schemas, texts and order; it reads `ctx.features.plans`. The route and the command become one file each and ask `findTaskPlan`. `planModule(deps)` in the feature's `index.ts` builds the use cases once; `featureUseCases` in `src/main/features.ts` calls it, and `FeatureUseCases` gets `plans` by declaration merging. `adaptive-kind.ts` becomes the `WorkflowKindReader` of `adaptive`, an adapter in `adapters/out/`. `app/` is gone at the end.
+
+Leave `src/features/{memory,feedback,plugins,evals}` alone.
+
+Tests to run: `test/features/plans*`, `test/adaptive*.test.ts`, `test/core/workflow`, `test/workflow*.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`.
+
+## E8 slice 4: project plugins
+
+Check first that `src/core/task/ports/in/record-task-event.port.ts` exists; if not, you are on a wrong base: stop and say so.
+
+1. **Domain and adapters.** `domain/*.ts` goes to `domain/model/` (`plugin.ts` split: the entry and its rules, the errors in `domain/errors/`). `brokenReason`, the manifest mismatch and `codeOffIds` become pure rules given what the reader found. `landing.ts` gets the rules of `land.ts`: which changed path may not land and why, and the order of the checks. Git goes behind `PluginLandingGateway` in `ports/out/`, implemented by `GitPluginLandingGateway`; every text stays. The core agents' ids (the overlap warning) come from a port too, not from a folder read in a deps builder.
+2. **Use cases**, each with its port, command or query and a unit test in `test/features/plugins/`:
+   - commands: `register-plugin`, `unregister-plugin`, `enable-plugin`, `disable-plugin`, `trust-plugin`, `untrust-plugin`, `land-plugin`;
+   - queries: `list-registered-plugins`, `validate-plugin`, `get-plugin-format`, `scaffold-plugin`, `find-landing`, `list-loadable-roots`.
+   `register-plugin` and `land-plugin` take the task they run for, when there is one, and record `plugin.registered` or `plugin.landed` on it through `RecordTaskEventPort`, after the act, as now. `unregister-plugin` cancels through the task's in ports in one `UnitOfWork`, then announces, then publishes, then writes the registry: today's order.
+3. **The module.** `pluginModule(deps)` gives `{ getPluginFormat, scaffoldPlugin, registry }`, where `registry` holds the other use cases and is `null` on a server without a registry file; the tools then answer today's text. It is built once by `featureUseCases`, and `FeatureUseCases` gets `plugins` by declaration merging. `list-loadable-roots` is asked before the rest of the server exists: `main` builds it alone, and the module is given that same one.
+4. **Entry points.** Tools of a turn go to `adapters/in/turn/plugin.tools.ts`, external tools to `adapters/in/mcp/`, one file per command under `adapters/in/cli/`, the route beside them; no `try`/`catch`, no use case built there. Trust stays reachable only from the CLI: `test/plugins-api.test.ts` holds that.
+5. **The old way goes.** `core/engine/tool-call/plugins-env.ts`, `PluginsEnv` and `ctx.plugins` are removed with what only they needed (`serverRoot`, `pluginsFile`, `store` in `RunToolCallDeps` and in the agentbus server, as far as no other tool reads it). `taskContextOf` moves to a file of its own beside `tool-call-context.ts`. `app/` is gone at the end.
+
+Leave `src/features/{memory,feedback,plans,evals}` alone.
+
+Tests to run: `test/plugin*.test.ts`, `test/features/{plugins,land}*`, `test/core/engine`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`.
