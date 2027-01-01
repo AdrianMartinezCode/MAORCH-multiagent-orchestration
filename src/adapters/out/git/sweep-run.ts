@@ -6,11 +6,14 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import {
   applySweep,
+  reportEntries,
   type SweepEntry,
   type SweepReport,
 } from "./sweep-apply.ts";
 import { type Gh, ghCli } from "./sweep-facts.ts";
+import type { ProcessScan } from "./sweep-in-use.ts";
 import { attemptKey, planSweep, type SweepStore } from "./sweep-plan.ts";
+import { repairRemovals } from "./worktree.ts";
 
 export const SWEEP_MS = 3_600_000;
 
@@ -30,17 +33,23 @@ export type SweepRunDeps = {
   now?: () => number;
   /** Aborted: nothing further is changed. */
   signal?: AbortSignal;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: () => Promise<ProcessScan>;
 };
 
 /** Plans, with a fetch, and applies the plan. */
 export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
   const { store, specs, worktreesDir, dataDir, now, signal } = deps;
+  const { readProcesses } = deps;
   const shared = {
     store,
     gh: deps.gh ?? ghCli(),
     ...(now && { now }),
     ...(signal && { signal }),
+    ...(readProcesses && { readProcesses }),
   };
+  // Before the plan reads them: what a killed sweep left half removed.
+  repairRemovals(worktreesDir);
   const noPr = await noPrAttempts(dataDir);
   const plan = await planSweep({
     ...shared,
@@ -104,17 +113,15 @@ async function rememberNoPr(
   await rename(`${path}.tmp`, path);
 }
 
+/** The repos in which a sweep recorded in `dataDir` saved commits. */
+export async function reposWithSaved(dataDir: string): Promise<string[]> {
+  const entries = await reportEntries(sweepReportPath(dataDir));
+  return [...new Set(entries.flatMap((e) => (e.saved ? (e.repo ?? []) : [])))];
+}
+
 /** The report lines of the last sweep recorded in `dataDir`; empty when none. */
 export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
-  const text = await textOf(sweepReportPath(dataDir));
-  const entries = text.split("\n").flatMap((line) => {
-    try {
-      return [JSON.parse(line) as SweepEntry];
-    } catch {
-      // The empty last line, or one a killed process left half written.
-      return [];
-    }
-  });
+  const entries = await reportEntries(sweepReportPath(dataDir));
   const last = entries.at(-1)?.sweep;
   return entries.filter((entry) => entry.sweep === last);
 }

@@ -8,6 +8,7 @@ import {
   worktreesPlan,
   worktreesPrune,
   worktreesReport,
+  worktreesRestore,
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
@@ -112,6 +113,7 @@ commands:
   worktrees [--json]                      what the worktree and branch sweep would do now
   worktrees --prune                       run one sweep now (refuses while the server runs)
   worktrees --report                      print what the last sweep did
+  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)
 
 options:
   --db <path>       SQLite file (default data/agents.db)
@@ -515,16 +517,18 @@ export async function main(
 }
 
 /**
- * `worktrees`: the dry run, `--prune` (one sweep) or `--report` (the last one).
- * The database is read only.
+ * `worktrees`: the dry run, `--prune` (one sweep), `--report` (the last one) or
+ * `--restore` (a branch a sweep removed). The database is read only.
  */
 async function worktreesCommand(
   values: ReturnType<typeof parse>["values"],
   io: MainIO,
 ): Promise<number> {
-  if (values.prune && values.report) {
+  const { restore } = values;
+  const asked = [values.prune, values.report, restore !== undefined];
+  if (asked.filter(Boolean).length > 1) {
     io.err(
-      `error: worktrees takes --prune or --report, not both\n\n${usage()}`,
+      `error: worktrees takes only one of --prune, --report and --restore\n\n${usage()}`,
     );
     return 2;
   }
@@ -547,6 +551,11 @@ async function worktreesCommand(
     const dir = values.worktrees !== undefined && {
       worktreesDir: values.worktrees,
     };
+    if (restore !== undefined) {
+      return (await worktreesRestore(ctx, dataDir, restore, { ...dir }))
+        ? 0
+        : 1;
+    }
     if (values.prune) await worktreesPrune(ctx, dataDir, { ...dir });
     else await worktreesPlan(ctx, { json: values.json, dataDir, ...dir });
     return 0;
@@ -695,6 +704,7 @@ export function parse(argv: string[]) {
       worktrees: { type: "string" },
       "sweep-worktrees": { type: "boolean", default: false },
       report: { type: "boolean", default: false },
+      restore: { type: "string" },
       memory: { type: "string" },
       since: { type: "string" },
       stale: { type: "boolean", default: false },

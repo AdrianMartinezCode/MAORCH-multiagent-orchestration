@@ -26,6 +26,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The apply step of the worktree and branch sweep, removal only
 // (docs/plan/worktree-sweep/spec.md).
@@ -148,12 +149,24 @@ const plan = (gh: Gh = fakeGh().gh) =>
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 const apply = (
   planned: Awaited<ReturnType<typeof plan>>,
   gh: Gh = fakeGh().gh,
-) => applySweep({ store, gh, filesDir, reportPath, now }, planned);
+) =>
+  applySweep(
+    {
+      store,
+      gh,
+      filesDir,
+      reportPath,
+      now,
+      readProcesses: noProcesses,
+    },
+    planned,
+  );
 
 const newTask = () =>
   seedTask(store.tasks, {
@@ -295,15 +308,16 @@ describe("applySweep removal", () => {
     expect(hasBranch(item.branch)).toBe(true);
   });
 
-  it("removes a merged worktree whose folder is already gone", async () => {
+  it("keeps git's record and the branch of a worktree whose folder is missing", async () => {
     const item = merged();
     rmSync(item.wt, { recursive: true, force: true });
 
     const { entries } = await apply(await plan());
 
-    expect(entryOf(entries, item.folder).action).toBe("removed");
-    expect(git(repo, "worktree", "list")).not.toContain(item.folder);
-    expect(hasBranch(item.branch)).toBe(false);
+    expect(entryOf(entries, item.folder).action).toBe("kept");
+    expect(entryOf(entries, item.folder).reason).toMatch(/folder is missing/);
+    expect(git(repo, "worktree", "list")).toContain(item.folder);
+    expect(hasBranch(item.branch)).toBe(true);
   });
 
   it("keeps a worktree locked after the plan", async () => {
@@ -398,6 +412,12 @@ describe("applySweep removal", () => {
 
   it("removes at most 100 items of a repo in one sweep", async () => {
     for (let i = 0; i < 101; i++) git(repo, "branch", `agent/res@t${i}`, base);
+    // Not the repo's first sweep, which removes fewer.
+    const line = JSON.stringify({
+      repo: join(repo, ".git"),
+      action: "removed",
+    });
+    writeFileSync(reportPath, `${line}\n`);
     const { entries, totals } = await apply(await plan());
     expect(totals.removed).toBe(100);
     expect(entries.filter((e) => e.action === "waiting")).toHaveLength(1);
