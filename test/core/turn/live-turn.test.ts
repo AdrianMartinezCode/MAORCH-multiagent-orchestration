@@ -13,17 +13,20 @@ const metrics = {
   durationMs: 4,
 };
 const running: LiveTurn = { messageId: "m1", agent: "worker", thread: "chat" };
+const at = "2027-01-01T00:00:00.000Z";
 const measured: LiveEvent = {
   type: "turn_metrics",
   agent: "worker",
   messageId: "m1",
   metrics,
+  at,
 };
 const finished: LiveEvent = {
   type: "turn_finished",
   agent: "worker",
   messageId: "m1",
   status: "done",
+  at,
 };
 
 describe("liveTurnAfter", () => {
@@ -32,6 +35,7 @@ describe("liveTurnAfter", () => {
       type: "turn_started",
       agent: "worker",
       message: aMessage({ id: "m1", to: "worker" }),
+      at,
     };
 
     expect(liveTurnAfter(e, undefined)).toStrictEqual({
@@ -71,7 +75,7 @@ describe("liveTurnAfter", () => {
   });
 
   it("is null for an event that does not concern turns", () => {
-    const e: LiveEvent = { type: "message_queued", message: aMessage() };
+    const e: LiveEvent = { type: "message_queued", message: aMessage(), at };
 
     expect(liveTurnAfter(e, running)).toBeNull();
   });
