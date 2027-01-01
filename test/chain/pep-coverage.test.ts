@@ -302,8 +302,10 @@ const EFFECT_WRITERS: Record<string, string> = {
     "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
   "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
     "plugins remove --force cancels the plugin's tasks: the human's operator command, or a tool the gate already decided (ADR 0154)",
-  "src/features/evals/adapters/in/timer/labelling.ts":
+  "src/features/evals/commands/start-labelling-task/start-labelling-task.use-case.ts":
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
+  "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
+    "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
 };
 const EFFECT_WRITE =
   /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;

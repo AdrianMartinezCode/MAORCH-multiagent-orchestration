@@ -5,9 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { LIST_LABEL_QUEUE } from "../../../src/features/evals/adapters/in/turn/label.tools.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
+import { GetLabelQueueSummaryUseCase } from "../../../src/features/evals/queries/get-label-queue-summary/get-label-queue-summary.use-case.ts";
 import type {
   FeatureAction,
   FeatureTool,
@@ -24,11 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
-const tool = (): FeatureTool => {
-  const t = EVALS_TEAM_TOOLS.find((x) => x.name === "list_label_queue");
-  if (!t) throw new Error("no tool list_label_queue");
-  return t;
-};
+const tool = (): FeatureTool => LIST_LABEL_QUEUE;
 const actionOf = (args: Record<string, unknown>) => {
   const made = tool().toAction({ id: "c", name: "list_label_queue", args });
   if ("error" in made) throw new Error(made.error);
@@ -71,10 +71,19 @@ function ctx(): ChainContext {
     }
     return out;
   };
+  const repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+  const getLabelQueueSummary = new GetLabelQueueSummaryUseCase(
+    repos.evalLabels,
+    repos.judgedItems,
+    repos.evalTasks,
+    {
+      execute: (q) => chain(q.id),
+    } as ConstructorParameters<typeof GetLabelQueueSummaryUseCase>[3],
+    repos.evalRuns,
+  );
   return {
     spec: { id: "eval-lead" },
-    clock: { now: () => Date.parse("2026-12-19T12:00:00.000Z") },
-    store: { tasks: { get, chain }, evals },
+    features: { evals: { labels: { getLabelQueueSummary } } },
   } as unknown as ChainContext;
 }
 
