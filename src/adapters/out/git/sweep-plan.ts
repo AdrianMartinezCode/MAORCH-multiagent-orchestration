@@ -8,25 +8,29 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import {
-  agentbusBranch,
-  fromBugHunt,
-  type InstanceName,
-  inAgentNamespace,
-  type Outcome,
-  type PushTarget,
-  parseAgentBranch,
-  parseWorktreeFolder,
-  prText,
-  pushBranch,
-  SWEEP_BRANCH_PREFIX,
-  scanOutgoing,
-  scanPublished,
-  tipOutcome,
-} from "../../../core/domain/worktree-sweep.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
+import {
+  agentbusBranch,
+  type InstanceName,
+  inAgentNamespace,
+  parseAgentBranch,
+  parseWorktreeFolder,
+  pushBranch,
+  SWEEP_BRANCH_PREFIX,
+} from "../../../core/worktree/domain/model/instance-name.ts";
+import {
+  fromBugHunt,
+  type PushTarget,
+  prText,
+  scanOutgoing,
+  scanPublished,
+} from "../../../core/worktree/domain/model/push-scan.ts";
+import {
+  type Outcome,
+  tipOutcome,
+} from "../../../core/worktree/domain/model/tip-outcome.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {

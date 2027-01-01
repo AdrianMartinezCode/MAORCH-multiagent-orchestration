@@ -1,6 +1,5 @@
 [
   "src/core/app/queries/metrics-series.ts",
-  "src/core/domain/worktree-sweep.ts",
   "src/ports/store/browse.ts",
   "src/ports/store/log.ts",
   "src/ports/store/metrics-facts.ts",

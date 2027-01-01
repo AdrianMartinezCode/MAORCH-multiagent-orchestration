@@ -4,14 +4,14 @@
 import { execFile } from "node:child_process";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import type { OutgoingCommit } from "../../../core/worktree/domain/model/push-scan.ts";
 import {
   type FileState,
   landedCommit,
   landedPr,
-  type OutgoingCommit,
   type PrRef,
   type TipFacts,
-} from "../../../core/domain/worktree-sweep.ts";
+} from "../../../core/worktree/domain/model/tip-outcome.ts";
 
 /** Runs `gh` with `args` in `cwd` and resolves its stdout; rejects on failure. */
 export type Gh = (args: readonly string[], cwd: string) => Promise<string>;

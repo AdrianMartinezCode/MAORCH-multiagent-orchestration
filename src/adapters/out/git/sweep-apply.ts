@@ -13,8 +13,8 @@ import {
   parseWorktreeFolder,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
-  sameRepo,
-} from "../../../core/domain/worktree-sweep.ts";
+} from "../../../core/worktree/domain/model/instance-name.ts";
+import { sameRepo } from "../../../core/worktree/domain/model/push-scan.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
   CutShort,

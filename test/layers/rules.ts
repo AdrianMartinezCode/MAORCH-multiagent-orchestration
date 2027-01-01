@@ -107,11 +107,7 @@ const PLURAL_ENTITIES = ["metrics"];
  * The folders that still hold legacy files. Remove one when its last file
  * moves (the test fails on an empty one); never add one.
  */
-export const LEGACY_ROOTS: readonly string[] = [
-  "src/core/domain",
-  "src/core/app",
-  "src/ports",
-];
+export const LEGACY_ROOTS: readonly string[] = ["src/core/app", "src/ports"];
 
 export type AppPair = readonly [from: string, to: string];
 
