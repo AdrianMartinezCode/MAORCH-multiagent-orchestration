@@ -17,6 +17,7 @@ import type { MessageQueue } from "../../../core/message/ports/out/message.queue
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../core/shared/unit-of-work.ts";
+import { ownBudgetLeft } from "../../../core/task/domain/model/task-budget.ts";
 import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
@@ -38,12 +39,7 @@ import {
 import { turnWorkdir } from "../headless/workdir.ts";
 import { claudeEnv, claudePrompt, claudeSystemPrompt } from "./args.ts";
 import { toPreToolUseReply } from "./pre-tool-use.mapper.ts";
-import {
-  budgetLeft,
-  budgetNote,
-  softBudget,
-  WRAP_UP_PROMPT,
-} from "./sdk-budget.ts";
+import { budgetNote, softBudget, WRAP_UP_PROMPT } from "./sdk-budget.ts";
 import { sdkOptions } from "./sdk-options.ts";
 import { type SdkStop, sdkStop } from "./sdk-stop.ts";
 import { parseMessage, REFUSED } from "./stream.ts";
@@ -224,7 +220,7 @@ export class ClaudeSdkRunner implements AgentRunner {
     const { message } = run.open;
     const changed =
       session !== null && session.promptHash !== promptHashOf(system);
-    const budget = budgetLeft(this.tasks, message.thread);
+    const budget = ownBudgetLeft(this.tasks.ofThread(message.thread));
     const prompt = claudePrompt(message, changed ? system : undefined, context);
     const soft = budget === undefined ? undefined : softBudget(budget);
     const thrown = await this.ask(

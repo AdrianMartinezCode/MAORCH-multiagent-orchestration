@@ -14,6 +14,12 @@ export function budgetLeft(
   return parent.budgetUsd - parent.costUsd - held;
 }
 
+/** What a task may still spend of its own budget; unlike `budgetLeft`, open children hold none of it. */
+export function ownBudgetLeft(task: Task | null): number | undefined {
+  if (task?.budgetUsd === undefined) return undefined;
+  return Math.max(0, task.budgetUsd - task.costUsd);
+}
+
 /**
  * A new task's budget: the smallest of the target's cap, what the parent has
  * left and the limit the caller asked for.
