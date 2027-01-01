@@ -1,4 +1,4 @@
-// Who may see a shape, start it and make it persistent
+// Who may see a shape, start it, change it and make it persistent
 // (docs/plan/workflow-graphs/semantics.md, "Shapes written by agents"). Each
 // answers with the reason when it is no, and `undefined` when it is yes.
 
@@ -70,6 +70,53 @@ export function approvalReason(
   return `\`${shape.name}\` was made by the ${kind} \`${id}\`, and an agent with special powers needs approval to start it.`;
 }
 
+/** A persistent shape cannot nest an ephemeral one, which would expire. */
+function nestingProblem(nested: readonly Shape[]): string | undefined {
+  const passing = nested.filter((n) => n.lifetime === "ephemeral");
+  if (passing.length === 0) return undefined;
+  const names = passing.map((n) => `\`${n.name}\` (${n.id})`).join(", ");
+  return `It nests ephemeral shapes, which would expire: ${names}; make them persistent first.`;
+}
+
+export type ChangeRequest = {
+  readonly actor: ShapeActor;
+  /** The thread that asks is tainted. */
+  readonly tainted: boolean;
+  /** Every shape the new graph nests, at any level. */
+  readonly nested: readonly Shape[];
+};
+
+/** Why `actor` may not make a new version of the shape. */
+export function changeProblem(
+  shape: Shape,
+  { actor, tainted, nested }: ChangeRequest,
+): string | undefined {
+  const hidden = seeProblem(shape, actor);
+  if (hidden) return hidden;
+  const { kind, id } = shape.origin;
+  if (
+    kind === "maorch" ||
+    kind === "plugin" ||
+    (kind === "human" && actor.kind === "agent")
+  ) {
+    return `\`${shape.name}\` was made by the ${kind} \`${id}\`; copy it under another name.`;
+  }
+  if (shape.lifetime === "ephemeral") {
+    return actor.kind === "human"
+      ? `\`${shape.name}\` is ephemeral and stays an agent's; make it persistent first.`
+      : undefined;
+  }
+  if (actor.kind === "agent") {
+    if (!isOwnProject(shape.scope, actor.project)) {
+      return `\`${shape.name}\` is not a shape of your project; copy it under another name.`;
+    }
+    if (tainted) {
+      return "A tainted thread cannot change a persistent shape; ask the human to.";
+    }
+  }
+  return nestingProblem(nested);
+}
+
 export type PersistRequest = {
   readonly actor: ShapeActor;
   /** The thread that asks is tainted. */
@@ -87,14 +134,13 @@ export function persistProblem(
   shape: Shape,
   { actor, tainted, name, scope, nested, shapes }: PersistRequest,
 ): string | undefined {
+  const hidden = seeProblem(shape, actor);
+  if (hidden) return hidden;
   if (shape.lifetime === "persistent") {
     return `\`${shape.name}\` is already persistent; start it by its name.`;
   }
-  const passing = nested.filter((n) => n.lifetime === "ephemeral");
-  if (passing.length > 0) {
-    const names = passing.map((n) => `\`${n.name}\` (${n.id})`).join(", ");
-    return `It nests ephemeral shapes, which would expire: ${names}; make them persistent first.`;
-  }
+  const nesting = nestingProblem(nested);
+  if (nesting) return nesting;
   if (actor.kind === "human") return undefined;
   if (shape.tainted || tainted) {
     return "A tainted thread cannot make a shape persistent; ask the human to.";

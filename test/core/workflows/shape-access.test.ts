@@ -5,6 +5,7 @@ import type {
 } from "../../../src/features/workflows/domain/model/shape.ts";
 import {
   approvalReason,
+  changeProblem,
   persistProblem,
   type ShapeActor,
   seeProblem,
@@ -89,6 +90,114 @@ describe("approvalReason", () => {
   });
 });
 
+describe("changeProblem", () => {
+  type Request = Parameters<typeof changeProblem>[1];
+
+  function ask(extra: Partial<Request> = {}): Request {
+    return { actor: builder, tainted: false, nested: [], ...extra };
+  }
+
+  const own = persistent({ scope: "project:p1" });
+  const by = (kind: "maorch" | "plugin" | "human", scope: ShapeScope) =>
+    persistent({ scope, origin: { kind, id: "x" } });
+  const passing = [
+    ephemeral({ name: "first" }),
+    persistent(),
+    ephemeral({ id: "e2", name: "second" }),
+  ];
+
+  it.each<[string, Shape]>([
+    ["an expired ephemeral shape", ephemeral({ status: "expired" })],
+    ["another tree's shape", ephemeral({ topTask: "t2" })],
+    ["an archived shape", persistent({ status: "archived" })],
+    ["another project's shape", persistent({ scope: "project:p9" })],
+  ])("refuses an agent %s as seeProblem does", (_name, shape) => {
+    const problem = seeProblem(shape, builder);
+    expect(problem).toEqual(no);
+    expect(changeProblem(shape, ask())).toBe(problem);
+  });
+
+  it.each<[string, Shape]>([
+    ["its tree's ephemeral shape", ephemeral()],
+    ["its project's shape", own],
+    ["a draft", persistent({ scope: "project:p1", status: "draft" })],
+    [
+      "another agent's shape",
+      persistent({
+        scope: "project:p1",
+        origin: { kind: "agent", id: "reviewer" },
+      }),
+    ],
+    [
+      "a shape made while tainted",
+      persistent({ scope: "project:p1", tainted: true }),
+    ],
+  ])("lets an agent change %s", (_name, shape) => {
+    expect(changeProblem(shape, ask())).toBe(yes);
+  });
+
+  it.each<[string, Shape, ShapeActor]>([
+    ["a global shape", persistent(), builder],
+    ["a plugin's scope", persistent({ scope: "plugin:x" }), builder],
+    ["any, without a project", persistent(), noProject],
+  ])("refuses an agent %s", (_name, shape, actor) => {
+    expect(changeProblem(shape, ask({ actor }))).toEqual(no);
+  });
+
+  it.each([
+    by("maorch", "global"),
+    by("plugin", "plugin:x"),
+    by("human", "project:p1"),
+  ])("tells an agent to copy a $origin.kind shape", (shape) => {
+    expect(changeProblem(shape, ask())).toMatch(/copy it under another name/);
+  });
+
+  it("refuses a tainted agent a persistent shape", () => {
+    expect(changeProblem(own, ask({ tainted: true }))).toMatch(/tainted/);
+  });
+
+  it.each([human, builder])(
+    "names to a $kind each ephemeral shape a persistent one would nest",
+    (actor) => {
+      const problem = changeProblem(own, ask({ actor, nested: passing }));
+      expect(problem).toMatch(/first/);
+      expect(problem).toMatch(/second/);
+    },
+  );
+
+  it("lets a tainted agent nest ephemeral shapes in an ephemeral one", () => {
+    const request = ask({ tainted: true, nested: passing });
+    expect(changeProblem(ephemeral(), request)).toBe(yes);
+  });
+
+  it.each<[string, Shape]>([
+    ["a global one", persistent()],
+    ["a plugin scope's", persistent({ scope: "plugin:x" })],
+    ["a project's", persistent({ scope: "project:p9" })],
+    ["an archived one", persistent({ status: "archived" })],
+    [
+      "a human's",
+      persistent({ origin: { kind: "human", id: "owner" }, tainted: true }),
+    ],
+  ])("lets a human change %s, also from a tainted thread", (_name, shape) => {
+    const request = ask({ actor: human, tainted: true });
+    expect(changeProblem(shape, request)).toBe(yes);
+  });
+
+  it.each([by("maorch", "global"), by("plugin", "plugin:x")])(
+    "tells a human to copy a $origin.kind shape",
+    (shape) => {
+      const problem = changeProblem(shape, ask({ actor: human }));
+      expect(problem).toMatch(/copy it under another name/);
+    },
+  );
+
+  it("tells a human to make an ephemeral shape persistent first", () => {
+    const problem = changeProblem(ephemeral(), ask({ actor: human }));
+    expect(problem).toMatch(/make it persistent first/);
+  });
+});
+
 describe("persistProblem", () => {
   type Request = Parameters<typeof persistProblem>[1];
 
@@ -106,6 +215,16 @@ describe("persistProblem", () => {
 
   it("lets an agent keep a shape in its project", () => {
     expect(persistProblem(ephemeral(), ask())).toBe(yes);
+  });
+
+  it.each<[string, Shape]>([
+    ["an expired ephemeral shape", ephemeral({ status: "expired" })],
+    ["another tree's shape", ephemeral({ topTask: "t2" })],
+  ])("keeps %s for a human but not for an agent", (_name, shape) => {
+    const hidden = seeProblem(shape, builder);
+    expect(hidden).toEqual(no);
+    expect(persistProblem(shape, ask())).toBe(hidden);
+    expect(persistProblem(shape, ask({ actor: human }))).toBe(yes);
   });
 
   it.each([human, builder])(
