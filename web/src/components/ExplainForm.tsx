@@ -15,7 +15,9 @@ type Props = {
 
 /** What if: runs decide/4 on the current rules; nothing is stored. */
 export function ExplainForm({ agents, query, onRoute }: Props) {
-  const [agent, setAgent] = useState(query.agent ?? agents[0] ?? "");
+  const [picked, setAgent] = useState(query.agent ?? "");
+  // The agents can load after the form: until one is picked it is the first.
+  const agent = picked || (agents[0] ?? "");
   const [action, setAction] = useState(query.action ?? "");
   const [facts, setFacts] = useState("");
   const [was, setWas] = useState<{
