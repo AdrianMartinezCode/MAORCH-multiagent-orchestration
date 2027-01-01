@@ -30,13 +30,15 @@ export class FailTaskUseCase implements FailTaskPort {
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
   ) {}
 
-  execute({ task, error, keepMessages }: FailTaskCommand): {
+  execute({ task, error, keepMessages, alreadyFailed }: FailTaskCommand): {
     notice: Message | null;
     ended: EndedThread[];
   } {
-    const failed = this.moveTask.execute(
-      new MoveTaskCommand(task.id, "failed", { error }),
-    );
+    const failed = alreadyFailed
+      ? task
+      : this.moveTask.execute(
+          new MoveTaskCommand(task.id, "failed", { error }),
+        );
     if (!failed) return { notice: null, ended: [] };
     const why = failed.error ?? error;
     const own = keepMessages

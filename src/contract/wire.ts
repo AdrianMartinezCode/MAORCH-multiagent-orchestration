@@ -36,7 +36,12 @@ export type {
   Message as Envelope,
   StoredMessage,
 } from "../core/message/domain/model/message.ts";
-export type { ThreadSummary } from "../core/message/domain/model/thread.ts";
+
+import type { ThreadSummary as CoreThreadSummary } from "../core/message/domain/model/thread.ts";
+import type { RunLabel } from "../core/workflow/domain/model/workflow-run.ts";
+
+/** `GET /api/threads`: a thread with the run its newest workflow task is in. */
+export type ThreadSummary = CoreThreadSummary & Partial<RunLabel>;
 export type { BudgetRow } from "../core/metrics/domain/model/metrics-budgets.ts";
 export type { FailureRow } from "../core/metrics/domain/model/metrics-failures.ts";
 export type {
@@ -54,7 +59,11 @@ export type { Attempt } from "../core/model/domain/model/model-call.ts";
 export type { Question } from "../core/question/domain/model/question.ts";
 export type { TablePage } from "../core/shared/db-table.reader.ts";
 export type { DbTable } from "../core/shared/db-tables.ts";
-export type { Task } from "../core/task/domain/model/task.ts";
+
+import type { Task as CoreTask } from "../core/task/domain/model/task.ts";
+
+/** A task as the routes answer it, with the run its input names (ADR 0115). */
+export type Task = CoreTask & Partial<RunLabel>;
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
 export type { TaskState } from "../core/task/domain/model/task-state.ts";
 export type {

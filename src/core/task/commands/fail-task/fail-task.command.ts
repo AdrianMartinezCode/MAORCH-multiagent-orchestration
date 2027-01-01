@@ -6,5 +6,7 @@ export class FailTaskCommand {
     readonly error: string,
     /** Dismiss the thread's waits and leave its messages: nothing is left to run. */
     readonly keepMessages?: boolean,
+    /** The caller has already moved `task` to `failed`: only end it. */
+    readonly alreadyFailed?: boolean,
   ) {}
 }

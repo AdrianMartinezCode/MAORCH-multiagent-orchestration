@@ -35,8 +35,10 @@ export class ReplyTaskUseCase implements ReplyTaskPort {
     await this.authorizeAction.execute(
       new AuthorizeActionCommand(caller, action, { relation }),
     );
-    // Again: the authorization awaits, and the question may have closed.
+    // Again: the authorization awaits, and the question may have closed or the
+    // task ended.
     this.checkAsked(taskId, asked);
+    this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     const via = replyVia(this.tasks.chain(taskId), caller);
     this.changeTasks.execute(
       new ChangeTasksCommand([

@@ -1,6 +1,7 @@
 import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
 import type { ListAgentSpecsPort } from "../../../agent/ports/in/list-agent-specs.port.ts";
 import { ListAgentSpecsQuery } from "../../../agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import { isActiveStatus } from "../../../message/domain/model/message.ts";
 import type { ListThreadMessagesPort } from "../../../message/ports/in/list-thread-messages.port.ts";
 import { ListThreadMessagesQuery } from "../../../message/queries/list-thread-messages/list-thread-messages.query.ts";
 import { workspaceOf } from "../../../task/domain/model/task-workspace.ts";
@@ -55,9 +56,7 @@ export class ListWorktreesUseCase implements ListWorktreesPort {
         ...w,
         ahead,
         dirty,
-        pending: mine.filter(
-          (m) => m.status === "queued" || m.status === "claimed",
-        ).length,
+        pending: mine.filter((m) => isActiveStatus(m.status)).length,
         running: mine.some((m) => m.status === "claimed"),
         workspace,
         kept: this.checkKeptAfterTimeout.execute(

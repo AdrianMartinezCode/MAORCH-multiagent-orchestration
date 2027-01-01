@@ -115,6 +115,7 @@ export function setup() {
       endThread,
       cancelSubtasks,
       notify,
+      fail,
       clock,
     ),
     start: new StartTaskRunUseCase(tasks, moveTask),

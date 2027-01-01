@@ -19,7 +19,7 @@ import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { isRecord } from "../../../core/shared/is-record.ts";
 import type { UnitOfWork } from "../../../core/shared/unit-of-work.ts";
-import { ownBudgetLeft } from "../../../core/task/domain/model/task-budget.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
@@ -191,7 +191,7 @@ export class ClaudeSdkRunner implements AgentRunner {
     const { message } = run.open;
     const changed =
       session !== null && session.promptHash !== promptHashOf(system);
-    const budget = ownBudgetLeft(this.tasks.ofThread(message.thread));
+    const budget = Task.ownBudgetLeft(this.tasks.ofThread(message.thread));
     const { resume, limit } = timeoutNotesFor(
       this.tasks,
       message,

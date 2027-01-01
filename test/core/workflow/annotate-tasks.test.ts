@@ -18,23 +18,23 @@ describe("AnnotateTasksUseCase", () => {
   it("fills workflow and step, keeping the tasks in their order", () => {
     const lead = task("a");
     const child = task("c", { parentTaskId: "a", agent: "reviewer" });
-    expect(annotate([child, lead])).toStrictEqual([
-      { ...child, workflow: "dev-change", step: "review" },
-      { ...lead, workflow: "dev-change", step: "review" },
+    expect([...annotate([child, lead])]).toStrictEqual([
+      ["c", { workflow: "dev-change", step: "review" }],
+      ["a", { workflow: "dev-change", step: "review" }],
     ]);
   });
 
   it("fills the workflow alone when there is no step", () => {
     const over = task("a", { state: "completed" });
     const ghost = task("b", { input: "Workflow: ghost\n\nx" });
-    expect(annotate([over, ghost])).toStrictEqual([
-      { ...over, workflow: "dev-change" },
-      { ...ghost, workflow: "ghost" },
+    expect([...annotate([over, ghost])]).toStrictEqual([
+      ["a", { workflow: "dev-change" }],
+      ["b", { workflow: "ghost" }],
     ]);
   });
 
   it("leaves a task that is not a workflow run alone", () => {
     const plain = task("a", { input: "Please run Workflow: dev-change" });
-    expect(annotate([plain])).toStrictEqual([plain]);
+    expect([...annotate([plain])]).toStrictEqual([]);
   });
 });

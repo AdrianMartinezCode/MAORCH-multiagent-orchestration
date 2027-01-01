@@ -20,12 +20,12 @@ export type TaskEventType =
   | "plugin.registered";
 
 export type TaskEvent = {
-  taskId: string;
+  readonly taskId: string;
   /** From 1, per task. */
-  seq: number;
-  type: TaskEventType;
-  data: Record<string, unknown>;
-  at: string;
+  readonly seq: number;
+  readonly type: TaskEventType;
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly at: string;
 };
 
 /** The events an outside watcher gets; tool calls and run starts stay on the page. */

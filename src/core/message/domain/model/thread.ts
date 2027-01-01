@@ -43,9 +43,6 @@ export type ThreadSummary = {
   lastAt: string;
   /** Messages still queued or running: what Stop would cancel (ADR 0058). */
   active: number;
-  /** The workflow of the thread's newest workflow task, and its step; added by the route (ADR 0115). */
-  workflow?: string;
-  step?: string;
 } & ThreadStats;
 
 /** One committed turn in a thread with its metrics, oldest first (ADR 0057). */

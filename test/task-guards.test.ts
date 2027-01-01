@@ -4,10 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
-import {
-  budgetLeft,
-  overBudget,
-} from "../src/core/task/domain/model/task-budget.ts";
+import { budgetLeft } from "../src/core/task/domain/model/task-budget.ts";
 import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
 import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
@@ -45,9 +42,9 @@ const results = (messages: { role: string; content?: string }[]) =>
 
 describe("overBudget", () => {
   it("is true only for a task that has spent its budget", () => {
-    expect(overBudget(null)).toBe(false);
-    expect(overBudget({ budgetUsd: 1, costUsd: 1 } as Task)).toBe(true);
-    expect(overBudget({ costUsd: 1 } as Task)).toBe(false);
+    expect(Task.overBudget(null)).toBe(false);
+    expect(Task.overBudget({ budgetUsd: 1, costUsd: 1 } as Task)).toBe(true);
+    expect(Task.overBudget({ costUsd: 1 } as Task)).toBe(false);
   });
 });
 

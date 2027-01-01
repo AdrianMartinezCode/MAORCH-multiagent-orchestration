@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
-import {
-  newTaskBudget,
-  ownBudgetLeft,
-} from "../../../src/core/task/domain/model/task-budget.ts";
+import { newTaskBudget } from "../../../src/core/task/domain/model/task-budget.ts";
+
+const { ownBudgetLeft } = Task;
 
 const spent = (costUsd: number, budgetUsd?: number): Task => ({
   ...Task.create(

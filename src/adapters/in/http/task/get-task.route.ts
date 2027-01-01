@@ -4,6 +4,7 @@ import type { GetTaskPagePort } from "../../../../core/task/ports/in/get-task-pa
 import { GetTaskPageQuery } from "../../../../core/task/queries/get-task-page/get-task-page.query.ts";
 import type { AnnotateTasksPort } from "../../../../core/workflow/ports/in/annotate-tasks.port.ts";
 import { AnnotateTasksQuery } from "../../../../core/workflow/queries/annotate-tasks/annotate-tasks.query.ts";
+import { taskResponse } from "./task.response.ts";
 
 export function getTaskRoute(
   app: Hono,
@@ -14,14 +15,14 @@ export function getTaskRoute(
     const { task, events, subtasks, above } = getTaskPage.execute(
       new GetTaskPageQuery(c.req.param("id")),
     );
-    const annotated = annotateTasks.execute(
+    const labels = annotateTasks.execute(
       new AnnotateTasksQuery([task, ...subtasks, ...above]),
     );
     return c.json({
-      task: annotated[0],
+      task: taskResponse(task, labels),
       events,
-      children: annotated.slice(1, subtasks.length + 1),
-      chain: annotated.slice(subtasks.length + 1),
+      children: subtasks.map((t) => taskResponse(t, labels)),
+      chain: above.map((t) => taskResponse(t, labels)),
     });
   });
 }
