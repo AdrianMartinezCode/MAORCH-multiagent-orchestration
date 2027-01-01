@@ -20,7 +20,7 @@ import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.t
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import type { Store } from "../../src/main/store.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";

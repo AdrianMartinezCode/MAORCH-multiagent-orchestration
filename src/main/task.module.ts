@@ -33,6 +33,7 @@ import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { ResolveTaskWorkspacePort } from "../core/task/ports/in/resolve-task-workspace.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { TaskWorkspaceGateway } from "../core/task/ports/out/task-workspace.gateway.ts";
 import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { FindDelegationFactsUseCase } from "../core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
@@ -44,7 +45,6 @@ import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-ta
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
-import type { Store } from "../ports/store/store.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
 
 export type TaskModule = TaskLifecycleModule & {
@@ -86,8 +86,9 @@ export function taskModule({
   pollMs,
 }: {
   lifecycle: TaskLifecycleModule;
-  store: Pick<Store, "tasks"> &
-    ConstructorParameters<typeof SqliteUnitOfWork>[0];
+  store: { tasks: TaskRepository } & ConstructorParameters<
+    typeof SqliteUnitOfWork
+  >[0];
   /** From `gateModule`. */
   authorizeAction: AuthorizeActionPort;
   /** From `agentModule`. */

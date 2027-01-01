@@ -28,6 +28,6 @@ export type MemoryChangeRepos = {
 };
 
 // The feature adds its repository to the store port; core never names it.
-declare module "../../../../ports/store/store.ts" {
+declare module "../../../types.ts" {
   interface FeatureRepositories extends MemoryChangeRepos {}
 }

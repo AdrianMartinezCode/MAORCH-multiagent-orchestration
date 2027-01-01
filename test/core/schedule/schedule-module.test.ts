@@ -3,7 +3,7 @@ import type { CheckAgentExistsPort } from "../../../src/core/agent/ports/in/chec
 import type { Schedule } from "../../../src/core/schedule/domain/model/schedule.ts";
 import type { IdGenerator } from "../../../src/core/shared/id.generator.ts";
 import { scheduleModule } from "../../../src/main/schedule.module.ts";
-import type { Store } from "../../../src/ports/store/store.ts";
+import type { Store } from "../../../src/main/store.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeScheduleRepository } from "../fakes/fake-schedule.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";

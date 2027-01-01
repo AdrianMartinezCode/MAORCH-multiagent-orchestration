@@ -4,7 +4,7 @@
 // nothing runs.
 
 import type { Task } from "../src/core/task/domain/model/task.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const W = "verify-change";

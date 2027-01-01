@@ -7,7 +7,10 @@ import type { QuestionRepository } from "../core/question/ports/out/question.rep
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { approvalReadsModule } from "./approval.module.ts";
 import { questionReadsModule } from "./question.module.ts";
-import { type TaskReadsModule, taskReadsModule } from "./task-lifecycle.module.ts";
+import {
+  type TaskReadsModule,
+  taskReadsModule,
+} from "./task-lifecycle.module.ts";
 
 export type Reads = TaskReadsModule &
   ReturnType<typeof approvalReadsModule> &

@@ -47,7 +47,6 @@ import type { ReactionReaderGateway } from "../features/feedback/ports/out/react
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
 import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
-import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import {
@@ -79,6 +78,7 @@ import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
 import { readsModule } from "./reads.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
+import type { Store } from "./store.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import { taskLifecycleModule } from "./task-lifecycle.module.ts";

@@ -16,8 +16,8 @@ import {
   decideToolUseModule,
 } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
+import type { Store } from "../../src/main/store.ts";
 import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
-import type { Store } from "../../src/ports/store/store.ts";
 import { cancellingPorts, noTaskWork } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(

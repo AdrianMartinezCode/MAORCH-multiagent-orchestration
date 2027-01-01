@@ -1,7 +1,7 @@
 // Shared setup for tests about pending approvals and questions in task trees.
 
 import type { Caller } from "../src/core/shared/caller.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";

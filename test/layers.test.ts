@@ -169,7 +169,7 @@ it("classifies paths into layers", () => {
   expect(layer("src/features/adapter-registry.ts")).toBe("adapter-bridge");
   expect(layer("src/main/feature-list.ts")).toBe("main");
   expect(layer("src/features/memory/files.ts")).toBe("unplaced");
-  expect(layer("src/ports/store/store.ts")).toBe("ports");
+  expect(layer("src/main/store.ts")).toBe("main");
   expect(layer("src/adapters/out/sqlite/rows.ts")).toBe("adapters");
   expect(layer("src/act.ts")).toBe("unplaced");
   expect(layer("src/core/app/plugins-env.ts")).toBe("app");
@@ -860,7 +860,7 @@ it("a port in ports/out names no technology", () => {
   );
 });
 
-const STORE_PORT = "src/ports/store/store.ts";
+const STORE_PORT = "src/main/store.ts";
 
 it("an entry point in an entity folder imports no store", () => {
   const route = "src/adapters/in/http/task/a.ts";
@@ -873,17 +873,21 @@ it("an entry point in an entity folder imports no store", () => {
     [reader]: importing(reader, ["src/core/shared/clock.ts"]),
     [flat]: importing(flat, [STORE_PORT]),
   };
-  expect(findViolations(files)).toEqual([
+  expect(storeViolations(files)).toEqual([
     `store: ${route} -> ${STORE_PORT}`,
     `store: ${tool} -> ${STORE_PORT}`,
   ]);
 });
 
+/** Without the `import:` line an adapter also gets for naming `main`. */
+const storeViolations = (files: Record<string, string>) =>
+  findViolations(files).filter((v) => !v.startsWith("import:"));
+
 it("a store import can be listed as an old name until it is gone", () => {
   const file = "src/adapters/in/http/task/a.ts";
   const listed = { [file]: [`store: ${STORE_PORT}`] };
   const using = { [file]: importing(file, [STORE_PORT]) };
-  expect(applyOldNames(findViolations(using), listed)).toEqual([]);
+  expect(applyOldNames(storeViolations(using), listed)).toEqual([]);
   expect(applyOldNames(findViolations({ [file]: "" }), listed)).toEqual([
     `old-name-gone: ${file} -> store: ${STORE_PORT}`,
   ]);

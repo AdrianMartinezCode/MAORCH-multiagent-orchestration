@@ -28,7 +28,7 @@ import { ListRegisteredPluginsQuery } from "../../src/features/plugins/queries/l
 import { ListRegisteredPluginsUseCase } from "../../src/features/plugins/queries/list-registered-plugins/list-registered-plugins.use-case.ts";
 import { ValidatePluginQuery } from "../../src/features/plugins/queries/validate-plugin/validate-plugin.query.ts";
 import { ValidatePluginUseCase } from "../../src/features/plugins/queries/validate-plugin/validate-plugin.use-case.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import type { Store } from "../../src/main/store.ts";
 
 export type PluginsDeps = {
   registry: PluginEntryRepository;

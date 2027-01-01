@@ -107,7 +107,7 @@ const PLURAL_ENTITIES = ["metrics"];
  * The folders that still hold legacy files. Remove one when its last file
  * moves (the test fails on an empty one); never add one.
  */
-export const LEGACY_ROOTS: readonly string[] = ["src/ports"];
+export const LEGACY_ROOTS: readonly string[] = [];
 
 export type AppPair = readonly [from: string, to: string];
 
@@ -701,7 +701,7 @@ const ENTITY_FOLDER = /^src\/adapters\/in\/[^/]+\/([^/]+)\//;
 /** The kinds of file that are entry points (layout.md, "File names"). */
 const ENTRY_KIND = /\.(route|routes|tool|tools|cli)$/;
 /** Every repository at once: an entry point asks an in port instead. */
-const STORE_PORT = "src/ports/store/store.ts";
+const STORE_PORT = "src/main/store.ts";
 
 /** The entities of src/core, and those that have each use case. */
 type Entities = {

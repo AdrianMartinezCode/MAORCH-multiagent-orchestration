@@ -2,10 +2,7 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { listTeamsCli } from "../adapters/in/cli/agent/list-teams.cli.ts";
 import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
-import {
-  type CommandContext,
-  UsageError,
-} from "../adapters/in/cli/commands.ts";
+import { UsageError } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
 import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
@@ -60,6 +57,7 @@ import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
   run,
+  type ServerContext,
   serve,
   systemClock,
   systemIds,
@@ -311,7 +309,7 @@ export async function main(
     );
     return started;
   };
-  const ctx: CommandContext = {
+  const ctx: ServerContext = {
     store,
     tasks,
     approvals,
@@ -631,7 +629,7 @@ async function taskDeps(
     externalCallers,
     entities,
     features,
-  }: Pick<CommandContext, "store" | "features"> & {
+  }: Pick<ServerContext, "store" | "features"> & {
     approvals: FeatureDeps["approvals"];
     externalCallers: ExternalCallerModule;
     tasks: TaskLifecycleModule & QuestionModule & CancellingModule;

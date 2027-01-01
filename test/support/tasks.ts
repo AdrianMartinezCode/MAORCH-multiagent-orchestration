@@ -64,6 +64,7 @@ import {
   questionModule,
 } from "../../src/main/question.module.ts";
 import { readsModule } from "../../src/main/reads.module.ts";
+import type { Store } from "../../src/main/store.ts";
 import {
   type SubscriptionModule,
   subscriptionModule,
@@ -74,7 +75,6 @@ import {
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
-import type { Store } from "../../src/ports/store/store.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
 
 /** The message module over `store`, as `main` wires it. */

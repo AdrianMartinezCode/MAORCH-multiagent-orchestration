@@ -1,5 +1,6 @@
 // The engine's use cases, built by hand (ADR 0206).
 
+import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CapabilityGateway } from "../core/agent/ports/out/capability.gateway.ts";
 import type { SettleApprovalPort } from "../core/approval/ports/in/settle-approval.port.ts";
@@ -54,15 +55,17 @@ import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
-import type {
-  Repositories,
-  Store,
-  Transactional,
-} from "../ports/store/store.ts";
+import type { TurnRepository } from "../core/turn/ports/out/turn.repository.ts";
 
 export type EngineModuleDeps = {
-  store: Store & AuditLog & Pick<MessageQueue, "complete" | "get" | "release">;
+  store: Transactional &
+    AuditLog &
+    Pick<MessageQueue, "complete" | "get" | "release"> & {
+      tasks: TaskRepository;
+      turns: TurnRepository;
+    };
   events?: EventPublisher | undefined;
   sendMessage: SendMessagePort;
   askQuestions: AskQuestionsPort;
@@ -78,7 +81,7 @@ export type EngineModule = {
 };
 
 export type CancellingModuleDeps = {
-  store: Transactional & Pick<Repositories, "tasks">;
+  store: Transactional & { tasks: TaskRepository };
   endThread: EndThreadPort;
   cancelThreadTask: CancelThreadTaskPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
@@ -172,8 +175,9 @@ export type WatchdogModuleDeps = Omit<
 > & {
   store: Transactional &
     WatchdogDeps["queue"] &
-    Pick<MessageQueue, "fail" | "get" | "maxAttempts" | "release"> &
-    Pick<Repositories, "tasks">;
+    Pick<MessageQueue, "fail" | "get" | "maxAttempts" | "release"> & {
+      tasks: TaskRepository;
+    };
   tasks: {
     findThreadTask: FindThreadTaskPort;
     failTask: FailTaskPort;
@@ -220,7 +224,7 @@ export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
 }
 
 export type NativeRunnerModuleDeps = {
-  store: Pick<MessageQueue, "history"> & Pick<Repositories, "tasks">;
+  store: Pick<MessageQueue, "history"> & { tasks: TaskRepository };
   tasks: {
     getThreadContext: GetThreadContextPort;
     commitTurn: CommitTurnPort;
