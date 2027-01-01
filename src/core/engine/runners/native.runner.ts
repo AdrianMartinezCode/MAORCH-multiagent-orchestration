@@ -3,14 +3,21 @@
 // end; a turn that fails commits nothing and is released.
 
 import { withTurnContext } from "../../../features/context.ts";
-import { contextText } from "../../agent/domain/model/agent-code.ts";
+import {
+  type AgentCode,
+  contextText,
+} from "../../agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type { CapabilityGateway } from "../../agent/ports/out/capability.gateway.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { GetThreadContextPort } from "../../message/ports/in/get-thread-context.port.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
-import type { ModelRequest } from "../../model/domain/model/model-call.ts";
+import type {
+  ChatMessage,
+  ModelRequest,
+} from "../../model/domain/model/model-call.ts";
 import type { ModelGateway } from "../../model/ports/out/model.gateway.ts";
 import type { ModelGatewayFactory } from "../../model/ports/out/model-gateway.factory.ts";
 import type { Clock } from "../../shared/clock.ts";
@@ -99,23 +106,10 @@ export class NativeRunner implements AgentRunner {
   ): Promise<NativeTurn> {
     // Fresh read, with agent.ts: edits apply on this turn (ADR 0082).
     const loaded = await agent.loadWithCode();
-    // The features' context for this turn, such as its project notes (ADR 0132).
-    const spec = withTurnContext(
-      loaded.spec,
-      { tasks: this.tasks },
-      trigger.thread,
-      agent.memoryRoot,
-      agent.pluginAgentsOf,
-    );
+    const spec = this.withFeatures(loaded.spec, agent, trigger);
     if (!spec.model) throw new Error(`agent '${spec.id}' has no model`);
     const model = this.models.get(spec.model);
-    const messages = buildContext(
-      spec,
-      this.messages.history(spec.id, trigger.thread, HISTORY_LIMIT),
-      trigger,
-      await contextText(loaded.code, spec, trigger),
-      this.capabilities.prompt(spec),
-    );
+    const messages = await this.prompt(spec, loaded.code, trigger);
     const effects = newEffects();
     const thread = this.getThreadContext.execute(
       new GetThreadContextQuery(trigger),
@@ -144,6 +138,36 @@ export class NativeRunner implements AgentRunner {
       tracker: new MetricsTracker(() => this.clock.now(), model.contextWindow),
       maxRounds: session ? MAX_CAPABILITY_TOOL_ROUNDS : MAX_TOOL_ROUNDS,
     };
+  }
+
+  /** The features' context for this turn, such as its project notes (ADR 0132). */
+  private withFeatures(
+    spec: AgentSpec,
+    agent: AgentFolderReader,
+    trigger: Message,
+  ): AgentSpec {
+    return withTurnContext(
+      spec,
+      { tasks: this.tasks },
+      trigger.thread,
+      agent.memoryRoot,
+      agent.pluginAgentsOf,
+    );
+  }
+
+  /** What the model reads first: the system prompt, the thread, the trigger. */
+  private async prompt(
+    spec: AgentSpec,
+    code: AgentCode,
+    trigger: Message,
+  ): Promise<ChatMessage[]> {
+    return buildContext(
+      spec,
+      this.messages.history(spec.id, trigger.thread, HISTORY_LIMIT),
+      trigger,
+      await contextText(code, spec, trigger),
+      this.capabilities.prompt(spec),
+    );
   }
 
   /** Runs rounds until the model stops calling tools or reaches the limit. */
