@@ -6,6 +6,7 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { SendMessageUseCase } from "../src/core/message/commands/send-message/send-message.use-case.ts";
+import { FireDueSchedulesCommand } from "../src/core/schedule/commands/fire-due-schedules/fire-due-schedules.command.ts";
 import { Schedule } from "../src/core/schedule/domain/model/schedule.ts";
 import { scheduleModule } from "../src/main/schedule.module.ts";
 import { systemClock } from "./clock.ts";
@@ -57,7 +58,7 @@ const fire = (schedules: Schedule[], now: Date) =>
     checkAgentExists: projectDeps(fsProject(join(root, "agents"))).agents
       .exists,
     warn: (l) => warnings.push(l),
-  }).fire(schedules, now);
+  }).fireDueSchedules.execute(new FireDueSchedulesCommand(schedules, now));
 const events = () =>
   store.logReader
     .read()
