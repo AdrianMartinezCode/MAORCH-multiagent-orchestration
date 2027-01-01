@@ -18,7 +18,7 @@ import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
+import type { DispatcherProcess } from "../src/core/engine/dispatcher.process.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import {
   CANCELLED,
@@ -26,6 +26,7 @@ import {
 } from "../src/core/engine/running-turn.registry.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
@@ -130,7 +131,7 @@ function setup(
     },
   });
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, bus),
@@ -214,7 +215,7 @@ const push = { tool: "run_command", args: { CommandLine: "git push" } };
  * 1 ms before `ms` have passed, and the timer of `ms` must then end it.
  */
 async function runPast(
-  dispatcher: Dispatcher,
+  dispatcher: DispatcherProcess,
   ms: number,
   ready: () => boolean,
 ): Promise<void> {

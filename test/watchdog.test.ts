@@ -9,14 +9,17 @@ import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
 import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
+import {
+  dispatcherProcess,
+  type WatchdogModuleDeps,
+  watchdogProcess,
+} from "../src/main/engine.module.ts";
 import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
@@ -48,7 +51,11 @@ const TIMEOUT = "claude timed out after 900000 ms";
 const later = (minutes: number) => Date.now() + minutes * MIN;
 const PAST = N + 1;
 
-function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
+const checkStalled = (d: WatchdogModuleDeps, nowMs: number) =>
+  watchdogProcess(d).check(nowMs);
+const startWatchdog = (d: WatchdogModuleDeps) => watchdogProcess(d).start();
+
+function deps(over: Partial<WatchdogModuleDeps> = {}) {
   return {
     store: h.store,
     tasks: taskPorts(h.store, over.events),
@@ -104,7 +111,7 @@ describe("a task that stalls after a timeout and a resume", () => {
       deliver: async (message): Promise<TurnResult> =>
         releaseOrCancelled(h.store, message, TIMEOUT, { timedOut: true }),
     };
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store: h.store,
       tasks: taskPorts(h.store),
@@ -666,7 +673,7 @@ describe("work that is not stuck is left alone", () => {
     const agents = new Map([
       ["writer", new Agent({ dir: h.writeAgent("writer", []) })],
     ]);
-    const runner = new Dispatcher({
+    const runner = dispatcherProcess({
       clock: systemClock,
       store: h.store,
       tasks: taskPorts(h.store),
@@ -706,6 +713,34 @@ describe("work that is not stuck is left alone", () => {
     expect(checkStalled(deps(), later(PAST))).toEqual([]);
     untouched(queued.id, "queued");
     untouched(claimed.id, "claimed");
+  });
+});
+
+describe("a stall that ended meanwhile", () => {
+  it("is found twice for one task but acted on once", () => {
+    const { task, message } = startTask("lead");
+    enqueue(h.store, {
+      thread: task.thread,
+      from: "writer",
+      to: "lead",
+      kind: "tell",
+      body: "and this",
+      hops: 0,
+    });
+    // Two agents: one agent has one claimed message at a time.
+    claim();
+    claim();
+    // The resume is spent, so the first stall fails the task.
+    h.store.tasks.append(task.id, "run.timeout", {
+      messageId: message.id,
+      resumed: true,
+    });
+
+    const found = checkStalled(deps(), later(PAST));
+
+    expect(found).toHaveLength(2);
+    expect(stalls(task.id)).toHaveLength(1);
+    expect(h.store.tasks.get(task.id)?.state).toBe("failed");
   });
 });
 

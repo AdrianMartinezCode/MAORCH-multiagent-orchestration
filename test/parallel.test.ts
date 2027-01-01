@@ -9,9 +9,9 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
@@ -66,7 +66,7 @@ let model: FakeModel = slow;
 function dispatcher(events?: EventPublisher) {
   const dir = join(root, "agents");
   const { gate } = prolog(dir);
-  return new Dispatcher({
+  return dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, events),

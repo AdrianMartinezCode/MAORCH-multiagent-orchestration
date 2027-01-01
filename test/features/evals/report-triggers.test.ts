@@ -12,7 +12,6 @@ import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definiti
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import {
@@ -22,6 +21,7 @@ import {
 } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
 import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
+import { dispatcherProcess } from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -102,7 +102,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     dir: join(AGENTS, agentId),
     memoryRoot: join(dir, "memory"),
   });
-  const runner = new Dispatcher({
+  const runner = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),

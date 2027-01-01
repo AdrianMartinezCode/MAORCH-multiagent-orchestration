@@ -12,13 +12,13 @@ import {
 } from "../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
 import type { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { ChatMessage } from "../src/core/model/domain/model/model-call.ts";
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
@@ -130,7 +130,7 @@ export class Harness {
         }),
       }),
     );
-    const runner = new Dispatcher({
+    const runner = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store, opts.events),
