@@ -2,7 +2,7 @@
 // the oldest queued items, within the settings' limits, and retries a failed one.
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { gitWorkspace } from "../../../src/adapters/out/git/git-workspace.gateway.ts";
+import { repoTop } from "../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import { seedTask } from "../../support/seed-task.ts";
 import {
@@ -286,9 +286,7 @@ describe("labellingTick", () => {
     await tick();
     const { workspace } = made()[0] ?? {};
     expect(workspace).toBeTruthy();
-    expect(gitWorkspace.repoTop(repo, workspace as string)).toHaveProperty(
-      "error",
-    );
+    expect(repoTop(repo, workspace as string)).toHaveProperty("error");
   });
 
   it("keeps labelling tasks out of the sampler's candidates", async () => {

@@ -1,7 +1,7 @@
 // What a command of the CLI that starts tasks builds on first use: the gate and
 // the task use cases, beside the modules every command has.
 import { join } from "node:path";
-import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
@@ -65,7 +65,7 @@ export async function taskDeps({
     resolveTaskTarget: entities.agents.resolveTaskTarget,
     findAgent: entities.agents.find,
     projectRoot: entities.projectRoot,
-    workspace: gitWorkspace,
+    workspace: new GitWorkspaceGateway(),
     clock: systemClock,
     ids: systemIds,
     events: new EventBus(),

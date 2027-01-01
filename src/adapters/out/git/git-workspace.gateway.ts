@@ -56,5 +56,3 @@ export class GitWorkspaceGateway implements TaskWorkspaceGateway {
   // A property of its own, so that a spread of the gateway keeps it.
   readonly repoTop = repoTop;
 }
-
-export const gitWorkspace = new GitWorkspaceGateway();

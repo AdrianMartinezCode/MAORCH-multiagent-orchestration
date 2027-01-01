@@ -1,7 +1,7 @@
 // What a new task's workspace comes to: the use case over the real git gateway.
 
 import { join } from "node:path";
-import { gitWorkspace } from "../../src/adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../../src/adapters/out/git/git-workspace.gateway.ts";
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import { corePluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import { WorkspaceRefusedError } from "../../src/core/task/domain/errors/workspace-refused.error.ts";
@@ -16,7 +16,7 @@ export function taskWorkspace(
   const resolve = new ResolveTaskWorkspaceUseCase(
     { execute: () => spec },
     corePluginRoot(join(root, "agents")),
-    gitWorkspace,
+    new GitWorkspaceGateway(),
   );
   try {
     return resolve.execute(new ResolveTaskWorkspaceQuery(spec.id, requested));
