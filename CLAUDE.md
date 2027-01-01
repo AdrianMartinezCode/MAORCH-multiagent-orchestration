@@ -106,9 +106,10 @@ Follow [docs/guides/adding-an-agent.md](docs/guides/adding-an-agent.md) ([ADR 00
 ## Commands
 
 - `pnpm check`: typecheck (server and `web/`) + lint + page build + test. Run it before every commit.
+- `pnpm check:docs`: the same for a docs-only change (root `*.md`, `docs/`, `web/index.html`, `package.json` name, description or repository): only the tests that read those files; it refuses any other change against `origin/main` ([ADR 0211](docs/decisions/0211-one-full-suite-and-a-docs-check.md)).
 - `pnpm build:web`: build the React page (`web/`) into `dist/web/`, which `serve` serves.
 - `pnpm format`: apply Biome formatting and safe lint fixes.
-- `pnpm test`: Vitest only.
+- `pnpm test`: Vitest only. A run with no test file filters waits for the one full-suite lock of this machine; `TEST_LOCK_WAIT_SECONDS` limits the wait (exit 75: the tests did not run).
 - `pnpm test:e2e`: build the page and drive it in headless Chromium against the routing sandbox (`test/e2e/`).
 - `pnpm cli <command>`: the CLI (`src/cli.ts` via `tsx`, a one-line entry for `src/main/cli.ts`; the commands are in `src/adapters/in/cli/`): `send`, `run`, `log`, `serve`, `models` (the catalog and what each agent uses; `--models <file>` points `serve`/`run`/`models` at another catalog).
 - `pnpm cli teams [--json]`: each team (lead, members, description), broken team files with their error, and agents in no team ([guide](docs/guides/teams.md)).

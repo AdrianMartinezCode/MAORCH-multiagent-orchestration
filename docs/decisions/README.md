@@ -205,6 +205,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0208](0208-sweep-push-runs-hooks.md) | The sweep pushes from the main checkout so the `pre-push` hook runs, never from the item's worktree; it keeps the item when a configured hooks folder is missing there or only the item's worktree has the hook (extends 0203) |
 | [0209](0209-reviewer-works-alone.md) | The `reviewer` works alone, without `bug-hunter` and `finding-validator` (a benchmark on six changes: as many bugs for less money); one review by default, two merged ones for a risky change, listed in team `dev`'s charter; no limit raised; amends 0076, 0086 and 0127 |
 | [0210](0210-project-name-maorch.md) | The project is MAORCH, the repository `MAORCH-multiagent-orchestration`, the package `maorch`; `agentbus` and local paths keep their names |
+| [0211](0211-one-full-suite-and-a-docs-check.md) | A full `pnpm test` takes a per-user `flock`, so one full suite runs on the machine at a time, and `pnpm check:docs` checks a docs-only change without it; extends 0201 |
 
 ## Template
 
