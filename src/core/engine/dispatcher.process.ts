@@ -1,5 +1,3 @@
-import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
-import { turnInfo } from "../agent/domain/model/agent-code.ts";
 import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type {
   AgentSpec,
@@ -22,9 +20,11 @@ import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
 import type { TaskRepository } from "../task/ports/out/task.repository.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
+import { afterTurn } from "./after-turn.ts";
 import { DenyTurnCommand } from "./deny-turn/deny-turn.command.ts";
 import type { DenyTurnPort } from "./deny-turn/deny-turn.port.ts";
 import type { ThreadContextReads } from "./entity-use-cases.ts";
+import { HeldAgentsRegistry } from "./held-agents.registry.ts";
 import { ReleaseTurnCommand } from "./release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "./release-turn/release-turn.port.ts";
 import {
@@ -67,11 +67,35 @@ export type DispatcherDeps = {
   cancels?: RunningTurnRegistry | undefined;
 };
 
+export type RunUntilIdleOptions = {
+  maxTurns?: number;
+  parallel?: number;
+  pollMs?: number;
+  onTick?: () => void;
+  /** While true, no new turn starts; running ones finish (a restart, ADR 0091). */
+  hold?: () => boolean;
+};
+
+export type RunUntilIdleResult = {
+  turns: number;
+  stopped: "idle" | "paused" | "max_turns" | "held";
+};
+
+/** What one `runUntilIdle` counts while it runs. */
+type Pass = {
+  opts: RunUntilIdleOptions;
+  parallel: number;
+  pollMs: number;
+  running: Set<Promise<void>>;
+  started: number;
+  turns: number;
+  /** When the held agents are asked again, and `turns` at the last time. */
+  retryAt: number;
+  turnsAtRetry: number;
+};
+
 /** The gate's fail-closed rule (ADR 0031): the rules did not load or answer. */
 const RULES_ERROR = "rules_error/0";
-
-/** Later than any message: `activeBefore` it is everything queued or claimed. */
-const EVER = "9999-12-31T23:59:59.999Z";
 
 const errorMessage = (e: unknown) =>
   e instanceof Error ? e.message : String(e);
@@ -83,43 +107,22 @@ const errorMessage = (e: unknown) =>
 export class DispatcherProcess {
   /** Writes about claimed messages that wait for the database to be free. */
   private waiting = 0;
-  /**
-   * Agents whose last gate answer was that the rules do not load. One leaves on
-   * its next good answer. `holding` also drops one that no longer exists, or has
-   * no message queued or claimed: no gate answer would come for it.
-   */
-  private readonly rulesBroken = new Set<AgentId>();
-  /**
-   * The agents of `rulesBroken` that the claim leaves out: asked again by the
-   * next pass, and every `pollMs` while a turn runs.
-   */
-  private readonly skipped = new Set<AgentId>();
+  private readonly held: HeldAgentsRegistry;
   /** Turns a runner has now. */
   private delivering = 0;
   /** The `hold` of the latest `runUntilIdle`. */
   private hold: (() => boolean) | undefined;
 
-  constructor(private readonly deps: DispatcherDeps) {}
+  constructor(private readonly deps: DispatcherDeps) {
+    this.held = new HeldAgentsRegistry(deps.queue, (id) => deps.agents(id));
+  }
 
   /**
    * Whether messages stay queued on purpose: some agent's rules do not load, or
    * a restart waits for the running turns. The watchdog does not count that wait.
    */
   get holding(): boolean {
-    return this.heldForRules() || (this.hold?.() ?? false);
-  }
-
-  private heldForRules(): boolean {
-    if (this.rulesBroken.size === 0) return false;
-    const waiting = new Set(
-      this.deps.queue.activeBefore(EVER).map((m) => m.to),
-    );
-    for (const id of this.rulesBroken) {
-      if (!waiting.has(id) || !this.deps.agents(id)) {
-        this.rulesBroken.delete(id);
-      }
-    }
-    return this.rulesBroken.size > 0;
+    return this.held.holding() || (this.hold?.() ?? false);
   }
 
   /** A write about a claimed message: it must happen, or the claim stays (ADR 0187). */
@@ -137,7 +140,7 @@ export class DispatcherProcess {
    * queued; "paused" when the rules do not load, with the message left queued.
    */
   async runOnce(): Promise<"worked" | "idle" | "paused"> {
-    this.skipped.clear();
+    this.held.askAgain();
     const message = this.claim();
     if (!message) return "idle";
     const outcome = await this.dispatch(message);
@@ -159,86 +162,109 @@ export class DispatcherProcess {
    * `maxTurns` (turns started) is only a guard for tests.
    */
   async runUntilIdle(
-    opts: {
-      maxTurns?: number;
-      parallel?: number;
-      pollMs?: number;
-      onTick?: () => void;
-      /** While true, no new turn starts; running ones finish (a restart, ADR 0091). */
-      hold?: () => boolean;
-    } = {},
-  ): Promise<{
-    turns: number;
-    stopped: "idle" | "paused" | "max_turns" | "held";
-  }> {
+    opts: RunUntilIdleOptions = {},
+  ): Promise<RunUntilIdleResult> {
     this.hold = opts.hold;
-    const parallel = Math.max(1, opts.parallel ?? 1);
+    const pass = this.newPass(opts);
+    this.held.askAgain();
+    for (;;) {
+      const locked = this.poll(pass);
+      if (pass.running.size === 0 && (!locked || opts.hold?.())) {
+        return { turns: pass.turns, stopped: this.stopReason(pass) };
+      }
+      // A waiting write holds `room` shut: poll, so free slots fill after it.
+      const timed = locked || this.waiting > 0 || this.room(pass);
+      await Promise.race(
+        timed
+          ? [...pass.running, this.deps.clock.sleep(pass.pollMs)]
+          : pass.running,
+      );
+    }
+  }
+
+  private newPass(opts: RunUntilIdleOptions): Pass {
     const pollMs = opts.pollMs ?? 1000;
-    const running = new Set<Promise<void>>();
-    let started = 0;
-    let turns = 0;
-    let retryAt = this.deps.clock.now() + pollMs;
-    let turnsAtRetry = 0;
-    this.skipped.clear();
-    const room = () =>
+    return {
+      opts,
+      parallel: Math.max(1, opts.parallel ?? 1),
+      pollMs,
+      running: new Set(),
+      started: 0,
+      turns: 0,
+      retryAt: this.deps.clock.now() + pollMs,
+      turnsAtRetry: 0,
+    };
+  }
+
+  /** Whether one more turn may start now. */
+  private room({ opts, parallel, running, started }: Pass): boolean {
+    return (
       !opts.hold?.() &&
       // A turn whose end is not written yet: its message may look claimable.
       this.waiting === 0 &&
       running.size < parallel &&
-      (opts.maxTurns === undefined || started < opts.maxTurns);
+      (opts.maxTurns === undefined || started < opts.maxTurns)
+    );
+  }
 
-    for (;;) {
-      let locked = false;
-      try {
-        opts.onTick?.();
-        // Only beside a running turn, or after one ended (with `parallel: 1`
-        // none runs here): alone, a held agent would spin the pass.
-        if (
-          (this.delivering > 0 || turns > turnsAtRetry) &&
-          this.deps.clock.now() >= retryAt
-        ) {
-          this.skipped.clear();
-          turnsAtRetry = turns;
-          retryAt = this.deps.clock.now() + pollMs;
-        }
-        while (room()) {
-          const message = this.claim();
-          if (!message) break;
-          started++;
-          const run: Promise<void> = this.dispatch(message)
-            .then((outcome) => {
-              if (outcome === "paused") {
-                started--;
-                return;
-              }
-              turns++;
-              this.deps.onTurn?.(outcome);
-            })
-            .finally(() => running.delete(run));
-          running.add(run);
-        }
-      } catch (err) {
-        // Nothing was claimed or fired: the next poll tries again (ADR 0187).
-        if (!isBusy(err)) throw err;
-        logBusy("queue poll", err);
-        locked = true;
-      }
-      if (running.size === 0 && (!locked || opts.hold?.())) {
-        const stopped = this.skipped.size
-          ? "paused"
-          : opts.hold?.()
-            ? "held"
-            : room()
-              ? "idle"
-              : "max_turns";
-        return { turns, stopped };
-      }
-      // A waiting write holds `room()` shut: poll, so free slots fill after it.
-      const poll = locked || this.waiting > 0 || room();
-      await Promise.race(
-        poll ? [...running, this.deps.clock.sleep(pollMs)] : running,
-      );
+  /** One round of the queue; true when it found the database locked. */
+  private poll(pass: Pass): boolean {
+    try {
+      pass.opts.onTick?.();
+      this.askHeldAgain(pass);
+      this.fill(pass);
+      return false;
+    } catch (err) {
+      // Nothing was claimed or fired: the next poll tries again (ADR 0187).
+      if (!isBusy(err)) throw err;
+      logBusy("queue poll", err);
+      return true;
     }
+  }
+
+  /**
+   * Only beside a running turn, or after one ended (with `parallel: 1` none
+   * runs here): alone, a held agent would spin the pass.
+   */
+  private askHeldAgain(pass: Pass): void {
+    if (
+      (this.delivering > 0 || pass.turns > pass.turnsAtRetry) &&
+      this.deps.clock.now() >= pass.retryAt
+    ) {
+      this.held.askAgain();
+      pass.turnsAtRetry = pass.turns;
+      pass.retryAt = this.deps.clock.now() + pass.pollMs;
+    }
+  }
+
+  private fill(pass: Pass): void {
+    while (this.room(pass)) {
+      const message = this.claim();
+      if (!message) break;
+      this.start(pass, message);
+    }
+  }
+
+  private start(pass: Pass, message: Message): void {
+    pass.started++;
+    const run: Promise<void> = this.dispatch(message)
+      .then((outcome) => {
+        if (outcome === "paused") {
+          pass.started--;
+          return;
+        }
+        pass.turns++;
+        this.deps.onTurn?.(outcome);
+      })
+      .finally(() => pass.running.delete(run));
+    pass.running.add(run);
+  }
+
+  /** Why a pass with nothing running ends. */
+  private stopReason(pass: Pass): RunUntilIdleResult["stopped"] {
+    if (this.held.skipping()) return "paused";
+    if (pass.opts.hold?.()) return "held";
+    return this.room(pass) ? "idle" : "max_turns";
   }
 
   /** The oldest queued message whose instance is free (ADR 0049). */
@@ -254,7 +280,7 @@ export class DispatcherProcess {
     return this.deps.queue.claimNext(null, {
       instantiated: this.deps.instantiated?.() ?? [],
       taskLimits: this.deps.taskLimits?.() ?? {},
-      except: [...this.skipped],
+      except: this.held.except(),
     });
   }
 
@@ -271,7 +297,7 @@ export class DispatcherProcess {
 
     const check = await this.decide(message, spec);
     if (check.rule === RULES_ERROR) return this.holdForRules(message);
-    this.rulesBroken.delete(message.to);
+    this.held.rulesLoaded(message.to);
     // As "start run" found it: the human may cancel it while that write waits.
     const current =
       check.decision === "allow"
@@ -339,8 +365,7 @@ export class DispatcherProcess {
 
   /** Not the message's fault: keep it queued, attempts unchanged. */
   private async holdForRules(message: Message): Promise<"paused"> {
-    this.rulesBroken.add(message.to);
-    this.skipped.add(message.to);
+    this.held.rulesFailed(message.to);
     await this.write("unclaim message", () =>
       this.deps.unclaimTurn.execute(new UnclaimTurnCommand(message.id)),
     );
@@ -406,39 +431,5 @@ export class DispatcherProcess {
       ...(error !== undefined && { error }),
       ...(timedOut && { timedOut: true as const }),
     };
-  }
-}
-
-/**
- * The agent's `afterTurn` hook (ADR 0084): it observes the result and cannot
- * change it. A throw is printed and ignored; without a loadable agent.ts it
- * does not run (the turn already reported why).
- */
-async function afterTurn(
-  agent: AgentFolderReader,
-  message: Message,
-  result: TurnResult,
-): Promise<void> {
-  let loaded: LoadedAgent;
-  try {
-    loaded = await agent.loadWithCode();
-  } catch {
-    return;
-  }
-  const hook = loaded.code.afterTurn;
-  if (!hook) return;
-  const { status, output, error } = result;
-  try {
-    await hook(
-      {
-        status,
-        ...(output !== undefined && { output }),
-        ...(error !== undefined && { error }),
-      },
-      turnInfo(loaded.spec, message),
-    );
-  } catch (err) {
-    const why = err instanceof Error ? err.message : String(err);
-    process.stderr.write(`afterTurn: agents/${agent.id}: ${why}\n`);
   }
 }
