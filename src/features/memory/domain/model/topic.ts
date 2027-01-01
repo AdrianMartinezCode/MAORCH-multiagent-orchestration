@@ -74,3 +74,22 @@ export function removeNote(
     hits: hits.map(noteText),
   };
 }
+
+/**
+ * The topic with that stored line given a new text, its msg tag kept, or
+ * without it when `text` is null. Null when another note already says `text`.
+ */
+export function rewriteNote(
+  topic: Topic,
+  line: string,
+  text: string | null,
+): Topic | null {
+  const at = topic.notes.indexOf(line);
+  if (text === null) {
+    return { ...topic, notes: topic.notes.toSpliced(at, 1) };
+  }
+  if (topic.notes.some((n) => noteText(n) === text)) return null;
+  const tag = TAG.exec(line)?.[0].trim();
+  const next = tag ? `${text} ${tag}` : text;
+  return { ...topic, notes: topic.notes.with(at, next) };
+}
