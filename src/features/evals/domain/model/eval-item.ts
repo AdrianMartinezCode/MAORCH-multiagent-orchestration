@@ -18,6 +18,20 @@ export const LABELLER_AGENT = "eval-labeller";
 export const isLabeller = (agent: string, spec: AgentSpec | null): boolean =>
   agent === LABELLER_AGENT || (spec !== null && labelsEvals(spec));
 
+/**
+ * The tasks under `id` at every level, without those of judges and labellers:
+ * what ran under one of theirs is not listed either.
+ */
+export function tasksUnder<T extends { id: string; agent: string }>(
+  id: string,
+  childrenOf: (id: string) => readonly T[],
+  isLabellerAgent: (agent: string) => boolean,
+): T[] {
+  return childrenOf(id)
+    .filter((t) => t.agent !== JUDGE_AGENT && !isLabellerAgent(t.agent))
+    .flatMap((t) => [t, ...tasksUnder(t.id, childrenOf, isLabellerAgent)]);
+}
+
 /** The task fields an item needs. */
 export type ItemTask = {
   id: string;

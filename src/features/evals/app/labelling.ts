@@ -1,14 +1,25 @@
 // The view of automatic labelling (L2): every judged item with its state, and
-// which of them the dispatcher may take. The rules are in domain/labelling.ts;
-// the rows are the store's.
+// which of them the dispatcher may take. The rules are in
+// domain/model/labelling-item.ts; the rows are the store's.
 import type { Clock } from "../../../core/shared/clock.ts";
+import { startOfDay } from "../domain/model/label-job.ts";
 import {
   type LabellingItem,
   type LabellingState,
+  type LabellingView,
+  labellable,
+  labellingCounts,
   labellingItems,
-} from "../domain/model/labelling.ts";
-import type { EvalsStore, LabellingSettings } from "../ports/store.ts";
-import { JUDGE_AGENT } from "./item.ts";
+  labellingPage,
+} from "../domain/model/labelling-item.ts";
+import type { EvalsStore } from "../ports/store.ts";
+
+export {
+  DEFAULT_LABELLING_LIMIT,
+  dispatchable,
+  type LabellingView,
+  MAX_LABELLING_LIMIT,
+} from "../domain/model/labelling-item.ts";
 
 export type LabellingDeps = {
   store: Pick<
@@ -31,16 +42,6 @@ export type LabellingDeps = {
   labeller: (agent: string) => boolean;
 };
 
-export const DEFAULT_LABELLING_LIMIT = 50;
-export const MAX_LABELLING_LIMIT = 200;
-
-export type LabellingView = {
-  settings: LabellingSettings;
-  today: { spentUsd: number; capUsd: number };
-  counts: Record<LabellingState, number>;
-  items: LabellingItem[];
-};
-
 export type LabellingQuery = {
   state?: LabellingState;
   rubric?: string;
@@ -56,19 +57,17 @@ const memo = <T>(read: (key: string) => T): ((key: string) => T) => {
   };
 };
 
-/**
- * Every judged item, of one rubric when named, in the view's order. The judge's
- * and every labeller's own tasks are not items, so neither labels the other.
- */
+/** Every judged item, of one rubric when named, in the view's order. */
 export function allLabellingItems(
   deps: LabellingDeps,
   rubric?: string,
 ): LabellingItem[] {
   const { store } = deps;
   return labellingItems({
-    judged: store
-      .judgedItems(rubric === undefined ? {} : { rubric })
-      .filter((j) => j.agent !== JUDGE_AGENT && !deps.labeller(j.agent)),
+    judged: labellable(
+      store.judgedItems(rubric === undefined ? {} : { rubric }),
+      deps.labeller,
+    ),
     labels: store.labels(rubric),
     jobs: store.labelJobs(),
     rubricSha: memo(deps.rubricSha),
@@ -84,37 +83,14 @@ export function labellingView(
   query: LabellingQuery = {},
 ): LabellingView {
   const all = allLabellingItems(deps, query.rubric);
-  const counts: LabellingView["counts"] = {
-    queued: 0,
-    working: 0,
-    labelled: 0,
-    needs_human: 0,
-    failed: 0,
-  };
-  for (const item of all) counts[item.state]++;
   const settings = deps.store.labellingSettings();
-  const midnight = `${new Date(deps.clock.now()).toISOString().slice(0, 10)}T00:00:00.000Z`;
-  const offset = query.offset ?? 0;
-  const limit = Math.min(
-    query.limit ?? DEFAULT_LABELLING_LIMIT,
-    MAX_LABELLING_LIMIT,
-  );
   return {
     settings,
     today: {
-      spentUsd: deps.store.labellingSpend(midnight),
+      spentUsd: deps.store.labellingSpend(startOfDay(deps.clock.now())),
       capUsd: settings.dailyUsd,
     },
-    counts,
-    items: all
-      .filter((i) => query.state === undefined || i.state === query.state)
-      .slice(offset, offset + limit),
+    counts: labellingCounts(all),
+    items: labellingPage(all, query),
   };
-}
-
-/** The queued items, the longest waiting first. */
-export function dispatchable(items: readonly LabellingItem[]): LabellingItem[] {
-  return items
-    .filter((i) => i.state === "queued")
-    .sort((a, b) => a.judgedAt.localeCompare(b.judgedAt));
 }

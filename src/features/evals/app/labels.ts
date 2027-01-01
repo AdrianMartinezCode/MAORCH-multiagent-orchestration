@@ -1,6 +1,6 @@
 // Labels, the queue of judged items that still need one, and the calibration of
-// each judge against them (ADR 0162 §5). The rules are in domain/calibration.ts
-// and domain/judge.ts; the rows are the store's.
+// each judge against them (ADR 0162 §5). The rules are in
+// domain/model/{label-queue,calibration,judge}.ts; the rows are the store's.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import { LabelError } from "../domain/errors/label.error.ts";
@@ -9,13 +9,26 @@ import {
   type LabelQueueItem,
   calibrationRows as rowsOf,
 } from "../domain/model/calibration.ts";
-import { cutMiddle, type Split, splitOf } from "../domain/model/judge.ts";
+import { type Split, splitOf } from "../domain/model/judge.ts";
+import {
+  DEFAULT_QUEUE_LIMIT,
+  type LabelQueueView,
+  queueItems,
+  queueSummary,
+  unlabelledItems,
+} from "../domain/model/label-queue.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
 export {
   calibrationBasisLookup,
   calibrationLookup,
 } from "../domain/model/calibration.ts";
+export {
+  DEFAULT_QUEUE_LIMIT,
+  type LabelQueueView,
+  QUEUE_VIEW_DEFAULT,
+  QUEUE_VIEW_MAX,
+} from "../domain/model/label-queue.ts";
 
 export type LabelDeps = {
   store: Pick<
@@ -27,8 +40,6 @@ export type LabelDeps = {
   /** Whether `evals/rubrics/` has a rubric of this name. */
   hasRubric: (name: string) => boolean;
 };
-
-export const DEFAULT_QUEUE_LIMIT = 50;
 
 /** Writes the label of `by` for one task and rubric; answers with the task's split. */
 export function recordLabel(
@@ -62,22 +73,7 @@ export function recordLabel(
   return { split };
 }
 
-// The task's rating points the other way from the judge's verdict. It speaks
-// for the whole result, so it only counts against the `overall` rubric.
-const disagrees = (
-  rubric: string,
-  verdict: LabelQueueItem["verdict"],
-  feedback: LabelQueueItem["feedback"],
-): boolean =>
-  rubric === "overall" &&
-  ((feedback === "good" && verdict === "fail") ||
-    (feedback === "bad" && verdict === "pass"));
-
-/**
- * Judged items the human has not labelled. Where the judge and the task's
- * feedback disagree come first, then the newest. A label by feedback or by an
- * agent does not take an item out: only the human's does.
- */
+/** The queue, cut to `limit` (domain/model/label-queue.ts). */
 export function labelQueue(
   deps: LabelDeps,
   limit = DEFAULT_QUEUE_LIMIT,
@@ -88,17 +84,8 @@ export function labelQueue(
 type QueueStore = Pick<EvalsStore, "labels" | "judgedItems" | "taskRating">;
 
 /** The judged items the human has not labelled, in the store's order. */
-function unlabelled(store: Pick<QueueStore, "labels" | "judgedItems">) {
-  const humans = new Set(
-    store
-      .labels()
-      .filter((l) => l.by === "human")
-      .map((l) => `${l.taskId}\0${l.rubric}`),
-  );
-  return store
-    .judgedItems({})
-    .filter((j) => !humans.has(`${j.taskId}\0${j.rubric}`));
-}
+const unlabelled = (store: Pick<QueueStore, "labels" | "judgedItems">) =>
+  unlabelledItems(store.labels(), store.judgedItems({}));
 
 /** How many items `labelQueue` holds, without reading any task's rating. */
 export function labelCount(deps: {
@@ -108,92 +95,15 @@ export function labelCount(deps: {
 }
 
 /** Every item `labelQueue` holds, in its order. */
-function waiting(store: QueueStore): LabelQueueItem[] {
-  const ratings = new Map<string, LabelQueueItem["feedback"]>();
-  const items: LabelQueueItem[] = [];
-  for (const j of unlabelled(store)) {
-    if (!ratings.has(j.taskId)) {
-      ratings.set(j.taskId, store.taskRating(j.taskId));
-    }
-    const feedback = ratings.get(j.taskId) ?? null;
-    items.push({
-      taskId: j.taskId,
-      agent: j.agent,
-      rubric: j.rubric,
-      rubricSha: j.rubricSha,
-      judgeModel: j.judgeModel,
-      verdict: j.verdict,
-      reason: j.reason,
-      feedback,
-      disagrees: disagrees(j.rubric, j.verdict, feedback),
-      at: j.at,
-    });
-  }
-  return items.sort(
-    (a, b) =>
-      Number(b.disagrees) - Number(a.disagrees) || b.at.localeCompare(a.at),
-  );
-}
+const waiting = (store: QueueStore): LabelQueueItem[] =>
+  queueItems(unlabelled(store), (id) => store.taskRating(id));
 
-export const QUEUE_VIEW_DEFAULT = 10;
-export const QUEUE_VIEW_MAX = 50;
-const REASON_CAP = 300;
-
-export type LabelQueueView = {
-  /** Items waiting for the human's label. */
-  total: number;
-  /** Waiting items per rubric, most first; `disagreeing` is those the task's rating contradicts. */
-  byRubric: { rubric: string; count: number; disagreeing: number }[];
-  /** The longest waiting ones, oldest first. */
-  oldest: {
-    taskId: string;
-    agent: string;
-    rubric: string;
-    verdict: LabelQueueItem["verdict"];
-    reason: string | null;
-    feedback: LabelQueueItem["feedback"];
-    disagrees: boolean;
-    at: string;
-  }[];
-};
-
-/**
- * What the evals team reads of the label queue (ADR 0168 §6): counts by rubric
- * and the oldest items. `hidden` names the tasks left out whole, so a trial of
- * a held-out run is neither counted nor listed (ADR 0167).
- */
+/** What the evals team reads of the label queue. */
 export function labelQueueView(
   deps: { store: QueueStore },
   opts: { limit?: number; hidden: (taskId: string) => boolean },
 ): LabelQueueView {
-  const items = waiting(deps.store).filter((i) => !opts.hidden(i.taskId));
-  const rubrics = new Map<string, { count: number; disagreeing: number }>();
-  for (const i of items) {
-    const r = rubrics.get(i.rubric) ?? { count: 0, disagreeing: 0 };
-    r.count++;
-    if (i.disagrees) r.disagreeing++;
-    rubrics.set(i.rubric, r);
-  }
-  const oldest = [...items]
-    .sort((a, b) => a.at.localeCompare(b.at) || (a.taskId < b.taskId ? -1 : 1))
-    .slice(0, opts.limit ?? QUEUE_VIEW_DEFAULT)
-    .map((i) => ({
-      taskId: i.taskId,
-      agent: i.agent,
-      rubric: i.rubric,
-      verdict: i.verdict,
-      reason: i.reason === null ? null : cutMiddle(i.reason, REASON_CAP),
-      feedback: i.feedback,
-      disagrees: i.disagrees,
-      at: i.at,
-    }));
-  return {
-    total: items.length,
-    byRubric: [...rubrics]
-      .map(([rubric, r]) => ({ rubric, ...r }))
-      .sort((a, b) => b.count - a.count || a.rubric.localeCompare(b.rubric)),
-    oldest,
-  };
+  return queueSummary(waiting(deps.store), opts);
 }
 
 /** The calibration of every judge (domain/model/calibration.ts), from the store's rows. */
