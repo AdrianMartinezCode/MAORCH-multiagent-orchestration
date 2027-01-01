@@ -33,7 +33,7 @@ import { readFacts } from "../src/adapters/out/sqlite/queries/metrics-facts.ts";
 import { type MessageRow, toStored } from "../src/adapters/out/sqlite/rows.ts";
 import { SqliteTurnReader } from "../src/adapters/out/sqlite/sqlite-turn.reader.ts";
 import { SqliteTurnRepository } from "../src/adapters/out/sqlite/sqlite-turn.repository.ts";
-import { SCORECARD_FACTS_SQL } from "../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { SCORECARD_FACTS_SQL } from "../src/features/evals/adapters/out/sqlite/sqlite-scorecard.reader.ts";
 
 type Db = Database.Database;
 type Row = Record<string, unknown>;

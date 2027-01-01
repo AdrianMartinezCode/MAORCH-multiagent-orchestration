@@ -1,11 +1,11 @@
 // sample_tasks, the picking (ADR 0168 §1): task ids weighted to failure signals,
 // a few completed tasks for contrast, each with its signals. Pure.
 import { describe, expect, it } from "vitest";
+import type { ScorecardFact } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
 import {
   pickSignalTasks,
   signalsOf,
-} from "../../../src/features/evals/app/task-sample.ts";
-import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
+} from "../../../src/features/evals/domain/model/task-sample.ts";
 
 let seq = 0;
 const fact = (o: Partial<ScorecardFact> & { id: string }): ScorecardFact => ({

@@ -1,13 +1,13 @@
 // `pnpm cli evals judge`: the weekly sample of real tasks, judged now.
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
-import { parseSince } from "../../../app/view.ts";
 import { JudgeSampleCommand } from "../../../commands/judge-sample/judge-sample.command.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import {
   SAMPLE_CAP_USD,
   type SampleReport,
 } from "../../../domain/model/judge-sample.ts";
+import { parseSince } from "../../../domain/model/since.ts";
 import type { JudgeSamplePort } from "../../../ports/in/judge-sample.port.ts";
 import { type Ctx, numberFlag, one } from "./flags.cli.ts";
 
