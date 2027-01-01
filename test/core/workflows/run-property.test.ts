@@ -6,6 +6,7 @@ import {
   type GraphNode,
   OWNER,
 } from "../../../src/features/workflows/domain/model/graph.ts";
+import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
 import type {
   Execution,
   WorkflowRun,
@@ -153,9 +154,18 @@ function randomGraph(random: Random): Graph {
     add(allowed(every, loop.from, loop.to) ? loop : { ...loop, to: loop.from });
   }
 
+  // Every node reaches an end, and an end that nothing leads to goes.
+  for (const id of [...ids].reverse()) {
+    const reached = reachable([...edges.values()], id);
+    if (reached.has("ok") || reached.has("no")) continue;
+    const on = forks.has(id) ? "pass" : random.pick(OUTCOMES);
+    add({ from: id, to: random.pick(["ok", "no"]), on });
+  }
+  const targets = new Set([...edges.values()].map((e) => e.to));
+
   return {
     start: "n0",
-    nodes,
+    nodes: nodes.filter((n) => n.kind !== "end" || targets.has(n.id)),
     edges: [...edges.values()],
     ...(random.chance(0.2)
       ? { limits: { maxExecutions: random.int(3, 12) } }
@@ -410,6 +420,7 @@ function checkedStart(walk: Walk, before: WorkflowRun): WorkflowRun {
 function walkRun(seed: number, seen: Seen): void {
   const random = mulberry32(seed);
   const graph = randomGraph(random);
+  expect(checkGraph(graph, { agents: [], teams: [], shapes: {} })).toEqual([]);
   const walk: Walk = {
     reaches: forwardReaches(graph),
     returned: returnedBefore(graph),
