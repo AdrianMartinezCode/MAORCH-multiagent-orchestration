@@ -113,14 +113,10 @@ export function edgesKept(
   dropping?: string,
 ): readonly TakenEdge[] {
   const lost = new Set(
-    run.marks
-      .filter((m) => m.from === from && m.via === m.at)
-      .map((m) => m.at),
+    run.marks.filter((m) => m.from === from && m.via === m.at).map((m) => m.at),
   );
   const last = run.executions.findLast((e) => e.node === from);
-  return (last?.took ?? []).filter(
-    (e) => e.to !== dropping && !lost.has(e.to),
-  );
+  return (last?.took ?? []).filter((e) => e.to !== dropping && !lost.has(e.to));
 }
 
 export function withMarks(
