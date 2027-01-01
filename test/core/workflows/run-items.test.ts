@@ -540,6 +540,36 @@ describe("the cap on executions with for_each", () => {
     expect(run.stopped).toBe("cap");
   });
 
+  /** The cap leaves no execution for any item: f itself is the only one. */
+  const none = (forEach: Partial<ForEach> = {}, errorEdge = false) =>
+    over(each({ forEach, errorEdge, maxExecutions: 1 }), abc);
+
+  const why = /(?=.*\bcap\b)(?=.*executions)(?=.*for_each)/is;
+
+  it.each([
+    ["", {}],
+    [", also where items may fail", { allowFailedItems: true }],
+  ])("fails a node of which the cap left every item out%s", (_, forEach) => {
+    const run = none(forEach);
+
+    expect(run.stopped).toBe("cap");
+    expect(of(run)).toMatchObject({ state: "held", heldFor: "owner" });
+    expect(of(run).error).toMatch(why);
+    expect(of(run)).not.toHaveProperty("outcome");
+  });
+
+  it("takes the error edge of a node the cap left without items", () => {
+    const run = none({}, true);
+
+    expect(run.stopped).toBe("cap");
+    expect(of(run)).toMatchObject({
+      state: "ended",
+      took: [{ to: "fix", on: "error" }],
+    });
+    expect(of(run).error).toMatch(why);
+    expect(running(go(run))).toEqual([]);
+  });
+
   it("does not run a held node again past the shared count", () => {
     const run = fail(finish(over(capped(), ["a", "b"]), 0), 1);
 
