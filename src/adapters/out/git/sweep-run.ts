@@ -4,13 +4,14 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
+import { attemptKey } from "../../../core/worktree/domain/model/sweep-plan.ts";
 import {
   applySweep,
   type SweepEntry,
   type SweepReport,
 } from "./sweep-apply.ts";
 import { type Gh, ghCli } from "./sweep-facts.ts";
-import { attemptKey, planSweep, type SweepStore } from "./sweep-plan.ts";
+import { planSweep, type SweepStore } from "./sweep-plan.ts";
 
 export const SWEEP_MS = 3_600_000;
 

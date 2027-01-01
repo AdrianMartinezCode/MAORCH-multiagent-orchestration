@@ -1,5 +1,7 @@
 // What may happen to a commit (docs/plan/worktree-sweep/spec.md).
 
+import type { RemoteFacts, TipRead } from "./repo-facts.ts";
+
 export type PrRef = { number: number; state: "open" | "closed" | "merged" };
 
 /** What was read about one commit: a worktree's HEAD or an `agent/` branch tip. */
@@ -65,6 +67,35 @@ export function tipOutcome(tip: TipFacts): Outcome {
     return keep(`in your local branch ${tip.localBranches.join(", ")}`);
   }
   return { action: "push-pr", reason: "on no remote" };
+}
+
+/** The outcome of one commit from what was read, saying why when it could not be. */
+export function outcomeOf(
+  read: TipRead | undefined,
+  remote: RemoteFacts,
+  fetch: boolean,
+  defaultMissing: boolean,
+): Outcome {
+  if (!read || "unknown" in read) {
+    const why = read?.unknown ?? "the commit could not be read";
+    return {
+      action: "keep",
+      reason: defaultMissing && !fetch ? `${why}: a fetch is needed` : why,
+    };
+  }
+  if (read.pr === "unknown" && !read.onDefault && !read.landed) {
+    const { prs } = remote;
+    const reason =
+      "unknown" in prs
+        ? `pull requests could not be listed: ${prs.unknown}`
+        : !prs.complete
+          ? "the pull request list was cut short, so it may have one"
+          : fetch
+            ? "a pull request head could not be read"
+            : "a pull request head is not in this clone: a fetch is needed";
+    return { action: "keep", reason };
+  }
+  return tipOutcome(read);
 }
 
 /** The local copy goes only when every one of its tips may. */
