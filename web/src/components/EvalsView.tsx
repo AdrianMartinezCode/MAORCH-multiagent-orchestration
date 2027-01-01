@@ -139,9 +139,10 @@ export function EvalsView({
       ? null
       : new Date(Date.now() - days * 86_400_000).toISOString();
   // What Team, Source and Range keep of the lists that have their own endpoints.
-  const inScope = (target: string, at: string) =>
+  // A null date is what still waits for the human: Range never hides it.
+  const inScope = (target: string, at: string | null) =>
     filtered([{ target } as never], teams, { team, source }).length > 0 &&
-    (since === null || at >= since);
+    (since === null || at === null || at >= since);
   const narrowed = team !== "all" || source !== "all" || since !== null;
   const rows = [
     ...teams.flatMap((t) => {
@@ -462,7 +463,13 @@ export function EvalsView({
           {...(narrowed && {
             scope: {
               key: `${team}:${source}:${range}`,
-              keep: (i) => inScope(i.agent, i.judgedAt),
+              keep: (i) =>
+                inScope(
+                  i.agent,
+                  i.state === "needs_human" || i.state === "failed"
+                    ? null
+                    : i.judgedAt,
+                ),
             },
           })}
         />

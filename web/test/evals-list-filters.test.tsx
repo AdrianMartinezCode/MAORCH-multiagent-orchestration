@@ -3,12 +3,13 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EvalReportView } from "../../src/contract/evals.ts";
 import type { LabellingItem } from "../../src/features/evals/domain/labelling.ts";
-import { EvalsView } from "../src/components/EvalsView.tsx";
-import type { TeamView } from "../src/wire.ts";
+import { EvalsView } from "../src/components/EvalsView.tsx";import type { TeamView } from "../src/wire.ts";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  items.length = 3;
+  reports.length = 3;
 });
 
 const ago = (days: number) =>
@@ -77,11 +78,11 @@ const serve = () =>
         settings: { enabled: true, maxRunning: 2, dailyUsd: 5, taskUsd: 1 },
         today: { spentUsd: 0, capUsd: 5 },
         counts: {
-          queued: items.length,
+          queued: items.filter((i) => i.state === "queued").length,
           working: 0,
           labelled: 0,
-          needs_human: 0,
-          failed: 0,
+          needs_human: items.filter((i) => i.state === "needs_human").length,
+          failed: items.filter((i) => i.state === "failed").length,
         },
         items: items.filter((i) => !state || i.state === state),
       });
@@ -130,6 +131,29 @@ describe("the filters of the labels list", () => {
     const { container } = open("labels", { range: "4w" });
     await shown(container, "t_build");
     expect(task(container, "t_old")).toBeNull();
+  });
+
+  it.each(["needs_human", "failed"] as const)(
+    "keeps an old %s label whatever the range",
+    async (state) => {
+      items.push({ ...item("t_ask", "builder", 90), state });
+      const { container } = open("labels", {});
+      await shown(container, "t_ask");
+      expect(task(container, "t_old")).toBeTruthy();
+      cleanup();
+      const narrow = open("labels", { range: "4w" });
+      await shown(narrow.container, "t_ask");
+      expect(task(narrow.container, "t_old")).toBeNull();
+    },
+  );
+
+  it("does not say nothing needs you when a failed label is filtered out", async () => {
+    items.push({ ...item("t_ask", "trainer"), state: "failed" });
+    open("labels", { team: "dev" });
+    expect(
+      await screen.findByText("Nothing in these filters needs you."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you.")).toBeNull();
   });
 
   it("says when no labels match the filters", async () => {

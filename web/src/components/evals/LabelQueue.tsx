@@ -495,7 +495,8 @@ export function LabelQueue({
       : `Labelled ${counts.labelled}`,
   };
   const nothing =
-    data.first.counts.needs_human > 0 && outside > 0 ? (
+    data.first.counts.needs_human + data.first.counts.failed > 0 &&
+    outside > 0 ? (
       <p className="ev-empty ev-card">Nothing in these filters needs you.</p>
     ) : (
       <p className="ev-empty ev-card">
