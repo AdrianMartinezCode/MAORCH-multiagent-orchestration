@@ -17,20 +17,23 @@ import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
 import {
   dryRunCommand,
-  FEEDBACK_CLI,
-} from "../../src/features/feedback/adapters/in/cli/cli.ts";
-import {
-  type DryRunReport,
-  type DryRunTranscript,
-  dryRun,
   reportLines,
-} from "../../src/features/feedback/app/dry-run.ts";
+} from "../../src/features/feedback/adapters/in/cli/dry-run.cli.ts";
+import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/feedback.commands.ts";
 import type {
-  ReactionReader,
+  DryRunReport,
+  DryRunTranscript,
+} from "../../src/features/feedback/domain/model/dry-run-report.ts";
+import type { ReactionModel } from "../../src/features/feedback/domain/model/feedback-values.ts";
+import type {
   ReaderInput,
   ReaderOutput,
-} from "../../src/features/feedback/ports/reader.ts";
+} from "../../src/features/feedback/domain/model/reaction-reading.ts";
+import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
+import { TryReactionReaderQuery } from "../../src/features/feedback/queries/try-reaction-reader/try-reaction-reader.query.ts";
+import { TryReactionReaderUseCase } from "../../src/features/feedback/queries/try-reaction-reader/try-reaction-reader.use-case.ts";
 import { main } from "../../src/main/cli-main.ts";
+import { feedbackDryRunModule } from "../../src/main/feedback-dry-run.module.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 
 const T_END = "2026-03-01T10:00:00.000Z";
@@ -43,7 +46,7 @@ function fakeReader(
   answer: (input: ReaderInput) => ReaderOutput | Promise<ReaderOutput>,
 ) {
   const calls: ReaderInput[] = [];
-  const reader: ReactionReader = {
+  const reader: ReactionReaderGateway = {
     async read(input) {
       calls.push(input);
       return answer(input);
@@ -79,6 +82,29 @@ const message = (uuid: string, at: string, text = TEXT) => ({
   prevAt: null,
   text,
 });
+
+/** The use case over a lookup of tasks, as `main` builds it over the database. */
+const dryRun = (
+  {
+    taskOf,
+    reader,
+    model,
+  }: {
+    taskOf: (id: string) => Task | null;
+    reader: ReactionReaderGateway;
+    model: ReactionModel;
+  },
+  transcripts: DryRunTranscript[],
+) =>
+  new TryReactionReaderUseCase(
+    {
+      execute: ({ id }) => {
+        const task = taskOf(id);
+        return task ? [task] : [];
+      },
+    },
+    reader,
+  ).execute(new TryReactionReaderQuery(transcripts, model));
 
 describe("dryRun", () => {
   const tasks = new Map([["t_a", task("t_a")]]);
@@ -432,11 +458,15 @@ describe("pnpm cli feedback reactions dry-run", () => {
     costUsd: 0.0021,
   };
 
-  function io(reader: ReactionReader, extra: { model?: string } = {}) {
+  function io(reader: ReactionReaderGateway, extra: { model?: string } = {}) {
     const out: string[] = [];
     return {
       out,
-      io: { db: dbPath, out: (l: string) => out.push(l), reader, ...extra },
+      io: {
+        out: (l: string) => out.push(l),
+        open: () => feedbackDryRunModule(dbPath, reader),
+        ...extra,
+      },
     };
   }
 

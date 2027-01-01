@@ -17,7 +17,7 @@ import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
 import { enqueue } from "../../support/messages.ts";
-import { approvalApi, taskApi } from "../../support/tasks.ts";
+import { approvalApi, featuresApi, taskApi } from "../../support/tasks.ts";
 
 // A planner that may message the writer but not the editor.
 const chain = () => {
@@ -50,6 +50,7 @@ const chain = () => {
     events,
     clock: systemClock,
     ...hostPorts,
+    features: featuresApi({ store, project }),
     ...projectDeps(project),
     approvals: approvalApi({ store, events }),
     tasks: taskApi({

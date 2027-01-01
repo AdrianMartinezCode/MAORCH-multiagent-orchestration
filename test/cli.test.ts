@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
+import { addRevision } from "./support/plans.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 
 let root: string;
@@ -192,7 +193,8 @@ describe("cli", () => {
 
     function storePlan() {
       const store = new SqliteStore(db);
-      store.plans.revise(
+      addRevision(
+        store.plans,
         "task-1",
         "adaptive-change",
         {
@@ -204,7 +206,8 @@ describe("cli", () => {
         },
         { approval: "pending" },
       );
-      store.plans.revise(
+      addRevision(
+        store.plans,
         "task-1",
         "adaptive-change",
         {

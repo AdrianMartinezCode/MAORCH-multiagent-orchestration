@@ -16,6 +16,7 @@ import { FailTaskUseCase } from "../core/task/commands/fail-task/fail-task.use-c
 import { FailTaskRunUseCase } from "../core/task/commands/fail-task-run/fail-task-run.use-case.ts";
 import { MoveTaskUseCase } from "../core/task/commands/move-task/move-task.use-case.ts";
 import { NotifyTaskCallerUseCase } from "../core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
+import { RecordTaskEventUseCase } from "../core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { RecordTaskToolCallUseCase } from "../core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
 import { SettleTaskRunUseCase } from "../core/task/commands/settle-task-run/settle-task-run.use-case.ts";
 import { StartTaskRunUseCase } from "../core/task/commands/start-task-run/start-task-run.use-case.ts";
@@ -25,13 +26,28 @@ import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-t
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
+import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
+import type { ListLatestTaskEventsPort } from "../core/task/ports/in/list-latest-task-events.port.ts";
+import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
+import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
+import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
+import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
+import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
+import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
+import { ListLatestTaskEventsUseCase } from "../core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
+import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
+import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTaskEventsOfTypeUseCase } from "../core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
+import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
 
@@ -44,7 +60,15 @@ export type TaskLifecycleModule = MessageModule & {
   failTask: FailTaskPort;
   failTaskRun: FailTaskRunPort;
   findThreadTask: FindThreadTaskPort;
+  findTaskChain: FindTaskChainPort;
+  getTask: GetTaskPort;
+  listLatestTaskEvents: ListLatestTaskEventsPort;
+  listRecentTasks: ListRecentTasksPort;
+  listSubtasks: ListSubtasksPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
+  listTasks: ListTasksPort;
   notifyTaskCaller: NotifyTaskCallerPort;
+  recordTaskEvent: RecordTaskEventPort;
   recordTaskToolCall: RecordTaskToolCallPort;
   settleTaskRun: SettleTaskRunPort;
   startTaskRun: StartTaskRunPort;
@@ -100,6 +124,9 @@ export function taskLifecycleModule({
       notifyTaskCaller,
     ),
     chargeTask,
+    // Two reads a server without a gate answers too.
+    getTask: new GetTaskUseCase(tasks),
+    listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
     failTask,
     failTaskRun: new FailTaskRunUseCase(
       tasks,
@@ -113,7 +140,13 @@ export function taskLifecycleModule({
       taskBranches,
     ),
     findThreadTask: new FindThreadTaskUseCase(tasks),
+    findTaskChain: new FindTaskChainUseCase(tasks),
+    listRecentTasks: new ListRecentTasksUseCase(tasks),
+    listSubtasks: new ListSubtasksUseCase(tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+    listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
+    recordTaskEvent: new RecordTaskEventUseCase(tasks),
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,

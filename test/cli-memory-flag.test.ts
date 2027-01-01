@@ -3,11 +3,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { main } from "../src/main/cli-main.ts";
 import type * as RunModule from "../src/main/run.ts";
 import { startStack } from "../src/main/stack.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
-import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, featuresApi, taskPorts } from "./support/tasks.ts";
 
 vi.mock("../src/main/run.ts", async (importActual) => ({
   ...(await importActual<typeof RunModule>()),
@@ -80,6 +82,12 @@ describe("--memory", () => {
           approvals: approvalApi({ store }),
           db,
           ...projectDeps(fsProject(root)),
+          features: featuresApi({ store, project: fsProject(root) }),
+          workflowViews: workflowModule({
+            listSubtasks: new ListSubtasksUseCase(store.tasks),
+            store,
+            ...projectDeps(fsProject(root)),
+          }),
           out: () => {},
         },
         { once: true, memoryDir: "/x/mem" },

@@ -19,21 +19,25 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { DomainError } from "../src/core/shared/domain.error.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
-import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
-import { disable, enable } from "../src/features/plugins/app/enable.ts";
-import { list } from "../src/features/plugins/app/list.ts";
-import { register } from "../src/features/plugins/app/register.ts";
-import { loadableRoots } from "../src/features/plugins/app/roots.ts";
-import { trust, untrust } from "../src/features/plugins/app/trust.ts";
-import { unregister } from "../src/features/plugins/app/unregister.ts";
-import { validate } from "../src/features/plugins/app/validate.ts";
-import { PluginError } from "../src/features/plugins/domain/plugin.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";
+import {
+  disable,
+  enable,
+  list,
+  loadableRoots,
+  type PluginsDeps,
+  register,
+  trust,
+  unregister,
+  untrust,
+  validate,
+} from "./support/plugins.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 
@@ -54,8 +58,8 @@ beforeEach(() => {
   h = new Harness();
   home = mkdtempSync(join(tmpdir(), "plugins-home-"));
   deps = {
-    registry: new FilePluginRegistry(registryFile()),
-    source: new DiskPluginSource({ home }),
+    registry: new FsPluginEntryRepository(registryFile()),
+    source: new FsPluginSourceReader({ home }),
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot: h.root,
     coreAgents: () => [],
@@ -79,12 +83,30 @@ function repo(name = "audio-repo", opts: { code?: boolean } = {}): string {
   return dir;
 }
 
-const refusal = (fn: () => unknown): PluginError => {
+/** The reason each refusal's class stands for. */
+const CODES: Record<string, string> = {
+  NotGitRepoError: "not_git_repo",
+  OutsideHomeError: "outside_home",
+  NoManifestError: "no_manifest",
+  BadManifestError: "bad_manifest",
+  DuplicatePluginError: "duplicate_id",
+  BadWorkspaceError: "bad_workspace",
+  UnknownPluginError: "unknown_plugin",
+  BrokenPluginError: "broken",
+  OpenPluginTasksError: "open_tasks",
+};
+
+const refusal = (
+  fn: () => unknown,
+): DomainError & {
+  code?: string | undefined;
+  tasks?: readonly string[];
+} => {
   try {
     fn();
   } catch (err) {
-    expect(err).toBeInstanceOf(PluginError);
-    return err as PluginError;
+    if (!(err instanceof DomainError)) throw err;
+    return Object.assign(err, { code: CODES[err.name] });
   }
   throw new Error("expected a refusal");
 };

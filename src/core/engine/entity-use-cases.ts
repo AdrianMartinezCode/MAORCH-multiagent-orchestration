@@ -29,6 +29,7 @@ import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
+import type { ReadWorkflowPort } from "../workflow/ports/in/read-workflow.port.ts";
 import type { WorkflowRepository } from "../workflow/ports/out/workflow.repository.ts";
 
 /** What entry points and tool calls ask of the approvals (ADR 0206). */
@@ -78,6 +79,8 @@ export type EntityDeps = {
   agents: AgentUseCases;
   listPlugins: ListPluginsPort;
   workflows: WorkflowRepository;
+  /** What `read_workflow` asks. */
+  readWorkflow: ReadWorkflowPort;
   projectRoot: PluginRoot;
   /** The `agents/` folder. */
   agentsDir: string;

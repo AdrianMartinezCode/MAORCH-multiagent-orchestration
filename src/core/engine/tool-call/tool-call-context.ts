@@ -1,3 +1,4 @@
+import type { FeatureUseCases } from "../../../features/types.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -14,7 +15,6 @@ import type {
   Message,
   NewMessage,
 } from "../../message/domain/model/message.ts";
-import type { AnnounceEndedThreadsPort } from "../../message/ports/in/announce-ended-threads.port.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
@@ -22,7 +22,6 @@ import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
-import type { ApplyTaskChangesPort } from "../../task/ports/in/apply-task-changes.port.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
@@ -44,24 +43,6 @@ export type FeatureToolRepositories = Pick<
   Pick<ThreadReader, "threadMessages"> &
   FeatureRepositories;
 
-/**
- * What the plugin tools of an agent with `manages_plugins` need to reach the
- * registry: the inputs of `pluginsDeps` (ADR 0160). Unset on a server with no
- * registry file.
- */
-export type PluginsEnv = {
-  file: string;
-  serverRoot: string;
-  /** What `plugins remove` reads and commits in (ADR 0154). */
-  store: Transactional & Pick<Repositories, "tasks">;
-  tasks: {
-    applyTaskChanges: ApplyTaskChangesPort;
-    announceEndedThreads: AnnounceEndedThreadsPort;
-  };
-  clock: Clock;
-  events?: EventPublisher;
-};
-
 /** The task of the trigger's thread, read from the store (ADR 0160). */
 export type TaskContext = { id: string; workspace?: string };
 
@@ -78,7 +59,9 @@ export type ToolCallContext = {
   thread: ThreadContext;
   /** Where an `ask` is recorded and a grant used (ADR 0037). */
   approvals: ApprovalUseCases;
-  /** For the tools of features whose entity is not migrated yet (E8, E9); `plugins-env.ts` passes it on too. */
+  /** The use cases of the features, for their tools. */
+  features: FeatureUseCases;
+  /** For the tools of features whose entity is not migrated yet (E8, E9). */
   store: FeatureToolRepositories;
   events?: EventPublisher;
   /** The task reads the task and feedback tools use. */
@@ -98,8 +81,6 @@ export type ToolCallContext = {
   path?: ToolPath;
   /** Records the effects the chain's execute stage performed (ADR 0128). */
   effects?: EffectSink;
-  /** The plugin registry's inputs, for the plugin tools (ADR 0160). */
-  plugins?: PluginsEnv;
   /** The task this turn works on, for the plugin tools (ADR 0160). */
   task?: TaskContext;
 } & Omit<EntityDeps, "agents"> & { agents: TurnAgentQueries };

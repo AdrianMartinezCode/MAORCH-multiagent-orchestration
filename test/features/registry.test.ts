@@ -11,7 +11,6 @@ import {
 } from "../../src/features/adapter-types.ts";
 import {
   buildRegistry,
-  FEATURES,
   isFeatureAction,
   RegistryError,
   registry,
@@ -21,6 +20,7 @@ import type {
   FeatureAction,
   FeatureTool,
 } from "../../src/features/types.ts";
+import { FEATURES } from "../../src/main/feature-list.ts";
 
 const tool = (name: string, kind = name): FeatureTool => ({
   name,

@@ -13,7 +13,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { main } from "../src/main/cli-main.ts";
 import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
@@ -23,6 +23,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
+import { addRevision } from "./support/plans.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 const FIXTURE = join(
@@ -269,7 +270,7 @@ describe("pnpm cli with a registered plugin", () => {
   /** Registers the audio plugin in the registry file next to the database. */
   const register = () => {
     const repo = pluginRepo(home.home);
-    new FilePluginRegistry(join(root, "data", "plugins.json")).write([
+    new FsPluginEntryRepository(join(root, "data", "plugins.json")).write([
       {
         id: "audio",
         path: repo,
@@ -370,7 +371,8 @@ describe("pnpm cli with a registered plugin", () => {
       requestedBy: "human",
       input: "Workflow: audio.flow\n\nAdd a filter",
     });
-    db.plans.revise(
+    addRevision(
+      db.plans,
       task.id,
       "audio.flow",
       {

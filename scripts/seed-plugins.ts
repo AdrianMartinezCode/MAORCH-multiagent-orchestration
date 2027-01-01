@@ -5,7 +5,7 @@
 // (code off) and `faulty` has an agent with an error.
 import { dirname, join } from "node:path";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
@@ -26,7 +26,7 @@ export function seedPlugins(store: Store, db: string): void {
       addedAt: ADDED,
     };
   };
-  new FilePluginRegistry(join(dirname(db), "plugins.json")).write([
+  new FsPluginEntryRepository(join(dirname(db), "plugins.json")).write([
     entry("audio", true),
     entry("video", false),
     // The fixture folder is `broken`; its id is `faulty`, so the index does not read "broken broken".

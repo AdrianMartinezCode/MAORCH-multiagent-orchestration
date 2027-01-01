@@ -37,7 +37,9 @@ import type {
   FeatureDeps,
   FeatureStore,
   FeatureSubscriptions,
+  FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
+import type { FeatureUseCases } from "../../../features/types.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
@@ -82,6 +84,9 @@ export type AppStore = FeatureStore &
 
 export type AppDeps = {
   store: AppStore;
+  /** The use cases of the features. */
+  features: FeatureUseCases;
+  workflowViews: FeatureWorkflowViews;
   /** What the entry points ask about messages and threads, built in `main/`. */
   messages: ThreadPorts & {
     postHumanMessage: PostHumanMessagePort;
@@ -137,8 +142,6 @@ export type AppDeps = {
   taskPollMs?: number;
   /** Where agents' notes live; default `data/memory` under the process root (ADR 0125). */
   memoryRoot?: string;
-  /** The plugin registry file, listed by `GET /api/plugins` (ADR 0154); none lists no plugins. */
-  pluginsFile?: string;
   /** The gate's decisions, rules and trace settings (ADR 0153), built in `main/`. */
   gateQueries: GatePorts;
   /** Where the slow request warning goes; stderr by default. */
@@ -170,6 +173,7 @@ export function createApp(deps: AppDeps): Hono {
     agents: deps.agents,
     listPlugins: deps.listPlugins,
     workflows: deps.workflows,
+    readWorkflow: deps.readWorkflow,
     projectRoot: deps.projectRoot,
     agentsDir,
   };
@@ -254,7 +258,7 @@ export function createApp(deps: AppDeps): Hono {
     readThreadMessages: deps.messages.readThreadMessages,
     cancelThread: deps.tasks.cancelThread,
   });
-  threadRoutes(app, deps.messages, [store, deps.workflows]);
+  threadRoutes(app, deps.messages, deps.workflowViews.listThreadWorkflows);
   metricsRoutes(app, { store, agents: deps.agents });
   gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
@@ -270,8 +274,10 @@ export function createApp(deps: AppDeps): Hono {
       app,
       {
         store,
+        features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        workflowViews: deps.workflowViews,
         subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
@@ -283,13 +289,7 @@ export function createApp(deps: AppDeps): Hono {
         ...(deps.cancels && { cancels: deps.cancels }),
         ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
       },
-      {
-        agentsDir,
-        ...withMemory,
-        ...(deps.pluginsFile !== undefined && {
-          pluginsFile: deps.pluginsFile,
-        }),
-      },
+      { agentsDir, ...withMemory },
     );
   }
   dbRoutes(app, { store });
@@ -317,6 +317,7 @@ export function createApp(deps: AppDeps): Hono {
     }
     return handleAgentbus(c.req.raw, turn, {
       store,
+      features: deps.features,
       tasks: deps.tasks,
       gate,
       approvals: deps.approvals,
@@ -325,9 +326,6 @@ export function createApp(deps: AppDeps): Hono {
       ids: deps.ids,
       clock: deps.clock,
       ...(deps.cancels && { cancels: deps.cancels }),
-      ...(deps.pluginsFile !== undefined && {
-        pluginsFile: deps.pluginsFile,
-      }),
     });
   });
 
@@ -344,8 +342,10 @@ export function createApp(deps: AppDeps): Hono {
       `external:${external.name}`,
       {
         store,
+        features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        workflowViews: deps.workflowViews,
         subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
@@ -355,9 +355,6 @@ export function createApp(deps: AppDeps): Hono {
         ids: deps.ids,
         events,
         ...(deps.cancels && { cancels: deps.cancels }),
-        ...(deps.pluginsFile !== undefined && {
-          pluginsFile: deps.pluginsFile,
-        }),
         ...(deps.worktreesDir !== undefined && {
           worktreesDir: deps.worktreesDir,
         }),

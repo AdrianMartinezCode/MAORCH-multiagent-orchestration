@@ -15,7 +15,7 @@ import {
   instanceWorktrees,
 } from "../src/adapters/out/git/worktree.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import { memoryDir } from "../src/features/memory/app/names.ts";
+import { memoryDir } from "../src/features/memory/domain/model/topic-name.ts";
 import { gitRepo } from "./git.ts";
 import { fsProject } from "./support/agents.ts";
 

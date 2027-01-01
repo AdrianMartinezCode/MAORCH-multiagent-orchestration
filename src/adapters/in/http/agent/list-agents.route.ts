@@ -4,7 +4,6 @@ import type { ListAgentListingsPort } from "../../../../core/agent/ports/in/list
 import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
 import type { EntityDeps } from "../../../../core/engine/entity-use-cases.ts";
 import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
@@ -19,6 +18,10 @@ import {
   runState,
   shownState,
 } from "../../../../core/turn/domain/model/live-turn.ts";
+import {
+  agentSteps,
+  type WorkflowFolder,
+} from "../../../../core/workflow/domain/model/workflow-listing.ts";
 import {
   type AgentResponse,
   agentResponse,
@@ -59,6 +62,16 @@ export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
       pending: pending[id] ?? 0,
     });
     const listing = deps.workflows.workflows();
+    // Every attached folder, read once.
+    const folders = new Map<string, WorkflowFolder>();
+    for (const { dir, attachedBy } of listing.workflows) {
+      if (attachedBy.length === 0) continue;
+      try {
+        folders.set(dir, { workflow: deps.workflows.workflow(dir) });
+      } catch (err) {
+        folders.set(dir, { broken: String(err) });
+      }
+    }
     const row = (agent: AgentListing): AgentResponse => {
       // Absent for core's agents; set for a plugin's, also when it fails to load.
       const plugin = agent.pluginId;
@@ -80,12 +93,7 @@ export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
           route === "provider" && model
             ? deps.findModelKind?.execute(new FindModelKindQuery(model))
             : undefined,
-        workflows: agentSteps(
-          listing,
-          (dir) => deps.workflows.workflow(dir),
-          id,
-          team,
-        ),
+        workflows: agentSteps(listing, folders, id, team),
         reaches: reaches[id] ?? [],
         handsTasksTo: handsTasks[id] ?? [],
         run: shown(id),

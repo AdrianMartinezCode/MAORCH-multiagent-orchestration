@@ -8,18 +8,19 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { taskGateFacts } from "../src/core/engine/task-tools/prepare-task.ts";
 import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
-import { taskContextOf } from "../src/core/engine/tool-call/plugins-env.ts";
 import { runTool } from "../src/core/engine/tool-call/run-tool.ts";
+import { taskContextOf } from "../src/core/engine/tool-call/task-context.ts";
 import { newEffectSink } from "../src/core/engine/tool-call/tool-call-chain.ts";
 import { FindThreadTaskQuery } from "../src/core/task/queries/find-thread-task/find-thread-task.query.ts";
 import { FindThreadTaskUseCase } from "../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
-import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/mcp/tools.ts";
+import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/turn/plugin.tools.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { ALLOW, World } from "./chain/world.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+import { fsProject } from "./support/agents.ts";
 import { seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { featuresApi } from "./support/tasks.ts";
 
 const SIX = [
   "land_plugin",
@@ -65,13 +66,11 @@ function onb(workspace?: string, id = "t_onb00001") {
     agent: "onb",
     thread: `task:${id}`,
   });
-  made.ctx.plugins = {
-    file: join(world.root, "plugins.json"),
-    serverRoot: world.root,
+  made.ctx.features = featuresApi({
     store: world.store,
-    tasks: taskPorts(world.store),
-    clock: made.ctx.clock,
-  };
+    project: fsProject(world.agentsDir, []),
+    pluginsFile: join(world.root, "plugins.json"),
+  });
   made.ctx.task = { id, ...(workspace && { workspace }) };
   if (!world.store.tasks.get(id)) {
     seedTask(world.store.tasks, {

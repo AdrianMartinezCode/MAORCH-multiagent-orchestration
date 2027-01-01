@@ -21,6 +21,7 @@ import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-t
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
+import type { FeatureToolRepositories } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
@@ -31,14 +32,26 @@ import type { EventSubscriber } from "../../src/core/shared/event.subscriber.ts"
 import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
+import type { CreateTaskPort } from "../../src/core/task/ports/in/create-task.port.ts";
 import type { TaskBranchReader } from "../../src/core/task/ports/out/task-branch.reader.ts";
+import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
+import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
+import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
+import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
+import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
+import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTaskEventsOfTypeUseCase } from "../../src/core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
+import type { NoteReviewerGateway } from "../../src/features/feedback/ports/out/note-reviewer.gateway.ts";
+import type { FeatureUseCases } from "../../src/features/types.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
 import {
@@ -48,6 +61,7 @@ import {
   engineModule,
 } from "../../src/main/engine.module.ts";
 import { externalCallerModule } from "../../src/main/external-caller.module.ts";
+import { featureUseCases } from "../../src/main/features.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import {
   type MessageEntries,
@@ -67,6 +81,7 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
+import { workflowModule } from "../../src/main/workflow.module.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
 
@@ -234,6 +249,7 @@ export const subscriptionsApi = (
   },
 ) =>
   subscriptionModule({
+    findTaskChain: new FindTaskChainUseCase(whole(store).tasks),
     store: whole(store),
     clock,
     checkAgentExists,
@@ -340,6 +356,69 @@ export const decideApproval = (
   ).execute(new DecideApprovalCommand(by, id, approve, reason));
 };
 
+/** The two task ports a feature cancels through. */
+export const cancellingPorts = (
+  store: FeatureToolRepositories,
+  events?: EventPublisher,
+) => {
+  const { applyTaskChanges, announceEndedThreads } = taskPorts(
+    store as Store,
+    events,
+  );
+  return { applyTaskChanges, announceEndedThreads };
+};
+
+/** The use cases of every feature over `store`, as `main` builds them. */
+export const featuresApi = ({
+  store,
+  project,
+  memoryRoot,
+  pluginsFile,
+  noteReviewer,
+  createTask = {
+    // No gate here, so nothing may start a task unless the test says how.
+    execute: () => Promise.reject(new Error("featuresApi starts no task")),
+  },
+}: {
+  store: FeatureDeps["store"];
+  project: TestProject;
+  memoryRoot?: string;
+  pluginsFile?: string;
+  createTask?: CreateTaskPort;
+  noteReviewer?: NoteReviewerGateway | undefined;
+}): FeatureUseCases =>
+  featureUseCases({
+    ...(pluginsFile !== undefined && { pluginsFile }),
+    store,
+    ...projectDeps(project),
+    clock: systemClock,
+    ids: systemIds,
+    findTaskChain: new FindTaskChainUseCase(store.tasks),
+    findThreadTask: new FindThreadTaskUseCase(store.tasks),
+    listRecentTasks: new ListRecentTasksUseCase(store.tasks),
+    listSubtasks: new ListSubtasksUseCase(store.tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(store.tasks),
+    recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
+    listTasks: new ListTasksUseCase(whole(store).tasks),
+    ...cancellingPorts(store),
+    getTask: new GetTaskUseCase(store.tasks),
+    createTask,
+    noteReviewer,
+    chargeTask: chargeTaskApi(store),
+    listLatestTaskEvents: new ListLatestTaskEventsUseCase(store.tasks),
+    listPendingApprovals: new ListPendingApprovalsUseCase(store.approvals),
+    grantApproval: approvalApi({
+      store,
+      events: new EventBus(),
+      clock: systemClock,
+      ids: systemIds,
+    }).grant,
+    ...(memoryRoot !== undefined && { memoryRoot }),
+  });
+
+export const chargeTaskApi = (store: FeatureDeps["store"]) =>
+  new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
+
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
@@ -347,15 +426,32 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   EntityDeps & {
     tasks: TaskModule & QuestionModule & CancellingModule;
     approvals: ApprovalUseCases;
+    workflowViews: FeatureDeps["workflowViews"];
     subscriptions: SubscriptionModule;
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
+    features: FeatureUseCases;
   } => {
   const tasks = taskApi(deps);
+  const entities = projectDeps(deps.project);
+  const approvals = approvalApi(deps);
   return {
-    ...projectDeps(deps.project),
+    ...entities,
+    features: featureUseCases({
+      ...entities,
+      ...tasks,
+      chargeTask: chargeTaskApi(deps.store),
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
+      ...deps,
+    }),
     ...deps,
     tasks,
-    approvals: approvalApi(deps),
+    approvals,
+    workflowViews: workflowModule({
+      ...entities,
+      ...deps,
+      listSubtasks: tasks.listSubtasks,
+    }),
     subscriptions: subscriptionsApi(
       deps.store,
       projectDeps(deps.project).agents.exists,

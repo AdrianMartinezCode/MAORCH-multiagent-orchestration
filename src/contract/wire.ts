@@ -14,36 +14,22 @@ export type { InstanceMetrics } from "../core/turn/domain/model/instance-metrics
 export type { LiveTurn } from "../core/turn/domain/model/live-turn.ts";
 export type { TurnMetrics } from "../core/turn/domain/model/turn-metrics.ts";
 
-import type { MemoryView } from "../features/memory/app/view.ts";
+import type { MemoryView } from "../features/memory/domain/model/agent-memory.ts";
 
-export type { MemoryOverview } from "../features/memory/app/overview.ts";
-export type { MemoryTopicView } from "../features/memory/app/view.ts";
+export type { MemoryTopicView } from "../features/memory/domain/model/agent-memory.ts";
+export type { MemoryOverview } from "../features/memory/domain/model/memory-overview.ts";
 export type {
   ClaudeIndexEntry,
   ClaudeNote,
   ClaudeNotes,
-} from "../features/memory/ports/claude-notes.ts";
+} from "../features/memory/domain/model/personal-notes.ts";
 
 import type { AgentDetails as CoreAgentDetails } from "./views.ts";
 
 /** `GET /api/agents/:id` with the views features add to it (ADR 0132). */
 export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 
-// The verification-loop kind's view (ADR 0119).
-export type {
-  Finding,
-  LoopIteration,
-  LoopOutcome,
-  LoopRunView,
-  Verdict,
-  VerifierCheck,
-} from "../core/app/queries/verification-loop-runs.ts";
-export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
-export type {
-  LoopFile,
-  LoopSettings,
-} from "../core/domain/workflows/kinds/verification-loop.ts";
 export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
 export type {
   Message as Envelope,
@@ -60,13 +46,29 @@ export type {
   SubagentUse,
 } from "../core/turn/domain/model/subagent.ts";
 export type { TurnStep } from "../core/turn/domain/model/turn-step.ts";
+export type {
+  LoopFile,
+  LoopSettings,
+} from "../core/workflow/domain/model/kinds/verification-loop.ts";
+// The verification-loop kind's view (ADR 0119).
+export type {
+  LoopIteration,
+  LoopOutcome,
+  LoopRunView,
+  VerificationLoopView,
+  VerifierCheck,
+} from "../core/workflow/domain/model/loop-run.ts";
+export type {
+  Finding,
+  Verdict,
+} from "../core/workflow/domain/model/loop-verdict.ts";
 // The adaptive kind's plan view (ADR 0120).
 export type {
   AdaptiveKindView,
   PlanStepView,
   PlanView,
-} from "../features/plans/app/plan-view.ts";
-export type { PluginView } from "../features/plugins/app/list.ts";
+} from "../features/plans/domain/model/plan-progress.ts";
+export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
 export type { DbTable, TablePage } from "../ports/store/browse.ts";
 export type { LogRow } from "../ports/store/log.ts";
 export type {
@@ -81,7 +83,7 @@ export type {
   SeriesPoint,
 } from "../ports/store/metrics.ts";
 
-import type { PluginView as ListedPlugin } from "../features/plugins/app/list.ts";
+import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";
 
 /** `GET /api/plugins`: the shape of `PluginListingView` in the plugins feature's route. */
 export type PluginListing = { plugins: ListedPlugin[] };

@@ -1,13 +1,13 @@
 // Messages and threads over HTTP. `app.ts` mounts the three groups at
 // different places, which keeps the order of its routes.
 import type { Hono } from "hono";
-import { RunReader } from "../../../../core/app/queries/workflow-runs.ts";
 import type { GetThreadGraphPort } from "../../../../core/message/ports/in/get-thread-graph.port.ts";
 import type { GetThreadMetricsPort } from "../../../../core/message/ports/in/get-thread-metrics.port.ts";
 import type { ListSubagentRunsPort } from "../../../../core/message/ports/in/list-subagent-runs.port.ts";
 import type { ListThreadsPort } from "../../../../core/message/ports/in/list-threads.port.ts";
 import type { ReadConversationPort } from "../../../../core/message/ports/in/read-conversation.port.ts";
 import type { ReadThreadMessagesPort } from "../../../../core/message/ports/in/read-thread-messages.port.ts";
+import type { ListThreadWorkflowsPort } from "../../../../core/workflow/ports/in/list-thread-workflows.port.ts";
 import { getThreadGraphRoute } from "./get-thread-graph.route.ts";
 import { getThreadMetricsRoute } from "./get-thread-metrics.route.ts";
 import { listSubagentRunsRoute } from "./list-subagent-runs.route.ts";
@@ -30,9 +30,9 @@ export type ThreadPorts = {
 export function threadRoutes(
   app: Hono,
   threads: ThreadPorts,
-  runs: ConstructorParameters<typeof RunReader>,
+  listThreadWorkflows: ListThreadWorkflowsPort,
 ): void {
-  listThreadsRoute(app, threads.listThreads, () => new RunReader(...runs));
+  listThreadsRoute(app, threads.listThreads, listThreadWorkflows);
   getThreadGraphRoute(app, threads.getThreadGraph);
   listSubagentRunsRoute(app, threads.listSubagentRuns);
   getThreadMetricsRoute(app, threads.getThreadMetrics);

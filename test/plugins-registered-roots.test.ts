@@ -4,10 +4,16 @@
 // "no agent" (docs/research/project-plugins/first-run.md).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
-import { registeredRoots } from "../src/features/plugins/adapters/out/fs/wiring.ts";
-import type { PluginEntry } from "../src/features/plugins/domain/plugin.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import type { PluginEntry } from "../src/features/plugins/domain/model/plugin.ts";
+import { ListLoadableRootsQuery } from "../src/features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
+import { pluginRootModule } from "../src/main/plugin-root.module.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+
+const registeredRoots = (file: string, serverRoot: string) =>
+  pluginRootModule({ file, serverRoot }).listLoadableRoots.execute(
+    new ListLoadableRootsQuery(),
+  );
 
 const entry = (over: Partial<PluginEntry>): PluginEntry => ({
   id: "audio",
@@ -23,7 +29,7 @@ function withRegistry(entries: (repo: string) => PluginEntry[]) {
   const { home, drop } = tempHome();
   const repo = pluginRepo(home);
   const file = join(home, "plugins.json");
-  new FilePluginRegistry(file).write(entries(repo));
+  new FsPluginEntryRepository(file).write(entries(repo));
   return { home, repo, file, drop };
 }
 

@@ -1,9 +1,9 @@
+import type { PluginRoots } from "../../../core/plugin/domain/model/plugin-root.ts";
+import type { Workflow } from "../../../core/workflow/domain/model/workflow.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
-} from "../../../core/domain/workflows/listing.ts";
-import type { Workflow } from "../../../core/domain/workflows/workflow.ts";
-import type { PluginRoots } from "../../../core/plugin/domain/model/plugin-root.ts";
+} from "../../../core/workflow/domain/model/workflow-listing.ts";
 import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
 import { definitionFolders } from "./definition-folders.ts";
 import { listWorkflows } from "./workflow-listing.ts";

@@ -1,14 +1,14 @@
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
+import {
+  findSub,
+  type Workflow,
+} from "../../../src/core/workflow/domain/model/workflow.ts";
 import {
   stepsOf,
   type WorkflowListing,
   type WorkflowStep,
-} from "../../../src/core/domain/workflows/listing.ts";
-import { workflowFileEntry } from "../../../src/core/domain/workflows/router.ts";
-import {
-  findSub,
-  type Workflow,
-} from "../../../src/core/domain/workflows/workflow.ts";
-import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
+} from "../../../src/core/workflow/domain/model/workflow-listing.ts";
+import { workflowFileEntry } from "../../../src/core/workflow/domain/model/workflow-router.ts";
 import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
 
 /** A dir with no workflow given is one that fails to load. */

@@ -15,25 +15,25 @@ import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
 import { featureContext } from "../src/features/context.ts";
-import {
-  type MemoryToolContext,
-  type RememberAction,
-  runMemoryTool,
-} from "../src/features/memory/app/act.ts";
+import type { RememberAction } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import {
   matchingNotes,
   removeNote,
-  writeTopic,
-} from "../src/features/memory/app/files.ts";
+} from "../src/features/memory/domain/model/topic.ts";
 import {
   checkTopic,
+  sanitizeKey,
+} from "../src/features/memory/domain/model/topic-name.ts";
+import type { Store } from "../src/ports/store/store.ts";
+import {
+  type MemoryToolContext,
   memoryDir,
   projectKey,
-  sanitizeKey,
-} from "../src/features/memory/app/names.ts";
-import { renderMemory } from "../src/features/memory/app/render.ts";
-import { projectOf } from "../src/features/memory/app/scope.ts";
-import type { Store } from "../src/ports/store/store.ts";
+  projectOf,
+  renderMemory,
+  runMemoryTool,
+  writeTopic,
+} from "./support/memory.ts";
 
 let root: string;
 let agentDir: string;
@@ -97,20 +97,23 @@ describe("matchingNotes and removeNote", () => {
 
   it("removes only the note whose whole text is quoted", () => {
     const topic = topicOf(short, long);
-    expect(removeNote(topic, short)).toEqual([short]);
-    expect(topic.notes).toEqual([long]);
+    const left = removeNote(topic, short);
+    expect(left.hits).toEqual([short]);
+    expect(left.topic.notes).toEqual([long]);
   });
 
   it("removes exactly one of two identical notes", () => {
     const topic = topicOf(short, short);
-    expect(removeNote(topic, short)).toEqual([short]);
-    expect(topic.notes).toEqual([short]);
+    const left = removeNote(topic, short);
+    expect(left.hits).toEqual([short]);
+    expect(left.topic.notes).toEqual([short]);
   });
 
   it("refuses a partial quote that several notes contain", () => {
     const topic = topicOf(short, long);
-    expect(removeNote(topic, "pnpm")).toEqual([short, long]);
-    expect(topic.notes).toEqual([short, long]);
+    const left = removeNote(topic, "pnpm");
+    expect(left.hits).toEqual([short, long]);
+    expect(left.topic.notes).toEqual([short, long]);
   });
 });
 

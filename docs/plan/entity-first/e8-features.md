@@ -23,7 +23,7 @@ Same method as [E2](e2-task.md) to [E7](e7-turn-engine.md). No behaviour change.
 | `features/plugins/app/*` | one command or query per operation: `register`, `unregister`, `enable`, `disable`, `trust`, `untrust`, `scaffold`; `list`, `validate`, `get-format`, `list-loadable-roots`; `core/app/plugins-env.ts` goes |
 | `features/memory/app/{act,changes,notes,import,overview}` | `commands/{remember-note,forget-note,propose-change,confirm-change,reject-change,import-notes}`, `queries/{recall-topic,list-notes,get-note,get-memory-overview,get-agent-memory}`; topics, names, limits and rendering in `domain/model/` |
 | `features/feedback/app/*` | `commands/{give-feedback,rate-subtask,amend-memory,resolve-feedback,read-reactions,record-reaction,review-note}`, `queries/{get-feedback,list-feedback}`; the prompts and parsers in `domain/model/` |
-| `ports/*.ts` of a feature | `ports/out/<name>.<kind>.ts`: `PlanRepository`, `FeedbackRepository`, `NoteChangeRepository`, `TopicRepository`, `PluginRegistry…` named by kind (`PluginRepository`, `PluginSourceReader`), `ReactionReaderGateway`, `NoteReviewerGateway` |
+| `ports/*.ts` of a feature | `ports/out/<name>.<kind>.ts`: `PlanRepository`, `FeedbackRepository`, `NoteChangeRepository`, `TopicRepository`, `PluginEntryRepository`, `PluginSourceReader`, `ReactionReaderGateway`, `NoteReviewerGateway` |
 
 A tool that an agent calls in a turn sits in the feature's `adapters/in/turn/<feature>.tools.ts`. It keeps its hand-written schema, texts and order, reads its arguments, asks one use case and answers with text. The rules a tool declares for the gate (`term`, `facts`, `prepare`) stay beside it.
 

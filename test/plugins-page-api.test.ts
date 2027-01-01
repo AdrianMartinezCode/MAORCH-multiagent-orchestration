@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
@@ -41,7 +41,7 @@ const entry = (id: string, path: string, trustedHash = "") => ({
 function appOver(entries: ReturnType<typeof entry>[], memoryRoot?: string) {
   const file = join(h.root, "data", "plugins.json");
   mkdirSync(join(h.root, "data"), { recursive: true });
-  new FilePluginRegistry(file).write(entries);
+  new FsPluginEntryRepository(file).write(entries);
   const agentsDir = join(h.root, "agents");
   const roots: PluginRoot[] = entries.map((e) => ({
     definitionsDir: join(e.path, ".agentbus"),

@@ -1,8 +1,8 @@
 import type { Hono } from "hono";
 import type { LoadTeamsPort } from "../../../../core/agent/ports/in/load-teams.port.ts";
 import { LoadTeamsQuery } from "../../../../core/agent/queries/load-teams/load-teams.query.ts";
-import { attachedNames } from "../../../../core/domain/workflows/listing.ts";
 import type { EntityDeps } from "../../../../core/engine/entity-use-cases.ts";
+import { attachedNames } from "../../../../core/workflow/domain/model/workflow-listing.ts";
 import { teamResponse } from "./team.response.ts";
 
 /**
