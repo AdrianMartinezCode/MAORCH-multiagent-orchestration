@@ -4,6 +4,8 @@
 
 import type { CheckAgentExistsPort } from "../../../../core/agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { Clock } from "../../../../core/shared/clock.ts";
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { RecordTaskEventCommand } from "../../../../core/task/commands/record-task-event/record-task-event.command.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListSubtasksPort } from "../../../../core/task/ports/in/list-subtasks.port.ts";
@@ -11,9 +13,13 @@ import type { RecordTaskEventPort } from "../../../../core/task/ports/in/record-
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import { InvalidPlanError } from "../../domain/errors/invalid-plan.error.ts";
-import type { StepStatus, StoredPlan } from "../../domain/model/plan.ts";
+import {
+  revisePlan,
+  type StepStatus,
+  type StoredPlan,
+} from "../../domain/model/plan.ts";
 import { approvalFor, checkPlan } from "../../domain/model/plan-check.ts";
-import { readDraft, sameAsRevision } from "../../domain/model/plan-draft.ts";
+import { sameAsRevision } from "../../domain/model/plan-draft.ts";
 import {
   type PlanView,
   planView,
@@ -28,19 +34,18 @@ import type { SetPlanCommand } from "./set-plan.command.ts";
 
 export class SetPlanUseCase implements SetPlanPort {
   constructor(
-    private readonly plans: PlanRepository,
+    private readonly plans: Pick<PlanRepository, "get" | "addRevision">,
     private readonly findTaskChain: FindTaskChainPort,
     private readonly listSubtasks: ListSubtasksPort,
     private readonly recordTaskEvent: RecordTaskEventPort,
     private readonly agentExists: CheckAgentExistsPort,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Clock,
   ) {}
 
   execute(command: SetPlanCommand): SetPlanResult {
-    const { taskId, workflow, settings, by, args } = command;
+    const { taskId, workflow, settings, by, draft } = command;
     const plan = this.plans.get(taskId);
-    const read = readDraft(args);
-    if ("errors" in read) throw new InvalidPlanError(read.errors);
-    const { draft } = read;
     const last = plan?.revisions.at(-1);
     if (plan && last && sameAsRevision(draft, last)) {
       return { outcome: "unchanged", view: this.view(plan, command) };
@@ -59,19 +64,24 @@ export class SetPlanUseCase implements SetPlanPort {
       statuses,
     });
     if (errors.length > 0) throw new InvalidPlanError(errors);
-    const stored = this.plans.revise(
+    const next = revisePlan(plan, {
       taskId,
       workflow,
-      { ...draft, by },
-      approvalFor(draft, settings, plan ?? undefined),
-    );
-    this.recordTaskEvent.execute(
-      new RecordTaskEventCommand(taskId, "plan.updated", {
-        version: stored.version,
-        approval: stored.approval,
-        by,
-      }),
-    );
+      revision: { ...draft, by },
+      approval: approvalFor(draft, settings, plan ?? undefined),
+      at: new Date(this.clock.now()).toISOString(),
+    });
+    const stored = this.unitOfWork.run(() => {
+      const saved = this.plans.addRevision(next);
+      this.recordTaskEvent.execute(
+        new RecordTaskEventCommand(taskId, "plan.updated", {
+          version: saved.version,
+          approval: saved.approval,
+          by,
+        }),
+      );
+      return saved;
+    });
     return { outcome: "stored", view: this.view(stored, command) };
   }
 

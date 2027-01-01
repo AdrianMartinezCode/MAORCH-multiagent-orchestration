@@ -1,4 +1,5 @@
 import type { AdaptiveSettings } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
+import type { PlanDraft } from "../../domain/model/plan-draft.ts";
 
 export class SetPlanCommand {
   constructor(
@@ -7,7 +8,6 @@ export class SetPlanCommand {
     readonly workflow: string,
     readonly settings: AdaptiveSettings,
     readonly by: string,
-    /** The draft as the tool was called with it. */
-    readonly args: Record<string, unknown>,
+    readonly draft: PlanDraft,
   ) {}
 }

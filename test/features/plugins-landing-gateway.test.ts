@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { worktreeName } from "../../src/adapters/out/git/worktree.ts";
-import { RefusedError } from "../../src/core/shared/refused.error.ts";
 import { GitPluginLandingGateway } from "../../src/features/plugins/adapters/out/git/git-plugin-landing.gateway.ts";
+import { LandingGitError } from "../../src/features/plugins/domain/errors/landing-git.error.ts";
 
 let dir: string;
 let sha: string;
@@ -116,7 +116,7 @@ describe("GitPluginLandingGateway", () => {
   it("turns a git failure into a refusal that names what failed", () => {
     rmSync(join(dir, ".git"), { recursive: true });
     const read = () => gateway.read("branch", at());
-    expect(read).toThrow(RefusedError);
+    expect(read).toThrow(LandingGitError);
     expect(read).toThrow("land_plugin: reading the checkout's branch failed:");
   });
 });

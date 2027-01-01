@@ -47,6 +47,7 @@ import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.us
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTaskEventsOfTypeUseCase } from "../../src/core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { NoteReviewerGateway } from "../../src/features/feedback/ports/out/note-reviewer.gateway.ts";
@@ -248,6 +249,7 @@ export const subscriptionsApi = (
   },
 ) =>
   subscriptionModule({
+    findTaskChain: new FindTaskChainUseCase(whole(store).tasks),
     store: whole(store),
     clock,
     checkAgentExists,
@@ -395,6 +397,7 @@ export const featuresApi = ({
     findThreadTask: new FindThreadTaskUseCase(store.tasks),
     listRecentTasks: new ListRecentTasksUseCase(store.tasks),
     listSubtasks: new ListSubtasksUseCase(store.tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(store.tasks),
     recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
     listTasks: new ListTasksUseCase(whole(store).tasks),
     ...cancellingPorts(store),
@@ -444,7 +447,11 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     ...deps,
     tasks,
     approvals,
-    workflowViews: workflowModule({ ...entities, ...deps }),
+    workflowViews: workflowModule({
+      ...entities,
+      ...deps,
+      listSubtasks: tasks.listSubtasks,
+    }),
     subscriptions: subscriptionsApi(
       deps.store,
       projectDeps(deps.project).agents.exists,

@@ -288,6 +288,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     events,
   });
   const subscriptions = subscriptionModule({
+    findTaskChain: tasks.findTaskChain,
     store,
     clock,
     checkAgentExists: entities.agents.exists,
@@ -309,6 +310,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     findThreadTask: tasks.findThreadTask,
     listRecentTasks: tasks.listRecentTasks,
     listSubtasks: tasks.listSubtasks,
+    listTaskEventsOfType: tasks.listTaskEventsOfType,
     recordTaskEvent: tasks.recordTaskEvent,
     listTasks: tasks.listTasks,
     applyTaskChanges: lifecycle.applyTaskChanges,
@@ -326,6 +328,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...(listLoadableRoots && { listLoadableRoots }),
   });
   const workflowViews = workflowModule({
+    listSubtasks: tasks.listSubtasks,
     store,
     workflows: entities.workflows,
     agentsDir,

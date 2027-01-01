@@ -1,6 +1,8 @@
 // What a landing would land: the checkout (the task's stored workspace), the
 // caller's task branch and its commit, which the approval then names.
-import { RefusedError } from "../../../../core/shared/refused.error.ts";
+import { LandingGitError } from "../../domain/errors/landing-git.error.ts";
+import { MissingLandingBranchError } from "../../domain/errors/missing-landing-branch.error.ts";
+import { NoLandingWorkspaceError } from "../../domain/errors/no-landing-workspace.error.ts";
 import {
   type LandArgs,
   missingBranch,
@@ -21,12 +23,12 @@ export class FindLandingUseCase implements FindLandingPort {
   execute(query: FindLandingQuery): LandArgs {
     const { agentId, threadId, branch, checkout } = query;
     if (checkout === undefined) {
-      throw new RefusedError(NO_WORKSPACE, "invalid");
+      throw new NoLandingWorkspaceError(NO_WORKSPACE);
     }
     const source = this.taskBranch(agentId, threadId);
     const sha = this.gateway.branchHead(checkout, source);
     if (sha === undefined) {
-      throw new RefusedError(missingBranch(source, checkout), "invalid");
+      throw new MissingLandingBranchError(missingBranch(source, checkout));
     }
     return { branch, checkout, sha };
   }
@@ -35,7 +37,7 @@ export class FindLandingUseCase implements FindLandingPort {
     try {
       return this.gateway.taskBranch(agentId, threadId);
     } catch (e) {
-      throw new RefusedError(`land_plugin: ${(e as Error).message}`, "invalid");
+      throw new LandingGitError(`land_plugin: ${(e as Error).message}`);
     }
   }
 }

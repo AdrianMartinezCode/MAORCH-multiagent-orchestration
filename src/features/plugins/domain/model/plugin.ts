@@ -4,27 +4,36 @@ import { isAbsolute, relative, resolve } from "node:path";
 import type { PluginRoot } from "../../../../core/plugin/domain/model/plugin-root.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { TaskChange } from "../../../../core/task/domain/model/task-change.ts";
-import { PluginError } from "../errors/plugin.error.ts";
+import { BadWorkspaceError } from "../errors/bad-workspace.error.ts";
+import { BrokenPluginError } from "../errors/broken-plugin.error.ts";
+import { DuplicatePluginError } from "../errors/duplicate-plugin.error.ts";
+import { NotGitRepoError } from "../errors/not-git-repo.error.ts";
+import { OpenPluginTasksError } from "../errors/open-plugin-tasks.error.ts";
+import { OutsideHomeError } from "../errors/outside-home.error.ts";
+import { UnknownPluginError } from "../errors/unknown-plugin.error.ts";
 
 /** One line of `data/plugins.json`: a repo this server loads a plugin from. */
 export type PluginEntry = {
   /** The manifest's id when it was registered; unique. */
-  id: string;
+  readonly id: string;
   /** The repo's folder, absolute. */
-  path: string;
-  enabled: boolean;
+  readonly path: string;
+  readonly enabled: boolean;
   /** The hash of the plugin's code the human trusted; "" while untrusted. */
-  trustedHash: string;
+  readonly trustedHash: string;
   /** Allowed workspaces, absolute; the repo itself by default. */
-  workspaces: string[];
-  addedAt: string;
+  readonly workspaces: readonly string[];
+  readonly addedAt: string;
 };
 
 /** Whether the plugin's code is trusted: none pinned, the pinned one, or one that no longer matches. */
 export type Trust = "none" | "current" | "stale";
 
 /** What the disk holds of a registered repo: its folder and its plugin.md. */
-export type RepoPresence = { repo: boolean; manifest: boolean };
+export type RepoPresence = {
+  readonly repo: boolean;
+  readonly manifest: boolean;
+};
 
 /** The folder a repo's plugin lives in. */
 export const definitionsDirOf = (repo: string): string =>
@@ -53,7 +62,7 @@ export const rootOf = (entry: PluginEntry, serverRoot: string): PluginRoot => ({
 /** The entry with `id`, or a refusal. */
 export function entryOf(entries: PluginEntry[], id: string): PluginEntry {
   const entry = entries.find((e) => e.id === id);
-  if (!entry) throw new PluginError("unknown_plugin", `no plugin '${id}'`);
+  if (!entry) throw new UnknownPluginError(`no plugin '${id}'`);
   return entry;
 }
 
@@ -70,18 +79,12 @@ export const withoutEntry = (
 
 export function requireGitRepo(path: string, isGitRepo: boolean): void {
   if (isGitRepo) return;
-  throw new PluginError(
-    "not_git_repo",
-    `${path} is not a git repo: only a git repo can be registered`,
-  );
+  throw new NotGitRepoError(path);
 }
 
 export function requireInsideHome(path: string, insideHome: boolean): void {
   if (insideHome) return;
-  throw new PluginError(
-    "outside_home",
-    `${path} is outside the home folder: only a repo under ~ can be registered`,
-  );
+  throw new OutsideHomeError(path);
 }
 
 /** The allowed workspaces, absolute: `requested` (default the repo), each inside `repo`. */
@@ -90,10 +93,7 @@ export function workspacesIn(repo: string, requested?: string[]): string[] {
     const abs = resolve(repo, w);
     const rel = relative(repo, abs);
     if (rel.startsWith("..") || isAbsolute(rel)) {
-      throw new PluginError(
-        "bad_workspace",
-        `workspace ${w} is outside the repo ${repo}`,
-      );
+      throw new BadWorkspaceError(w, repo);
     }
     return abs;
   });
@@ -106,8 +106,7 @@ export function registration(
 ): PluginEntry {
   const same = entries.find((e) => e.id === req.id || e.path === req.path);
   if (same) {
-    throw new PluginError(
-      "duplicate_id",
+    throw new DuplicatePluginError(
       same.id === req.id
         ? `a plugin with id '${req.id}' is already registered from ${same.path}`
         : `${req.path} is already registered as '${same.id}': one plugin per repo`,
@@ -126,10 +125,7 @@ export function registration(
 /** Trust pins the code of a repo that is there. */
 export function requireRepoToTrust(entry: PluginEntry, exists: boolean): void {
   if (exists) return;
-  throw new PluginError(
-    "broken",
-    `plugin '${entry.id}' is broken: ${entry.path} does not exist`,
-  );
+  throw new BrokenPluginError(entry.id, entry.path);
 }
 
 /** The error of a task cancelled by a removal, and of its subtasks. */
@@ -151,11 +147,7 @@ export function requireRemovable(
   force: boolean | undefined,
 ): void {
   if (open.length === 0 || force) return;
-  throw new PluginError(
-    "open_tasks",
-    `plugin '${plugin}' has open tasks: ${open.join(", ")}. Wait for them, or remove with --force to cancel them`,
-    open,
-  );
+  throw new OpenPluginTasksError(plugin, open);
 }
 
 /** What a removal does to those tasks. */

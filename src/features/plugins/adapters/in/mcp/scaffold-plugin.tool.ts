@@ -1,6 +1,5 @@
 import type { ExternalTool } from "../../../../types.ts";
-import { scaffoldQuery } from "./plugin.args.ts";
-import { SCAFFOLD_PLUGIN_SPEC } from "./specs.ts";
+import { SCAFFOLD_PLUGIN_SPEC, scaffoldQuery } from "./plugin.args.ts";
 
 export const SCAFFOLD_PLUGIN_TOOL: ExternalTool = {
   ...SCAFFOLD_PLUGIN_SPEC,

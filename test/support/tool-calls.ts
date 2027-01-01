@@ -15,6 +15,7 @@ import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.us
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTaskEventsOfTypeUseCase } from "../../src/core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import {
   type DecideToolUseModuleDeps,
   decideToolUseModule,
@@ -39,6 +40,7 @@ export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
       findThreadTask: new FindThreadTaskUseCase(deps.store.tasks),
       listRecentTasks: new ListRecentTasksUseCase(deps.store.tasks),
       listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
+      listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(deps.store.tasks),
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
       listTasks: deps.tasks.listTasks,
       ...cancellingPorts(deps.store),

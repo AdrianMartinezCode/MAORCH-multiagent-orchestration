@@ -1,7 +1,10 @@
 import type { ExternalTool } from "../../../../types.ts";
 import { ValidatePluginQuery } from "../../../queries/validate-plugin/validate-plugin.query.ts";
-import { requireRegistry, validateTarget } from "./plugin.args.ts";
-import { VALIDATE_PLUGIN_SPEC } from "./specs.ts";
+import {
+  requireRegistry,
+  VALIDATE_PLUGIN_SPEC,
+  validateTarget,
+} from "./plugin.args.ts";
 
 export const VALIDATE_PLUGIN_TOOL: ExternalTool = {
   ...VALIDATE_PLUGIN_SPEC,

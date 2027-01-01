@@ -22,7 +22,8 @@ import { listWorkflows } from "../../../../../adapters/out/definitions/workflow-
 import { within } from "../../../../../core/plugin/domain/model/plugin-code.ts";
 import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
-import { PluginError } from "../../../domain/errors/plugin.error.ts";
+import { BadManifestError } from "../../../domain/errors/bad-manifest.error.ts";
+import { NoManifestError } from "../../../domain/errors/no-manifest.error.ts";
 import type {
   Inspection,
   ManifestInfo,
@@ -113,16 +114,13 @@ export class FsPluginSourceReader implements PluginSourceReader {
     const defs = definitionsDirOf(repo);
     const file = join(defs, "plugin.md");
     if (!existsSync(file)) {
-      throw new PluginError(
-        "no_manifest",
-        `${file} not found: a plugin repo needs .agentbus/plugin.md`,
-      );
+      throw new NoManifestError(file);
     }
     try {
       const m = readPluginManifest(defs);
       return { id: m.id, name: m.name, version: m.version };
     } catch (err) {
-      throw new PluginError("bad_manifest", (err as Error).message);
+      throw new BadManifestError((err as Error).message);
     }
   }
 

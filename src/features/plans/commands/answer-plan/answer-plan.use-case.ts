@@ -1,5 +1,6 @@
 // Records the caller's answer on a plan: `update_plan(approval)`.
 
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { RecordTaskEventCommand } from "../../../../core/task/commands/record-task-event/record-task-event.command.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListSubtasksPort } from "../../../../core/task/ports/in/list-subtasks.port.ts";
@@ -15,10 +16,11 @@ import type { AnswerPlanCommand } from "./answer-plan.command.ts";
 
 export class AnswerPlanUseCase implements AnswerPlanPort {
   constructor(
-    private readonly plans: PlanRepository,
+    private readonly plans: Pick<PlanRepository, "get" | "setApproval">,
     private readonly findTaskChain: FindTaskChainPort,
     private readonly listSubtasks: ListSubtasksPort,
     private readonly recordTaskEvent: RecordTaskEventPort,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute({
@@ -33,19 +35,22 @@ export class AnswerPlanUseCase implements AnswerPlanPort {
     if (plan.approval === "not-required") {
       throw new PlanConflictError(`plan v${plan.version} needs no approval`);
     }
-    const stored = this.plans.setApproval(taskId, {
-      approval,
-      by,
-      ...(note !== undefined && { note }),
-      version: plan.version,
-    });
-    this.recordTaskEvent.execute(
-      new RecordTaskEventCommand(taskId, "plan.updated", {
-        version: stored.version,
-        approval: stored.approval,
+    const stored = this.unitOfWork.run(() => {
+      const saved = this.plans.setApproval(taskId, {
+        approval,
         by,
-      }),
-    );
+        ...(note !== undefined && { note }),
+        version: plan.version,
+      });
+      this.recordTaskEvent.execute(
+        new RecordTaskEventCommand(taskId, "plan.updated", {
+          version: saved.version,
+          approval: saved.approval,
+          by,
+        }),
+      );
+      return saved;
+    });
     const [task] = this.findTaskChain.execute(new FindTaskChainQuery(taskId));
     const children = this.listSubtasks.execute(new ListSubtasksQuery(taskId));
     return planView(stored, settings, { task, children });

@@ -2,7 +2,7 @@
 // `update_plan`, offered to agents that read an adaptive workflow and gated as
 // `plan(Op, Workflow)`.
 import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
-import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { ToolSpec } from "../../../../../core/turn/domain/model/tool-call.ts";
 import type {
   FeatureAction,
@@ -12,10 +12,12 @@ import type {
 import { AnswerPlanCommand } from "../../../commands/answer-plan/answer-plan.command.ts";
 import { MarkPlanStepCommand } from "../../../commands/mark-plan-step/mark-plan-step.command.ts";
 import { SetPlanCommand } from "../../../commands/set-plan/set-plan.command.ts";
+import { InvalidPlanError } from "../../../domain/errors/invalid-plan.error.ts";
 import { PlanNotFoundError } from "../../../domain/errors/plan-not-found.error.ts";
 import { STEP_STATUSES } from "../../../domain/model/plan.ts";
 import type { PlanView } from "../../../domain/model/plan-progress.ts";
 import { GetPlanQuery } from "../../../queries/get-plan/get-plan.query.ts";
+import { readDraft, readStep, readStepStatus } from "./plan.args.ts";
 
 /** A read, set or update of the plan of an adaptive workflow run. */
 export type PlanAction = {
@@ -179,7 +181,6 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
     execute: (action, ctx) =>
       runPlanTool(asPlan(action), {
         features: ctx.features,
-        workflows: ctx.workflows,
         spec: ctx.spec,
         thread: ctx.trigger.thread,
       }),
@@ -188,8 +189,6 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
 
 export type PlanToolContext = {
   features: Pick<FeatureUseCases, "plans">;
-  /** Loads the run's workflow. */
-  workflows: Pick<ChainContext["workflows"], "workflow">;
   spec: AgentSpec;
   /** The thread the call comes from: a task's thread. */
   thread: string;
@@ -217,7 +216,8 @@ export function runPlanTool(action: PlanAction, ctx: PlanToolContext): string {
   try {
     return run(action, ctx);
   } catch (err) {
-    return `error: ${(err as Error).message}`;
+    if (err instanceof DomainError) return `error: ${err.message}`;
+    throw err;
   }
 }
 
@@ -225,16 +225,17 @@ function run(action: PlanAction, ctx: PlanToolContext): string {
   const { spec, features } = ctx;
   const def = spec.workflows?.find((w) => w.name === action.workflow);
   if (!def) return `error: no workflow '${action.workflow}'`;
-  const workflow = ctx.workflows.workflow(def.dir);
-  const { taskId, settings, view } = features.plans.get.execute(
-    new GetPlanQuery(workflow, ctx.thread, spec.id, action.taskId),
+  const { taskId, workflow, settings, view } = features.plans.get.execute(
+    new GetPlanQuery(def.dir, ctx.thread, spec.id, action.taskId),
   );
   if (action.op === "get") {
     return view ? compact(view) : `no plan yet for task ${taskId}`;
   }
   if (action.op === "set") {
+    const read = readDraft(action.args);
+    if ("errors" in read) throw new InvalidPlanError(read.errors);
     const { outcome, view: now } = features.plans.set.execute(
-      new SetPlanCommand(taskId, workflow.name, settings, spec.id, action.args),
+      new SetPlanCommand(taskId, workflow, settings, spec.id, read.draft),
     );
     if (outcome === "unchanged") {
       return `unchanged: this is already v${now.version}\n${compact(now)}`;
@@ -253,7 +254,14 @@ function run(action: PlanAction, ctx: PlanToolContext): string {
   if (approval === undefined) {
     return compact(
       features.plans.markStep.execute(
-        new MarkPlanStepCommand(taskId, settings, spec.id, step, status, note),
+        new MarkPlanStepCommand(
+          taskId,
+          settings,
+          spec.id,
+          readStep(step),
+          readStepStatus(status),
+          note,
+        ),
       ),
     );
   }

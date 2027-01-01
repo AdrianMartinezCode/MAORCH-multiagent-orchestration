@@ -14,7 +14,7 @@ import {
   planView,
 } from "../../../domain/model/plan-progress.ts";
 
-export class AdaptiveWorkflowKindReader implements WorkflowKindReader {
+export class SqliteAdaptiveWorkflowKindReader implements WorkflowKindReader {
   constructor(private readonly store: WorkflowKindDeps["store"]) {}
 
   view(wf: Workflow): AdaptiveKindView | undefined {

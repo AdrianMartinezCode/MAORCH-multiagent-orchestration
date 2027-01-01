@@ -3,6 +3,8 @@
 // checks on reading one file (the reading is in adapters/out/definitions/workflows.ts).
 import { isAbsolute } from "node:path";
 import type { WorkflowDef } from "../../../agent/domain/model/agent-spec.ts";
+import { InvalidWorkflowFileError } from "../errors/invalid-workflow-file.error.ts";
+import { WorkflowFileNotFoundError } from "../errors/workflow-file-not-found.error.ts";
 import { kindDef } from "./kinds/workflow-kind.ts";
 import type { Workflow, WorkflowFile } from "./workflow.ts";
 
@@ -76,14 +78,10 @@ export function workflowFileEntry(wf: Workflow, file: string): WorkflowFile {
     parts.includes("..") ||
     !file.endsWith(".md")
   ) {
-    throw new Error(
-      `'${file}' is not a file of workflow ${wf.name}: use a relative .md path from its router`,
-    );
+    throw new InvalidWorkflowFileError(file, wf.name);
   }
   const entry = wf.files.find((f) => f.path === parts.join("/"));
-  if (!entry) {
-    throw new Error(`workflow ${wf.name} has no file '${file}'`);
-  }
+  if (!entry) throw new WorkflowFileNotFoundError(file, wf.name);
   return entry;
 }
 

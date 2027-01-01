@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { CliCommand } from "../../../../adapter-types.ts";
+import { ScaffoldFilesExistError } from "../../../domain/errors/scaffold-files-exist.error.ts";
 import { ScaffoldPluginQuery } from "../../../queries/scaffold-plugin/scaffold-plugin.query.ts";
 
 /** Writes the starting files into the repo, never over one that is there. */
@@ -14,9 +15,7 @@ export function scaffoldPluginCli(
     new ScaffoldPluginQuery(resolve(repo), id, agents),
   );
   if (made.existing.length > 0) {
-    throw new Error(
-      `not overwriting ${made.existing.length} existing file(s): ${made.existing.join(", ")}`,
-    );
+    throw new ScaffoldFilesExistError(made.existing);
   }
   for (const f of made.files) {
     mkdirSync(dirname(f.path), { recursive: true });

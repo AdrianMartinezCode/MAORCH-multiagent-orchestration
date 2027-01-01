@@ -107,6 +107,7 @@ export function createApp({
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       listSubtasks: tasks.listSubtasks,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
       listTasks: tasks.listTasks,
       ...cancellingPorts(deps.store, events),
@@ -120,7 +121,9 @@ export function createApp({
     }),
     ...entities,
     events,
-    workflowViews: deps.workflowViews ?? workflowModule(entities),
+    workflowViews:
+      deps.workflowViews ??
+      workflowModule({ ...entities, listSubtasks: tasks.listSubtasks }),
     ...agentGateModule({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
