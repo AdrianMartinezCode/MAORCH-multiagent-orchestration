@@ -2,7 +2,7 @@
 
 How the server code (`src/`) is laid out, named and written. These files are the source of truth: when code and a standard disagree, one of them is a bug.
 
-> **Accepted** ([ADR 0206](../decisions/0206-entity-first-code-standards.md)). The code is being migrated one entity at a time ([plan](../plan/entity-first/README.md)). Until an entity is migrated, its old code keeps the layout in [architecture.md](../architecture.md#layers).
+> **Accepted** ([ADR 0206](../decisions/0206-entity-first-code-standards.md)). All code in `src/` follows them since 2027-01 ([how it got there](../plan/entity-first/README.md)); the entities are listed in [architecture.md](../architecture.md#layers).
 
 | File | Answers |
 | --- | --- |
@@ -24,9 +24,9 @@ How the server code (`src/`) is laid out, named and written. These files are the
 
 | Standard | Enforced by | State |
 | --- | --- | --- |
-| Import rules between folders | `test/layers.test.ts` | on, for the new and the old layout |
-| File suffix, class name and folder agree | the same test | on for migrated files |
-| A port's name ends in a known kind | the same test, against the table in `components.md` | on for migrated files |
+| Import rules between folders | `test/layers.test.ts` | on |
+| File suffix, class name and folder agree | the same test | on |
+| A port's name ends in a known kind | the same test, against the table in `components.md` | on |
 | The rest | review: `CLAUDE.md` sends every session and agent here | on |
 
 ## Changing a standard

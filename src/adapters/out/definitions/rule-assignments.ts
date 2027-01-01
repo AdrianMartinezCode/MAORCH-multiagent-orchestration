@@ -1,7 +1,7 @@
 // Reads the `rules:` of plugin.md, team.md and agent.md and generates the
 // uses/1,2 file each agent and team module is consulted with (ADR 0154,
-// decision 7). Only validated values reach the text (core/domain/rule-
-// assignments.ts); a list with a problem gives no clauses and one error per
+// decision 7). Only validated values reach the text (core/gate/domain/
+// model/rule-assignments.ts); a list with a problem gives no clauses and one error per
 // problem, named by file and field. Nothing is cached: every call rereads.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

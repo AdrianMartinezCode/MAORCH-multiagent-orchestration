@@ -1,6 +1,6 @@
 // Reads the workflow folders (ADR 0108): `WORKFLOW.md`, the `.md` files below it
 // and the sub-workflows, fresh on every call. The checks are in
-// core/domain/workflows/.
+// core/workflow/domain/model/.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type {
