@@ -2,16 +2,18 @@
 // main worktree: memory's project notes there are the main repo's.
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { FsTopicRepository } from "../../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
@@ -59,6 +61,12 @@ const folder = (path: string) => {
   mkdirSync(path, { recursive: true });
   return path;
 };
+
+/** Git's own answer: the first worktree it lists. */
+const gitMain = (path: string) =>
+  String(git(path, "worktree", "list", "--porcelain"))
+    .split("\n")[0]
+    ?.replace(/^worktree /, "");
 
 let dir: string;
 let repo: string;
@@ -173,6 +181,56 @@ describe("GitProjectRepoReader", () => {
     expect(projectRepo(nested)).toBe(repo);
   });
 
+  /** A submodule checkout inside the main repo. */
+  const addSubmodule = () => {
+    const other = initRepo(join(dir, "library"));
+    const allowFile = ["-c", "protocol.file.allow=always"];
+    git(repo, ...allowFile, "submodule", "add", "-q", other, "sub");
+    return join(repo, "sub");
+  };
+
+  /** A repo whose `.git` is a file naming a git dir kept elsewhere. */
+  const initSplit = () => {
+    const split = folder(join(dir, "split"));
+    const store = join(folder(join(dir, "store")), "repo.git");
+    git(split, "init", "-q", `--separate-git-dir=${store}`);
+    git(split, "commit", "-q", "--allow-empty", "-m", "init");
+    return split;
+  };
+
+  const brokenGitFile = () => {
+    const broken = folder(join(dir, "broken"));
+    writeFileSync(join(broken, ".git"), `gitdir: ${join(dir, "no-gitdir")}\n`);
+    return broken;
+  };
+
+  /** Rewrites the worktree's `.git` file to name its gitdir relatively. */
+  const makeGitdirRelative = () => {
+    const gitDir = join(repo, ".git", "worktrees", "feature-tree");
+    writeFileSync(
+      join(worktree, ".git"),
+      `gitdir: ${relative(worktree, gitDir)}\n`,
+    );
+  };
+
+  /** The answer for `path`, and the git processes it took. */
+  const traced = (path: string) => {
+    const trace = join(dir, "git-trace.log");
+    const previousTrace = process.env.GIT_TRACE2;
+    // Trace2 logs a process even when git dies before running the command.
+    process.env.GIT_TRACE2 = trace;
+    let answer: string;
+    try {
+      answer = projectRepo(path);
+    } finally {
+      if (previousTrace === undefined) delete process.env.GIT_TRACE2;
+      else process.env.GIT_TRACE2 = previousTrace;
+    }
+    const log = existsSync(trace) ? readFileSync(trace, "utf8") : "";
+    // One `start` line per git process.
+    return { answer, commands: log.match(/\bstart .*/g) ?? [] };
+  };
+
   it("keeps the main repo as it is", () => {
     expect(projectRepo(repo)).toBe(repo);
   });
@@ -207,25 +265,69 @@ describe("GitProjectRepoReader", () => {
   });
 
   it("keeps a folder whose .git file names a missing gitdir", () => {
-    const broken = folder(join(dir, "broken"));
-    writeFileSync(join(broken, ".git"), `gitdir: ${join(dir, "no-gitdir")}\n`);
+    const broken = brokenGitFile();
     expect(projectRepo(broken)).toBe(broken);
   });
 
-  it("finds the main repo with one git process and no worktree list", () => {
-    const trace = join(dir, "git-trace.log");
-    const previousTrace = process.env.GIT_TRACE;
-    process.env.GIT_TRACE = trace;
-    try {
-      expect(projectRepo(worktree)).toBe(repo);
-    } finally {
-      if (previousTrace === undefined) delete process.env.GIT_TRACE;
-      else process.env.GIT_TRACE = previousTrace;
-    }
-    const traced = readFileSync(trace, "utf8");
-    // One line per git process.
-    const commands = traced.match(/built-in: git .*/g);
-    expect(commands).toEqual([expect.stringContaining("rev-parse")]);
+  it.each([
+    ["a linked worktree", () => worktree, () => repo],
+    ["the main repo", () => repo, () => repo],
+    [
+      "a plain folder",
+      () => folder(join(dir, "plain")),
+      () => join(dir, "plain"),
+    ],
+    ["a submodule checkout", addSubmodule, () => join(repo, "sub")],
+    [
+      "a worktree of a submodule",
+      () => addWorktree(addSubmodule(), join(dir, "sub-tree"), "sub-branch"),
+      () => join(dir, "sub-tree"),
+    ],
+    ["a repo with a separate git dir", initSplit, () => join(dir, "split")],
+    [
+      "a .git file naming a missing gitdir",
+      brokenGitFile,
+      () => join(dir, "broken"),
+    ],
+  ])("starts no git process for %s", (_, make, expected) => {
+    const path = make();
+    expect(traced(path)).toEqual({ answer: expected(), commands: [] });
+  });
+
+  it("resolves a worktree whose .git file has a relative gitdir", () => {
+    makeGitdirRelative();
+    expect(gitMain(worktree)).toBe(repo);
+    expect(projectRepo(worktree)).toBe(repo);
+  });
+
+  it.each([
+    ["an absolute", () => {}],
+    ["a relative", makeGitdirRelative],
+  ])("resolves a symlinked worktree with %s gitdir", (_, arrange) => {
+    arrange();
+    const link = join(folder(join(dir, "links", "deep")), "tree");
+    symlinkSync(worktree, link);
+    expect(gitMain(link)).toBe(repo);
+    expect(projectRepo(link)).toBe(repo);
+  });
+
+  it("keeps a worktree of a repo that git refuses to read", () => {
+    git(repo, "config", "core.repositoryformatversion", "999");
+    expect(() => gitMain(worktree)).toThrow();
+    expect(projectRepo(worktree)).toBe(worktree);
+  });
+
+  it("keeps a worktree whose gitdir lost its HEAD", () => {
+    rmSync(join(repo, ".git", "worktrees", "feature-tree", "HEAD"));
+    expect(() => gitMain(worktree)).toThrow();
+    expect(projectRepo(worktree)).toBe(worktree);
+  });
+
+  it("resolves a worktree with its own per-worktree config as git does", () => {
+    git(repo, "config", "extensions.worktreeConfig", "true");
+    git(worktree, "config", "--worktree", "core.sparseCheckout", "true");
+    expect(gitMain(worktree)).toBe(repo);
+    expect(projectRepo(worktree)).toBe(repo);
   });
 
   it("keeps a worktree of a repo that an included config makes bare", () => {
@@ -246,20 +348,14 @@ describe("GitProjectRepoReader", () => {
   });
 
   it("keeps a worktree of a repo with a separate git dir", () => {
-    const split = folder(join(dir, "split"));
-    const store = join(folder(join(dir, "store")), "repo.git");
-    git(split, "init", "-q", `--separate-git-dir=${store}`);
-    git(split, "commit", "-q", "--allow-empty", "-m", "init");
+    const split = initSplit();
     const tree = addWorktree(split, join(dir, "split-tree"), "split-branch");
     expect(projectRepo(tree)).toBe(tree);
   });
 
   it("keeps a worktree of a submodule", () => {
-    const other = initRepo(join(dir, "library"));
-    const allowFile = ["-c", "protocol.file.allow=always"];
-    git(repo, ...allowFile, "submodule", "add", "-q", other, "sub");
     const tree = addWorktree(
-      join(repo, "sub"),
+      addSubmodule(),
       join(dir, "sub-tree"),
       "sub-branch",
     );
@@ -316,7 +412,7 @@ describe("project notes of a worktree", () => {
     ["a separate repo nested inside it", (path: string) => initRepo(path)],
     ["a subfolder of it", (path: string) => folder(path)],
   ])("keeps apart the notes of %s", (_, make) => {
-    const own = join(repo, "data", "evals", "workspaces", "w");
+    const own = join(repo, "data", "nested", "w");
     folder(dirname(own));
     make(own);
     remember(own, "only here");

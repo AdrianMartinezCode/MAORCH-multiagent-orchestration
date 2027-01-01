@@ -1,7 +1,7 @@
 // `ProjectRepoReader` over the git on this machine: a linked worktree's notes
 // are its main worktree's.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { ProjectRepoReader } from "../../../ports/out/project-repo.reader.ts";
 
@@ -28,8 +28,71 @@ function mainWorktree(path: string): string | null {
   return listedMainWorktree(path);
 }
 
+/**
+ * `mainWorktree`'s answer read from the `.git` entry, without starting git: a
+ * start costs some 25 ms from a large server process. Undefined when the files
+ * do not settle it, so that git is asked.
+ */
+function mainWorktreeFromFiles(workspace: string): string | null | undefined {
+  if (GIT_ENV.some((name) => process.env[name])) return undefined;
+  const path = realpathSync(workspace);
+  const dotGit = join(path, ".git");
+  // Only a folder holding a `.git` entry is the top of a linked worktree.
+  const entry = statSync(dotGit, { throwIfNoEntry: false });
+  if (!entry) return null;
+  // A linked worktree's git folder names its repo's in a `commondir` file.
+  if (entry.isDirectory()) {
+    return existsSync(join(dotGit, "commondir")) ? undefined : null;
+  }
+  const named = /^gitdir: (.+?)\r?\n?$/.exec(read(dotGit))?.[1];
+  if (named === undefined) return undefined;
+  const gitDir = resolve(path, named);
+  // A submodule, a separate git dir or a missing one: not a linked worktree.
+  if (!existsSync(join(gitDir, "commondir"))) return null;
+  const commonDir = realpathSync(
+    resolve(gitDir, read(join(gitDir, "commondir")).trim()),
+  );
+  // Git lists any other common dir itself as the main worktree, and one of a
+  // submodule or a separate git dir holds no `.git`: no repo to belong to.
+  if (basename(commonDir) !== ".git") {
+    return existsSync(join(commonDir, ".git")) ? undefined : null;
+  }
+  // What git would refuse to read, or answer from its worktree list, is git's.
+  const settled =
+    [
+      join(gitDir, "HEAD"),
+      join(commonDir, "HEAD"),
+      join(commonDir, "objects"),
+      join(commonDir, "refs"),
+    ].every((file) => existsSync(file)) &&
+    // Git's `safe.directory` check is on who owns these.
+    [path, dotGit, gitDir].every(
+      (file) => statSync(file).uid === process.getuid?.(),
+    ) &&
+    plainFormat(commonDir) &&
+    plainlyNotBare(commonDir);
+  return settled ? dirname(commonDir) : undefined;
+}
+
+const GIT_ENV = ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"];
+
 const read = (file: string): string =>
   existsSync(file) ? readFileSync(file, "utf8") : "";
+
+const configOf = (commonDir: string): string =>
+  ["config", "config.worktree"]
+    .map((name) => read(join(commonDir, name)))
+    .join("\n");
+
+/** A repository format every git reads: version 0 and no extensions. */
+function plainFormat(commonDir: string): boolean {
+  const config = configOf(commonDir);
+  return (
+    (config.match(/repositoryformatversion.*/gi) ?? []).every((setting) =>
+      /=[ \t]*0[ \t]*$/.test(setting),
+    ) && !/\[[ \t]*extensions/i.test(config)
+  );
+}
 
 /**
  * Whether the repo's config says `bare = false`, as git writes it, and nothing
@@ -37,9 +100,7 @@ const read = (file: string): string =>
  * It reads the files because a `git config` call costs as much as the list.
  */
 function plainlyNotBare(commonDir: string): boolean {
-  const config = ["config", "config.worktree"]
-    .map((name) => read(join(commonDir, name)))
-    .join("\n");
+  const config = configOf(commonDir);
   const [setting = "", ...others] =
     config.match(/(^|\])[ \t]*bare\b.*/gim) ?? [];
   return (
@@ -63,7 +124,10 @@ function listedMainWorktree(path: string): string | null {
 export class GitProjectRepoReader implements ProjectRepoReader {
   projectRepo(workspace: string): string {
     try {
-      return mainWorktree(workspace) ?? workspace;
+      const found = mainWorktreeFromFiles(workspace);
+      return (
+        (found === undefined ? mainWorktree(workspace) : found) ?? workspace
+      );
     } catch {
       return workspace;
     }

@@ -5,6 +5,7 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
 import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
+import { EvalTrialMemoryError } from "../../domain/errors/eval-trial-memory.error.ts";
 import { InvalidTopicError } from "../../domain/errors/invalid-topic.error.ts";
 import { NoteTooLongError } from "../../domain/errors/note-too-long.error.ts";
 import { TopicDescriptionRequiredError } from "../../domain/errors/topic-description-required.error.ts";
@@ -15,6 +16,7 @@ import {
 } from "../../domain/model/memory-section.ts";
 import {
   addNote,
+  keepsNoProject,
   noteText,
   requiredDir,
   type Topic,
@@ -43,7 +45,17 @@ export class RememberNoteUseCase implements RememberNotePort {
     );
     const repo = workspaceOf(task, turn.agent)?.repo ?? null;
     const agentMem = memoryDir(turn.memoryRoot, turn.agent.id);
-    const dir = requiredDir(this.topics.scopeDir(agentMem, repo, scope));
+    const found = this.topics.scopeDir(agentMem, repo, scope);
+    // A repo and still no folder: one that keeps no project memory. A trial's
+    // folder may have one, the replayed repo's, which it does not change.
+    if (
+      scope === "project" &&
+      repo !== null &&
+      (found === null || keepsNoProject(repo))
+    ) {
+      throw new EvalTrialMemoryError();
+    }
+    const dir = requiredDir(found);
     const bad = checkTopic(topic);
     if (bad) throw new InvalidTopicError(bad);
     const text = note.replace(/\s+/g, " ").trim();

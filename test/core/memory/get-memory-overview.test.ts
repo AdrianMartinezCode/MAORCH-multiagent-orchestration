@@ -23,3 +23,27 @@ it("reads every agent's memory and the repos' claude notes", () => {
   expect(read).toEqual(["a1"]);
   expect(personal.asked).toEqual(["/repo"]);
 });
+
+it("never asks git about a task workspace in an eval trial repo", () => {
+  const asked: string[] = [];
+  new GetMemoryOverviewUseCase(
+    { execute: () => ({ dir: "/mem/a1", role: [], projects: [] }) },
+    Object.assign(new FakePersonalNotes(), { projectsDir: "/claude" }),
+    { execute: () => [listing("a1")] },
+    {
+      execute: () =>
+        [
+          { workspace: "/data/evals/workspaces/e_1/case-1" },
+          { workspace: "/work/app" },
+        ] as never,
+    },
+    {
+      projectRepo: (workspace) => {
+        asked.push(workspace);
+        return workspace;
+      },
+      isRepo: () => false,
+    },
+  ).execute(new GetMemoryOverviewQuery("/mem"));
+  expect(asked).toEqual(["/work/app", "/repo"]);
+});

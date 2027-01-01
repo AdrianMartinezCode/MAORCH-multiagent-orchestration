@@ -10,8 +10,17 @@ export const INDEX_MAX = 40;
 export const INLINE_MAX = 60;
 export const CLAUDE_MAX = 20;
 
-export const GUIDANCE =
-  "Role notes (true in any project) and notes for this project only. Before you start, recall(scope, topic) each listed topic whose description matches the task. Before you end a task, remember at most one or two notes, and only when something taught you one: a denied command and what worked instead, a repo command, path or convention found the hard way, a correction from your caller, a reviewer or the human, an approach that failed. Scope project when it holds only for this repo, role otherwise. One short sentence per note; check the topics before adding one; when a note is wrong, forget it and remember the corrected one.";
+const guidance = (scopeChoice: string) =>
+  `Role notes (true in any project) and notes for this project only. Before you start, recall(scope, topic) each listed topic whose description matches the task. Before you end a task, remember at most one or two notes, and only when something taught you one: a denied command and what worked instead, a repo command, path or convention found the hard way, a correction from your caller, a reviewer or the human, an approach that failed. ${scopeChoice} One short sentence per note; check the topics before adding one; when a note is wrong, forget it and remember the corrected one.`;
+
+export const GUIDANCE = guidance(
+  "Scope project when it holds only for this repo, role otherwise.",
+);
+
+// It must not send a fact about this repo to role notes instead.
+const READ_ONLY_GUIDANCE = guidance(
+  "Project notes are read-only this turn: recall them, but do not remember or forget with scope project, and do not keep a fact about this repo as a role note.",
+);
 
 export const PROJECT_OFF = "Project notes are off: this turn has no workspace.";
 
@@ -20,7 +29,13 @@ export type SectionTopics = {
   legacy: Topic | null;
   role: Topic[];
   /** Null for a turn with no project. */
-  project: { key: string; repo: string; topics: Topic[] } | null;
+  project: {
+    key: string;
+    repo: string;
+    topics: Topic[];
+    /** The turn may recall these notes and not change them. */
+    readOnly?: boolean;
+  } | null;
 };
 
 const newestFirst = (a: Topic, b: Topic) =>
@@ -56,10 +71,11 @@ export function renderMemory(topics: SectionTopics): string {
     ...[...topics.role].sort(newestFirst),
   ];
   const project = [...(topics.project?.topics ?? [])].sort(newestFirst);
+  const intro = topics.project?.readOnly ? READ_ONLY_GUIDANCE : GUIDANCE;
   if (role.length + project.length === 0) {
     return topics.project === null
-      ? `${GUIDANCE}\n\nNo notes yet.\n\n${PROJECT_OFF}`
-      : `${GUIDANCE}\n\nNo notes yet.`;
+      ? `${intro}\n\nNo notes yet.\n\n${PROJECT_OFF}`
+      : `${intro}\n\nNo notes yet.`;
   }
   let lines = INDEX_MAX;
   let inline = INLINE_MAX;
@@ -85,7 +101,7 @@ export function renderMemory(topics: SectionTopics): string {
     inline -= t.notes.length;
     return [head, ...t.notes.map((note) => `  - ${noteText(note)}`)];
   };
-  const out = [GUIDANCE, "", "### Role"];
+  const out = [intro, "", "### Role"];
   out.push(...(role.length ? group(role) : ["No role notes yet."]));
   if (topics.project === null) {
     out.push("", PROJECT_OFF);

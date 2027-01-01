@@ -2,7 +2,7 @@
 // line may name, where each line goes, and whether any was lost.
 import { resolve } from "node:path";
 import type { AgentListing } from "../../../../core/agent/domain/model/agent-listing.ts";
-import { legacyLines, type Topic } from "./topic.ts";
+import { keepsNoProject, legacyLines, type Topic } from "./topic.ts";
 import { sanitizeKey } from "./topic-name.ts";
 
 export const IMPORTED_TOPIC = "imported";
@@ -24,8 +24,8 @@ export function repoPaths(workspaces: (string | null | undefined)[]): string[] {
 }
 
 /**
- * Every task workspace and agent workspace. A plugin agent's workspace names no
- * repo here.
+ * Every task workspace and agent workspace, without those that keep no project
+ * memory. A plugin agent's workspace names no repo here.
  */
 export const knownRepos = (
   tasks: readonly { workspace?: string | null | undefined }[],
@@ -36,7 +36,7 @@ export const knownRepos = (
     ...agents.flatMap((a) =>
       a.pluginId === undefined && a.spec ? [a.spec.workspace] : [],
     ),
-  ]);
+  ]).filter((path) => !keepsNoProject(path));
 
 /**
  * Key → repo path. A key that stands for two paths is left out, so its notes

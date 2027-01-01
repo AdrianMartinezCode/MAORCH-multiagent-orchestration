@@ -7,6 +7,7 @@ import {
   renderClaudeNotes,
   renderMemory,
 } from "../../domain/model/memory-section.ts";
+import { keepsNoProject } from "../../domain/model/topic.ts";
 import { memoryDir } from "../../domain/model/topic-name.ts";
 import type { GetMemorySectionPort } from "../../ports/in/get-memory-section.port.ts";
 import type { PersonalNotesReader } from "../../ports/out/personal-notes.reader.ts";
@@ -27,7 +28,9 @@ export class GetMemorySectionUseCase implements GetMemorySectionPort {
   execute({ agent, turn, memoryRoot }: GetMemorySectionQuery): string {
     const workspace =
       turn === null ? null : (workspaceOf(turn.task, agent)?.repo ?? null);
-    const repo = workspace === null ? null : this.repos.projectRepo(workspace);
+    const found = workspace === null ? null : this.repos.projectRepo(workspace);
+    // A repo with no project memory reads as a turn with no project.
+    const repo = found === null || keepsNoProject(found) ? null : found;
     const dir = memoryDir(memoryRoot, agent.id);
     const block = renderMemory({
       legacy: this.topics.readLegacy(agent.dir),
@@ -41,6 +44,8 @@ export class GetMemorySectionUseCase implements GetMemorySectionPort {
               topics: this.topics.listTopics(
                 this.topics.scopeDir(dir, repo, "project"),
               ),
+              // A trial replaying a real repo: asked of the workspace itself.
+              readOnly: workspace !== null && keepsNoProject(workspace),
             },
     }).trim();
     if (!block) return "";
