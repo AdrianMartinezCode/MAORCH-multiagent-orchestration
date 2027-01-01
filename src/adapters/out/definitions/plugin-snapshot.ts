@@ -117,11 +117,6 @@ export async function loadPluginAgentCode(
   } catch (err) {
     if (!(err instanceof AgentConfigError)) throw err;
     // Name the agent's own file, not its copy.
-    const prefix = `${err.file}: ${err.field ? `"${err.field}" ` : ""}`;
-    throw new AgentConfigError(
-      file,
-      err.field,
-      err.message.slice(prefix.length),
-    );
+    throw new AgentConfigError(file, err.field, err.problem);
   }
 }

@@ -3,7 +3,8 @@ export class AgentConfigError extends Error {
   constructor(
     readonly file: string,
     readonly field: string | null,
-    problem: string,
+    /** The message without the file and the field. */
+    readonly problem: string,
   ) {
     super(`${file}: ${field ? `"${field}" ` : ""}${problem}`);
     this.name = "AgentConfigError";

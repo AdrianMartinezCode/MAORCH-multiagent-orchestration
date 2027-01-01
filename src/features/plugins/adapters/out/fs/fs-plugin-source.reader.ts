@@ -44,14 +44,7 @@ import type { PluginSourceReader } from "../../../ports/out/plugin-source.reader
 /** The error as file, field and the problem alone (the message repeats the first two). */
 function issueOf(err: unknown, fallbackFile: string): PluginIssue {
   if (err instanceof AgentConfigError) {
-    const head = `${err.file}: ${err.field ? `"${err.field}" ` : ""}`;
-    return {
-      file: err.file,
-      field: err.field,
-      problem: err.message.startsWith(head)
-        ? err.message.slice(head.length)
-        : err.message,
-    };
+    return { file: err.file, field: err.field, problem: err.problem };
   }
   return { file: fallbackFile, field: null, problem: (err as Error).message };
 }
