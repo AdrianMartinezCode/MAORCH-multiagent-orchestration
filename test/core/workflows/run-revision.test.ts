@@ -44,8 +44,12 @@ const go = (run: WorkflowRun): WorkflowRun => startDue(run).run;
 const begin = (g: Graph, parameters: RunValues = {}): WorkflowRun =>
   go(startRun(g, parameters));
 
-const done = (run: WorkflowRun, node: string, outcome = "done"): WorkflowRun =>
-  go(finishNode(run, node, outcome));
+const done = (
+  run: WorkflowRun,
+  node: string,
+  outcome = "done",
+  outputs: RunValues = {},
+): WorkflowRun => go(finishNode(run, node, outcome, outputs));
 
 const revise = (
   run: WorkflowRun,
@@ -312,7 +316,7 @@ describe("reviseRun", () => {
       outcomes: ["done", "other"],
       outputs: [{ name: "note", type: "text" }],
     });
-    const run = done(begin(old), "a");
+    const run = done(begin(old), "a", "done", { note: "" });
 
     expect(accepted(run, line).revision).toBe(1);
   });
@@ -498,13 +502,84 @@ describe("reviseRun", () => {
     expect(running(run)).toEqual(["c"]);
   });
 
+  it("runs a join that a new edge reaches from a running node", () => {
+    const old: Graph = {
+      start: "a",
+      nodes: [
+        agent("a", { outcomes: ["x", "y"] }),
+        agent("b"),
+        agent("c"),
+        agent("j", { join: "all" }),
+        end("done"),
+      ],
+      edges: [
+        edge("a", "b", "x"),
+        edge("b", "done"),
+        edge("a", "c", "y"),
+        edge("c", "j"),
+        edge("j", "done"),
+      ],
+    };
+    expectValid(old);
+    let run = done(begin(old), "a", "x");
+
+    run = done(accepted(run, added(old, [], [edge("b", "j")])), "b");
+
+    expect(running(run)).toEqual(["j"]);
+  });
+
+  it("refuses another start", () => {
+    const next: Graph = {
+      start: "z",
+      nodes: [agent("z"), ...line.nodes],
+      edges: [edge("z", "a"), ...line.edges],
+    };
+
+    refused(begin(line), next, "graph", /start/i);
+  });
+
+  it("refuses another name for a reached end node", () => {
+    const run = done(begin(twoEnds), "s");
+    const next = changed(twoEnds, "early", { name: "sooner" });
+
+    refused(run, next, "node early", /name/i);
+  });
+
+  const over = { parameter: "items" };
+  const fanned = (forEach: Record<string, unknown>): Graph => ({
+    ...changed(line, "b", { forEach }),
+    parameters: ["items", "others"].map((name) => ({
+      name,
+      type: "list",
+      description: "",
+      required: false,
+    })),
+  });
+
+  it.each([
+    ["atOnce", { over, atOnce: 2 }],
+    ["max", { over, max: 5 }],
+    ["allowFailedItems", { over, allowFailedItems: true }],
+    ["over", { over: { parameter: "others" } }],
+  ])(
+    "refuses another %s in the for_each of an active node, not its defaults written out",
+    (_, forEach) => {
+      const run = done(begin(fanned({ over })), "a");
+      const written = { over, atOnce: 1, max: 20, allowFailedItems: false };
+
+      expect(accepted(run, fanned(written)).revision).toBe(1);
+      refused(run, fanned(forEach), "node b", /for_?each/i);
+    },
+  );
+
   it("goes on counting a loop edge that was removed and drawn again", () => {
     const without: Graph = changed(
       { ...looped, edges: [edge("a", "b"), edge("b", "done")] },
       "b",
       { outcomes: ["done"] },
     );
-    const again = (run: WorkflowRun) => done(done(run, "a"), "b", "again");
+    const again = (run: WorkflowRun) =>
+      done(done(run, "a"), "b", "again", { found: [], note: "" });
     const times = (run: WorkflowRun) =>
       run.counts.find((c) => c.from === "b" && c.on === "again")?.times;
 
