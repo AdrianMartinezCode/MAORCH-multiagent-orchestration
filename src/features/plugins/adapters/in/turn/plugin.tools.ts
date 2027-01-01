@@ -2,32 +2,35 @@
 // reads are allowed and `register_plugin` asks at the gate, unless this task's
 // approved `land_plugin` landed the same checkout (ADR 0161). There is no tool to
 // unregister or to trust, and `register_plugin` takes only the task's workspace,
-// so a worktree is never registered. They work on the registry the context
-// carries (`ctx.plugins`) and call the same use cases as the outside tools.
-//
-// They are in `adapters/` and not `app/` because the registry's files are
-// built there (`wiring.ts`), and an `app/` file may not import its own adapters.
+// so a worktree is never registered. They ask the same use cases as the outside
+// tools.
 import { resolve } from "node:path";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { pluginMarks } from "../../../../../core/task/domain/model/task-event.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
+import { LandPluginCommand } from "../../../commands/land-plugin/land-plugin.command.ts";
+import { RegisterPluginCommand } from "../../../commands/register-plugin/register-plugin.command.ts";
+import type { LandArgs } from "../../../domain/model/landing.ts";
 import { managesPlugins } from "../../../domain/model/manages-plugins.ts";
-import { type LandArgs, land, prepareLand } from "../../out/git/land.ts";
-import { absolute, text } from "./args.ts";
+import { FindLandingQuery } from "../../../queries/find-landing/find-landing.query.ts";
+import { GetPluginFormatQuery } from "../../../queries/get-plugin-format/get-plugin-format.query.ts";
+import { ListRegisteredPluginsQuery } from "../../../queries/list-registered-plugins/list-registered-plugins.query.ts";
+import { ValidatePluginQuery } from "../../../queries/validate-plugin/validate-plugin.query.ts";
 import {
-  formatOp,
-  listOp,
-  registerOp,
-  registryOf,
-  scaffoldOp,
-  validateOp,
-} from "./ops.ts";
+  absolute,
+  requireRegistry,
+  scaffoldQuery,
+  text,
+  validateTarget,
+} from "../mcp/plugin.args.ts";
 import {
   LIST_PLUGINS_SPEC,
   PLUGIN_FORMAT_SPEC,
   SCAFFOLD_PLUGIN_SPEC,
   VALIDATE_PLUGIN_SPEC,
-} from "./specs.ts";
+} from "../mcp/specs.ts";
 
 /** One call of a plugin tool. */
 export type PluginAction = {
@@ -102,6 +105,72 @@ function toPluginAction(
   return { action: asFeature({ kind: "plugins", op: name, args }) };
 }
 
+/** The land action's arguments: checkout, branch and commit, or why not. */
+function findLanding(
+  args: Record<string, unknown>,
+  ctx: ChainContext,
+): LandArgs | { error: string } {
+  try {
+    return ctx.features.plugins.findLanding.execute(
+      new FindLandingQuery(
+        ctx.agentId,
+        ctx.thread.id,
+        String(args.branch),
+        ctx.task?.workspace,
+      ),
+    );
+  } catch (e) {
+    if (e instanceof RefusedError) return { error: e.message };
+    throw e;
+  }
+}
+
+function run(a: PluginAction, ctx: ChainContext): unknown {
+  const { plugins } = ctx.features;
+  switch (a.op) {
+    case "plugin_format":
+      return plugins.getPluginFormat.execute(new GetPluginFormatQuery());
+    case "scaffold_plugin":
+      return plugins.scaffoldPlugin.execute(scaffoldQuery(a.args));
+    case "validate_plugin": {
+      const target = validateTarget(a.args);
+      return requireRegistry(plugins).validatePlugin.execute(
+        new ValidatePluginQuery(target),
+      );
+    }
+    case "list_plugins":
+      return {
+        plugins: requireRegistry(plugins).listRegisteredPlugins.execute(
+          new ListRegisteredPluginsQuery(),
+        ),
+      };
+    case "land_plugin": {
+      // The record on the task lets the same task register this checkout
+      // without a second ask (ADR 0161).
+      const { checkout, branch, sha } = a.args as LandArgs;
+      return plugins.landPlugin.execute(
+        new LandPluginCommand(
+          ctx.agentId,
+          ctx.thread.id,
+          checkout,
+          branch,
+          sha,
+          ctx.task?.id,
+        ),
+      );
+    }
+    case "register_plugin": {
+      const plugin = requireRegistry(plugins).registerPlugin.execute(
+        new RegisterPluginCommand(String(a.args.repo), undefined, ctx.task?.id),
+      );
+      return {
+        plugin,
+        next: `list_plugins shows ${plugin.id}; its agents are ${plugin.id}.<name>. Code (agent.ts) stays off until the human runs: pnpm cli plugins trust ${plugin.id}`,
+      };
+    }
+  }
+}
+
 export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
   name: t.name,
   kind: "plugins",
@@ -131,7 +200,7 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
   prepare(action, ctx) {
     const a = asPlugin(action);
     if (a.op === "land_plugin") {
-      const landing = prepareLand(a.args, ctx);
+      const landing = findLanding(a.args, ctx);
       if ("error" in landing) return landing;
       // The note is part of the approval the human reads; the gate's term and
       // the grant key do not use it.
@@ -174,42 +243,8 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
     return landedCheckouts ? { landedCheckouts } : {};
   },
   execute(action, ctx) {
-    const a = asPlugin(action);
-    const registry = registryOf(ctx.plugins);
     try {
-      switch (a.op) {
-        case "plugin_format":
-          return JSON.stringify(formatOp());
-        case "scaffold_plugin":
-          return JSON.stringify(scaffoldOp(a.args));
-        case "validate_plugin":
-          return JSON.stringify(validateOp(a.args, registry));
-        case "list_plugins":
-          return JSON.stringify(listOp(registry));
-        case "land_plugin": {
-          const landed = land(a.args as LandArgs, ctx);
-          // The human approved this land, so the gate lets the same task
-          // register this checkout without a second ask (ADR 0161).
-          if (ctx.task)
-            ctx.store.tasks.append(ctx.task.id, "plugin.landed", {
-              checkout: resolve((a.args as LandArgs).checkout),
-              sha: landed.landed,
-            });
-          return JSON.stringify(landed);
-        }
-        case "register_plugin": {
-          const plugin = registerOp(String(a.args.repo), registry);
-          if (ctx.task)
-            ctx.store.tasks.append(ctx.task.id, "plugin.registered", {
-              plugin: plugin.id,
-              repo: String(a.args.repo),
-            });
-          return JSON.stringify({
-            plugin,
-            next: `list_plugins shows ${plugin.id}; its agents are ${plugin.id}.<name>. Code (agent.ts) stays off until the human runs: pnpm cli plugins trust ${plugin.id}`,
-          });
-        }
-      }
+      return JSON.stringify(run(asPlugin(action), ctx));
     } catch (e) {
       if (e instanceof DomainError) return `error: ${e.message}`;
       throw e;

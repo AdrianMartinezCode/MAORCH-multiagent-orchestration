@@ -366,12 +366,15 @@ export const featuresApi = ({
   store,
   project,
   memoryRoot,
+  pluginsFile,
 }: {
   store: FeatureDeps["store"];
   project: TestProject;
   memoryRoot?: string;
+  pluginsFile?: string;
 }): FeatureUseCases =>
   featureUseCases({
+    ...(pluginsFile !== undefined && { pluginsFile }),
     store,
     ...projectDeps(project),
     clock: systemClock,

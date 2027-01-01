@@ -21,7 +21,7 @@ import type { TurnContext } from "../types.ts";
 import { PLUGINS_CLI } from "./adapters/in/cli/plugins.commands.ts";
 import { pluginsRoutes } from "./adapters/in/http/list-registered-plugins.route.ts";
 import { PLUGINS_EXTERNAL } from "./adapters/in/mcp/plugin.tools.ts";
-import { PLUGINS_TOOLS } from "./adapters/in/mcp/tools.ts";
+import { PLUGINS_TOOLS } from "./adapters/in/turn/plugin.tools.ts";
 import { DisablePluginUseCase } from "./commands/disable-plugin/disable-plugin.use-case.ts";
 import { EnablePluginUseCase } from "./commands/enable-plugin/enable-plugin.use-case.ts";
 import { LandPluginUseCase } from "./commands/land-plugin/land-plugin.use-case.ts";
