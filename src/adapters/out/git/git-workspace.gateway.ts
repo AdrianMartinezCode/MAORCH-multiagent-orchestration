@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { worksInFolder } from "../../../core/agent/domain/model/runner-kind.ts";
-import type { WorkspaceGateway } from "../../../core/worktree/ports/out/workspace.gateway.ts";
+import type { TaskWorkspaceGateway } from "../../../core/task/ports/out/task-workspace.gateway.ts";
 
 /** `~/x` from the home folder, an absolute path as is, anything else from `root`. */
 export function projectPath(root: string, path: string): string {
@@ -66,8 +66,8 @@ export function taskWorkspace(
   }
 }
 
-/** The `WorkspaceGateway` port over the git on this machine. */
-export class GitWorkspaceGateway implements WorkspaceGateway {
+/** The `TaskWorkspaceGateway` port over the git on this machine. */
+export class GitWorkspaceGateway implements TaskWorkspaceGateway {
   // A property of its own, so that a spread of the gateway keeps it.
   readonly taskWorkspace = taskWorkspace;
 }

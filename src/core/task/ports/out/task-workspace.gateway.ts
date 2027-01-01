@@ -3,7 +3,7 @@
 // there is the gate's call.
 import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
 
-export interface WorkspaceGateway {
+export interface TaskWorkspaceGateway {
   /**
    * The workspace a new task for `target` gets: the named folder's repo top,
    * or none for the agent's default. An error when the folder is missing or

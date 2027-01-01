@@ -1,17 +1,17 @@
 import { expect, it } from "vitest";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { WorkspaceRefusedError } from "../../../src/core/task/domain/errors/workspace-refused.error.ts";
+import type { TaskWorkspaceGateway } from "../../../src/core/task/ports/out/task-workspace.gateway.ts";
 import { ResolveTaskWorkspaceQuery } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import { ResolveTaskWorkspaceUseCase } from "../../../src/core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
-import type { WorkspaceGateway } from "../../../src/core/worktree/ports/out/workspace.gateway.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 
-type Answer = ReturnType<WorkspaceGateway["taskWorkspace"]>;
+type Answer = ReturnType<TaskWorkspaceGateway["taskWorkspace"]>;
 
 const spec = anAgentSpec();
 
 /** Gives `answer` to every question, and keeps what it was asked. */
-class FakeWorkspace implements Pick<WorkspaceGateway, "taskWorkspace"> {
+class FakeWorkspace implements Pick<TaskWorkspaceGateway, "taskWorkspace"> {
   readonly asked: [string, AgentSpec, string | undefined][] = [];
 
   constructor(private readonly answer: Answer) {}

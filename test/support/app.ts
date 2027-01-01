@@ -15,7 +15,7 @@ import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explai
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
-import type { WorkspaceGateway } from "../../src/core/worktree/ports/out/workspace.gateway.ts";
+import type { TaskWorkspaceGateway } from "../../src/core/task/ports/out/task-workspace.gateway.ts";
 import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
 import { decideToolUseModule } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
@@ -68,7 +68,7 @@ export function createApp({
   Partial<Pick<AppDeps, Filled>> & {
     store: Store;
     /** What the task use cases are built over; git on this machine by default. */
-    workspace?: WorkspaceGateway;
+    workspace?: TaskWorkspaceGateway;
     /** Where the instances of the agent details live. */
     worktreesDir?: string;
     /** The running turns a cancel stops. */

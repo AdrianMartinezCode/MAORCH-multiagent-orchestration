@@ -23,20 +23,14 @@ import {
 import type { StartLabellingTaskPort } from "../../ports/in/start-labelling-task.port.ts";
 import type { AgentWorktreeGateway } from "../../ports/out/agent-worktree.gateway.ts";
 import type { LabelJobRepository } from "../../ports/out/label-job.repository.ts";
+import type { LabellingWorkspaceGateway } from "../../ports/out/labelling-workspace.gateway.ts";
 import type { StartLabellingTaskCommand } from "./start-labelling-task.command.ts";
 
 export class StartLabellingTaskUseCase implements StartLabellingTaskPort {
   constructor(
     private readonly findAgent: FindAgentPort,
     private readonly findTaskChain: FindTaskChainPort,
-    /** What the worktree entity's `WorkspaceGateway` answers. */
-    private readonly workspaces: {
-      taskWorkspace(
-        root: string,
-        target: AgentSpec,
-        requested: string | undefined,
-      ): { workspace?: string } | { error: string };
-    },
+    private readonly workspaces: LabellingWorkspaceGateway,
     private readonly worktrees: Pick<AgentWorktreeGateway, "projectPath">,
     private readonly projectRoot: PluginRoot,
     private readonly labelJobs: Pick<LabelJobRepository, "insert" | "update">,
