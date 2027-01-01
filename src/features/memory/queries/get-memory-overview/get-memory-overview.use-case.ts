@@ -15,6 +15,7 @@ import {
 import type { GetAgentMemoryPort } from "../../ports/in/get-agent-memory.port.ts";
 import type { GetMemoryOverviewPort } from "../../ports/in/get-memory-overview.port.ts";
 import type { PersonalNotesReader } from "../../ports/out/personal-notes.reader.ts";
+import type { ProjectRepoReader } from "../../ports/out/project-repo.reader.ts";
 import { GetAgentMemoryQuery } from "../get-agent-memory/get-agent-memory.query.ts";
 import type { GetMemoryOverviewQuery } from "./get-memory-overview.query.ts";
 
@@ -30,6 +31,7 @@ export class GetMemoryOverviewUseCase implements GetMemoryOverviewPort {
     >,
     private readonly listAgentListings: ListAgentListingsPort,
     private readonly listRecentTasks: ListRecentTasksPort,
+    private readonly projectRepos: ProjectRepoReader,
   ) {}
 
   execute({ memoryRoot }: GetMemoryOverviewQuery): MemoryOverview {
@@ -45,7 +47,10 @@ export class GetMemoryOverviewUseCase implements GetMemoryOverviewPort {
         new GetAgentMemoryQuery(root, a.id, a.dir),
       ),
     }));
-    const repos = knownRepos(tasks, agents);
+    // A worktree workspace is no project of its own.
+    const repos = knownRepos(tasks, agents).map((workspace) =>
+      this.projectRepos.projectRepo(workspace),
+    );
     return groupOverview({
       root,
       claudeDir: this.personalNotes.projectsDir,

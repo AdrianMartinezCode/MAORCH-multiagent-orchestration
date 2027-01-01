@@ -4,13 +4,18 @@ import { RecallPersonalNoteUseCase } from "../../../src/features/memory/queries/
 import {
   claudeNotes,
   FakePersonalNotes,
+  FakeProjectRepos,
   noProject,
   noTask,
   turn,
 } from "./fakes.ts";
 
 const setup = () =>
-  new RecallPersonalNoteUseCase(new FakePersonalNotes(), noTask);
+  new RecallPersonalNoteUseCase(
+    new FakePersonalNotes(),
+    noTask,
+    new FakeProjectRepos(),
+  );
 
 describe("RecallPersonalNoteUseCase", () => {
   it("returns the note of the turn's repo", () => {

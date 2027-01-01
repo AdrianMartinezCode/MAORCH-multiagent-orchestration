@@ -16,6 +16,7 @@ import type {
 } from "../../../src/features/memory/domain/model/topic.ts";
 import type { NoteChangeRepository } from "../../../src/features/memory/ports/out/note-change.repository.ts";
 import type { PersonalNotesReader } from "../../../src/features/memory/ports/out/personal-notes.reader.ts";
+import type { ProjectRepoReader } from "../../../src/features/memory/ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "../../../src/features/memory/ports/out/topic.repository.ts";
 
 export const ROLE = "/mem/a1/role";
@@ -193,6 +194,13 @@ export const claudeNotes: ClaudeNotes = {
     },
   ],
 };
+
+/** No workspace is a worktree: each one is its own repo. */
+export class FakeProjectRepos implements ProjectRepoReader {
+  projectRepo(workspace: string): string {
+    return workspace;
+  }
+}
 
 export class FakePersonalNotes
   implements Pick<PersonalNotesReader, "notesFor">

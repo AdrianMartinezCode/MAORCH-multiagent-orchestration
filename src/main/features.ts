@@ -25,6 +25,7 @@ import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-re
 import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
 import { ClaudePersonalNotesReader } from "../features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
 import { FsTopicRepository } from "../features/memory/adapters/out/fs/fs-topic.repository.ts";
+import { GitProjectRepoReader } from "../features/memory/adapters/out/git/git-project-repo.reader.ts";
 import { memoryModule } from "../features/memory/index.ts";
 import { planModule } from "../features/plans/index.ts";
 import { FsCoreAgentReader } from "../features/plugins/adapters/out/fs/fs-core-agent.reader.ts";
@@ -118,6 +119,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
   const memory = memoryModule({
     topics: new FsTopicRepository(),
     personalNotes: new ClaudePersonalNotesReader(),
+    projectRepos: new GitProjectRepoReader(),
     noteChanges: store.memoryChanges,
     feedback: store.feedback,
     unitOfWork,

@@ -42,6 +42,7 @@ import type { RememberNotePort } from "./ports/in/remember-note.port.ts";
 import type { FeedbackOriginReader } from "./ports/out/feedback-origin.reader.ts";
 import type { NoteChangeRepository } from "./ports/out/note-change.repository.ts";
 import type { PersonalNotesReader } from "./ports/out/personal-notes.reader.ts";
+import type { ProjectRepoReader } from "./ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "./ports/out/topic.repository.ts";
 import { FindNoteUseCase } from "./queries/find-note/find-note.use-case.ts";
 import { GetAgentMemoryQuery } from "./queries/get-agent-memory/get-agent-memory.query.ts";
@@ -84,6 +85,8 @@ declare module "../types.ts" {
 export type MemoryModuleDeps = {
   topics: TopicRepository;
   personalNotes: PersonalNotesReader;
+  /** Which repo a turn's workspace keeps its notes under. */
+  projectRepos: ProjectRepoReader;
   noteChanges: NoteChangeRepository;
   /** The feedback a note's tag names; a server may keep none. */
   feedback: FeedbackOriginReader | undefined;
@@ -107,6 +110,7 @@ export type MemoryModuleDeps = {
 export function memoryModule({
   topics,
   personalNotes,
+  projectRepos,
   noteChanges,
   feedback,
   unitOfWork,
@@ -136,6 +140,7 @@ export function memoryModule({
     recallPersonalNote: new RecallPersonalNoteUseCase(
       personalNotes,
       findThreadTask,
+      projectRepos,
     ),
     listNotes,
     findNote,
@@ -169,6 +174,7 @@ export function memoryModule({
       personalNotes,
       listAgentListings,
       listRecentTasks,
+      projectRepos,
     ),
     getAgentMemory,
     getPersonalNotes: new GetPersonalNotesUseCase(personalNotes),
@@ -198,13 +204,19 @@ export type MemoryReads = {
 export function memoryReads({
   topics,
   personalNotes,
+  projectRepos,
 }: {
   topics: TopicRepository;
   personalNotes: PersonalNotesReader;
+  projectRepos: ProjectRepoReader;
 }): MemoryReads {
   return {
     getAgentMemory: new GetAgentMemoryUseCase(topics),
-    getMemorySection: new GetMemorySectionUseCase(topics, personalNotes),
+    getMemorySection: new GetMemorySectionUseCase(
+      topics,
+      personalNotes,
+      projectRepos,
+    ),
   };
 }
 

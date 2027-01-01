@@ -10,6 +10,7 @@ import {
 import { memoryDir } from "../../domain/model/topic-name.ts";
 import type { GetMemorySectionPort } from "../../ports/in/get-memory-section.port.ts";
 import type { PersonalNotesReader } from "../../ports/out/personal-notes.reader.ts";
+import type { ProjectRepoReader } from "../../ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "../../ports/out/topic.repository.ts";
 import type { GetMemorySectionQuery } from "./get-memory-section.query.ts";
 
@@ -20,11 +21,13 @@ export class GetMemorySectionUseCase implements GetMemorySectionPort {
       "readLegacy" | "listTopics" | "projectKey" | "scopeDir"
     >,
     private readonly personalNotes: Pick<PersonalNotesReader, "notesFor">,
+    private readonly repos: ProjectRepoReader,
   ) {}
 
   execute({ agent, turn, memoryRoot }: GetMemorySectionQuery): string {
-    const repo =
+    const workspace =
       turn === null ? null : (workspaceOf(turn.task, agent)?.repo ?? null);
+    const repo = workspace === null ? null : this.repos.projectRepo(workspace);
     const dir = memoryDir(memoryRoot, agent.id);
     const block = renderMemory({
       legacy: this.topics.readLegacy(agent.dir),
