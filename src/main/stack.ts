@@ -43,8 +43,8 @@ import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
-import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
-import { loadableRoots } from "../features/plugins/app/roots.ts";
+import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
+import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
@@ -68,6 +68,7 @@ import {
 import { headlessRunnersModule } from "./headless-runners.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
+import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -172,13 +173,16 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
+  const listLoadableRoots =
+    opts.pluginsFile === undefined
+      ? undefined
+      : pluginRootModule({
+          file: opts.pluginsFile,
+          serverRoot: corePluginRoot(agentsDir).serverRoot,
+        }).listLoadableRoots;
   const pluginRoots = registryRoots({
     fixed: opts.pluginRoots ?? [],
-    file: opts.pluginsFile,
-    serverRoot: corePluginRoot(agentsDir).serverRoot,
-    store,
-    tasks: lifecycle,
-    clock,
+    listLoadableRoots,
     warn,
   });
   const entities = entityDeps(agentsDir, pluginRoots, opts.memoryDir);
@@ -297,8 +301,12 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     listRecentTasks: tasks.listRecentTasks,
     listSubtasks: tasks.listSubtasks,
     recordTaskEvent: tasks.recordTaskEvent,
+    listTasks: tasks.listTasks,
+    applyTaskChanges: lifecycle.applyTaskChanges,
+    announceEndedThreads: lifecycle.announceEndedThreads,
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
+    ...(listLoadableRoots && { listLoadableRoots }),
   });
   const workflowViews = workflowModule({
     store,
@@ -346,7 +354,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     webhooks: sources.webhooks,
     ...(catalog && { models: modelModule({ catalog }) }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   // The CLI writes the registry from another process: poll its mtime (ADR 0154).
   const stopPluginsWatch = opts.pluginsFile
@@ -368,7 +375,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     clock,
     events,
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   const { native } = nativeRunnerModule({
     store,
@@ -508,26 +514,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
  */
 function registryRoots(opts: {
   fixed: readonly PluginRoot[];
-  file: string | undefined;
-  serverRoot: string;
-  store: Store;
-  tasks: Pick<TaskLifecycleModule, "applyTaskChanges" | "announceEndedThreads">;
-  clock: Clock;
+  listLoadableRoots: ListLoadableRootsPort | undefined;
   warn: (line: string) => void;
 }): () => readonly PluginRoot[] {
-  const { fixed, file } = opts;
-  if (file === undefined) return () => fixed;
-  const deps = pluginsDeps({
-    file,
-    serverRoot: opts.serverRoot,
-    store: opts.store,
-    tasks: opts.tasks,
-    clock: opts.clock,
-  });
+  const { fixed, listLoadableRoots } = opts;
+  if (!listLoadableRoots) return () => fixed;
   let reported = "";
   return () => {
     try {
-      return [...fixed, ...loadableRoots(deps)];
+      return [
+        ...fixed,
+        ...listLoadableRoots.execute(new ListLoadableRootsQuery()),
+      ];
     } catch (err) {
       const message = (err as Error).message;
       if (message !== reported) opts.warn(message);

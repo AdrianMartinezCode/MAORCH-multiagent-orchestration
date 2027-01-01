@@ -241,9 +241,11 @@ describe("trust is reachable from the CLI alone", () => {
       .map((f) => join(root, f));
     const users = files
       .filter((f) => statSync(f).isFile())
-      .filter((f) => /\/app\/trust(\.ts)?"/.test(readFileSync(f, "utf8")))
+      .filter((f) => /\.trustPlugin\b/.test(readFileSync(f, "utf8")))
       .map((f) => relative(root, f));
-    expect(users).toEqual(["features/plugins/adapters/in/cli/cli.ts"]);
+    expect(users).toEqual([
+      "features/plugins/adapters/in/cli/trust-plugin.cli.ts",
+    ]);
   });
 });
 

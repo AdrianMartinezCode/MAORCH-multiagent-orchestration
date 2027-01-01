@@ -21,6 +21,7 @@ import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-t
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
+import type { FeatureToolRepositories } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
@@ -348,17 +349,32 @@ export const decideApproval = (
   ).execute(new DecideApprovalCommand(by, id, approve, reason));
 };
 
+/** The two task ports a feature cancels through. */
+export const cancellingPorts = (
+  store: FeatureToolRepositories,
+  events?: EventPublisher,
+) => {
+  const { applyTaskChanges, announceEndedThreads } = taskPorts(
+    store as Store,
+    events,
+  );
+  return { applyTaskChanges, announceEndedThreads };
+};
+
 /** The use cases of every feature over `store`, as `main` builds them. */
 export const featuresApi = ({
   store,
   project,
   memoryRoot,
+  pluginsFile,
 }: {
   store: FeatureDeps["store"];
   project: TestProject;
   memoryRoot?: string;
+  pluginsFile?: string;
 }): FeatureUseCases =>
   featureUseCases({
+    ...(pluginsFile !== undefined && { pluginsFile }),
     store,
     ...projectDeps(project),
     clock: systemClock,
@@ -368,6 +384,8 @@ export const featuresApi = ({
     listRecentTasks: new ListRecentTasksUseCase(store.tasks),
     listSubtasks: new ListSubtasksUseCase(store.tasks),
     recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
+    listTasks: new ListTasksUseCase(whole(store).tasks),
+    ...cancellingPorts(store),
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
 

@@ -12,7 +12,7 @@ import {
   restart,
 } from "../adapters/out/system/self-update.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
-import { registryFileFor } from "../features/plugins/adapters/out/fs/wiring.ts";
+import { registryFileFor } from "./plugin-root.module.ts";
 import { type Stack, startStack } from "./stack.ts";
 
 /** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */

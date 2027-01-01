@@ -142,8 +142,6 @@ export type FeatureDeps = {
   cancels?: RunningTurnRegistry;
   /** How often a task's event stream looks at the store; tests make it short. */
   pollMs?: number;
-  /** The plugin registry file the plugin tools read and write (ADR 0154); none means this server has no registry. */
-  pluginsFile?: string;
   /** Where agents' notes live, for the memory tools of outside sessions (ADR 0169); the default `data/memory` when unset. */
   memoryRoot?: string;
   /** The folder of the agents' instance worktrees when it is not the default, so an eval run finds a trial's folder (ADR 0162). */

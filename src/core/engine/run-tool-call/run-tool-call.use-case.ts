@@ -6,12 +6,8 @@ import {
 import { FindThreadTaskQuery } from "../../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { EntityDeps, TaskReads } from "../entity-use-cases.ts";
-import {
-  type PluginsEnvSource,
-  pluginsEnv,
-  taskContextOf,
-} from "../tool-call/plugins-env.ts";
 import { runTool } from "../tool-call/run-tool.ts";
+import { taskContextOf } from "../tool-call/task-context.ts";
 import type { ToolCallContext } from "../tool-call/tool-call-context.ts";
 import type { RunToolCallCommand, ToolScope } from "./run-tool-call.command.ts";
 import type { RunToolCallPort } from "./run-tool-call.port.ts";
@@ -21,11 +17,7 @@ export type RunToolCallDeps = Pick<
   ToolCallContext,
   "store" | "features" | "gate" | "approvals" | "events" | "ids" | "clock"
 > &
-  EntityDeps & {
-    tasks: PluginsEnvSource["tasks"] & TaskReads;
-    /** The plugin registry file, for the plugin tools (ADR 0160). */
-    pluginsFile?: string;
-  };
+  EntityDeps & { tasks: TaskReads };
 
 /** How one call ended: what the caller reads, and what the gate said. */
 type Outcome = {
@@ -65,7 +57,6 @@ export class RunToolCallUseCase implements RunToolCallPort {
   ): ToolCallContext {
     const deps = this.deps;
     const { trigger, spec, agent, tools, thread, capabilities } = scope;
-    const plugins = pluginsEnv(deps);
     const task = taskContextOf(
       deps.tasks.findThreadTask.execute(
         new FindThreadTaskQuery(trigger.thread),
@@ -96,7 +87,6 @@ export class RunToolCallUseCase implements RunToolCallPort {
       taskOps: effects.taskOps,
       tools,
       ...(capabilities && { capabilities }),
-      ...(plugins && { plugins }),
       ...(task && { task }),
     };
   }

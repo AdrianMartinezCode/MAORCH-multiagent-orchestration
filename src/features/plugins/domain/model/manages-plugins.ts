@@ -1,12 +1,11 @@
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { Fact, FieldSpec } from "../../types.ts";
+import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
 
 /** Gets the plugin tools: it sets up a project plugin in a repo (ADR 0160). Core agents only. */
-export const MANAGES_PLUGINS: FieldSpec = {
+export const MANAGES_PLUGINS = {
   key: "manages_plugins",
   type: "boolean",
   specKey: "managesPlugins",
-};
+} as const;
 
 /** A spec with the key this feature sets. */
 export type PluginsSpec = AgentSpec & { managesPlugins?: boolean };
@@ -16,5 +15,7 @@ export const managesPlugins = (spec: AgentSpec): boolean =>
   (spec as PluginsSpec).managesPlugins === true;
 
 /** `manages_plugins(Agent)` for an agent with the key set to true. */
-export const pluginsFacts = (spec: AgentSpec): Fact[] =>
+export const pluginsFacts = (
+  spec: AgentSpec,
+): { name: string; args: string[] }[] =>
   managesPlugins(spec) ? [{ name: "manages_plugins", args: [spec.id] }] : [];

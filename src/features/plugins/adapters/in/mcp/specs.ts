@@ -1,5 +1,5 @@
 // The name, text and arguments of the plugin tools that outside sessions
-// (`mcp.ts`) and agents with `manages_plugins` (`tools.ts`, ADR 0160) both
+// and agents with `manages_plugins` (`../turn/plugin.tools.ts`, ADR 0160) both
 // have. A leaf module, so neither imports the other at load time.
 
 export type ToolText = {

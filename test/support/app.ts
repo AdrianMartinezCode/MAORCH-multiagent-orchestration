@@ -25,6 +25,7 @@ import type { Repositories } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
+  cancellingPorts,
   externalCallerApi,
   messageApi,
   subscriptionsApi,
@@ -62,6 +63,8 @@ export function createApp({
       "decisions" | "gateTraces" | "traceSettings" | "turnReader"
     >;
     project?: TestProject;
+    /** The plugin registry file `featureUseCases` is built with; none lists no plugins. */
+    pluginsFile?: string;
     /** What `prologDeps` gives; `main` wires the ports over it. */
     reachReader: ReachReader;
     rulesDir?: string;
@@ -102,6 +105,8 @@ export function createApp({
       listRecentTasks: tasks.listRecentTasks,
       listSubtasks: tasks.listSubtasks,
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+      listTasks: tasks.listTasks,
+      ...cancellingPorts(deps.store, events),
     }),
     ...entities,
     events,

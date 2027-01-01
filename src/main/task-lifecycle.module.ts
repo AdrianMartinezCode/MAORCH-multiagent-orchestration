@@ -30,6 +30,7 @@ import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.po
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
@@ -40,6 +41,7 @@ import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
 
@@ -55,6 +57,7 @@ export type TaskLifecycleModule = MessageModule & {
   findTaskChain: FindTaskChainPort;
   listRecentTasks: ListRecentTasksPort;
   listSubtasks: ListSubtasksPort;
+  listTasks: ListTasksPort;
   notifyTaskCaller: NotifyTaskCallerPort;
   recordTaskEvent: RecordTaskEventPort;
   recordTaskToolCall: RecordTaskToolCallPort;
@@ -128,6 +131,7 @@ export function taskLifecycleModule({
     findTaskChain: new FindTaskChainUseCase(tasks),
     listRecentTasks: new ListRecentTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),
+    listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),

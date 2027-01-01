@@ -1,8 +1,7 @@
 import type { Hono } from "hono";
-import type { RouteEnv } from "../../../../adapter-types.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { list, type PluginView } from "../../../app/list.ts";
-import { pluginsDeps } from "../../out/fs/wiring.ts";
+import type { PluginView } from "../../../domain/model/plugin-view.ts";
+import { ListRegisteredPluginsQuery } from "../../../queries/list-registered-plugins/list-registered-plugins.query.ts";
 
 export type PluginListingView = { plugins: PluginView[] };
 
@@ -14,22 +13,16 @@ export type PluginListingView = { plugins: PluginView[] };
  */
 export function pluginsRoutes(
   app: Hono,
-  deps: Pick<FeatureDeps, "projectRoot" | "store" | "tasks" | "clock">,
-  env: RouteEnv,
+  deps: Pick<FeatureDeps, "features">,
 ): void {
   app.get("/api/plugins", (c) => {
-    if (env.pluginsFile === undefined) {
-      return c.json({ plugins: [] } satisfies PluginListingView);
-    }
+    const { registry } = deps.features.plugins;
+    if (!registry) return c.json({ plugins: [] } satisfies PluginListingView);
+    // An unreadable registry file answers 500 with its message, which the
+    // shared mapper would not show.
     try {
-      const plugins = list(
-        pluginsDeps({
-          file: env.pluginsFile,
-          serverRoot: deps.projectRoot.serverRoot,
-          store: deps.store,
-          tasks: deps.tasks,
-          clock: deps.clock,
-        }),
+      const plugins = registry.listRegisteredPlugins.execute(
+        new ListRegisteredPluginsQuery(),
       );
       return c.json({ plugins } satisfies PluginListingView);
     } catch (err) {

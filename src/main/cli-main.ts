@@ -33,10 +33,7 @@ import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
 import { ClaudeReactionReaderGateway } from "../features/feedback/adapters/out/claude/claude-reaction-reader.gateway.ts";
-import {
-  registeredRoots,
-  registryFileFor,
-} from "../features/plugins/adapters/out/fs/wiring.ts";
+import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
 import { type CancellingModule, cancellingModule } from "./engine.module.ts";
@@ -48,6 +45,7 @@ import { featureUseCases } from "./features.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
+import { pluginRootModule, registryFileFor } from "./plugin-root.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
@@ -293,6 +291,9 @@ export async function main(
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       recordTaskEvent: tasks.recordTaskEvent,
+      listTasks: tasks.listTasks,
+      applyTaskChanges: tasks.applyTaskChanges,
+      announceEndedThreads: tasks.announceEndedThreads,
       pluginsFile: registryFileFor(values.db),
     }),
     workflowViews: workflowModule({
@@ -393,9 +394,8 @@ export async function main(
               startExplainer(
                 values.agents,
                 undefined,
-                registeredRoots(
-                  registryFileFor(values.db),
-                  corePluginRoot(values.agents).serverRoot,
+                entities.listLoadableRoots.execute(
+                  new ListLoadableRootsQuery(),
                 ),
               ),
           },
@@ -537,12 +537,13 @@ function entitiesOf(
   memoryDir?: string,
 ) {
   let registryWarning = "";
+  const { listLoadableRoots } = pluginRootModule({
+    file: registryFileFor(db),
+    serverRoot: corePluginRoot(agentsDir).serverRoot,
+  });
   const roots = () => {
     try {
-      return registeredRoots(
-        registryFileFor(db),
-        corePluginRoot(agentsDir).serverRoot,
-      );
+      return listLoadableRoots.execute(new ListLoadableRootsQuery());
     } catch (err) {
       const message = (err as Error).message;
       if (message !== registryWarning) io.err(message);
@@ -550,7 +551,8 @@ function entitiesOf(
       return [];
     }
   };
-  return entityDeps(agentsDir, roots, memoryDir);
+  // The one instance, which the features are given too.
+  return { ...entityDeps(agentsDir, roots, memoryDir), listLoadableRoots };
 }
 
 /**
@@ -577,7 +579,9 @@ async function taskDeps(
   const { agentsDir } = entities;
   const { serverRoot } = entities.projectRoot;
   // Throws on an unreadable registry: no task starts without its plugins' rules.
-  const plugins = registeredRoots(registryFileFor(db), serverRoot);
+  const plugins = entities.listLoadableRoots.execute(
+    new ListLoadableRootsQuery(),
+  );
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir: join(serverRoot, "rules"),

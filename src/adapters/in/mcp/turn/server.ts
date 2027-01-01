@@ -15,21 +15,16 @@ import type {
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
 import type { RunningTurnRegistry } from "../../../../core/engine/running-turn.registry.ts";
 import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
-import {
-  pluginsEnv,
-  taskContextOf,
-} from "../../../../core/engine/tool-call/plugins-env.ts";
 import { runTool } from "../../../../core/engine/tool-call/run-tool.ts";
+import { taskContextOf } from "../../../../core/engine/tool-call/task-context.ts";
 import type { ToolCallContext } from "../../../../core/engine/tool-call/tool-call-context.ts";
 import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
 import { stepDecision } from "../../../../core/gate/domain/model/gate-result.ts";
-import type { AnnounceEndedThreadsPort } from "../../../../core/message/ports/in/announce-ended-threads.port.ts";
 import { GetThreadContextQuery } from "../../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
 import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
-import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-task-changes.port.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureStore } from "../../../../features/feature-deps.ts";
@@ -38,18 +33,12 @@ import type { FeatureUseCases } from "../../../../features/types.ts";
 export type AgentbusDeps = {
   store: FeatureStore;
   features: FeatureUseCases;
-  tasks: TaskReads &
-    ThreadContextReads & {
-      applyTaskChanges: ApplyTaskChangesPort;
-      announceEndedThreads: AnnounceEndedThreadsPort;
-    };
+  tasks: TaskReads & ThreadContextReads;
   gate: ToolCallContext["gate"];
   approvals: ApprovalUseCases;
   events: EventPublisher;
   ids: IdGenerator;
   clock: Clock;
-  /** For the plugin tools (ADR 0160). */
-  pluginsFile?: string;
   cancels?: RunningTurnRegistry;
 } & EntityDeps;
 
@@ -96,7 +85,6 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       args: req.params.arguments ?? {},
     };
     const { spec, tools } = await loaded(turn);
-    const plugins = pluginsEnv(deps);
     const task = taskContextOf(
       deps.tasks.findThreadTask.execute(
         new FindThreadTaskQuery(turn.message.thread),
@@ -135,7 +123,6 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       taskOps: turn.taskOps,
       tools,
       path: "agentbus",
-      ...(plugins && { plugins }),
       ...(task && { task }),
     });
     turn.toolCalls.push(call);
