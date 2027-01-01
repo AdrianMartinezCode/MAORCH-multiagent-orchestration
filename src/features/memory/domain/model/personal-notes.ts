@@ -1,6 +1,6 @@
 // Rules for reading the human's Claude Code notes (ADR 0151): where a repo's
 // notes live, what the index lines and note files look like, which topic
-// names a tool may ask for. Pure; the disk work is in `adapters/out/fs/claude-fs.ts`.
+// names a tool may ask for. Pure; the disk work is in `adapters/out/fs/claude-personal-notes.reader.ts`.
 import { resolve } from "node:path";
 
 /** One line of the notes folder's `MEMORY.md`: `- [Title](file.md) — hook`. */
