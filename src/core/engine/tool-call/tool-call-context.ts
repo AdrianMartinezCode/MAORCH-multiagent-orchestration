@@ -78,7 +78,7 @@ export type ToolCallContext = {
   thread: ThreadContext;
   /** Where an `ask` is recorded and a grant used (ADR 0037). */
   approvals: ApprovalUseCases;
-  /** Only for the tools of features whose entity is not migrated yet (E8, E9). */
+  /** For the tools of features whose entity is not migrated yet (E8, E9); `plugins-env.ts` passes it on too. */
   store: FeatureToolRepositories;
   events?: EventPublisher;
   /** The task reads the task and feedback tools use. */

@@ -1,7 +1,7 @@
 import type { ToolUseDecision } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
 
 /** What a PreToolUse hook answers, over HTTP or in the SDK's process. */
-export type PreToolUseReply = {
+type PreToolUseReply = {
   hookSpecificOutput: {
     hookEventName: "PreToolUse";
     permissionDecision: "allow" | "deny";

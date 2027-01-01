@@ -56,7 +56,7 @@ export type BaseContext = {
 /** The context of a bus tool call (native and agentbus paths). */
 export type ChainContext = ToolCallContext & BaseContext;
 
-/** A path whose calls an approval can settle: it has the store and a trigger. */
+/** A path whose calls an approval can settle: it has the `SettleApprovalPort` and a trigger. */
 export type ApprovalContext = BaseContext & {
   approvals: { settle: SettleApprovalPort };
   trigger: Message;

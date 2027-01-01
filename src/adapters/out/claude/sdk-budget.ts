@@ -2,7 +2,7 @@
 // stopped, and what the agent is told.
 
 /** Share of a task's budget held back so a run stopped at its soft limit can still finish (ADR 0079). */
-export const WRAP_UP_SHARE = 0.2;
+const WRAP_UP_SHARE = 0.2;
 
 /** Where a task's run is first stopped: its budget less the wrap-up share. */
 export const softBudget = (budget: number) => budget * (1 - WRAP_UP_SHARE);

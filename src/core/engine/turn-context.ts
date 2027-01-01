@@ -62,7 +62,7 @@ function render(msg: Message, self: string): ChatMessage {
 }
 
 /**
- * Rebuilt from the store on every model call (architecture § Context):
+ * Built from the store once per turn (architecture § Context):
  * system prompt + memory, earlier messages in the thread, then the trigger.
  */
 export function buildContext(
