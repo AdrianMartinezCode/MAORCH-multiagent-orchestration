@@ -1,23 +1,24 @@
 // A restart asked of `serve` stops its child processes first (ADR 0091).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { runProcess } from "../src/adapters/headless/process.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { restart } from "../src/adapters/system/self-update.ts";
-import { serve } from "../src/main/run.ts";
+import { runProcess } from "../src/adapters/out/headless/process.ts";
+import { restart } from "../src/adapters/out/system/self-update.ts";
+import { main } from "../src/main/cli-main.ts";
 
 const events = vi.hoisted(() => [] as string[]);
 
-vi.mock("../src/adapters/system/self-update.ts", async (original) => ({
-  ...(await original<typeof import("../src/adapters/system/self-update.ts")>()),
+vi.mock("../src/adapters/out/system/self-update.ts", async (original) => ({
+  ...(await original<
+    typeof import("../src/adapters/out/system/self-update.ts")
+  >()),
   respawn: () => events.push("respawn"),
 }));
-vi.mock("../src/adapters/headless/process.ts", async (original) => {
+vi.mock("../src/adapters/out/headless/process.ts", async (original) => {
   const real =
-    await original<typeof import("../src/adapters/headless/process.ts")>();
+    await original<typeof import("../src/adapters/out/headless/process.ts")>();
   return {
     ...real,
     stopAllProcesses: () => {
@@ -26,6 +27,15 @@ vi.mock("../src/adapters/headless/process.ts", async (original) => {
     },
   };
 });
+
+/** A port nothing listens on now. */
+const freePort = () =>
+  new Promise<number>((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as AddressInfo;
+      probe.close(() => resolve(port));
+    });
+  });
 
 let root: string;
 beforeEach(() => {
@@ -65,18 +75,25 @@ describe("a restart of serve", () => {
     });
     try {
       restart.request("test");
-      await expect(
-        serve(
-          {
-            store: new SqliteStore(db),
-            db,
-            agentsDir: agents,
-            definitions: fsDefinitions(agents),
-            out: () => {},
-          },
-          { port: 0, memoryDir: join(root, "memory") },
-        ),
-      ).rejects.toThrow(/exit/);
+      const lines: string[] = [];
+      const io = {
+        out: (line: string) => lines.push(line),
+        err: (line: string) => lines.push(line),
+      };
+      const memory = join(root, "memory");
+      await main(
+        [
+          "serve",
+          "--port",
+          String(await freePort()),
+          "--db",
+          db,
+          "--agents",
+          agents,
+        ].concat(["--memory", memory]),
+        io,
+      ).catch((e: unknown) => lines.push(String(e)));
+      expect(lines.join("\n")).toMatch(/exit 0/);
       expect(events.slice(0, 2)).toEqual(["stop", "respawn"]);
       await child;
     } finally {

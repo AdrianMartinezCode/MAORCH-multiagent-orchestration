@@ -15,8 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { logFile } from "../src/adapters/cli/notices-log.ts";
-import { pidFile } from "../src/adapters/cli/notices-pids.ts";
+import { logFile } from "../src/adapters/in/cli/subscription/notices-log.ts";
+import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
 
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));

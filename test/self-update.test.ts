@@ -146,7 +146,7 @@ describe("an update whose install or build failed after the pull", () => {
     commit("pnpm-lock.yaml", "lock");
     expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
     vi.resetModules();
-    const fresh = await import("../src/adapters/system/self-update.ts");
+    const fresh = await import("../src/adapters/out/system/self-update.ts");
     expect(fresh.pullUpdate(server, exec([]))).toMatchObject({
       status: "pulled",
       from,
