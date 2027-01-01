@@ -8,7 +8,8 @@ import type { StartTaskRunCommand } from "./start-task-run.command.ts";
  * When a turn in a task's thread starts: the task is working, the run is
  * recorded. A task waiting for its caller's answer stays `input-required`:
  * only that answer (the `reply` op) resumes it, not a subtask's late notice,
- * so the turn that reads the notice cannot complete the task.
+ * so the turn that reads the notice cannot complete the task. Runs inside the
+ * caller's transaction.
  */
 export class StartTaskRunUseCase implements StartTaskRunPort {
   constructor(

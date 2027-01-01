@@ -218,7 +218,8 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       const from = tasks.latestCursor();
       tasks.append(t.id, "message", { name: "a", list: [1] });
       for (const e of tasks.events(t.id, 1)) {
-        e.data.name = "b";
+        // Written past the type, as careless code would.
+        Object.assign(e.data, { name: "b" });
         if (Array.isArray(e.data.list)) e.data.list.push(2);
       }
       const stored = [{ data: { name: "a", list: [1] } }];

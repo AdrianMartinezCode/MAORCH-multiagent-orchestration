@@ -18,15 +18,15 @@ export class GetThreadGraphUseCase implements GetThreadGraphPort {
 
   execute({ thread }: GetThreadGraphQuery): ThreadGraph {
     const messages = this.threads.threadMessages(thread);
-    const graph = threadGraph(thread, messages);
-    if (!graph) throw new ThreadNotFoundError(thread);
     // Each message's turn belongs to its recipient; steps exist only for committed turns.
-    graph.subagents = threadSubagents(
+    const subagents = threadSubagents(
       messages.map((m) => ({
         agent: m.to,
         steps: this.listSubagentSteps.execute(new ListSubagentStepsQuery(m.id)),
       })),
     );
+    const graph = threadGraph(thread, messages, subagents);
+    if (!graph) throw new ThreadNotFoundError(thread);
     return graph;
   }
 }
