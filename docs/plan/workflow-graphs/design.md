@@ -7,7 +7,7 @@ Status: **decisions accepted by the human on 2027-01-01**; nothing is built. The
 | Word | Meaning |
 |---|---|
 | **Shape** | The template: a graph with free parameters. Stored, versioned, reusable |
-| **Ephemeral shape** | The default for a shape that an agent makes: it lives as long as the task it was made in |
+| **Ephemeral shape** | The default for a shape that an agent makes: agents can use it as long as the task it was made in; its record is kept |
 | **Persistent shape** | A shape kept in the store for later tasks, because its maker asked for it |
 | **Run** | One execution of a shape: its own copy of the graph, every parameter filled in, and the state of each node |
 | **Node** | One step of the graph, normally one task for one agent |
@@ -58,7 +58,8 @@ Better storage alone fixes none of these. The design has to.
 | `documents` | Named markdown that nodes attach: briefs, criteria, protocols | v1 |
 | `recommended_for` | Agents and teams that see it first. A hint, not a permission | v1 |
 | `lifetime` | `ephemeral` (default when an agent makes it) or `persistent` | v1 |
-| `status` | `draft`, `active` or `archived`; persistent shapes only | v1 |
+| `status` | `draft`, `active`, `archived` (persistent) or `expired` (ephemeral) | v1 |
+| `made_by` | The agent, its task and the time | v1 |
 | `policies` | Graph rules, such as "a node that writes needs a later node that checks" | v1 |
 | Statistics | Runs, success, cost, loops used; computed from runs, not stored | Later |
 
@@ -214,14 +215,15 @@ flowchart LR
 |---|---|---|
 | How it is made | By default: a graph an agent draws, or a shape it adapts | `persistent: true`, or `persist` later. MAORCH defaults, plugin shapes and the human's are always persistent |
 | Who sees it | The task it was made in and the tasks above and below it | Everyone in its scope |
-| How long it lives | Until the top task of that tree ends | Until it is archived |
+| How long agents can use it | Until the top task of that tree ends; then it is `expired` | Until it is archived |
+| Its record | Kept for good | Kept for good |
 | Can be started again | Yes, in the same tree | Yes, anywhere in its scope |
 | Checks | All of them | All of them |
 | Name | Free; needs no unique name | Unique in its scope, and not one that a wider scope has |
 | Approval to make it | None | None in the agent's own project; the human for global and plugin scope |
 | In a tainted thread | Allowed | Refused |
 
-Ending an ephemeral shape never loses a run: each run has its own copy of the graph, so its history stays, and a good one can still be made persistent from it. The skill `defining-workflow-shapes` says when to ask for a persistent shape: the work will come back, and the graph has run well at least once.
+**Nothing is deleted.** An expired shape leaves the lists that agents see, and its record stays: every version of the graph, who made it, in which task and when, also if it was never started. Each run keeps its own copy of the graph with its parameters, every revision and its reason, each node's task, outcome, outputs, cost and times, and each edge taken. So the human can always check what was executed, with `pnpm cli workflows --expired`, `pnpm cli workflows run <id>` and the API, and make a good one persistent later. The skill `defining-workflow-shapes` says when to ask for a persistent shape: the work will come back, and the graph has run well at least once.
 
 ## Where the code goes
 

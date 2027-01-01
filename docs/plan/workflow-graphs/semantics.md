@@ -137,8 +137,8 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 
 ## Shapes written by agents
 
-- A shape that an agent makes is ephemeral unless it asks for a persistent one. An ephemeral shape is seen only inside the tree of tasks it was made in, and is removed when the top task of that tree ends. Runs are not affected: they have their own copy.
-- A persistent shape cannot nest an ephemeral one, which would be gone later. `persist` refuses it and names the nested shapes to make persistent first.
+- A shape that an agent makes is ephemeral unless it asks for a persistent one. An ephemeral shape is seen only inside the tree of tasks it was made in, and expires when the top task of that tree ends: agents can no longer see or start it. **It is never deleted**, and neither are its runs. Cleaning up worktrees or ending a task does not touch these records.
+- A persistent shape cannot nest an ephemeral one, which would expire. `persist` refuses it and names the nested shapes to make persistent first.
 - An agent cannot make a shape persistent under a name that a wider scope already has. The human can. Ephemeral shapes are found by id, never by name, so they cannot stand in for another shape.
 - The server starts its own workflows by their full name, such as `global:eval-investigate`.
 - Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and shapes they made themselves. Any other shape needs approval, ephemeral or not.
