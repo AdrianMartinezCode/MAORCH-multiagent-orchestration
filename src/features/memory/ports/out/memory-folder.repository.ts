@@ -13,5 +13,4 @@ export interface MemoryFolderRepository {
   copy(from: string, to: string): void;
   /** Deletes a folder and all it holds. */
   remove(dir: string): void;
-  rename(from: string, to: string): void;
 }

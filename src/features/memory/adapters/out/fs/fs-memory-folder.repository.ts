@@ -1,12 +1,5 @@
 // `MemoryFolderRepository` on the local disk.
-import {
-  cpSync,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-} from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
 import type { MemoryFolderRepository } from "../../../ports/out/memory-folder.repository.ts";
@@ -63,9 +56,5 @@ export class FsMemoryFolderRepository implements MemoryFolderRepository {
 
   remove(dir: string): void {
     rmSync(dir, { recursive: true, force: true });
-  }
-
-  rename(from: string, to: string): void {
-    renameSync(from, to);
   }
 }

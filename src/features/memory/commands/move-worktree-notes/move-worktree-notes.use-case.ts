@@ -6,14 +6,13 @@ import { join, resolve } from "node:path";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import { UnknownMoveSelectorError } from "../../domain/errors/unknown-move-selector.error.ts";
 import type { ProjectFolder, Topic } from "../../domain/model/topic.ts";
-import { memoryDir, sanitizeKey } from "../../domain/model/topic-name.ts";
+import { memoryDir } from "../../domain/model/topic-name.ts";
 import {
   differs,
   lostNotes,
   type Move,
   type MovePlan,
   mergeTopics,
-  type Rename,
   repoFromWorktreePath,
   type SkippedFolder,
 } from "../../domain/model/worktree-move.ts";
@@ -28,9 +27,10 @@ type Group = {
   move: Move;
   agentDir: string;
   sources: Source[];
+  /** The repo's topics as the plan read them. */
+  target: Topic[];
   writes: Topic[];
 };
-type Renaming = { key: string; dir: string; to: string; repo: string };
 type Found = ProjectFolder & {
   agent: string;
   path: string;
@@ -49,82 +49,64 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
 
   execute({ memoryRoot, options }: MoveWorktreeNotesCommand): MovePlan {
     const { groups, skipped } = this.plan(memoryRoot, options);
-    const moves = groups.map((g) => g.move);
-    const agents =
-      options.agent === undefined
-        ? this.folders.agents(memoryRoot)
-        : [options.agent];
-    const named = (agent: string, found: Renaming[]): Rename[] =>
-      found.map((r) => ({ agent, from: r.key, to: r.to, path: r.repo }));
-    if (options.dryRun) {
-      // What the run would rename, once the moved folders are gone.
-      const renames = agents.flatMap((agent) => {
-        const freed = moves
-          .filter((m) => m.agent === agent)
-          .flatMap((m) => m.sources.map((s) => s.key));
-        const agentDir = memoryDir(memoryRoot, agent);
-        return named(agent, this.renames(agentDir, new Set(freed)));
-      });
-      for (const m of moves) {
-        const own = renames.find(
-          (r) => r.agent === m.agent && r.from === m.targetKey,
-        );
-        if (own) m.targetKey = own.to;
+    if (!options.dryRun) {
+      // Every folder is copied before the first one is written.
+      for (const g of groups) this.backup(g, options.backupDir);
+      // Every repo's folder takes its name while the sources still hold theirs,
+      // so that no removal changes a name the plan read.
+      for (const { agentDir, move } of groups) {
+        if (this.topics.projectKey(agentDir, move.repo) !== move.targetKey) {
+          continue;
+        }
+        this.topics.projectKey(agentDir, move.repo, { create: true });
       }
-      return { moves, skipped, renames };
+      for (const g of groups) this.apply(g);
     }
-    const renames: Rename[] = [];
-    const rekey = (agent: string) =>
-      renames.push(...named(agent, this.rekey(memoryDir(memoryRoot, agent))));
-    // First what a run cut short between a removal and its rename left.
-    agents.forEach(rekey);
-    // Every folder is copied before the first one is written.
-    for (const g of groups) this.backup(g, options.backupDir);
-    for (const g of groups) {
-      this.apply(g);
-      // Before the next group looks its folder up: a removal frees a name.
-      rekey(g.move.agent);
-    }
-    for (const { agentDir, move } of groups) {
-      move.targetKey = this.topics.projectKey(agentDir, move.repo);
-    }
-    return { moves, skipped, renames };
+    return { moves: groups.map((g) => g.move), skipped };
   }
 
-  /** Every project folder that is, or was, a worktree's. */
+  /** Every project folder that is, or was, a worktree's, or that is not read. */
   private candidates(memoryRoot: string, agents: string[]): Found[] {
-    return agents.flatMap((agent) =>
-      this.topics
-        .projects(memoryDir(memoryRoot, agent))
-        .flatMap((folder): Found[] => {
-          const { path } = folder;
-          if (path === null) return [];
-          const at = { ...folder, agent, path };
-          if (this.folders.exists(path)) {
-            const repo = this.repos.projectRepo(resolve(path));
-            if (repo !== resolve(path)) return [{ ...at, repo }];
-            // A removed worktree whose folder, or part of it, is still there.
-            return repoFromWorktreePath(repo) === null ||
-              this.repos.isRepo(repo)
-              ? []
-              : [
-                  {
-                    ...at,
-                    reason: "at a worktrees path, but not a git worktree",
-                  },
-                ];
-          }
-          const named = repoFromWorktreePath(path);
-          if (named === null) {
+    return agents.flatMap((agent) => {
+      const agentDir = memoryDir(memoryRoot, agent);
+      return this.topics.projects(agentDir).flatMap((folder): Found[] => {
+        const { path } = folder;
+        if (path === null) return [];
+        const at = { ...folder, agent, path };
+        if (this.folders.exists(path)) {
+          const repo = this.repos.projectRepo(resolve(path));
+          if (repo !== resolve(path)) return [{ ...at, repo }];
+          // A removed worktree whose folder, or part of it, is still there.
+          if (repoFromWorktreePath(repo) !== null && !this.repos.isRepo(repo)) {
             return [
-              { ...at, reason: "missing on disk and not a worktrees path" },
+              {
+                ...at,
+                reason: "at a worktrees path, but not a git worktree",
+              },
             ];
           }
-          return this.repos.isRepo(named)
-            ? [{ ...at, repo: this.repos.projectRepo(named), gone: true }]
-            : [{ ...at, reason: `missing, and ${named} is not a git repo` }];
-        }),
-    );
+          // The repo's own folder, left alone; a second one is only reported.
+          const read = this.topics.projectKey(agentDir, repo);
+          return read === folder.key
+            ? []
+            : [
+                {
+                  ...at,
+                  reason: `not read: the repo's notes are in projects/${read}`,
+                },
+              ];
+        }
+        const named = repoFromWorktreePath(path);
+        if (named === null) {
+          return [
+            { ...at, reason: "missing on disk and not a worktrees path" },
+          ];
+        }
+        return this.repos.isRepo(named)
+          ? [{ ...at, repo: this.repos.projectRepo(named), gone: true }]
+          : [{ ...at, reason: `missing, and ${named} is not a git repo` }];
+      });
+    });
   }
 
   private plan(
@@ -170,20 +152,19 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
       }
     }
     const groups: Group[] = [];
+    // The folder names the earlier groups of an agent will take.
+    const taken = new Map<string, string[]>();
     for (const [id, { repo, sources }] of byTarget) {
       const owner = id.slice(0, id.indexOf("\0"));
       const agentDir = memoryDir(memoryRoot, owner);
-      // A run cut short can leave the repo's notes under a name it does not read.
-      const held = this.renames(agentDir).find((r) => r.repo === repo);
-      const current = held?.key ?? this.topics.projectKey(agentDir, repo);
-      const targetDir = join(agentDir, "projects", current);
+      const claimed = taken.get(owner) ?? [];
+      const key = this.topics.projectKey(agentDir, repo, { taken: claimed });
+      const targetDir = join(agentDir, "projects", key);
       const target = this.topics.listTopics(targetDir);
       const merged = mergeTopics(target, sources);
-      const written = new Set(merged.map((m) => `${m.topic.name}.md`));
+      const writes = merged.map((m) => m.topic);
       // A topic file of the repo's that cannot be rewritten whole.
-      const stray = this.folders
-        .strays(targetDir)
-        .find((s) => written.has(s.file));
+      const stray = this.stray(targetDir, writes);
       if (stray) {
         for (const s of sources) {
           skipped.push({
@@ -195,21 +176,17 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         }
         continue;
       }
-      // A worktree named like the repo holds the plain key until it is gone.
-      const base = sanitizeKey(repo);
-      const index = new Set([
-        ...target.map((t) => t.name),
-        ...merged.map((m) => m.topic.name),
-      ]).size;
+      taken.set(owner, [...claimed, key]);
+      const index = new Set([...target, ...writes].map((t) => t.name)).size;
       groups.push({
         agentDir,
         sources,
-        writes: merged.map((m) => m.topic),
+        target,
+        writes,
         move: {
           agent: owner,
           repo,
-          targetKey:
-            held || sources.some((s) => s.key === base) ? base : current,
+          targetKey: key,
           index: this.topics.listTopics(join(agentDir, "role")).length + index,
           sources: sources.map((s) => ({
             key: s.key,
@@ -228,12 +205,17 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
     return { groups, skipped };
   }
 
+  /** A file in `dir` that writing `writes` would not carry over whole. */
+  private stray(dir: string, writes: readonly Topic[]) {
+    const written = new Set(writes.map((t) => `${t.name}.md`));
+    return this.folders.strays(dir).find((s) => written.has(s.file));
+  }
+
   private backup({ agentDir, move, sources }: Group, backupDir: string): void {
-    const target = this.topics.projectKey(agentDir, move.repo);
     const dirs = [
       ...sources.map((s) => s.key),
-      ...(this.folders.exists(join(agentDir, "projects", target))
-        ? [target]
+      ...(this.folders.exists(join(agentDir, "projects", move.targetKey))
+        ? [move.targetKey]
         : []),
     ];
     for (const key of dirs) {
@@ -245,15 +227,24 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
   }
 
   /** Writes one repo's topics, then removes each source whose notes read back. */
-  private apply({ agentDir, move, sources, writes }: Group): void {
+  private apply({ agentDir, move, sources, target, writes }: Group): void {
     const keep = (at: number, reason: string) => {
       const source = move.sources[at] as Move["sources"][number];
       Object.assign(source, { outcome: "kept", reason });
     };
     try {
-      const key = this.topics.projectKey(agentDir, move.repo, { create: true });
-      const dir = join(agentDir, "projects", key);
+      const dir = join(agentDir, "projects", move.targetKey);
       const before = this.topics.listTopics(dir);
+      if (
+        this.topics.projectKey(agentDir, move.repo) !== move.targetKey ||
+        JSON.stringify(before) !== JSON.stringify(target) ||
+        this.stray(dir, writes)
+      ) {
+        sources.forEach((_, i) => {
+          keep(i, "the repo's folder changed after the plan; run it again");
+        });
+        return;
+      }
       for (const topic of writes) {
         const modified = Date.parse(topic.modified ?? "");
         this.topics.writeTopic(
@@ -288,43 +279,5 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         }
       });
     }
-  }
-
-  /**
-   * A repo that shared its name with a removed folder had the `<name>-<hex>`
-   * key, and is looked up by the plain name as soon as that is free. These are
-   * the folders to rename once `freed` are gone.
-   */
-  private renames(
-    agentDir: string,
-    freed: ReadonlySet<string> = new Set(),
-  ): Renaming[] {
-    const folders = this.topics.projects(agentDir);
-    const taken = new Set(
-      folders.map((f) => f.key).filter((k) => !freed.has(k)),
-    );
-    return folders.flatMap(({ key, dir, path }): Renaming[] => {
-      if (path === null || !/-[0-9a-f]{6}$/.test(key) || freed.has(key)) {
-        return [];
-      }
-      const repo = resolve(path);
-      // Not a worktree's folder, held back or gone: only a repo is renamed.
-      if (this.repos.projectRepo(repo) !== repo) return [];
-      if (repoFromWorktreePath(path) !== null && !this.repos.isRepo(repo)) {
-        return [];
-      }
-      const to = sanitizeKey(repo);
-      if (taken.has(to)) return [];
-      taken.add(to);
-      return [{ key, dir, to, repo }];
-    });
-  }
-
-  private rekey(agentDir: string): Renaming[] {
-    const found = this.renames(agentDir);
-    for (const { dir, to } of found) {
-      this.folders.rename(dir, join(agentDir, "projects", to));
-    }
-    return found;
   }
 }

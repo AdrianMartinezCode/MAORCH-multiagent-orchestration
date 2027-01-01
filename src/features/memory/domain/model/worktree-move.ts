@@ -50,18 +50,9 @@ export type SkippedFolder = {
   reason: string;
 };
 
-/** A repo's own folder that gets the plain name: its notes get new ids. */
-export type Rename = {
-  agent: string;
-  from: string;
-  to: string;
-  path: string;
-};
-
 export type MovePlan = {
   moves: Move[];
   skipped: SkippedFolder[];
-  renames: Rename[];
 };
 
 const tagged = (line: string) => line.trim() !== noteText(line);

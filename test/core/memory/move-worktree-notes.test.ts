@@ -476,9 +476,10 @@ describe("memory move-worktrees", () => {
 
     expect(keys(dry)[repo]).not.toBe(keys(dry)[other]);
     expect(keys(live)).toEqual(keys(dry));
-    expect(
-      live.moves.flatMap((m) => m.sources).map((s) => s.outcome),
-    ).toEqual(["moved", "moved"]);
+    expect(live.moves.flatMap((m) => m.sources).map((s) => s.outcome)).toEqual([
+      "moved",
+      "moved",
+    ]);
   });
 
   /** A move during which `change` happens after the plan, at the first copy. */
@@ -507,20 +508,42 @@ describe("memory move-worktrees", () => {
     );
   };
 
-  it("writes nothing when the target's topics changed after the plan", async () => {
-    const to = target({ style: ["own"] });
-    const from = project("feature-tree", worktree, { style: ["moved"] });
+  it.each(["- late", "some prose"])(
+    "writes nothing when '%s' was added to the target after the plan",
+    async (line) => {
+      const to = target({ style: ["own"] });
+      const from = project("feature-tree", worktree, { style: ["moved"] });
 
-    const result = await moveWithChange(() =>
-      appendFileSync(join(to, "style.md"), "- late\n"),
-    );
+      const result = await moveWithChange(() =>
+        appendFileSync(join(to, "style.md"), `${line}\n`),
+      );
 
-    expect(result.moves[0]?.sources[0]).toMatchObject({
-      outcome: "kept",
-      reason: expect.any(String),
-    });
-    expect(read(to, "style")?.notes).toEqual(["own", "late"]);
-    expect(read(from, "style")?.notes).toEqual(["moved"]);
+      expect(result.moves[0]?.sources[0]).toMatchObject({
+        outcome: "kept",
+        reason: expect.any(String),
+      });
+      expect(readFileSync(join(to, "style.md"), "utf8")).toBe(
+        `${topicText(["own"])}${line}\n`,
+      );
+      expect(read(from, "style")?.notes).toEqual(["moved"]);
+    },
+  );
+
+  it("writes where the dry run said when an earlier move frees the plain name", async () => {
+    const other = initRepo(join(dir, "x/main"));
+    const namesake = addWorktree(other, join(dir, "wt/app"), "b1");
+    project("app", namesake, { other: ["from the other repo"] });
+    project("feature-tree", worktree, { style: ["moved"] });
+
+    const dry = await move({ dryRun: true });
+    const live = await move();
+
+    const planned = dry.moves.find((m) => m.repo === repo)?.targetKey;
+    expect(planned).toMatch(/^app-[0-9a-f]{6}$/);
+    expect(live.moves.find((m) => m.repo === repo)?.targetKey).toBe(planned);
+    expect(read(projectDir(planned as string), "style")?.notes).toEqual([
+      "moved",
+    ]);
   });
 
   it("writes nothing when the repo's key changed after the plan", async () => {
