@@ -257,6 +257,20 @@ describe("thread summary failed", () => {
     expect(summary(task.thread).failed).toBe(true);
   });
 
+  it("is not set by a message the human cancelled", () => {
+    tell("t1", "planner");
+    store.cancelThread("t1", "cancelled by the human");
+    expect(summary("t1").failed).toBe(false);
+  });
+
+  it("stays true with a cancelled message and a real failure", () => {
+    tell("t1", "planner");
+    store.cancelThread("t1", "cancelled by the human");
+    const msg = tell("t1", "writer");
+    store.fail(msg.id, "boom");
+    expect(summary("t1").failed).toBe(true);
+  });
+
   it("is false for a healthy thread", () => {
     tell("t1", "planner");
     finish("planner");

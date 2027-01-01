@@ -2352,7 +2352,7 @@
           "active": 0,
           "activeAgents": [],
           "needsYou": 0,
-          "failed": true,
+          "failed": false,
           "title": "Summarise every ADR in one paragraph each."
         },
         {
