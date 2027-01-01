@@ -68,6 +68,7 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
+import { workflowModule } from "../../src/main/workflow.module.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
 
@@ -358,6 +359,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   EntityDeps & {
     tasks: TaskModule & QuestionModule & CancellingModule;
     approvals: ApprovalUseCases;
+    workflowViews: FeatureDeps["workflowViews"];
     subscriptions: SubscriptionModule;
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
     features: FeatureUseCases;
@@ -370,6 +372,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     ...deps,
     tasks,
     approvals: approvalApi(deps),
+    workflowViews: workflowModule({ ...entities, ...deps }),
     subscriptions: subscriptionsApi(
       deps.store,
       projectDeps(deps.project).agents.exists,
