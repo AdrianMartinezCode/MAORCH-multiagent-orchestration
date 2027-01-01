@@ -5,16 +5,11 @@ import { isAbsolute } from "node:path";
 import type { WorkflowDef } from "../../../agent/domain/model/agent-spec.ts";
 import { InvalidWorkflowFileError } from "../errors/invalid-workflow-file.error.ts";
 import { WorkflowFileNotFoundError } from "../errors/workflow-file-not-found.error.ts";
+import { byOrder } from "./file-order.ts";
 import { kindDef } from "./kinds/workflow-kind.ts";
 import type { Workflow, WorkflowFile } from "./workflow.ts";
 
 export const MAX_FILE_BYTES = 64 * 1024;
-
-/** Missing `order` last, then by file name. */
-export const byOrder = (a: WorkflowFile, b: WorkflowFile) =>
-  (a.order ?? Number.POSITIVE_INFINITY) -
-    (b.order ?? Number.POSITIVE_INFINITY) ||
-  (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 function fileLine(f: WorkflowFile): string {
   const parts = [f.description.replace(/\.$/, "")];

@@ -12,7 +12,7 @@ import type {
   Strength,
   TraceNode,
 } from "../../../core/gate/domain/model/gate-trace.ts";
-import { clauseRefOf } from "./trace.ts";
+import { clauseRefOf, list, num, str } from "./trace.ts";
 
 /** Where the clauses of rules written as `rules:` entries (ADR 0154) really came from. */
 export type ClauseSources = {
@@ -29,9 +29,6 @@ export type PlainSteps = {
   final: Answer;
 };
 
-const str = (v: unknown): string => (typeof v === "string" ? v : String(v));
-const num = (v: unknown): number => (typeof v === "number" ? v : Number(v));
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const answer = (d: unknown, r: unknown): Answer => ({
   decision: str(d) as D,
   rule: str(r),

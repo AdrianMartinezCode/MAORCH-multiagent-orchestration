@@ -19,6 +19,7 @@ import {
 } from "./loop-verdict.ts";
 import type { Workflow } from "./workflow.ts";
 import type { KindRunStep, WorkflowRun } from "./workflow-run.ts";
+import { fileNamed } from "./workflow-title.ts";
 
 /** One maker or verifier task of an iteration. */
 export type LoopTask = {
@@ -65,7 +66,6 @@ export type LoopRunView = {
   chip?: string;
 };
 
-const HEAD_FILE = /\bfile:\s*([^\s,;]+)/;
 const HEAD_ITER = /\biteration:\s*(\d+)/;
 
 function role(
@@ -73,7 +73,7 @@ function role(
   files: { maker: LoopFile; verifiers: LoopFile[] },
 ): { role: "maker" | "verifier"; file?: string } | undefined {
   const head = t.input.split("\n", 1)[0] ?? "";
-  const file = HEAD_FILE.exec(head)?.[1];
+  const file = fileNamed(head);
   if (file === files.maker.file) return { role: "maker", file };
   if (file && files.verifiers.some((v) => v.file === file)) {
     return { role: "verifier", file };

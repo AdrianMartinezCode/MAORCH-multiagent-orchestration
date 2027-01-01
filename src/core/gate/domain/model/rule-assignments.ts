@@ -7,9 +7,9 @@
 import { AGENT_ID } from "../../../agent/domain/model/agent-id.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import { isRecord } from "../../../shared/is-record.ts";
+import type { Strength } from "./gate-trace.ts";
 
 export type ParamType = "name" | "agents" | "paths";
-export type Strength = "default" | "firm" | "invariant";
 
 export type CatalogueEntry = {
   params: { name: string; type: ParamType }[];

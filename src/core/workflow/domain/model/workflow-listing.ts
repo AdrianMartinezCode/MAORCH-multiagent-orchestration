@@ -4,7 +4,7 @@
 // `GET /api/workflows`. It only reports.
 import type { WorkflowKind } from "./kinds/workflow-kind.ts";
 import type { Workflow } from "./workflow.ts";
-import { byOrder } from "./workflow-router.ts";
+import { byOrder } from "./file-order.ts";
 
 export type WorkflowEntry = {
   readonly name: string;

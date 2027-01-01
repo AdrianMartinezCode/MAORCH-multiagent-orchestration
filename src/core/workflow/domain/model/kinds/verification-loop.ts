@@ -3,6 +3,7 @@
 // note; the page derives the loop's state from the run's subtasks.
 
 import { AgentConfigError } from "../../../../shared/agent-config.error.ts";
+import { byOrder } from "../file-order.ts";
 import type { Workflow, WorkflowFile } from "../workflow.ts";
 import { WORKFLOW_PREFIX } from "../workflow-title.ts";
 import type { WorkflowKindDef } from "./workflow-kind-def.ts";
@@ -61,11 +62,7 @@ export function loopFiles(wf: Workflow): {
 } {
   const roled = wf.files
     .filter((f) => f.group === "" && f.extra.role !== undefined)
-    .sort(
-      (a, b) =>
-        (a.order ?? Number.POSITIVE_INFINITY) -
-          (b.order ?? Number.POSITIVE_INFINITY) || (a.name < b.name ? -1 : 1),
-    )
+    .sort(byOrder)
     .map(toLoopFile);
   const maker = roled.find((f) => f.role === "maker");
   if (!maker) throw new Error(`workflow ${wf.name} has no maker`);
