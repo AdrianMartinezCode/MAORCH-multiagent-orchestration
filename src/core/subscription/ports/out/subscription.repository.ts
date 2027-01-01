@@ -8,16 +8,12 @@ import type {
 
 export interface SubscriptionRepository {
   /**
-   * Adds the subscription and returns it as stored. One for a target already
-   * followed takes the new level and keeps its first `createdAt`. A new
-   * subscriber starts at `cursor` (the store's latest task event), so it hears
-   * only what comes next.
+   * Adds the subscriber with `state`, or gives a known one that state and keeps
+   * its `createdAt`.
    */
-  subscribe(
-    who: Subscriber,
-    subscription: Subscription,
-    cursor: number,
-  ): Subscription;
+  start(who: Subscriber, state: SubscriberState, createdAt: string): void;
+  /** Adds the subscription, or replaces the one of that target. */
+  save(who: Subscriber, subscription: Subscription): void;
   /** Whether there was such a subscription. */
   unsubscribe(who: Subscriber, target: string): boolean;
   /** Oldest first. */

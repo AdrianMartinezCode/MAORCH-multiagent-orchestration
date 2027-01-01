@@ -13,25 +13,32 @@ type Row = { target: string; level: SubscriptionLevel; created_at: string };
 export class SqliteSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly db: Database.Database) {}
 
-  subscribe(
-    who: Subscriber,
-    { target, level, createdAt }: Subscription,
-    cursor: number,
-  ): Subscription {
+  start(who: Subscriber, state: SubscriberState, createdAt: string): void {
     this.db
       .prepare(
-        `INSERT INTO subscribers (caller, session, task_cursor, created_at)
-         VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        `INSERT INTO subscribers (caller, session, task_cursor, told_json, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (caller, session) DO UPDATE SET
+           task_cursor = excluded.task_cursor, told_json = excluded.told_json`,
       )
-      .run(who.caller, who.session, cursor, createdAt);
+      .run(
+        who.caller,
+        who.session,
+        state.taskCursor,
+        JSON.stringify(state.told),
+        createdAt,
+      );
+  }
+
+  save(who: Subscriber, { target, level, createdAt }: Subscription): void {
     this.db
       .prepare(
         `INSERT INTO subscriptions (caller, session, target, level, created_at)
          VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (caller, session, target) DO UPDATE SET level = excluded.level`,
+         ON CONFLICT (caller, session, target) DO UPDATE SET
+           level = excluded.level, created_at = excluded.created_at`,
       )
       .run(who.caller, who.session, target, level, createdAt);
-    return this.list(who).find((s) => s.target === target) as Subscription;
   }
 
   unsubscribe(who: Subscriber, target: string): boolean {
