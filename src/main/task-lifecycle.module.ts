@@ -147,6 +147,7 @@ export function taskLifecycleModule({
       endThread,
       cancelSubtasks,
       notifyTaskCaller,
+      failTask,
       clock,
     ),
     cancelSubtasks,

@@ -19,10 +19,12 @@ import {
 } from "../../domain/model/task-notice.ts";
 import type { ApplyTaskChangesPort } from "../../ports/in/apply-task-changes.port.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
+import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import { CancelSubtasksCommand } from "../cancel-subtasks/cancel-subtasks.command.ts";
+import { FailTaskCommand } from "../fail-task/fail-task.command.ts";
 import { MoveTaskCommand } from "../move-task/move-task.command.ts";
 import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-caller.command.ts";
 import type { ApplyTaskChangesCommand } from "./apply-task-changes.command.ts";
@@ -40,6 +42,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     private readonly endThread: EndThreadPort,
     private readonly cancelSubtasks: CancelSubtasksPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
+    private readonly failTask: FailTaskPort,
     private readonly clock: Pick<Clock, "now">,
   ) {}
 
@@ -173,14 +176,11 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
     // After every op, so a subtask created later in the same turn ends too. The
     // notice goes last, so ending the thread cannot cancel it.
     for (const task of failed) {
-      const own = this.endThread.execute(
-        new EndThreadCommand(task.thread, task.error ?? "failed"),
+      const { notice, ended } = this.failTask.execute(
+        new FailTaskCommand(task, task.error ?? "failed", false, true),
       );
-      if (EndedThread.changed(own)) cancelled.push(own);
-      cancelled.push(
-        ...this.cancelSubtasks.execute(new CancelSubtasksCommand(task.id)),
-      );
-      notify(task);
+      cancelled.push(...ended);
+      push(notice);
     }
     return { queued, cancelled };
   }
