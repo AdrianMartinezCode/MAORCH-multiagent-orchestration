@@ -7,6 +7,8 @@ Status: **decisions accepted by the human on 2027-01-01**; nothing is built. The
 | Word | Meaning |
 |---|---|
 | **Shape** | The template: a graph with free parameters. Stored, versioned, reusable |
+| **Ephemeral shape** | The default for a shape that an agent makes: it lives as long as the task it was made in |
+| **Persistent shape** | A shape kept in the store for later tasks, because its maker asked for it |
 | **Run** | One execution of a shape: its own copy of the graph, every parameter filled in, and the state of each node |
 | **Node** | One step of the graph, normally one task for one agent |
 | **Edge** | What may happen after a node, and when |
@@ -34,7 +36,7 @@ Better storage alone fixes none of these. The design has to.
 1. A workflow is always a graph, stored as data in the database.
 2. **The server runs the graph.** It starts ready nodes, counts loops, waits at joins and survives a restart. The owner is woken only when judgement is needed.
 3. Any agent that may create tasks can start a run in three ways: use a shape, adapt a shape, or draw a graph from scratch.
-4. A graph that turned out well can be saved as a shape.
+4. A shape that an agent makes is **ephemeral** unless it asks for a **persistent** one. One that turned out well can be made persistent later.
 5. Today's eight workflows ship as MAORCH defaults that a toggle adds to the store.
 
 ## Candidate elements
@@ -55,7 +57,8 @@ Better storage alone fixes none of these. The design has to.
 | `limits` | For the whole run: node executions, budget, hours | v1 |
 | `documents` | Named markdown that nodes attach: briefs, criteria, protocols | v1 |
 | `recommended_for` | Agents and teams that see it first. A hint, not a permission | v1 |
-| `status` | `draft`, `active` or `archived` | v1 |
+| `lifetime` | `ephemeral` (default when an agent makes it) or `persistent` | v1 |
+| `status` | `draft`, `active` or `archived`; persistent shapes only | v1 |
 | `policies` | Graph rules, such as "a node that writes needs a later node that checks" | v1 |
 | Statistics | Runs, success, cost, loops used; computed from runs, not stored | Later |
 
@@ -126,8 +129,8 @@ flowchart LR
 
 | # | Hole | Solution |
 |---|---|---|
-| 1 | "Never infinite" must be provable, not promised | At save: remove every edge and node that has a limit; what remains must have no cycle. Every limited loop also needs an `exhausted` exit. The run's own limits are a second stop |
-| 2 | A graph can get stuck | At save: every node is reachable from the start and can reach an end, and every outcome has an edge. All problems are returned at once |
+| 1 | "Never infinite" must be provable, not promised | When a shape is made: without its loop edges, which all have a limit, the graph must have no cycle. Every limited loop also needs an `exhausted` exit. The run's own limits are a second stop |
+| 2 | A graph can get stuck | When a shape is made: every node is reachable from the start and can reach an end, and every outcome has an edge. All problems are returned at once |
 | 3 | A join inside a loop is ambiguous: which round does it wait for? | A join waits only for branches that were started. What is left from earlier rounds is removed when a new round starts |
 | 4 | Some work has no fixed number of steps (one task per area in `bug-hunt`) | `for_each` over a list that an earlier node returned |
 | 5 | An agent answers in prose, but an edge needs an outcome | A node's task gets a `finish_node(outcome, outputs)` tool, checked against the node. If the agent ends without it, it is asked once; then the owner decides |
@@ -143,14 +146,14 @@ flowchart LR
 | 10 | Open-task (4), depth (3) and concurrency limits would refuse nodes | Ready nodes queue instead of failing. Node tasks sit directly under the owner's task, and a nested workflow adds no depth |
 | 11 | One task per step is wasteful when one agent does all of them (`eval-investigate`, $3 in total) | `same_as` continues the same conversation |
 | 12 | `effort` belongs to the agent today, and not every runner reads it | The node's effort travels with its task and wins over the agent's for that task only. `check` warns when the chosen agent's runner ignores effort (`native`, `code`), and refuses one that the agent's model cannot take, such as an Antigravity model with another effort in its name |
-| 13 | Two nodes could write to one branch at once | Refused at save when two parallel `writes` nodes share a context |
+| 13 | Two nodes could write to one branch at once | Refused when a shape is made, if two parallel `writes` nodes share a context |
 
 ### Safety
 
 | # | Hole | Solution |
 |---|---|---|
 | 14 | A workflow could do what its owner may not | The gate checks every node as if the owner created the task, at the start and again when the node runs. A shape grants nothing |
-| 15 | A saved shape is a prompt that other agents will follow, so one bad text could spread | An agent's shape is saved in its project. Global or plugin scope needs the human. A thread tainted by outside content cannot save |
+| 15 | A shape is a prompt that other agents will follow, so one bad text could spread | An agent's shape is ephemeral by default and never leaves its task tree. A persistent one stays in its project; global or plugin scope needs the human. A thread tainted by outside content cannot make one persistent |
 | 16 | More freedom can mean more cost | Each run has a budget within its task's, split over its nodes. Approval depends on that budget ([decision 3](#decisions)) |
 
 ### Storage and scope
@@ -182,7 +185,7 @@ flowchart LR
 |---|---|---|
 | 30 | Agents may keep choosing the fixed path | One way in, with no fixed-or-adaptive choice: look for a shape that fits, adapt it, or draw one. Prompts of every lead change to that |
 | 31 | Or they may draw a graph for a one-line fix | The skill says when not to: one agent and one step is a plain task |
-| 32 | We would not know if it worked | Count runs by kind (used, adapted, drawn) per agent, and add eval cases that need a plan of their own. Compare with the numbers above |
+| 32 | We would not know if it worked | Count runs by kind (used, adapted, drawn, and drawn then made persistent) per agent, and add eval cases that need a plan of their own. Compare with the numbers above |
 
 ## The agent's side
 
@@ -193,16 +196,32 @@ flowchart LR
 | `help` | The format, with an example |
 | `list`, `get` | Shapes and presets this task can see |
 | `check` | Validates a graph and returns every problem, plus a drawing in text |
-| `save` | Stores a shape, from a graph or from a finished run |
+| `define` | Makes a shape from a graph: ephemeral, or persistent with `persistent: true` |
+| `persist` | Makes an ephemeral shape persistent, also from a finished run |
 | `start` | Starts a run from a shape with parameters, a shape with changes, or a graph |
 | `status` | Where a run is |
 | `revise`, `decide`, `cancel` | Changes the run, answers what it woke the owner for, or stops it |
 
 **`finish_node`** is separate: the agent doing a node gets only that. The owner has both, since some nodes are its own.
 
-**Two shared skills:** `defining-workflow-shapes` (find the steps, choose nodes, outcomes and loops, set limits, decide whether to save) and `running-workflows` (pick or adapt a shape, fill parameters, revise, handle a wake-up).
+**Two shared skills:** `defining-workflow-shapes` (find the steps, choose nodes, outcomes and loops, set limits, decide whether to make it persistent) and `running-workflows` (pick or adapt a shape, fill parameters, revise, handle a wake-up).
 
 `planner` stays, and can draw a graph for the lead to start.
+
+## Ephemeral and persistent shapes
+
+| | Ephemeral | Persistent |
+|---|---|---|
+| How it is made | By default: a graph an agent draws, or a shape it adapts | `persistent: true`, or `persist` later. MAORCH defaults, plugin shapes and the human's are always persistent |
+| Who sees it | The task it was made in and the tasks above and below it | Everyone in its scope |
+| How long it lives | Until the top task of that tree ends | Until it is archived |
+| Can be started again | Yes, in the same tree | Yes, anywhere in its scope |
+| Checks | All of them | All of them |
+| Name | Free; needs no unique name | Unique in its scope, and not one that a wider scope has |
+| Approval to make it | None | None in the agent's own project; the human for global and plugin scope |
+| In a tainted thread | Allowed | Refused |
+
+Ending an ephemeral shape never loses a run: each run has its own copy of the graph, so its history stays, and a good one can still be made persistent from it. The skill `defining-workflow-shapes` says when to ask for a persistent shape: the work will come back, and the graph has run well at least once.
 
 ## Where the code goes
 
@@ -222,6 +241,6 @@ The human accepted all six on 2027-01-01, and moved `effort` into v1. An indepen
 | 1 | Who runs the graph? | The server; the owner handles judgement | The owner, as today: less to build, but limits are not enforced and each step costs a turn |
 | 2 | Which elements are in v1? | Those marked v1 above | Leave out `workflow` nodes and `on: unchanged`. Smaller, but both exist in some form today |
 | 3 | When does a run need approval? | Only when its budget is above a limit you set, $10 to begin with; `human` nodes ask for the real decisions | Always, or never |
-| 4 | Who may save a shape? | Agents, in their own project, without asking; you approve global and plugin ones | You approve every one |
+| 4 | Who may make a persistent shape? | Agents, in their own project, without asking; the human approves global and plugin ones. Ephemeral ones need nobody (added by the human the same day) | You approve every one |
 | 5 | Are the defaults on at first? | On, so nothing is lost on the update; one switch for all, and one per shape | Off until you add them |
 | 6 | What happens to the markdown workflow folders? | Removed once each is a default and its runs match. Plugins keep a folder format, converted on load | Keep both formats for good |
