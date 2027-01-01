@@ -378,7 +378,7 @@ describe("memory move-worktrees", () => {
     expect(readdirSync(join(agentDir(), "projects"))).toEqual([targetKey()]);
   });
 
-  it("gives the repo the plain key when another repo's worktree held it", async () => {
+  it("keeps the repo's hex key when another repo's worktree frees the plain one", async () => {
     const other = initRepo(join(dir, "x/main"));
     const namesake = addWorktree(other, join(dir, "wt/app"), "b1");
     project("app", namesake, { other: ["from the other repo"] });
@@ -389,42 +389,173 @@ describe("memory move-worktrees", () => {
 
     const result = await move();
 
-    expect(targetKey()).toBe("app");
+    expect(targetKey()).toBe(old);
     const resolved = projectDir(targetKey());
     expect([...(read(resolved, "style")?.notes ?? [])].sort()).toEqual([
       "from feature",
       "own",
     ]);
     expect(read(resolved, "build")?.notes).toEqual(["built"]);
-    expect(existsSync(projectDir(old))).toBe(false);
     expect(read(projectDir(targetKey(other)), "other")?.notes).toEqual([
       "from the other repo",
     ]);
-    expect(result.moves.find((m) => m.repo === repo)?.targetKey).toBe("app");
+    expect(result.moves.find((m) => m.repo === repo)?.targetKey).toBe(old);
   });
 
-  it("renames a hex key left by a cut short run with nothing to move", async () => {
+  it("moves a worktree source into the repo's hex folder", async () => {
     project("app-abc123", repo, { style: ["kept"] });
-
-    await move();
-
-    expect(read(projectDir("app"), "style")?.notes).toEqual(["kept"]);
-    expect(existsSync(projectDir("app-abc123"))).toBe(false);
-  });
-
-  it("renames a hex key left by a cut short run while moving into it", async () => {
-    project("app-abc123", repo, { style: ["kept"], build: ["built"] });
     project("feature-tree", worktree, { style: ["moved"] });
 
     await move();
 
-    const resolved = projectDir("app");
-    expect([...(read(resolved, "style")?.notes ?? [])].sort()).toEqual([
-      "kept",
-      "moved",
+    expect(
+      [...(read(projectDir("app-abc123"), "style")?.notes ?? [])].sort(),
+    ).toEqual(["kept", "moved"]);
+  });
+
+  const sortedNotes = (key: string) =>
+    [...(read(projectDir(key), "style")?.notes ?? [])].sort();
+
+  it("keeps each same-named repo's notes in its own hex folder", async () => {
+    const other = initRepo(join(dir, "x/app"));
+    project("app", join(dir, "nowhere/app"));
+    const keys = new Map([repo, other].map((r) => [r, targetKey(r)]));
+    rmSync(projectDir("app"), { recursive: true });
+    const [earlier, later] = [repo, other].sort((a, b) =>
+      (keys.get(a) as string) < (keys.get(b) as string) ? -1 : 1,
+    ) as [string, string];
+    project(keys.get(earlier) as string, earlier, { style: ["theirs"] });
+    project(keys.get(later) as string, later, { style: ["own"] });
+    const tree = addWorktree(later, join(dir, "moved-tree"), "moved");
+    project("moved-tree", tree, { style: ["moved"] });
+
+    await move();
+
+    expect(sortedNotes(targetKey(later))).toEqual(["moved", "own"]);
+    expect(sortedNotes(targetKey(earlier))).toEqual(["theirs"]);
+  });
+
+  it("reads every note after another group frees the plain name", async () => {
+    const other = initRepo(join(dir, "x/main"));
+    const namesake = addWorktree(other, join(dir, "wt/app"), "b1");
+    project("app", namesake, { other: ["from the other repo"] });
+    project(targetKey(), repo, { style: ["own"], build: ["built"] });
+    project("feature-tree", worktree, { style: ["moved"] });
+
+    const dry = await move({ dryRun: true });
+    await move();
+
+    expect(targetKey()).toBe(dry.moves.find((m) => m.repo === repo)?.targetKey);
+    const topics = new FsTopicRepository();
+    const read = topics.listTopics(
+      topics.scopeDir(agentDir(), repo, "project"),
+    );
+    expect(
+      Object.fromEntries(read.map((t) => [t.name, [...t.notes].sort()])),
+    ).toEqual({ build: ["built"], style: ["moved", "own"] });
+  });
+
+  it("finds the repo's hex folder once the plain name is free", () => {
+    project("app", join(dir, "nowhere/app"));
+    project("app-abc123", repo);
+    rmSync(projectDir("app"), { recursive: true });
+
+    expect(targetKey()).toBe("app-abc123");
+  });
+
+  it("gives two same-named repos without a folder different keys", async () => {
+    const other = initRepo(join(dir, "x/app"));
+    const tree = addWorktree(other, join(dir, "other-tree"), "other");
+    project("feature-tree", worktree, { style: ["of app"] });
+    project("other-tree", tree, { style: ["of other"] });
+    const keys = (plan: Awaited<ReturnType<typeof move>>) =>
+      Object.fromEntries(plan.moves.map((m) => [m.repo, m.targetKey]));
+
+    const dry = await move({ dryRun: true });
+    const live = await move();
+
+    expect(keys(dry)[repo]).not.toBe(keys(dry)[other]);
+    expect(keys(live)).toEqual(keys(dry));
+    expect(
+      live.moves.flatMap((m) => m.sources).map((s) => s.outcome),
+    ).toEqual(["moved", "moved"]);
+  });
+
+  /** A move during which `change` happens after the plan, at the first copy. */
+  const moveWithChange = async (change: () => void) => {
+    class ChangingFolders extends FsMemoryFolderRepository {
+      private changed = false;
+      override copy(from: string, to: string) {
+        super.copy(from, to);
+        if (this.changed) return;
+        this.changed = true;
+        change();
+      }
+    }
+    return await new MoveWorktreeNotesUseCase(
+      new FsTopicRepository(),
+      new ChangingFolders(),
+      new GitProjectRepoReader(),
+      { now: () => Date.parse("2026-06-01T00:00:00.000Z") },
+    ).execute(
+      new MoveWorktreeNotesCommand(memoryRoot, {
+        dryRun: false,
+        backupDir,
+        only: [],
+        skip: [],
+      }),
+    );
+  };
+
+  it("writes nothing when the target's topics changed after the plan", async () => {
+    const to = target({ style: ["own"] });
+    const from = project("feature-tree", worktree, { style: ["moved"] });
+
+    const result = await moveWithChange(() =>
+      appendFileSync(join(to, "style.md"), "- late\n"),
+    );
+
+    expect(result.moves[0]?.sources[0]).toMatchObject({
+      outcome: "kept",
+      reason: expect.any(String),
+    });
+    expect(read(to, "style")?.notes).toEqual(["own", "late"]);
+    expect(read(from, "style")?.notes).toEqual(["moved"]);
+  });
+
+  it("writes nothing when the repo's key changed after the plan", async () => {
+    const to = project("app-abc123", repo, { style: ["own"] });
+    const from = project("feature-tree", worktree, { style: ["moved"] });
+
+    const result = await moveWithChange(() => {
+      project("app", repo);
+    });
+
+    expect(result.moves[0]?.sources[0]).toMatchObject({
+      outcome: "kept",
+      reason: expect.any(String),
+    });
+    expect(read(to, "style")?.notes).toEqual(["own"]);
+    expect(read(from, "style")?.notes).toEqual(["moved"]);
+    expect(existsSync(join(projectDir("app"), "style.md"))).toBe(false);
+  });
+
+  it("reports a second folder of the same repo as skipped", async () => {
+    const plain = project("app", repo, { style: ["read"] });
+    const extra = project("app-abc123", repo, { style: ["unread"] });
+
+    const result = await move({ dryRun: true });
+
+    expect(result.skipped).toEqual([
+      {
+        agent: "alice",
+        key: "app-abc123",
+        path: repo,
+        reason: expect.any(String),
+      },
     ]);
-    expect(read(resolved, "build")?.notes).toEqual(["built"]);
-    expect(existsSync(projectDir("app-abc123"))).toBe(false);
+    expect(read(plain, "style")?.notes).toEqual(["read"]);
+    expect(read(extra, "style")?.notes).toEqual(["unread"]);
   });
 
   it("counts role and project topics in the index", async () => {
@@ -643,41 +774,5 @@ describe("memory move-worktrees", () => {
     expect(read(from, "style")?.notes).toEqual(["stays"]);
     expect(existsSync(join(path, "data"))).toBe(true);
     await expect(move({ only: ["x"] })).resolves.toBeDefined();
-  });
-
-  describe("a hex key freed by the move", () => {
-    beforeEach(() => {
-      const other = initRepo(join(dir, "x/main"));
-      const namesake = addWorktree(other, join(dir, "wt/app"), "b1");
-      project("app", namesake, { style: ["from the other repo"] });
-      project("app-abc123", repo, { style: ["own"] });
-    });
-
-    it("counts the waiting changes on notes the rename moves", () => {
-      const output = runCli(true, [
-        { agent: "alice", projectKey: "app-abc123" },
-      ]);
-
-      expect(output).toContain("1 waiting change");
-    });
-
-    it("reports the rename on a dry run", async () => {
-      const result = await move({ dryRun: true });
-
-      expect(result).toMatchObject({
-        renames: expect.arrayContaining([
-          { agent: "alice", from: "app-abc123", to: "app", path: repo },
-        ]),
-      });
-    });
-  });
-
-  it("renames a hex key from the command line with nothing to move", () => {
-    project("app-abc123", repo, { style: ["kept"] });
-
-    runCli(false);
-
-    expect(read(projectDir("app"), "style")?.notes).toEqual(["kept"]);
-    expect(existsSync(projectDir("app-abc123"))).toBe(false);
   });
 });
