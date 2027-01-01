@@ -10,7 +10,8 @@ import { CreateTaskCommand } from "../../../../../core/task/commands/create-task
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import { WaitForTaskQuery } from "../../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { evalCheckAction } from "../../../app/check-action.ts";
+import type { FeatureAction } from "../../../../types.ts";
+import { evalCheck } from "../../../domain/model/eval-check.ts";
 import type {
   CommandOutcome,
   EvalCommands,
@@ -98,7 +99,7 @@ export function evalCommands(gate: ActionPolicy): EvalCommands {
   const shell = new ShellCheckCommandGateway();
   return {
     async run(target, command, cwd): Promise<CommandOutcome> {
-      const action = evalCheckAction(target, command);
+      const action = evalCheck(target, command) as unknown as FeatureAction;
       const decision = await gate.decide({ agent: CHECK_CALLER, action });
       if (decision.decision !== "allow") {
         return { allowed: false, reason: describeDecision(decision) };

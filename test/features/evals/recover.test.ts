@@ -5,12 +5,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { liveRunsHold } from "../../../src/features/evals/adapters/in/server/recover.ts";
+import { NodeRunProcessGateway } from "../../../src/features/evals/adapters/out/process/node-run-process.gateway.ts";
 import {
   SqliteEvals,
   sqliteEvalsRepository,
 } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { markInterrupted } from "../../../src/features/evals/app/recover.ts";
+import { RecoverEvalRunsCommand } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.command.ts";
+import { RecoverEvalRunsUseCase } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.use-case.ts";
+import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
+import { CountLiveRunsUseCase } from "../../../src/features/evals/queries/count-live-runs/count-live-runs.use-case.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 
@@ -53,10 +57,22 @@ const proc = {
   alive: (pid: number) => pid === LIVE,
 };
 
-const recover = () =>
-  markInterrupted({ ...repos, clock: { now: () => NOW }, proc });
+/** Runs `recover-eval-runs` and answers the ids it took out of `running`. */
+const recover = () => {
+  const running = () => repos.evalRuns.running().map((r) => r.id);
+  const before = running();
+  new RecoverEvalRunsUseCase(
+    repos.evalRuns,
+    proc,
+    new EvalRunRegistry(),
+    { execute: () => {} },
+    { now: () => NOW },
+  ).execute(new RecoverEvalRunsCommand());
+  const after = new Set(running());
+  return before.filter((id) => !after.has(id));
+};
 
-describe("markInterrupted", () => {
+describe("marking dead runs", () => {
   it("marks only a running run of this host whose pid is dead", () => {
     store.createRun(run({ id: "e_dead", pid: DEAD, host: "here" }));
     store.createRun(run({ id: "e_live", pid: LIVE, host: "here" }));
@@ -98,6 +114,10 @@ describe("markInterrupted", () => {
 
 describe("liveRunsHold", () => {
   const here = { pid: process.pid, host: hostname() };
+  const hold = () =>
+    liveRunsHold(
+      new CountLiveRunsUseCase(repos.evalRuns, new NodeRunProcessGateway()),
+    );
 
   it("counts only the running runs of this process on this host", () => {
     store.createRun(run({ id: "e_mine", ...here }));
@@ -113,12 +133,12 @@ describe("liveRunsHold", () => {
         endedAt: "2026-12-19T10:30:00.000Z",
       }),
     );
-    expect(liveRunsHold({ store: repos })).toBe("1 eval run(s) in progress");
+    expect(hold()).toBe("1 eval run(s) in progress");
   });
 
   it("is null when this process has no running run", () => {
     store.createRun(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
     store.createRun(run({ id: "e_old" }));
-    expect(liveRunsHold({ store: repos })).toBeNull();
+    expect(hold()).toBeNull();
   });
 });

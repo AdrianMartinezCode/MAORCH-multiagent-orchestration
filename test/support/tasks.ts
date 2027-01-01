@@ -435,7 +435,7 @@ export const noTaskWork = {
   },
 };
 
-export const chargeTaskApi =(store: FeatureDeps["store"]) =>
+export const chargeTaskApi = (store: FeatureDeps["store"]) =>
   new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
 
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */

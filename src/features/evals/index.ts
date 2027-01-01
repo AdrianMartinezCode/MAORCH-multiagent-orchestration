@@ -18,6 +18,22 @@ import type { CreateTaskPort } from "../../core/task/ports/in/create-task.port.t
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import type { WaitForTaskPort } from "../../core/task/ports/in/wait-for-task.port.ts";
 import { defineFeature } from "../adapter-types.ts";
+import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
+import { evalsRoutes } from "./adapters/in/http/route.ts";
+import {
+  GET_LABEL_ITEM,
+  SUBMIT_LABEL,
+  setLabelDeps,
+} from "./adapters/in/mcp/label-tools.ts";
+import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/in/mcp/reports.ts";
+import { EVALS_TEAM_TOOLS } from "./adapters/in/mcp/team-tools.ts";
+import { liveRunsHold, recoverRuns } from "./adapters/in/server/recover.ts";
+import { startLabelling } from "./adapters/in/timer/labelling.ts";
+import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
+import { EVAL_CHECK } from "./adapters/in/turn/eval-check.tool.ts";
+import { GET_EVAL_ITEM } from "./adapters/in/turn/item.tools.ts";
+import { CANCEL_EVAL_RUN, RUN_EVAL } from "./adapters/in/turn/run.tools.ts";
 import { FsCaseRepository } from "./adapters/out/fs/fs-case.repository.ts";
 import { FsProfileRepository } from "./adapters/out/fs/fs-profile.repository.ts";
 import { FsRubricRepository } from "./adapters/out/fs/fs-rubric.repository.ts";
@@ -25,6 +41,28 @@ import { GitEvalVersionGateway } from "./adapters/out/git/git-eval-version.gatew
 import { GitTrialWorkspaceGateway } from "./adapters/out/git/git-trial-workspace.gateway.ts";
 import { NodeRunProcessGateway } from "./adapters/out/process/node-run-process.gateway.ts";
 import { ShellCheckCommandGateway } from "./adapters/out/process/shell-check-command.gateway.ts";
+import {
+  EVALS_MIGRATION,
+  EVALS_MIGRATION_V21,
+  EVALS_MIGRATION_V22,
+  EVALS_MIGRATION_V24,
+  EVALS_MIGRATION_V27,
+  EVALS_MIGRATION_V28,
+} from "./adapters/out/sqlite/migration.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "./adapters/out/sqlite/sqlite.ts";
+import {
+  EVAL_PROFILE,
+  EVAL_PROFILE_TEAM,
+  evalsFacts,
+  JUDGES_EVALS,
+  judgesEvals,
+  LABELS_EVALS,
+  labelsEvals,
+  RUNS_EVALS,
+} from "./app/field.ts";
 import { AwaitEvalTaskUseCase } from "./commands/await-eval-task/await-eval-task.use-case.ts";
 import { CancelEvalRunUseCase } from "./commands/cancel-eval-run/cancel-eval-run.use-case.ts";
 import { JudgeItemUseCase } from "./commands/judge-item/judge-item.use-case.ts";
@@ -52,54 +90,6 @@ import { GetEvalItemUseCase } from "./queries/get-eval-item/get-eval-item.use-ca
 import { GetEvalRunUseCase } from "./queries/get-eval-run/get-eval-run.use-case.ts";
 import { GetTaskTraceUseCase } from "./queries/get-task-trace/get-task-trace.use-case.ts";
 import { ListEvalRunsUseCase } from "./queries/list-eval-runs/list-eval-runs.use-case.ts";
-import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
-import { evalsRoutes } from "./adapters/in/http/route.ts";
-import { GET_EVAL_ITEM } from "./adapters/in/mcp/item-tool.ts";
-import {
-  GET_LABEL_ITEM,
-  SUBMIT_LABEL,
-  setLabelDeps,
-} from "./adapters/in/mcp/label-tools.ts";
-import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
-import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/in/mcp/reports.ts";
-import {
-  CANCEL_EVAL_RUN,
-  RUN_EVAL,
-  runStarterFor,
-  setRunStarter,
-  tellLostRuns,
-} from "./adapters/in/mcp/run-tool.ts";
-import { EVALS_TEAM_TOOLS } from "./adapters/in/mcp/team-tools.ts";
-import {
-  interruptDeadRuns,
-  liveRunsHold,
-} from "./adapters/in/server/recover.ts";
-import { startLabelling } from "./adapters/in/timer/labelling.ts";
-import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
-import {
-  EVALS_MIGRATION,
-  EVALS_MIGRATION_V21,
-  EVALS_MIGRATION_V22,
-  EVALS_MIGRATION_V24,
-  EVALS_MIGRATION_V27,
-  EVALS_MIGRATION_V28,
-} from "./adapters/out/sqlite/migration.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "./adapters/out/sqlite/sqlite.ts";
-import { setServerParallel } from "./adapters/out/system/service.ts";
-import { EVALS_TOOLS } from "./app/check-action.ts";
-import {
-  EVAL_PROFILE,
-  EVAL_PROFILE_TEAM,
-  evalsFacts,
-  JUDGES_EVALS,
-  judgesEvals,
-  LABELS_EVALS,
-  labelsEvals,
-  RUNS_EVALS,
-} from "./app/field.ts";
 
 /** Suite runs: what their entry points and the server's start ask. */
 export type EvalRunsUseCases = {
@@ -236,11 +226,7 @@ function runsAndJudging(deps: EvalsModuleDeps): EvalsUseCases {
         clock,
       ),
       countLiveRuns: new CountLiveRunsUseCase(evalRuns, runProcess),
-      getEvalRun: new GetEvalRunUseCase(
-        evalRuns,
-        deps.evalLabels,
-        judgedItems,
-      ),
+      getEvalRun: new GetEvalRunUseCase(evalRuns, deps.evalLabels, judgedItems),
       listEvalRuns: new ListEvalRunsUseCase(evalRuns),
       getTaskTrace: new GetTaskTraceUseCase(findTaskChain, evalTasks, evalRuns),
     },
@@ -271,7 +257,7 @@ export function evalsModule(deps: EvalsModuleDeps): EvalsUseCases {
 export const evals = defineFeature({
   id: "evals",
   tools: [
-    ...EVALS_TOOLS,
+    EVAL_CHECK,
     GET_EVAL_ITEM,
     ...EVALS_TEAM_TOOLS,
     RUN_EVAL,
@@ -309,13 +295,11 @@ export const evals = defineFeature({
   // A task whose run is still going waits for its end (ADR 0198).
   holdsTask: (store, task) => store.evalRuns.waits(task.thread).length > 0,
   onStart(deps) {
-    interruptDeadRuns(deps);
+    const { recoverEvalRuns, countLiveRuns } = deps.features.evals.runs;
+    // Marks the runs a dead server left, and tells the agents that started them.
+    recoverRuns(recoverEvalRuns);
     // A restart asked for waits for the runs this server works on (ADR 0091).
-    restart.holdWhile(() => liveRunsHold(deps));
-    // The agents that started a run the last server did not finish hear of it.
-    tellLostRuns(deps);
-    // `run_eval` starts runs from a turn, which has no task service of its own.
-    setRunStarter(runStarterFor(deps));
+    restart.holdWhile(() => liveRunsHold(countLiveRuns));
     // `report_behaviour` and `close_report` start investigations and tell reporters the same way.
     setReportDeps(deps);
     // `submit_label` writes a label and ends its job in one transaction of the server's store.
@@ -324,7 +308,5 @@ export const evals = defineFeature({
     startSignalCheck(deps);
     // Automatic labelling: a tick now and every 5 minutes; off until switched on.
     startLabelling(deps);
-    // The judge sample runs no more judge tasks at once than the server runs turns (ADR 0168 §7).
-    setServerParallel(deps.parallel);
   },
 });

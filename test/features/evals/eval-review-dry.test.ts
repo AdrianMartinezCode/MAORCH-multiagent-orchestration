@@ -13,11 +13,10 @@ import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definiti
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import {
-  liveRuns,
-  type RunStarter,
-  setRunStarter,
-} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
+import { CancelEvalRunUseCase } from "../../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
+import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
+import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
+import type { FeatureUseCases } from "../../../src/features/types.ts";
 import {
   dispatcherProcess,
   nativeRunnerModule,
@@ -139,6 +138,30 @@ function seed() {
   });
 }
 
+/** The commands `run_eval` gave, and the runs the server holds. */
+let started: StartEvalRunCommand[] = [];
+let registry = new EvalRunRegistry();
+
+/** Runs as this server holds them: a start is recorded, a cancel is the real one. */
+const liveRuns = (features: FeatureUseCases): FeatureUseCases => ({
+  ...features,
+  evals: {
+    ...features.evals,
+    runs: {
+      ...features.evals.runs,
+      startEvalRun: {
+        execute: (command) => {
+          started.push(command);
+          return { runId: "e_new", done: new Promise(() => {}) };
+        },
+      },
+      cancelEvalRun: new CancelEvalRunUseCase(store.evalRuns, registry, {
+        execute: () => Promise.reject(new Error("no trial is in flight")),
+      }),
+    },
+  },
+});
+
 function setup(script = SCRIPT) {
   // The call after the last step ends the turn on the ask; the one after the
   // grant repeats the batch.
@@ -151,25 +174,28 @@ function setup(script = SCRIPT) {
   }).gate;
   const project = fsProject(AGENTS);
   const { native } = nativeRunnerModule(
-    withToolCalls({
-      clock: systemClock,
-      store,
-      gate,
-      models: { get: () => fake },
-      ...hostPorts,
-      approvals: approvalApi({ store }),
-      tasks: taskApi({
+    withToolCalls(
+      {
+        clock: systemClock,
         store,
         gate,
-        project,
-        clock: systemClock,
+        models: { get: () => fake },
         ...hostPorts,
-      }),
-      ...projectDeps({
-        ...project,
-        root: { ...project.root, definitionsDir: repo.dir },
-      }),
-    }),
+        approvals: approvalApi({ store }),
+        tasks: taskApi({
+          store,
+          gate,
+          project,
+          clock: systemClock,
+          ...hostPorts,
+        }),
+        ...projectDeps({
+          ...project,
+          root: { ...project.root, definitionsDir: repo.dir },
+        }),
+      },
+      liveRuns,
+    ),
   );
   const agent = new Agent({
     dir: join(AGENTS, "eval-lead"),
@@ -266,11 +292,11 @@ const tell = () =>
   });
 
 describe("a dry eval-review turn on the flow of ADR 0168", () => {
-  let stopped: string[];
-  let started: Parameters<RunStarter>[];
+  const stopped = () =>
+    ["e_live", "e_other"].filter((id) => registry.get(id)?.canceled);
   beforeEach(() => {
-    stopped = [];
     started = [];
+    registry = new EvalRunRegistry();
     seed();
     seedTask(store.tasks, {
       id: "t_dry00002",
@@ -282,16 +308,8 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     moveTask(store.tasks, "t_dry00002", "failed", { error: "tests failed" });
     store.evalRuns.create(runRow("e_live", "eval-lead"));
     store.evalRuns.create(runRow("e_other", "human"));
-    liveRuns.set("e_live", () => stopped.push("e_live"));
-    liveRuns.set("e_other", () => stopped.push("e_other"));
-    setRunStarter((target, opts) => {
-      started.push([target, opts]);
-      return { runId: "e_new" };
-    });
-  });
-  afterEach(() => {
-    setRunStarter(null);
-    liveRuns.clear();
+    registry.add("e_live");
+    registry.add("e_other");
   });
 
   it("samples tasks, reads the queue and a trace, runs a branch by ref and stops its own run", async () => {
@@ -321,18 +339,16 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     });
     // run_eval got the ref and the thread its end message goes to.
     expect(started).toEqual([
-      [
-        "builder",
-        expect.objectContaining({
-          ref: BRANCH,
-          createdBy: "eval-lead",
-          replyThread: "t1",
-        }),
-      ],
+      expect.objectContaining({
+        target: "builder",
+        ref: BRANCH,
+        createdBy: "eval-lead",
+        replyThread: "t1",
+      }),
     ]);
     expect(results[3]).toContain("started run e_new");
     expect(results[4]).toContain("canceling run e_live");
-    expect(stopped).toEqual(["e_live"]);
+    expect(stopped()).toEqual(["e_live"]);
   });
 
   it("stops no run of another agent, then has ops land case changes alone without asking", async () => {
@@ -341,7 +357,7 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     await runner.runOnce();
 
     expect(resultsOf(fake)[0]).toContain("was not started by you");
-    expect(stopped).toEqual([]);
+    expect(stopped()).toEqual([]);
 
     // Case changes alone change no agent, so nobody is asked (ADR 0200).
     expect(decisions("propose_change")).toEqual(["allow"]);
