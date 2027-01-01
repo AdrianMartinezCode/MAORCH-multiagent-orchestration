@@ -1,8 +1,6 @@
 [
   "src/core/app/queries/metrics-series.ts",
   "src/core/app/queries/workflow-runs.ts",
-  "src/core/app/workflows/kind-runtime.ts",
-  "src/core/app/workflows/verification-loop.ts",
   "src/core/domain/worktree-sweep.ts",
   "src/features/evals/app/check-action.ts",
   "src/features/evals/app/field.ts",

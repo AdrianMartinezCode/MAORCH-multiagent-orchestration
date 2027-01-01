@@ -7,12 +7,17 @@ import type {
   WorkflowStepView,
 } from "../../../../../contract/views.ts";
 import { RunReader } from "../../../../../core/app/queries/workflow-runs.ts";
-import { kindRuntime } from "../../../../../core/app/workflows/kind-runtime.ts";
+import {
+  loopFiles,
+  loopSettings,
+} from "../../../../../core/workflow/domain/model/kinds/verification-loop.ts";
+import { loopRun } from "../../../../../core/workflow/domain/model/loop-run.ts";
 import type {
   WorkflowEntry,
   WorkflowListing,
 } from "../../../../../core/workflow/domain/model/workflow-listing.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
+import { registry } from "../../../../registry.ts";
 
 export type {
   WorkflowDetailView,
@@ -82,11 +87,23 @@ export function workflowsRoutes(
       const wf = deps.workflows.workflow(entry.dir);
       detail.body = wf.body;
       detail.steps = deps.workflows.workflowSteps(entry.dir);
-      const extra = kindRuntime(wf.kind)?.view?.(wf, {
-        agentsDir: deps.agentsDir,
-        store: deps.store,
-        runs: detail.runs,
-      });
+      let extra: unknown;
+      if (wf.kind === "verification-loop") {
+        const settings = loopSettings(wf);
+        const files = loopFiles(wf);
+        extra = {
+          settings,
+          ...files,
+          runs: detail.runs.map((r) =>
+            loopRun(r, deps.store.tasks.children(r.task), files, settings),
+          ),
+        };
+      } else {
+        extra = registry.workflowKinds
+          .get(wf.kind)
+          ?.create({ store: deps.store, agentsDir: deps.agentsDir })
+          .view?.(wf, detail.runs);
+      }
       if (extra !== undefined) detail.kindView = extra;
     }
     return c.json(detail);

@@ -2,8 +2,11 @@
 // nothing is stored (ADR 0115). A task is about a workflow when its input starts
 // `Workflow: <name>`.
 
+import { registry } from "../../../features/registry.ts";
+import type { FeatureRepositories } from "../../../ports/store/store.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
+import { loopRunStep } from "../../workflow/domain/model/loop-run.ts";
 import type { Workflow } from "../../workflow/domain/model/workflow.ts";
 import type {
   WorkflowListing,
@@ -20,7 +23,6 @@ import {
   workflowRequest,
 } from "../../workflow/domain/model/workflow-title.ts";
 import type { WorkflowRepository } from "../../workflow/ports/out/workflow.repository.ts";
-import { type KindStore, kindRuntime } from "../workflows/kind-runtime.ts";
 
 /**
  * Reads runs for one request. The workflow listing is read once, on the first
@@ -32,7 +34,9 @@ export class RunReader {
   private readonly wfByName = new Map<string, Workflow | null>();
 
   constructor(
-    private readonly store: KindStore & { tasks: TaskRepository },
+    private readonly store: Partial<FeatureRepositories> & {
+      tasks: TaskRepository;
+    },
     private readonly workflows: Pick<
       WorkflowRepository,
       "workflows" | "workflow" | "workflowSteps"
@@ -84,8 +88,15 @@ export class RunReader {
   private runStepOf(name: string, task: Task): KindRunStep | undefined {
     if (Task.isFinal(task.state)) return undefined;
     const wf = this.workflowOf(name);
-    const own = wf ? kindRuntime(wf.kind)?.runStep : undefined;
-    if (wf && own) return own(wf, task, this.store);
+    if (wf?.kind === "verification-loop") {
+      return loopRunStep(wf, this.store.tasks.children(task.id));
+    }
+    const own = wf
+      ? registry.workflowKinds
+          .get(wf.kind)
+          ?.create({ store: this.store, agentsDir: "" })
+      : undefined;
+    if (wf && own?.runStep) return own.runStep(wf, task);
     const steps = this.stepsOf(name);
     const step = stepOf(task, steps, this.store.tasks.children(task.id));
     return step
