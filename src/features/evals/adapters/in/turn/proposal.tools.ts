@@ -22,7 +22,7 @@ import type {
 import { PrepareProposalsQuery } from "../../../queries/prepare-proposals/prepare-proposals.query.ts";
 import { isText } from "./report.args.ts";
 
-type ProposeChange = {
+export type ProposeChange = {
   kind: "propose_change";
   proposals: ProposedChange[];
   caseChanges?: CaseChanges;

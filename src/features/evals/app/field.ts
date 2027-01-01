@@ -53,7 +53,6 @@ export const RUNS_EVALS: FieldSpec = {
   specKey: "runsEvals",
 };
 
-
 /** `judges_evals(Agent)`, `runs_evals(Agent, Role)` and `labels_evals(Agent)` for the agents with the keys. */
 export const evalsFacts = (spec: AgentSpec): Fact[] => {
   const role = runsEvals(spec);

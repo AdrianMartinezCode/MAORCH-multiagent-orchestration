@@ -3,6 +3,7 @@
 import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { evalsModule } from "../../src/features/evals/index.ts";
 import { systemClock } from "../clock.ts";
@@ -15,11 +16,13 @@ export const evalsFeatures = ({
   project,
   clock = systemClock,
   events,
+  ids = hostPorts.ids,
 }: {
   store: SqliteStore;
   project: TestProject;
   clock?: Pick<Clock, "now">;
   events?: EventPublisher;
+  ids?: IdGenerator;
 }) => {
   const { agents, projectRoot } = projectDeps(project);
   return {
@@ -31,7 +34,7 @@ export const evalsFeatures = ({
       applyTaskChanges: taskPorts(store).applyTaskChanges,
       findTaskChain: new FindTaskChainUseCase(store.tasks),
       definitionsDir: projectRoot.definitionsDir,
-      ids: hostPorts.ids,
+      ids,
       clock,
       events,
     }),

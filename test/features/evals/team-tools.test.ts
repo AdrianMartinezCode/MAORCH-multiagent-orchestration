@@ -14,11 +14,6 @@ import {
 } from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
-  evalsFacts,
-  RUNS_EVALS,
-  runsEvals,
-} from "../../../src/features/evals/app/field.ts";
-import {
   CONCLUDE_RUN,
   LIST_FINDINGS,
   RECORD_FINDING,
@@ -28,6 +23,11 @@ import {
   CLOSE_REPORT,
   LIST_REPORTS,
 } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import {
+  evalsFacts,
+  RUNS_EVALS,
+  runsEvals,
+} from "../../../src/features/evals/app/field.ts";
 import { evals, evalsModule } from "../../../src/features/evals/index.ts";
 import type {
   FeatureAction,
@@ -51,9 +51,7 @@ const tools = [
 ];
 /** The evals use cases over the fakes a test gives. */
 const featuresOf = (deps: Record<string, unknown>) => ({
-  evals: evalsModule(
-    deps as unknown as Parameters<typeof evalsModule>[0],
-  ),
+  evals: evalsModule(deps as unknown as Parameters<typeof evalsModule>[0]),
 });
 const tool = (name: string): FeatureTool => {
   const t = tools.find((x) => x.name === name);

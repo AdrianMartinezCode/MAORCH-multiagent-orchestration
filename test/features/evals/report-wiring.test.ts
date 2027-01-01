@@ -126,9 +126,10 @@ describe("the report tools with nothing set from outside", () => {
     );
     const report = store.evalReports.list({})[0];
     expect(report?.status).toBe("investigating");
-    expect(
-      store.tasks.get(report?.investigationTask as string),
-    ).toMatchObject({ agent: "eval-lead", requestedBy: "human" });
+    expect(store.tasks.get(report?.investigationTask as string)).toMatchObject({
+      agent: "eval-lead",
+      requestedBy: "human",
+    });
   });
 
   it("delivers the verdict to the builder's thread when the evals lead closes the report", async () => {

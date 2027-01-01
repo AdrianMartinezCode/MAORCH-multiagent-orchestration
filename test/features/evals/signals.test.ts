@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import {
   readSignalInput,
   reportSignals,
@@ -27,6 +28,7 @@ import { wilson } from "../../../src/features/evals/domain/model/stats.ts";
 import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { evalsFeatures } from "../../support/evals.ts";
 import { taskPorts } from "../../support/tasks.ts";
 
 // Saturday of the week of Monday 2026-12-14; the last full week is 2026-12-07.
@@ -382,6 +384,16 @@ describe("reportSignals: dedupe and the daily cap", () => {
       ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
       events: { publish: () => {} },
       clock: { now: () => now, every: () => () => {} },
+      features: evalsFeatures({
+        store,
+        project: fsProject(AGENTS),
+        clock: { now: () => now },
+        ids: {
+          ...systemIds,
+          taskId: () => `t_inv${++n}`,
+          uuid: () => `u${++n}`,
+        },
+      }),
     }) as unknown as FeatureDeps;
 
   beforeEach(() => {

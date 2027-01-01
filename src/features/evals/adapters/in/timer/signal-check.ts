@@ -3,8 +3,9 @@
 // a `system` report for each signal app/signals.ts finds that was not reported
 // in the last 7 days. The same openReport as every other trigger decides what
 // a report starts; only a daily cap on the investigations is added here.
+
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { openReport } from "../../../app/reports.ts";
 import { scopeOf } from "../../../app/scorecard.ts";
 import {
   findSignals,
@@ -15,11 +16,11 @@ import {
   type SignalInput,
 } from "../../../app/signals.ts";
 import { scorecardsView } from "../../../app/view.ts";
+import { OpenReportCommand } from "../../../commands/open-report/open-report.command.ts";
 import { runView } from "../../../domain/model/run-view.ts";
 import type { ReportRecord } from "../../../ports/store.ts";
 import type { VersionSource } from "../../../ports/versions.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
-import { reportDepsFor } from "../mcp/reports.ts";
 
 const HOUR = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -29,10 +30,10 @@ const HISTORY_MS = 6 * WEEK_MS;
 /** The reporter of every report the check opens. */
 export const SYSTEM_REPORTER = "system";
 
-/** The check needs the store and the agents, the clock and what an investigation task is made from. */
+/** The check needs the store and the agents, the clock and the reports inbox. */
 export type SignalCheckDeps = Pick<
   FeatureDeps,
-  "store" | "tasks" | "agents" | "agentsDir" | "ids" | "events" | "clock"
+  "store" | "agents" | "agentsDir" | "clock" | "features"
 >;
 
 const NO_VERSIONS: VersionSource = { commits: () => [] };
@@ -90,7 +91,7 @@ export function reportSignals(
   nowMs: number,
 ): ReportRecord[] {
   const store = deps.store.evals;
-  const reportDeps = reportDepsFor(deps);
+  const { openReport } = deps.features.evals.reports;
   const dayStart = iso(nowMs - (nowMs % DAY_MS));
   // What the check started today, counted from the reports so a restart keeps the count.
   const startedToday = new Set(
@@ -103,33 +104,29 @@ export function reportSignals(
   const made: ReportRecord[] = [];
   for (const signal of signals) {
     if (store.signalSeen(signal.key, iso(nowMs - SIGNAL_WINDOW_MS))) continue;
-    const opened = openReport(
-      {
-        ...reportDeps,
-        clock: { now: () => nowMs },
-        startInvestigation(report) {
-          if (left <= 0) {
-            return {
-              error: `the signal check starts at most ${INVESTIGATIONS_PER_DAY} investigations a day`,
-            };
-          }
-          const started = reportDeps.startInvestigation(report);
-          if ("taskId" in started) left--;
-          return started;
-        },
-      },
-      {
-        target: signal.target,
-        tasks: signal.tasks,
-        kind: signal.kind,
-        what: signal.what,
-        expected: signal.expected,
-        reporter: SYSTEM_REPORTER,
-        signal: signal.key,
-      },
-    );
-    // A target no agent or team has any more, or a task that went away, is skipped.
-    if ("report" in opened) made.push(opened.report);
+    try {
+      const { report, outcome } = openReport.execute(
+        new OpenReportCommand(
+          {
+            target: signal.target,
+            tasks: signal.tasks,
+            kind: signal.kind,
+            what: signal.what,
+            expected: signal.expected,
+            reporter: SYSTEM_REPORTER,
+            signal: signal.key,
+          },
+          left <= 0
+            ? `the signal check starts at most ${INVESTIGATIONS_PER_DAY} investigations a day`
+            : undefined,
+        ),
+      );
+      if (outcome === "investigating") left--;
+      made.push(report);
+    } catch (e) {
+      // A target no agent or team has any more, or a task that went away, is skipped.
+      if (!(e instanceof DomainError)) throw e;
+    }
   }
   return made;
 }

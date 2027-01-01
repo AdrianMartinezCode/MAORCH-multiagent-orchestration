@@ -18,7 +18,7 @@ import {
 } from "../src/adapters/out/definitions/sources.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
-import { landingInput } from "../src/features/evals/app/proposals.ts";
+import { landingInput } from "../src/features/evals/domain/model/landing-task.ts";
 import { LANDING_TESTS } from "../src/features/evals/domain/model/landing-tests.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import { prolog } from "./prolog.ts";

@@ -24,8 +24,8 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { evalsFeatures } from "../../support/evals.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { evalsFeatures } from "../../support/evals.ts";
 import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import {

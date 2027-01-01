@@ -130,8 +130,7 @@ export const REPORT_BEHAVIOUR: FeatureTool = {
     };
   },
   term: (action) => ["report_behaviour", reportOf(action).target],
-  execute: (action, ctx) =>
-    answered(() => fileReport(reportOf(action), ctx)),
+  execute: (action, ctx) => answered(() => fileReport(reportOf(action), ctx)),
 };
 
 const LIST_REPORTS_DEFAULT = 50;
@@ -222,7 +221,7 @@ const isSeverity = (v: unknown): v is ReportSeverity =>
 /** `close_report`: the verdict of a report. */
 export function parseCloseReport(
   args: Record<string, unknown>,
-): { action: CloseReport } | { error: string } {
+): { action: Omit<CloseReport, "kind"> } | { error: string } {
   const { report_id, verdict, severity, summary } = args;
   if (!isText(report_id) || !isText(summary)) {
     return {
@@ -241,7 +240,6 @@ export function parseCloseReport(
   }
   return {
     action: {
-      kind: "close_report",
       reportId: report_id.trim(),
       verdict,
       ...(severity !== undefined && { severity }),
@@ -275,7 +273,9 @@ export const CLOSE_REPORT: FeatureTool = {
   offered,
   toAction({ args }) {
     const made = parseCloseReport(args);
-    return "error" in made ? made : { action: asFeature(made.action) };
+    return "error" in made
+      ? made
+      : { action: asFeature({ kind: "close_report", ...made.action }) };
   },
   term: (action) => ["close_report", closeOf(action).reportId],
   execute(action, ctx) {

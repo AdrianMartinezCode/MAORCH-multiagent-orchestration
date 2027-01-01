@@ -5,8 +5,8 @@
 
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import { LoadTeamsQuery } from "../../../../../core/agent/queries/load-teams/load-teams.query.ts";
-import { ListPluginsQuery } from"../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
+import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../app/field.ts";
 import {
