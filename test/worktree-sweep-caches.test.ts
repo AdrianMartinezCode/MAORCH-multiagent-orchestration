@@ -20,6 +20,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // Files inside a tool cache that ignores itself do not keep a worktree.
 
@@ -33,6 +34,7 @@ const blockersFor = (path: string) =>
       changed: [],
       untracked: [],
       ignored: [path],
+      own: [],
     },
     false,
   );
@@ -135,6 +137,7 @@ describe("planSweep and tool caches", () => {
       gh,
       fetch: true,
       now: () => Date.now() + 30 * DAY,
+      readProcesses: noProcesses,
     });
 
     expect(

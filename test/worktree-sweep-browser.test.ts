@@ -23,6 +23,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // A worktree's `data/browser/` (screenshots) moves to the files folder, so that
 // it does not keep the worktree.
@@ -118,6 +119,7 @@ const plan = () =>
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 /** Plans and applies, with the removal limit of the test when given. */
@@ -129,6 +131,7 @@ async function sweep(removeTimeoutMs?: number) {
       filesDir: files,
       reportPath: join(root, "sweeps.jsonl"),
       now,
+      readProcesses: noProcesses,
       ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),
     },
     await plan(),

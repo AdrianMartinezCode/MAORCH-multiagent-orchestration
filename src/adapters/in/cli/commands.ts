@@ -15,8 +15,18 @@ import type { Store } from "../../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../../out/claude/instances.ts";
 import type { SweepEntry } from "../../out/git/sweep-apply.ts";
 import { ghCli } from "../../out/git/sweep-facts.ts";
-import { planSweep, type SweepStore } from "../../out/git/sweep-plan.ts";
-import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
+import {
+  findRepos,
+  planSweep,
+  type SweepStore,
+} from "../../out/git/sweep-plan.ts";
+import {
+  lastSweep,
+  noPrAttempts,
+  reposWithSaved,
+  runSweep,
+} from "../../out/git/sweep-run.ts";
+import { restoreSaved } from "../../out/git/sweep-saved.ts";
 
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
@@ -89,6 +99,15 @@ export async function worktreesPlan(
   list(null);
   const totals = Object.entries(plan.totals).map(([a, n]) => `${a} ${n}`);
   ctx.out(`totals: ${totals.join(", ")}`);
+  printUnread(ctx.out, plan.unreadProcesses);
+}
+
+/** Says how much the check of folders in use could not see. */
+function printUnread(out: (line: string) => void, unread: number): void {
+  if (unread === 0) return;
+  out(
+    `${unread} processes of other users could not be inspected: only their mounts and command lines were checked`,
+  );
 }
 
 /** One line per thing a sweep did, then how many of each. */
@@ -120,13 +139,38 @@ export async function worktreesPrune(
   dataDir: string,
   opts: { worktreesDir?: string } = {},
 ): Promise<void> {
-  const { entries } = await runSweep({
+  const { entries, unreadProcesses } = await runSweep({
     store: ctx.store,
     specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     dataDir,
   });
   printSweep(ctx.out, entries);
+  printUnread(ctx.out, unreadProcesses);
+}
+
+/**
+ * Puts back a branch a sweep removed, in every repo that saved `name`; true
+ * when it is there again. It never overwrites a branch.
+ */
+export async function worktreesRestore(
+  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
+    store: SweepStore;
+  },
+  dataDir: string,
+  name: string,
+  opts: { worktreesDir?: string } = {},
+): Promise<boolean> {
+  const { knownRepos } = await findRepos({
+    store: ctx.store,
+    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
+    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
+  });
+  // A repo may be known by nothing but the report once its worktree is gone.
+  const repos = new Set([...(await reposWithSaved(dataDir)), ...knownRepos]);
+  const { ok, lines } = await restoreSaved([...repos], name);
+  for (const line of lines) ctx.out(line);
+  return ok;
 }
 
 /** Prints the last sweep recorded in `dataDir`. */

@@ -50,6 +50,8 @@ import {
   unpublishedNames,
   type WorktreeState,
 } from "./sweep-facts.ts";
+import { type ProcessScan, readProcesses, whyInUse } from "./sweep-in-use.ts";
+import { recentChange } from "./sweep-recent.ts";
 
 export type Action = Outcome["action"];
 
@@ -107,6 +109,8 @@ export type SweepPlan = {
   knownRepos: string[];
   /** Every agent's id; they tell which loose branches are agentbus's. */
   agents: AgentId[];
+  /** Processes of other users the check of folders in use could not inspect. */
+  unreadProcesses: number;
 };
 
 export type SweepDeps = {
@@ -123,7 +127,13 @@ export type SweepDeps = {
   signal?: AbortSignal;
   /** When a commit was last tried and got no PR, ISO, by `attemptKey`. */
   noPr?: ReadonlyMap<string, string>;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: () => Promise<ProcessScan>;
 };
+
+/** Why a file that changed lately keeps the folder; one not there has none. */
+export const recentIn = async (dir: string, now: number) =>
+  existsSync(dir) ? recentChange(dir, now) : null;
 
 export const attemptKey = (repo: string, folder: string, sha: string) =>
   [repo, folder, sha].join("\0");
@@ -211,6 +221,10 @@ const shasOf = (found: Pick<Found, "head" | "branch">) =>
 /** A task that timed out or stalled keeps its folder and branch. */
 export const KEPT_TASK = "its task timed out or stalled";
 
+/** Its HEAD reflog, own refs and unfinished work cannot be read then. */
+export const MISSING_FOLDER =
+  "the folder is missing (moved, or its drive is not mounted): git's record and the branch are kept";
+
 /** What in the worktree keeps the folder, even when its commits are safe. */
 export function folderBlockers(
   status: WorktreeState,
@@ -222,6 +236,7 @@ export function folderBlockers(
   );
   return [
     ...(locked ? ["the worktree is locked"] : []),
+    ...status.own,
     ...(status.changed.length > 0
       ? [`uncommitted changes in ${some(status.changed)}`]
       : []),
@@ -257,6 +272,7 @@ async function findItems(
   root: string,
   folderRepo: ReadonlyMap<string, string>,
   agents: readonly AgentId[],
+  processes: ProcessScan,
 ): Promise<{ instances: Found[]; statics: SweepItem[] }> {
   const registered = new Map(
     repo.worktrees.flatMap((w, index) =>
@@ -317,9 +333,17 @@ async function findItems(
         } catch (error) {
           refusal = `the worktree cannot be read: ${message(error)}`;
         }
-      } else if (w.locked) {
-        blockers.push("the worktree is locked");
+      } else {
+        if (w.locked) blockers.push("the worktree is locked");
+        blockers.push(MISSING_FOLDER);
       }
+    }
+    if (path !== null) {
+      const live = [
+        await whyInUse(processes, path),
+        await recentIn(path, deps.now?.() ?? Date.now()),
+      ];
+      blockers.push(...live.filter((why) => why !== null));
     }
     const elsewhere = repo.worktrees.find(
       (other) => other.branch === name.branch && other.path !== path,
@@ -354,6 +378,8 @@ export function diskTime(
   const paths = [
     ...(path ? [path] : []),
     join(commonDir, "logs", "refs", "heads", branch),
+    // Written with the branch also where git keeps no reflog.
+    join(commonDir, "refs", "heads", branch),
   ];
   return Math.max(
     0,
@@ -481,14 +507,21 @@ export function holds(store: SweepStore, now: number) {
       named.test(`${t.input}\n${t.workspace ?? ""}`),
     );
     if (naming) return `open task ${naming.id} names ${name.folder}`;
-    const changed = task
-      ? Math.max(...tree.map((t) => Date.parse(t.updatedAt)))
-      : Math.max(lastWrite, ...messages.map((m) => Date.parse(m.createdAt)));
+    // The last write counts for a known task too: a restored branch is new.
+    const changed = Math.max(
+      lastWrite,
+      ...(task
+        ? tree.map((t) => Date.parse(t.updatedAt))
+        : messages.map((m) => Date.parse(m.createdAt))),
+    );
     const days = task ? KNOWN_GRACE_DAYS : UNKNOWN_GRACE_DAYS;
     if (now - changed >= days * DAY_MS) return null;
-    return task
+    if (!task) {
+      return `its task is unknown to this database and it changed less than ${days} days ago`;
+    }
+    return changed > lastWrite
       ? `its task tree changed less than ${days} days ago`
-      : `its task is unknown to this database and it changed less than ${days} days ago`;
+      : `its branch or folder was written less than ${days} days ago`;
   };
 }
 
@@ -640,6 +673,7 @@ async function planRepo(
   knownRepos: readonly string[],
   holdOf: ReturnType<typeof holds>,
   agents: readonly AgentId[],
+  processes: ProcessScan,
 ): Promise<{ repo: SweepRepo; items: SweepItem[] }> {
   const { commonDir } = repo;
   const { instances, statics } = await findItems(
@@ -648,6 +682,7 @@ async function planRepo(
     root,
     folderRepo,
     agents,
+    processes,
   );
   const summary: SweepRepo = {
     commonDir,
@@ -932,14 +967,13 @@ async function foldersIn(dir: string): Promise<string[]> {
   }
 }
 
-/** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
-export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
-  const now = deps.now?.() ?? Date.now();
+/** The repos of every worktree folder, of stored tasks and of agents. */
+export async function findRepos(
+  deps: Pick<SweepDeps, "store" | "specs" | "worktreesDir" | "signal">,
+) {
   const root = await realpath(deps.worktreesDir).catch(() =>
     resolve(deps.worktreesDir),
   );
-
-  // The repos of every worktree, of stored tasks and of agents.
   const folders = await foldersIn(root);
   const folderRepo = new Map<string, string>();
   const unreadable = new Map<string, string>();
@@ -972,7 +1006,14 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     }
   }
   const knownRepos = [...repos].sort();
+  return { root, folders, folderRepo, unreadable, knownRepos };
+}
 
+/** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
+export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
+  const now = deps.now?.() ?? Date.now();
+  const found = await findRepos(deps);
+  const { root, folders, folderRepo, unreadable, knownRepos } = found;
   const holdOf = holds(deps.store, now);
   const agents = deps.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
@@ -981,7 +1022,11 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     totals: { remove: 0, "open-pr": 0, "push-pr": 0, wait: 0, keep: 0 },
     knownRepos,
     agents,
+    unreadProcesses: 0,
   };
+  // One reading for the whole plan; every removal reads again.
+  const processes = await (deps.readProcesses ?? readProcesses)();
+  if (!("unknown" in processes)) plan.unreadProcesses = processes.unread ?? 0;
   for (const commonDir of knownRepos) {
     deps.signal?.throwIfAborted();
     try {
@@ -993,6 +1038,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
         knownRepos,
         holdOf,
         agents,
+        processes,
       );
       plan.items.push(...planned.items);
       if (planned.items.length > 0 || planned.repo.evalTrials > 0) {

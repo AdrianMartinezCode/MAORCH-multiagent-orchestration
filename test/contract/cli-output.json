@@ -34,8 +34,8 @@
       "                                          move project notes kept under a git worktree's path into",
       "                                          its repo's folder, after a backup; <x> is an agent, a",
       {
-        "<more>": 80,
-        "<digest>": "9118e752bcd179ea"
+        "<more>": 81,
+        "<digest>": "ba9191a0d8c73ac3"
       }
     ]
   },
@@ -2854,7 +2854,9 @@
   },
   "worktrees --prune --report": {
     "code": 2,
-    "err": ["error: worktrees takes --prune or --report, not both"],
+    "err": [
+      "error: worktrees takes only one of --prune, --report and --restore"
+    ],
     "out": [""]
   },
   "worktrees --report": {
