@@ -1,6 +1,6 @@
 // `gate trace <decision-id>`: a decision's stored trace (ADR 0153).
 import { DecisionNotFoundError } from "../../../../core/gate/domain/errors/decision-not-found.error.ts";
-import type { FindDecisionPort }from "../../../../core/gate/ports/in/find-decision.port.ts";
+import type { FindDecisionPort } from "../../../../core/gate/ports/in/find-decision.port.ts";
 import type { ReadDecisionTracePort } from "../../../../core/gate/ports/in/read-decision-trace.port.ts";
 import { FindDecisionQuery } from "../../../../core/gate/queries/find-decision/find-decision.query.ts";
 import { ReadDecisionTraceQuery } from "../../../../core/gate/queries/read-decision-trace/read-decision-trace.query.ts";
