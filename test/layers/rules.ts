@@ -114,18 +114,6 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/features/evals/app",
   "src/features/evals/domain",
   "src/features/evals/ports",
-  "src/features/feedback/app",
-  "src/features/feedback/domain",
-  "src/features/feedback/ports",
-  "src/features/memory/app",
-  "src/features/memory/domain",
-  "src/features/memory/ports",
-  "src/features/plans/app",
-  "src/features/plans/ports",
-  "src/features/plugins/app",
-  "src/features/plugins/domain",
-  "src/features/plugins/ports",
-  "src/features/workflows/app",
 ];
 
 export type AppPair = readonly [from: string, to: string];
@@ -177,7 +165,6 @@ function entityShape(rest: string): Place | undefined {
 export function classify(file: string): Place {
   if (BRIDGE.has(file)) return { layer: "bridge" };
   if (ADAPTER_BRIDGE.has(file)) return { layer: "adapter-bridge" };
-  if (file === "src/features/list.ts") return { layer: "feature-index" };
   if (file.startsWith("src/core/domain/")) return { layer: "domain" };
   if (file.startsWith("src/core/app/")) return { layer: "app" };
   if (file.startsWith("src/ports/")) return { layer: "ports" };
@@ -618,6 +605,8 @@ function suffixFits(suffix: string, place: Place): boolean {
     case "tools":
     case "cli":
     case "commands":
+    // A step a feature adds to the chain of a tool call.
+    case "step":
       return layer === "adapters" && side === "in";
     case "mapper":
       return layer === "adapters";

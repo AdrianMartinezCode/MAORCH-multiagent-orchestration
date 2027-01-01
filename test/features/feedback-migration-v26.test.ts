@@ -10,7 +10,7 @@ import {
 import {
   GIVEN_SOURCES,
   SOURCES,
-} from "../../src/features/feedback/domain/values.ts";
+} from "../../src/features/feedback/domain/model/feedback-values.ts";
 
 type Db = InstanceType<typeof Database>;
 

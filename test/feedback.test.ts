@@ -9,25 +9,45 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
+import { SqliteUnitOfWork } from "../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { RecordTaskEventUseCase } from "../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
-import type { FeatureDeps } from "../src/features/feature-deps.ts";
-import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
-import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/feedback.commands.ts";
+import { GiveFeedbackCommand } from "../src/features/feedback/commands/give-feedback/give-feedback.command.ts";
+import { RecordReactionCommand } from "../src/features/feedback/commands/record-reaction/record-reaction.command.ts";
+import { RecordReactionUseCase } from "../src/features/feedback/commands/record-reaction/record-reaction.use-case.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { decideApproval } from "./support/tasks.ts";
 
 const reads = () => new GetTaskUseCase(h.store.tasks);
 
-import { setNoteReviewer } from "../src/features/feedback/app/review-step.ts";
-import { giveFeedback } from "../src/features/feedback/app/service.ts";
-import { readTopic } from "../src/features/memory/app/files.ts";
+const recordReaction = (
+  store: Harness["store"],
+  getTask: GetTaskUseCase,
+  ...[caller, reaction]: ConstructorParameters<typeof RecordReactionCommand>
+) =>
+  new RecordReactionUseCase(
+    store.feedback,
+    getTask,
+    new RecordTaskEventUseCase(store.tasks),
+    new SqliteUnitOfWork(store),
+  ).execute(new RecordReactionCommand(caller, reaction));
+
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { approvalApi, taskPorts, withTasks } from "./support/tasks.ts";
+import { readTopic } from "./support/memory.ts";
+import {
+  approvalApi,
+  featuresApi,
+  taskPorts,
+  withTasks,
+} from "./support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 
@@ -37,8 +57,6 @@ let token: string;
 
 beforeEach(() => {
   h = new Harness();
-  // No note review here, and never the real `claude` (ADR 0184).
-  setNoteReviewer(null);
 });
 afterEach(() => h.cleanup());
 
@@ -505,13 +523,17 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
 
   it("is refused by giveFeedback itself with a 400", async () => {
     const { id } = await finished();
-    const deps = { store: h.store } as unknown as FeatureDeps;
+    const features = featuresApi({
+      store: h.store,
+      project: fsProject(join(h.root, "agents")),
+    });
     await expect(
-      giveFeedback(deps, "human", {
-        taskId: id,
-        rating: "good",
-        source: "reaction",
-      }),
+      features.feedback.giveFeedback.execute(
+        new GiveFeedbackCommand("human", id, {
+          rating: "good",
+          source: "reaction",
+        }),
+      ),
     ).rejects.toMatchObject({ kind: "invalid" });
   });
 });
@@ -536,24 +558,39 @@ describe("feedback confirm (ADR 0172)", () => {
     const project = fsProject(agentsDir);
     const out: string[] = [];
     const before = h.store.tasks.list().length;
+    const taskDeps = async () =>
+      withTasks({
+        clock: systemClock,
+        store: h.store,
+        project,
+        ...hostPorts,
+        ...prolog(agentsDir),
+      });
     await FEEDBACK_CLI.run(
       {
         store: h.store,
         tasks: taskPorts(h.store),
         approvals: approvalApi({ store: h.store }),
         ...projectDeps(project),
+        features: featuresApi({
+          store: h.store,
+          project,
+          // As `main` does: a task starts through what `taskDeps` builds.
+          createTask: {
+            execute: async (c) =>
+              (await taskDeps()).tasks.createTask.execute(c),
+          },
+        }),
+        workflowViews: workflowModule({
+          listSubtasks: new ListSubtasksUseCase(h.store.tasks),
+          store: h.store,
+          ...projectDeps(project),
+        }),
         out: (l) => out.push(l),
         err: (l) => out.push(l),
         json: false,
         flags: {},
-        taskDeps: async () =>
-          withTasks({
-            clock: systemClock,
-            store: h.store,
-            project,
-            ...hostPorts,
-            ...prolog(agentsDir),
-          }),
+        taskDeps,
       },
       ["confirm", row?.id ?? "none"],
     );

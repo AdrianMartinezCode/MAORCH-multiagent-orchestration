@@ -16,11 +16,13 @@ import {
   lockPath,
   processAlive,
 } from "../src/adapters/out/system/server-lock.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
-import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, featuresApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let db: string;
@@ -171,6 +173,12 @@ describe("a second server on the same database", () => {
         approvals: approvalApi({ store }),
         db,
         ...projectDeps(fsProject(agents)),
+        features: featuresApi({ store, project: fsProject(agents) }),
+        workflowViews: workflowModule({
+          listSubtasks: new ListSubtasksUseCase(store.tasks),
+          store,
+          ...projectDeps(fsProject(agents)),
+        }),
         out: () => {},
         repair: () => order.push(`repair, locked: ${existsSync(lockPath(db))}`),
       },

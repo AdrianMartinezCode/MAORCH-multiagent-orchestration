@@ -17,6 +17,7 @@ import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { ChatMessage } from "../src/core/model/domain/model/model-call.ts";
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import type { NoteReviewerGateway } from "../src/features/feedback/ports/out/note-reviewer.gateway.ts";
 import {
   dispatcherProcess,
   nativeRunnerModule,
@@ -44,6 +45,8 @@ export class Harness {
   readonly root = mkdtempSync(join(tmpdir(), "loop-test-"));
   readonly dbPath = join(this.root, "agents.db");
   store = new SqliteStore(this.dbPath);
+  /** Who reviews a proposed note in the dispatchers made next; none asks the human. */
+  noteReviewer?: NoteReviewerGateway | undefined;
 
   writeAgent(id: string, canMessage: string[], prompt = `You are ${id}.`) {
     const dir = join(this.root, "agents", id);
@@ -108,6 +111,7 @@ export class Harness {
         clock: systemClock,
         store,
         gate,
+        noteReviewer: this.noteReviewer,
         models: {
           get: (alias: string) => {
             const fake = fakes.get(alias);

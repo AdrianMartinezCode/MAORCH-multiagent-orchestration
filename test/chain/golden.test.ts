@@ -6,7 +6,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import { decideApproval, taskPorts } from "../support/tasks.ts";
 import { ALLOW, ASK, DENY, GRANTED, T, World } from "./world.ts";
 
@@ -21,7 +20,6 @@ type Case = [
 ];
 
 // The recorded calls have no note review, and never the real `claude` (ADR 0184).
-setNoteReviewer(null);
 const world = new World();
 afterAll(() => world.cleanup());
 const file = join(import.meta.dirname, "golden.json");

@@ -21,4 +21,18 @@ describe("ListTasksUseCase", () => {
     expect(ids(false, false)).toEqual(["t_1", "t_2"]);
     expect(ids(true)).toEqual(["t_1", "t_3"]);
   });
+
+  it("passes the limit to the repository, 500 by default", () => {
+    const limits: (number | undefined)[] = [];
+    const useCase = new ListTasksUseCase({
+      chain: () => [],
+      list: (filter) => {
+        limits.push(filter?.limit);
+        return [];
+      },
+    });
+    useCase.execute(new ListTasksQuery("human", true));
+    useCase.execute(new ListTasksQuery("human", true, true, 1_000_000));
+    expect(limits).toEqual([500, 1_000_000]);
+  });
 });

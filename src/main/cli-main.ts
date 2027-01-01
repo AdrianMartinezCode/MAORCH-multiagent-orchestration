@@ -32,11 +32,10 @@ import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
-import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
-import {
-  registeredRoots,
-  registryFileFor,
-} from "../features/plugins/adapters/out/fs/wiring.ts";
+import { dryRunCommand } from "../features/feedback/adapters/in/cli/dry-run.cli.ts";
+import { ClaudeReactionReaderGateway } from "../features/feedback/adapters/out/claude/claude-reaction-reader.gateway.ts";
+import { InvalidReactionSettingsError } from "../features/feedback/domain/errors/invalid-reaction-settings.error.ts";
+import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
 import { type CancellingModule, cancellingModule } from "./engine.module.ts";
@@ -44,9 +43,12 @@ import {
   type ExternalCallerModule,
   externalCallerModule,
 } from "./external-caller.module.ts";
+import { featureUseCases } from "./features.ts";
+import { feedbackDryRunModule } from "./feedback-dry-run.module.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
+import { pluginRootModule, registryFileFor } from "./plugin-root.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
@@ -62,6 +64,7 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "./task-lifecycle.module.ts";
+import { workflowModule } from "./workflow.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -212,9 +215,10 @@ export async function main(
   ) {
     try {
       await dryRunCommand(rest.slice(2), {
-        db: values.db,
         model: values.model,
         out: io.out,
+        open: () =>
+          feedbackDryRunModule(values.db, new ClaudeReactionReaderGateway()),
       });
       return 0;
     } catch (e) {
@@ -275,12 +279,60 @@ export async function main(
     externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
+  // What starts a task (the gate, the real createTask) is built on first use.
+  let started: Promise<FeatureDeps> | undefined;
+  const startTasks = (): Promise<FeatureDeps> => {
+    started ??= taskDeps(
+      {
+        store,
+        tasks,
+        approvals,
+        externalCallers,
+        entities,
+        features: ctx.features,
+      },
+      values.db,
+      values.worktrees,
+    );
+    return started;
+  };
   const ctx: CommandContext = {
     store,
     tasks,
     approvals,
     db: values.db,
     ...entities,
+    features: featureUseCases({
+      store,
+      ...entities,
+      clock: systemClock,
+      ids: systemIds,
+      findTaskChain: tasks.findTaskChain,
+      listSubtasks: tasks.listSubtasks,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      findThreadTask: tasks.findThreadTask,
+      listRecentTasks: tasks.listRecentTasks,
+      recordTaskEvent: tasks.recordTaskEvent,
+      listTasks: tasks.listTasks,
+      applyTaskChanges: tasks.applyTaskChanges,
+      announceEndedThreads: tasks.announceEndedThreads,
+      getTask: tasks.getTask,
+      createTask: {
+        execute: async (command) =>
+          (await startTasks()).tasks.createTask.execute(command),
+      },
+      chargeTask: tasks.chargeTask,
+      listLatestTaskEvents: tasks.listLatestTaskEvents,
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
+      pluginsFile: registryFileFor(values.db),
+    }),
+    workflowViews: workflowModule({
+      store,
+      workflows: entities.workflows,
+      agentsDir: entities.agentsDir,
+      listSubtasks: tasks.listSubtasks,
+    }),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -374,9 +426,8 @@ export async function main(
               startExplainer(
                 values.agents,
                 undefined,
-                registeredRoots(
-                  registryFileFor(values.db),
-                  corePluginRoot(values.agents).serverRoot,
+                entities.listLoadableRoots.execute(
+                  new ListLoadableRootsQuery(),
                 ),
               ),
           },
@@ -430,12 +481,7 @@ export async function main(
             // --fact is the gate command's, a list; features read single flags.
             flags: { ...values, fact: undefined },
             err: io.err,
-            taskDeps: () =>
-              taskDeps(
-                { store, tasks, approvals, externalCallers, entities },
-                values.db,
-                values.worktrees,
-              ),
+            taskDeps: startTasks,
           },
           rest,
         );
@@ -444,10 +490,13 @@ export async function main(
     }
     return 0;
   } catch (e) {
-    const help = e instanceof UsageError ? `\n\n${usage()}` : "";
+    // A value `feedback reactions` refuses is a wrong argument like any other.
+    const usageError =
+      e instanceof UsageError || e instanceof InvalidReactionSettingsError;
+    const help = usageError ? `\n\n${usage()}` : "";
     const { message } = gateErrorResponse(e) ?? (e as Error);
     io.err(`error: ${message}${help}`);
-    return e instanceof UsageError ? 2 : 1;
+    return usageError ? 2 : 1;
   } finally {
     store.close();
   }
@@ -518,12 +567,13 @@ function entitiesOf(
   memoryDir?: string,
 ) {
   let registryWarning = "";
+  const { listLoadableRoots } = pluginRootModule({
+    file: registryFileFor(db),
+    serverRoot: corePluginRoot(agentsDir).serverRoot,
+  });
   const roots = () => {
     try {
-      return registeredRoots(
-        registryFileFor(db),
-        corePluginRoot(agentsDir).serverRoot,
-      );
+      return listLoadableRoots.execute(new ListLoadableRootsQuery());
     } catch (err) {
       const message = (err as Error).message;
       if (message !== registryWarning) io.err(message);
@@ -531,7 +581,8 @@ function entitiesOf(
       return [];
     }
   };
-  return entityDeps(agentsDir, roots, memoryDir);
+  // The one instance, which the features are given too.
+  return { ...entityDeps(agentsDir, roots, memoryDir), listLoadableRoots };
 }
 
 /**
@@ -545,7 +596,8 @@ async function taskDeps(
     approvals,
     externalCallers,
     entities,
-  }: Pick<CommandContext, "store"> & {
+    features,
+  }: Pick<CommandContext, "store" | "features"> & {
     approvals: FeatureDeps["approvals"];
     externalCallers: ExternalCallerModule;
     tasks: TaskLifecycleModule & QuestionModule & CancellingModule;
@@ -557,7 +609,9 @@ async function taskDeps(
   const { agentsDir } = entities;
   const { serverRoot } = entities.projectRoot;
   // Throws on an unreadable registry: no task starts without its plugins' rules.
-  const plugins = registeredRoots(registryFileFor(db), serverRoot);
+  const plugins = entities.listLoadableRoots.execute(
+    new ListLoadableRootsQuery(),
+  );
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir: join(serverRoot, "rules"),
@@ -581,8 +635,16 @@ async function taskDeps(
   });
   return {
     store,
+    features,
     approvals,
+    workflowViews: workflowModule({
+      store,
+      workflows: entities.workflows,
+      agentsDir: entities.agentsDir,
+      listSubtasks: tasks.listSubtasks,
+    }),
     subscriptions: subscriptionModule({
+      findTaskChain: tasks.findTaskChain,
       store,
       clock: systemClock,
       checkAgentExists: entities.agents.exists,

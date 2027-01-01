@@ -1,8 +1,8 @@
+import type { Workflow } from "../../domain/model/workflow.ts";
 import type {
   WorkflowListing,
   WorkflowStep,
-} from "../../../domain/workflows/listing.ts";
-import type { Workflow } from "../../../domain/workflows/workflow.ts";
+} from "../../domain/model/workflow-listing.ts";
 
 /**
  * The workflow folders of the project and of its plugins, read fresh on every

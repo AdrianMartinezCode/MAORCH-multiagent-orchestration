@@ -10,18 +10,17 @@ import type {
 } from "../../../core/agent/domain/model/agent-id.ts";
 import type { WorkflowDef } from "../../../core/agent/domain/model/agent-spec.ts";
 import {
-  stepsOf,
-  type WorkflowStep,
-} from "../../../core/domain/workflows/listing.ts";
+  type AgentNames,
+  folderName,
+  type PluginScope,
+  qualify,
+} from "../../../core/plugin/domain/model/plugin-id.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import {
   resolveWorkflow as resolveIn,
   type WorkflowOwner,
-} from "../../../core/domain/workflows/resolve.ts";
-import {
-  cutFileBody,
-  workflowBlock,
-  workflowFileEntry,
-} from "../../../core/domain/workflows/router.ts";
+} from "../../../core/workflow/domain/model/resolve-workflow.ts";
 import {
   buildWorkflow,
   findSub,
@@ -30,15 +29,16 @@ import {
   parseWorkflowHead,
   type Workflow,
   type WorkflowFile,
-} from "../../../core/domain/workflows/workflow.ts";
+} from "../../../core/workflow/domain/model/workflow.ts";
 import {
-  type AgentNames,
-  folderName,
-  type PluginScope,
-  qualify,
-} from "../../../core/plugin/domain/model/plugin-id.ts";
-import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
-import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+  stepsOf,
+  type WorkflowStep,
+} from "../../../core/workflow/domain/model/workflow-listing.ts";
+import {
+  cutFileBody,
+  workflowBlock,
+  workflowFileEntry,
+} from "../../../core/workflow/domain/model/workflow-router.ts";
 import { agentNamesFor } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 

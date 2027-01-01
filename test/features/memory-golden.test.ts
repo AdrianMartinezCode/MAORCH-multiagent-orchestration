@@ -20,14 +20,13 @@ import { systemMessage } from "../../src/core/engine/turn-context.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
-import { writeTopic } from "../../src/features/memory/app/files.ts";
-import { projectKey } from "../../src/features/memory/app/names.ts";
 import { main } from "../../src/main/cli-main.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
 import { createApp } from "../support/app.ts";
+import { projectKey, writeTopic } from "../support/memory.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 

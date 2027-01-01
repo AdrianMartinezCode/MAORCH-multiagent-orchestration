@@ -20,8 +20,8 @@ import {
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
-import { PluginError } from "../src/features/plugins/domain/plugin.ts";
+import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
+import { UnreadablePluginCodeError } from "../src/features/plugins/domain/errors/unreadable-plugin-code.error.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -89,7 +89,7 @@ function trusted(
   };
 }
 
-const source = new DiskPluginSource({ home: tmp });
+const source = new FsPluginSourceReader({ home: tmp });
 const inspected = (root: PluginRoot & { trustedHash: string }) =>
   source.inspect(root.repoDir, repo, root.trustedHash).errors;
 
@@ -225,10 +225,10 @@ describe.each(BREAKAGES)("trusted plugin code with $name", (b) => {
     expect(ids).not.toContain("audio.coder");
   });
 
-  it("cannot be pinned, with a PluginError naming the file", () => {
+  it("cannot be pinned, with a UnreadablePluginCodeError naming the file", () => {
     const root = broken(b);
     const err = thrownBy(() => source.pinned(root.repoDir));
-    expect(err).toBeInstanceOf(PluginError);
+    expect(err).toBeInstanceOf(UnreadablePluginCodeError);
     expect((err as Error).message).toContain(b.file);
   });
 
@@ -283,7 +283,7 @@ describe.each(LINKS)("an events.json that is a symlink to $name", (link) => {
   it("cannot be pinned", () => {
     const root = linked();
     const err = thrownBy(() => source.pinned(root.repoDir));
-    expect(err).toBeInstanceOf(PluginError);
+    expect(err).toBeInstanceOf(UnreadablePluginCodeError);
     expect((err as Error).message).toMatch(/symlink/);
   });
 

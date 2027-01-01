@@ -23,7 +23,7 @@ import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.t
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
-import type { Feedback } from "../../src/features/feedback/ports/store.ts";
+import type { Feedback } from "../../src/features/feedback/domain/model/feedback.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
@@ -31,6 +31,7 @@ import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
+  featuresApi,
   taskApi,
   taskPorts,
   withTasks,
@@ -200,6 +201,7 @@ export class World {
       agent,
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
+      features: featuresApi({ store: this.store, project }),
       ...projectDeps(project),
       tasks: taskApi({
         store: this.store,

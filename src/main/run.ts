@@ -12,7 +12,8 @@ import {
   restart,
 } from "../adapters/out/system/self-update.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
-import { registryFileFor } from "../features/plugins/adapters/out/fs/wiring.ts";
+import { feedbackGatewaysModule } from "./feedback-gateways.module.ts";
+import { registryFileFor } from "./plugin-root.module.ts";
 import { type Stack, startStack } from "./stack.ts";
 
 /** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */
@@ -78,6 +79,8 @@ function recoverAndStart(
     agentsDir: ctx.agentsDir,
     port,
     parallel,
+    // Only a started server reaches the `claude` command (ADR 0172, 0184).
+    ...feedbackGatewaysModule(),
     ...(dev.stallMinutes !== undefined && { stallMinutes: dev.stallMinutes }),
     ...(dev.noAuth && { noAuth: true }),
     ...(dev.memoryDir !== undefined && { memoryDir: dev.memoryDir }),

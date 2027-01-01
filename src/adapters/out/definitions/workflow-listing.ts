@@ -3,15 +3,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { teamRoles } from "../../../core/agent/domain/model/team.ts";
-import type {
-  WorkflowEntry,
-  WorkflowListing,
-  WorkflowLoadError,
-} from "../../../core/domain/workflows/listing.ts";
-import {
-  type WorkflowOwner,
-  workflowsDirOf,
-} from "../../../core/domain/workflows/resolve.ts";
 import {
   folderName,
   type PluginScope,
@@ -19,6 +10,15 @@ import {
 } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import {
+  type WorkflowOwner,
+  workflowsDirOf,
+} from "../../../core/workflow/domain/model/resolve-workflow.ts";
+import type {
+  WorkflowEntry,
+  WorkflowListing,
+  WorkflowLoadError,
+} from "../../../core/workflow/domain/model/workflow-listing.ts";
 import { loadAgents } from "./agents.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadTeams } from "./teams.ts";
@@ -60,7 +60,9 @@ export function listWorkflows(
     (a) => a.id,
   );
   const teams = loadTeams(agentsDir, undefined, scope).teams;
-  const rows = new Map<string, WorkflowEntry>();
+  // Names are attached to a row as the owners are read.
+  type Row = WorkflowEntry & { readonly attachedBy: string[] };
+  const rows = new Map<string, Row>();
   const errors: WorkflowLoadError[] = [];
   const unresolved: { by: string; name: string }[] = [];
   const full = (id: string) => qualify(scope?.id, id);
@@ -71,7 +73,7 @@ export function listWorkflows(
     name: string,
   ): void => {
     const dir = join(base, name);
-    const row: WorkflowEntry = {
+    const row: Row = {
       name: full(name),
       owner: owner ? owner.kind : "shared",
       ...(owner && { ownerId: full(owner.id) }),
@@ -80,10 +82,13 @@ export function listWorkflows(
     };
     try {
       const wf = loadWorkflow(dir, 1, agentsDir, scope);
-      row.description = wf.description;
-      row.kind = wf.kind;
-      row.files = wf.files.length;
-      row.subWorkflows = wf.subs.length;
+      rows.set(dir, {
+        ...row,
+        description: wf.description,
+        kind: wf.kind,
+        files: wf.files.length,
+        subWorkflows: wf.subs.length,
+      });
     } catch (err) {
       const e = err as AgentConfigError;
       errors.push({
@@ -91,8 +96,8 @@ export function listWorkflows(
         message: e.message,
         dir,
       });
+      rows.set(dir, row);
     }
-    rows.set(dir, row);
   };
   for (const name of folders(workflowsDirOf(root))) {
     add(undefined, workflowsDirOf(root), name);

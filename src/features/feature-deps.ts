@@ -44,12 +44,17 @@ import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
+import type { AnnotateTasksPort } from "../core/workflow/ports/in/annotate-tasks.port.ts";
+import type { FindWorkflowPort } from "../core/workflow/ports/in/find-workflow.port.ts";
+import type { ListThreadWorkflowsPort } from "../core/workflow/ports/in/list-thread-workflows.port.ts";
+import type { ListWorkflowsPort } from "../core/workflow/ports/in/list-workflows.port.ts";
 import type {
   FeatureRepositories,
   Repositories,
   Transactional,
 } from "../ports/store/store.ts";
 import type { Workspace } from "../ports/workspace.ts";
+import type { FeatureUseCases } from "./types.ts";
 
 /** The use cases of tasks and of a thread's end that features and entry points call (ADR 0206). */
 export type FeatureTasks = {
@@ -90,6 +95,14 @@ export type FeatureSubscriptions = {
   createFollowedTask: CreateFollowedTaskPort;
 };
 
+/** What is asked about workflows and their runs (ADR 0206). */
+export type FeatureWorkflowViews = {
+  annotateTasks: AnnotateTasksPort;
+  listThreadWorkflows: ListThreadWorkflowsPort;
+  listWorkflows: ListWorkflowsPort;
+  findWorkflow: FindWorkflowPort;
+};
+
 /**
  * What the feature routes, tools and timers use: the
  * queue, the audit log, transactions, the entity repositories they read and
@@ -107,10 +120,13 @@ export type FeatureStore = Pick<
 
 export type FeatureDeps = {
   store: FeatureStore;
+  /** What the features offer, each its own use cases. */
+  features: FeatureUseCases;
   /** The task's use cases (ADR 0206). */
   tasks: FeatureTasks;
   /** The approval's use cases (ADR 0206). */
   approvals: ApprovalUseCases;
+  workflowViews: FeatureWorkflowViews;
   /** What outside sessions follow and are told (ADR 0118). */
   subscriptions: FeatureSubscriptions;
   /** Checks an outside caller's token (ADR 0066). */
@@ -126,8 +142,6 @@ export type FeatureDeps = {
   cancels?: RunningTurnRegistry;
   /** How often a task's event stream looks at the store; tests make it short. */
   pollMs?: number;
-  /** The plugin registry file the plugin tools read and write (ADR 0154); none means this server has no registry. */
-  pluginsFile?: string;
   /** Where agents' notes live, for the memory tools of outside sessions (ADR 0169); the default `data/memory` when unset. */
   memoryRoot?: string;
   /** The folder of the agents' instance worktrees when it is not the default, so an eval run finds a trial's folder (ADR 0162). */

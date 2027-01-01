@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_REACTION_SETTINGS } from "../../src/features/feedback/domain/values.ts";
+import { DEFAULT_REACTION_SETTINGS } from "../../src/features/feedback/domain/model/feedback-values.ts";
 import { main } from "../../src/main/cli-main.ts";
 import { Harness } from "../harness.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";

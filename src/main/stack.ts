@@ -42,9 +42,11 @@ import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-too
 import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
+import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
+import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
-import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
-import { loadableRoots } from "../features/plugins/app/roots.ts";
+import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
+import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
@@ -59,7 +61,7 @@ import {
   watchdogProcess,
 } from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
-import { wireFeatures } from "./features.ts";
+import { featureUseCases, wireFeatures } from "./features.ts";
 import {
   agentGateModule,
   gateModule,
@@ -68,6 +70,7 @@ import {
 import { headlessRunnersModule } from "./headless-runners.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
+import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -77,6 +80,7 @@ import {
   taskLifecycleModule,
 } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
+import { workflowModule } from "./workflow.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -88,6 +92,13 @@ export type StackOptions = {
    * for `plugins_changed` (ADR 0154). None, as in the sandbox scripts: no plugins.
    */
   pluginsFile?: string;
+  /**
+   * What reads reactions and reviews proposed notes with the `claude` command
+   * (ADR 0172, 0184). None, as in tests and the sandbox scripts: nothing is
+   * read and every note goes to the human.
+   */
+  reactionReader?: ReactionReaderGateway;
+  noteReviewer?: NoteReviewerGateway;
   /** Prolog rules; defaults to `rules/` next to the agents folder. */
   rulesDir?: string;
   /** Outside event sources; defaults to `config/events.json` next to the agents folder. */
@@ -171,13 +182,16 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
+  const listLoadableRoots =
+    opts.pluginsFile === undefined
+      ? undefined
+      : pluginRootModule({
+          file: opts.pluginsFile,
+          serverRoot: corePluginRoot(agentsDir).serverRoot,
+        }).listLoadableRoots;
   const pluginRoots = registryRoots({
     fixed: opts.pluginRoots ?? [],
-    file: opts.pluginsFile,
-    serverRoot: corePluginRoot(agentsDir).serverRoot,
-    store,
-    tasks: lifecycle,
-    clock,
+    listLoadableRoots,
     warn,
   });
   const entities = entityDeps(agentsDir, pluginRoots, opts.memoryDir);
@@ -274,6 +288,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     events,
   });
   const subscriptions = subscriptionModule({
+    findTaskChain: tasks.findTaskChain,
     store,
     clock,
     checkAgentExists: entities.agents.exists,
@@ -285,8 +300,43 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
+  const features = featureUseCases({
+    store,
+    ...entities,
+    clock,
+    ids,
+    events,
+    findTaskChain: tasks.findTaskChain,
+    findThreadTask: tasks.findThreadTask,
+    listRecentTasks: tasks.listRecentTasks,
+    listSubtasks: tasks.listSubtasks,
+    listTaskEventsOfType: tasks.listTaskEventsOfType,
+    recordTaskEvent: tasks.recordTaskEvent,
+    listTasks: tasks.listTasks,
+    applyTaskChanges: lifecycle.applyTaskChanges,
+    announceEndedThreads: lifecycle.announceEndedThreads,
+    getTask: tasks.getTask,
+    createTask: tasks.createTask,
+    chargeTask: tasks.chargeTask,
+    listLatestTaskEvents: tasks.listLatestTaskEvents,
+    listPendingApprovals: approvals.listPending,
+    grantApproval: approvals.grant,
+    reactionReader: opts.reactionReader,
+    noteReviewer: opts.noteReviewer,
+    ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
+    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
+    ...(listLoadableRoots && { listLoadableRoots }),
+  });
+  const workflowViews = workflowModule({
+    listSubtasks: tasks.listSubtasks,
+    store,
+    workflows: entities.workflows,
+    agentsDir,
+  });
   const app = createApp({
     store,
+    features,
+    workflowViews,
     messages: messageEntries({
       message,
       store,
@@ -324,7 +374,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     webhooks: sources.webhooks,
     ...(catalog && { models: modelModule({ catalog }) }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   // The CLI writes the registry from another process: poll its mtime (ADR 0154).
   const stopPluginsWatch = opts.pluginsFile
@@ -338,6 +387,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   };
   const toolCalls = toolCallModule({
     store,
+    features,
     tasks: runnerTasks,
     gate,
     approvals,
@@ -345,7 +395,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     clock,
     events,
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   const { native } = nativeRunnerModule({
     store,
@@ -409,8 +458,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   for (const { run } of adapterRegistry.starts) {
     run({
       store,
+      features,
       tasks,
       approvals,
+      workflowViews,
       subscriptions,
       authenticateExternalCaller: externalCallers.authenticate,
       gate,
@@ -483,26 +534,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
  */
 function registryRoots(opts: {
   fixed: readonly PluginRoot[];
-  file: string | undefined;
-  serverRoot: string;
-  store: Store;
-  tasks: Pick<TaskLifecycleModule, "applyTaskChanges" | "announceEndedThreads">;
-  clock: Clock;
+  listLoadableRoots: ListLoadableRootsPort | undefined;
   warn: (line: string) => void;
 }): () => readonly PluginRoot[] {
-  const { fixed, file } = opts;
-  if (file === undefined) return () => fixed;
-  const deps = pluginsDeps({
-    file,
-    serverRoot: opts.serverRoot,
-    store: opts.store,
-    tasks: opts.tasks,
-    clock: opts.clock,
-  });
+  const { fixed, listLoadableRoots } = opts;
+  if (!listLoadableRoots) return () => fixed;
   let reported = "";
   return () => {
     try {
-      return [...fixed, ...loadableRoots(deps)];
+      return [
+        ...fixed,
+        ...listLoadableRoots.execute(new ListLoadableRootsQuery()),
+      ];
     } catch (err) {
       const message = (err as Error).message;
       if (message !== reported) opts.warn(message);

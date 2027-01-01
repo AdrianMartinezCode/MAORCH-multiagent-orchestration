@@ -10,8 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsMemoryFiles } from "../../src/features/memory/adapters/out/fs/fs.ts";
-import { memoryFiles } from "../../src/features/memory/app/files.ts";
+import { FsTopicRepository } from "../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -27,11 +26,15 @@ const topic = (name: string, notes: string[]) => ({
   notes,
 });
 
-describe("MemoryFiles (file adapter)", () => {
+describe("TopicRepository (file adapter)", () => {
   it("writes a topic with a modified time, reads it back and lists it", () => {
-    const files = fsMemoryFiles();
+    const files = new FsTopicRepository();
     files.writeTopic(join(dir, "role"), topic("b", ["one"]), new Date(5));
-    files.writeTopic(join(dir, "role"), topic("a", ["two <!-- msg:m1 -->"]));
+    files.writeTopic(
+      join(dir, "role"),
+      topic("a", ["two <!-- msg:m1 -->"]),
+      new Date(),
+    );
     expect(files.readTopic(join(dir, "role"), "b")).toEqual({
       ...topic("b", ["one"]),
       modified: "1970-01-01T00:00:00.005Z",
@@ -45,14 +48,14 @@ describe("MemoryFiles (file adapter)", () => {
   });
 
   it("deletes a topic file when no notes are left", () => {
-    const files = fsMemoryFiles();
-    files.writeTopic(dir, topic("a", ["x"]));
-    files.writeTopic(dir, topic("a", []));
+    const files = new FsTopicRepository();
+    files.writeTopic(dir, topic("a", ["x"]), new Date());
+    files.writeTopic(dir, topic("a", []), new Date());
     expect(existsSync(join(dir, "a.md"))).toBe(false);
   });
 
   it("keys a project by its folder name and records its path", () => {
-    const files = fsMemoryFiles();
+    const files = new FsTopicRepository();
     const repo = join(dir, "repos", "app");
     expect(files.projectKey(dir, repo)).toBe("app");
     expect(existsSync(join(dir, "projects"))).toBe(false);
@@ -69,8 +72,20 @@ describe("MemoryFiles (file adapter)", () => {
     ]);
   });
 
+  it("gives each scope its folder and creates a project's only when asked", () => {
+    const files = new FsTopicRepository();
+    const repo = join(dir, "repos", "app");
+    expect(files.scopeDir(dir, null, "role")).toBe(join(dir, "role"));
+    expect(files.scopeDir(dir, null, "project")).toBeNull();
+    const own = join(dir, "projects", "app");
+    expect(files.scopeDir(dir, repo, "project")).toBe(own);
+    expect(existsSync(own)).toBe(false);
+    expect(files.scopeDir(dir, repo, "project", true)).toBe(own);
+    expect(existsSync(join(own, ".path"))).toBe(true);
+  });
+
   it("reads the legacy MEMORY.md as a read-only topic and removes it with its folder", () => {
-    const files = fsMemoryFiles();
+    const files = new FsTopicRepository();
     const folder = join(dir, "memory");
     mkdirSync(folder);
     const file = join(folder, "MEMORY.md");
@@ -89,7 +104,7 @@ describe("MemoryFiles (file adapter)", () => {
   });
 
   it("keeps the legacy folder when other files are in it", () => {
-    const files = fsMemoryFiles();
+    const files = new FsTopicRepository();
     const folder = join(dir, "memory");
     mkdirSync(folder);
     writeFileSync(join(folder, "MEMORY.md"), "x\n");
@@ -100,10 +115,6 @@ describe("MemoryFiles (file adapter)", () => {
 });
 
 describe("memory feature wiring", () => {
-  it("is bound by the test setup, as main/ binds it", () => {
-    expect(() => memoryFiles()).not.toThrow();
-  });
-
   it("uses no node:fs or node:crypto outside its adapter", () => {
     const root = join(import.meta.dirname, "..", "..", "src", "features");
     const offenders = (

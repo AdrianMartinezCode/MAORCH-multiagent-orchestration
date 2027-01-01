@@ -12,16 +12,22 @@ import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
+import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
 import { decideToolUseModule } from "../../src/main/engine.module.ts";
+import { featureUseCases } from "../../src/main/features.ts";
 import {
   agentGateModule,
   gateQueriesModule,
 } from "../../src/main/gate.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
+import { workflowModule } from "../../src/main/workflow.module.ts";
 import type { Repositories } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
+  cancellingPorts,
+  chargeTaskApi,
   externalCallerApi,
   messageApi,
   subscriptionsApi,
@@ -30,6 +36,7 @@ import {
 
 /** The fields filled in from the project when a test gives none. */
 type Filled =
+  | "features"
   | "listReachableAgents"
   | "getAgentRules"
   | "getAgentActivity"
@@ -38,6 +45,7 @@ type Filled =
   | "messages"
   | "decideToolUse"
   | "tasks"
+  | "workflowViews"
   | "approvals"
   | "subscriptions"
   | "authenticateExternalCaller"
@@ -57,11 +65,14 @@ export function createApp({
       "decisions" | "gateTraces" | "traceSettings" | "turnReader"
     >;
     project?: TestProject;
+    /** The plugin registry file `featureUseCases` is built with; none lists no plugins. */
+    pluginsFile?: string;
     /** What `prologDeps` gives; `main` wires the ports over it. */
     reachReader: ReachReader;
     rulesDir?: string;
     explainedPolicy?: ExplainedActionPolicy;
     ruleReader?: RuleReader;
+    reactionReader?: ReactionReaderGateway;
   }): ReturnType<typeof app> {
   // One bus for both, or what the use cases announce is lost.
   const events = deps.events ?? new EventBus();
@@ -89,8 +100,30 @@ export function createApp({
       ids: deps.ids,
     });
   return app({
+    features: featureUseCases({
+      ...entities,
+      events,
+      findTaskChain: tasks.findTaskChain,
+      findThreadTask: tasks.findThreadTask,
+      listRecentTasks: tasks.listRecentTasks,
+      listSubtasks: tasks.listSubtasks,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+      listTasks: tasks.listTasks,
+      ...cancellingPorts(deps.store, events),
+      getTask: tasks.getTask,
+      createTask: tasks.createTask,
+      chargeTask: chargeTaskApi(deps.store),
+      listLatestTaskEvents: tasks.listLatestTaskEvents,
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
+      reactionReader: deps.reactionReader,
+    }),
     ...entities,
     events,
+    workflowViews:
+      deps.workflowViews ??
+      workflowModule({ ...entities, listSubtasks: tasks.listSubtasks }),
     ...agentGateModule({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),

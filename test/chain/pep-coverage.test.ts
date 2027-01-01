@@ -22,13 +22,13 @@ import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.t
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
-import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
+import type { FeedbackSpec } from "../../src/features/feedback/domain/model/handles-feedback.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
-import { approvalApi, taskApi } from "../support/tasks.ts";
+import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
 const world = new World();
@@ -143,6 +143,7 @@ async function viaAgentbus(
     events: new EventBus(),
     approvals: approvalApi({ store: world.store }),
     workspace: hostPorts.workspace,
+    features: featuresApi({ store: world.store, project }),
     ...projectDeps(project),
     ids: hostPorts.ids,
     clock: systemClock,
@@ -297,8 +298,8 @@ const EFFECT_WRITERS: Record<string, string> = {
     "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
   "src/features/evals/adapters/in/mcp/reports.ts":
     "report_behaviour's execute, run only after the gate allowed the call, creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
-  "src/features/plugins/app/unregister.ts":
-    "plugins remove --force: the human's operator command cancels the plugin's tasks (ADR 0154)",
+  "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
+    "plugins remove --force cancels the plugin's tasks: the human's operator command, or a tool the gate already decided (ADR 0154)",
   "src/features/evals/adapters/in/timer/labelling.ts":
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
 };

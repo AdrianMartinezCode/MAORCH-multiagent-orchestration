@@ -19,7 +19,12 @@ import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
-import { approvalApi, taskApi, taskPorts } from "../support/tasks.ts";
+import {
+  approvalApi,
+  featuresApi,
+  taskApi,
+  taskPorts,
+} from "../support/tasks.ts";
 import { withToolUse } from "../support/tool-calls.ts";
 import { ALLOW, DENY, World } from "./world.ts";
 
@@ -96,6 +101,7 @@ async function sendViaAgentbus(result: GateResult) {
     events,
     approvals: approvalApi({ store: world.store, events }),
     workspace: hostPorts.workspace,
+    features: featuresApi({ store, project }),
     ...projectDeps(project),
     ids: hostPorts.ids,
     clock: systemClock,

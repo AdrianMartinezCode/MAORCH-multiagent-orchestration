@@ -15,10 +15,10 @@ const LIST_LIMIT = 500;
 export class ListTasksUseCase implements ListTasksPort {
   constructor(private readonly tasks: Pick<TaskRepository, "list" | "chain">) {}
 
-  execute({ caller, all, open = true }: ListTasksQuery) {
+  execute({ caller, all, open = true, limit = LIST_LIMIT }: ListTasksQuery) {
     const { tasks } = this;
     return tasks
-      .list({ limit: LIST_LIMIT })
+      .list({ limit })
       .filter((t) => !open || !Task.isFinal(t.state))
       .filter(
         (t) => all || taskRelation(tasks.chain(t.id), caller) !== "other",

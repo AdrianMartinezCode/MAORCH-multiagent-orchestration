@@ -2,7 +2,6 @@ import type { AgentFolder } from "../core/agent/domain/model/agent-folder.ts";
 import type { TeamId } from "../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { FieldSpec } from "../core/agent/domain/model/field-spec.ts";
-import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
 import type {
   BaseContext,
   ChainContext,
@@ -19,10 +18,28 @@ import type { GateResult } from "../core/gate/domain/model/gate-result.ts";
 import type { Caller } from "../core/shared/caller.ts";
 import type { Task } from "../core/task/domain/model/task.ts";
 import type { ToolCall } from "../core/turn/domain/model/tool-call.ts";
-import type { Repositories, Store } from "../ports/store/store.ts";
+import type { WorkflowKindReader } from "../core/workflow/ports/out/workflow-kind.reader.ts";
+import type {
+  FeatureRepositories,
+  Repositories,
+  Store,
+} from "../ports/store/store.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
 
+/** What a workflow kind reads from: tasks, the features' own repositories and the `agents/` folder. */
+export type WorkflowKindDeps = {
+  store: Pick<Repositories, "tasks"> & Partial<FeatureRepositories>;
+  agentsDir: string;
+};
+
 export type { FieldSpec };
+
+/**
+ * The use cases of each feature, by its id. A feature adds its own by
+ * declaration merging; `main` builds them (`featureUseCases`).
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: open for features to merge into
+export interface FeatureUseCases {}
 
 /** One Prolog fact, `{ name, args }`, as the gate asserts it. */
 export type Fact = PrologFact;
@@ -161,7 +178,10 @@ export type Feature = {
    * after a restart: nothing else moves the task on.
    */
   holdsTask?: (store: Store, task: Task) => boolean;
-  /** What a workflow kind reads from the store, by kind name (ADR 0122). */
-  workflowKinds?: Record<string, KindRuntime>;
+  /** What a workflow kind reads, by kind name (ADR 0122). */
+  workflowKinds?: Record<
+    string,
+    (deps: WorkflowKindDeps) => WorkflowKindReader
+  >;
   dependsOn?: string[];
 };
