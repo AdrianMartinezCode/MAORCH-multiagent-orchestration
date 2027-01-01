@@ -1,6 +1,6 @@
 // `evals report`: opens a report as the human (ADR 0173), through the same use
 // case as every other trigger.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { OpenReportCommand } from "../../../commands/open-report/open-report.command.ts";

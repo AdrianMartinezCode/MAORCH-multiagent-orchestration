@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CommandContext } from "../adapters/in/cli/commands.ts";
-import { formatOutcome } from "../adapters/in/cli/format.ts";
+import { DEFAULT_PARALLEL } from "../adapters/in/cli/arguments.ts";
+import type { CommandContext } from "../adapters/in/cli/command-context.ts";
+import { formatOutcome } from "../adapters/in/cli/turn/turn-line.ts";
 import { stopAllProcesses } from "../adapters/out/headless/process.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
@@ -20,13 +21,7 @@ import type { Store } from "./store.ts";
 /** A command's context, and the database `run` and `serve` start the server over. */
 export type ServerContext = CommandContext & { store: Store };
 
-/** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */
-export { systemClock, systemIds };
-
 const POLL_MS = 1000;
-export const DEFAULT_PORT = 7777;
-/** Turns running at once (ADR 0050). */
-export const DEFAULT_PARALLEL = 4;
 
 /** For demos of the page (ADR 0061): Claude agents run another binary, worktrees live elsewhere. */
 export type ClaudeOverrides = { claudeBin?: string; worktreesDir?: string };

@@ -1,4 +1,4 @@
-import type { CommandContext } from "../../../../../adapters/in/cli/commands.ts";
+import type { CommandContext } from "../../../../../adapters/in/cli/command-context.ts";
 import { feedbackLine } from "../../../domain/model/feedback-view.ts";
 import { ListFeedbackQuery } from "../../../queries/list-feedback/list-feedback.query.ts";
 

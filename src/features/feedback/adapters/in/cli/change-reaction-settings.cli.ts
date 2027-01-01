@@ -2,10 +2,8 @@
 // (ADR 0172). A value out of range is the use case's refusal, which `main`
 // answers as a usage error.
 
-import {
-  type CommandContext,
-  UsageError,
-} from "../../../../../adapters/in/cli/commands.ts";
+import type { CommandContext } from "../../../../../adapters/in/cli/command-context.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { ChangeReactionSettingsCommand } from "../../../commands/change-reaction-settings/change-reaction-settings.command.ts";
 import { showReactions } from "./get-reaction-settings.cli.ts";
 

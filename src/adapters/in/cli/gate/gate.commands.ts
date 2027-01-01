@@ -1,6 +1,6 @@
 // `pnpm cli gate explain` and `gate trace` (ADR 0153); `--json` prints the
 // contract JSON.
-import { UsageError } from "../commands.ts";
+import { UsageError } from "../usage-error.ts";
 import { explainActionCli } from "./explain-action.cli.ts";
 import { readDecisionTraceCli } from "./read-decision-trace.cli.ts";
 

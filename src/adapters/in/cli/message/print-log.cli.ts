@@ -1,7 +1,7 @@
 // `pnpm cli log`: messages, gate decisions and final turn texts, oldest first.
 import type { ListLogPort } from "../../../../core/gate/ports/in/list-log.port.ts";
 import { ListLogQuery } from "../../../../core/gate/queries/list-log/list-log.query.ts";
-import { formatLogRow } from "../format.ts";
+import { formatLogRow } from "./log-line.ts";
 
 export function printLogCli(
   listLog: ListLogPort,

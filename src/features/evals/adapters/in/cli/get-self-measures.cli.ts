@@ -1,5 +1,5 @@
 // `pnpm cli evals self`: how the evals team does (ADR 0162 §7).
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import type { SelfMeasures } from "../../../domain/model/self-measures.ts";
 import { parseSince } from "../../../domain/model/since.ts";

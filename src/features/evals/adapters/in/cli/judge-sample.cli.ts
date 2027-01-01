@@ -1,5 +1,5 @@
 // `pnpm cli evals judge`: the weekly sample of real tasks, judged now.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { JudgeSampleCommand } from "../../../commands/judge-sample/judge-sample.command.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";

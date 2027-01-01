@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { usage } from "../src/adapters/in/cli/usage.ts";
 import { adapterRegistry } from "../src/features/adapter-registry.ts";
-import { main, usage } from "../src/main/cli-main.ts";
+import { main } from "../src/main/cli-main.ts";
 
 async function cli(...args: string[]) {
   const out: string[] = [];

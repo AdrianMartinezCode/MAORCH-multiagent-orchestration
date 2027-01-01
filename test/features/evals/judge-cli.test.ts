@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { UsageError } from "../../../src/adapters/in/cli/commands.ts";
+import { UsageError } from "../../../src/adapters/in/cli/usage-error.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { RefusedError } from "../../../src/core/shared/refused.error.ts";
 import { EVALS_CLI } from "../../../src/features/evals/adapters/in/cli/cli.ts";

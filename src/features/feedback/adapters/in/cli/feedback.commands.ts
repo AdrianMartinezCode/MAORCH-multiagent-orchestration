@@ -1,6 +1,6 @@
 // `pnpm cli feedback [<task_id>] [--json]`, `feedback reactions ...`, `feedback confirm <fb_id>`.
 
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { reactionsCommand } from "./change-reaction-settings.cli.ts";
 import { confirmReactionCommand } from "./confirm-reaction.cli.ts";

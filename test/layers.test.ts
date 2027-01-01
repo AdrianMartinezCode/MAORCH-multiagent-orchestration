@@ -900,7 +900,7 @@ it("only main and adapters/out import an adapter's repository", () => {
       v.startsWith("repository:"),
     );
   for (const file of [
-    "src/adapters/in/cli/commands.ts",
+    "src/adapters/in/cli/gate/gate.commands.ts",
     "src/features/evals/adapters/in/cli/cli.ts",
   ]) {
     expect(from(file)).toEqual([`repository: ${file} -> ${repository}`]);

@@ -1,5 +1,5 @@
 // `pnpm cli evals calibration`: each judge against the labels.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CalibrationRow } from "../../../domain/model/calibration.ts";
 import { GetCalibrationQuery } from "../../../queries/get-calibration/get-calibration.query.ts";
 import { type Ctx, one } from "./flags.cli.ts";

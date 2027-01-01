@@ -4,7 +4,7 @@
 // `types.ts`.
 import type Database from "better-sqlite3";
 import type { Hono } from "hono";
-import type { CommandContext } from "../adapters/in/cli/commands.ts";
+import type { CommandContext } from "../adapters/in/cli/command-context.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
 import type { Feature, FeatureRepositories, FeatureUseCases } from "./types.ts";
 
