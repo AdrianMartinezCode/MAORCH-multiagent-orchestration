@@ -12,12 +12,10 @@ import type {
   EvalRunView,
   ScorecardsView,
 } from "../../../src/contract/evals.ts";
+import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { calibrationBasisLookup } from "../../../src/features/evals/app/labels.ts";
-import {
-  runLines,
-  scorecardLines,
-} from "../../../src/features/evals/app/render.ts";
+import { scorecardLines } from "../../../src/features/evals/app/render.ts";
 import {
   buildScorecard,
   scorecardFor,

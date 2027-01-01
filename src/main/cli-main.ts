@@ -324,6 +324,19 @@ export async function main(
       listPendingApprovals: approvals.listPending,
       grantApproval: approvals.grant,
       pluginsFile: registryFileFor(values.db),
+      cancelTask: {
+        execute: async (command) =>
+          (await startTasks()).tasks.cancelTask.execute(command),
+      },
+      waitForTask: {
+        execute: async (query) =>
+          (await startTasks()).tasks.waitForTask.execute(query),
+      },
+      sendMessage: tasks.sendMessage,
+      gate: {
+        decide: async (input) => (await startTasks()).gate.decide(input),
+      },
+      worktreesDir: values.worktrees,
     }),
     workflowViews: workflowModule({
       store,

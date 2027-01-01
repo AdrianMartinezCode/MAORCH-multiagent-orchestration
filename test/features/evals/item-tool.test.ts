@@ -8,14 +8,18 @@ import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { FindAgentPort } from "../../../src/core/agent/ports/in/find-agent.port.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/in/mcp/item-tool.ts";
+import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-task-chain.port.ts";
+import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/in/turn/item.tools.ts";
+import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { judgesEvals } from "../../../src/features/evals/app/field.ts";
 import { parseItemRef } from "../../../src/features/evals/app/item.ts";
 import type { EvalItem } from "../../../src/features/evals/domain/model/judge.ts";
 import { blobSha } from "../../../src/features/evals/domain/model/judge.ts";
+import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
 
 const repo = resolve(".");
@@ -79,15 +83,27 @@ function ctx(): ChainContext {
         }
       : null;
   };
-  return {
-    store: { tasks: { get }, evals },
-    projectRoot: { definitionsDir: repo },
-    agents: {
-      find: {
-        execute: ({ id }: FindAgentQuery) =>
-          id === "eval-labeller-sonnet" ? { id, labelsEvals: true } : null,
+  const findAgent = {
+    execute: ({ id }: FindAgentQuery) =>
+      (id === "eval-labeller-sonnet"
+        ? { id, labelsEvals: true }
+        : null) as ReturnType<FindAgentPort["execute"]>,
+  };
+  const getEvalItem = new GetEvalItemUseCase(
+    {
+      execute: ({ id }) => {
+        const task = get(id);
+        return (task ? [task] : []) as unknown as ReturnType<
+          FindTaskChainPort["execute"]
+        >;
       },
     },
+    evals,
+    new FsRubricRepository(repo),
+    findAgent,
+  );
+  return {
+    features: { evals: { judging: { getEvalItem } } },
   } as unknown as ChainContext;
 }
 

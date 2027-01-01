@@ -326,6 +326,12 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
     ...(listLoadableRoots && { listLoadableRoots }),
+    cancelTask: tasks.cancelTask,
+    waitForTask: tasks.waitForTask,
+    sendMessage: lifecycle.sendMessage,
+    gate,
+    worktreesDir,
+    parallel: opts.parallel,
   });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,

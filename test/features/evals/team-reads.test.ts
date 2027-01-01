@@ -5,16 +5,25 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
+import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-task-chain.port.ts";
+import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type {
   ResultRecord,
   RunRecord,
 } from "../../../src/features/evals/ports/store.ts";
+import { GetEvalRunUseCase } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.use-case.ts";
+import { GetTaskTraceUseCase } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.use-case.ts";
+import { ListEvalRunsUseCase } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.use-case.ts";
 import type {
   FeatureAction,
   FeatureTool,
 } from "../../../src/features/types.ts";
+import { runsContext } from "../../support/eval-run-tools.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
 type Db = ReturnType<typeof openDatabase>;
@@ -94,11 +103,24 @@ function ctx(): ChainContext {
     }
     return out;
   };
-  return {
-    spec: { id: "eval-designer" },
-    clock: { now: () => Date.parse(NOW) },
-    store: { tasks: { get, chain }, evals },
-  } as unknown as ChainContext;
+  const { evalRuns, evalTasks, evalLabels, judgedItems } =
+    sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+  const findTaskChain = {
+    execute: ({ id }: FindTaskChainQuery) =>
+      chain(id) as ReturnType<FindTaskChainPort["execute"]>,
+  };
+  return runsContext(
+    {
+      listEvalRuns: new ListEvalRunsUseCase(evalRuns),
+      getEvalRun: new GetEvalRunUseCase(evalRuns, evalLabels, judgedItems),
+      getTaskTrace: new GetTaskTraceUseCase(findTaskChain, evalTasks, evalRuns),
+    },
+    {
+      spec: { id: "eval-designer" },
+      clock: { now: () => Date.parse(NOW) },
+      store: { tasks: { get, chain }, evals },
+    },
+  );
 }
 
 const run = (o: Partial<RunRecord> = {}): RunRecord => ({

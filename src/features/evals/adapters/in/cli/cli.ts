@@ -9,23 +9,18 @@ import {
   labellingLines,
   labellingSettingsLine,
   reportListLines,
-  runLines,
-  runListLines,
   scorecardLines,
   selfMeasuresLines,
 } from "../../../app/render.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
-import type { RunSuite } from "../../../app/runner.ts";
-import { SAMPLE_CAP_USD, SAMPLE_MAX_ITEMS } from "../../../app/sample.ts";
 import { readSelfMeasures } from "../../../app/self-measures.ts";
-import {
-  type EvalsService,
-  MAX_TRIALS,
-  runsReader,
-} from "../../../app/service.ts";
 import { parseSince, scorecardsView } from "../../../app/view.ts";
 import { LabelError } from "../../../domain/errors/label.error.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
+import {
+  SAMPLE_CAP_USD,
+  SAMPLE_MAX_ITEMS,
+} from "../../../domain/model/judge-sample.ts";
 import {
   isAmountUsd,
   isLabellingState,
@@ -35,39 +30,16 @@ import {
 import type { ReportStatus } from "../../../ports/store.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
-import { evalsService, loadAllCases } from "../../out/system/service.ts";
+import { loadAllCases } from "../../out/system/service.ts";
 import { reportDepsFor } from "../mcp/reports.ts";
 import { labelItem, labellingDepsFor } from "../timer/labelling.ts";
-
-type Flags = Readonly<Record<string, string | boolean | string[] | undefined>>;
-
-const SUITES = ["regression", "capability", "holdout"];
+import { type Ctx, numberFlag, one } from "./flags.cli.ts";
+import { judgeCommand } from "./judge-sample.cli.ts";
+import { runs } from "./list-eval-runs.cli.ts";
+import { startRun } from "./run-eval.cli.ts";
+import { show } from "./show-eval-run.cli.ts";
 
 const REPORT_STATUSES: string[] = ["open", "investigating", "closed"];
-
-/** A flag that holds one value, or undefined; a bare flag or a list is a usage error. */
-function one(flags: Flags, name: string): string | undefined {
-  const v = flags[name];
-  if (v === undefined) return undefined;
-  if (typeof v !== "string") throw new UsageError(`--${name} needs a value`);
-  return v;
-}
-
-/** A number flag; `ok` says what a good one is, `what` names it in the error. */
-function numberFlag(
-  flags: Flags,
-  name: string,
-  ok: (n: number) => boolean,
-  what: string,
-): number | undefined {
-  const raw = one(flags, name);
-  if (raw === undefined) return undefined;
-  const n = Number(raw);
-  if (raw.trim() === "" || !ok(n)) {
-    throw new UsageError(`--${name} must be ${what}, got '${raw}'`);
-  }
-  return n;
-}
 
 /** `pnpm cli evals scorecard | run | runs | show | labelling` (ADR 0162 §2, §6). */
 export const EVALS_CLI: CliCommand = {
@@ -91,6 +63,8 @@ export const EVALS_CLI: CliCommand = {
     "  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing",
   async run(ctx, rest) {
     const [sub, ...args] = rest;
+    const judge = async () =>
+      (await ctx.taskDeps()).features.evals.judging.judgeSample;
     switch (sub) {
       case "scorecard":
         return scorecard(ctx, args);
@@ -105,7 +79,7 @@ export const EVALS_CLI: CliCommand = {
       case "calibration":
         return calibration(ctx, args);
       case "judge":
-        return judgeCommand(ctx, args, evalsService(await ctx.taskDeps()));
+        return judgeCommand(ctx, args, await judge());
       case "self":
         return self(ctx, args);
       case "report":
@@ -121,8 +95,6 @@ export const EVALS_CLI: CliCommand = {
     }
   },
 };
-
-type Ctx = Parameters<CliCommand["run"]>[0];
 
 function scorecard(ctx: Ctx, args: string[]): number {
   const [target, ...extra] = args;
@@ -160,38 +132,6 @@ function scorecard(ctx: Ctx, args: string[]): number {
     for (const line of scorecardLines(card)) ctx.out(line);
   });
   if (view.scorecards.length === 0) ctx.out("no scorecards");
-  return 0;
-}
-
-function runs(ctx: Ctx, args: string[]): number {
-  const [target, ...extra] = args;
-  if (extra.length > 0) {
-    throw new UsageError("evals runs needs at most one <target>");
-  }
-  const list = runsReader(ctx.store.evals).listRuns(target);
-  if (ctx.json) {
-    ctx.out(JSON.stringify({ runs: list }, null, 2));
-    return 0;
-  }
-  for (const line of runListLines(list)) ctx.out(line);
-  if (list.length === 0) ctx.out("no runs");
-  return 0;
-}
-
-function show(ctx: Ctx, args: string[]): number {
-  const [id, ...extra] = args;
-  if (!id || extra.length > 0)
-    throw new UsageError("evals show needs <run_id>");
-  const view = runsReader(ctx.store.evals).getRun(id);
-  if (!view) {
-    ctx.err(`no run ${id}`);
-    return 1;
-  }
-  if (ctx.json) {
-    ctx.out(JSON.stringify(view, null, 2));
-    return 0;
-  }
-  for (const line of runLines(view)) ctx.out(line);
   return 0;
 }
 
@@ -410,107 +350,4 @@ function reports(ctx: Ctx, args: string[]): number {
   for (const line of reportListLines(views)) ctx.out(line);
   if (views.length === 0) ctx.out("no reports");
   return 0;
-}
-
-/** `evals judge`: the weekly sample of real tasks, judged now. Takes the service so a test can fake it. */
-export async function judgeCommand(
-  ctx: Ctx,
-  args: string[],
-  service: Pick<EvalsService, "judgeSample">,
-): Promise<number> {
-  if (args.length > 0) {
-    throw new UsageError(
-      "evals judge takes no arguments, only --target --since --stale --max-items",
-    );
-  }
-  const target = one(ctx.flags, "target");
-  const maxItems = numberFlag(
-    ctx.flags,
-    "max-items",
-    (n) => Number.isInteger(n) && n >= 1,
-    "a whole number of 1 or more",
-  );
-  const stale = ctx.flags.stale === true;
-  if (stale && ctx.flags.since !== undefined) {
-    throw new UsageError("--stale has no period, so it does not take --since");
-  }
-  let since: string | null = null;
-  try {
-    since = parseSince(one(ctx.flags, "since"), Date.now());
-  } catch (e) {
-    if (e instanceof ScorecardsError) throw new UsageError(e.message);
-    throw e;
-  }
-  const report = await service.judgeSample({
-    ...(target !== undefined && { target }),
-    ...(since !== null && { since }),
-    ...(stale && { stale }),
-    ...(maxItems !== undefined && { maxItems }),
-  });
-  if ("error" in report) {
-    ctx.err(report.error);
-    return 1;
-  }
-  if (ctx.json) {
-    ctx.out(JSON.stringify(report, null, 2));
-    return 0;
-  }
-  // The first pick is always judged, so nothing judged under the cap is no pick.
-  if (stale && report.judged === 0 && !report.capped) {
-    ctx.out("nothing is stale");
-    return 0;
-  }
-  ctx.out(
-    `judged ${report.judged}, cached ${report.cached}, unknown ${report.unknown}, cost $${report.costUsd.toFixed(2)}`,
-  );
-  if (report.capped)
-    ctx.out(
-      `capped: the $${SAMPLE_CAP_USD} cap of one call was reached; run it again for the rest`,
-    );
-  if (report.limited)
-    ctx.out(
-      `stopped early: ${report.created} new items judged, the limit of one call (--max-items); run it again for the rest`,
-    );
-  return 0;
-}
-
-async function startRun(ctx: Ctx, args: string[]): Promise<number> {
-  const [target, ...extra] = args;
-  if (!target || extra.length > 0) {
-    throw new UsageError("evals run needs <target>");
-  }
-  const suite = one(ctx.flags, "suite");
-  if (suite !== undefined && !SUITES.includes(suite)) {
-    throw new UsageError(
-      `--suite must be one of ${SUITES.join(", ")}, got '${suite}'`,
-    );
-  }
-  const trials = numberFlag(
-    ctx.flags,
-    "trials",
-    (n) => Number.isInteger(n) && n >= 1 && n <= MAX_TRIALS,
-    `a whole number from 1 to ${MAX_TRIALS}`,
-  );
-  const budgetUsd = numberFlag(
-    ctx.flags,
-    "budget",
-    (n) => Number.isFinite(n) && n > 0,
-    "a number of USD above 0",
-  );
-  const started = evalsService(await ctx.taskDeps()).startRun(target, {
-    createdBy: "human",
-    ...(suite !== undefined && { suite: suite as RunSuite }),
-    ...(trials !== undefined && { trials }),
-    ...(budgetUsd !== undefined && { budgetUsd }),
-  });
-  if ("error" in started) {
-    ctx.err(started.error);
-    return 1;
-  }
-  // The id first: it is the contract, and the run goes on after this line.
-  ctx.out(started.runId);
-  // The trials are tasks that a running `serve` carries out; this process grades them.
-  const report = await started.done;
-  if (report.error) ctx.err(`run ${report.runId} failed: ${report.error}`);
-  return report.status === "error" ? 1 : 0;
 }
