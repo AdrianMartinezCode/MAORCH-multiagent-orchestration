@@ -47,7 +47,13 @@ function returnedBeforeByItself(graph: Graph, node: string): string[] {
     if (heads.size < 2) continue;
     for (const head of heads) {
       if (!walk(onward, [head]).has(node)) continue;
+      // What another branch leads to may run, or be turned away, without this one.
+      const elsewhere = walk(
+        onward,
+        [...heads].filter((other) => other !== head),
+      );
       for (const [x, targets] of onwardWithout) {
+        if (elsewhere.has(x)) continue;
         if (!walk(targets, [head]).has(node)) found.push(x);
       }
     }
