@@ -138,6 +138,11 @@ export function EvalsView({
     days === null
       ? null
       : new Date(Date.now() - days * 86_400_000).toISOString();
+  // What Team, Source and Range keep of the lists that have their own endpoints.
+  const inScope = (target: string, at: string) =>
+    filtered([{ target } as never], teams, { team, source }).length > 0 &&
+    (since === null || at >= since);
+  const narrowed = team !== "all" || source !== "all" || since !== null;
   const rows = [
     ...teams.flatMap((t) => {
       const card = cards.find((c) => c.target === `team:${t.id}`);
@@ -439,9 +444,7 @@ export function EvalsView({
         ) : (
           <RunsList
             keep={(r) =>
-              filtered([{ target: r.target } as never], teams, { team, source })
-                .length > 0 &&
-              (since === null || r.startedAt >= since) &&
+              inScope(r.target, r.startedAt) &&
               (!query?.target || r.target === query.target)
             }
             nameOf={nameOf}
@@ -456,6 +459,12 @@ export function EvalsView({
           onRoute={onRoute}
           {...(onWaiting && { onWaiting })}
           {...(onSent && { onSent })}
+          {...(narrowed && {
+            scope: {
+              key: `${team}:${source}:${range}`,
+              keep: (i) => inScope(i.agent, i.judgedAt),
+            },
+          })}
         />
       )}
       {current === "reports" && (
@@ -463,6 +472,8 @@ export function EvalsView({
           findings={findings}
           nameOf={nameOf}
           reveal={query?.report}
+          keep={(r) => inScope(r.target, r.created_at)}
+          since={since}
         />
       )}
       {data && cards.length === 0 && ["table", "trends"].includes(current) && (
