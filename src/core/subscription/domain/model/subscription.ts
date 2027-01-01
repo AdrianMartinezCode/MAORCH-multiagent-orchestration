@@ -122,9 +122,9 @@ export const Subscription = {
 
 export type SubscriberState = {
   /** The `task_events` rowid notices were delivered up to. */
-  taskCursor: number;
+  readonly taskCursor: number;
   /** Approval and question ids already told. */
-  told: string[];
+  readonly told: readonly string[];
 };
 
 /** A session id as Claude Code writes it; anything else is refused. */
