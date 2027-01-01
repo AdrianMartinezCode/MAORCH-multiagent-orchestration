@@ -5,6 +5,7 @@ import {
   type GraphInput,
   type GraphNode,
   OWNER,
+  type WithValue,
 } from "../../../src/features/workflows/domain/model/graph.ts";
 import type {
   RunValues,
@@ -17,6 +18,7 @@ import {
 import {
   inputsOf,
   instructionsOf,
+  missingInputs,
 } from "../../../src/features/workflows/domain/model/run-inputs.ts";
 import {
   startDue,
@@ -133,6 +135,92 @@ describe("inputsOf", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("missingInputs", () => {
+  /** `a` ran again and failed, so its last execution returned nothing. */
+  const failedSecond = (): WorkflowRun =>
+    go(failNode(back(returned(begin(), "one")), "a", "boom"));
+
+  it("names a declared input that has no value", () => {
+    expect(missingInputs(begin(), last)).toEqual(["a.v"]);
+    expect(missingInputs(failedSecond(), last)).toEqual(["a.v"]);
+  });
+
+  it("names nothing when the input has a value", () => {
+    expect(missingInputs(returned(begin(), "one"), last)).toEqual([]);
+  });
+
+  it("leaves out an optional input", () => {
+    const node = agent("c", "", [{ node: "a", output: "v", optional: true }]);
+    expect(missingInputs(begin(), node)).toEqual([]);
+  });
+
+  it("names an input with rounds all only when no entry has a value", () => {
+    const none = go(failNode(begin(), "a", "boom"));
+    expect(missingInputs(none, all)).toEqual(["a.v"]);
+    expect(missingInputs(failedSecond(), all)).toEqual([]);
+  });
+
+  it("names nothing for an end", () => {
+    const end: GraphNode = {
+      id: "ok",
+      kind: "end",
+      name: "ok",
+      result: "success",
+      outputs: [{ name: "answer", node: "a", output: "v" }],
+    };
+    expect(missingInputs(begin(), end)).toEqual([]);
+  });
+
+  const output = { node: "a", output: "v" };
+  const wanted = { type: "text", description: "", required: true } as const;
+
+  const nested = (values: Record<string, WithValue>): GraphNode => ({
+    id: "c",
+    kind: "workflow",
+    shape: "sub",
+    with: values,
+    outcomes: ["done"],
+  });
+
+  it("names the references of `with` that came out empty", () => {
+    const node = nested({
+      title: output,
+      goal: { parameter: "goal" },
+      fixed: "x",
+    });
+    const shape = ["title", "goal", "fixed"].map((name) => ({
+      ...wanted,
+      name,
+    }));
+    expect([...missingInputs(begin(), node, shape)].sort()).toEqual([
+      "goal",
+      "title",
+    ]);
+  });
+
+  it("leaves out the references of `with` that have a value", () => {
+    const node = nested({ title: output, goal: { parameter: "goal" } });
+    const shape = ["title", "goal"].map((name) => ({ ...wanted, name }));
+    const run = returned(go(startRun(g, { goal: "y" })), "one");
+    expect(missingInputs(run, node, shape)).toEqual([]);
+  });
+
+  it("leaves out a shape parameter that is optional or has a default", () => {
+    const node = nested({ note: output, mode: output });
+    const shape = [
+      { ...wanted, name: "note", required: false },
+      { ...wanted, name: "mode", default: "x" },
+    ];
+    expect(missingInputs(begin(), node, shape)).toEqual([]);
+  });
+
+  it("leaves out an item, which is filled per item", () => {
+    const node = nested({ title: { item: true }, goal: { item: "name" } });
+    const shape = ["title", "goal"].map((name) => ({ ...wanted, name }));
+    expect(missingInputs(begin(), node, shape)).toEqual([]);
   });
 });
 
