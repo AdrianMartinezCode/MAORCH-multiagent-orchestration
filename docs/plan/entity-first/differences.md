@@ -61,3 +61,4 @@ The migration moves code; it does not change what the system does. These are the
 - The server's lock: one that cannot be read, or a new one that names no pid, stops the start with its reason; before, it was taken over. One left without a pid, as a power cut leaves it, is still taken over after 10 seconds.
 - `pnpm cli external` with a missing name or an unknown action exits 2 with the usage. The advice for a refused token names `--save`.
 - The waiter's log names the error's code where it said nothing or `retry error`. `external remove` deletes the token file after the caller is removed.
+- The model that reads a reaction sees `...` after a request or result that was cut.

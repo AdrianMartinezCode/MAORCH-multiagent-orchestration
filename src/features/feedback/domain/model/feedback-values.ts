@@ -43,13 +43,6 @@ export type Resolution = "applied" | "handed-off" | "dismissed";
 
 export const RATINGS = allOf<Rating>()(["good", "mixed", "bad"]);
 
-export const SOURCES = allOf<FeedbackSource>()([
-  "user",
-  "model",
-  "agent",
-  "reaction",
-]);
-
 /** What an outside caller or the human may pass as the source. */
 export const GIVEN_SOURCES: FeedbackSource[] = ["user", "model"];
 

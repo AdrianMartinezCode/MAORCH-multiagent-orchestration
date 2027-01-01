@@ -89,14 +89,6 @@ export function profileErrors(
   ];
 }
 
-/** The `problem` an `AgentConfigError` was built with: its message without the file and field. */
-function problemOf(e: AgentConfigError): string {
-  const prefix = `${e.file}: ${e.field ? `"${e.field}" ` : ""}`;
-  return e.message.startsWith(prefix)
-    ? e.message.slice(prefix.length)
-    : e.message;
-}
-
 /** The errors of a view: the profile files that did not load, then the missing profiles. */
 export function viewErrors(
   loadErrors: AgentConfigError[],
@@ -107,6 +99,6 @@ export function viewErrors(
   return [...loadErrors, ...profileErrors(specs, teams, profiles)].map((e) => ({
     file: e.file,
     field: e.field,
-    problem: problemOf(e),
+    problem: e.problem,
   }));
 }
