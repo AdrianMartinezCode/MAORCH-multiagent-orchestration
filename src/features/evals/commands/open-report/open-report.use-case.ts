@@ -14,6 +14,7 @@ import { TooManyReportsError } from "../../domain/errors/too-many-reports.error.
 import { TrialNotReportableError } from "../../domain/errors/trial-not-reportable.error.ts";
 import { UnknownEvidenceTaskError } from "../../domain/errors/unknown-evidence-task.error.ts";
 import { UnknownReportTargetError } from "../../domain/errors/unknown-report-target.error.ts";
+import { isEvalCaller } from "../../domain/model/eval-caller.ts";
 import {
   newReport,
   type OpenedReport,
@@ -31,8 +32,6 @@ import type { ReportRepository } from "../../ports/out/report.repository.ts";
 import { FindTargetQuery } from "../../queries/find-target/find-target.query.ts";
 import { StartInvestigationCommand } from "../start-investigation/start-investigation.command.ts";
 import type { OpenReportCommand } from "./open-report.command.ts";
-
-const EVAL_TRIAL = "evals:";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -116,9 +115,7 @@ export class OpenReportUseCase implements OpenReportPort {
 
   /** A task of an eval trial: it, or the tree above it, was requested by an eval run. */
   private isTrial(taskId: string): boolean {
-    return (
-      this.evalTasks.rootRequester(taskId)?.startsWith(EVAL_TRIAL) === true
-    );
+    return isEvalCaller(this.evalTasks.rootRequester(taskId) ?? "");
   }
 
   private investigate(

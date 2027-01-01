@@ -3,6 +3,7 @@
 // ones per ISO week, picked by the hash of the task id so the pick is stable.
 // Stale pairs (judged, but not at the rubric's version of today) are judged
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
+import { isEvalCaller } from "./eval-caller.ts";
 import { JUDGE_AGENT } from "./eval-item.ts";
 import type { RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
@@ -61,7 +62,7 @@ function judgeable(
   return (
     t.agent !== JUDGE_AGENT &&
     !t.labeller &&
-    !(t.requestedBy ?? "").startsWith("evals:")
+    !isEvalCaller(t.requestedBy ?? "")
   );
 }
 
