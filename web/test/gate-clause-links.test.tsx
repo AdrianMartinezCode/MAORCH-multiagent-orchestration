@@ -166,12 +166,7 @@ describe("the rules browser", () => {
           },
     );
     const of = (entity: string) => (
-      <RulesBrowser
-        entity={entity}
-        rule={null}
-        hash="L304"
-        onRoute={vi.fn()}
-      />
+      <RulesBrowser entity={entity} rule={null} hash="L304" onRoute={vi.fn()} />
     );
     const view = render(of("core"));
     await waitFor(() => expect(scrolled).toEqual([`${GATE}:L304`]));
