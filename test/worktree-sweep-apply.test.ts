@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
@@ -84,7 +85,7 @@ beforeEach(() => {
   agents = join(root, "agents");
   trees = join(root, "worktrees");
   filesDir = join(root, "files");
-  reportPath = join(root, "sweeps.jsonl");
+  reportPath = join(root, "worktree-sweeps.jsonl");
   // No test may reach the real `gh`.
   marker = join(root, "real-gh-called");
   const guard = join(root, "guard");
@@ -153,7 +154,16 @@ const apply = (
   planned: Awaited<ReturnType<typeof plan>>,
   gh: Gh = fakeGh().gh,
 ) =>
-  applySweep({ ...sweepPorts(store), gh, filesDir, reportPath, now }, planned);
+  applySweep(
+    {
+      ...sweepPorts(store),
+      gh,
+      filesDir,
+      report: new FsSweepReportRepository(root),
+      now,
+    },
+    planned,
+  );
 
 const newTask = () =>
   seedTask(store.tasks, {

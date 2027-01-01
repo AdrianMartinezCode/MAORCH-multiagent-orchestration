@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { sweepReportPath } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -194,7 +195,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
 
 describe("runSweep", () => {
   it("sweeps every hour and reports to worktree-sweeps.jsonl in the data dir", async () => {
-    const { SWEEP_MS, sweepReportPath } = await sweepRun();
+    const { SWEEP_MS } = await sweepRun();
     expect(SWEEP_MS).toBe(HOUR);
     expect(sweepReportPath(dataDir)).toBe(reportPath);
   });

@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
@@ -132,7 +133,7 @@ async function sweep(removeTimeoutMs?: number) {
       ...sweepPorts(store),
       gh,
       filesDir: join(root, "files"),
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       now,
       ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),
     },

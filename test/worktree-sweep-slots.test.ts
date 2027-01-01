@@ -11,9 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
-import { noPrAttempts, runSweep } from "../src/adapters/out/git/sweep-run.ts";
+import { runSweep } from "../src/adapters/out/git/sweep-run.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
@@ -230,10 +231,11 @@ describe("the pull request slots of a sweep", () => {
     await sweep();
     // The report is never trimmed, so the server must not read it.
     rmSync(join(data, "worktree-sweeps.jsonl"));
-    expect((await noPrAttempts(data)).size).toBe(5);
+    const reports = new FsSweepReportRepository(data);
+    expect((await reports.noPrAttempts()).size).toBe(5);
 
     const second = (await sweep()).entries;
     expect(entryOf(second, last.folder).action).toBe("pr-opened");
-    expect((await noPrAttempts(data)).size).toBeGreaterThanOrEqual(5);
+    expect((await reports.noPrAttempts()).size).toBeGreaterThanOrEqual(5);
   }, 30_000);
 });

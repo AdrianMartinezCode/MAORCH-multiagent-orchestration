@@ -2,8 +2,6 @@
 // (docs/plan/worktree-sweep/spec.md): it removes, pushes and opens PRs, with
 // `sweep-remove.ts` and `sweep-publish.ts`. What the plan read is read again
 // right before each change; any doubt or error keeps the item, with the reason.
-import { appendFile, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type {
   SweepItem,
@@ -14,6 +12,7 @@ import type {
   SweepEntry,
   SweepReport,
 } from "../../../core/worktree/domain/model/sweep-report.ts";
+import type { SweepReportRepository } from "../../../core/worktree/ports/out/sweep-report.repository.ts";
 import { type Gh, message } from "./sweep-exec.ts";
 import type { SweepPorts } from "./sweep-ports.ts";
 import { publish } from "./sweep-publish.ts";
@@ -23,8 +22,8 @@ export type ApplyDeps = SweepPorts & {
   gh: Gh;
   /** Where `runs/` and `data/browser/` go: `<filesDir>/<folder>/`. */
   filesDir: string;
-  /** The JSON-lines report, appended to. */
-  reportPath: string;
+  /** Where each entry is written, as it happens. */
+  report: Pick<SweepReportRepository, "open" | "append">;
   /** Epoch ms; the clock of the grace periods. */
   now?: () => number;
   /** Aborted: the item at hand is finished at most, and nothing further changes. */
@@ -91,8 +90,7 @@ export async function applySweep(
     totals: { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 },
   };
   // Nothing is changed when what was done cannot be written down.
-  await mkdir(dirname(deps.reportPath), { recursive: true });
-  await appendFile(deps.reportPath, "");
+  await deps.report.open();
 
   const removals = new Map<string, number>();
   for (const item of plan.items) {
@@ -110,7 +108,7 @@ export async function applySweep(
       };
       report.entries.push(entry);
       report.totals[entry.action]++;
-      await appendFile(deps.reportPath, `${JSON.stringify(entry)}\n`);
+      await deps.report.append(entry);
     }
   }
   return report;

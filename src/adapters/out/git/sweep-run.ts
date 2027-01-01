@@ -1,23 +1,16 @@
-// One whole sweep (docs/plan/worktree-sweep/spec.md), its last report and the
-// server's hourly timer.
-import { readFile, rename, writeFile } from "node:fs/promises";
+// One whole sweep (docs/plan/worktree-sweep/spec.md) and the server's hourly
+// timer.
 import { join } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
-import { attemptKey } from "../../../core/worktree/domain/model/sweep-plan.ts";
-import type {
-  SweepEntry,
-  SweepReport,
-} from "../../../core/worktree/domain/model/sweep-report.ts";
+import type { SweepReport } from "../../../core/worktree/domain/model/sweep-report.ts";
+import { FsSweepReportRepository } from "../fs/fs-sweep-report.repository.ts";
 import { applySweep } from "./sweep-apply.ts";
 import { type Gh, ghCli } from "./sweep-exec.ts";
 import { planSweep } from "./sweep-plan.ts";
 import type { SweepPorts } from "./sweep-ports.ts";
 
 export const SWEEP_MS = 3_600_000;
-
-export const sweepReportPath = (dataDir: string) =>
-  join(dataDir, "worktree-sweeps.jsonl");
 
 export type SweepRunDeps = SweepPorts & {
   /** Every agent's spec, read again on each call. */
@@ -33,6 +26,12 @@ export type SweepRunDeps = SweepPorts & {
   signal?: AbortSignal;
 };
 
+export const noPrAttempts = (dataDir: string) =>
+  new FsSweepReportRepository(dataDir).noPrAttempts();
+
+export const lastSweep = (dataDir: string) =>
+  new FsSweepReportRepository(dataDir).lastSweep();
+
 /** Plans, with a fetch, and applies the plan. */
 export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
   const { specs, worktreesDir, dataDir, now, signal } = deps;
@@ -45,7 +44,8 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
     ...(now && { now }),
     ...(signal && { signal }),
   };
-  const noPr = await noPrAttempts(dataDir);
+  const reports = new FsSweepReportRepository(dataDir);
+  const noPr = await reports.noPrAttempts();
   const plan = await planSweep({
     ...shared,
     specs,
@@ -57,70 +57,12 @@ export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
     {
       ...shared,
       filesDir: join(dataDir, "worktree-files"),
-      reportPath: sweepReportPath(dataDir),
+      report: reports,
     },
     plan,
   );
-  await rememberNoPr(dataDir, noPr, report.entries);
+  await reports.rememberNoPr(noPr, report.entries);
   return report;
-}
-
-/** A file's text; empty when there is no file. */
-const textOf = (path: string) =>
-  readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return "";
-    throw error;
-  });
-
-// The failed tries have a small file of their own: the report is never
-// trimmed, so no sweep reads it.
-const noPrPath = (dataDir: string) => join(dataDir, "worktree-no-pr.json");
-
-/** When each commit was last tried and got no PR, by `attemptKey`. */
-export async function noPrAttempts(
-  dataDir: string,
-): Promise<Map<string, string>> {
-  const text = await textOf(noPrPath(dataDir));
-  try {
-    return new Map(Object.entries(JSON.parse(text) as Record<string, string>));
-  } catch {
-    // None recorded yet, or a damaged file: only the order of tries is lost.
-    return new Map();
-  }
-}
-
-/** Adds a sweep's failed tries to those already remembered. */
-async function rememberNoPr(
-  dataDir: string,
-  before: ReadonlyMap<string, string>,
-  entries: readonly SweepEntry[],
-): Promise<void> {
-  const failed = entries.flatMap((e) =>
-    e.noPr && e.repo !== null && e.sha !== undefined
-      ? [[attemptKey(e.repo, e.folder, e.sha), e.at] as const]
-      : [],
-  );
-  if (failed.length === 0) return;
-  const path = noPrPath(dataDir);
-  const all = Object.fromEntries([...before, ...failed]);
-  // Renamed into place, so a killed process leaves the old file whole.
-  await writeFile(`${path}.tmp`, JSON.stringify(all));
-  await rename(`${path}.tmp`, path);
-}
-
-/** The report lines of the last sweep recorded in `dataDir`; empty when none. */
-export async function lastSweep(dataDir: string): Promise<SweepEntry[]> {
-  const text = await textOf(sweepReportPath(dataDir));
-  const entries = text.split("\n").flatMap((line) => {
-    try {
-      return [JSON.parse(line) as SweepEntry];
-    } catch {
-      // The empty last line, or one a killed process left half written.
-      return [];
-    }
-  });
-  const last = entries.at(-1)?.sweep;
-  return entries.filter((entry) => entry.sweep === last);
 }
 
 /**

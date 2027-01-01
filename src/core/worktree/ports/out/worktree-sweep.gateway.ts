@@ -1,5 +1,6 @@
 import type { SweepPlan } from "../../domain/model/sweep-plan.ts";
 import type { SweepReport } from "../../domain/model/sweep-report.ts";
+import type { SweepReportRepository } from "./sweep-report.repository.ts";
 
 export type SweepPlanRequest = {
   /** Bring missing objects from `origin`; false for a dry run. */
@@ -16,8 +17,8 @@ export type SweepApplyRequest = {
   now: () => number;
   /** Aborted: the item at hand is finished at most, and nothing further changes. */
   signal?: AbortSignal;
-  /** The JSON-lines report, appended to. */
-  reportPath: string;
+  /** Where each entry is written, as it happens. */
+  report: Pick<SweepReportRepository, "open" | "append">;
 };
 
 /**
