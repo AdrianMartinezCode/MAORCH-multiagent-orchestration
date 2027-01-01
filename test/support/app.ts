@@ -22,7 +22,7 @@ import {
 } from "../../src/main/gate.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
-import type { Repositories } from "../../src/ports/store/store.ts";
+import type { Store } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
@@ -60,10 +60,7 @@ export function createApp({
   ...deps
 }: Omit<AppDeps, Filled> &
   Partial<Pick<AppDeps, Filled>> & {
-    store: Pick<
-      Repositories,
-      "decisions" | "gateTraces" | "traceSettings" | "turnReader"
-    >;
+    store: Store;
     project?: TestProject;
     /** The plugin registry file `featureUseCases` is built with; none lists no plugins. */
     pluginsFile?: string;

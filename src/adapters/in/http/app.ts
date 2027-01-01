@@ -316,7 +316,7 @@ export function createApp(deps: AppDeps): Hono {
       return c.body(null, 405, { Allow: "POST" });
     }
     return handleAgentbus(c.req.raw, turn, {
-      store,
+      audit: (entry) => store.audit(entry),
       features: deps.features,
       tasks: deps.tasks,
       gate,

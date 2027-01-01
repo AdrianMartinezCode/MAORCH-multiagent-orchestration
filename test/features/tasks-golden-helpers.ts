@@ -326,7 +326,6 @@ export class TasksWorld {
       ids: systemIds,
       clock: systemClock,
       approvals: approvalApi({ store: this.store }),
-      store: this.store,
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],

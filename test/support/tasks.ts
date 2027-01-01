@@ -21,7 +21,6 @@ import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-t
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
-import type { FeatureToolRepositories } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
@@ -357,14 +356,8 @@ export const decideApproval = (
 };
 
 /** The two task ports a feature cancels through. */
-export const cancellingPorts = (
-  store: FeatureToolRepositories,
-  events?: EventPublisher,
-) => {
-  const { applyTaskChanges, announceEndedThreads } = taskPorts(
-    store as Store,
-    events,
-  );
+export const cancellingPorts = (store: Store, events?: EventPublisher) => {
+  const { applyTaskChanges, announceEndedThreads } = taskPorts(store, events);
   return { applyTaskChanges, announceEndedThreads };
 };
 
@@ -380,7 +373,7 @@ export const featuresApi = ({
     execute: () => Promise.reject(new Error("featuresApi starts no task")),
   },
 }: {
-  store: FeatureDeps["store"];
+  store: Store;
   project: TestProject;
   memoryRoot?: string;
   pluginsFile?: string;

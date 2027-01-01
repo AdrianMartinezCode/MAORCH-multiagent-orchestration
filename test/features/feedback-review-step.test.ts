@@ -205,7 +205,6 @@ function propose(
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
     approvals: approvalApi({ store: h.store }),
-    store: h.store,
     audit: (entry) => {
       audited.push(entry);
     },

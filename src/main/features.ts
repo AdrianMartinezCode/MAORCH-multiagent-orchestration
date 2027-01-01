@@ -4,10 +4,10 @@ import type { GrantApprovalPort } from "../core/approval/ports/in/grant-approval
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
 import type { ListRejectedApprovalsPort } from "../core/approval/ports/in/list-rejected-approvals.port.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
-import type { FeatureToolRepositories } from "../core/engine/tool-call/tool-call-context.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
+import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -44,6 +44,7 @@ import {
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
 import type { FeatureUseCases } from "../features/types.ts";
+import type { FeatureRepositories } from "../ports/store/store.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
 import { messageReadsModule } from "./message.module.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";
@@ -58,7 +59,10 @@ export function wireFeatures(): void {
 
 /** What the features' use cases are built from. */
 export type FeatureUseCasesDeps = EntityDeps & {
-  store: FeatureToolRepositories;
+  /** The features' repositories, what their units of work open on, and the message they read. */
+  store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
+    Pick<MessageQueue, "get"> &
+    FeatureRepositories;
   clock: Clock;
   ids: IdGenerator;
   events?: EventPublisher | undefined;

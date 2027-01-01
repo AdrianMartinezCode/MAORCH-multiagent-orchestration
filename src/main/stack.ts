@@ -393,7 +393,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...engineModule({ ...tasks, store, events }),
   };
   const toolCalls = toolCallModule({
-    store,
     features,
     tasks: runnerTasks,
     gate,

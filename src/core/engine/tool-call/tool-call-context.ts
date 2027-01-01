@@ -1,9 +1,4 @@
 import type { FeatureUseCases } from "../../../features/types.ts";
-import type {
-  FeatureRepositories,
-  Repositories,
-  Transactional,
-} from "../../../ports/store/store.ts";
 import type { AgentTool } from "../../agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
@@ -15,8 +10,6 @@ import type {
   Message,
   NewMessage,
 } from "../../message/domain/model/message.ts";
-import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
-import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import type { NewQuestion } from "../../question/domain/model/question.ts";
 import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
@@ -29,19 +22,6 @@ import type {
   TurnAgentQueries,
 } from "../entity-use-cases.ts";
 import type { EffectSink, ToolPath } from "./interceptor.ts";
-
-/**
- * What a tool call reaches through its context: approvals, the task
- * operations, and the repositories features own.
- */
-export type FeatureToolRepositories = Pick<
-  MessageQueue,
-  "get" | "enqueue" | "maxAttempts" | "fail" | "cancelThread"
-> &
-  Transactional &
-  Pick<Repositories, "approvals" | "questions" | "tasks"> &
-  Pick<ThreadReader, "threadMessages"> &
-  FeatureRepositories;
 
 /** The task of the trigger's thread, read from the store (ADR 0160). */
 export type TaskContext = { id: string; workspace?: string };
@@ -61,8 +41,6 @@ export type ToolCallContext = {
   approvals: ApprovalUseCases;
   /** The use cases of the features, for their tools. */
   features: FeatureUseCases;
-  /** For the tools of features whose entity is not migrated yet (E8, E9). */
-  store: FeatureToolRepositories;
   events?: EventPublisher;
   /** The task reads the task and feedback tools use. */
   tasks: TaskReads;
