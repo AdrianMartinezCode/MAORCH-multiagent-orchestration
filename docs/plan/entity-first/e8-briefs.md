@@ -49,6 +49,8 @@ Check first that `src/features/memory/ports/out/topic.repository.ts` and `src/ma
 4. **No state set from outside.** `bindMemoryFiles`, `bindClaudeNotes` and `loadOverview` go. `src/features/memory/index.ts` exports `memoryFeature({ topics, personalNotes })`, which `src/main/feature-list.ts` calls with the two adapters (the `context` and `agentView` slots need nothing else), and `memoryModule(deps)`, which `featureUseCases` in `src/main/features.ts` calls by hand. `FeatureUseCases` gets `memory` by declaration merging. Tools read `ctx.features.memory`; routes, external tools and commands `deps.features.memory` or `ctx.features.memory`.
 5. **Entry points.** `app/tools.ts` goes to `adapters/in/turn/memory.tools.ts` with its schemas, texts and order; the route, external tools and CLI are one file per operation under `adapters/in/{http,mcp,cli}`, with no `try`/`catch` and no repository. `app/` is empty and gone at the end.
 
+`scripts/seed-memory.ts` imports from `app/` too: give it the domain rules and the repository.
+
 `src/features/feedback` reads and writes notes through memory's old functions (`review-step.ts`, `curate.ts`). Its own migration is a later slice: here, give it only what replaces each call (the domain rules, and `TopicRepository` or the use cases from `ctx.features.memory`), and keep its behaviour exactly.
 
 Another task changes `src/core/workflow`, `src/core/app`, the workflow entry points and the task, thread and message routes: leave those.
