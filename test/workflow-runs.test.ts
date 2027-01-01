@@ -257,6 +257,7 @@ describe("GET /api/workflows/:name runs", () => {
       task: t.id,
       title: "Add a login page",
       state: "working",
+      requestedBy: "human",
       costUsd: 0.5,
       budgetUsd: 2,
       step: "review",

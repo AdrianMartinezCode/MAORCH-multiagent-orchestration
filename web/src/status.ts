@@ -26,6 +26,8 @@ const STATES: Record<string, Status> = {
   retrying: RETRYING,
   waiting: NEEDS_YOU,
   "input-required": NEEDS_YOU,
+  // A task that waits on a requester other than the human.
+  "input-from-other": { label: "input required", tone: "neutral", icon: "?" },
   done: DONE("done"),
   completed: DONE("completed"),
   running: WORKING("thinking"),
