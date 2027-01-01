@@ -70,7 +70,7 @@ A node that waits for its owner's decision counts as running. So does one that w
 It then takes all its arrivals at once. That is the join, and the node says which kind:
 
 - **`join: some`**: start with whatever came. For a `fix` that collects the findings of two reviews.
-- **`join: all`**: start only if no branch turned away. A branch turned away when a node that could have led here ended and took edges that no longer can. The arrivals are then dropped. For a `merge` that needs both reviews to pass.
+- **`join: all`**: start only if no branch turned away. A branch turned away when a node that could have led here ended and took edges that no longer can. The arrivals are then dropped. For a `merge` that needs both reviews to pass. A node whose arrival was dropped then counts as turned away from everything after the join that its other edges do not lead to.
 
 A branch that was never started is waited for by neither. `end` nodes are always `some`.
 
