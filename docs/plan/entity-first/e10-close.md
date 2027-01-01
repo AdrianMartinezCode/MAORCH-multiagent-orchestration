@@ -26,6 +26,8 @@ The last epic. What no entity owned yet gets its place, the old folders go, and 
 
 1 and 2 run side by side, 3 after both, 4 after 3, 5 beside 4.
 
+Seven audits then read all of `src/` against the standards, and a behaviour review the whole change. What they found was fixed in slices 5 to 11; the changes of behaviour are in [differences.md](differences.md#e10-metrics-worktrees-main). The briefs the builders worked from are in the history of this folder.
+
 ## The last check
 
 - An audit of the whole tree against every rule of the standards, split by folder, none of it by the builder who wrote it.
