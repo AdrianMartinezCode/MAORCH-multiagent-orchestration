@@ -29,16 +29,6 @@ import type { AgentDetails as CoreAgentDetails } from "./views.ts";
 /** `GET /api/agents/:id` with the views features add to it (ADR 0132). */
 export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 
-// The verification-loop kind's view (ADR 0119).
-export type {
-  Finding,
-  LoopIteration,
-  LoopOutcome,
-  LoopRunView,
-  Verdict,
-  VerifierCheck,
-} from "../core/app/queries/verification-loop-runs.ts";
-export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
 export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
 export type {
@@ -60,6 +50,18 @@ export type {
   LoopFile,
   LoopSettings,
 } from "../core/workflow/domain/model/kinds/verification-loop.ts";
+// The verification-loop kind's view (ADR 0119).
+export type {
+  LoopIteration,
+  LoopOutcome,
+  LoopRunView,
+  VerificationLoopView,
+  VerifierCheck,
+} from "../core/workflow/domain/model/loop-run.ts";
+export type {
+  Finding,
+  Verdict,
+} from "../core/workflow/domain/model/loop-verdict.ts";
 // The adaptive kind's plan view (ADR 0120).
 export type {
   AdaptiveKindView,

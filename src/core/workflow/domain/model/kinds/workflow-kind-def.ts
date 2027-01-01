@@ -1,8 +1,8 @@
 // What a workflow kind adds to the folder contract (ADR 0122): extra
 // frontmatter keys, a check at load and a note in the router. Each kind is one
 // file in this folder plus a line in `index.ts`. What a kind reads from the
-// store (its page view, an open run's step) is its runtime, in
-// core/app/workflows/kind-runtime.ts.
+// store (its page view, an open run's step) is read through
+// ports/out/workflow-kind.reader.ts.
 
 import type { Workflow } from "../workflow.ts";
 

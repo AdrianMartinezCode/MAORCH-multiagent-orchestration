@@ -8,20 +8,20 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import {
-  isStuck,
-  type LoopIteration,
-  loopIterations,
-  loopOutcome,
-  parseVerdict,
-} from "../src/core/app/queries/verification-loop-runs.ts";
-import type { VerificationLoopView } from "../src/core/app/workflows/verification-loop.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
 import {
   loopFiles,
   loopSettings,
 } from "../src/core/workflow/domain/model/kinds/verification-loop.ts";
+import {
+  isStuck,
+  type LoopIteration,
+  loopIterations,
+  loopOutcome,
+  type VerificationLoopView,
+} from "../src/core/workflow/domain/model/loop-run.ts";
+import { parseVerdict } from "../src/core/workflow/domain/model/loop-verdict.ts";
 import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";

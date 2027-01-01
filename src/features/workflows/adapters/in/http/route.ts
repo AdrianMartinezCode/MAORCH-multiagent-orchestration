@@ -6,12 +6,9 @@ import type {
   WorkflowRowView,
   WorkflowStepView,
 } from "../../../../../contract/views.ts";
-import { RunReader } from "../../../../../core/app/queries/workflow-runs.ts";
-import { kindRuntime } from "../../../../../core/app/workflows/kind-runtime.ts";
-import type {
-  WorkflowEntry,
-  WorkflowListing,
-} from "../../../../../core/workflow/domain/model/workflow-listing.ts";
+import type { WorkflowEntry } from "../../../../../core/workflow/domain/model/workflow-listing.ts";
+import { FindWorkflowQuery } from "../../../../../core/workflow/queries/find-workflow/find-workflow.query.ts";
+import { ListWorkflowsQuery } from "../../../../../core/workflow/queries/list-workflows/list-workflows.query.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 
 export type {
@@ -24,7 +21,7 @@ export type {
 /** The detail's `runs` is the list itself; the row's `runs` is its count. */
 type RowFields = WorkflowRowFields;
 
-function rowOf(w: WorkflowEntry, listing: WorkflowListing): RowFields {
+function rowOf(w: WorkflowEntry, errors: string[]): RowFields {
   // A plugin's workflow is `<plugin>.<folder>`; core's names hold no dot (ADR 0154).
   const dot = w.name.indexOf(".");
   return {
@@ -37,7 +34,7 @@ function rowOf(w: WorkflowEntry, listing: WorkflowListing): RowFields {
     files: w.files ?? 0,
     subWorkflows: w.subWorkflows ?? 0,
     attachedBy: w.attachedBy,
-    errors: listing.errors.filter((e) => e.dir === w.dir).map((e) => e.message),
+    errors,
   };
 }
 
@@ -48,15 +45,20 @@ function rowOf(w: WorkflowEntry, listing: WorkflowListing): RowFields {
  */
 export function workflowsRoutes(
   app: Hono,
-  deps: Pick<FeatureDeps, "workflows" | "agentsDir" | "store">,
+  deps: Pick<FeatureDeps, "workflowViews">,
 ): void {
+  const { listWorkflows, findWorkflow } = deps.workflowViews;
+
   app.get("/api/workflows", (c) => {
-    const listing = deps.workflows.workflows();
-    const counts = new RunReader(deps.store, deps.workflows, listing).counts();
+    const listing = listWorkflows.execute(new ListWorkflowsQuery());
     const view: WorkflowListingView = {
       workflows: listing.workflows.map((w) => ({
-        ...rowOf(w, listing),
-        ...(counts.get(w.name) ?? { runs: 0, running: 0 }),
+        ...rowOf(
+          w,
+          listing.errors.filter((e) => e.dir === w.dir).map((e) => e.message),
+        ),
+        runs: w.runs,
+        running: w.running,
       })),
       errors: listing.errors.map(({ file, message }) => ({ file, message })),
       unresolved: listing.unresolved,
@@ -65,30 +67,17 @@ export function workflowsRoutes(
   });
 
   app.get("/api/workflows/:name", (c) => {
-    const name = c.req.param("name");
-    const listing = deps.workflows.workflows();
-    const entry = listing.workflows.find((w) => w.name === name);
-    if (!entry) return c.json({ error: `no workflow '${name}'` }, 404);
+    const { entry, errors, body, steps, runs, kindView } = findWorkflow.execute(
+      new FindWorkflowQuery(c.req.param("name")),
+    );
     const detail: WorkflowDetailView = {
-      ...rowOf(entry, listing),
+      ...rowOf(entry, errors),
       dir: entry.dir,
-      body: "",
-      steps: [],
-      runs: [],
+      body,
+      steps,
+      runs,
+      ...(kindView !== undefined && { kindView }),
     };
-    detail.runs = new RunReader(deps.store, deps.workflows, listing).runs(name);
-    // A broken folder keeps its errors and has no body or steps to show.
-    if (detail.errors.length === 0) {
-      const wf = deps.workflows.workflow(entry.dir);
-      detail.body = wf.body;
-      detail.steps = deps.workflows.workflowSteps(entry.dir);
-      const extra = kindRuntime(wf.kind)?.view?.(wf, {
-        agentsDir: deps.agentsDir,
-        store: deps.store,
-        runs: detail.runs,
-      });
-      if (extra !== undefined) detail.kindView = extra;
-    }
     return c.json(detail);
   });
 }

@@ -62,6 +62,7 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "./task-lifecycle.module.ts";
+import { workflowModule } from "./workflow.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -581,6 +582,11 @@ async function taskDeps(
       pluginsFile: registryFileFor(db),
     }),
     approvals,
+    workflowViews: workflowModule({
+      store,
+      workflows: entities.workflows,
+      agentsDir: entities.agentsDir,
+    }),
     subscriptions: subscriptionModule({
       store,
       clock: systemClock,

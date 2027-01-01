@@ -19,6 +19,7 @@ import {
   gateQueriesModule,
 } from "../../src/main/gate.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
+import { workflowModule } from "../../src/main/workflow.module.ts";
 import type { Repositories } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
@@ -40,6 +41,7 @@ type Filled =
   | "messages"
   | "decideToolUse"
   | "tasks"
+  | "workflowViews"
   | "approvals"
   | "subscriptions"
   | "authenticateExternalCaller"
@@ -94,6 +96,7 @@ export function createApp({
     features: featureUseCases({ ...entities, events }),
     ...entities,
     events,
+    workflowViews: deps.workflowViews ?? workflowModule(entities),
     ...agentGateModule({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),

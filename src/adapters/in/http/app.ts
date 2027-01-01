@@ -37,6 +37,7 @@ import type {
   FeatureDeps,
   FeatureStore,
   FeatureSubscriptions,
+  FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
@@ -85,6 +86,7 @@ export type AppDeps = {
   store: AppStore;
   /** The use cases of the features. */
   features: FeatureUseCases;
+  workflowViews: FeatureWorkflowViews;
   /** What the entry points ask about messages and threads, built in `main/`. */
   messages: ThreadPorts & {
     postHumanMessage: PostHumanMessagePort;
@@ -257,7 +259,7 @@ export function createApp(deps: AppDeps): Hono {
     readThreadMessages: deps.messages.readThreadMessages,
     cancelThread: deps.tasks.cancelThread,
   });
-  threadRoutes(app, deps.messages, [store, deps.workflows]);
+  threadRoutes(app, deps.messages, deps.workflowViews.listThreadWorkflows);
   metricsRoutes(app, { store, agents: deps.agents });
   gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
@@ -276,6 +278,7 @@ export function createApp(deps: AppDeps): Hono {
         features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        workflowViews: deps.workflowViews,
         subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,
@@ -352,6 +355,7 @@ export function createApp(deps: AppDeps): Hono {
         features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
+        workflowViews: deps.workflowViews,
         subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
         gate,

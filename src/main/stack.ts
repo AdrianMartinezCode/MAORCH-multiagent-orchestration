@@ -75,6 +75,7 @@ import {
   taskLifecycleModule,
 } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
+import { workflowModule } from "./workflow.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -283,9 +284,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
+  const workflowViews = workflowModule({
+    store,
+    workflows: entities.workflows,
+    agentsDir,
+  });
   const app = createApp({
     store,
     features,
+    workflowViews,
     messages: messageEntries({
       message,
       store,
@@ -412,6 +419,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       features,
       tasks,
       approvals,
+      workflowViews,
       subscriptions,
       authenticateExternalCaller: externalCallers.authenticate,
       gate,
