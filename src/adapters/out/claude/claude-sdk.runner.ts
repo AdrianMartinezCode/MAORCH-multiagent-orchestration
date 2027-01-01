@@ -31,7 +31,7 @@ import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
 import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";
 import { promptHashOf } from "../headless/prompt-hash.ts";
-import { resumeNoteFor } from "../headless/resume-note.ts";
+import { timeoutNotesFor } from "../headless/resume-note.ts";
 import {
   clearSession,
   commitOpenTurn,
@@ -192,12 +192,20 @@ export class ClaudeSdkRunner implements AgentRunner {
     const changed =
       session !== null && session.promptHash !== promptHashOf(system);
     const budget = ownBudgetLeft(this.tasks.ofThread(message.thread));
-    const prompt = claudePrompt(message, changed ? system : undefined, context);
+    const { resume, limit } = timeoutNotesFor(
+      this.tasks,
+      message,
+      this.settings.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
+    const prompt = withNote(
+      limit,
+      claudePrompt(message, changed ? system : undefined, context),
+    );
     const soft = budget === undefined ? undefined : softBudget(budget);
     const thrown = await this.ask(
       run,
       withNote(
-        resumeNoteFor(this.tasks, message),
+        resume,
         budget === undefined ? prompt : `${budgetNote(budget)}\n\n${prompt}`,
       ),
       session?.id ?? null,
