@@ -2353,6 +2353,7 @@
           "activeAgents": [],
           "needsYou": 0,
           "failed": false,
+          "cancelled": true,
           "title": "Summarise every ADR in one paragraph each."
         },
         {

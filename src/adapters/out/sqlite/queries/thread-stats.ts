@@ -126,6 +126,24 @@ export function threadStats(
     if (s) s.failed = true;
   }
 
+  // Stopped, until a message sent after the stop finishes. `updated_at` of a
+  // cancelled message is when it was stopped.
+  const stopped = db
+    .prepare(
+      `SELECT DISTINCT c.thread FROM messages c
+       WHERE c.thread IN (${marks(ids)}) AND c.status = 'failed'
+         AND c.last_error = ?
+         AND NOT EXISTS (
+           SELECT 1 FROM messages later
+           WHERE later.thread = c.thread AND later.status = 'done'
+             AND later.seq > c.seq AND later.created_at > c.updated_at)`,
+    )
+    .all(...ids, CANCELLED) as { thread: string }[];
+  for (const r of stopped) {
+    const s = at(r.thread);
+    if (s) s.cancelled = true;
+  }
+
   for (const [id, s] of stats) {
     const { turnCost, taskCost, ...rest } = s;
     const cost = combinedCost(turnCost, taskCost);

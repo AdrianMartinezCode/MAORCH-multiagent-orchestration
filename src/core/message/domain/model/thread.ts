@@ -21,6 +21,8 @@ export type ThreadStats = {
   needsYou: number;
   /** A message is dead and nothing later to that agent finished, or the task failed. */
   failed: boolean;
+  /** The human stopped it and nothing sent since has finished; omitted otherwise. */
+  cancelled?: boolean;
 };
 
 /** One thread in `GET /api/threads`. */

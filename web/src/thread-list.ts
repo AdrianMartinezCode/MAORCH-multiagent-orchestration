@@ -13,7 +13,7 @@ export type ListEntry = {
   running: boolean;
   needsYou: number;
   failed: boolean;
-  /** The human stopped the last message: neutral, not a failure (ADR 0111). */
+  /** The human stopped the thread: neutral, not a failure (ADR 0111). */
   cancelled: boolean;
   /** Agents that took part, for search. */
   agents: string[];
@@ -40,16 +40,16 @@ export function listEntries(
       r.type === "message" && r.message.thread === id ? [r] : [],
     );
     const last = rows.at(-1)?.message;
-    const lastCancelled =
-      last?.status === "failed" && last.lastError === CANCELLED;
-    const lastFailed = last?.status === "failed" && !lastCancelled;
+    const lastFailed =
+      last?.status === "failed" && last.lastError !== CANCELLED;
     const failed = !running && (thread.failed || lastFailed);
     return {
       thread,
       running,
       needsYou: Math.max(thread.needsYou, live),
       failed,
-      cancelled: !running && !failed && lastCancelled,
+      // The server's word: the page's rows are not updated by a stop.
+      cancelled: !running && !failed && thread.cancelled === true,
       agents: [
         ...new Set([
           ...participants(state, id),
