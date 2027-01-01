@@ -110,6 +110,11 @@
           "description": "Agent id from list_agents, or team:<id> (the team's lead takes it)",
           "type": "string"
         },
+        "budget_usd": {
+          "description": "Optional: the most the task may spend, in USD; it only lowers the budget the agent and you would give it",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
         "input": {
           "description": "What to do, with everything it needs (markdown)",
           "type": "string"
