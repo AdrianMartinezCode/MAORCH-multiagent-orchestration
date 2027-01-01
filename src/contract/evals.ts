@@ -14,14 +14,14 @@ export type { EvalRun };
 export type EvalLabellingView = LabellingView;
 export type EvalLabellingSettings = LabellingView["settings"];
 
-// A behaviour report as `GET /api/evals/reports` lists it (ADR 0173).
-export type { ReportView as EvalReportView } from "../features/evals/app/reports.ts";
 // A judge's agreement with the labels, and the judged items waiting for one.
 export type {
   Calibration as EvalCalibration,
   CalibrationRow as EvalCalibrationRow,
   LabelQueueItem as EvalLabelQueueItem,
 } from "../features/evals/domain/model/calibration.ts";
+// A behaviour report as `GET /api/evals/reports` lists it (ADR 0173).
+export type { ReportView as EvalReportView } from "../features/evals/domain/model/report-view.ts";
 // A suite run: the list row, and the grid of cases by trials.
 export type {
   CaseView as EvalCaseView,

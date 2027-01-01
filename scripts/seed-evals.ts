@@ -7,6 +7,8 @@
 import Database from "better-sqlite3";
 import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { splitOf } from "../src/features/evals/domain/model/judge.ts";
+// Adds the evals repositories to the store's type.
+import type {} from "../src/features/evals/ports/out/evals.repository.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const DAY = 86_400_000;

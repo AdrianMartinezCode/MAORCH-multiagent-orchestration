@@ -4,7 +4,10 @@
 // of the stack, so a test needs no chain.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
-import type { Finding } from "../domain/model/finding.ts";
+import {
+  DEFAULT_FINDINGS_LIMIT,
+  type Finding,
+} from "../domain/model/finding.ts";
 import type { EvalRunRepository } from "../ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "../ports/out/eval-task.reader.ts";
 import type { FindingRepository } from "../ports/out/finding.repository.ts";
@@ -13,8 +16,7 @@ import type { ProposalRepository } from "../ports/out/proposal.repository.ts";
 const text = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
 
-/** Findings listed at most this many at a time unless the call asks for fewer. */
-export const DEFAULT_FINDINGS_LIMIT = 20;
+export { DEFAULT_FINDINGS_LIMIT };
 
 export type RecordFinding = {
   kind: "record_finding";

@@ -5,6 +5,20 @@
 // and telling a reporter are done by the caller.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
+import { INVESTIGATION_BUDGET_USD } from "../domain/model/investigation.ts";
+import {
+  COSTLY_KINDS,
+  hearsByMessage,
+  newReport,
+  type OpenOutcome,
+  REPEAT_WINDOW_MS,
+  type ReportCall,
+  type ReportInput,
+  reportClosedMessage,
+  severityProblem,
+  startsInvestigation,
+} from "../domain/model/report.ts";
+import { type ReportView, reportView } from "../domain/model/report-view.ts";
 import type { EvalTaskReader } from "../ports/out/eval-task.reader.ts";
 import type { ReportRepository } from "../ports/out/report.repository.ts";
 import {
@@ -17,43 +31,22 @@ import {
   type ReportVerdict,
 } from "../ports/store.ts";
 
+export {
+  COSTLY_KINDS,
+  INVESTIGATION_BUDGET_USD,
+  type OpenOutcome,
+  REPEAT_WINDOW_MS,
+  type ReportCall,
+  type ReportInput,
+  type ReportView,
+  reportClosedMessage,
+  reportView,
+};
+
 const text = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
 
-/** Another report on a target within this long starts an investigation. */
-export const REPEAT_WINDOW_MS = 7 * 86_400_000;
-
-/** Kinds that start an investigation on their own; the rest wait for a second report or the weekly review. */
-export const COSTLY_KINDS: readonly ReportKind[] = [
-  "bug",
-  "bad-decision",
-  "regression",
-];
-
-/** What an investigation may cost (ADR 0173 §3). */
-export const INVESTIGATION_BUDGET_USD = 3;
-
 const EVAL_TRIAL = "evals:";
-
-/** What a caller says about a report; who it is from is the trigger's to add. */
-export type ReportCall = {
-  target: string;
-  tasks: string[];
-  kind: ReportKind;
-  what: string;
-  expected?: string;
-};
-
-export type ReportInput = ReportCall & {
-  /** `human`, `system`, `external:<name>` or an agent id. */
-  reporter: string;
-  /** The dedupe key of a signal. */
-  signal?: string;
-  /** The task an agent reporter filed it from. */
-  fromTask?: string;
-  /** Where an agent reporter hears the verdict. */
-  replyThread?: string;
-};
 
 export type CloseReport = {
   reportId: string;
@@ -158,8 +151,6 @@ export type ReportDeps = {
   deliver(thread: string, message: string): void;
 };
 
-export type OpenOutcome = "opened" | "joined" | "investigating";
-
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /** A task of an eval trial: it, or the tree above it, was requested by an eval run. */
@@ -200,25 +191,7 @@ export function openReport(
   }
 
   const now = deps.clock.now();
-  const report: ReportRecord = {
-    id: `rp_${deps.ids.uuid()}`,
-    target,
-    tasks: input.tasks,
-    kind: input.kind,
-    what: input.what,
-    expected: input.expected ?? null,
-    reporter: input.reporter,
-    signal: input.signal ?? null,
-    fromTask: input.fromTask ?? null,
-    replyThread: input.replyThread ?? null,
-    status: "open",
-    investigationTask: null,
-    verdict: null,
-    severity: null,
-    summary: null,
-    createdAt: iso(now),
-    closedAt: null,
-  };
+  const report = newReport(input, `rp_${deps.ids.uuid()}`, iso(now));
 
   const open = evalReports.openInvestigation(target);
   if (open !== null) {
@@ -232,7 +205,7 @@ export function openReport(
 
   const week = evalReports.since(target, iso(now - REPEAT_WINDOW_MS));
   evalReports.add(report);
-  if (!COSTLY_KINDS.includes(report.kind) && week.length === 0) {
+  if (!startsInvestigation(report.kind, week.length)) {
     return { report, outcome: "opened" };
   }
 
@@ -256,19 +229,6 @@ const read = (
   return report;
 };
 
-/** The verdict as a reporter reads it. */
-export function reportClosedMessage(report: ReportRecord): string {
-  const severity = report.severity !== null ? ` (${report.severity})` : "";
-  return `Report ${report.id} on ${report.target} is closed: ${report.verdict}${severity}. ${report.summary ?? ""}`.trim();
-}
-
-/** An agent that filed a report from a task; humans, the system and outside sessions hear another way. */
-const hearsByMessage = (r: ReportRecord) =>
-  r.replyThread !== null &&
-  r.reporter !== "human" &&
-  r.reporter !== "system" &&
-  !r.reporter.startsWith("external:");
-
 /**
  * Closes the report with a verdict, and every report that shares its
  * investigation; each agent reporter hears the verdict in its thread. A
@@ -284,14 +244,8 @@ export function closeReport(
   if (own.status === "closed") {
     return { error: `report ${action.reportId} is already closed` };
   }
-  if (action.verdict === "confirmed" && action.severity === undefined) {
-    return {
-      error: "a confirmed verdict needs a severity: low, medium or high",
-    };
-  }
-  if (action.verdict !== "confirmed" && action.severity !== undefined) {
-    return { error: "only a confirmed verdict takes a severity" };
-  }
+  const problem = severityProblem(action.verdict, action.severity);
+  if (problem !== null) return { error: problem };
   const closed = evalReports.close(action.reportId, {
     verdict: action.verdict,
     severity: action.severity ?? null,
@@ -305,48 +259,4 @@ export function closeReport(
     }
   }
   return { closed };
-}
-
-/** A report as the API and `list_reports` show it (docs/guides/evals.md). */
-export type ReportView = {
-  id: string;
-  target: string;
-  tasks: string[];
-  kind: ReportKind;
-  what: string;
-  expected: string | null;
-  reporter: string;
-  status: ReportRecord["status"];
-  investigation_task: string | null;
-  verdict: null | {
-    verdict: ReportVerdict;
-    severity: ReportSeverity | null;
-    summary: string;
-    closed_at: string;
-  };
-  created_at: string;
-};
-
-export function reportView(r: ReportRecord): ReportView {
-  return {
-    id: r.id,
-    target: r.target,
-    tasks: r.tasks,
-    kind: r.kind,
-    what: r.what,
-    expected: r.expected,
-    reporter: r.reporter,
-    status: r.status,
-    investigation_task: r.investigationTask,
-    verdict:
-      r.verdict !== null && r.closedAt !== null
-        ? {
-            verdict: r.verdict,
-            severity: r.severity,
-            summary: r.summary ?? "",
-            closed_at: r.closedAt,
-          }
-        : null,
-    created_at: r.createdAt,
-  };
 }

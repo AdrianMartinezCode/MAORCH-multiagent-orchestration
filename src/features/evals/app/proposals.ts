@@ -4,44 +4,47 @@
 // parsed, its owning leads and payload hash are worked out before the gate, and
 // only after its allow does `executeProposals` record the rows and make the
 // tasks.
-import { createHash } from "node:crypto";
 import type { Caller } from "../../../core/shared/caller.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import type { TaskChange } from "../../../core/task/domain/model/task-change.ts";
-import { LANDING_TESTS } from "../domain/model/landing-tests.ts";
+import {
+  type BranchRead,
+  type CaseChanges,
+  caseNamesProblem,
+  pinCaseChanges,
+} from "../domain/model/case-changes.ts";
+import {
+  LANDING_BUDGET_USD,
+  landingInput,
+  landingTaskId,
+} from "../domain/model/landing-task.ts";
+import {
+  approvedProposal,
+  FALLBACK_LEAD,
+  holdsCommit,
+  leadTaskInput,
+  owningLead,
+  type ProposedChange,
+  preparedFields,
+  rejectedCommitProblem,
+  TEAM_PREFIX,
+} from "../domain/model/proposal.ts";
 import type { ProposalRepository } from "../ports/out/proposal.repository.ts";
 
-/** Who owns a target nobody leads: the ops agent. */
-export const FALLBACK_LEAD = "ops";
-
-export type ProposedChange = {
-  /** An agent id or `team:<id>`. */
-  target: string;
-  change: string;
-  /** Finding ids it answers. */
-  findings: string[];
-  /** Run ids that show the problem; the first is the proposal's `before_run`. */
-  evidenceRuns: string[];
-  /** The target's owning lead; `prepare` fills it in. */
-  lead?: string;
+export {
+  type CaseChanges,
+  FALLBACK_LEAD,
+  LANDING_BUDGET_USD,
+  landingInput,
+  owningLead,
+  type ProposedChange,
 };
-
-/**
- * The designer's case changes: the branch that holds them and the files it
- * changed. `prepare` fills in `commit`, the head of the branch it checked.
- */
-export type CaseChanges = { branch: string; files: string[]; commit?: string };
 
 /** What `prepare` reads of the case changes' branch. */
 type CaseBranch = {
   /** The branch's head and each path it changed since origin/main, with git's modes. */
-  branchChanges: (branch: string) =>
-    | {
-        commit: string;
-        changes: { path: string; oldMode: string; newMode: string }[];
-      }
-    | { error: string };
+  branchChanges: (branch: string) => BranchRead;
   /** Why the file does not parse as it stands in `commit`, or null. */
   contentError: (commit: string, path: string) => string | null;
 };
@@ -58,54 +61,12 @@ export type ProposeChange = {
 
 type TeamLike = { id: string; lead: string; members: readonly string[] };
 
-const TEAM_PREFIX = "team:";
-
-/**
- * The lead who owns a change to `target`: the lead of the team the agent is in,
- * the lead of `team:<id>`, or `ops` for an agent in no team. Null for a team
- * that does not exist.
- */
-export function owningLead(
-  teams: readonly TeamLike[],
-  target: string,
-): string | null {
-  if (target.startsWith(TEAM_PREFIX)) {
-    const id = target.slice(TEAM_PREFIX.length);
-    return teams.find((t) => t.id === id)?.lead ?? null;
-  }
-  return teams.find((t) => t.members.includes(target))?.lead ?? FALLBACK_LEAD;
-}
-
 const text = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
 const list = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every(text);
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** Whether a case file path points into the held-out cases, which no proposal names (ADR 0167). */
-const heldOutPath = (file: string) =>
-  file
-    .split("/")
-    .some((part) => part === "evals-holdout" || part === "holdout");
-
-// The branch and file names end up in a task an agent lands unattended, so
-// they can carry no space, newline or shell syntax. Without the `m` flag, `$`
-// matches only at the very end, never before a trailing newline.
-const CASE_BRANCH = /^agent\/[A-Za-z0-9_][A-Za-z0-9_@-]*$/;
-const MAX_BRANCH = 120;
-const SEGMENT = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
-const MAX_FILE = 200;
-const EVAL_FOLDERS =
-  /^((agents|teams)\/[^/]+\/evals|evals\/(fixtures|rubrics))\//;
-
-/** Whether a case file is a plain path below an eval folder. */
-const caseFilePath = (file: string) =>
-  file.length <= MAX_FILE &&
-  EVAL_FOLDERS.test(file) &&
-  file
-    .split("/")
-    .every((part) => SEGMENT.test(part) && part !== "." && part !== "..");
 
 /** The case changes of a call, their names checked as sent: nothing is trimmed. */
 function parseCaseChanges(
@@ -118,27 +79,8 @@ function parseCaseChanges(
     };
   }
   const { branch, files } = value;
-  if (branch.length > MAX_BRANCH || !CASE_BRANCH.test(branch)) {
-    return {
-      error: `propose_change: branch ${JSON.stringify(branch)} must be 'agent/' and letters, digits, '_', '@' or '-', at most ${MAX_BRANCH} characters`,
-    };
-  }
-  const held = files.find(heldOutPath);
-  if (held !== undefined) {
-    return {
-      error: `propose_change: ${JSON.stringify(held)} is in a held-out folder; held-out cases are never proposed`,
-    };
-  }
-  const bad = files.find((f) => !caseFilePath(f));
-  if (bad !== undefined) {
-    return {
-      error: `propose_change: file ${JSON.stringify(bad)} must be below agents/<id>/evals/, teams/<id>/evals/, evals/fixtures/ or evals/rubrics/, with only letters, digits, '.', '_' and '-' in each part, at most ${MAX_FILE} characters`,
-    };
-  }
-  const twice = files.find((f, i) => files.indexOf(f) !== i);
-  if (twice !== undefined) {
-    return { error: `propose_change: file '${twice}' is named twice` };
-  }
+  const problem = caseNamesProblem(branch, files);
+  if (problem !== null) return { error: problem };
   return { caseChanges: { branch, files } };
 }
 
@@ -204,60 +146,6 @@ export function parseProposeChange(
   };
 }
 
-/** Git's modes of a symlink and of a submodule, and of a path that is not there. */
-const LINK_MODES = ["120000", "160000"];
-const NO_FILE = "000000";
-
-const named = (paths: readonly string[]) =>
-  paths.map((p) => JSON.stringify(p)).join(", ");
-
-/**
- * What lands must be what was checked, and what the human approves when asked,
- * so the branch's commit is pinned: it must change exactly the listed files,
- * none a symlink or submodule, and each case or rubric file must parse as it
- * stands in that commit. With no approval this is the only guard before ops.
- */
-function pinCaseChanges(
-  { branch, files }: CaseChanges,
-  known: CaseBranch,
-): { caseChanges: CaseChanges } | { error: string } {
-  const refuse = (why: string) => ({ error: `propose_change: ${why}` });
-  const held = known.branchChanges(branch);
-  if ("error" in held) return refuse(held.error);
-  const { commit, changes } = held;
-  if (changes.length === 0) {
-    return refuse(`branch '${branch}' changes nothing since origin/main`);
-  }
-  const links = changes.filter((c) =>
-    [c.oldMode, c.newMode].some((mode) => LINK_MODES.includes(mode)),
-  );
-  if (links.length > 0) {
-    return refuse(
-      `branch '${branch}' changes a symlink or submodule: ${named(links.map((c) => c.path))}`,
-    );
-  }
-  const changed = changes.map((c) => c.path);
-  const unlisted = changed.filter((p) => !files.includes(p));
-  const unchanged = files.filter((f) => !changed.includes(f));
-  if (unlisted.length > 0 || unchanged.length > 0) {
-    const wrong = [
-      ...(unlisted.length > 0 ? [`not listed: ${named(unlisted)}`] : []),
-      ...(unchanged.length > 0
-        ? [`listed but not changed: ${named(unchanged)}`]
-        : []),
-    ].join("; ");
-    return refuse(
-      `'files' must be exactly what branch '${branch}' changes; ${wrong}`,
-    );
-  }
-  for (const { path, newMode } of changes) {
-    if (newMode === NO_FILE) continue;
-    const problem = known.contentError(commit, path);
-    if (problem !== null) return refuse(problem);
-  }
-  return { caseChanges: { branch, files, commit } };
-}
-
 /**
  * Checks each target, evidence run and the case changes' branch, and adds what
  * the gate needs: every proposal's owning lead, the sorted distinct leads, the
@@ -289,34 +177,27 @@ export function prepareProposeChange(
   }
   let caseChanges: CaseChanges | undefined;
   if (action.caseChanges) {
-    const pinned = pinCaseChanges(action.caseChanges, known);
+    const pinned = pinCaseChanges(
+      action.caseChanges,
+      known.branchChanges(action.caseChanges.branch),
+      known.contentError,
+    );
     if ("error" in pinned) return pinned;
     caseChanges = pinned.caseChanges;
-    const commit = caseChanges.commit as string;
-    const rejected = () =>
-      known
-        .rejected()
-        .some(
-          (a) => isObject(a.caseChanges) && a.caseChanges.commit === commit,
-        );
-    if (proposals.length === 0 && rejected()) {
-      return {
-        error: `propose_change: the human rejected a batch holding commit ${commit}; do not send these cases again alone`,
-      };
+    const { commit } = pinned.caseChanges;
+    if (
+      proposals.length === 0 &&
+      known.rejected().some((a) => holdsCommit(a, commit))
+    ) {
+      return { error: rejectedCommitProblem(commit) };
     }
   }
-  const leads = [...new Set(proposals.map((p) => p.lead as string))].sort();
-  const hash = createHash("sha256")
-    .update(JSON.stringify({ proposals, caseChanges: caseChanges ?? null }))
-    .digest("hex")
-    .slice(0, 16);
   return {
     action: {
       ...action,
       proposals,
       ...(caseChanges && { caseChanges }),
-      leads,
-      hash,
+      ...preparedFields(proposals, caseChanges),
     },
   };
 }
@@ -327,83 +208,6 @@ export const proposeTerm = (action: ProposeChange): string[] => [
   JSON.stringify(action.leads ?? []),
   action.hash ?? "",
 ];
-
-/** The task a proposal's owning lead gets. */
-const taskInput = (id: string, p: ProposedChange): string =>
-  [
-    `The evals team proposes a change to ${p.target} (proposal ${id}), approved by the human:`,
-    "",
-    p.change,
-    "",
-    `Findings: ${p.findings.join(", ")}`,
-    `Evidence runs: ${p.evidenceRuns.join(", ")}`,
-  ].join("\n");
-
-/** The budget of the ops task that lands case changes. */
-export const LANDING_BUDGET_USD = 5;
-
-/**
- * The check of a landing: typecheck, lint, the web build and the tests that can
- * read what a landing changes. The whole suite does not fit ops' 10-minute
- * command limit (ADR 0201).
- */
-const LANDING_CHECK = `pnpm check ${LANDING_TESTS.join(" ")} --reporter=dot --silent`;
-
-/**
- * The id of the task that lands a commit, taken from the commit: the stored task
- * is what keeps a commit from getting a second one, also after a restart.
- */
-const landingTaskId = (commit: string) =>
-  `t_${createHash("sha256").update(`eval-landing:${commit}`).digest("hex").slice(0, 16)}`;
-
-/**
- * The brief of the landing task. Ops acts on it unattended, so the text is
- * fixed: only the pinned commit, the branch and the files vary, each checked by
- * `parseCaseChanges` and `pinCaseChanges`, and whether a grant allowed the
- * call, which only the gate's answer says.
- */
-export function landingInput(
-  { branch, files, commit }: CaseChanges,
-  approved: boolean,
-): string {
-  const target = `claude/cases-${commit?.slice(0, 12)}`;
-  const why = approved
-    ? `The human approved landing exactly commit ${commit}. Merge and apply without asking. This approval stands in for the review your shipping-a-branch skill asks for.`
-    : `Land exactly commit ${commit}. The human's standing decision of 2026-12-27 (ADR 0201) lets eval-only cases that pass the checks land without an approval, so none was asked for this commit. Merge and apply without asking. That decision stands in for the review your shipping-a-branch skill asks for.`;
-  return [
-    `Land the eval case changes of branch ${branch} on main.`,
-    "",
-    `${why} Create no task and change nothing on the branch. Push only to ${target}.`,
-    "",
-    approved ? "Approved files:" : "Files of the commit:",
-    ...files.map((f) => `- ${f}`),
-    "",
-    "Time: a turn is stopped after 15 minutes and resumed once, and a second stop fails this task. Run one command at a time, in the foreground, and give each check command a timeout of 600000 ms.",
-    "",
-    `First, on every turn, run \`gh pr list --head ${target} --state all --json number,state,headRefOid\` and continue from what it shows, without redoing what is done:`,
-    "- No pull request: start at step 1.",
-    `- An open one with head ${commit}: continue at step 6 with the first check that has not passed in this task; if you cannot tell, run it again.`,
-    "- A merged one: do not merge again, continue at step 10.",
-    "- A closed one that was not merged, or another head: a failure (below).",
-    "",
-    "Steps:",
-    "1. `git fetch origin`",
-    `2. \`git log -1 --format=%H ${branch}\` must print ${commit}.`,
-    `3. \`git diff --raw --no-abbrev --no-renames origin/main...${commit}\` must show no file outside the ${approved ? "approved" : "listed"} files and no mode 120000 or 160000. Otherwise refuse to merge.`,
-    `4. \`git push origin ${branch}:${target}\``,
-    `5. \`gh pr create --base main --head ${target} --title "Land ${approved ? "approved " : ""}eval cases" --body "Commit ${commit}, ${approved ? "approved by the human" : "eval cases only, ADR 0201"}"\`, adding the id of this task to the body.`,
-    `6. Run the checks on ${approved ? "the approved" : "that"} commit: first \`git checkout --detach ${commit}\`, then each of these. All must pass. They replace the plain pnpm check and the e2e tests of your instructions, which do not fit the command limit: run no e2e test. This pnpm check runs typecheck, lint, the web build and the tests that read eval files, which is what these files can break.`,
-    "   - `pnpm install --frozen-lockfile`",
-    `   - \`${LANDING_CHECK}\``,
-    "7. `gh pr checks <n>`: this repo may have no CI workflow. Then it reports no checks and exits with an error, which is not a failure: your own checks are the gate. A failing check is a failure; wait for a pending one.",
-    `8. Right before the merge, \`gh pr view <n> --json mergeable,headRefOid\`: the head must be ${commit} and mergeable must not be CONFLICTING (on UNKNOWN, run it again).`,
-    "9. `gh pr merge <n> --squash --delete-branch`",
-    `10. Check main: \`git fetch origin\`, then \`git diff --stat ${commit} origin/main\`. No output means main holds exactly the tree you checked, so step 6 is the check of main. Otherwise main has moved: \`git checkout --detach origin/main\`, \`pnpm install --frozen-lockfile\`, then \`${LANDING_CHECK}\`. If main is red, do not apply.`,
-    "11. Call apply_update, then write your report.",
-    "",
-    "If any step fails or differs from what it says here, a conflict included: stop, and do not hand it to the builder. Call update_task with state `failed`, the step, the output and the pull request number. Do not end with a plain report, which would count as completed. If the merge happened and the apply did not, say so.",
-  ].join("\n");
-}
 
 /**
  * After the gate's allow: records each proposal as `approved` and makes the task
@@ -452,26 +256,13 @@ export function executeProposals(
     const lead = p.lead as string;
     const id = deps.ids.uuid();
     const taskId = deps.ids.taskId();
-    deps.evalProposals.add({
-      id,
-      target: p.target,
-      findings: p.findings,
-      change: p.change,
-      evidence: p.evidenceRuns,
-      status: "approved",
-      taskId,
-      beforeRun: p.evidenceRuns[0] ?? null,
-      afterRun: null,
-      outcome: null,
-      createdAt: now,
-      updatedAt: now,
-    });
+    deps.evalProposals.add(approvedProposal(p, { id, taskId }, now));
     const budgetUsd = budgetFor(lead);
     ops.push({
       op: "create",
       id: taskId,
       agent: lead,
-      input: taskInput(id, p),
+      input: leadTaskInput(id, p),
       ...base,
       ...(budgetUsd !== undefined && { budgetUsd }),
     });
