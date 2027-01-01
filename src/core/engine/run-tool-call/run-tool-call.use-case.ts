@@ -3,9 +3,11 @@ import {
   type GateResult,
   stepDecision,
 } from "../../gate/domain/model/gate-result.ts";
+import type { AuditLog } from "../../gate/ports/out/audit.log.ts";
 import { FindThreadTaskQuery } from "../../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { EntityDeps, TaskReads } from "../entity-use-cases.ts";
+import type { ToolPath } from "../tool-call/interceptor.ts";
 import { runTool } from "../tool-call/run-tool.ts";
 import { taskContextOf } from "../tool-call/task-context.ts";
 import type { ToolCallContext } from "../tool-call/tool-call-context.ts";
@@ -17,7 +19,10 @@ export type RunToolCallDeps = Pick<
   ToolCallContext,
   "features" | "gate" | "approvals" | "events" | "ids" | "clock"
 > &
-  EntityDeps & { tasks: TaskReads };
+  EntityDeps & {
+    tasks: TaskReads;
+    auditLog: Pick<AuditLog, "audit">;
+  };
 
 /** How one call ended: what the caller reads, and what the gate said. */
 type Outcome = {
@@ -34,11 +39,18 @@ type Outcome = {
 export class RunToolCallUseCase implements RunToolCallPort {
   constructor(private readonly deps: RunToolCallDeps) {}
 
-  async execute({ call, effects, scope }: RunToolCallCommand): Promise<string> {
+  async execute({
+    call,
+    effects,
+    scope,
+    path,
+  }: RunToolCallCommand): Promise<string> {
     let audited: AuditEntry | undefined;
-    const context = this.context(scope, effects, (entry) => {
+    const context = this.context(scope, effects, path, (entry) => {
       audited = entry;
-      effects.audit.push(entry);
+      // A turn's MCP call already happened, like a hook's: write it at once.
+      if (path === "agentbus") this.deps.auditLog.audit(entry);
+      else effects.audit.push(entry);
     });
     // A call whose arguments could not be read never reaches the gate.
     const { content, decision } =
@@ -53,6 +65,7 @@ export class RunToolCallUseCase implements RunToolCallPort {
   private context(
     scope: ToolScope,
     effects: Effects,
+    path: ToolPath,
     audit: ToolCallContext["audit"],
   ): ToolCallContext {
     const deps = this.deps;
@@ -86,6 +99,7 @@ export class RunToolCallUseCase implements RunToolCallPort {
       taskOps: effects.taskOps,
       tools,
       ...(capabilities && { capabilities }),
+      path,
       ...(task && { task }),
     };
   }

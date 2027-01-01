@@ -11,13 +11,13 @@ import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/char
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
-import {
-  type DecideToolUseModuleDeps,
-  decideToolUseModule,
-} from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
 import type { Store } from "../../src/main/store.ts";
 import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
+import {
+  type DecideToolUseModuleDeps,
+  decideToolUseModule,
+} from "../../src/main/tool-call.module.ts";
 import { cancellingPorts, noTaskWork } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
@@ -28,7 +28,7 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
 });
 
 export const withToolCalls = <
-  D extends Omit<RunToolCallDeps, "features"> & { store: Store },
+  D extends Omit<RunToolCallDeps, "features" | "auditLog"> & { store: Store },
 >(
   deps: D,
   /** Replaces what a test fakes of the features' use cases. */
@@ -56,6 +56,10 @@ export const withToolCalls = <
   });
   return {
     ...deps,
-    runToolCall: new RunToolCallUseCase({ features: fake(built), ...deps }),
+    runToolCall: new RunToolCallUseCase({
+      features: fake(built),
+      auditLog: deps.store,
+      ...deps,
+    }),
   };
 };

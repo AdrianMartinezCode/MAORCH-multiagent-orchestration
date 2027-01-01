@@ -3,13 +3,10 @@
 import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CapabilityGateway } from "../core/agent/ports/out/capability.gateway.ts";
-import type { SettleApprovalPort } from "../core/approval/ports/in/settle-approval.port.ts";
 import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
 import { CancelThreadUseCase } from "../core/engine/cancel-thread/cancel-thread.use-case.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
-import type { DecideToolUsePort } from "../core/engine/decide-tool-use/decide-tool-use.port.ts";
-import { DecideToolUseUseCase } from "../core/engine/decide-tool-use/decide-tool-use.use-case.ts";
 import { DenyTurnUseCase } from "../core/engine/deny-turn/deny-turn.use-case.ts";
 import {
   type DispatcherDeps,
@@ -18,10 +15,6 @@ import {
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
 import type { RunToolCallPort } from "../core/engine/run-tool-call/run-tool-call.port.ts";
-import {
-  type RunToolCallDeps,
-  RunToolCallUseCase,
-} from "../core/engine/run-tool-call/run-tool-call.use-case.ts";
 import { CodeRunner } from "../core/engine/runners/code.runner.ts";
 import { NativeRunner } from "../core/engine/runners/native.runner.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
@@ -94,36 +87,6 @@ export type CancellingModule = {
   cancelThread: CancelThreadPort;
   stopTask: StopTaskPort;
 };
-
-/** What a runner asks of the engine while a turn runs. */
-export function toolCallModule(d: RunToolCallDeps): {
-  runToolCall: RunToolCallPort;
-} {
-  return { runToolCall: new RunToolCallUseCase(d) };
-}
-
-export type DecideToolUseModuleDeps = {
-  store: AuditLog;
-  gate: ActionPolicy;
-  approvals: { settle: SettleApprovalPort };
-  tasks: { getThreadContext: GetThreadContextPort };
-  events?: EventPublisher | undefined;
-};
-
-/** What the PreToolUse hooks ask: over HTTP and in the SDK runner. */
-export function decideToolUseModule(d: DecideToolUseModuleDeps): {
-  decideToolUse: DecideToolUsePort;
-} {
-  return {
-    decideToolUse: new DecideToolUseUseCase(
-      d.store,
-      d.gate,
-      d.approvals.settle,
-      d.tasks.getThreadContext,
-      d.events,
-    ),
-  };
-}
 
 export type DispatcherModuleDeps = Omit<
   DispatcherDeps,

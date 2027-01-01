@@ -3,15 +3,14 @@ import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/dec
 import type {
   ApprovalUseCases,
   EntityDeps,
-  TaskReads,
   ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
 import { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { RefuseToolUsePort } from "../../../core/engine/refuse-tool-use/refuse-tool-use.port.ts";
+import type { RunToolCallPort } from "../../../core/engine/run-tool-call/run-tool-call.port.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
-import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
 import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
-import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
@@ -71,14 +70,9 @@ import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-us
 import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
-/** What the page and the API still read of the store: the audit and the database tab's tables. */
-export type AppStore = {
-  audit: (entry: AuditEntry) => void;
-  dbTables: DbTableReader;
-};
-
 export type AppDeps = {
-  store: AppStore;
+  /** The raw tables of the database tab, the one read with no use case. */
+  tables: DbTableReader;
   /** The use cases of the features. */
   features: FeatureUseCases;
   workflowViews: FeatureWorkflowViews;
@@ -88,8 +82,8 @@ export type AppDeps = {
     postWebhookMessage: PostWebhookMessagePort;
     countQueuedMessages: CountQueuedMessagesPort;
   };
-  /** The features' task ports, and the reads the tools of an agentbus turn use. */
-  tasks: FeatureDeps["tasks"] & TaskReads & ThreadContextReads;
+  /** The features' task ports, and the thread an agentbus turn's call is in. */
+  tasks: FeatureDeps["tasks"] & ThreadContextReads;
   agentsDir: string;
   token: string;
   port: number;
@@ -100,7 +94,10 @@ export type AppDeps = {
   turns?: OpenTurnRegistry;
   /** What `POST /gate` and `/gate/antigravity` ask. */
   decideToolUse: DecideToolUsePort;
-  gate: ActionPolicy;
+  /** Audits the calls `/gate/antigravity` denies before the rules. */
+  refuseToolUse: RefuseToolUsePort;
+  /** What a tool call of `/mcp` runs on. */
+  runToolCall: RunToolCallPort;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
   /** Checks an outside caller's token, for its own routes (ADR 0066). */
@@ -164,7 +161,7 @@ const TURN_PATHS = [
 
 /** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
 export function createApp(deps: AppDeps): Hono {
-  const { store, agentsDir, memoryRoot } = deps;
+  const { agentsDir, memoryRoot } = deps;
   const entities: EntityDeps = {
     agents: deps.agents,
     listPlugins: deps.listPlugins,
@@ -176,7 +173,6 @@ export function createApp(deps: AppDeps): Hono {
   const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
   const events = deps.events ?? new EventBus();
   const turns = deps.turns ?? new OpenTurnRegistry(deps.ids);
-  const { gate } = deps;
   // The server's view of each agent, kept current from live events.
   const runs = new Map<string, AgentRun>();
   const liveTurns = new Map<string, LiveTurn>();
@@ -264,20 +260,16 @@ export function createApp(deps: AppDeps): Hono {
       { agentsDir, ...withMemory },
     );
   }
-  dbRoutes(app, { tables: store.dbTables });
+  dbRoutes(app, { tables: deps.tables });
   postWebhookMessageRoute(app, {
     postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),
   });
 
-  const { decideToolUse } = deps;
+  const { decideToolUse, refuseToolUse } = deps;
   decideToolUseRoute(app, { turns, decideToolUse });
-  decideAntigravityToolUseRoute(app, {
-    turns,
-    decideToolUse,
-    audit: (entry) => store.audit(entry),
-  });
+  decideAntigravityToolUseRoute(app, { turns, decideToolUse, refuseToolUse });
 
   app.all("/mcp", async (c) => {
     const turn = turns.get(bearer(c));
@@ -288,15 +280,8 @@ export function createApp(deps: AppDeps): Hono {
       return c.body(null, 405, { Allow: "POST" });
     }
     return handleAgentbus(c.req.raw, turn, {
-      audit: (entry) => store.audit(entry),
-      features: deps.features,
+      runToolCall: deps.runToolCall,
       tasks: deps.tasks,
-      gate,
-      approvals: deps.approvals,
-      events,
-      ...entities,
-      ids: deps.ids,
-      clock: deps.clock,
     });
   });
 

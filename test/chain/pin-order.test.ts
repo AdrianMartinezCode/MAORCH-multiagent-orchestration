@@ -14,9 +14,9 @@ import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
 import { HOOK_STEPS } from "../../src/core/engine/tool-call/hook-steps.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
-import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import { toolCallModule } from "../../src/main/tool-call.module.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
@@ -89,23 +89,26 @@ async function sendViaAgentbus(result: GateResult) {
   const { gate } = world.scriptedGate(result);
   const turn = openTurn();
   const project = fsProject(world.agentsDir);
-  const deps = {
-    audit: (entry: AuditEntry) => store.audit(entry),
-    tasks: taskApi({
-      store: world.store,
-      gate,
-      project,
-      clock: systemClock,
-      ...hostPorts,
-    }),
+  const tasks = taskApi({
+    store: world.store,
     gate,
-    events,
-    approvals: approvalApi({ store: world.store, events }),
-    workspace: hostPorts.workspace,
-    features: featuresApi({ store, project }),
-    ...projectDeps(project),
-    ids: hostPorts.ids,
+    project,
     clock: systemClock,
+    ...hostPorts,
+  });
+  const deps = {
+    tasks,
+    ...toolCallModule({
+      auditLog: store,
+      tasks,
+      gate,
+      events,
+      approvals: approvalApi({ store: world.store, events }),
+      features: featuresApi({ store, project }),
+      ...projectDeps(project),
+      ids: hostPorts.ids,
+      clock: systemClock,
+    }),
   };
   const transport = new StreamableHTTPClientTransport(
     new URL("http://127.0.0.1/mcp"),

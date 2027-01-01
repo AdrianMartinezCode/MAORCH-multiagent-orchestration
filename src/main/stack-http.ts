@@ -36,13 +36,13 @@ export async function startHttp(
   const {
     catalog,
     rulesDir,
-    gate,
     reachReader,
     explainedPolicy,
     ruleReader,
     tasks,
     approvals,
     toolUse,
+    toolCalls,
     subscriptions,
     worktreesDir,
     features,
@@ -51,7 +51,7 @@ export async function startHttp(
     kept,
   } = services;
   const app = createApp({
-    store,
+    tables: store.dbTables,
     features,
     workflowViews,
     messages: messageEntries({
@@ -78,9 +78,9 @@ export async function startHttp(
     events,
     turns,
     ...toolUse,
+    ...toolCalls,
     clock,
     ids,
-    gate,
     approvals,
     ...agentGateModule({
       reachReader,
