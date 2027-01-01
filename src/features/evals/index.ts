@@ -1,7 +1,43 @@
 // Evals (ADR 0162) as a feature module (ADR 0128).
 import { SqliteDecisionReader } from "../../adapters/out/sqlite/sqlite-decision.reader.ts";
+import { SqliteUnitOfWork } from "../../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { restart } from "../../adapters/out/system/self-update.ts";
+import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
+import type { LoadTeamsPort } from "../../core/agent/ports/in/load-teams.port.ts";
+import type { ListRejectedApprovalsPort } from "../../core/approval/ports/in/list-rejected-approvals.port.ts";
+import type { Clock } from "../../core/shared/clock.ts";
+import type { EventPublisher } from "../../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../../core/shared/id.generator.ts";
+import type { ApplyTaskChangesPort } from "../../core/task/ports/in/apply-task-changes.port.ts";
+import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import { defineFeature } from "../adapter-types.ts";
+import { GitCaseBranchGateway } from "./adapters/out/git/git-case-branch.gateway.ts";
+import { CloseReportUseCase } from "./commands/close-report/close-report.use-case.ts";
+import { ConcludeEvalRunUseCase } from "./commands/conclude-eval-run/conclude-eval-run.use-case.ts";
+import { OpenReportUseCase } from "./commands/open-report/open-report.use-case.ts";
+import { ProposeChangesUseCase } from "./commands/propose-changes/propose-changes.use-case.ts";
+import { RecordFindingUseCase } from "./commands/record-finding/record-finding.use-case.ts";
+import { StartInvestigationUseCase } from "./commands/start-investigation/start-investigation.use-case.ts";
+import type { CloseReportPort } from "./ports/in/close-report.port.ts";
+import type { ConcludeEvalRunPort } from "./ports/in/conclude-eval-run.port.ts";
+import type { FindTargetPort } from "./ports/in/find-target.port.ts";
+import type { GetReportPort } from "./ports/in/get-report.port.ts";
+import type { ListFindingsPort } from "./ports/in/list-findings.port.ts";
+import type { ListReportsPort } from "./ports/in/list-reports.port.ts";
+import type { OpenReportPort } from "./ports/in/open-report.port.ts";
+import type { PrepareProposalsPort } from "./ports/in/prepare-proposals.port.ts";
+import type { ProposeChangesPort } from "./ports/in/propose-changes.port.ts";
+import type { RecordFindingPort } from "./ports/in/record-finding.port.ts";
+import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
+import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
+import type { FindingRepository } from "./ports/out/finding.repository.ts";
+import type { ProposalRepository } from "./ports/out/proposal.repository.ts";
+import type { ReportRepository } from "./ports/out/report.repository.ts";
+import { FindTargetUseCase } from "./queries/find-target/find-target.use-case.ts";
+import { GetReportUseCase } from "./queries/get-report/get-report.use-case.ts";
+import { ListFindingsUseCase } from "./queries/list-findings/list-findings.use-case.ts";
+import { ListReportsUseCase } from "./queries/list-reports/list-reports.use-case.ts";
+import { PrepareProposalsUseCase } from "./queries/prepare-proposals/prepare-proposals.use-case.ts";
 import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
 import { evalsRoutes } from "./adapters/in/http/route.ts";
 import { GET_EVAL_ITEM } from "./adapters/in/mcp/item-tool.ts";
@@ -50,6 +86,119 @@ import {
   labelsEvals,
   RUNS_EVALS,
 } from "./app/field.ts";
+
+/** What the reports inbox offers its entry points. */
+export type ReportUseCases = {
+  findTarget: FindTargetPort;
+  openReport: OpenReportPort;
+  closeReport: CloseReportPort;
+  listReports: ListReportsPort;
+  getReport: GetReportPort;
+};
+
+/** What findings and proposals offer their entry points. */
+export type FindingUseCases = {
+  recordFinding: RecordFindingPort;
+  listFindings: ListFindingsPort;
+  concludeRun: ConcludeEvalRunPort;
+  prepareProposals: PrepareProposalsPort;
+  proposeChanges: ProposeChangesPort;
+};
+
+export type EvalsUseCases = {
+  reports: ReportUseCases;
+  findings: FindingUseCases;
+};
+
+declare module "../types.ts" {
+  interface FeatureUseCases {
+    evals: EvalsUseCases;
+  }
+}
+
+export type EvalsModuleDeps = {
+  store: {
+    evalReports: ReportRepository;
+    evalTasks: EvalTaskReader;
+    evalFindings: FindingRepository;
+    evalRuns: EvalRunRepository;
+    evalProposals: ProposalRepository;
+  } & ConstructorParameters<typeof SqliteUnitOfWork>[0];
+  findAgent: FindAgentPort;
+  loadTeams: LoadTeamsPort;
+  listRejectedApprovals: ListRejectedApprovalsPort;
+  applyTaskChanges: ApplyTaskChangesPort;
+  findTaskChain: FindTaskChainPort;
+  /** The folder of the definitions' repository, where case branches are. */
+  definitionsDir: string;
+  ids: IdGenerator;
+  clock: Pick<Clock, "now">;
+  events?: EventPublisher | undefined;
+};
+
+/** The use cases of evals, built once per process. */
+export function evalsModule(deps: EvalsModuleDeps): EvalsUseCases {
+  const { store, findAgent, applyTaskChanges, ids, clock } = deps;
+  const { evalReports, evalTasks, evalFindings, evalRuns } = store;
+  const unitOfWork = new SqliteUnitOfWork(store);
+  const events = deps.events ?? { publish: () => {} };
+  const findTarget = new FindTargetUseCase(findAgent, deps.loadTeams);
+
+  const reports: ReportUseCases = {
+    findTarget,
+    openReport: new OpenReportUseCase(
+      evalReports,
+      evalTasks,
+      findTarget,
+      new StartInvestigationUseCase(
+        findAgent,
+        applyTaskChanges,
+        ids,
+        unitOfWork,
+        events,
+      ),
+      ids,
+      clock,
+    ),
+    closeReport: new CloseReportUseCase(
+      evalReports,
+      applyTaskChanges,
+      unitOfWork,
+      events,
+      clock,
+    ),
+    listReports: new ListReportsUseCase(evalReports),
+    getReport: new GetReportUseCase(evalReports),
+  };
+  const findings: FindingUseCases = {
+    recordFinding: new RecordFindingUseCase(
+      evalTasks,
+      evalFindings,
+      ids,
+      clock,
+    ),
+    listFindings: new ListFindingsUseCase(evalFindings),
+    concludeRun: new ConcludeEvalRunUseCase(
+      evalRuns,
+      store.evalProposals,
+      clock,
+    ),
+    prepareProposals: new PrepareProposalsUseCase(
+      findTarget,
+      evalRuns,
+      new GitCaseBranchGateway(deps.definitionsDir),
+      deps.listRejectedApprovals,
+    ),
+    proposeChanges: new ProposeChangesUseCase(
+      store.evalProposals,
+      findAgent,
+      deps.findTaskChain,
+      ids,
+      clock,
+    ),
+  };
+  return { reports, findings };
+}
 
 export const evals = defineFeature({
   id: "evals",

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { GrantApprovalPort } from "../core/approval/ports/in/grant-approval.port.ts";
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
+import type { ListRejectedApprovalsPort } from "../core/approval/ports/in/list-rejected-approvals.port.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { FeatureToolRepositories } from "../core/engine/tool-call/tool-call-context.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
@@ -21,6 +22,7 @@ import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-e
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
+import { evalsModule } from "../features/evals/index.ts";
 import { feedbackModule } from "../features/feedback/index.ts";
 import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
 import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
@@ -77,6 +79,7 @@ export type FeatureUseCasesDeps = EntityDeps & {
   listLatestTaskEvents: ListLatestTaskEventsPort;
   listPendingApprovals: ListPendingApprovalsPort;
   grantApproval: GrantApprovalPort;
+  listRejectedApprovals: ListRejectedApprovalsPort;
   /** Only a started server gives these two: they reach the `claude` command. */
   reactionReader?: ReactionReaderGateway | undefined;
   noteReviewer?: NoteReviewerGateway | undefined;
@@ -138,6 +141,12 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
     plugins: pluginUseCases(deps),
     memory,
+    evals: evalsModule({
+      ...deps,
+      findAgent: agents.find,
+      loadTeams: agents.loadTeams,
+      definitionsDir: deps.projectRoot.definitionsDir,
+    }),
     feedback: feedbackModule({
       ...deps,
       feedback: store.feedback,

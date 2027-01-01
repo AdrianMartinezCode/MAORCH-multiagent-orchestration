@@ -323,6 +323,7 @@ export async function main(
       listLatestTaskEvents: tasks.listLatestTaskEvents,
       listPendingApprovals: approvals.listPending,
       grantApproval: approvals.grant,
+      listRejectedApprovals: approvals.listRejected,
       pluginsFile: registryFileFor(values.db),
     }),
     workflowViews: workflowModule({

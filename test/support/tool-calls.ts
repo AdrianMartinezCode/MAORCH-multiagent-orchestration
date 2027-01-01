@@ -57,6 +57,7 @@ export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
       listLatestTaskEvents: new ListLatestTaskEventsUseCase(deps.store.tasks),
       listPendingApprovals: deps.approvals.listPending,
       grantApproval: deps.approvals.grant,
+      listRejectedApprovals: deps.approvals.listRejected,
       ...deps,
     }),
     ...deps,
