@@ -191,4 +191,34 @@ describe("transcript scroll position", () => {
     await clearBox();
     expect(await distanceFromEnd()).toBeLessThanOrEqual(2);
   });
+
+  // A tool group needs a tool call, which this sandbox has none of, so the last
+  // row gets more content by hand, as an opened group does.
+  it("a row that opens at the bottom stays in place, also when read down and a reply comes", async () => {
+    await startAt(0);
+    // Real wheel moves, so that the browser's own scroll anchor is a current one.
+    await page.mouse.move(700, 300);
+    await page.mouse.wheel(0, -20);
+    await expect.poll(distanceFromEnd).toBeGreaterThan(10);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(distanceFromEnd).toBeLessThanOrEqual(2);
+    await settle();
+    const before = await scrollTop();
+    await transcript().evaluate((el) => {
+      const more = document.createElement("div");
+      more.style.height = "900px";
+      el.lastElementChild?.append(more);
+    });
+    await settle();
+    expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(1);
+
+    await page.mouse.wheel(0, 120);
+    await expect.poll(scrollTop).toBeGreaterThan(before + 100);
+    await settle();
+    const reading = await scrollTop();
+    await box().fill("short");
+    await sendAndAwaitReply();
+    expect(Math.abs((await scrollTop()) - reading)).toBeLessThanOrEqual(1);
+    await jump().waitFor();
+  });
 });
