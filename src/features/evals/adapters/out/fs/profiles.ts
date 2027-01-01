@@ -9,7 +9,7 @@ import {
   checkRubricNames,
   type Profile,
   parseProfile,
-} from "../../../domain/profile.ts";
+} from "../../../domain/model/profile.ts";
 import { loadRubrics } from "./rubrics.ts";
 
 export type ProfileLoad = { profiles: Profile[]; errors: AgentConfigError[] };

@@ -3,26 +3,38 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { calibrationRows } from "../../../src/features/evals/app/labels.ts";
-import { calibrationLines } from "../../../src/features/evals/app/render.ts";
+import { calibrationLines } from "../../../src/features/evals/adapters/in/cli/get-calibration.cli.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import {
   type CalibrationPair,
   calibrate,
-} from "../../../src/features/evals/domain/calibration.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+} from "../../../src/features/evals/domain/model/calibration.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
+import { GetCalibrationQuery } from "../../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
+import { GetCalibrationUseCase } from "../../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
 import { idsIn, judge, rate, SHA, seedTask } from "./label-seed.ts";
 
 const OTHER_SHA = "b".repeat(40);
 
 let db: ReturnType<typeof openDatabase>;
-let store: SqliteEvals;
+let store: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
+
+const calibrationRows = () => {
+  const { evalLabels, judgedItems } = sqliteEvalsRepository(
+    db,
+    new SqliteDecisionReader(db),
+  );
+  return new GetCalibrationUseCase(evalLabels, judgedItems).execute(
+    new GetCalibrationQuery(),
+  );
+};
 
 /** A label of `by`; an agent's records the rubric version it read and its model. */
 const label = (
@@ -31,7 +43,7 @@ const label = (
   by: string,
   o: { sha?: string; model?: string } = {},
 ) =>
-  store.addLabel({
+  store.evalLabels.add({
     id: `l_${taskId}_${by}`,
     taskId,
     rubric: "overall",
@@ -53,7 +65,7 @@ function twenty(agents: number) {
     judge(store, id, real);
     label(id, real, i < 20 - agents ? "human" : "eval-labeller");
   }
-  return calibrationRows({ store });
+  return calibrationRows();
 }
 
 const pair = (
@@ -126,7 +138,7 @@ describe("calibration provenance", () => {
     judge(store, id, "pass");
     judge(store, id, "pass", { sha: OTHER_SHA });
     label(id, "pass", "eval-labeller", { sha: SHA });
-    expect(calibrationRows({ store }).map((r) => [r.rubricSha, r.n])).toEqual([
+    expect(calibrationRows().map((r) => [r.rubricSha, r.n])).toEqual([
       [SHA, 1],
       [OTHER_SHA, 0],
     ]);
@@ -137,7 +149,7 @@ describe("calibration provenance", () => {
     seedTask(db, id);
     judge(store, id, "pass", { sha: OTHER_SHA });
     label(id, "pass", "human");
-    expect(calibrationRows({ store })[0]).toMatchObject({
+    expect(calibrationRows()[0]).toMatchObject({
       rubricSha: OTHER_SHA,
       n: 1,
       humanLabels: 1,
@@ -155,7 +167,7 @@ describe("calibration provenance", () => {
     judge(store, id, "pass", { sha: OTHER_SHA });
     // The judge passed both, so the rating's fail shows as a false positive.
     const rated = { n: 1, tp: 0, fp: 1, humanLabels: 1, agentLabels: 0 };
-    expect(calibrationRows({ store })).toMatchObject([
+    expect(calibrationRows()).toMatchObject([
       { rubricSha: SHA, ...rated },
       { rubricSha: OTHER_SHA, ...rated },
     ]);
@@ -167,7 +179,7 @@ describe("calibration provenance", () => {
     rate(db, id, "human", "bad");
     label(id, "pass", "human");
     judge(store, id, "pass");
-    expect(calibrationRows({ store })).toMatchObject([
+    expect(calibrationRows()).toMatchObject([
       { n: 1, tp: 1, fp: 0, humanLabels: 1, agentLabels: 0 },
     ]);
   });

@@ -13,7 +13,7 @@ const REACTIONS_USAGE =
   "feedback reactions status|on|off|cap <n>|model haiku|sonnet";
 
 function setReactions(
-  ctx: CommandContext,
+  ctx: Pick<CommandContext, "features" | "out">,
   change: ChangeReactionSettingsCommand["change"],
 ): void {
   ctx.features.feedback.changeReactionSettings.execute(
@@ -22,7 +22,10 @@ function setReactions(
   showReactions(ctx);
 }
 
-export function reactionsCommand(ctx: CommandContext, args: string[]): void {
+export function reactionsCommand(
+  ctx: Pick<CommandContext, "features" | "out">,
+  args: string[],
+): void {
   const [sub, value, ...extra] = args;
   const usage = new UsageError(`usage: ${REACTIONS_USAGE}`);
   if (extra.length > 0) throw usage;

@@ -6,10 +6,9 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { UsageError } from "../../../src/adapters/in/cli/commands.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import {
-  EVALS_CLI,
-  judgeCommand,
-} from "../../../src/features/evals/adapters/in/cli/cli.ts";
+import { RefusedError } from "../../../src/core/shared/refused.error.ts";
+import { EVALS_CLI } from "../../../src/features/evals/adapters/in/cli/cli.ts";
+import { judgeCommand } from "../../../src/features/evals/adapters/in/cli/judge-sample.cli.ts";
 import { main } from "../../../src/main/cli-main.ts";
 
 function run(
@@ -38,8 +37,20 @@ function run(
       return answer;
     },
   };
+  // The port, handing the fields the command set to the fake.
+  const judgeSample = {
+    execute: async (c: object) => {
+      const set = Object.fromEntries(
+        Object.entries(c).filter(([, v]) => v !== undefined),
+      );
+      const report = await service.judgeSample(set);
+      if ("error" in report)
+        throw new RefusedError(`${report.error}`, "invalid");
+      return report;
+    },
+  };
   // biome-ignore lint/suspicious/noExplicitAny: a partial ctx and service
-  const done = judgeCommand(ctx as any, args, service as any);
+  const done = judgeCommand(ctx as any, args, judgeSample as any);
   return { done, out, err, calls };
 }
 

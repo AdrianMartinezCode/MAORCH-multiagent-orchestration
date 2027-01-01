@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
-import { parseRubric, type Rubric } from "../../../domain/rubric.ts";
+import { parseRubric, type Rubric } from "../../../domain/model/rubric.ts";
 
 export type RubricLoad = {
   rubrics: Map<string, Rubric>;

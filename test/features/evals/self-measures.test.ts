@@ -1,11 +1,12 @@
 // The evals team's self-measures (ADR 0162 §7): proposals confirmed, judge
 // agreement, findings that became cases, spend per ISO week.
 import { describe, expect, it } from "vitest";
-import { readSelfMeasures } from "../../../src/features/evals/app/self-measures.ts";
 import {
   isoWeek,
   selfMeasures,
-} from "../../../src/features/evals/domain/self-measures.ts";
+} from "../../../src/features/evals/domain/model/self-measures.ts";
+import { GetSelfMeasuresQuery } from "../../../src/features/evals/queries/get-self-measures/get-self-measures.query.ts";
+import { GetSelfMeasuresUseCase } from "../../../src/features/evals/queries/get-self-measures/get-self-measures.use-case.ts";
 
 const calibration = (n: number, kappa: number | null) =>
   ({
@@ -108,22 +109,25 @@ describe("isoWeek", () => {
   });
 });
 
-describe("readSelfMeasures", () => {
+describe("get-self-measures", () => {
   it("reads proposals, findings, calibration, cases and spend from the store", () => {
-    const store = {
-      listProposals: () => [
-        { status: "confirmed", createdAt: "2026-12-19T10:00:00.000Z" },
-        { status: "refuted", createdAt: "2026-12-01T10:00:00.000Z" },
-      ],
-      findings: () => [{ taskId: "t_1" }],
-      runCosts: () => [{ startedAt: "2026-12-19T10:00:00.000Z", costUsd: 2 }],
-      labels: () => [],
-      judgedItems: () => [],
-    } as never;
-    const m = readSelfMeasures(
-      { store, cases: () => [{ source: "t_1" }, {}] },
-      { since: "2026-12-10T00:00:00.000Z" },
-    );
+    const m = new GetSelfMeasuresUseCase(
+      {
+        list: () =>
+          [
+            { status: "confirmed", createdAt: "2026-12-19T10:00:00.000Z" },
+            { status: "refuted", createdAt: "2026-12-01T10:00:00.000Z" },
+          ] as never,
+      },
+      { list: () => [{ taskId: "t_1" }] as never },
+      {
+        costs: () => [{ startedAt: "2026-12-19T10:00:00.000Z", costUsd: 2 }],
+      },
+      { list: () => [] },
+      { items: () => [] },
+      { all: () => [{ source: "t_1" }, {}] as never },
+      { execute: () => ({ plugins: [], errors: [] }) },
+    ).execute(new GetSelfMeasuresQuery("2026-12-10T00:00:00.000Z"));
     expect(m.proposals).toMatchObject({ confirmed: 1, refuted: 0, share: 1 });
     expect(m.findings).toEqual({ total: 1, becameCases: 1 });
     expect(m.spend).toEqual([{ week: "2026-W51", costUsd: 2 }]);

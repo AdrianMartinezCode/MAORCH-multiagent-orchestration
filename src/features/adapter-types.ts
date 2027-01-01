@@ -22,7 +22,7 @@ export type CliCommand = {
   usage: string;
   /** The exit code it returns, 0 when none (ADR 0136); a thrown error exits 1. */
   run: (
-    ctx: CommandContext & {
+    ctx: Omit<CommandContext, "store"> & {
       json: boolean;
       /** The parsed global options, such as `--memory` (ADR 0132). */
       flags: Readonly<Record<string, string | boolean | string[] | undefined>>;

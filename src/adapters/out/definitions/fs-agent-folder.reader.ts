@@ -251,7 +251,7 @@ export class FsAgentFolderReader implements AgentFolderReader {
     // No turn yet: role notes only; a turn adds its project's with withTurnContext (ADR 0132).
     spec.featureContext = featureContext(spec, {
       memoryRoot: this.memoryRoot,
-      store: null,
+      tasks: null,
       thread: null,
       pluginAgentsOf: () => null,
     });

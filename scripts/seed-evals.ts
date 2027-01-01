@@ -6,7 +6,9 @@
 // project, which leaves the `operator` profile out (scripts/sandbox-ui.ts).
 import Database from "better-sqlite3";
 import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { splitOf } from "../src/features/evals/domain/judge.ts";
+import { splitOf } from "../src/features/evals/domain/model/judge.ts";
+// Adds the evals repositories to the store's type.
+import type {} from "../src/features/evals/ports/out/evals.repository.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const DAY = 86_400_000;
@@ -39,7 +41,6 @@ function seedJudges(
   made: { id: string; agent: string; state: Spec["state"] }[],
   ratings: { id: string; rating: string }[],
 ): void {
-  const evals = store.evals;
   const rated = new Map(ratings.map((r) => [r.id, r.rating]));
   const real = made.filter((m) => m.state !== "canceled");
   const truth = (m: { state: Spec["state"] }) =>
@@ -58,7 +59,7 @@ function seedJudges(
     verdict: "pass" | "fail",
     reason: string,
   ) =>
-    evals.addResult({
+    store.evalRuns.addResult({
       id: `er-demo-${next()}`,
       runId: null,
       caseId: "real",
@@ -74,7 +75,7 @@ function seedJudges(
       resultHash: "0123456789abcdef",
     });
   const label = (id: string, rubric: string, verdict: "pass" | "fail") =>
-    evals.addLabel({
+    store.evalLabels.add({
       id: `lb-demo-${next()}`,
       taskId: id,
       rubric,
@@ -272,7 +273,6 @@ export function seedEvals(store: SqliteStore, path: string): void {
   // `trial` roll-up. Builder's earlier run fails two trials of add-slugify; its
   // latest run fixes that case and breaks fix-off-by-one, so the grid has a
   // "fixed (was 1 of 3)" and a "broke (was 3 of 3)". Reviewer passes all.
-  const evals = store.evals;
   const run = (
     id: string,
     target: string,
@@ -282,7 +282,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
   ) => {
     const trials = Math.max(...Object.values(cases).map((p) => p.length));
     let cost = 0;
-    evals.createRun({
+    store.evalRuns.create({
       id,
       target,
       suite: "regression",
@@ -317,7 +317,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
           reason: string | null,
           verdict: "pass" | "fail" = pass ? "pass" : "fail",
         ) =>
-          evals.addResult({
+          store.evalRuns.addResult({
             id: `${id}-${caseId}-${i + 1}-${dimension}`,
             runId: id,
             caseId,
@@ -347,7 +347,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
         );
       });
     }
-    evals.finishRun(id, {
+    store.evalRuns.finish(id, {
       status: "completed",
       costUsd: cost,
       endedAt: at(daysAgo, 11),
@@ -392,8 +392,8 @@ function seedReports(
     summary: null,
     closedAt: null,
   } as const;
-  const add = (r: Parameters<typeof store.evals.addReport>[0]) =>
-    store.evals.addReport(r);
+  const add = (r: Parameters<typeof store.evalReports.add>[0]) =>
+    store.evalReports.add(r);
   add({
     ...base,
     id: "rp_demo_open",

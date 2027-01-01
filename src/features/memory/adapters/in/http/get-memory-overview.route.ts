@@ -6,7 +6,7 @@ import { GetMemoryOverviewQuery } from "../../../queries/get-memory-overview/get
 
 export function getMemoryOverviewRoute(
   app: Hono,
-  deps: FeatureDeps,
+  deps: Pick<FeatureDeps, "features">,
   env: RouteEnv,
 ): void {
   app.get("/api/memory", (c) =>

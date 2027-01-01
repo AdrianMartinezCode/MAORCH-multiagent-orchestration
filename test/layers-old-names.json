@@ -24,7 +24,5 @@
   ],
   "src/core/turn/ports/out/agent.runner.ts": [
     "import: src/core/agent/ports/out/agent-folder.reader.ts"
-  ],
-  "src/features/evals/adapters/in/mcp/run-tool.ts": ["banned: starter"],
-  "src/features/evals/adapters/out/system/service.ts": ["banned: service"]
+  ]
 }

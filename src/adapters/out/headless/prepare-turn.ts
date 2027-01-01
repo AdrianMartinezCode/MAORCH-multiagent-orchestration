@@ -28,7 +28,7 @@ export async function prepareTurn(
   // The features' context for this turn, such as its project notes (ADR 0132).
   const spec = withTurnContext(
     loaded.spec,
-    { tasks },
+    tasks,
     message.thread,
     agent.memoryRoot,
     agent.pluginAgentsOf,

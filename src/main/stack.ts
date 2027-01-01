@@ -75,10 +75,7 @@ import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
-import {
-  type TaskLifecycleModule,
-  taskLifecycleModule,
-} from "./task-lifecycle.module.ts";
+import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
 
@@ -321,11 +318,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     listLatestTaskEvents: tasks.listLatestTaskEvents,
     listPendingApprovals: approvals.listPending,
     grantApproval: approvals.grant,
+    listRejectedApprovals: approvals.listRejected,
     reactionReader: opts.reactionReader,
     noteReviewer: opts.noteReviewer,
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
     ...(listLoadableRoots && { listLoadableRoots }),
+    cancelTask: tasks.cancelTask,
+    waitForTask: tasks.waitForTask,
+    sendMessage: lifecycle.sendMessage,
+    gate,
+    worktreesDir,
+    parallel: opts.parallel,
   });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,
@@ -355,10 +359,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     events,
     turns,
     ...toolUse,
-    cancels,
     clock,
     ids,
-    workspace,
     gate,
     approvals,
     ...agentGateModule({
@@ -386,7 +388,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...engineModule({ ...tasks, store, events }),
   };
   const toolCalls = toolCallModule({
-    store,
     features,
     tasks: runnerTasks,
     gate,
@@ -457,22 +458,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   // What each feature does once at start, such as marking dead eval runs (E3).
   for (const { run } of adapterRegistry.starts) {
     run({
-      store,
       features,
       tasks,
       approvals,
       workflowViews,
       subscriptions,
       authenticateExternalCaller: externalCallers.authenticate,
-      gate,
       ...entities,
-      workspace,
       clock,
-      ids,
       events,
-      cancels,
-      worktreesDir,
-      ...(opts.parallel !== undefined && { parallel: opts.parallel }),
     });
   }
   // Tasks whose work stopped moving are resumed once or failed (ADR 0117).

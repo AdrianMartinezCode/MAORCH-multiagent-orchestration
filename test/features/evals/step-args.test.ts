@@ -2,8 +2,8 @@
 // file contents or secrets. Every secret here is fake, and the prefixed ones are
 // built by concatenation so no scanner trips.
 import { describe, expect, it } from "vitest";
-import { trimItem } from "../../../src/features/evals/domain/judge.ts";
-import { stepArgs } from "../../../src/features/evals/domain/step-args.ts";
+import { trimItem } from "../../../src/features/evals/domain/model/judge.ts";
+import { stepArgs } from "../../../src/features/evals/domain/model/step-args.ts";
 
 const json = (value: unknown) => JSON.stringify(value);
 const of = (input: unknown) => stepArgs(json(input), null);

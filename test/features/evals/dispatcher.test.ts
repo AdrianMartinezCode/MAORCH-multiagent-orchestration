@@ -3,8 +3,10 @@
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
+import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import { seedTask } from "../../support/seed-task.ts";
 import {
+  builtUseCases,
   deps,
   end,
   events,
@@ -90,17 +92,9 @@ describe("labellingTick", () => {
     settings({ dailyUsd: 1, taskUsd: 1 });
     await tick();
     end(made()[0]?.id as string, "failed", "budget spent");
-    const { labellingView } = await import(
-      "../../../src/features/evals/app/labelling.ts"
+    const view = builtUseCases().labelling.listLabellingItems.execute(
+      new ListLabellingItemsQuery(),
     );
-    const view = labellingView({
-      store: store.evals,
-      clock: { now: () => Date.now() },
-      rubricSha: () => null,
-      heldOut: () => false,
-      taskCost: () => 0,
-      labeller: () => false,
-    });
     expect(view.today.spentUsd).toBe(1);
   });
 
@@ -192,7 +186,7 @@ describe("labellingTick", () => {
       queue("t_a");
       settings();
       await tick();
-      store.evals.updateLabelJob(jobs()[0]?.id as string, { state });
+      store.labelJobs.update(jobs()[0]?.id as string, { state });
       end(made()[0]?.id as string, "completed");
       await tick();
       expect(jobs()).toMatchObject([{ state }]);
@@ -203,7 +197,7 @@ describe("labellingTick", () => {
   it("fails a job of an older rubric version instead of retrying it", async () => {
     queue("t_a");
     seed("t_old", { agent: "eval-labeller" });
-    store.evals.insertLabelJob({
+    store.labelJobs.insert({
       id: "lj_old",
       taskId: "t_a",
       rubric: "overall",
@@ -265,7 +259,7 @@ describe("labellingTick", () => {
       ["t_l", "eval-labeller"],
     ] as const) {
       seed(id, { agent });
-      judge(store.evals, id, "fail");
+      judge(store, id, "fail");
     }
     settings({ maxRunning: 5 });
     await tick();
@@ -279,7 +273,7 @@ describe("labellingTick", () => {
   ])("sets the workspace to %s", async (_name, own, fallback, expected) => {
     specs.builder = { route: "claude-code", workspace: fallback };
     seed("t_a", own === undefined ? {} : { workspace: own });
-    judge(store.evals, "t_a", "fail");
+    judge(store, "t_a", "fail");
     settings();
     await tick();
     expect(made()[0]?.workspace).toBe(expected);
@@ -306,7 +300,7 @@ describe("labellingTick", () => {
     await tick();
     const id = made()[0]?.id as string;
     end(id, "completed");
-    const sampled = store.evals.sampleTasks("1970-01-01T00:00:00.000Z");
+    const sampled = store.judgedItems.candidates("1970-01-01T00:00:00.000Z");
     expect(sampled.map((t) => t.id)).not.toContain(id);
   });
 });

@@ -18,7 +18,7 @@ The last feature, about 13,000 lines. Same method as [E8](e8-features.md), same 
 | --- | --- |
 | `domain/*.ts` | `domain/model/`, `LabelError`, `ScorecardsError` and the plain `Error`s a caller can cause to `domain/errors/` |
 | record types and lists in `ports/store.ts` | `domain/model/{eval-run,eval-result,label,label-job,finding,proposal,report,scorecard-fact}.ts` |
-| `app/runner.ts`, `app/service.ts`, `app/run-end.ts`, `app/recover.ts` | `commands/{start-eval-run,run-trial,cancel-eval-run,tell-run-starter,recover-eval-runs}`; choosing cases, the plan of trials, grading and the summary in `domain/model/`; `queries/{get-eval-run,list-eval-runs}` |
+| `app/runner.ts`, `app/service.ts`, `app/run-end.ts`, `app/recover.ts` | `commands/{start-eval-run,run-trial,cancel-eval-run,tell-run-end,recover-eval-runs}`; choosing cases, the plan of trials, grading and the summary in `domain/model/`; `queries/{get-eval-run,list-eval-runs}` |
 | `app/judge.ts`, `app/sample.ts` | `commands/{judge-item,judge-sample}`; `pickSample` in `domain/model/judge-sample.ts` |
 | `app/labels.ts`, `app/labelling.ts`, `adapters/in/timer/labelling.ts` | `commands/{record-label,submit-label,dispatch-labelling,start-labelling-task,change-labelling-settings}`, `queries/{list-label-queue,count-label-queue,get-calibration,list-labelling-items,get-label-item}`; what an item's next step is (retry, give up, wait) in `domain/model/label-job.ts` |
 | `app/findings.ts`, `app/proposals.ts` | `commands/{record-finding,conclude-eval-run,propose-changes}`, `queries/{list-findings,list-proposals}`; the checks of a proposal and who leads a target in `domain/model/proposal.ts` |

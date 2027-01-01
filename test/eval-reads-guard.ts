@@ -8,7 +8,7 @@ import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDocsFile } from "../scripts/lib/docs-only.ts";
 import { DOCS_TESTS } from "../scripts/lib/docs-tests.ts";
-import { LANDING_TESTS } from "../src/features/evals/domain/landing-tests.ts";
+import { LANDING_TESTS } from "../src/features/evals/domain/model/landing-tests.ts";
 
 const EVAL_FILE =
   /^(?:(?:agents|teams)\/[^/]+\/evals|evals\/(?:fixtures|rubrics))\/./;
@@ -75,7 +75,7 @@ export function unlisted(
 ): string | undefined {
   const read = missing(LANDING_TESTS, testFile, reads);
   if (read === undefined) return;
-  return `${testFile} reads ${read}, but a landing of eval cases does not run it: add it to src/features/evals/domain/landing-tests.ts (ADR 0201)`;
+  return `${testFile} reads ${read}, but a landing of eval cases does not run it: add it to src/features/evals/domain/model/landing-tests.ts (ADR 0201)`;
 }
 
 /** As `unlisted`, for the docs-only files and `pnpm check:docs`. */

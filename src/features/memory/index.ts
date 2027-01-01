@@ -240,14 +240,12 @@ export function memoryFeature({
 }: MemoryReads): FullFeature {
   return defineFeature({
     id: "memory",
-    // No turn has no store, so no thread and no project.
-    context: (spec, { store, thread, memoryRoot }) =>
+    // No turn has no task reads, so no thread and no project.
+    context: (spec, { tasks, thread, memoryRoot }) =>
       getMemorySection.execute(
         new GetMemorySectionQuery(
           spec,
-          store && thread !== null
-            ? { task: store.tasks.ofThread(thread) }
-            : null,
+          tasks && thread !== null ? { task: tasks.ofThread(thread) } : null,
           memoryRoot,
         ),
       ),

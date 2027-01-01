@@ -21,7 +21,6 @@ import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-t
 import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
-import type { FeatureToolRepositories } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
@@ -151,14 +150,14 @@ export const taskApi = ({
 > &
   Omit<Parameters<typeof gateModule>[0], "store"> & {
     project: TestProject;
-    store: FeatureDeps["store"];
+    store: Store;
     events?: EventPublisher | undefined;
     /** Records an effect for each action the gate allowed. */
     effects?: EffectSink | undefined;
     /** The running turns a cancel stops. */
     cancels?: RunningTurnRegistry | undefined;
   }): TaskModule & QuestionModule & EngineModule & CancellingModule => {
-  const lifecycle = taskPorts(whole(deps.store), events, deps.clock);
+  const lifecycle = taskPorts(deps.store, events, deps.clock);
   const agents = agentModule(project);
   const { authorizeAction } = gateModule({ gate, store: deps.store });
   const tasks = {
@@ -180,16 +179,13 @@ export const taskApi = ({
     relayAnswer: lifecycle.relayAnswer,
     listPendingQuestions: lifecycle.listPendingQuestions,
   };
-  const store = whole(deps.store);
+  const { store } = deps;
   return {
     ...tasks,
     ...engineModule({ ...tasks, store, events }),
     ...cancellingModule({ ...lifecycle, store, cancels }),
   };
 };
-
-// Tests give the whole SQLite store; `FeatureStore` asks for less of it.
-const whole = (store: FeatureDeps["store"]) => store as Store;
 
 /** Ends a turn as a runner does, with the use case `main` wires. */
 export const commitTurn = (
@@ -233,14 +229,14 @@ export const releaseOrCancelled = (
 
 /** The outside caller's use cases, as `main` wires them. */
 export const externalCallerApi = (
-  store: FeatureDeps["store"],
+  store: Store,
   clock: Clock = systemClock,
   ids: IdGenerator = systemIds,
-) => externalCallerModule({ store: whole(store), clock, ids });
+) => externalCallerModule({ store, clock, ids });
 
 /** The subscription's use cases, as `main` wires them. */
 export const subscriptionsApi = (
-  store: FeatureDeps["store"],
+  store: Store,
   checkAgentExists: EntityDeps["agents"]["exists"],
   clock: Clock = systemClock,
   // Only `create_task` asks it: a test of the rest gives none.
@@ -249,19 +245,15 @@ export const subscriptionsApi = (
   },
 ) =>
   subscriptionModule({
-    findTaskChain: new FindTaskChainUseCase(whole(store).tasks),
-    store: whole(store),
+    findTaskChain: new FindTaskChainUseCase(store.tasks),
+    store,
     clock,
     checkAgentExists,
     createTask,
-    getLatestCursor: new GetLatestCursorUseCase(whole(store).tasks),
-    listTasks: new ListTasksUseCase(whole(store).tasks),
-    listPendingApprovals: new ListPendingApprovalsUseCase(
-      whole(store).approvals,
-    ),
-    listPendingQuestions: new ListPendingQuestionsUseCase(
-      whole(store).questions,
-    ),
+    getLatestCursor: new GetLatestCursorUseCase(store.tasks),
+    listTasks: new ListTasksUseCase(store.tasks),
+    listPendingApprovals: new ListPendingApprovalsUseCase(store.approvals),
+    listPendingQuestions: new ListPendingQuestionsUseCase(store.questions),
   });
 
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
@@ -271,19 +263,18 @@ export const approvalApi = ({
   clock = systemClock,
   ids = systemIds,
 }: {
-  store: FeatureDeps["store"];
+  store: Store;
   events?: EventPublisher | undefined;
   clock?: Clock;
   ids?: IdGenerator;
 }): ApprovalUseCases => {
-  const all = whole(store);
   return approvalModule({
-    store: all,
+    store,
     events,
     clock,
     ids,
-    message: messageModule({ store: all, events, clock, ids }),
-    externalCallers: externalCallerModule({ store: all, clock, ids }),
+    message: messageModule({ store, events, clock, ids }),
+    externalCallers: externalCallerModule({ store, clock, ids }),
   });
 };
 
@@ -296,17 +287,16 @@ export const messageApi = ({
   agents,
   agentsDir,
 }: {
-  store: FeatureDeps["store"];
+  store: Store;
   events: EventPublisher;
   clock: Clock;
   ids: IdGenerator;
   agents: EntityDeps["agents"];
   agentsDir: string;
 }): MessageEntries => {
-  const all = whole(store);
   return messageEntries({
-    message: messageModule({ store: all, events, clock, ids }),
-    store: all,
+    message: messageModule({ store, events, clock, ids }),
+    store,
     agents,
     agentsDir,
     events,
@@ -321,7 +311,7 @@ export const decideApproval = (
     tasks,
     events = new EventBus(),
   }: {
-    store: FeatureDeps["store"];
+    store: Store;
     tasks?: Pick<
       FeatureDeps["tasks"],
       "dismissStaleWaits" | "announceEndedThreads"
@@ -333,7 +323,7 @@ export const decideApproval = (
   reason?: string,
   by: Caller = "human",
 ) => {
-  const all = whole(store);
+  const all = store;
   const message = messageModule({
     store: all,
     events,
@@ -357,14 +347,8 @@ export const decideApproval = (
 };
 
 /** The two task ports a feature cancels through. */
-export const cancellingPorts = (
-  store: FeatureToolRepositories,
-  events?: EventPublisher,
-) => {
-  const { applyTaskChanges, announceEndedThreads } = taskPorts(
-    store as Store,
-    events,
-  );
+export const cancellingPorts = (store: Store, events?: EventPublisher) => {
+  const { applyTaskChanges, announceEndedThreads } = taskPorts(store, events);
   return { applyTaskChanges, announceEndedThreads };
 };
 
@@ -380,7 +364,7 @@ export const featuresApi = ({
     execute: () => Promise.reject(new Error("featuresApi starts no task")),
   },
 }: {
-  store: FeatureDeps["store"];
+  store: Store;
   project: TestProject;
   memoryRoot?: string;
   pluginsFile?: string;
@@ -399,11 +383,15 @@ export const featuresApi = ({
     listSubtasks: new ListSubtasksUseCase(store.tasks),
     listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(store.tasks),
     recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
-    listTasks: new ListTasksUseCase(whole(store).tasks),
+    listTasks: new ListTasksUseCase(store.tasks),
     ...cancellingPorts(store),
     getTask: new GetTaskUseCase(store.tasks),
     createTask,
     noteReviewer,
+    ...noTaskWork,
+    gate: {
+      decide: () => Promise.reject(new Error("featuresApi has no gate")),
+    },
     chargeTask: chargeTaskApi(store),
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(store.tasks),
     listPendingApprovals: new ListPendingApprovalsUseCase(store.approvals),
@@ -413,10 +401,31 @@ export const featuresApi = ({
       clock: systemClock,
       ids: systemIds,
     }).grant,
+    listRejectedApprovals: approvalApi({
+      store,
+      events: new EventBus(),
+      clock: systemClock,
+      ids: systemIds,
+    }).listRejected,
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
 
-export const chargeTaskApi = (store: FeatureDeps["store"]) =>
+/** For a test whose features run no eval: waiting, stopping or messaging is a mistake. */
+export const noTaskWork = {
+  cancelTask: {
+    execute: () => Promise.reject(new Error("no task is stopped here")),
+  },
+  waitForTask: {
+    execute: () => Promise.reject(new Error("no task is waited for here")),
+  },
+  sendMessage: {
+    execute: (): never => {
+      throw new Error("no message is sent here");
+    },
+  },
+};
+
+export const chargeTaskApi = (store: Store) =>
   new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
 
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
@@ -442,6 +451,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
       chargeTask: chargeTaskApi(deps.store),
       listPendingApprovals: approvals.listPending,
       grantApproval: approvals.grant,
+      listRejectedApprovals: approvals.listRejected,
       ...deps,
     }),
     ...deps,

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { EvalRunView } from "../../../src/contract/evals.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { main } from "../../../src/main/cli-main.ts";
 
 let root: string;
@@ -25,7 +25,7 @@ beforeEach(() => {
     "---\nmodel: default\ncan_message: []\n---\nYou are a.\n",
   );
   const db = openDatabase(join(root, "data", "agents.db"));
-  const store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  const store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   const base = {
     suite: "regression",
     kind: "regression" as const,
@@ -36,7 +36,7 @@ beforeEach(() => {
     pid: null,
     host: null,
   };
-  store.createRun({
+  store.evalRuns.create({
     ...base,
     id: "e_1",
     target: "a",
@@ -46,7 +46,7 @@ beforeEach(() => {
     startedAt: "2026-12-19T09:00:00.000Z",
     endedAt: "2026-12-19T09:30:00.000Z",
   });
-  store.createRun({
+  store.evalRuns.create({
     ...base,
     id: "e_2",
     target: "b",
@@ -63,7 +63,7 @@ beforeEach(() => {
     verdict: "pass" | "fail",
     o: { value?: number; reason?: string; grader?: string } = {},
   ) =>
-    store.addResult({
+    store.evalRuns.addResult({
       id: `er_${n++}`,
       runId: "e_1",
       caseId: "add-slugify",

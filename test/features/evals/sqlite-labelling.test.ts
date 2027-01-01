@@ -4,22 +4,23 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V27,
 } from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { seedTask } from "./label-seed.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
@@ -70,7 +71,7 @@ describe("evals migration v27", () => {
   });
 
   it("reads an old label back with no sha and no model", () => {
-    store.addLabel({
+    store.evalLabels.add({
       id: "l1",
       taskId: "t_a",
       rubric: "overall",
@@ -79,8 +80,8 @@ describe("evals migration v27", () => {
       split: "dev",
       at: "2026-12-01T00:00:00.000Z",
     });
-    expect(store.labels("overall")[0]?.rubricSha).toBeUndefined();
-    expect(store.labels("overall")[0]?.model).toBeUndefined();
+    expect(store.evalLabels.list("overall")[0]?.rubricSha).toBeUndefined();
+    expect(store.evalLabels.list("overall")[0]?.model).toBeUndefined();
   });
 
   it("stores the rubric version and model of an agent label and replaces them on a new label", () => {
@@ -90,7 +91,7 @@ describe("evals migration v27", () => {
       by: "eval-labeller",
       split: "dev" as const,
     };
-    store.addLabel({
+    store.evalLabels.add({
       ...base,
       id: "l1",
       verdict: "pass",
@@ -98,14 +99,14 @@ describe("evals migration v27", () => {
       rubricSha: "shaA",
       model: "m1",
     });
-    expect(store.labels("overall")).toEqual([
+    expect(store.evalLabels.list("overall")).toEqual([
       expect.objectContaining({
         verdict: "pass",
         rubricSha: "shaA",
         model: "m1",
       }),
     ]);
-    store.addLabel({
+    store.evalLabels.add({
       ...base,
       id: "l2",
       verdict: "fail",
@@ -113,7 +114,7 @@ describe("evals migration v27", () => {
       rubricSha: "shaB",
       model: "m2",
     });
-    expect(store.labels("overall")).toEqual([
+    expect(store.evalLabels.list("overall")).toEqual([
       expect.objectContaining({
         verdict: "fail",
         rubricSha: "shaB",
@@ -125,7 +126,7 @@ describe("evals migration v27", () => {
 
 describe("labelling settings", () => {
   it("starts with the switch off and the defaults", () => {
-    expect(store.labellingSettings()).toEqual({
+    expect(store.labelJobs.settings()).toEqual({
       enabled: false,
       maxRunning: 2,
       dailyUsd: 5,
@@ -134,46 +135,48 @@ describe("labelling settings", () => {
   });
 
   it("changes only the fields given", () => {
-    const next = store.setLabellingSettings({ enabled: true, dailyUsd: 3 });
+    const next = store.labelJobs.setSettings({ enabled: true, dailyUsd: 3 });
     expect(next).toEqual({
       enabled: true,
       maxRunning: 2,
       dailyUsd: 3,
       taskUsd: 1,
     });
-    expect(store.labellingSettings()).toEqual(next);
+    expect(store.labelJobs.settings()).toEqual(next);
   });
 });
 
 describe("label jobs", () => {
   it("writes a job and reads it by its labelling task", () => {
-    store.insertLabelJob(
+    store.labelJobs.insert(
       job({
         evidence: [{ kind: "result", quote: "done" }],
         rationale: "ok",
       }),
     );
-    expect(store.labelJobByTask("t_label1")).toEqual(
+    expect(store.labelJobs.byTask("t_label1")).toEqual(
       job({ evidence: [{ kind: "result", quote: "done" }], rationale: "ok" }),
     );
-    expect(store.labelJobByTask("t_other")).toBeNull();
+    expect(store.labelJobs.byTask("t_other")).toBeNull();
   });
 
   it("lists jobs oldest first", () => {
-    store.insertLabelJob(job({ id: "lj_2", labelTaskId: "t_l2", attempt: 2 }));
-    store.insertLabelJob(
+    store.labelJobs.insert(
+      job({ id: "lj_2", labelTaskId: "t_l2", attempt: 2 }),
+    );
+    store.labelJobs.insert(
       job({
         id: "lj_1",
         labelTaskId: "t_l1",
         createdAt: "2026-12-23T08:00:00.000Z",
       }),
     );
-    expect(store.labelJobs().map((j) => j.id)).toEqual(["lj_1", "lj_2"]);
+    expect(store.labelJobs.list().map((j) => j.id)).toEqual(["lj_1", "lj_2"]);
   });
 
   it("updates the state, the answer and the end of a job", () => {
-    store.insertLabelJob(job());
-    store.updateLabelJob("lj_1", {
+    store.labelJobs.insert(job());
+    store.labelJobs.update("lj_1", {
       state: "unsure",
       verdict: "unsure",
       rationale: "cannot tell",
@@ -181,7 +184,7 @@ describe("label jobs", () => {
       model: "m1",
       endedAt: "2026-12-24T08:05:00.000Z",
     });
-    expect(store.labelJobByTask("t_label1")).toEqual(
+    expect(store.labelJobs.byTask("t_label1")).toEqual(
       job({
         state: "unsure",
         verdict: "unsure",
@@ -194,25 +197,27 @@ describe("label jobs", () => {
   });
 
   it("rejects a second job for the same task, rubric, version and attempt and keeps the first", () => {
-    store.insertLabelJob(job());
+    store.labelJobs.insert(job());
     expect(() =>
-      store.insertLabelJob(job({ id: "lj_2", labelTaskId: "t_label2" })),
+      store.labelJobs.insert(job({ id: "lj_2", labelTaskId: "t_label2" })),
     ).toThrow();
-    expect(store.labelJobs()).toEqual([job()]);
+    expect(store.labelJobs.list()).toEqual([job()]);
   });
 
   it("allows attempt 2 and a new rubric version for the same item", () => {
-    store.insertLabelJob(job());
-    store.insertLabelJob(job({ id: "lj_2", labelTaskId: "t_l2", attempt: 2 }));
-    store.insertLabelJob(
+    store.labelJobs.insert(job());
+    store.labelJobs.insert(
+      job({ id: "lj_2", labelTaskId: "t_l2", attempt: 2 }),
+    );
+    store.labelJobs.insert(
       job({ id: "lj_3", labelTaskId: "t_l3", rubricSha: "sha2" }),
     );
-    expect(store.labelJobs()).toHaveLength(3);
+    expect(store.labelJobs.list()).toHaveLength(3);
   });
 
   it("rejects a state outside the five", () => {
     expect(() =>
-      store.insertLabelJob(job({ state: "bogus" as LabelJob["state"] })),
+      store.labelJobs.insert(job({ state: "bogus" as LabelJob["state"] })),
     ).toThrow();
   });
 });
@@ -228,10 +233,10 @@ describe("labelling spend", () => {
     taskAt("t_l2", "evals:label", 0.3, "2026-12-24T07:00:00.000Z");
     taskAt("t_l0", "evals:label", 1.0, "2026-12-23T23:00:00.000Z");
     taskAt("t_r1", "evals:run1", 0.7, "2026-12-24T02:00:00.000Z");
-    expect(store.labellingSpend("2026-12-24T00:00:00.000Z")).toBeCloseTo(0.5);
+    expect(store.labelJobs.spend("2026-12-24T00:00:00.000Z")).toBeCloseTo(0.5);
   });
 
   it("is 0 with no labelling task", () => {
-    expect(store.labellingSpend("2026-12-24T00:00:00.000Z")).toBe(0);
+    expect(store.labelJobs.spend("2026-12-24T00:00:00.000Z")).toBe(0);
   });
 });

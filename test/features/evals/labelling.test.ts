@@ -3,20 +3,21 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import {
-  dispatchable,
-  labellingView,
-} from "../../../src/features/evals/app/labelling.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
-import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
+import { dispatchable } from "../../../src/features/evals/domain/model/labelling-item.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
+import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
+import { ListLabellingItemsUseCase } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.use-case.ts";
 import { judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
 const NOW = "2026-12-24T12:00:00.000Z";
 const NEW_SHA = "c".repeat(40);
 
 let db: ReturnType<typeof openDatabase>;
-let store: SqliteEvals;
+let store: EvalsRepository;
 /** The current version of each rubric; null is a rubric with no file. */
 let shas: Record<string, string | null>;
 let held: Set<string>;
@@ -24,27 +25,53 @@ let costs: Map<string, number>;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   shas = {};
   held = new Set();
   costs = new Map();
 });
 afterEach(() => db.close());
 
-const view = (query?: Parameters<typeof labellingView>[1]) =>
-  labellingView(
+type Filter = ConstructorParameters<typeof ListLabellingItemsQuery>[0];
+type Reads = ConstructorParameters<typeof ListLabellingItemsUseCase>;
+
+const view = (filter?: Filter) => {
+  const repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+  const sha = (name: string) =>
+    name in shas ? (shas[name] as string | null) : SHA;
+  const chains = {
+    // A held-out task was requested by a run of the holdout suite.
+    execute: ({ id }: { id: string }) => [
+      {
+        requestedBy: held.has(id) ? "evals:e_h" : "human",
+        costUsd: costs.get(id),
+      },
+    ],
+  } as unknown as Reads[5];
+  return new ListLabellingItemsUseCase(
+    repos.evalLabels,
+    repos.judgedItems,
+    repos.labelJobs,
     {
-      store,
-      clock: { now: () => Date.parse(NOW) },
-      rubricSha: (name: string) =>
-        name in shas ? (shas[name] as string | null) : SHA,
-      heldOut: (taskId: string) => held.has(taskId),
-      taskCost: (taskId: string) => costs.get(taskId) ?? null,
-      labeller: (agent: string) =>
-        agent === "eval-labeller" || agent === "eval-labeller-sonnet",
-    },
-    query,
-  );
+      find: (name: string) => {
+        const found = sha(name);
+        return found === null ? null : { name, sha: found };
+      },
+    } as unknown as Reads[3],
+    repos.evalTasks,
+    chains,
+    new IsHeldOutUseCase(chains, {
+      get: () => ({ suite: "holdout" }),
+    } as unknown as ConstructorParameters<typeof IsHeldOutUseCase>[1]),
+    {
+      execute: ({ id }: { id: string }) =>
+        id === "eval-labeller" || id === "eval-labeller-sonnet"
+          ? { id, labelsEvals: true }
+          : null,
+    } as unknown as Reads[7],
+    { now: () => Date.parse(NOW) },
+  ).execute(new ListLabellingItemsQuery(filter));
+};
 
 const item = (taskId: string, rubric = "overall") =>
   view().items.find((i) => i.taskId === taskId && i.rubric === rubric);
@@ -83,7 +110,7 @@ function job(taskId: string, o: Partial<LabelJob> = {}): LabelJob {
     endedAt: null,
     ...o,
   };
-  store.insertLabelJob(j);
+  store.labelJobs.insert(j);
   return j;
 }
 
@@ -93,7 +120,7 @@ function label(
   verdict: "pass" | "fail" = "pass",
   rubricSha = SHA,
 ): void {
-  store.addLabel({
+  store.evalLabels.add({
     id: `l_${taskId}_${by}`,
     taskId,
     rubric: "overall",
@@ -358,7 +385,7 @@ describe("human label over the agent's", () => {
     label("t_a", "human", "fail");
     expect(item("t_a")?.label?.by).toBe("human");
 
-    store.updateLabelJob(running.id, { state: "labelled", verdict: "pass" });
+    store.labelJobs.update(running.id, { state: "labelled", verdict: "pass" });
     label("t_a", "eval-labeller", "pass");
 
     expect(item("t_a")).toMatchObject({
@@ -372,7 +399,7 @@ describe("human label over the agent's", () => {
     const running = job("t_a");
     label("t_a", "human", "fail");
 
-    store.updateLabelJob(running.id, { state: "failed", error: "boom" });
+    store.labelJobs.update(running.id, { state: "failed", error: "boom" });
 
     expect(item("t_a")).toMatchObject({
       state: "labelled",
@@ -476,7 +503,7 @@ describe("labelling view", () => {
   });
 
   it("gives the settings and what labelling spent since UTC midnight against the cap", () => {
-    store.setLabellingSettings({ dailyUsd: 3 });
+    store.labelJobs.setSettings({ dailyUsd: 3 });
     const spent = (id: string, cost: number, created: string): void => {
       seedTask(db, id, { by: "evals:label", created });
       db.prepare("UPDATE tasks SET cost_usd = ? WHERE id = ?").run(cost, id);

@@ -5,30 +5,50 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import type {
-  ResultRecord,
-  RunRecord,
-} from "../../../src/features/evals/ports/store.ts";
+import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-task-chain.port.ts";
+import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
+import {
+  GET_EVAL_RUN,
+  GET_TASK_TRACE,
+} from "../../../src/features/evals/adapters/in/turn/run.tools.ts";
+import {
+  GET_SCORECARD,
+  GET_SELF_MEASURES,
+  SAMPLE_TASKS,
+} from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalResult as ResultRecord } from "../../../src/features/evals/domain/model/eval-result.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
+import { GetEvalRunUseCase } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.use-case.ts";
+import { GetTaskTraceUseCase } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
+import { ListEvalRunsUseCase } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.use-case.ts";
 import type {
   FeatureAction,
   FeatureTool,
 } from "../../../src/features/types.ts";
+import { runsContext } from "../../support/eval-run-tools.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let evals: SqliteEvals;
+let evals: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
+  evals = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
 const tool = (name: string): FeatureTool => {
-  const t = EVALS_TEAM_TOOLS.find((x) => x.name === name);
+  const t = [
+    GET_EVAL_RUN,
+    GET_TASK_TRACE,
+    GET_SCORECARD,
+    SAMPLE_TASKS,
+    GET_SELF_MEASURES,
+  ].find((x) => x.name === name);
   if (!t) throw new Error(`no tool ${name}`);
   return t;
 };
@@ -94,11 +114,28 @@ function ctx(): ChainContext {
     }
     return out;
   };
-  return {
-    spec: { id: "eval-designer" },
-    clock: { now: () => Date.parse(NOW) },
-    store: { tasks: { get, chain }, evals },
-  } as unknown as ChainContext;
+  const { evalRuns, evalTasks, evalLabels, judgedItems } =
+    sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+  const findTaskChain = {
+    execute: ({ id }: FindTaskChainQuery) =>
+      chain(id) as ReturnType<FindTaskChainPort["execute"]>,
+  };
+  return runsContext(
+    {
+      listEvalRuns: new ListEvalRunsUseCase(evalRuns),
+      getEvalRun: new GetEvalRunUseCase(evalRuns, evalLabels, judgedItems),
+      getTaskTrace: new GetTaskTraceUseCase(
+        findTaskChain,
+        evalTasks,
+        new IsHeldOutUseCase(findTaskChain, evalRuns),
+      ),
+    },
+    {
+      spec: { id: "eval-designer" },
+      clock: { now: () => Date.parse(NOW) },
+      store: { tasks: { get, chain }, evals },
+    },
+  );
 }
 
 const run = (o: Partial<RunRecord> = {}): RunRecord => ({
@@ -139,9 +176,9 @@ const result = (o: Partial<ResultRecord>): ResultRecord => ({
 
 function seedRun(suite: string) {
   task("t_trial", { requestedBy: "evals:e_1" });
-  evals.createRun(run({ suite }));
-  evals.addResult(result({}));
-  evals.addResult(
+  evals.evalRuns.create(run({ suite }));
+  evals.evalRuns.addResult(result({}));
+  evals.evalRuns.addResult(
     result({
       dimension: "policy",
       grader: "code:policy",
@@ -149,7 +186,7 @@ function seedRun(suite: string) {
       value: 0,
     }),
   );
-  evals.addResult(
+  evals.evalRuns.addResult(
     result({
       dimension: "trial",
       grader: "runner:trial",

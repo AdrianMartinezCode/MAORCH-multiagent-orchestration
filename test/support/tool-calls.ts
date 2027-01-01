@@ -16,12 +16,14 @@ import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-la
 import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTaskEventsOfTypeUseCase } from "../../src/core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
+import type { FeatureUseCases } from "../../src/features/types.ts";
 import {
   type DecideToolUseModuleDeps,
   decideToolUseModule,
 } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
-import { cancellingPorts } from "./tasks.ts";
+import type { Store } from "../../src/ports/store/store.ts";
+import { cancellingPorts, noTaskWork } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
   deps: D,
@@ -30,35 +32,40 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
   ...decideToolUseModule(deps),
 });
 
-export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
+export const withToolCalls = <
+  D extends Omit<RunToolCallDeps, "features"> & { store: Store },
+>(
   deps: D,
-): D & { runToolCall: RunToolCallPort } => ({
-  ...deps,
-  runToolCall: new RunToolCallUseCase({
-    features: featureUseCases({
-      findTaskChain: new FindTaskChainUseCase(deps.store.tasks),
-      findThreadTask: new FindThreadTaskUseCase(deps.store.tasks),
-      listRecentTasks: new ListRecentTasksUseCase(deps.store.tasks),
-      listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
-      listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(deps.store.tasks),
-      recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
-      listTasks: deps.tasks.listTasks,
-      ...cancellingPorts(deps.store),
-      getTask: new GetTaskUseCase(deps.store.tasks),
-      // The tools of a turn start no task through a feature.
-      createTask: {
-        execute: () =>
-          Promise.reject(new Error("withToolCalls starts no task")),
-      },
-      chargeTask: new ChargeTaskUseCase(
-        deps.store.tasks,
-        new SqliteUnitOfWork(deps.store),
-      ),
-      listLatestTaskEvents: new ListLatestTaskEventsUseCase(deps.store.tasks),
-      listPendingApprovals: deps.approvals.listPending,
-      grantApproval: deps.approvals.grant,
-      ...deps,
-    }),
+  /** Replaces what a test fakes of the features' use cases. */
+  fake: (features: FeatureUseCases) => FeatureUseCases = (f) => f,
+): D & { runToolCall: RunToolCallPort } => {
+  const built = featureUseCases({
+    findTaskChain: new FindTaskChainUseCase(deps.store.tasks),
+    findThreadTask: new FindThreadTaskUseCase(deps.store.tasks),
+    listRecentTasks: new ListRecentTasksUseCase(deps.store.tasks),
+    listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(deps.store.tasks),
+    recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+    listTasks: deps.tasks.listTasks,
+    ...cancellingPorts(deps.store),
+    getTask: new GetTaskUseCase(deps.store.tasks),
+    ...noTaskWork,
+    // The tools of a turn start no task through a feature.
+    createTask: {
+      execute: () => Promise.reject(new Error("withToolCalls starts no task")),
+    },
+    chargeTask: new ChargeTaskUseCase(
+      deps.store.tasks,
+      new SqliteUnitOfWork(deps.store),
+    ),
+    listLatestTaskEvents: new ListLatestTaskEventsUseCase(deps.store.tasks),
+    listPendingApprovals: deps.approvals.listPending,
+    grantApproval: deps.approvals.grant,
+    listRejectedApprovals: deps.approvals.listRejected,
     ...deps,
-  }),
-});
+  });
+  return {
+    ...deps,
+    runToolCall: new RunToolCallUseCase({ features: fake(built), ...deps }),
+  };
+};

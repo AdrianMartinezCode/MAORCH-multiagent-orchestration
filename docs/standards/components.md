@@ -32,8 +32,10 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **Port** (in) | The use case as others see it | `CreateTaskPort` |
 | **UseCase** | One thing the application does: the steps, in order | `CreateTaskUseCase` |
 | **Process** | Something that runs until stopped. Only in `engine/` | `DispatcherProcess`, `WatchdogProcess` |
-| **Registry** | What is alive in this process now, in memory, gone after a restart. Only in `engine/` | `RunningTurnRegistry`, `OpenTurnRegistry` |
+| **Registry** | What is alive in this process now, in memory, gone after a restart. Only in `engine/`, but for `EvalRunRegistry` (below) | `RunningTurnRegistry`, `OpenTurnRegistry` |
 | **Tracker** | Adds up what one turn reports while it runs. Its runner makes it and drops it; nobody shares it, and the time comes in as a function. Only for a turn | `MetricsTracker` |
+
+One written exception: evals is the one feature that runs work of its own beyond a call (a suite run goes on after its start has answered), so its registry, `EvalRunRegistry`, lives with the command that fills it, `features/evals/commands/start-eval-run/eval-run.registry.ts`. No other registry outside `engine/`.
 
 ## In the adapters
 

@@ -37,7 +37,7 @@ const forTurn = (
   store: Store,
   thread: string,
   memoryRoot: string,
-): AgentSpec => withTurnContext(spec, store, thread, memoryRoot);
+): AgentSpec => withTurnContext(spec, store.tasks, thread, memoryRoot);
 // ---------------------------------------------------------------------------
 
 const BASE = "http://127.0.0.1:7777";

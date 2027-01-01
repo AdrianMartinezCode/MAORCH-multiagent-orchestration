@@ -1,16 +1,14 @@
 // Labelling across rubric versions: CURRENT is the loaded rubric's version, SHA
 // and OLDER are earlier ones.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import {
-  SUBMIT_LABEL,
-  setLabelDeps,
-} from "../../../src/features/evals/adapters/in/mcp/label-tools.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
-import { itemState } from "../../../src/features/evals/domain/labelling.ts";
-import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import { SUBMIT_LABEL } from "../../../src/features/evals/adapters/in/turn/label.tools.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
+import { itemState } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
+  builtUseCases,
   CURRENT,
   deps,
   end,
@@ -28,7 +26,6 @@ import { SHA } from "./label-seed.ts";
 const OLDER = "0".repeat(40);
 
 beforeEach(reset);
-afterEach(() => setLabelDeps(null));
 
 /** A job of t_a, with its labelling task. */
 function job(
@@ -40,7 +37,7 @@ function job(
     agent: "eval-labeller",
     input: "Label item t_a:overall.",
   });
-  store.evals.insertLabelJob({
+  store.labelJobs.insert({
     id: "lj_old",
     taskId: "t_a",
     rubric: "overall",
@@ -58,7 +55,7 @@ function job(
   });
 }
 function agentLabel(rubricSha: string): void {
-  store.evals.addLabel({
+  store.evalLabels.add({
     id: "l_agent",
     taskId: "t_a",
     rubric: "overall",
@@ -154,17 +151,11 @@ describe("submit_label from a job at an older version", () => {
       },
     });
     if ("error" in made) throw new Error(made.error);
-    const { agents, projectRoot, ids, clock } = deps();
     const ctx = {
       spec: { id: "eval-labeller", labelsEvals: true },
       trigger: { thread: "task:t_label" },
-      store,
-      agents,
-      projectRoot,
-      ids,
-      clock,
+      features: { evals: builtUseCases(deps()) },
     } as unknown as ChainContext;
-    setLabelDeps({ store });
     const out = await SUBMIT_LABEL.execute(
       made.action,
       ctx,
@@ -179,10 +170,10 @@ describe("submit_label from a job at an older version", () => {
     job(SHA, "working", "t_label");
     agentLabel(CURRENT);
     await submit();
-    expect(store.evals.labels("overall")).toMatchObject([
+    expect(store.evalLabels.list("overall")).toMatchObject([
       { verdict: "fail", rubricSha: CURRENT },
     ]);
-    expect(store.evals.labelJobByTask("t_label")?.state).toBe("labelled");
+    expect(store.labelJobs.byTask("t_label")?.state).toBe("labelled");
   });
 
   it("replaces an agent label when none is of the current version", async () => {
@@ -190,9 +181,9 @@ describe("submit_label from a job at an older version", () => {
     job(SHA, "working", "t_label");
     agentLabel(OLDER);
     await submit();
-    expect(store.evals.labels("overall")).toMatchObject([
+    expect(store.evalLabels.list("overall")).toMatchObject([
       { verdict: "pass", rubricSha: SHA },
     ]);
-    expect(store.evals.labelJobByTask("t_label")?.state).toBe("labelled");
+    expect(store.labelJobs.byTask("t_label")?.state).toBe("labelled");
   });
 });

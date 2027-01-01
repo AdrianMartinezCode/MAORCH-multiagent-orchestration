@@ -3,16 +3,17 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
@@ -36,8 +37,9 @@ function task(
   );
 }
 
-const ids = (scope: Parameters<SqliteEvals["scorecardFacts"]>[0]) =>
-  store.scorecardFacts(scope).map((f) => f.id);
+const ids = (
+  scope: Parameters<EvalsRepository["scorecardFacts"]["facts"]>[0],
+) => store.scorecardFacts.facts(scope).map((f) => f.id);
 
 describe("scorecards leave out eval trials", () => {
   it("a running trial task (requested_by evals:*, no result row yet) is not counted", () => {
@@ -80,9 +82,9 @@ describe("scorecards leave out eval trials", () => {
 describe("the verdict cache query", () => {
   const row = (
     id: string,
-    o: Partial<Parameters<SqliteEvals["addResult"]>[0]> = {},
+    o: Partial<Parameters<EvalsRepository["evalRuns"]["addResult"]>[0]> = {},
   ) =>
-    store.addResult({
+    store.evalRuns.addResult({
       id,
       runId: null,
       caseId: "c",
@@ -99,7 +101,12 @@ describe("the verdict cache query", () => {
       ...o,
     });
   const hit = () =>
-    store.cachedVerdict("judge:overall@abc", "t_1", "groq-oss", "h1");
+    store.judgedItems.cachedVerdict(
+      "judge:overall@abc",
+      "t_1",
+      "groq-oss",
+      "h1",
+    );
 
   it("finds the row of the same grader, task, model and result hash", () => {
     row("er_1");
@@ -109,16 +116,36 @@ describe("the verdict cache query", () => {
   it("misses on another grader sha, task, model or result hash", () => {
     row("er_1");
     expect(
-      store.cachedVerdict("judge:overall@def", "t_1", "groq-oss", "h1"),
+      store.judgedItems.cachedVerdict(
+        "judge:overall@def",
+        "t_1",
+        "groq-oss",
+        "h1",
+      ),
     ).toBeNull();
     expect(
-      store.cachedVerdict("judge:overall@abc", "t_2", "groq-oss", "h1"),
+      store.judgedItems.cachedVerdict(
+        "judge:overall@abc",
+        "t_2",
+        "groq-oss",
+        "h1",
+      ),
     ).toBeNull();
     expect(
-      store.cachedVerdict("judge:overall@abc", "t_1", "other", "h1"),
+      store.judgedItems.cachedVerdict(
+        "judge:overall@abc",
+        "t_1",
+        "other",
+        "h1",
+      ),
     ).toBeNull();
     expect(
-      store.cachedVerdict("judge:overall@abc", "t_1", "groq-oss", "h2"),
+      store.judgedItems.cachedVerdict(
+        "judge:overall@abc",
+        "t_1",
+        "groq-oss",
+        "h2",
+      ),
     ).toBeNull();
   });
 

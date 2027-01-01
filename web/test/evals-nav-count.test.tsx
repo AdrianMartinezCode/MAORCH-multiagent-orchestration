@@ -12,7 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LabellingItem } from "../../src/features/evals/domain/labelling.ts";
+import type { LabellingItem } from "../../src/features/evals/domain/model/labelling-item.ts";
 import { App } from "../src/App.tsx";
 
 class FakeSource {

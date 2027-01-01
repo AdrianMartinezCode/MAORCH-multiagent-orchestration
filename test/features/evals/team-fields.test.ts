@@ -9,7 +9,7 @@ import { defineFeature } from "../../../src/features/adapter-types.ts";
 import {
   EVAL_PROFILE,
   EVAL_PROFILE_TEAM,
-} from "../../../src/features/evals/app/field.ts";
+} from "../../../src/features/evals/domain/model/eval-role.ts";
 import {
   buildRegistry,
   RegistryError,

@@ -1,0 +1,40 @@
+# What behaves differently after the migration
+
+The migration moves code; it does not change what the system does. These are the small differences found and accepted on the way, by epic. Everything else is meant to be as before.
+
+## E5: messages, schedules, subscriptions
+
+- `POST /api/messages` answers 500, not 400, when it fails for an unexpected reason.
+- `subscribe` refuses `level: null`.
+- A schedule's warning is written after its clock is stored.
+- A stored `task:` thread with no id is ignored.
+
+## E6: gate
+
+- `PUT /api/settings/gate-traces` answers 500, not 400, when it fails for an unexpected reason.
+- `gate trace <id>` of a decision without a trace also reads the trace settings.
+
+## E7: turns and engine
+
+- The error text differs when the decision of a tool use is missing.
+- Releasing a turn always has a transaction of its own; cancelling a thread is one transaction.
+- `get_task` inside a turn reads the whole chain of parents.
+
+## E8: memory, feedback, plans, workflows, plugins
+
+- A plan and its event are stored in one transaction.
+- A bug or a file error inside a plan or workflow tool is reported as a failure, not shown to the agent as `error: ...`.
+- Any refusal of the domain inside a feedback tool is shown as `error: ...`.
+- `feedback reactions cap|model` exits 1, not 2, when saving fails for another reason than a wrong value.
+- "The daily cap is reached" is remembered per instance of the server.
+- The sandbox scripts have no reaction reader and no note reviewer, so they do not call `claude` for these.
+- `CLAUDE_CONFIG_DIR` is read at each use; `pnpm cli workflows` also reads tasks; `GET /api/agents` reads each attached workflow folder once per request.
+
+## E9: evals
+
+- Cancelling a run that has ended is refused; before, it was ignored.
+- `list_label_queue`, `get_calibration` and `list_reports` ignore arguments they do not declare, and do not write them to the audit.
+- `evals scorecard` checks `--since` before it loads the agents.
+- The scorecard tools show any refusal of the domain as `error: ...`.
+- Reports of the daily signal check are timed by the server's clock.
+- Refusals that the real server could never give are gone: "no judge configured", "a run cannot take a ref here", "runs cannot be started from here", "labels cannot be recorded from here".

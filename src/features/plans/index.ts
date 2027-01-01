@@ -86,7 +86,7 @@ export const plans = defineFeature({
   id: "plans",
   tools: PLAN_TOOLS,
   workflowKinds: {
-    adaptive: ({ store }) => new SqliteAdaptiveWorkflowKindReader(store),
+    adaptive: (deps) => new SqliteAdaptiveWorkflowKindReader(deps),
   },
   migrations: [PLANS_MIGRATION],
   stores: (db) => ({ plans: new SqlitePlanRepository(db) }),

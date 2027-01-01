@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EvalReportView } from "../../src/contract/evals.ts";
-import type { LabellingItem } from "../../src/features/evals/domain/labelling.ts";
+import type { LabellingItem } from "../../src/features/evals/domain/model/labelling-item.ts";
 import { EvalsView } from "../src/components/EvalsView.tsx";
 import { markSeen } from "../src/evalsSeen.ts";
 import type { TeamView } from "../src/wire.ts";
