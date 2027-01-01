@@ -9,6 +9,7 @@ import { ListRejectedApprovalsQuery } from "../../../../core/approval/queries/li
 import { ProposalRefusedError } from "../../domain/errors/proposal-refused.error.ts";
 import {
   type CaseChanges,
+  caseRefusal,
   pinCaseChanges,
 } from "../../domain/model/case-changes.ts";
 import {
@@ -58,13 +59,15 @@ export class PrepareProposalsUseCase implements PrepareProposalsPort {
   }
 
   private pinned(asked: CaseChanges, proposals: number): CaseChanges {
-    const pinned = pinCaseChanges(
-      asked,
-      this.caseBranch.changes(asked.branch),
-      (commit, path) => this.caseBranch.contentError(commit, path),
-    );
+    const pinned = pinCaseChanges(asked, this.caseBranch.changes(asked.branch));
     if ("error" in pinned) throw new ProposalRefusedError(pinned.error);
     const { commit } = pinned.caseChanges;
+    for (const path of pinned.toParse) {
+      const problem = this.caseBranch.contentError(commit, path);
+      if (problem !== null) {
+        throw new ProposalRefusedError(caseRefusal(problem));
+      }
+    }
     if (proposals === 0 && this.rejected(commit)) {
       throw new ProposalRefusedError(rejectedCommitProblem(commit));
     }
