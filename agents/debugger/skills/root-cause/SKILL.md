@@ -51,7 +51,7 @@ When it worked before: find the change that broke it. You have no `git bisect` o
 
 1. Turn the minimal reproduction into a failing test at a seam where the real bug pattern happens (`shared:test-driven-development`). Run it and see it fail with the symptom. If no seam can show the bug, say that in the report: the design is hiding it.
 2. Make one change, at the source you found. No tidying, no "while I am here".
-3. The test passes; the original loop is green again; the full suite is run (`shared:verification-before-completion`).
+3. The test passes and the original loop is green again. A turn is stopped after 15 minutes, and a task fails on its second stop: once the reproduction test, the targeted tests and the typecheck pass, and the lines of point 4 are gone, commit the test and the fix in the repo's commit style (`shared:verification-before-completion`). Then run the full test command at most once, and not at all if the caller says they run it. Do not start it again if it is cut. Report right after, saying what you did not run.
 4. Remove every `[DEBUG-` line (`git grep` the prefix) and any throwaway file.
 5. Look for the same pattern elsewhere (`git grep`) and list it under related risks; fix only what the task names.
 
