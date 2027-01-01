@@ -2,6 +2,7 @@
 // `eval_results`. What the numbers mean is decided in domain/model/scorecard.ts; this
 // file only selects and counts.
 import type Database from "better-sqlite3";
+import type { TaskState } from "../../../../../core/task/domain/model/task-state.ts";
 import type {
   FactRating,
   SampledGrade,
@@ -83,7 +84,7 @@ const FACTS_GIVEN_EVAL_TASKS_SQL = factsSql(GIVEN_EVAL_TASKS);
 type Row = {
   id: string;
   agent: string;
-  state: string;
+  state: TaskState;
   created_at: string;
   updated_at: string;
   cost_usd: number;

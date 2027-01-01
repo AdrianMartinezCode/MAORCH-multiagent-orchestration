@@ -1,13 +1,15 @@
 // The code graders of a trial (ADR 0162 §4): pure checks over what a trial left
 // behind. The `run` check needs a command run, so the `run-trial` use case does
 // that one; everything else is here.
+import { Task } from "../../../../core/task/domain/model/task.ts";
+import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
 import type { Check } from "./case.ts";
 import type { Verdict } from "./stats.ts";
 
 /** What a finished trial left, counted by the runner from the stores and git. */
 export type TrialFacts = {
   /** The task's final state, or the one it was left in. */
-  state: string;
+  state: TaskState;
   result: string | null;
   costUsd: number;
   /** Committed turns of the task's own agent. */
@@ -32,8 +34,6 @@ export type Grade = {
   grader: string;
   reason: string;
 };
-
-const FINAL = ["completed", "failed", "canceled"];
 
 const grade = (
   dim: string,
@@ -93,7 +93,7 @@ export function gradeCheck(check: Check, f: TrialFacts): Grade {
   const { dim } = check;
   switch (check.kind) {
     case "state": {
-      if (!FINAL.includes(f.state)) {
+      if (!Task.isFinal(f.state)) {
         return grade(dim, "state", "unknown", `task is ${f.state}`);
       }
       const ok = f.state === check.state;
