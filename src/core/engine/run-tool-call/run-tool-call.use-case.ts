@@ -13,10 +13,7 @@ import {
 } from "../tool-call/plugins-env.ts";
 import { runTool } from "../tool-call/run-tool.ts";
 import type { ToolCallContext } from "../tool-call/tool-call-context.ts";
-import type {
-  RunToolCallCommand,
-  ToolScope,
-} from "./run-tool-call.command.ts";
+import type { RunToolCallCommand, ToolScope } from "./run-tool-call.command.ts";
 import type { RunToolCallPort } from "./run-tool-call.port.ts";
 import type { Effects } from "./turn-effects.ts";
 
