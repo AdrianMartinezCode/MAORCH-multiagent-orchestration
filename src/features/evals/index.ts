@@ -179,7 +179,7 @@ export const evals = defineFeature({
     // A restart asked for waits for the runs this server works on (ADR 0091).
     restart.holdWhile(() => liveRunsHold(countLiveRuns));
     // The daily signal check opens reports for what the scorecards and runs show (ADR 0173 §8).
-    startSignalCheck(deps);
+    startSignalCheck(deps.features.evals.scorecards.checkSignals, deps.clock);
     // Automatic labelling: a tick now and every 5 minutes; off until switched on.
     startLabelling(deps.features.evals.labelling.dispatchLabelling, deps.clock);
   },

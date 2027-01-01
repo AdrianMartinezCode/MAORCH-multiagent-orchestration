@@ -13,8 +13,8 @@ import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
-import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import { REPORT_BEHAVIOUR } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import { CheckSignalsCommand } from "../../../src/features/evals/commands/check-signals/check-signals.command.ts";
 import { REPORTS_PER_TASK } from "../../../src/features/evals/domain/model/report.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import {
@@ -431,6 +431,10 @@ describe("the automatic trigger: the daily signal check", () => {
         events: { publish: (e: unknown) => void events.push(e) },
       }),
     }) as unknown as FeatureDeps;
+  const checkSignals = (now: number) =>
+    deps(now).features.evals.scorecards.checkSignals.execute(
+      new CheckSignalsCommand(now),
+    );
 
   it("opens one system report for two bad ratings in a week, and none the second time", () => {
     task("t_b1", "builder", "human");
@@ -442,7 +446,7 @@ describe("the automatic trigger: the daily signal check", () => {
     // The tasks were made just now; the check runs a day later.
     const day = Date.now() + 86_400_000;
 
-    const first = checkSignals(deps(day), day);
+    const first = checkSignals(day);
     expect(first).toHaveLength(1);
     const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
@@ -460,7 +464,7 @@ describe("the automatic trigger: the daily signal check", () => {
     // A quiet target's doubt waits for the weekly review: nothing is started.
     expect(events).toEqual([]);
 
-    expect(checkSignals(deps(day + 3_600_000), day + 3_600_000)).toEqual([]);
+    expect(checkSignals(day + 3_600_000)).toEqual([]);
     expect(store.evalReports.list({})).toHaveLength(1);
   });
 
@@ -470,7 +474,7 @@ describe("the automatic trigger: the daily signal check", () => {
     rate("t_b1", "bad");
     rate("t_b2", "good");
     const now = Date.now() + 3_600_000;
-    expect(checkSignals(deps(now), now)).toEqual([]);
+    expect(checkSignals(now)).toEqual([]);
     expect(store.evalReports.list({})).toEqual([]);
   });
 });

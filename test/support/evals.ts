@@ -7,6 +7,7 @@ import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { evalReportsModule } from "../../src/features/evals/eval-reports.module.ts";
+import { evalScorecardsModule } from "../../src/features/evals/eval-scorecards.module.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
@@ -25,24 +26,40 @@ export const evalsFeatures = ({
   events?: EventPublisher;
   ids?: IdGenerator;
 }) => {
-  const { agents, projectRoot } = projectDeps(project);
-  return {
-    evals: evalReportsModule({
-      evalReports: store.evalReports,
-      evalTasks: store.evalTasks,
-      evalFindings: store.evalFindings,
+  const { agents, agentsDir, projectRoot } = projectDeps(project);
+  const reports = evalReportsModule({
+    evalReports: store.evalReports,
+    evalTasks: store.evalTasks,
+    evalFindings: store.evalFindings,
+    evalRuns: store.evalRuns,
+    evalProposals: store.evalProposals,
+    unitOfWork: new SqliteUnitOfWork(store),
+    findAgent: agents.find,
+    loadTeams: agents.loadTeams,
+    listRejectedApprovals: { execute: () => [] },
+    applyTaskChanges: taskPorts(store).applyTaskChanges,
+    findTaskChain: new FindTaskChainUseCase(store.tasks),
+    projectRoot,
+    ids,
+    clock,
+    events,
+  });
+  const scorecards = evalScorecardsModule(
+    {
+      scorecardFacts: store.scorecardFacts,
       evalRuns: store.evalRuns,
+      evalReports: store.evalReports,
+      evalFindings: store.evalFindings,
       evalProposals: store.evalProposals,
-      unitOfWork: new SqliteUnitOfWork(store),
-      findAgent: agents.find,
+      evalLabels: store.evalLabels,
+      judgedItems: store.judgedItems,
+      listAgentSpecs: agents.listSpecs,
       loadTeams: agents.loadTeams,
-      listRejectedApprovals: { execute: () => [] },
-      applyTaskChanges: taskPorts(store).applyTaskChanges,
-      findTaskChain: new FindTaskChainUseCase(store.tasks),
+      listPlugins: { execute: () => ({ plugins: [], errors: [] }) },
       projectRoot,
-      ids,
-      clock,
-      events,
-    }),
-  };
+      agentsDir,
+    },
+    reports.reports,
+  );
+  return { evals: { ...reports, scorecards } };
 };
