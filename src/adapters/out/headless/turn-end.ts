@@ -2,11 +2,12 @@
 
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
+import { FailTurnCommand } from "../../../core/engine/fail-turn/fail-turn.command.ts";
+import type { FailTurnPort } from "../../../core/engine/fail-turn/fail-turn.port.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import { whenFree } from "../../../core/engine/when-free.ts";
-import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
@@ -50,15 +51,15 @@ export function releaseOpenTurn(
   );
 }
 
-/** Fails the message for good: a retry would meet the same. */
-export async function failTurn(
-  messages: Pick<MessageQueue, "fail">,
+/** Failed for good, as a retry would meet the same, or left cancelled. */
+export function failOpenTurn(
+  failTurn: FailTurnPort,
   clock: Clock,
-  messageId: Parameters<MessageQueue["fail"]>[0],
-  error: string,
+  ...command: ConstructorParameters<typeof FailTurnCommand>
 ): Promise<TurnResult> {
-  await whenFree(clock, "fail turn", () => messages.fail(messageId, error));
-  return { status: "failed", error };
+  return whenFree(clock, "fail turn", () =>
+    failTurn.execute(new FailTurnCommand(...command)),
+  );
 }
 
 export async function clearSession(

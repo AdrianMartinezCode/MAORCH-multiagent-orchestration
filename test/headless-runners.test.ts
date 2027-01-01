@@ -452,19 +452,20 @@ describe("AntigravityRunner, a turn that does not end well", () => {
     expectClosed(spawnTokens()[0]);
   });
 
-  it("releases instead of failing a permanent failure of a message it no longer claims", async () => {
+  it("reports cancelled instead of failing a permanent failure of a message it no longer claims", async () => {
     const config = join(root, "home", ".gemini", "config");
     mkdirSync(config, { recursive: true });
     writeFileSync(join(config, "hooks.json"), "{}");
-    const { released, releaseTurn } = watchedRelease();
     const fail = vi.spyOn(store, "fail");
     const msg = send();
     const agent = loadAgents(agentsDir).find((a) => a.id === "coder");
     if (!agent) throw new Error("no coder");
-    await runner({}, { releaseTurn }).deliver(msg, agent);
+    const outcome = await runner({}).deliver(msg, agent);
     expect(fail).not.toHaveBeenCalled();
-    expect(released).toHaveLength(1);
-    expect(released[0]?.error).toContain("refusing to start agy");
+    expect(outcome).toMatchObject({
+      status: "cancelled",
+      error: expect.stringContaining("refusing to start agy"),
+    });
     expect(store.get(msg.id)?.status).toBe("queued");
   });
 

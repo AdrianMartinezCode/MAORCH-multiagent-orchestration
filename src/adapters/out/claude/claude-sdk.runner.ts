@@ -9,12 +9,12 @@ import type { AgentRunner } from "../../../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
+import type { FailTurnPort } from "../../../core/engine/fail-turn/fail-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import { whenFree } from "../../../core/engine/when-free.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
-import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { isRecord } from "../../../core/shared/is-record.ts";
@@ -35,7 +35,7 @@ import { timeoutNotesFor } from "../headless/resume-note.ts";
 import {
   clearSession,
   commitOpenTurn,
-  failTurn,
+  failOpenTurn,
   releaseOpenTurn,
 } from "../headless/turn-end.ts";
 import { claudeEnv, claudePrompt, claudeSystemPrompt } from "./args.ts";
@@ -82,7 +82,6 @@ type SdkTurn = {
 export class ClaudeSdkRunner implements AgentRunner {
   constructor(
     private readonly settings: ClaudeSdkSettings,
-    private readonly messages: Pick<MessageQueue, "fail">,
     /** Whole, since the features' context of a turn reads it (ADR 0132). */
     private readonly tasks: TaskRepository,
     private readonly sessions: Pick<
@@ -95,6 +94,7 @@ export class ClaudeSdkRunner implements AgentRunner {
     private readonly decideToolUse: DecideToolUsePort,
     private readonly commitTurn: CommitTurnPort,
     private readonly releaseTurn: ReleaseTurnPort,
+    private readonly failTurn: FailTurnPort,
     private readonly chargeTask: ChargeTaskPort,
     private readonly clock: Clock,
     private readonly events?: EventPublisher,
@@ -283,9 +283,11 @@ export class ClaudeSdkRunner implements AgentRunner {
     const { message } = open;
     const { result } = stream;
     const error = failure(stops.reason(), thrown, result);
-    if (result?.reason === BUDGET_SPENT || result?.reason === REFUSED) {
+    const final = result?.reason === BUDGET_SPENT || result?.reason === REFUSED;
+    // The result may be of the run before the one that was stopped.
+    if (final && !stops.reason()) {
       // Retrying would spend more of a budget that is gone, or be refused again.
-      return failTurn(this.messages, this.clock, message.id, error);
+      return failOpenTurn(this.failTurn, this.clock, message, error);
     }
     if (session && error.includes(MISSING_SESSION)) {
       const { sessions, clock } = this;

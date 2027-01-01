@@ -17,6 +17,10 @@ import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import {
+  CANCELLED,
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { claudeSdkRunnerModule } from "../src/main/headless-runners.module.ts";
@@ -123,7 +127,10 @@ const useTool = (
     { signal: new AbortController().signal },
   );
 
-function setup(script: Script, opts: { timeoutMs?: number } = {}) {
+function setup(
+  script: Script,
+  opts: { timeoutMs?: number; cancels?: RunningTurnRegistry } = {},
+) {
   const { fn, calls } = fakeQuery(script);
   const { gate } = prolog(agentsDir);
   const { "claude-sdk": runner } = claudeSdkRunnerModule(
@@ -151,6 +158,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     runners: { "claude-sdk": runner },
     gate,
     onTurn: (o) => outcomes.push(o),
+    cancels: opts.cancels,
   });
   return { dispatcher, calls, outcomes };
 }
@@ -413,6 +421,80 @@ describe("Agent SDK runner (ADR 0068)", () => {
       state: "completed",
       result: "Partial report: two parts missing.",
     });
+  });
+
+  /** A task with a budget and its queued message, so a run gets a wrap-up. */
+  function budgetedTask() {
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "research",
+      budgetUsd: 1,
+    });
+    return enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind: "task",
+      body: "research",
+      hops: 0,
+    });
+  }
+
+  const budgetStop = () =>
+    result("", {
+      subtype: "error_max_budget_usd",
+      is_error: true,
+      errors: [],
+    });
+
+  it("keeps a turn cancelled during its wrap-up cancelled", async () => {
+    const cancels = new RunningTurnRegistry(systemClock);
+    const msg = budgetedTask();
+    let run = 0;
+    const { dispatcher, calls, outcomes } = setup(
+      async function* () {
+        run += 1;
+        yield init();
+        if (run === 1) {
+          yield budgetStop();
+        } else {
+          // As CancelThreadUseCase does: the message first, then the run.
+          store.fail(msg.id, CANCELLED);
+          cancels.abort([msg.id]);
+        }
+      },
+      { cancels },
+    );
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({
+      status: "cancelled",
+      error: CANCELLED,
+    });
+    expect(store.get(msg.id)?.lastError).toBe(CANCELLED);
+  });
+
+  it("releases a turn that timed out during its wrap-up", async () => {
+    const msg = budgetedTask();
+    let run = 0;
+    const { dispatcher, calls, outcomes } = setup(
+      async function* (options, hook) {
+        run += 1;
+        if (run === 1) {
+          yield init();
+          yield budgetStop();
+        } else {
+          yield* hangsUntilAborted(options, hook);
+        }
+      },
+      // Long enough for the first run to end before the timer fires.
+      { timeoutMs: 1000 },
+    );
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
+    expect(store.get(msg.id)?.status).toBe("queued");
   });
 
   it("fails the message instead of retrying when the budget stopped the run", async () => {

@@ -16,6 +16,8 @@ import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts"
 import type { AgentRunner } from "../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import type { DecideToolUsePort } from "../core/engine/decide-tool-use/decide-tool-use.port.ts";
+import type { FailTurnPort } from "../core/engine/fail-turn/fail-turn.port.ts";
+import { FailTurnUseCase } from "../core/engine/fail-turn/fail-turn.use-case.ts";
 import type { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
@@ -42,6 +44,10 @@ export type ClaudeRunnerModuleDeps = HeadlessRunnerModuleDeps & {
   tasks: { chargeTask: ChargeTaskPort };
 };
 
+/** For each runner's module, so a test can build one alone. */
+const failTurn = (d: HeadlessRunnerModuleDeps): FailTurnPort =>
+  new FailTurnUseCase(new SqliteUnitOfWork(d.store), d.store);
+
 /** The three runners, for the server; a test builds the one it needs. */
 export function headlessRunnersModule(
   d: ClaudeRunnerModuleDeps & { decideToolUse: DecideToolUsePort },
@@ -66,13 +72,13 @@ export function claudeCliRunnerModule(
   return {
     "claude-cli": new ClaudeCliRunner(
       settings,
-      d.store,
       d.store.tasks,
       d.store.sessions,
       new SqliteUnitOfWork(d.store),
       d.turns,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
+      failTurn(d),
       d.tasks.chargeTask,
       d.clock,
       d.events,
@@ -88,7 +94,6 @@ export function claudeSdkRunnerModule(
   return {
     "claude-sdk": new ClaudeSdkRunner(
       settings,
-      d.store,
       d.store.tasks,
       d.store.sessions,
       new SqliteUnitOfWork(d.store),
@@ -96,6 +101,7 @@ export function claudeSdkRunnerModule(
       d.decideToolUse,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
+      failTurn(d),
       d.tasks.chargeTask,
       d.clock,
       d.events,
@@ -111,12 +117,12 @@ export function antigravityRunnerModule(
   return {
     "antigravity-cli": new AntigravityRunner(
       settings,
-      d.store,
       d.store.tasks,
       d.store.sessions,
       d.turns,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
+      failTurn(d),
       d.clock,
       d.events,
     ),
