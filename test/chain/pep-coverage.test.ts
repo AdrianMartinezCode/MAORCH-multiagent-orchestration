@@ -300,6 +300,8 @@ const EFFECT_WRITERS: Record<string, string> = {
     "report_behaviour's execute, run only after the gate allowed the call, creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
   "src/features/plugins/app/unregister.ts":
     "plugins remove --force: the human's operator command cancels the plugin's tasks (ADR 0154)",
+  "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
+    "the same removal as app/unregister.ts: the human's operator command, or a tool the gate already decided (ADR 0154)",
   "src/features/evals/adapters/in/timer/labelling.ts":
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
 };
