@@ -45,11 +45,14 @@ const card = {
   versions: [],
 };
 
-/** Scorecards load until `server.down` is set, then answer 500. */
+/**
+ * Scorecards load until `server.down` is set, then answer 500. Nothing else
+ * fails: a section still loading then would show an alert of its own.
+ */
 const serve = () => {
   const server = { down: false };
-  vi.stubGlobal("fetch", async () =>
-    server.down
+  vi.stubGlobal("fetch", async (url: string) =>
+    server.down && url.includes("/evals/scorecards")
       ? new Response(JSON.stringify({ error: "boom" }), { status: 500 })
       : new Response(
           JSON.stringify({
