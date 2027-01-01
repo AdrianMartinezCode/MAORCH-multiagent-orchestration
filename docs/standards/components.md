@@ -33,6 +33,7 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **UseCase** | One thing the application does: the steps, in order | `CreateTaskUseCase` |
 | **Process** | Something that runs until stopped. Only in `engine/` | `DispatcherProcess`, `WatchdogProcess` |
 | **Registry** | What is alive in this process now, in memory, gone after a restart. Only in `engine/` | `RunningTurnRegistry`, `OpenTurnRegistry` |
+| **Tracker** | Adds up what one turn reports while it runs. Its runner makes it and drops it; nobody shares it, and the time comes in as a function. Only for a turn | `MetricsTracker` |
 
 ## In the adapters
 
@@ -44,7 +45,7 @@ Every class or port is one of these. The kind is the last word of its name. If n
 | **Mapper** | Translating between two shapes, when it takes more than a line or two | `SqliteTaskMapper` |
 | Implementation of a port | Technology + the port's name | `SqliteTaskRepository`, `PrologActionPolicy` |
 
-An implementation of a port is always in `adapters/out/`, never in `main`, also when what it asks is the feature registry (`adapters/out/registry/`).
+An implementation of a port is always in `adapters/out/`, never in `main`, also when what it asks is the feature registry (`adapters/out/registry/`). One exception: `NativeRunner` and `CodeRunner` are our own agent loop, so they are core and sit in `engine/runners/`.
 
 ## Names we do not use
 
