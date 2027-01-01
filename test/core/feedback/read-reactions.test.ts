@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
 import { ReadReactionsCommand } from "../../../src/features/feedback/commands/read-reactions/read-reactions.command.ts";
 import { ReadReactionsUseCase } from "../../../src/features/feedback/commands/read-reactions/read-reactions.use-case.ts";
 import type { RecordReactionCommand } from "../../../src/features/feedback/commands/record-reaction/record-reaction.command.ts";
@@ -45,10 +46,11 @@ const setup = (enabled = true, dailyCap = 10) => {
     aFeedback({ source: "reaction" }),
   );
   const lines: string[] = [];
+  const { getTask } = taskPorts(doneTask());
   const useCase = new ReadReactionsUseCase(
     new FakeReactionSettings({ enabled, dailyCap, model: "haiku" }),
     reads,
-    taskPorts(doneTask()).getTask,
+    getTask,
     reader,
     record,
     clock,
@@ -56,16 +58,17 @@ const setup = (enabled = true, dailyCap = 10) => {
       lines.push(line);
     },
   );
-  const read = (uuid = "u1", at = "2026-01-01T00:10:00.000Z") =>
+  const read = (
+    uuid = "u1",
+    at = "2026-01-01T00:10:00.000Z",
+    tasks = ["t_1"],
+  ) =>
     useCase.execute(
-      new ReadReactionsCommand(
-        "human",
-        "s1",
-        ["t_1"],
-        [{ uuid, at, text: "no" }],
-      ),
+      new ReadReactionsCommand("human", "s1", tasks, [
+        { uuid, at, text: "no" },
+      ]),
     );
-  return { reads, reader, record, lines, read };
+  return { reads, reader, record, lines, read, getTask };
 };
 
 describe("ReadReactionsUseCase", () => {
@@ -133,6 +136,31 @@ describe("ReadReactionsUseCase", () => {
     expect(lines).toEqual([
       expect.stringMatching(/^feedback: reaction_error:/),
     ]);
+  });
+
+  it("skips a task that getTask refuses with a DomainError", async () => {
+    const { reads, lines, read, getTask } = setup();
+    const answer = getTask.answer;
+    getTask.answer = (query) => {
+      if (query.id === "t_gone") {
+        throw new TaskNotFoundError(query.id, { ofCaller: true });
+      }
+      return answer(query);
+    };
+    await read("u1", undefined, ["t_gone", "t_1"]);
+    expect(reads.results).toMatchObject([{ outcome: "rated" }]);
+    expect(lines).toEqual([]);
+  });
+
+  it("logs an error of getTask that is not a DomainError", async () => {
+    const { reads, reader, lines, read, getTask } = setup();
+    getTask.answer = () => {
+      throw new Error("db broke");
+    };
+    await read();
+    expect(lines).toEqual(["feedback: reaction_error: s1:u1: Error: db broke"]);
+    expect(reads.results).toMatchObject([{ outcome: "error" }]);
+    expect(reader.calls).toEqual([]);
   });
 
   it("reads a claimed message once", async () => {

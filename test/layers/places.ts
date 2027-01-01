@@ -126,9 +126,11 @@ export const isOutPort = (place: Place) =>
   place.layer === "ports" && place.side === "out";
 
 /**
- * The one registry written as an exception in docs/standards/components.md:
- * evals runs work of its own beyond a call.
+ * The two registries written as exceptions in docs/standards/components.md:
+ * evals runs work of its own beyond a call, and feedback reviews a note after
+ * its call has answered.
  */
 export const REGISTRIES_OUTSIDE_ENGINE = [
   "src/features/evals/commands/start-eval-run/eval-run.registry.ts",
+  "src/features/feedback/commands/review-note/note-review.registry.ts",
 ];

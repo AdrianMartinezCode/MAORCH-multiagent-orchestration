@@ -2,7 +2,6 @@
 // and write: turns share one process, so no two interleave.
 
 import type { Clock } from "../../../../core/shared/clock.ts";
-import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
 import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import { EvalTrialMemoryError } from "../../domain/errors/eval-trial-memory.error.ts";
@@ -11,9 +10,11 @@ import { NoteTooLongError } from "../../domain/errors/note-too-long.error.ts";
 import { TopicDescriptionRequiredError } from "../../domain/errors/topic-description-required.error.ts";
 import { TopicFullError } from "../../domain/errors/topic-full.error.ts";
 import {
-  NOTE_MAX,
+  isNoteTooLong,
+  noteLine,
   TOPIC_NOTES_MAX,
 } from "../../domain/model/memory-section.ts";
+import { notesPlace } from "../../domain/model/memory-turn.ts";
 import {
   addNote,
   keepsNoProject,
@@ -21,7 +22,7 @@ import {
   requiredDir,
   type Topic,
 } from "../../domain/model/topic.ts";
-import { checkTopic, memoryDir } from "../../domain/model/topic-name.ts";
+import { checkTopic } from "../../domain/model/topic-name.ts";
 import type { RememberNotePort } from "../../ports/in/remember-note.port.ts";
 import type { TopicRepository } from "../../ports/out/topic.repository.ts";
 import type { RememberNoteCommand } from "./remember-note.command.ts";
@@ -43,8 +44,7 @@ export class RememberNoteUseCase implements RememberNotePort {
     const task = this.findThreadTask.execute(
       new FindThreadTaskQuery(turn.thread),
     );
-    const repo = workspaceOf(task, turn.agent)?.repo ?? null;
-    const agentMem = memoryDir(turn.memoryRoot, turn.agent.id);
+    const { agentMem, repo } = notesPlace(turn, task);
     const found = this.topics.scopeDir(agentMem, repo, scope);
     // A repo and still no folder: one that keeps no project memory. A trial's
     // folder may have one, the replayed repo's, which it does not change.
@@ -58,8 +58,8 @@ export class RememberNoteUseCase implements RememberNotePort {
     const dir = requiredDir(found);
     const bad = checkTopic(topic);
     if (bad) throw new InvalidTopicError(bad);
-    const text = note.replace(/\s+/g, " ").trim();
-    if (text.length > NOTE_MAX) throw new NoteTooLongError(text.length);
+    const text = noteLine(note);
+    if (isNoteTooLong(text)) throw new NoteTooLongError(text.length);
 
     const { description, always, tag } = options;
     const existing = this.topics.readTopic(dir, topic);

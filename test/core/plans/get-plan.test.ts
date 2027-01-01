@@ -12,7 +12,7 @@ import { settings, workflow, world } from "./fakes.ts";
 function setup() {
   const w = world();
   let folder: () => Workflow = () => workflow;
-  const useCase = new GetPlanUseCase(w.plans, w.findTaskChain, w.listSubtasks, {
+  const useCase = new GetPlanUseCase(w.plans, w.findTaskChain, w.viewPlan, {
     load: () => folder(),
   });
   const get = (

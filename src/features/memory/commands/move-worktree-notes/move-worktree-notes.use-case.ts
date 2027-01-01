@@ -19,6 +19,7 @@ import {
   mergeTopics,
   repoFromWorktreePath,
   type SkippedFolder,
+  withOutcome,
 } from "../../domain/model/worktree-move.ts";
 import type { MoveWorktreeNotesPort } from "../../ports/in/move-worktree-notes.port.ts";
 import type { MemoryFolderRepository } from "../../ports/out/memory-folder.repository.ts";
@@ -53,6 +54,7 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
 
   execute({ memoryRoot, options }: MoveWorktreeNotesCommand): MovePlan {
     const { groups, skipped } = this.plan(memoryRoot, options);
+    let moves = groups.map((g) => g.move);
     if (!options.dryRun) {
       // Every folder is copied before the first one is written.
       for (const g of groups) this.backup(g, options.backupDir);
@@ -64,9 +66,9 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         }
         this.topics.projectKey(agentDir, move.repo, { create: true });
       }
-      for (const g of groups) this.apply(g);
+      moves = groups.map((g) => this.apply(g));
     }
-    return { moves: groups.map((g) => g.move), skipped };
+    return { moves, skipped };
   }
 
   /** Every project folder that is, or was, a worktree's, or that is not read. */
@@ -235,10 +237,10 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
   }
 
   /** Writes one repo's topics, then removes each source whose notes read back. */
-  private apply({ agentDir, move, sources, target, writes }: Group): void {
+  private apply({ agentDir, move, sources, target, writes }: Group): Move {
+    let done = move;
     const keep = (at: number, reason: string) => {
-      const source = move.sources[at] as Move["sources"][number];
-      Object.assign(source, { outcome: "kept", reason });
+      done = withOutcome(done, at, { outcome: "kept", reason });
     };
     try {
       const dir = join(agentDir, "projects", move.targetKey);
@@ -251,7 +253,7 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         sources.forEach((_, i) => {
           keep(i, "the repo's folder changed after the plan; run it again");
         });
-        return;
+        return done;
       }
       for (const topic of writes) {
         const modified = Date.parse(topic.modified ?? "");
@@ -278,14 +280,15 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
           return;
         }
         this.folders.remove(s.dir);
-        Object.assign(move.sources[i] as object, { outcome: "moved" });
+        done = withOutcome(done, i, { outcome: "moved" });
       });
     } catch (error) {
       sources.forEach((_, i) => {
-        if (move.sources[i]?.outcome === "planned") {
+        if (done.sources[i]?.outcome === "planned") {
           keep(i, (error as Error).message);
         }
       });
     }
+    return done;
   }
 }

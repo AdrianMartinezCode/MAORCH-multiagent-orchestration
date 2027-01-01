@@ -54,10 +54,10 @@ afterEach(() => {
 });
 
 function setPlan(recordTaskEvent: RecordTaskEventPort) {
-  const { findTaskChain, listSubtasks } = world();
+  const { viewPlan, listSubtasks } = world();
   return new SetPlanUseCase(
     store.plans,
-    findTaskChain,
+    viewPlan,
     listSubtasks,
     recordTaskEvent,
     agentExists,
@@ -80,11 +80,10 @@ describe("plan commands write the plan and its event together", () => {
 
   it("answer-plan keeps the plan as it was when recording the event throws", () => {
     const before = seedPlan();
-    const { findTaskChain, listSubtasks } = world();
+    const { viewPlan } = world();
     const answer = new AnswerPlanUseCase(
       store.plans,
-      findTaskChain,
-      listSubtasks,
+      viewPlan,
       fails,
       new SqliteUnitOfWork(store),
     );
@@ -98,11 +97,10 @@ describe("plan commands write the plan and its event together", () => {
 
   it("mark-plan-step keeps the plan as it was when recording the event throws", () => {
     const before = seedPlan();
-    const { findTaskChain, listSubtasks } = world();
+    const { viewPlan } = world();
     const mark = new MarkPlanStepUseCase(
       store.plans,
-      findTaskChain,
-      listSubtasks,
+      viewPlan,
       fails,
       new SqliteUnitOfWork(store),
     );

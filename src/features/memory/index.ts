@@ -1,5 +1,4 @@
 // Scoped agent memory (ADR 0125) as a feature module (ADR 0128, 0132).
-import type { AgentSpec } from "../../core/agent/domain/model/agent-spec.ts";
 import type { CheckAgentExistsPort } from "../../core/agent/ports/in/check-agent-exists.port.ts";
 import type { ListAgentListingsPort } from "../../core/agent/ports/in/list-agent-listings.port.ts";
 import type { FindMessagePort } from "../../core/message/ports/in/find-message.port.ts";
@@ -9,7 +8,6 @@ import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import type { FindThreadTaskPort } from "../../core/task/ports/in/find-thread-task.port.ts";
 import type { ListRecentTasksPort } from "../../core/task/ports/in/list-recent-tasks.port.ts";
 import { defineFeature, type FullFeature } from "../adapter-types.ts";
-import type { Fact, FieldSpec } from "../types.ts";
 import { MEMORY_CLI } from "./adapters/in/cli/memory.commands.ts";
 import { memoryRoutes } from "./adapters/in/http/memory.routes.ts";
 import { MEMORY_EXTERNAL } from "./adapters/in/mcp/memory.tools.ts";
@@ -23,7 +21,10 @@ import { MoveWorktreeNotesUseCase } from "./commands/move-worktree-notes/move-wo
 import { ProposeNoteChangeUseCase } from "./commands/propose-note-change/propose-note-change.use-case.ts";
 import { RejectNoteChangeUseCase } from "./commands/reject-note-change/reject-note-change.use-case.ts";
 import { RememberNoteUseCase } from "./commands/remember-note/remember-note.use-case.ts";
-import { claudeMemory } from "./domain/model/claude-memory.ts";
+import {
+  CLAUDE_MEMORY,
+  claudeMemoryFacts,
+} from "./domain/model/claude-memory.ts";
 import type { ConfirmNoteChangePort } from "./ports/in/confirm-note-change.port.ts";
 import type { FindNotePort } from "./ports/in/find-note.port.ts";
 import type { ForgetNotePort } from "./ports/in/forget-note.port.ts";
@@ -194,19 +195,6 @@ export function memoryModule({
     listScopeTopics: new ListScopeTopicsUseCase(topics),
   };
 }
-
-/** `claude_memory: read` shows the human's Claude Code notes for the turn's project (ADR 0151). */
-const CLAUDE_MEMORY: FieldSpec = {
-  key: "claude_memory",
-  type: "string",
-  specKey: "claudeMemory",
-};
-
-/** `claude_memory(Agent, read)` for an agent with the key set to `read`. */
-const claudeMemoryFacts = (spec: AgentSpec): Fact[] =>
-  claudeMemory(spec)
-    ? [{ name: "claude_memory", args: [spec.id, "read"] }]
-    : [];
 
 /** The reads behind `context` and `agentView`, built once by `main`. */
 export type MemoryReads = {

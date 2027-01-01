@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
 import type { PlanWorkflowReader } from "../../../src/features/plans/ports/out/plan-workflow.reader.ts";
 import { FindTaskPlanQuery } from "../../../src/features/plans/queries/find-task-plan/find-task-plan.query.ts";
 import { FindTaskPlanUseCase } from "../../../src/features/plans/queries/find-task-plan/find-task-plan.use-case.ts";
@@ -10,12 +11,7 @@ function setup(
   },
 ) {
   const w = world();
-  const useCase = new FindTaskPlanUseCase(
-    w.plans,
-    w.findTaskChain,
-    w.listSubtasks,
-    reader,
-  );
+  const useCase = new FindTaskPlanUseCase(w.plans, w.viewPlan, reader);
   const find = () => useCase.execute(new FindTaskPlanQuery("t_root"));
   return { ...w, find };
 }
@@ -38,5 +34,26 @@ describe("FindTaskPlanUseCase", () => {
     const { find, seed } = setup({ find: () => null });
     seed();
     expect(find()?.steps.map((s) => s.agent)).toEqual([undefined, "writer"]);
+  });
+
+  it("shows agents as written when the workflow's settings are invalid", () => {
+    const { find, seed } = setup({
+      find: () => ({ ...workflow, settings: { sizes: [] } }),
+    });
+    seed();
+    expect(find()?.steps.map((s) => s.agent)).toEqual([undefined, "writer"]);
+  });
+
+  it("throws an error of reading the settings that is not an AgentConfigError", () => {
+    const { find, seed } = setup({
+      find: () => ({
+        ...workflow,
+        get settings(): Workflow["settings"] {
+          throw new TypeError("bug");
+        },
+      }),
+    });
+    seed();
+    expect(find).toThrow(new TypeError("bug"));
   });
 });

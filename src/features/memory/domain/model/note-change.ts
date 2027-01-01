@@ -1,7 +1,7 @@
 // A change an outside session proposed to an agent's notes (ADR 0169).
 import { ChangeConflictError } from "../errors/change-conflict.error.ts";
 import { InvalidNoteTextError } from "../errors/invalid-note-text.error.ts";
-import { NOTE_MAX } from "./memory-section.ts";
+import { isNoteTooLong, NOTE_MAX, noteLine } from "./memory-section.ts";
 import { noteText } from "./topic.ts";
 
 export type ChangeOp = "edit" | "delete";
@@ -64,9 +64,9 @@ export function proposedText(
   raw: string,
   current: { text: string; topic: string; notes: readonly string[] },
 ): string {
-  const text = raw.replace(/\s+/g, " ").trim();
+  const text = noteLine(raw);
   if (text === "") throw new InvalidNoteTextError("text is empty");
-  if (text.length > NOTE_MAX) {
+  if (isNoteTooLong(text)) {
     throw new InvalidNoteTextError(
       `the text has ${text.length} characters; keep it to ${NOTE_MAX}`,
     );
