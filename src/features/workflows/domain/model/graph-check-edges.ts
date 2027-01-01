@@ -1,9 +1,11 @@
 // Check 4: every outcome has an edge that is certain to be taken. With it, what
-// `when`, `else`, `exhausted` and `unchanged` ask of the edges of a node.
+// `when`, `else`, `exhausted` and `unchanged` ask of the edges of a node, and
+// where a loop edge may lead.
 
 import { conditionProblems } from "./condition.ts";
-import { type Graph, type GraphEdge, GraphNode } from "./graph.ts";
+import { type Graph, type GraphEdge, GraphNode, OWNER } from "./graph.ts";
 import { atEdge, atNode, type GraphProblem } from "./graph-check-problem.ts";
+import { forwardReach, targetsBy, walk } from "./graph-paths.ts";
 
 /** Taken instead of a loop edge, so never loop edges themselves. */
 const INSTEAD_OF_LOOP = ["exhausted", "unchanged"];
@@ -68,6 +70,27 @@ function insteadOfLoopProblem(
     : `An \`unchanged\` edge compares a \`list\` output of \`${node.id}\`; name one in \`output\`.`;
 }
 
+/**
+ * A loop edge leads back. One into a `join: all` also leaves the join itself, or
+ * a node that no way from the start reaches without it.
+ */
+function loopProblem(
+  graph: Graph,
+  { from, to }: GraphEdge,
+  target: GraphNode | undefined,
+): string | undefined {
+  // Check 1 says that the target is missing.
+  if (!target && to !== OWNER) return undefined;
+  if (to !== from && !forwardReach(graph, to).has(from)) {
+    return "This loop edge does not lead back; point it at its own node or one that leads there, or remove its `max_times`.";
+  }
+  if (target?.kind === "end" || target?.join !== "all") return undefined;
+  const all = targetsBy(graph, graph.edges);
+  return walk(all, [graph.start], new Set([to])).has(from)
+    ? `This loop edge enters a \`join: all\` that not every way from the start to \`${from}\` passes; loop to another node, or make it \`join: some\`.`
+    : undefined;
+}
+
 export function edgeRuleProblems(graph: Graph): readonly GraphProblem[] {
   const problems: GraphProblem[] = [];
   for (const node of graph.nodes) {
@@ -84,6 +107,9 @@ export function edgeRuleProblems(graph: Graph): readonly GraphProblem[] {
     const from = nodes.get(edge.from);
     if (from && from.kind !== "end" && INSTEAD_OF_LOOP.includes(edge.on)) {
       const problem = insteadOfLoopProblem(graph, from, edge);
+      if (problem) report(problem);
+    } else if (from && edge.maxTimes !== undefined) {
+      const problem = loopProblem(graph, edge, nodes.get(edge.to));
       if (problem) report(problem);
     }
     if (!edge.when) continue;

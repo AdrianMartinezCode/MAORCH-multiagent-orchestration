@@ -1,13 +1,6 @@
-// biome-ignore-all lint/suspicious/noDuplicateTestHooks: `before` here lists what returned before a node.
 import { describe, expect, it } from "vitest";
+import { OWNER } from "../../../src/features/workflows/domain/model/graph.ts";
 import {
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  OWNER,
-} from "../../../src/features/workflows/domain/model/graph.ts";
-import {
-  alwaysReturnedBefore,
   forwardCycle,
   forwardEdges,
   forwardReach,
@@ -16,41 +9,16 @@ import {
   reach,
   sideBySideMeetings,
 } from "../../../src/features/workflows/domain/model/graph-paths.ts";
-
-type Extra = Partial<Omit<GraphEdge, "from" | "to">>;
-
-function edge(from: string, to: string, extra: Extra = {}): GraphEdge {
-  return { from, to, on: "pass", ...extra };
-}
-
-function loop(from: string, to: string, on = "again"): GraphEdge {
-  return edge(from, to, { on, maxTimes: 2 });
-}
-
-/** Starts at the first of `ids`; `ends` are the ids that are end nodes. */
-function graph(
-  ids: string,
-  edges: readonly GraphEdge[],
-  ends: readonly string[] = [],
-): Graph {
-  const nodes = ids.split(" ").map(
-    (id): GraphNode =>
-      ends.includes(id)
-        ? { id, kind: "end", name: id, result: "success" }
-        : {
-            id,
-            kind: "agent",
-            agent: OWNER,
-            instructions: "",
-            outcomes: ["pass", "fail"],
-          },
-  );
-  return { start: nodes[0]?.id ?? "", nodes, edges };
-}
-
-function sorted(set: ReadonlySet<string>): string[] {
-  return [...set].sort();
-}
+import {
+  edge,
+  forkJoin,
+  graph,
+  line,
+  loop,
+  nestedLoops,
+  oneLoop,
+  sorted,
+} from "./support/paths.ts";
 
 /** A cycle turned so that its smallest id comes first. */
 function turned(cycle: readonly string[] | undefined): string[] | undefined {
@@ -58,33 +26,6 @@ function turned(cycle: readonly string[] | undefined): string[] | undefined {
   const first = cycle.indexOf([...cycle].sort()[0] ?? "");
   return [...cycle.slice(first), ...cycle.slice(0, first)];
 }
-
-const line = graph("a b c", [edge("a", "b"), edge("b", "c")]);
-
-const forkJoin = graph("s a b c d e", [
-  edge("s", "a"),
-  edge("a", "b"),
-  edge("a", "c"),
-  edge("b", "d"),
-  edge("c", "d"),
-  edge("d", "e"),
-]);
-
-const oneLoop = graph("a b c d", [
-  edge("a", "b"),
-  edge("b", "c"),
-  edge("c", "d"),
-  loop("c", "b"),
-]);
-
-const nestedLoops = graph("a b c d e", [
-  edge("a", "b"),
-  edge("b", "c"),
-  edge("c", "d"),
-  edge("d", "e"),
-  loop("c", "b"),
-  loop("d", "a"),
-]);
 
 const crossingLoops = graph("a b c d e", [
   edge("a", "b"),
@@ -237,117 +178,6 @@ describe("nodesThatReachAnEnd", () => {
   it("does not take an edge to the owner or a missing node as an end", () => {
     const g = graph("a b", [edge("a", OWNER), edge("b", "ghost")]);
     expect(sorted(nodesThatReachAnEnd(g))).toEqual([]);
-  });
-});
-
-describe("alwaysReturnedBefore", () => {
-  function before(g: Graph, node: string): string[] {
-    return sorted(alwaysReturnedBefore(g, node));
-  }
-
-  /** s, then f forks to a and b, which meet at j; k follows. */
-  function fork(join: "all" | "some", toA: Extra = {}, toB: Extra = {}): Graph {
-    const g = graph("s f a b j k", [
-      edge("s", "f"),
-      edge("f", "a", toA),
-      edge("f", "b", toB),
-      edge("a", "j"),
-      edge("b", "j"),
-      edge("j", "k"),
-    ]);
-    return joining(g, join);
-  }
-
-  function joining(g: Graph, join: "all" | "some"): Graph {
-    const nodes = g.nodes.map((n) =>
-      n.id === "j" ? ({ ...n, join } as GraphNode) : n,
-    );
-    return { ...g, nodes };
-  }
-
-  const when = { op: "empty", ref: { parameter: "p" } } as const;
-
-  it("is empty for the start, even on a loop", () => {
-    expect(before(nestedLoops, "a")).toEqual([]);
-  });
-
-  it("is empty for an unreachable node", () => {
-    const g = graph("a b lost", [edge("a", "b")]);
-    expect(before(g, "lost")).toEqual([]);
-  });
-
-  it("is every earlier node of a line", () => {
-    expect(before(line, "c")).toEqual(["a", "b"]);
-  });
-
-  it("leaves out the branches of a fork after their join", () => {
-    expect(before(forkJoin, "e")).toEqual(["a", "d", "s"]);
-    expect(before(forkJoin, "d")).toEqual(["a", "s"]);
-  });
-
-  it("is not changed by a loop back", () => {
-    expect(before(oneLoop, "d")).toEqual(["a", "b", "c"]);
-  });
-
-  it("counts a path that goes by a loop edge", () => {
-    const g = graph("a b c", [edge("a", "b"), edge("b", "c"), loop("a", "c")]);
-    expect(before(g, "c")).toEqual(["a"]);
-  });
-
-  it("leaves out a node whose error edge also leads there", () => {
-    const g = graph("s x t", [
-      edge("s", "x"),
-      edge("x", "t"),
-      edge("x", "t", { on: "error" }),
-    ]);
-    expect(before(g, "t")).toEqual(["s"]);
-  });
-
-  it("takes a node whose error edge leads elsewhere", () => {
-    const g = graph("s x t e", [
-      edge("s", "x"),
-      edge("x", "t"),
-      edge("x", "e", { on: "error" }),
-    ]);
-    expect(before(g, "t")).toEqual(["s", "x"]);
-  });
-
-  it("takes both branches of a fork at their join all and after", () => {
-    expect(before(fork("all"), "j")).toEqual(["a", "b", "f", "s"]);
-    expect(before(fork("all"), "k")).toEqual(["a", "b", "f", "j", "s"]);
-  });
-
-  it("takes neither branch of a fork at a join some", () => {
-    expect(before(fork("some"), "j")).toEqual(["f", "s"]);
-    expect(before(fork("some"), "k")).toEqual(["f", "j", "s"]);
-  });
-
-  it.each<[string, Extra, Extra]>([
-    ["two outcomes", {}, { on: "fail" }],
-    ["when and else", { when }, { else: true }],
-    ["when", { when }, { when }],
-  ])("takes neither branch of a fork with %s", (_name, toA, toB) => {
-    expect(before(fork("all", toA, toB), "j")).toEqual(["f", "s"]);
-  });
-
-  it("leaves out a node on only one of two paths inside a branch", () => {
-    const g = graph("s f a b c d j", [
-      edge("s", "f"),
-      edge("f", "a"),
-      edge("f", "b"),
-      edge("a", "c"),
-      edge("a", "d", { on: "fail" }),
-      edge("c", "j"),
-      edge("d", "j"),
-      edge("b", "j"),
-    ]);
-    expect(before(joining(g, "all"), "j")).toEqual(["a", "b", "f", "s"]);
-  });
-
-  it("leaves out a branch node that reaches the join by its error", () => {
-    const g = fork("all");
-    const edges = [...g.edges, edge("a", "j", { on: "error" })];
-    expect(before({ ...g, edges }, "j")).toEqual(["b", "f", "s"]);
   });
 });
 

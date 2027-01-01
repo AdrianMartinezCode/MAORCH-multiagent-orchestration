@@ -8,7 +8,8 @@ import {
   type OutputRef,
   type ValueType,
 } from "./graph.ts";
-import { reach, returnsOf } from "./graph-paths.ts";
+import { reach } from "./graph-paths.ts";
+import { returnsOf } from "./graph-returns.ts";
 
 export function fits(value: GraphValue, type: ValueType): boolean {
   switch (type) {
