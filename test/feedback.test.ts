@@ -21,12 +21,12 @@ const reads = () => new GetTaskUseCase(h.store.tasks);
 
 import { setNoteReviewer } from "../src/features/feedback/app/review-step.ts";
 import { giveFeedback } from "../src/features/feedback/app/service.ts";
-import { readTopic } from "../src/features/memory/app/files.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { readTopic } from "./support/memory.ts";
 import {
   approvalApi,
   featuresApi,

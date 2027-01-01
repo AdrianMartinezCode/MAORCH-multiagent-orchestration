@@ -7,12 +7,11 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { memoryDir, projectKey, writeTopic } from "./support/memory.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 const X = "/r/x";

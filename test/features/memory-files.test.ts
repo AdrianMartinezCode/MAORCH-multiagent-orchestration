@@ -11,7 +11,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsTopicRepository } from "../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
-import { memoryFiles } from "../../src/features/memory/app/files.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -112,10 +111,6 @@ describe("TopicRepository (file adapter)", () => {
 });
 
 describe("memory feature wiring", () => {
-  it("is bound by the test setup, as main/ binds it", () => {
-    expect(() => memoryFiles()).not.toThrow();
-  });
-
   it("uses no node:fs or node:crypto outside its adapter", () => {
     const root = join(import.meta.dirname, "..", "..", "src", "features");
     const offenders = (

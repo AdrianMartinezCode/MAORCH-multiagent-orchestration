@@ -13,27 +13,30 @@ import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ClaudePersonalNotesReader,
-  defaultClaudeConfigDir,
-} from "../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
-import {
   MEMORY_TOOLS,
   toMemoryAction,
 } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
-import { NO_PROJECT, runMemoryTool } from "../src/features/memory/app/act.ts";
 import {
-  bindClaudeNotes,
-  recallClaude,
-} from "../src/features/memory/app/claude.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
-import { memoryOverview } from "../src/features/memory/app/overview.ts";
+  ClaudePersonalNotesReader,
+  defaultClaudeConfigDir,
+} from "../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import { NoProjectError } from "../src/features/memory/domain/errors/no-project.error.ts";
 import {
   checkClaudeTopic,
   encodeProjectPath,
   parseIndex,
 } from "../src/features/memory/domain/model/personal-notes.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import {
+  memoryDir,
+  memoryOverview,
+  projectKey,
+  recallClaude,
+  runMemoryTool,
+  writeTopic,
+} from "./support/memory.ts";
+
+const NO_PROJECT = new NoProjectError().message;
 
 let root: string;
 let cfg: string;
@@ -199,7 +202,7 @@ describe("memory overview", () => {
     const orphan = join(memoryDir(mem, "b"), "projects", "orphan");
     topic(orphan, "lonely");
     claude(X, { "a.md": `${front("A", "about a", "user")}x\n` });
-    bindClaudeNotes(new ClaudePersonalNotesReader(cfg));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", cfg);
     return key;
   }
 
@@ -257,7 +260,7 @@ describe("recall with scope claude", () => {
       "a.md": `${front("Testing", "How tests run", "feedback")}Use pnpm, not npm.\n`,
       "b.md": `${front("B", "Other", "user")}Body b.\n`,
     });
-    bindClaudeNotes(new ClaudePersonalNotesReader(cfg));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", cfg);
   });
 
   it("is parsed as a recall action and shown to the gate as [recall, claude]", () => {

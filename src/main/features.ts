@@ -9,23 +9,17 @@ import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/l
 import { installFeatures } from "../features/adapter-registry.ts";
 import { ClaudePersonalNotesReader } from "../features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
 import { FsTopicRepository } from "../features/memory/adapters/out/fs/fs-topic.repository.ts";
-import { bindClaudeNotes } from "../features/memory/app/claude.ts";
-import { bindMemoryFiles } from "../features/memory/app/files.ts";
 import { memoryModule } from "../features/memory/index.ts";
 import type { FeatureUseCases } from "../features/types.ts";
 import { FEATURES } from "./feature-list.ts";
 import { messageReadsModule } from "./message.module.ts";
 
 /**
- * Installs the features, and binds the feature ports that code reads without a
- * deps object to their adapters (ADR 0142). Each entry calls it once: `main/cli.ts` and `startStack`;
- * calling it again is harmless.
+ * Installs the features. Each entry calls it once: `main/cli.ts` and
+ * `startStack`; calling it again is harmless.
  */
 export function wireFeatures(): void {
   installFeatures(FEATURES);
-  bindMemoryFiles(new FsTopicRepository());
-  // Reads the environment lazily, so a test can point it elsewhere.
-  bindClaudeNotes(new ClaudePersonalNotesReader());
 }
 
 /** What the features' use cases are built from. */
