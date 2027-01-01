@@ -28,6 +28,8 @@ import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
 import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
+import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
+import type { ListLatestTaskEventsPort } from "../core/task/ports/in/list-latest-task-events.port.ts";
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
@@ -38,6 +40,8 @@ import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
+import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
+import { ListLatestTaskEventsUseCase } from "../core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
@@ -53,6 +57,8 @@ export type TaskLifecycleModule = MessageModule & {
   failTaskRun: FailTaskRunPort;
   findThreadTask: FindThreadTaskPort;
   findTaskChain: FindTaskChainPort;
+  getTask: GetTaskPort;
+  listLatestTaskEvents: ListLatestTaskEventsPort;
   listRecentTasks: ListRecentTasksPort;
   listSubtasks: ListSubtasksPort;
   notifyTaskCaller: NotifyTaskCallerPort;
@@ -112,6 +118,9 @@ export function taskLifecycleModule({
       notifyTaskCaller,
     ),
     chargeTask,
+    // Two reads a server without a gate answers too.
+    getTask: new GetTaskUseCase(tasks),
+    listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
     failTask,
     failTaskRun: new FailTaskRunUseCase(
       tasks,

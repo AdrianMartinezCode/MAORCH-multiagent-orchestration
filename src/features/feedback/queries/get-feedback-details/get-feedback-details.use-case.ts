@@ -57,9 +57,7 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
       : null;
     const topics = (scope: MemoryScope) =>
       this.listScopeTopics
-        .execute(
-          new ListScopeTopicsQuery(f.agent, memoryRoot, repo, scope),
-        )
+        .execute(new ListScopeTopicsQuery(f.agent, memoryRoot, repo, scope))
         .topics.map(shownTopic);
     return {
       feedback: feedbackView(f, triage),

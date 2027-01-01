@@ -31,8 +31,9 @@ import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
-import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
+import { dryRunCommand } from "../features/feedback/adapters/in/cli/dry-run.cli.ts";
 import { ClaudeReactionReaderGateway } from "../features/feedback/adapters/out/claude/claude-reaction-reader.gateway.ts";
+import { InvalidReactionSettingsError } from "../features/feedback/domain/errors/invalid-reaction-settings.error.ts";
 import {
   registeredRoots,
   registryFileFor,
@@ -45,6 +46,7 @@ import {
   externalCallerModule,
 } from "./external-caller.module.ts";
 import { featureUseCases } from "./features.ts";
+import { feedbackDryRunModule } from "./feedback-dry-run.module.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
@@ -213,10 +215,10 @@ export async function main(
   ) {
     try {
       await dryRunCommand(rest.slice(2), {
-        db: values.db,
         model: values.model,
         out: io.out,
-        reader: new ClaudeReactionReaderGateway(),
+        open: () =>
+          feedbackDryRunModule(values.db, new ClaudeReactionReaderGateway()),
       });
       return 0;
     } catch (e) {
@@ -277,6 +279,23 @@ export async function main(
     externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
+  // What starts a task (the gate, the real createTask) is built on first use.
+  let started: Promise<FeatureDeps> | undefined;
+  const startTasks = (): Promise<FeatureDeps> => {
+    started ??= taskDeps(
+      {
+        store,
+        tasks,
+        approvals,
+        externalCallers,
+        entities,
+        features: ctx.features,
+      },
+      values.db,
+      values.worktrees,
+    );
+    return started;
+  };
   const ctx: CommandContext = {
     store,
     tasks,
@@ -293,6 +312,15 @@ export async function main(
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       recordTaskEvent: tasks.recordTaskEvent,
+      getTask: tasks.getTask,
+      createTask: {
+        execute: async (command) =>
+          (await startTasks()).tasks.createTask.execute(command),
+      },
+      chargeTask: tasks.chargeTask,
+      listLatestTaskEvents: tasks.listLatestTaskEvents,
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
       pluginsFile: registryFileFor(values.db),
     }),
     workflowViews: workflowModule({
@@ -449,19 +477,7 @@ export async function main(
             // --fact is the gate command's, a list; features read single flags.
             flags: { ...values, fact: undefined },
             err: io.err,
-            taskDeps: () =>
-              taskDeps(
-                {
-                  store,
-                  tasks,
-                  approvals,
-                  externalCallers,
-                  entities,
-                  features: ctx.features,
-                },
-                values.db,
-                values.worktrees,
-              ),
+            taskDeps: startTasks,
           },
           rest,
         );
@@ -470,10 +486,13 @@ export async function main(
     }
     return 0;
   } catch (e) {
-    const help = e instanceof UsageError ? `\n\n${usage()}` : "";
+    // A value `feedback reactions` refuses is a wrong argument like any other.
+    const usageError =
+      e instanceof UsageError || e instanceof InvalidReactionSettingsError;
+    const help = usageError ? `\n\n${usage()}` : "";
     const { message } = gateErrorResponse(e) ?? (e as Error);
     io.err(`error: ${message}${help}`);
-    return e instanceof UsageError ? 2 : 1;
+    return usageError ? 2 : 1;
   } finally {
     store.close();
   }

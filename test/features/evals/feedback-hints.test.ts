@@ -1,16 +1,19 @@
 // A finished eval trial task gets no "give feedback" hint (ADR 0162 §2): nobody
 // rates a trial, and a rating would put it back in a scorecard.
 import { describe, expect, it } from "vitest";
+import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
-import { FEEDBACK_EXTERNAL } from "../../../src/features/feedback/app/external.ts";
+import { FEEDBACK_EXTERNAL } from "../../../src/features/feedback/adapters/in/mcp/feedback.tools.ts";
+import { FindTaskFeedbackUseCase } from "../../../src/features/feedback/queries/find-task-feedback/find-task-feedback.use-case.ts";
 
 const view = (requestedBy: string) => {
   const task = { id: "t_1", state: "completed", requestedBy };
+  const findTaskFeedback = new FindTaskFeedbackUseCase(
+    { of: () => null },
+    { execute: () => [task as unknown as Task] },
+  );
   const deps = {
-    store: {
-      tasks: { get: () => task },
-      feedback: { of: () => null },
-    },
+    features: { feedback: { findTaskFeedback } },
   } as unknown as FeatureDeps;
   return FEEDBACK_EXTERNAL.taskView?.(deps, requestedBy, "t_1");
 };

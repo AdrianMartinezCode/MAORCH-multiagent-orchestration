@@ -5,14 +5,18 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
-import { setReactionReader } from "../../src/features/feedback/adapters/in/http/route.ts";
 import {
   parseReactionsBody,
   type ReactionsBody,
-  readReactions,
-} from "../../src/features/feedback/app/reactions.ts";
+} from "../../src/features/feedback/adapters/in/http/read-reactions.route.ts";
+import { ReadReactionsCommand } from "../../src/features/feedback/commands/read-reactions/read-reactions.command.ts";
+import { ReadReactionsUseCase } from "../../src/features/feedback/commands/read-reactions/read-reactions.use-case.ts";
+import { RecordReactionUseCase } from "../../src/features/feedback/commands/record-reaction/record-reaction.use-case.ts";
 import type {
   ReaderInput,
   ReaderOutput,
@@ -38,7 +42,6 @@ beforeEach(() => {
   h.writeAgent("writer", []);
 });
 afterEach(() => {
-  setReactionReader(null);
   h.cleanup();
 });
 
@@ -144,6 +147,27 @@ function deps(reader: ReactionReaderGateway) {
     },
   };
 }
+
+/** The use case over the harness's store, as `feedbackModule` builds it. */
+const readReactions = (
+  d: ReturnType<typeof deps>["deps"],
+  caller: Caller,
+  b: ReactionsBody,
+) =>
+  new ReadReactionsUseCase(
+    d.store.reactionSettings,
+    d.store.reactionReads,
+    d.tasks.getTask,
+    d.reader,
+    new RecordReactionUseCase(
+      d.store.feedback,
+      d.tasks.getTask,
+      new RecordTaskEventUseCase(d.store.tasks),
+      new SqliteUnitOfWork(d.store),
+    ),
+    d.clock,
+    d.log,
+  ).execute(new ReadReactionsCommand(caller, b.session, b.tasks, b.messages));
 
 describe("readReactions", () => {
   it("makes no call while the setting is off, and claims nothing", async () => {
@@ -437,9 +461,9 @@ describe("POST /external/reactions", () => {
   let app: Hono;
   let token: string;
 
-  beforeEach(() => {
-    h.setup({ writer: [] });
-    app = createApp({
+  /** A server over the harness, with `reader` for the reactions it is given. */
+  const serve = (reactionReader?: ReactionReaderGateway) =>
+    createApp({
       ids: systemIds,
       clock: systemClock,
       store: h.store,
@@ -447,7 +471,12 @@ describe("POST /external/reactions", () => {
       token: "page-token",
       port: 7777,
       ...prolog(join(h.root, "agents")),
+      ...(reactionReader && { reactionReader }),
     });
+
+  beforeEach(() => {
+    h.setup({ writer: [] });
+    app = serve();
     token = addExternal(h.store.externals, "term").token;
   });
 
@@ -495,7 +524,7 @@ describe("POST /external/reactions", () => {
 
   it("refuses a body that does not fit, without reading", async () => {
     const { calls, reader } = fakeReader(() => none);
-    setReactionReader(reader);
+    app = serve(reader);
     enable();
     const res = await post({ session: SESSION, tasks: [], messages: [] });
     expect(res.status).toBe(400);
@@ -509,7 +538,7 @@ describe("POST /external/reactions", () => {
     const { calls, reader } = fakeReader(
       () => new Promise<ReaderOutput>((resolve) => (release = resolve)),
     );
-    setReactionReader(reader);
+    app = serve(reader);
     const res = await post(liveBody(id));
     expect(res.status).toBe(202);
     await vi.waitFor(() => expect(calls).toHaveLength(1));
@@ -536,7 +565,7 @@ describe("POST /external/reactions", () => {
       const { calls, reader } = fakeReader(() => {
         throw new Error("boom");
       });
-      setReactionReader(reader);
+      app = serve(reader);
       const res = await post(liveBody(id));
       expect(res.status).toBe(202);
       await vi.waitFor(() =>

@@ -11,11 +11,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { GIVE_FEEDBACK } from "../../../src/features/feedback/adapters/in/turn/rate-task.tool.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V25,
 } from "../../../src/features/feedback/adapters/out/sqlite/migration.ts";
-import { GIVE_FEEDBACK } from "../../../src/features/feedback/app/agent-tool.ts";
 import {
   dispatcherProcess,
   nativeRunnerModule,

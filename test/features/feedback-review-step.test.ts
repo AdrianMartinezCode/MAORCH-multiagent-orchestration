@@ -11,7 +11,6 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import type {
   NoteReview,
   NoteReviewInput,
@@ -61,15 +60,26 @@ const fake = {
   },
 };
 
+/** One set of features per harness and reviewer, as a server keeps its own. */
+const built = new Map<unknown, ReturnType<typeof featuresApi>>();
+function featuresFor(project: Parameters<typeof featuresApi>[0]["project"]) {
+  const key = h.noteReviewer;
+  const found =
+    built.get(key) ??
+    featuresApi({ store: h.store, project, noteReviewer: key });
+  built.set(key, found);
+  return found;
+}
+
 beforeEach(() => {
+  built.clear();
   h = new Harness();
   calls = [];
   audited = [];
   answers = [];
-  setNoteReviewer(fake);
+  h.noteReviewer = fake;
 });
 afterEach(() => {
-  setNoteReviewer(null);
   h.cleanup();
 });
 
@@ -182,7 +192,7 @@ function propose(
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
-    features: featuresApi({ store: h.store, project }),
+    features: featuresFor(project),
     ...projectDeps(project),
     tasks: taskApi({
       store: h.store,
@@ -442,14 +452,14 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
   );
 
   it("asks the human without a review when there is no reviewer", async () => {
-    setNoteReviewer(null);
+    h.noteReviewer = undefined;
     const { fb, triage, note } = await setup();
     await propose(triage, note());
     expect(pending()).toHaveLength(1);
     expect(actions(fb)).toEqual([]);
     expect(notes()).toEqual([]);
     // Control: with a reviewer again, another note is reviewed.
-    setNoteReviewer(fake);
+    h.noteReviewer = fake;
     await propose(triage, note({ note: "Another." }));
     expect(calls).toHaveLength(1);
   });
@@ -720,7 +730,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const { fb, triage, note } = await setup();
     const full = "Keep intros under five lines.";
     await propose(triage, note({ note: full }));
-    setNoteReviewer(null);
+    h.noteReviewer = undefined;
     await propose(triage, note({ op: "forget", note: "five lines" }));
     const first = pending()[0]?.id as string;
     const out = await propose(
@@ -916,13 +926,13 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
 
   it("reviews the same note again after the reviewer threw synchronously", async () => {
     let thrown = false;
-    setNoteReviewer({
+    h.noteReviewer = {
       review(input) {
         if (thrown) return fake.review(input);
         thrown = true;
         throw new Error("boom");
       },
-    });
+    };
     const { fb, triage, note } = await setup();
     await expect(propose(triage, note())).rejects.toThrow("boom");
     nothingAccepted(fb);

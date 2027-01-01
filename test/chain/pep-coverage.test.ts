@@ -22,7 +22,7 @@ import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.t
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
-import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
+import type { FeedbackSpec } from "../../src/features/feedback/domain/model/handles-feedback.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
