@@ -3,8 +3,8 @@ import { SendMessageCommand } from "../../../src/core/message/commands/send-mess
 import type { SendMessagePort } from "../../../src/core/message/ports/in/send-message.port.ts";
 import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import type { ApplyTaskChangesPort } from "../../../src/core/task/ports/in/apply-task-changes.port.ts";
-import { TellRunStarterCommand } from "../../../src/features/evals/commands/tell-run-starter/tell-run-starter.command.ts";
-import { TellRunStarterUseCase } from "../../../src/features/evals/commands/tell-run-starter/tell-run-starter.use-case.ts";
+import { TellRunEndCommand } from "../../../src/features/evals/commands/tell-run-end/tell-run-end.command.ts";
+import { TellRunEndUseCase } from "../../../src/features/evals/commands/tell-run-end/tell-run-end.use-case.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
@@ -22,19 +22,18 @@ function setup(thread?: string) {
     ReturnType<SendMessagePort["execute"]>
   >(() => aMessage({ id: "sent" }));
   const events = new RecordingEvents();
-  const useCase = new TellRunStarterUseCase(
+  const useCase = new TellRunEndUseCase(
     evalRuns,
     apply,
     send,
     new ImmediateUnitOfWork(),
     events,
   );
-  const tell = () =>
-    useCase.execute(new TellRunStarterCommand("e_1", "it ended"));
+  const tell = () => useCase.execute(new TellRunEndCommand("e_1", "it ended"));
   return { tell, evalRuns, apply, send, events };
 }
 
-describe("TellRunStarterUseCase", () => {
+describe("TellRunEndUseCase", () => {
   it("replies to the task of the waiting thread and announces it once", () => {
     const s = setup("task:t_9");
     s.tell();

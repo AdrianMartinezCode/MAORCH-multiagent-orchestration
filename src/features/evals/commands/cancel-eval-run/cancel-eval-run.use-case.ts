@@ -23,9 +23,7 @@ export class CancelEvalRunUseCase implements CancelEvalRunPort {
     if (!run) throw new EvalRunNotFoundError(runId);
     if (run.createdBy !== caller) throw new NotYourEvalRunError(runId);
     if (run.status !== "running") {
-      throw new EvalRunNotRunningError(
-        `run ${runId} is already ${run.status}`,
-      );
+      throw new EvalRunNotRunningError(`run ${runId} is already ${run.status}`);
     }
     const live = this.registry.get(runId);
     if (!live) {

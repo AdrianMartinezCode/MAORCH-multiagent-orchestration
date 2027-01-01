@@ -6,9 +6,15 @@ import { StartEvalRunUseCase } from "../../../src/features/evals/commands/start-
 import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/eval-run-refused.error.ts";
 import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
 import type { RunTrialPort } from "../../../src/features/evals/ports/in/run-trial.port.ts";
-import type { TellRunStarterPort } from "../../../src/features/evals/ports/in/tell-run-starter.port.ts";
+import type { TellRunEndPort } from "../../../src/features/evals/ports/in/tell-run-end.port.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
-import { aCase, FakeEvalRuns, FakeProcess, FakeUseCase, ShortIds } from "./fakes.ts";
+import {
+  aCase,
+  FakeEvalRuns,
+  FakeProcess,
+  FakeUseCase,
+  ShortIds,
+} from "./fakes.ts";
 
 function setup(cases: EvalCase[] = [aCase()]) {
   const evalRuns = new FakeEvalRuns();
@@ -17,10 +23,9 @@ function setup(cases: EvalCase[] = [aCase()]) {
     Parameters<RunTrialPort["execute"]>[0],
     ReturnType<RunTrialPort["execute"]>
   >(async () => ({ verdict: "pass", costUsd: 0.5 }));
-  const tell = new FakeUseCase<
-    Parameters<TellRunStarterPort["execute"]>[0],
-    void
-  >(() => {});
+  const tell = new FakeUseCase<Parameters<TellRunEndPort["execute"]>[0], void>(
+    () => {},
+  );
   const listPlugins = new FakeUseCase<
     Parameters<ListPluginsPort["execute"]>[0],
     ReturnType<ListPluginsPort["execute"]>
@@ -47,7 +52,15 @@ describe("StartEvalRunUseCase", () => {
   it("writes the row and the wait and holds the run before it returns", async () => {
     const { useCase, evalRuns, registry } = setup();
     const { runId, done } = useCase.execute(
-      new StartEvalRunCommand("worker", "lead", undefined, undefined, undefined, undefined, "task:t_9"),
+      new StartEvalRunCommand(
+        "worker",
+        "lead",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "task:t_9",
+      ),
     );
     expect(runId).toBe("e_1");
     expect(evalRuns.get(runId)).toMatchObject({
@@ -69,7 +82,15 @@ describe("StartEvalRunUseCase", () => {
   it("runs the trials, finishes the run and tells the starter", async () => {
     const { useCase, evalRuns, registry, runTrial, tell } = setup();
     const { runId, done } = useCase.execute(
-      new StartEvalRunCommand("worker", "lead", "regression", 2, 5, undefined, "task:t_9"),
+      new StartEvalRunCommand(
+        "worker",
+        "lead",
+        "regression",
+        2,
+        5,
+        undefined,
+        "task:t_9",
+      ),
     );
     await expect(done).resolves.toMatchObject({
       status: "completed",
@@ -135,7 +156,14 @@ describe("StartEvalRunUseCase", () => {
       "no regression cases for other",
     );
     refused(
-      new StartEvalRunCommand("worker", "lead", "holdout", undefined, undefined, "main"),
+      new StartEvalRunCommand(
+        "worker",
+        "lead",
+        "holdout",
+        undefined,
+        undefined,
+        "main",
+      ),
       "held-out cases are never read from a ref",
     );
     expect(evalRuns.runs.size).toBe(0);

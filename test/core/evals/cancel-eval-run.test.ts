@@ -33,9 +33,7 @@ describe("CancelEvalRunUseCase", () => {
     s.registry.setTask("e_1", "t_1");
     expect(s.run()).toBeUndefined();
     expect(s.registry.get("e_1")?.canceled).toBe(true);
-    expect(s.cancel.asked).toEqual([
-      new CancelTaskCommand("evals:e_1", "t_1"),
-    ]);
+    expect(s.cancel.asked).toEqual([new CancelTaskCommand("evals:e_1", "t_1")]);
   });
 
   it("refuses an unknown run", () => {

@@ -26,13 +26,13 @@ import type {
   StartEvalRunPort,
   StartedEvalRun,
 } from "../../ports/in/start-eval-run.port.ts";
-import type { TellRunStarterPort } from "../../ports/in/tell-run-starter.port.ts";
+import type { TellRunEndPort } from "../../ports/in/tell-run-end.port.ts";
 import type { CaseRepository } from "../../ports/out/case.repository.ts";
 import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
 import type { EvalVersionGateway } from "../../ports/out/eval-version.gateway.ts";
 import type { RunProcessGateway } from "../../ports/out/run-process.gateway.ts";
 import { RunTrialCommand } from "../run-trial/run-trial.command.ts";
-import { TellRunStarterCommand } from "../tell-run-starter/tell-run-starter.command.ts";
+import { TellRunEndCommand } from "../tell-run-end/tell-run-end.command.ts";
 import type { EvalRunRegistry } from "./eval-run.registry.ts";
 import type { StartEvalRunCommand } from "./start-eval-run.command.ts";
 
@@ -59,7 +59,7 @@ export class StartEvalRunUseCase implements StartEvalRunPort {
     private readonly process: RunProcessGateway,
     private readonly registry: EvalRunRegistry,
     private readonly runTrial: RunTrialPort,
-    private readonly tellRunStarter: TellRunStarterPort,
+    private readonly tellRunEnd: TellRunEndPort,
     private readonly clock: Pick<Clock, "now">,
     private readonly ids: Pick<IdGenerator, "shortId">,
   ) {}
@@ -124,9 +124,7 @@ export class StartEvalRunUseCase implements StartEvalRunPort {
       .then((message) => {
         this.registry.remove(runId);
         if (replyThread !== undefined) {
-          this.tellRunStarter.execute(
-            new TellRunStarterCommand(runId, message),
-          );
+          this.tellRunEnd.execute(new TellRunEndCommand(runId, message));
         }
       })
       // The wait is kept, so the next start tells it.

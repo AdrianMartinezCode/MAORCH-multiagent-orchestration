@@ -3,17 +3,16 @@ import { RecoverEvalRunsCommand } from "../../../src/features/evals/commands/rec
 import { RecoverEvalRunsUseCase } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.use-case.ts";
 import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import type { EvalRun } from "../../../src/features/evals/domain/model/eval-run.ts";
-import type { TellRunStarterPort } from "../../../src/features/evals/ports/in/tell-run-starter.port.ts";
+import type { TellRunEndPort } from "../../../src/features/evals/ports/in/tell-run-end.port.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { aRun, FakeEvalRuns, FakeProcess, FakeUseCase } from "./fakes.ts";
 
 function setup(...runs: EvalRun[]) {
   const evalRuns = new FakeEvalRuns(...runs);
   const registry = new EvalRunRegistry();
-  const tell = new FakeUseCase<
-    Parameters<TellRunStarterPort["execute"]>[0],
-    void
-  >(() => {});
+  const tell = new FakeUseCase<Parameters<TellRunEndPort["execute"]>[0], void>(
+    () => {},
+  );
   const useCase = new RecoverEvalRunsUseCase(
     evalRuns,
     new FakeProcess(),

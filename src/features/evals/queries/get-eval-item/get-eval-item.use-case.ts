@@ -32,10 +32,7 @@ export class GetEvalItemUseCase implements GetEvalItemPort {
           return r ? { name: r.name, sha: r.sha, text: r.text } : null;
         },
         labeller: (agent) =>
-          isLabeller(
-            agent,
-            this.findAgent.execute(new FindAgentQuery(agent)),
-          ),
+          isLabeller(agent, this.findAgent.execute(new FindAgentQuery(agent))),
       },
       ref,
     );

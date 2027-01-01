@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { CancelTaskCommand } from "../../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { CancelTaskPort } from "../../../src/core/task/ports/in/cancel-task.port.ts";
 import type { WaitForTaskPort } from "../../../src/core/task/ports/in/wait-for-task.port.ts";
 import { AwaitEvalTaskCommand } from "../../../src/features/evals/commands/await-eval-task/await-eval-task.command.ts";
@@ -13,7 +13,11 @@ import { FakeUseCase } from "./fakes.ts";
 /** The task is `working` until the clock reaches `doneAt`. */
 function setup(doneAt: number) {
   const clock = new FakeClock();
-  const done: Partial<Task> = { state: "completed", result: "ok", costUsd: 0.2 };
+  const done: Partial<Task> = {
+    state: "completed",
+    result: "ok",
+    costUsd: 0.2,
+  };
   const wait = new FakeUseCase<
     Parameters<WaitForTaskPort["execute"]>[0],
     ReturnType<WaitForTaskPort["execute"]>
@@ -49,9 +53,7 @@ describe("AwaitEvalTaskUseCase", () => {
     const s = setup(Number.POSITIVE_INFINITY);
     await expect(s.run(30_000)).resolves.toMatchObject({ state: "working" });
     expect(s.wait.asked.map((q) => q.waitSeconds)).toEqual([20, 10]);
-    expect(s.cancel.asked).toEqual([
-      new CancelTaskCommand("evals:e_1", "t_1"),
-    ]);
+    expect(s.cancel.asked).toEqual([new CancelTaskCommand("evals:e_1", "t_1")]);
   });
 
   it("swallows a domain error from the cancel", async () => {

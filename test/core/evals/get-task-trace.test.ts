@@ -42,10 +42,7 @@ describe("GetTaskTraceUseCase", () => {
   });
 
   it("refuses a task under a held-out run before it reads the trajectory", () => {
-    const s = setup(
-      aTask(),
-      aTask({ id: "t_0", requestedBy: "evals:e_1" }),
-    );
+    const s = setup(aTask(), aTask({ id: "t_0", requestedBy: "evals:e_1" }));
     expect(() => s.get()).toThrow(HeldOutTaskError);
     expect(s.read).toEqual([]);
   });

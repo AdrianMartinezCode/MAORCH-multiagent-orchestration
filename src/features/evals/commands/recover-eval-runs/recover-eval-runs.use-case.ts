@@ -6,11 +6,12 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import { isDeadRun } from "../../domain/model/eval-run.ts";
 import { lostRunMessage } from "../../domain/model/run-end.ts";
 import type { RecoverEvalRunsPort } from "../../ports/in/recover-eval-runs.port.ts";
-import type { TellRunStarterPort } from "../../ports/in/tell-run-starter.port.ts";
+import type { TellRunEndPort } from "../../ports/in/tell-run-end.port.ts";
 import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
 import type { RunProcessGateway } from "../../ports/out/run-process.gateway.ts";
 import type { EvalRunRegistry } from "../start-eval-run/eval-run.registry.ts";
-import { TellRunStarterCommand } from "../tell-run-starter/tell-run-starter.command.ts";
+import { TellRunEndCommand } from "../tell-run-end/tell-run-end.command.ts";
+import type { RecoverEvalRunsCommand } from "./recover-eval-runs.command.ts";
 
 export class RecoverEvalRunsUseCase implements RecoverEvalRunsPort {
   constructor(
@@ -20,11 +21,11 @@ export class RecoverEvalRunsUseCase implements RecoverEvalRunsPort {
     >,
     private readonly process: RunProcessGateway,
     private readonly registry: EvalRunRegistry,
-    private readonly tellRunStarter: TellRunStarterPort,
+    private readonly tellRunEnd: TellRunEndPort,
     private readonly clock: Pick<Clock, "now">,
   ) {}
 
-  execute(): void {
+  execute(_command: RecoverEvalRunsCommand): void {
     const endedAt = this.now();
     for (const run of this.evalRuns.running()) {
       if (this.registry.get(run.id) || !isDeadRun(run, this.process)) continue;
@@ -33,8 +34,8 @@ export class RecoverEvalRunsUseCase implements RecoverEvalRunsPort {
     for (const { runId } of this.evalRuns.waits()) {
       if (this.registry.get(runId)) continue;
       this.evalRuns.interrupt(runId, this.now());
-      this.tellRunStarter.execute(
-        new TellRunStarterCommand(
+      this.tellRunEnd.execute(
+        new TellRunEndCommand(
           runId,
           lostRunMessage(runId, this.evalRuns.get(runId)),
         ),

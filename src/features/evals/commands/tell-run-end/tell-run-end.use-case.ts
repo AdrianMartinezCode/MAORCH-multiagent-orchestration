@@ -9,11 +9,11 @@ import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { ApplyTaskChangesCommand } from "../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-task-changes.port.ts";
-import type { TellRunStarterPort } from "../../ports/in/tell-run-starter.port.ts";
+import type { TellRunEndPort } from "../../ports/in/tell-run-end.port.ts";
 import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
-import type { TellRunStarterCommand } from "./tell-run-starter.command.ts";
+import type { TellRunEndCommand } from "./tell-run-end.command.ts";
 
-export class TellRunStarterUseCase implements TellRunStarterPort {
+export class TellRunEndUseCase implements TellRunEndPort {
   constructor(
     private readonly evalRuns: Pick<EvalRunRepository, "takeWait">,
     private readonly applyTaskChanges: ApplyTaskChangesPort,
@@ -22,7 +22,7 @@ export class TellRunStarterUseCase implements TellRunStarterPort {
     private readonly events: EventPublisher,
   ) {}
 
-  execute({ runId, message }: TellRunStarterCommand): void {
+  execute({ runId, message }: TellRunEndCommand): void {
     const queued = this.unitOfWork.run(() => {
       const wait = this.evalRuns.takeWait(runId);
       if (!wait) return [];
@@ -30,9 +30,7 @@ export class TellRunStarterUseCase implements TellRunStarterPort {
       const taskId = Task.idOf(wait.thread);
       if (taskId) {
         return this.applyTaskChanges.execute(
-          new ApplyTaskChangesCommand([
-            { op: "reply", taskId, from, message },
-          ]),
+          new ApplyTaskChangesCommand([{ op: "reply", taskId, from, message }]),
         ).queued;
       }
       const { thread, agent: to } = wait;

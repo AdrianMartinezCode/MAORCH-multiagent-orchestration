@@ -3,6 +3,7 @@
 import type { CountLiveRunsPort } from "../../ports/in/count-live-runs.port.ts";
 import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
 import type { RunProcessGateway } from "../../ports/out/run-process.gateway.ts";
+import type { CountLiveRunsQuery } from "./count-live-runs.query.ts";
 
 export class CountLiveRunsUseCase implements CountLiveRunsPort {
   constructor(
@@ -10,7 +11,7 @@ export class CountLiveRunsUseCase implements CountLiveRunsPort {
     private readonly process: Pick<RunProcessGateway, "pid" | "host">,
   ) {}
 
-  execute(): number {
+  execute(_query: CountLiveRunsQuery): number {
     const { pid, host } = this.process;
     return this.evalRuns
       .running()

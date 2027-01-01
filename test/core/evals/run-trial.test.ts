@@ -12,8 +12,8 @@ import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/e
 import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
 import type { AwaitEvalTaskPort } from "../../../src/features/evals/ports/in/await-eval-task.port.ts";
 import type { JudgeItemPort } from "../../../src/features/evals/ports/in/judge-item.port.ts";
-import { FakeClock } from "../fakes/fake-clock.ts";
 import { aTask } from "../fakes/a-task.ts";
+import { FakeClock } from "../fakes/fake-clock.ts";
 import { aCase, FakeEvalRuns, FakeUseCase, ShortIds } from "./fakes.ts";
 
 function setup() {

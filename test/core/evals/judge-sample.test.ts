@@ -49,11 +49,17 @@ function setup(candidates: SampleCandidate[], rows: RealJudgeRow[] = []) {
     {
       all: () => [
         {
-          name: "worker",
+          // The profile of an agent that names none.
+          name: "default",
           description: "d",
           scorecard: [],
           dimensions: [
-            { name: "clear", grader: "judge", rubric: "clarity", value: "rate" },
+            {
+              name: "clear",
+              grader: "judge",
+              rubric: "clarity",
+              value: "rate",
+            },
           ],
           rubrics: ["clarity"],
         },

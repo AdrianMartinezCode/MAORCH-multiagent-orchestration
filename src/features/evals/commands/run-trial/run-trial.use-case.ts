@@ -1,8 +1,10 @@
 // One trial (ADR 0162 §2, §4): a fresh workspace, a real task to the target, its
 // checks graded by code and judges, and one row per dimension plus a roll-up.
-import type { ActionPolicy } from "../../../../core/gate/ports/out/action.policy.ts";
 import type { Action } from "../../../../core/gate/domain/model/action.ts";
-import { describeDecision } from "../../../../core/gate/domain/model/gate-result.ts";
+import {
+  describeDecision,
+  type GateResult,
+} from "../../../../core/gate/domain/model/gate-result.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import { DomainError } from "../../../../core/shared/domain.error.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
@@ -52,6 +54,11 @@ import type { RunTrialCommand } from "./run-trial.command.ts";
 type TrialGrade = Grade &
   Partial<Pick<JudgeGrade, "judgeModel" | "resultHash">>;
 
+/** What a trial asks the gate: the decision alone, with no audit row. */
+type Gate = {
+  decide(input: { agent: string; action: Action }): Promise<GateResult>;
+};
+
 export class RunTrialUseCase implements RunTrialPort {
   constructor(
     private readonly evalRuns: Pick<EvalRunRepository, "addResult">,
@@ -59,7 +66,7 @@ export class RunTrialUseCase implements RunTrialPort {
     private readonly workspaces: TrialWorkspaceGateway,
     private readonly versions: Pick<EvalVersionGateway, "changedFiles">,
     private readonly commands: CheckCommandGateway,
-    private readonly gate: ActionPolicy,
+    private readonly gate: Gate,
     private readonly createTask: CreateTaskPort,
     private readonly cancelTask: CancelTaskPort,
     private readonly awaitEvalTask: AwaitEvalTaskPort,
@@ -118,9 +125,7 @@ export class RunTrialUseCase implements RunTrialPort {
     }
     const counts = this.evalTasks.counts(made.id, target.startsWith("team:"));
     const changedFiles = workdir
-      ? await this.versions
-          .changedFiles(workdir, ws.baseSha)
-          .catch(() => null)
+      ? await this.versions.changedFiles(workdir, ws.baseSha).catch(() => null)
       : null;
     const facts: TrialFacts = {
       state: snap.state,
@@ -254,9 +259,7 @@ export class RunTrialUseCase implements RunTrialPort {
 
   private async cancel(requestedBy: string, taskId: string): Promise<void> {
     try {
-      await this.cancelTask.execute(
-        new CancelTaskCommand(requestedBy, taskId),
-      );
+      await this.cancelTask.execute(new CancelTaskCommand(requestedBy, taskId));
     } catch (err) {
       if (!(err instanceof DomainError)) throw err;
     }
@@ -277,10 +280,7 @@ export class RunTrialUseCase implements RunTrialPort {
     return { verdict: "fail", costUsd: 0 };
   }
 
-  private record(
-    { runId }: RunTrialCommand,
-    input: TrialResultInput,
-  ): void {
+  private record({ runId }: RunTrialCommand, input: TrialResultInput): void {
     this.evalRuns.addResult(
       trialResult(input, {
         id: `er_${this.ids.shortId()}`,

@@ -302,6 +302,8 @@ function coreMayImport(
         (own &&
           (to.layer === "ports" ||
             (to.layer === from.layer && to.useCase === from.useCase))) ||
+        // The use cases of the feature share the one registry kept beside them.
+        (own && REGISTRIES_OUTSIDE_ENGINE.includes(target)) ||
         (isOutPort(to) && listed())
       );
     case "engine":
