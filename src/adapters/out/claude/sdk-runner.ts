@@ -15,6 +15,8 @@ import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-fold
 import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
+import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
+import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
 import type {
   ApprovalUseCases,
   ThreadContextReads,
@@ -32,7 +34,6 @@ import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import { decideToolUse } from "../../in/http/gate-route.ts";
 import { claudeCapabilityServers } from "../capabilities/registry.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
 import { systemClock } from "../system/clock.ts";
@@ -42,6 +43,7 @@ import {
   claudePrompt,
   claudeSystemPrompt,
 } from "./args.ts";
+import { toPreToolUseReply } from "./pre-tool-use.mapper.ts";
 import { type ClaudeStore, DEFAULT_TIMEOUT_MS } from "./runner.ts";
 import { claudeSkillPlugins } from "./skill-plugins.ts";
 import { parseMessage, REFUSED } from "./stream.ts";
@@ -56,10 +58,10 @@ export type SdkRunnerDeps = {
     commitTurn: CommitTurnPort;
     releaseTurn: ReleaseTurnPort;
     chargeTask: ChargeTaskPort;
-  } & ThreadContextReads;
+  };
   turns: OpenTurnRegistry;
-  gate: ActionPolicy;
-  approvals: Pick<ApprovalUseCases, "settle">;
+  /** What the in-process PreToolUse hook asks. */
+  decideToolUse: DecideToolUsePort;
   /** Port of the server that serves agentbus at `/mcp`. */
   port: number;
   worktreesDir: string;
@@ -300,17 +302,16 @@ export class ClaudeSdkRunner implements AgentRunner {
       stream = events;
       const hook: HookCallback = async (input) => {
         if (input.hook_event_name !== "PreToolUse") return {};
-        return (await decideToolUse(
-          this.deps,
-          open,
-          {
-            tool: input.tool_name,
-            input: isRecord(input.tool_input) ? input.tool_input : {},
-            id: input.tool_use_id,
-            ...(input.agent_id && { subagent: input.agent_id }),
-          },
-          "sdk",
-        )) as HookJSONOutput;
+        const use = {
+          tool: input.tool_name,
+          input: isRecord(input.tool_input) ? input.tool_input : {},
+          id: input.tool_use_id,
+          ...(input.agent_id && { subagent: input.agent_id }),
+        };
+        const decided = await this.deps.decideToolUse.execute(
+          new DecideToolUseCommand(open, use, "sdk"),
+        );
+        return toPreToolUseReply(decided);
       };
       const budget = budgetLeft(this.deps.store, message.thread);
       let thrown: unknown;

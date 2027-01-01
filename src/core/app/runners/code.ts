@@ -7,20 +7,19 @@ import { turnInfo } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import { CommitTurnCommand } from "../../engine/commit-turn/commit-turn.command.ts";
 import type {
-  ApprovalUseCases,
   CommitTasks,
-  EntityDeps,
   TaskReads,
   ThreadContextReads,
 } from "../../engine/entity-use-cases.ts";
 import { ReleaseTurnCommand } from "../../engine/release-turn/release-turn.command.ts";
-import type { RunningTurnRegistry } from "../../engine/running-turn.registry.ts";
+import { RunToolCallCommand } from "../../engine/run-tool-call/run-tool-call.command.ts";
+import type { RunToolCallPort } from "../../engine/run-tool-call/run-tool-call.port.ts";
+import { newEffects } from "../../engine/run-tool-call/turn-effects.ts";
 import type {
   CommitRepositories,
   FeatureToolRepositories,
 } from "../../engine/tool-call/tool-call-context.ts";
 import { whenFree } from "../../engine/when-free.ts";
-import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
@@ -31,7 +30,6 @@ import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
 import { HISTORY_LIMIT } from "../context.ts";
-import { callTool, newEffects } from "./native.ts";
 
 export type CodeRunnerDeps = {
   store: CommitRepositories &
@@ -40,15 +38,12 @@ export type CodeRunnerDeps = {
     Pick<ThreadReader, "threadTurns" | "threadTainted">;
   /** What the turn's commit and its tools ask of the task entity. */
   tasks: CommitTasks & TaskReads & ThreadContextReads;
-  gate: ActionPolicy;
-  approvals: ApprovalUseCases;
   ids: IdGenerator;
   clock: Clock;
   events?: EventPublisher;
-  /** For the plugin tools (ADR 0160). */
-  pluginsFile?: string;
-  cancels?: RunningTurnRegistry;
-} & EntityDeps;
+  /** Runs one tool call through the gate and holds what it produces. */
+  runToolCall: RunToolCallPort;
+};
 
 export class CodeRunner implements AgentRunner {
   constructor(private readonly deps: CodeRunnerDeps) {}
@@ -87,9 +82,10 @@ export class CodeRunner implements AgentRunner {
         ...(signal && { signal }),
         tool: async (name, args) => {
           signal?.throwIfAborted();
-          return callTool({ id: this.deps.ids.uuid(), name, args }, fx, scope, {
-            ...this.deps,
-          });
+          const call = { id: this.deps.ids.uuid(), name, args };
+          return this.deps.runToolCall.execute(
+            new RunToolCallCommand(call, fx, scope),
+          );
         },
       });
       if (typeof output !== "string") {

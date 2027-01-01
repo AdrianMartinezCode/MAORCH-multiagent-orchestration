@@ -12,6 +12,7 @@ import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
+import { decideToolUseModule } from "../../src/main/engine.module.ts";
 import {
   agentGateModule,
   gateQueriesModule,
@@ -35,6 +36,7 @@ type Filled =
   | "listTurnSteps"
   | "gateQueries"
   | "messages"
+  | "decideToolUse"
   | "tasks"
   | "approvals"
   | "subscriptions"
@@ -78,6 +80,14 @@ export function createApp({
       ...(deps.cancels && { cancels: deps.cancels }),
       ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
     });
+  const approvals =
+    deps.approvals ??
+    approvalApi({
+      store: deps.store,
+      events,
+      clock: deps.clock,
+      ids: deps.ids,
+    });
   return app({
     ...entities,
     events,
@@ -115,14 +125,16 @@ export function createApp({
     authenticateExternalCaller:
       deps.authenticateExternalCaller ??
       externalCallerApi(deps.store, deps.clock, deps.ids).authenticate,
-    approvals:
-      deps.approvals ??
-      approvalApi({
-        store: deps.store,
-        events,
-        clock: deps.clock,
-        ids: deps.ids,
-      }),
+    approvals,
+    ...(deps.decideToolUse
+      ? { decideToolUse: deps.decideToolUse }
+      : decideToolUseModule({
+          store: deps.store,
+          gate: deps.gate,
+          approvals,
+          tasks,
+          events,
+        })),
     tasks,
   });
 }

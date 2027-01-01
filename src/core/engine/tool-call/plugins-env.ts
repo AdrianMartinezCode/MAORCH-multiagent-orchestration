@@ -2,13 +2,10 @@
 // inputs and the task of the trigger's thread. One builder for the external
 // server, native and code turns and the agentbus endpoint.
 
-import type {
-  PluginsEnv,
-  TaskContext,
-} from "../engine/tool-call/tool-call-context.ts";
-import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
-import type { Clock } from "../shared/clock.ts";
-import type { EventPublisher } from "../shared/event.publisher.ts";
+import type { PluginRoot } from "../../plugin/domain/model/plugin-root.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { PluginsEnv, TaskContext } from "./tool-call-context.ts";
 
 /** What a server has that the registry's inputs come from. */
 export type PluginsEnvSource = {

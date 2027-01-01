@@ -26,6 +26,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 export const { text, toolCall } = FakeModel;
 export const send = (to: string, body: string) =>
@@ -100,33 +101,35 @@ export class Harness {
     }).gate;
     const gate = opts.gate ? opts.gate(real) : real;
     const project = fsProject(join(this.root, "agents"));
-    const native = new NativeRunner({
-      clock: systemClock,
-      store,
-      gate,
-      models: {
-        get: (alias) => {
-          const fake = fakes.get(alias);
-          if (!fake) throw new Error(`no fake model for ${alias}`);
-          return fake;
-        },
-      },
-      ...(opts.events && { events: opts.events }),
-      ...hostPorts,
-      ...projectDeps(project),
-      approvals: approvalApi({ store, events: opts.events }),
-      ...(opts.connect && {
-        capabilities: new McpCapabilityGateway(opts.connect),
-      }),
-      tasks: taskApi({
+    const native = new NativeRunner(
+      withToolCalls({
+        clock: systemClock,
         store,
         gate,
-        project,
-        clock: systemClock,
-        events: opts.events,
+        models: {
+          get: (alias: string) => {
+            const fake = fakes.get(alias);
+            if (!fake) throw new Error(`no fake model for ${alias}`);
+            return fake;
+          },
+        },
+        ...(opts.events && { events: opts.events }),
         ...hostPorts,
+        ...projectDeps(project),
+        approvals: approvalApi({ store, events: opts.events }),
+        ...(opts.connect && {
+          capabilities: new McpCapabilityGateway(opts.connect),
+        }),
+        tasks: taskApi({
+          store,
+          gate,
+          project,
+          clock: systemClock,
+          events: opts.events,
+          ...hostPorts,
+        }),
       }),
-    });
+    );
     const runner = new Dispatcher({
       clock: systemClock,
       store,

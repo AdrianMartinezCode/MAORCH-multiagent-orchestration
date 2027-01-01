@@ -18,6 +18,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
@@ -45,23 +46,25 @@ beforeEach(() => {
     tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: {
-      code: new CodeRunner({
-        ids: systemIds,
-        clock: systemClock,
-        store,
-        gate,
-        approvals: approvalApi({ store, events: bus }),
-        ...projectDeps(fsProject(agentsDir)),
-        events: bus,
-        tasks: taskApi({
+      code: new CodeRunner(
+        withToolCalls({
+          ids: systemIds,
+          clock: systemClock,
           store,
           gate,
-          project: fsProject(agentsDir),
-          clock: systemClock,
+          approvals: approvalApi({ store, events: bus }),
+          ...projectDeps(fsProject(agentsDir)),
           events: bus,
-          ...hostPorts,
+          tasks: taskApi({
+            store,
+            gate,
+            project: fsProject(agentsDir),
+            clock: systemClock,
+            events: bus,
+            ...hostPorts,
+          }),
         }),
-      }),
+      ),
     },
     gate,
     events: bus,

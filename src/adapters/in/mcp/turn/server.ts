@@ -5,30 +5,33 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
-import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
+import type { LoadedAgent } from "../../../../core/agent/domain/model/agent-code.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
   TaskReads,
   ThreadContextReads,
-} from "../../../core/engine/entity-use-cases.ts";
-import type { OpenTurn } from "../../../core/engine/open-turn.ts";
-import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
-import { agentToolSpecs } from "../../../core/engine/tool-call/bus-tools.ts";
-import { runTool } from "../../../core/engine/tool-call/run-tool.ts";
-import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
-import { stepDecision } from "../../../core/gate/domain/model/gate-result.ts";
-import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
-import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
-import { GetThreadContextQuery } from "../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
-import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
-import type { Clock } from "../../../core/shared/clock.ts";
-import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import type { IdGenerator } from "../../../core/shared/id.generator.ts";
-import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
-import type { ToolCall } from "../../../core/turn/domain/model/tool-call.ts";
-import type { FeatureStore } from "../../../features/feature-deps.ts";
+} from "../../../../core/engine/entity-use-cases.ts";
+import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
+import type { RunningTurnRegistry } from "../../../../core/engine/running-turn.registry.ts";
+import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
+import {
+  pluginsEnv,
+  taskOfThread,
+} from "../../../../core/engine/tool-call/plugins-env.ts";
+import { runTool } from "../../../../core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../../../core/engine/tool-call/tool-call-context.ts";
+import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
+import { stepDecision } from "../../../../core/gate/domain/model/gate-result.ts";
+import type { AnnounceEndedThreadsPort } from "../../../../core/message/ports/in/announce-ended-threads.port.ts";
+import { GetThreadContextQuery } from "../../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
+import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
+import type { Clock } from "../../../../core/shared/clock.ts";
+import type { EventPublisher } from "../../../../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
+import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-task-changes.port.ts";
+import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
+import type { FeatureStore } from "../../../../features/feature-deps.ts";
 
 export type AgentbusDeps = {
   store: FeatureStore;
@@ -37,7 +40,7 @@ export type AgentbusDeps = {
       applyTaskChanges: ApplyTaskChangesPort;
       announceEndedThreads: AnnounceEndedThreadsPort;
     };
-  gate: ActionPolicy;
+  gate: ToolCallContext["gate"];
   approvals: ApprovalUseCases;
   events: EventPublisher;
   ids: IdGenerator;

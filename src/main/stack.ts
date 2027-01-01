@@ -57,7 +57,12 @@ import { loadableRoots } from "../features/plugins/app/roots.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
-import { cancellingModule, engineModule } from "./engine.module.ts";
+import {
+  cancellingModule,
+  decideToolUseModule,
+  engineModule,
+  toolCallModule,
+} from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import {
@@ -256,6 +261,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     message,
     externalCallers,
   });
+  const toolUse = decideToolUseModule({
+    store,
+    gate,
+    approvals,
+    tasks,
+    events,
+  });
   const subscriptions = subscriptionModule({
     store,
     clock,
@@ -287,6 +299,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...(opts.noAuth && { noAuth: true }),
     events,
     turns,
+    ...toolUse,
     cancels,
     clock,
     ids,
@@ -318,20 +331,26 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...tasks,
     ...engineModule({ ...tasks, store, events }),
   };
-  const native = new NativeRunner({
+  const toolCalls = toolCallModule({
     store,
     tasks: runnerTasks,
     gate,
     approvals,
     ...entities,
     ids,
+    clock,
+    events,
+    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
+  });
+  const native = new NativeRunner({
+    store,
+    tasks: runnerTasks,
+    ...toolCalls,
     capabilities,
     // Adapters are built on first use and reused, so chains share health.
     models,
     clock,
     events,
-    cancels,
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   const claudeDeps = {
     store,
@@ -358,19 +377,14 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     code: new CodeRunner({
       store,
       tasks: runnerTasks,
-      gate,
-      approvals,
+      ...toolCalls,
       ids,
       clock,
-      ...entities,
       events,
-      cancels,
-      ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
     }),
     "claude-sdk": new ClaudeSdkRunner({
       ...claudeDeps,
-      gate,
-      approvals,
+      ...toolUse,
       ...(opts.query && { query: opts.query }),
     }),
   };

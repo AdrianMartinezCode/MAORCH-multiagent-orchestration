@@ -1,38 +1,23 @@
 import { withTurnContext } from "../../../features/context.ts";
-import {
-  type AgentTool,
-  contextText,
-} from "../../agent/domain/model/agent-code.ts";
-import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
+import { contextText } from "../../agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
-import type {
-  CapabilityGateway,
-  CapabilitySession,
-} from "../../agent/ports/out/capability.gateway.ts";
+import type { CapabilityGateway } from "../../agent/ports/out/capability.gateway.ts";
 import { CommitTurnCommand } from "../../engine/commit-turn/commit-turn.command.ts";
 import type {
-  ApprovalUseCases,
   CommitTasks,
-  EntityDeps,
   TaskReads,
   ThreadContextReads,
 } from "../../engine/entity-use-cases.ts";
-import type { RunningTurnRegistry } from "../../engine/running-turn.registry.ts";
+import { RunToolCallCommand } from "../../engine/run-tool-call/run-tool-call.command.ts";
+import type { RunToolCallPort } from "../../engine/run-tool-call/run-tool-call.port.ts";
+import { newEffects } from "../../engine/run-tool-call/turn-effects.ts";
 import { agentToolSpecs } from "../../engine/tool-call/bus-tools.ts";
-import { runTool } from "../../engine/tool-call/run-tool.ts";
 import type {
   CommitRepositories,
   FeatureToolRepositories,
 } from "../../engine/tool-call/tool-call-context.ts";
 import { whenFree } from "../../engine/when-free.ts";
-import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
-import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
-import { stepDecision } from "../../gate/domain/model/gate-result.ts";
-import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
-import type {
-  Message,
-  NewMessage,
-} from "../../message/domain/model/message.ts";
+import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
@@ -44,22 +29,13 @@ import type {
   Usage,
 } from "../../model/domain/model/model-call.ts";
 import type { ModelGatewayFactory } from "../../model/ports/out/model-gateway.factory.ts";
-import type { NewQuestion } from "../../question/domain/model/question.ts";
 import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
-import type { IdGenerator } from "../../shared/id.generator.ts";
 import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
-import type { TaskChange } from "../../task/domain/model/task-change.ts";
 import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import { MetricsTracker } from "../../turn/domain/model/metrics-tracker.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
-import type { TurnStep } from "../../turn/domain/model/turn-step.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
-import {
-  type PluginsEnvSource,
-  pluginsEnv,
-  taskOfThread,
-} from "../plugins-env.ts";
 
 /** Model rounds per turn before the loop stops calling tools. */
 export const MAX_TOOL_ROUNDS = 5;
@@ -75,9 +51,6 @@ export type TurnDeps = {
   tasks: CommitTasks &
     TaskReads &
     ThreadContextReads & { chargeTask: ChargeTaskPort };
-  gate: ActionPolicy;
-  /** What settles an `ask` or a grant (ADR 0037). */
-  approvals: ApprovalUseCases;
   models: ModelGatewayFactory;
   /** Times the turn for its metrics. */
   clock: Clock;
@@ -85,127 +58,9 @@ export type TurnDeps = {
   events?: EventPublisher;
   /** Starts capability servers and writes their prompt (ADR 0100). */
   capabilities: CapabilityGateway;
-  /** Fresh ids for what a tool call creates, such as a task. */
-  ids: IdGenerator;
-  /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
-  pluginsFile?: string;
-  cancels?: RunningTurnRegistry;
-} & EntityDeps;
-
-/** Everything a turn produces, committed together at the end. */
-export type Effects = {
-  outgoing: NewMessage[];
-  audit: AuditEntry[];
-  texts: string[];
-  toolCalls: ToolCall[];
-  steps: TurnStep[];
-  questions: NewQuestion[];
-  taskOps: TaskChange[];
+  /** Runs one tool call through the gate and holds what it produces. */
+  runToolCall: RunToolCallPort;
 };
-
-export const newEffects = (): Effects => ({
-  outgoing: [],
-  audit: [],
-  texts: [],
-  toolCalls: [],
-  steps: [],
-  questions: [],
-  taskOps: [],
-});
-
-/** What a turn's tool calls act for: the trigger, the agent, its code tools. */
-export type ToolScope = {
-  trigger: Message;
-  spec: AgentSpec;
-  agent: AgentFolderReader;
-  tools: Map<string, AgentTool>;
-  thread: ThreadContext;
-  /** The turn's capability servers, for native turns (ADR 0100). */
-  capabilities?: CapabilitySession;
-};
-
-/**
- * Runs one tool call through the gate (`runTool`), holds its effects in `fx`
- * for the commit, stores it as a step and announces it. Shared by native
- * turns and `runner: code` turns (ADR 0084). Returns the text for the caller.
- */
-export async function callTool(
-  call: ToolCall,
-  fx: Effects,
-  scope: ToolScope,
-  deps: Pick<
-    TurnDeps,
-    | "store"
-    | "gate"
-    | "approvals"
-    | "events"
-    | keyof EntityDeps
-    | "ids"
-    | "clock"
-    | "pluginsFile"
-    | "cancels"
-  > & { tasks: PluginsEnvSource["tasks"] & TaskReads },
-): Promise<string> {
-  const { trigger, spec, agent, tools, thread, capabilities } = scope;
-  const plugins = pluginsEnv(deps);
-  const task = taskOfThread(deps.store, trigger.thread);
-  let audited: AuditEntry | undefined;
-  const run = () =>
-    runTool(call, {
-      trigger,
-      spec,
-      agent,
-      gate: deps.gate,
-      agents: deps.agents,
-      listPlugins: deps.listPlugins,
-      workflows: deps.workflows,
-      projectRoot: deps.projectRoot,
-      agentsDir: deps.agentsDir,
-      ids: deps.ids,
-      clock: deps.clock,
-      thread,
-      tasks: deps.tasks,
-      approvals: deps.approvals,
-      store: deps.store,
-      ...(deps.events && { events: deps.events }),
-      audit: (entry) => {
-        audited = entry;
-        fx.audit.push(entry);
-      },
-      outgoing: fx.outgoing,
-      questions: fx.questions,
-      taskOps: fx.taskOps,
-      tools,
-      ...(capabilities && { capabilities }),
-      ...(plugins && { plugins }),
-      ...(task && { task }),
-    });
-  // A call whose arguments could not be read never reaches the gate.
-  const { content, decision } =
-    call.invalid === undefined
-      ? await run()
-      : { content: `error: ${call.invalid}`, decision: undefined };
-  fx.toolCalls.push(call);
-  fx.steps.push({
-    kind: "tool_call",
-    name: call.name,
-    args: call.args,
-    result: content,
-    ...(decision && { decision: stepDecision(decision) }),
-  });
-  deps.events?.publish({
-    type: "tool_result",
-    agent: spec.id,
-    messageId: trigger.id,
-    call,
-    result: content,
-    ...(decision && { decision: stepDecision(decision) }),
-    ...(audited && {
-      audit: { action: audited.action, args: audited.args },
-    }),
-  });
-  return content;
-}
 
 type Reply = {
   text: string;
@@ -372,7 +227,9 @@ export async function runTurn(
         ...(capabilities && { capabilities }),
       };
       for (const call of calls) {
-        const content = await callTool(call, fx, scope, deps);
+        const content = await deps.runToolCall.execute(
+          new RunToolCallCommand(call, fx, scope),
+        );
         messages.push({ role: "tool", toolCallId: call.id, content });
       }
     }

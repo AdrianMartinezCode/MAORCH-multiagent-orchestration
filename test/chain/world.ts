@@ -6,10 +6,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decideToolUse } from "../../src/adapters/in/http/gate-route.ts";
+import { toPreToolUseReply } from "../../src/adapters/out/claude/pre-tool-use.mapper.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import type { ToolOutcome } from "../../src/core/engine/tool-call/interceptor.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
@@ -34,6 +35,7 @@ import {
   taskPorts,
   withTasks,
 } from "../support/tasks.ts";
+import { withToolUse } from "../support/tool-calls.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
 export const T = {
@@ -278,21 +280,18 @@ export class World {
         events.push(e);
       },
     };
-    const deps = {
+    const { decideToolUse } = withToolUse({
       store: this.auditedStore(audit),
       tasks: taskPorts(this.store),
       gate,
       approvals: approvalApi({ store: this.store, events: publisher }),
       events: publisher,
-    };
+    });
     const effects = newEffectSink();
-    const reply = await decideToolUse(
-      deps,
-      turn,
-      { tool, input, id: "tu1" },
-      path,
-      effects,
+    const decided = await decideToolUse.execute(
+      new DecideToolUseCommand(turn, { tool, input, id: "tu1" }, path, effects),
     );
+    const reply = toPreToolUseReply(decided);
     return { reply, gateInputs, audit, turn, events, effects };
   }
 
