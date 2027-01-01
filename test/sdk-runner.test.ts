@@ -526,6 +526,21 @@ describe("Agent SDK runner (ADR 0068)", () => {
     expect(store.get(msg.id)?.status).toBe("queued");
   });
 
+  it("does not commit a run that answered but was stopped before it ended", async () => {
+    const { dispatcher, outcomes } = setup(
+      async function* (options, hook) {
+        yield init();
+        yield result("Done.");
+        yield* hangsUntilAborted(options, hook);
+      },
+      { timeoutMs: 50 },
+    );
+    const msg = send("slow end");
+    await dispatcher.runOnce();
+    expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
+    expect(store.get(msg.id)?.status).toBe("queued");
+  });
+
   it("puts the resume note before the prompt of a message that already timed out once", async () => {
     const task = seedTask(store.tasks, {
       agent: "coder",
