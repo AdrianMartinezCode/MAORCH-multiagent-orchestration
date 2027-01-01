@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { threadOfPart } from "../../../core/domain/worktree-sweep.ts";
+import { restoreTracked } from "./restore-tracked.ts";
 
 export const git = (cwd: string, args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -222,24 +223,7 @@ function restore({ repo, path, moves = [] }: Removal): void {
   // Git no longer records it: what is left stays as it is.
   if (!listed.includes(`worktree ${path}`)) return;
   for (const [from, at] of moves) moveBack(from, at);
-  const link = join(path, ".git");
-  if (!existsSync(link)) {
-    try {
-      git(repo, ["worktree", "repair", path]);
-    } catch (error) {
-      // It rewrites the file and may still exit 1.
-      if (!existsSync(link)) throw error;
-    }
-  }
-  // Without its own `.git`, git would read the repository around it.
-  if (!existsSync(link)) throw new Error(`${path} has no .git file`);
-  // Creates the files that are missing, and writes over none.
-  try {
-    git(path, ["checkout-index", "--all", "--quiet"]);
-  } catch (error) {
-    // It also fails on a file that is there with other content, which stays.
-    if (git(path, ["ls-files", "--deleted"]) !== "") throw error;
-  }
+  restoreTracked(repo, path);
 }
 
 /**

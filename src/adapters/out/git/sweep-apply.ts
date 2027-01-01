@@ -16,6 +16,7 @@ import {
   sameRepo,
 } from "../../../core/domain/worktree-sweep.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
+import { restoreTracked } from "./restore-tracked.ts";
 import {
   branchesInOperations,
   CutShort,
@@ -399,20 +400,7 @@ async function afterFailedRemoval(
     }
     // Otherwise git refused, and deleted nothing.
     if (!(error instanceof CutShort)) return { intact: true, reason: why };
-    const link = join(path, ".git");
-    // `repair` rewrites the file and still exits 1, saying it could not read it.
-    const repair = existsSync(link)
-      ? ""
-      : await git(dir, ["worktree", "repair", path]).catch(message);
-    // Without its own `.git`, git would read the repository around it.
-    if (!existsSync(link)) return half(`has no .git file (${repair})`, true);
-    // Creates the files that are missing, and writes over none.
-    try {
-      await git(path, ["checkout-index", "--all", "--quiet"]);
-    } catch (failed) {
-      // It also fails on a file that is there with other content, which stays.
-      if ((await git(path, ["ls-files", "--deleted"])) !== "") throw failed;
-    }
+    restoreTracked(dir, path);
   } catch (failed) {
     // Also when git's record could not be read: a repair reads it again.
     return half(`could not be restored (${message(failed)})`, true);
