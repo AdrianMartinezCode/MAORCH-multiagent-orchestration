@@ -36,7 +36,7 @@ The live server runs from the main checkout. We update it on purpose only after 
 | E4 | Agent, team, plugin ids | Spec: [e4-agent-plugin.md](e4-agent-plugin.md). `core/agent`, `core/plugin`, `Definitions` split | on `main` (PR 276) |
 | E5 | Message, schedule, subscription | Spec: [e5-message-schedule-subscription.md](e5-message-schedule-subscription.md). `core/message`, `core/schedule`, `core/subscription`, `core/external-caller` | on `main` (PR 278) |
 | E6 | Gate | Spec: [e6-gate.md](e6-gate.md). `core/gate`, `ActionPolicy` | on `main` (PR 280) |
-| E7 | Turn and engine | Spec: [e7-turn-engine.md](e7-turn-engine.md). `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | Done |
+| E7 | Turn and engine | Spec: [e7-turn-engine.md](e7-turn-engine.md). `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | on `main` (PR 289) |
 | E8 | Small features | `memory`, `feedback`, `plans`, `workflows`, `plugins` | |
 | E9 | Evals | `features/evals` | |
 | E10 | Close | Readers, `main` modules, the legacy list and `core/{domain,app}`, `ports/` gone, docs, a full audit, the page checked in a browser | |
