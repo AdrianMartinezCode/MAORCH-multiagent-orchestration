@@ -53,23 +53,35 @@ export function addNote(topic: Topic, note: string, tag?: string): Topic {
   return { ...topic, notes: [...topic.notes, line] };
 }
 
-/** The notes whose text contains `part`, as they are stored. */
-export const matchingNotes = (topic: Topic, part: string) =>
-  topic.notes.filter((n) => noteText(n).includes(part));
+/**
+ * The notes `part` names, as they are stored: the first whose whole text it is,
+ * else every one whose text contains it.
+ */
+export function matchingNotes(topic: Topic, part: string): string[] {
+  const exact = topic.notes.find((n) => noteText(n) === noteText(part));
+  return exact === undefined
+    ? topic.notes.filter((n) => noteText(n).includes(part))
+    : [exact];
+}
 
 /**
- * The texts of the notes that contain `part`, and the topic without the note
- * when only one does; the same topic otherwise.
+ * The texts of the notes `part` names, and the topic without the note when only
+ * one does; the same topic otherwise.
  */
 export function removeNote(
   topic: Topic,
   part: string,
 ): { topic: Topic; hits: string[] } {
   const hits = matchingNotes(topic, part);
+  const [hit] = hits;
   return {
+    // By place, not by value: an identical copy of the note stays.
     topic:
-      hits.length === 1
-        ? { ...topic, notes: topic.notes.filter((n) => n !== hits[0]) }
+      hits.length === 1 && hit !== undefined
+        ? {
+            ...topic,
+            notes: topic.notes.toSpliced(topic.notes.indexOf(hit), 1),
+          }
         : topic,
     hits: hits.map(noteText),
   };

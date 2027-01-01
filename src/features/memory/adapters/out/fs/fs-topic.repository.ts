@@ -99,9 +99,11 @@ export class FsTopicRepository implements TopicRepository {
   removeLegacy(file: string): void {
     rmSync(file, { force: true });
     const folder = dirname(file);
-    if (existsSync(folder) && readdirSync(folder).length === 0) {
-      rmdirSync(folder);
-    }
+    // Best-effort: the file is gone, so a caller must not see a failure now
+    // (the folder may be a symlink, a mount point or not removable).
+    try {
+      if (readdirSync(folder).length === 0) rmdirSync(folder);
+    } catch {}
   }
 
   projectKey(

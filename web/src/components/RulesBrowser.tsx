@@ -1,15 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Entity, EntitySummary } from "../../../src/contract/gate.ts";
 import { api } from "../api.ts";
 import { useFetched } from "../hooks/useFetched.ts";
 import type { Route } from "../route.ts";
 import { FactsPanel } from "./FactsPanel.tsx";
-import { ClauseLink, DecisionChip, GateLink } from "./GateBits.tsx";
+import {
+  ClauseLink,
+  clauseAnchor,
+  DecisionChip,
+  GateLink,
+} from "./GateBits.tsx";
 import { ListDetail } from "./ListDetail.tsx";
 
 type Props = {
   entity: string | null;
   rule: string | null;
+  /** The clause to scroll to: `<file>:L<line>`, or `L<line>` from an old link. */
+  hash?: string | undefined;
   onRoute: (r: Route, opts?: { replace?: boolean }) => void;
 };
 
@@ -104,17 +111,32 @@ function Affected({
 function EntityDetail({
   e,
   rule,
+  hash,
   onRoute,
 }: {
   e: Entity;
   rule: string | null;
+  hash: string | undefined;
   onRoute: Props["onRoute"];
 }) {
-  // A file:line link opens /gate/rules/<entity>#L<line> and scrolls to that clause.
+  // A file:line link opens /gate/rules/<entity>#<file>:L<line> and scrolls to
+  // that clause; an old #L<line> link goes to the first clause at that line.
+  // It scrolls once per hash: a refetch brings a new `e` and must not move the
+  // page. The entity is in the mark because `e` may still be the previous one.
+  const scrolled = useRef("");
   useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (id) document.getElementById(id)?.scrollIntoView?.({ block: "center" });
-  }, []);
+    const mark = hash ? `${e.id}#${hash}` : "";
+    if (!hash || scrolled.current === mark) {
+      scrolled.current = mark;
+      return;
+    }
+    const old = e.clauses.find((c) => `L${c.ref.line}` === hash);
+    const id = old ? clauseAnchor(old.ref) : hash;
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView?.({ block: "center" });
+    scrolled.current = mark;
+  }, [e, hash]);
   const byPred = new Map<string, Entity["clauses"]>();
   for (const c of e.clauses) {
     byPred.set(c.ref.pred, [...(byPred.get(c.ref.pred) ?? []), c]);
@@ -168,8 +190,8 @@ function EntityDetail({
           <h3>{pred}</h3>
           {clauses.map((c) => (
             <article
-              key={c.ref.line}
-              id={`L${c.ref.line}`}
+              key={clauseAnchor(c.ref)}
+              id={clauseAnchor(c.ref)}
               className="gt-clause"
             >
               <p className="muted">
@@ -197,7 +219,7 @@ function EntityDetail({
 }
 
 /** Rules per entity: core, features, library, teams, agents (DESIGN.md "Rules browser"). */
-export function RulesBrowser({ entity, rule, onRoute }: Props) {
+export function RulesBrowser({ entity, rule, hash, onRoute }: Props) {
   const [tries, setTries] = useState(0);
   const [filter, setFilter] = useState("");
   const list = useFetched(api.gateRules, `rules:${tries}`);
@@ -287,6 +309,7 @@ export function RulesBrowser({ entity, rule, onRoute }: Props) {
             key={entity}
             e={detail.data}
             rule={rule}
+            hash={hash}
             onRoute={onRoute}
           />
         ) : (

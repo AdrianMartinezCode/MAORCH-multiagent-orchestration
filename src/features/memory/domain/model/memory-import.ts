@@ -80,7 +80,8 @@ export function planImport(
       project = { key: hit.key, path: hit.path, notes: [] };
       plan.projects.push(project);
     }
-    project.notes.push(note.replace(hit.re, ""));
+    // A bare `my-app:` heading has nothing after the name: it moves as it is.
+    project.notes.push(note.replace(hit.re, "") || note);
   }
   return plan;
 }

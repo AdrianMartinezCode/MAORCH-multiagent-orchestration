@@ -10,6 +10,8 @@ export type WorkflowRun = {
   task: string;
   title: string;
   state: Task["state"];
+  /** Who answers the task while it waits. */
+  requestedBy: Task["requestedBy"];
   costUsd: number;
   budgetUsd?: number;
   /** The id of the step the run is at. */

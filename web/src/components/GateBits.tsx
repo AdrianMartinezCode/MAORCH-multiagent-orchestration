@@ -29,23 +29,21 @@ export function Note({
   );
 }
 
-/** A page address as a link; the clause links add `#L<line>`. */
+/** A page address as a link. */
 export function GateLink({
   to,
-  hash = "",
   onOpen,
   className,
   children,
 }: {
   to: Route;
-  hash?: string;
   onOpen: (r: Route) => void;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <a
-      href={formatRoute(to) + hash}
+      href={formatRoute(to)}
       className={className}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -58,11 +56,15 @@ export function GateLink({
   );
 }
 
+/** A clause's anchor: an entity may hold several files, so the line is not enough. */
+export const clauseAnchor = (c: ClauseRef): string => `${c.file}:L${c.line}`;
+
 /** Where a clause lives in the rules browser. */
 export const clauseRoute = (c: ClauseRef): Route => ({
   view: "gate",
   id: "rules",
   sub: c.origin,
+  hash: clauseAnchor(c),
 });
 
 /** `rules/core/gate.pl:57`, linked to that clause's page. */
@@ -76,12 +78,7 @@ export function ClauseLink({
   open?: boolean;
 }) {
   return (
-    <GateLink
-      to={clauseRoute(c)}
-      hash={`#L${c.line}`}
-      onOpen={onOpen}
-      className="gt-ref"
-    >
+    <GateLink to={clauseRoute(c)} onOpen={onOpen} className="gt-ref">
       {open ? `Open ${refText(c)}` : refText(c)}
     </GateLink>
   );

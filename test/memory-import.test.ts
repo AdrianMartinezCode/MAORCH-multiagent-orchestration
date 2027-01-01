@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,13 +20,22 @@ import {
   memoryDir,
   planImport,
   readTopic,
+  writeTopic,
 } from "./support/memory.ts";
 import { seedTask } from "./support/seed-task.ts";
 
-/** A disk that keeps only the first note of each topic it writes. */
+/** A disk that keeps only the first notes of each topic it writes. */
 class LossyTopicRepository extends FsTopicRepository {
+  constructor(private readonly kept = 1) {
+    super();
+  }
+
   override writeTopic(dir: string, topic: Topic, at: Date) {
-    super.writeTopic(dir, { ...topic, notes: topic.notes.slice(0, 1) }, at);
+    super.writeTopic(
+      dir,
+      { ...topic, notes: topic.notes.slice(0, this.kept) },
+      at,
+    );
   }
 }
 
@@ -92,6 +102,45 @@ describe("planImport and applyImport", () => {
       applyImport(mem, agentDir, store, new LossyTopicRepository()),
     ).toThrow(/wrote 1 of its 2 lines/);
     expect(existsSync(join(agentDir, "memory", "MEMORY.md"))).toBe(true);
+  });
+
+  it("keeps a heading that is only a project key in that project's topic", () => {
+    task("/r/my-app");
+    legacy("my-app:\n- other\n");
+    applyImport(mem, agentDir, store);
+    expect(notes(join(mem, "projects", "my-app"))).toEqual(["my-app:"]);
+    expect(notes(join(mem, "role"))).toEqual(["other"]);
+  });
+
+  it("leaves the imported topics as they were when it fails, so a retry duplicates nothing", () => {
+    writeTopic(join(mem, "role"), {
+      name: "imported",
+      description: "Earlier notes",
+      always: false,
+      modified: null,
+      notes: ["old"],
+    });
+    legacy("- dup\n- dup\n- other\n");
+    expect(() =>
+      applyImport(mem, agentDir, store, new LossyTopicRepository(2)),
+    ).toThrow(/wrote 1 of its 3 lines/);
+    expect(notes(join(mem, "role"))).toEqual(["old"]);
+    applyImport(mem, agentDir, store);
+    expect(notes(join(mem, "role"))).toEqual(["old", "dup", "dup", "other"]);
+  });
+
+  it("keeps the imported notes when the legacy folder cannot be removed", () => {
+    // A symlinked folder: MEMORY.md can be deleted, rmdir on the link throws.
+    const elsewhere = join(root, "elsewhere");
+    mkdirSync(elsewhere);
+    rmSync(join(agentDir, "memory"), { recursive: true });
+    symlinkSync(elsewhere, join(agentDir, "memory"));
+    task("/r/my-app");
+    legacy("- my-app: X\n- Y\n");
+    expect(() => applyImport(mem, agentDir, store)).not.toThrow();
+    expect(notes(join(mem, "role"))).toEqual(["Y"]);
+    expect(notes(join(mem, "projects", "my-app"))).toEqual(["X"]);
+    expect(existsSync(join(elsewhere, "MEMORY.md"))).toBe(false);
   });
 
   it("is null without a legacy file", () => {

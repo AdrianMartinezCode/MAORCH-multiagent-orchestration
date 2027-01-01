@@ -82,6 +82,7 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
         task: t.id,
         title: workflowRequest(t.input),
         state: t.state,
+        requestedBy: t.requestedBy,
         costUsd: t.costUsd,
         ...(t.budgetUsd !== undefined && { budgetUsd: t.budgetUsd }),
         ...(step && { step: step.step, stepIndex: step.stepIndex }),

@@ -30,6 +30,7 @@ const run = (over: Partial<WorkflowRun> = {}): WorkflowRun => ({
   task: "t_1",
   title: "Add a login page",
   state: "working",
+  requestedBy: "human",
   costUsd: 0.5,
   steps: 5,
   thread: "task:t_1",

@@ -143,7 +143,7 @@ export class GitPluginLandingGateway implements PluginLandingGateway {
     );
     // Nothing to land needs no look at what is pinned.
     if (changes.length === 0) return [];
-    const pinned = pinnedNow(checkout);
+    const pinned = step("reading the plugin's code", () => pinnedNow(checkout));
     return changes.map((c) => ({
       ...c,
       covered:

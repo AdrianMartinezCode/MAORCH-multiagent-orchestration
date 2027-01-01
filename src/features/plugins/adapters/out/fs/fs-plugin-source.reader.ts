@@ -12,6 +12,8 @@ import { scopeOf } from "../../../../../adapters/out/definitions/agent-names.ts"
 import { loadAgents } from "../../../../../adapters/out/definitions/agents.ts";
 import { trustOf } from "../../../../../adapters/out/definitions/plugin-checks.ts";
 import {
+  codeProblem,
+  PluginCodeError,
   pluginCodeFiles,
   pluginCodeHash,
 } from "../../../../../adapters/out/definitions/plugin-code.ts";
@@ -24,6 +26,7 @@ import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import { BadManifestError } from "../../../domain/errors/bad-manifest.error.ts";
 import { NoManifestError } from "../../../domain/errors/no-manifest.error.ts";
+import { UnreadablePluginCodeError } from "../../../domain/errors/unreadable-plugin-code.error.ts";
 import type {
   Inspection,
   ManifestInfo,
@@ -126,7 +129,12 @@ export class FsPluginSourceReader implements PluginSourceReader {
 
   pinned(repo: string): { files: string[]; hash: string } {
     const defs = definitionsDirOf(repo);
-    return { files: pluginCodeFiles(defs), hash: pluginCodeHash(defs) };
+    try {
+      return { files: pluginCodeFiles(defs), hash: pluginCodeHash(defs) };
+    } catch (err) {
+      if (!(err instanceof PluginCodeError)) throw err;
+      throw new UnreadablePluginCodeError(err.message);
+    }
   }
 
   trustOf(repo: string, trustedHash: string) {
@@ -164,6 +172,8 @@ export class FsPluginSourceReader implements PluginSourceReader {
     for (const e of workflowLoad.errors) {
       errors.push({ file: e.file, field: null, problem: e.message });
     }
+    const unreadable = codeProblem(root.definitionsDir);
+    if (unreadable) errors.push({ ...unreadable, field: null });
     const { id, name, version } = plugin.manifest;
     return {
       manifest: { id, name, version },
