@@ -28,13 +28,19 @@ All problems are returned at once, each naming its node or edge.
 2. **The forward edges alone have no cycle.** So every cycle contains a loop edge, and every loop has a limit.
 3. Every node is reachable from the start and can reach an `end`.
 4. Every outcome of every node has an edge that is certain to be taken.
-5. `instructions` may use parameters only. Results of other nodes arrive as `inputs`, which are marked as data. An input names a node that has always run by then; one that may not have run is marked optional and is empty until it has.
-6. `same_as` names a node with the same agent that has always run before, and nodes that share a context never run side by side. Nodes of `$owner` all share one context, and the server runs them one at a time.
+5. `instructions` may use parameters only. Results of other nodes arrive as `inputs`, which are marked as data. An input names a node that has always returned by then; one that may not have is marked optional and is empty until it has.
+6. `same_as` names a node with the same agent that has always returned before, and nodes that share a context never run side by side. Nodes of `$owner` all share one context, and the server runs them one at a time.
 7. Two nodes tagged `writes` that may run side by side do not share a worktree.
 8. Nested workflows are at most 3 deep and never contain themselves.
 9. Agents exist, parameters are declared and used with their type, and every limit is within the caps below.
-10. A node that arrivals from side-by-side branches can reach says how it joins: `join: all` or `join: some`.
+10. A node where side-by-side branches meet says how it joins: `join: all` or `join: some`. They meet at a node when no single other node lies on every way from both to it, so nodes after a join need no `join`.
 11. With the policy `check_writes`, a node tagged `writes` is always followed by one tagged `checks`. It is the only policy in the first version.
+
+**When a node has always returned before another.** Node X has always returned before node T when one of these holds:
+
+- without the edges of X other than `error`, no path leads from the start to T;
+- T is a `join: all`, and a fork without which T cannot be reached starts a branch on which X lies on every forward path to T. The fork's edges have one outcome and no `when`. Since the join starts only when no branch turned away, each of its branches arrived;
+- X has always returned before some node that has always returned before T.
 
 ## Caps
 
@@ -93,7 +99,14 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 - A node whose conversation has gone quiet without the call is asked for it once, in the same conversation. Quiet means what it means for a task today: no message in progress, no open question or approval, no open subtask of its own, and nothing that holds the task, such as an eval run. If it is still missing, the owner decides.
 - Outputs are `text`, `number`, `boolean`, `list` or `json`. An input gives the value of the node's last execution, or with `rounds: all` a list with one entry per execution.
 - A `workflow` node ends with the name of the `end` it reached and returns that end's outputs.
+- A missing value counts as empty: `empty` is true for it and every other comparison false.
 - The brief an agent gets holds the instructions, the inputs it declared, the acceptance criteria, its documents, and how to finish. Inputs that come from other agents are marked as data, not instructions.
+
+## Nested workflows
+
+A `workflow` node gives the parameters of its shape in `with`: a fixed value, a parameter of its own graph, an output of an earlier node, or the item of its `for_each` (or one field of it).
+
+A parameter that was filled from an output or an item is data that an agent wrote. In the instructions of the nested workflow it is not put into the text: its place says "see the input `name`", and it arrives as an input, marked as data. The same holds when it is passed on to a further nested workflow.
 
 ## `for_each`
 
