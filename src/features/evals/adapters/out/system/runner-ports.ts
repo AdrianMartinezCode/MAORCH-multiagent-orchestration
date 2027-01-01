@@ -2,11 +2,6 @@
 // (ADR 0162 §2, §4). A trial is a task created as `evals:<run>`; a case's
 // command goes through the gate as `eval_check(Target, Cmd)` before it runs.
 
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { promisify } from "node:util";
-import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import { describeDecision } from "../../../../../core/gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../../../../core/gate/ports/out/action.policy.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
@@ -21,6 +16,8 @@ import type {
   EvalCommands,
   EvalTasks,
 } from "../../../ports/runner.ts";
+import { trialWorkdir } from "../git/git-trial-workspace.gateway.ts";
+import { ShellCheckCommandGateway } from "../process/shell-check-command.gateway.ts";
 
 /** How long one wait on a task lasts before the runner looks at the deadline again. */
 const WAIT_SLICE_SECONDS = 20;
@@ -89,26 +86,16 @@ export function evalTasks(deps: FeatureDeps, worktreesDir: string): EvalTasks {
     workdir(id) {
       const task = deps.store.tasks.get(id);
       if (!task) return null;
-      const path = join(
-        worktreesDir,
-        worktreeName(task.agent, task.thread).folder,
-      );
-      return existsSync(join(path, ".git")) ? path : null;
+      return trialWorkdir(worktreesDir, task);
     },
   };
 }
-
-const run = promisify(execFile);
-
-/** What a command may print into a result row. */
-const TAIL_CHARS = 2000;
-/** A case's command may not run longer than this. */
-const COMMAND_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** The caller the gate sees for a case's commands; the rule reads its `evals:` prefix. */
 const CHECK_CALLER = "evals:check";
 
 export function evalCommands(gate: ActionPolicy): EvalCommands {
+  const shell = new ShellCheckCommandGateway();
   return {
     async run(target, command, cwd): Promise<CommandOutcome> {
       const action = evalCheckAction(target, command);
@@ -117,33 +104,7 @@ export function evalCommands(gate: ActionPolicy): EvalCommands {
         return { allowed: false, reason: describeDecision(decision) };
       }
       const squashed = (action as unknown as { command: string }).command;
-      try {
-        const { stdout, stderr } = await run("sh", ["-c", squashed], {
-          cwd,
-          encoding: "utf8",
-          timeout: COMMAND_TIMEOUT_MS,
-          maxBuffer: 10 * 1024 * 1024,
-        });
-        return {
-          allowed: true,
-          exitCode: 0,
-          output: (stdout + stderr).slice(-TAIL_CHARS),
-        };
-      } catch (err) {
-        const e = err as {
-          code?: number | string;
-          stdout?: string;
-          stderr?: string;
-          message: string;
-        };
-        return {
-          allowed: true,
-          exitCode: typeof e.code === "number" ? e.code : null,
-          output: ((e.stdout ?? "") + (e.stderr ?? "") || e.message).slice(
-            -TAIL_CHARS,
-          ),
-        };
-      }
+      return { allowed: true, ...(await shell.run(squashed, cwd)) };
     },
   };
 }

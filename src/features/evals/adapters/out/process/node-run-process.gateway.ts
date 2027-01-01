@@ -1,0 +1,12 @@
+import { hostname } from "node:os";
+import type { RunProcessGateway } from "../../../ports/out/run-process.gateway.ts";
+import { pidAlive } from "./pid-alive.ts";
+
+export class NodeRunProcessGateway implements RunProcessGateway {
+  readonly pid = process.pid;
+  readonly host = hostname();
+
+  alive(pid: number): boolean {
+    return pidAlive(pid);
+  }
+}
