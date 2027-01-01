@@ -8,23 +8,19 @@ import {
   describeDecision,
   type GateResult,
 } from "../gate/domain/model/gate-result.ts";
-import type { ActionPolicy } from "../gate/ports/out/action.policy.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import type { MessageQueue } from "../message/ports/out/message.queue.ts";
-import { GetThreadContextQuery } from "../message/queries/get-thread-context/get-thread-context.query.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
-import { Task } from "../task/domain/model/task.ts";
 import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
-import type { FindThreadTaskPort } from "../task/ports/in/find-thread-task.port.ts";
-import { FindThreadTaskQuery } from "../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import { afterTurn } from "./after-turn.ts";
 import type { AgentRunner } from "./agent.runner.ts";
+import { DecideTurnCommand } from "./decide-turn/decide-turn.command.ts";
+import type { DecideTurnPort } from "./decide-turn/decide-turn.port.ts";
 import { DenyTurnCommand } from "./deny-turn/deny-turn.command.ts";
 import type { DenyTurnPort } from "./deny-turn/deny-turn.port.ts";
-import type { ThreadContextReads } from "./entity-use-cases.ts";
 import { HeldAgentsRegistry } from "./held-agents.registry.ts";
 import { ReleaseTurnCommand } from "./release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "./release-turn/release-turn.port.ts";
@@ -43,8 +39,8 @@ export type DispatcherDeps = {
     MessageQueue,
     "activeBefore" | "claimNext" | "exhausted" | "fail"
   >;
-  findThreadTask: FindThreadTaskPort;
-  getThreadContext: ThreadContextReads["getThreadContext"];
+  /** Checks each turn before it runs (`turn_limit/1`, ADR 0035). */
+  decideTurn: DecideTurnPort;
   startTurn: StartTurnPort;
   unclaimTurn: UnclaimTurnPort;
   denyTurn: DenyTurnPort;
@@ -58,8 +54,6 @@ export type DispatcherDeps = {
   taskLimits?: (() => Record<AgentId, number>) | undefined;
   /** A runner per runner kind, picked by `spec.runner` on every turn (ADR 0081). */
   runners: Partial<Record<RunnerName, AgentRunner>>;
-  /** Checks each turn before it runs (`turn_limit/1`, ADR 0035). */
-  gate: ActionPolicy;
   /** Paces the queue poll in `runUntilIdle`. */
   clock: Clock;
   events?: EventPublisher | undefined;
@@ -296,7 +290,9 @@ export class DispatcherProcess {
       return this.releaseBroken(message, agent, errorMessage(err));
     }
 
-    const check = await this.decide(message, spec);
+    const check = await this.deps.decideTurn.execute(
+      new DecideTurnCommand(message, spec),
+    );
     if (check.rule === RULES_ERROR) return this.holdForRules(message);
     this.held.rulesLoaded(message.to);
     // As "start run" found it: the human may cancel it while that write waits.
@@ -316,26 +312,6 @@ export class DispatcherProcess {
     const runner = this.deps.runners[spec.runner];
     if (!runner) return this.refuse(message, `no runner '${spec.runner}'`);
     return this.deliver(message, agent, runner);
-  }
-
-  private decide(message: Message, spec: AgentSpec): Promise<GateResult> {
-    return this.deps.gate.decide({
-      agent: spec.id,
-      action: { kind: "turn" },
-      spec,
-      thread: this.deps.getThreadContext.execute(
-        new GetThreadContextQuery(message),
-      ),
-      // A task that spent its budget runs no more turns (ADR 0067).
-      ...(Task.overBudget(
-        this.deps.findThreadTask.execute(
-          new FindThreadTaskQuery(message.thread),
-        ),
-      ) && {
-        task: { overBudget: true },
-      }),
-      ...(message.team && { team: message.team }),
-    });
   }
 
   private announceStart(agent: AgentFolderReader, message: Message): void {

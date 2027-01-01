@@ -8,6 +8,7 @@ import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-threa
 import { CancelThreadUseCase } from "../core/engine/cancel-thread/cancel-thread.use-case.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
+import { DecideTurnUseCase } from "../core/engine/decide-turn/decide-turn.use-case.ts";
 import { DenyTurnUseCase } from "../core/engine/deny-turn/deny-turn.use-case.ts";
 import {
   type DispatcherDeps,
@@ -28,6 +29,7 @@ import {
   type WatchdogDeps,
   WatchdogProcess,
 } from "../core/engine/watchdog.process.ts";
+import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
@@ -90,14 +92,15 @@ export type CancellingModule = {
 export type DispatcherModuleDeps = Omit<
   DispatcherDeps,
   | "queue"
-  | "findThreadTask"
-  | "getThreadContext"
+  | "decideTurn"
   | "startTurn"
   | "unclaimTurn"
   | "denyTurn"
   | "releaseTurn"
   | "failTaskRun"
 > & {
+  /** Checks each turn before it runs. */
+  gate: ActionPolicy;
   store: Transactional &
     DispatcherDeps["queue"] &
     Pick<MessageQueue, "get" | "unclaim"> &
@@ -115,14 +118,18 @@ export type DispatcherModuleDeps = Omit<
 export function dispatcherProcess({
   store,
   tasks,
+  gate,
   ...d
 }: DispatcherModuleDeps): DispatcherProcess {
   const unitOfWork = new SqliteUnitOfWork(store);
   return new DispatcherProcess({
     ...d,
     queue: store,
-    findThreadTask: tasks.findThreadTask,
-    getThreadContext: tasks.getThreadContext,
+    decideTurn: new DecideTurnUseCase(
+      tasks.getThreadContext,
+      tasks.findThreadTask,
+      gate,
+    ),
     startTurn: new StartTurnUseCase(unitOfWork, store, tasks.startTaskRun),
     unclaimTurn: new UnclaimTurnUseCase(unitOfWork, store),
     denyTurn: new DenyTurnUseCase(unitOfWork, store, store),
