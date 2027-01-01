@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
 import { InvalidPlanCallError } from "../../../src/features/plans/domain/errors/invalid-plan-call.error.ts";
 import { PlanConflictError } from "../../../src/features/plans/domain/errors/plan-conflict.error.ts";
 import { TaskNotAboveError } from "../../../src/features/plans/domain/errors/task-not-above.error.ts";
+import { UnreadableWorkflowError } from "../../../src/features/plans/domain/errors/unreadable-workflow.error.ts";
 import { GetPlanQuery } from "../../../src/features/plans/queries/get-plan/get-plan.query.ts";
 import { GetPlanUseCase } from "../../../src/features/plans/queries/get-plan/get-plan.use-case.ts";
 import { settings, workflow, world } from "./fakes.ts";
 
 function setup() {
   const w = world();
-  const useCase = new GetPlanUseCase(w.plans, w.findTaskChain, w.listSubtasks);
+  let folder: () => Workflow = () => workflow;
+  const useCase = new GetPlanUseCase(w.plans, w.findTaskChain, w.listSubtasks, {
+    load: () => folder(),
+  });
   const get = (
     thread = "task:t_child",
     agent = "lead",
     taskId?: string,
-    wf: Workflow = workflow,
-  ) => useCase.execute(new GetPlanQuery(wf, thread, agent, taskId));
+    load: () => Workflow = () => workflow,
+  ) => {
+    folder = load;
+    return useCase.execute(new GetPlanQuery("/wf/ship", thread, agent, taskId));
+  };
   return { ...w, get };
 }
 
@@ -58,9 +66,31 @@ describe("GetPlanUseCase", () => {
   it("refuses a workflow that is not adaptive", () => {
     const { get } = setup();
     const run = () =>
-      get("task:t_root", "lead", undefined, { ...workflow, kind: "sequence" });
+      get("task:t_root", "lead", undefined, () => ({
+        ...workflow,
+        kind: "sequence",
+      }));
     expect(run).toThrow(InvalidPlanCallError);
     expect(run).toThrow("workflow ship is sequence, not adaptive");
+  });
+
+  it("refuses an unreadable workflow folder with its own words", () => {
+    const { get } = setup();
+    const run = () =>
+      get("task:t_root", "lead", undefined, () => {
+        throw new AgentConfigError("/wf/ship/WORKFLOW.md", null, "not found");
+      });
+    expect(run).toThrow(UnreadableWorkflowError);
+    expect(run).toThrow("/wf/ship/WORKFLOW.md: not found");
+  });
+
+  it("does not turn a bug into a refusal", () => {
+    const { get } = setup();
+    const run = () =>
+      get("task:t_root", "lead", undefined, () => {
+        throw new TypeError("bug");
+      });
+    expect(run).toThrow(TypeError);
   });
 
   it("refuses a plan of another workflow", () => {
@@ -76,6 +106,7 @@ describe("GetPlanUseCase", () => {
     const { get } = setup();
     expect(get("task:t_root")).toEqual({
       taskId: "t_root",
+      workflow: "ship",
       settings,
       view: null,
     });

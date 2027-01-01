@@ -5,7 +5,7 @@ import { FindTaskPlanUseCase } from "../../../src/features/plans/queries/find-ta
 import { workflow, world } from "./fakes.ts";
 
 function setup(
-  reader: PlanWorkflowReader = {
+  reader: Pick<PlanWorkflowReader, "find"> = {
     find: (name) => (name === "ship" ? workflow : null),
   },
 ) {

@@ -6,7 +6,6 @@ import type Database from "better-sqlite3";
 import { allOf, now } from "../../../../../adapters/out/sqlite/rows.ts";
 import type {
   ApprovalChange,
-  NewRevision,
   PlanApproval,
   PlanRevision,
   PlanStep,
@@ -73,31 +72,32 @@ export class SqlitePlanRepository implements PlanRepository {
     return rows.map((r) => this.toPlan(r));
   }
 
-  revise(
-    taskId: string,
-    workflow: string,
-    rev: NewRevision,
-    approval: ApprovalChange,
-  ): StoredPlan {
-    return this.db
+  addRevision(plan: StoredPlan): StoredPlan {
+    const rev = plan.revisions.at(-1);
+    if (!rev) throw new Error(`plan of task ${plan.taskId} has no revision`);
+    this.db
       .transaction(() => {
-        const at = now();
-        const known = this.get(taskId);
-        const version = (known?.version ?? 0) + 1;
-        if (known) {
-          this.db
-            .prepare(
-              "UPDATE plans SET version = ?, updated_at = ? WHERE task_id = ?",
-            )
-            .run(version, at, taskId);
-        } else {
-          this.db
-            .prepare(
-              `INSERT INTO plans (task_id, workflow, version, approval, created_at, updated_at)
-             VALUES (?, ?, 1, 'pending', ?, ?)`,
-            )
-            .run(taskId, workflow, at, at);
-        }
+        this.db
+          .prepare(
+            `INSERT INTO plans (task_id, workflow, version, approval, approved_version,
+                               approval_by, approval_note, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (task_id) DO UPDATE SET version = excluded.version,
+             approval = excluded.approval, approved_version = excluded.approved_version,
+             approval_by = excluded.approval_by, approval_note = excluded.approval_note,
+             updated_at = excluded.updated_at`,
+          )
+          .run(
+            plan.taskId,
+            plan.workflow,
+            plan.version,
+            plan.approval,
+            plan.approvedVersion ?? null,
+            plan.approvalBy ?? null,
+            plan.approvalNote ?? null,
+            plan.createdAt,
+            plan.updatedAt,
+          );
         this.db
           .prepare(
             `INSERT INTO plan_revisions (task_id, version, size, rationale, risks_json,
@@ -105,19 +105,19 @@ export class SqlitePlanRepository implements PlanRepository {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
-            taskId,
-            version,
+            plan.taskId,
+            rev.version,
             rev.size,
             rev.rationale,
             JSON.stringify(rev.risks),
             JSON.stringify(rev.steps),
             rev.reason ?? null,
             rev.by,
-            at,
+            rev.createdAt,
           );
-        return this.setApproval(taskId, approval);
       })
       .immediate();
+    return this.get(plan.taskId) as StoredPlan;
   }
 
   setApproval(taskId: string, change: ApprovalChange): StoredPlan {

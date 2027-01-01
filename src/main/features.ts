@@ -97,7 +97,7 @@ function pluginUseCases(deps: FeatureUseCasesDeps) {
 export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
   const { store, agents } = deps;
   return {
-    plans: planModule(deps),
+    plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
     plugins: pluginUseCases(deps),
     memory: memoryModule({
       topics: new FsTopicRepository(),

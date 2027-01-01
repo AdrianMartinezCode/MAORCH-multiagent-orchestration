@@ -4,6 +4,8 @@
 // view and the adaptive kind's reader; the adaptive settings stay in core, where
 // the workflow library reads them.
 import type { CheckAgentExistsPort } from "../../core/agent/ports/in/check-agent-exists.port.ts";
+import type { Clock } from "../../core/shared/clock.ts";
+import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListSubtasksPort } from "../../core/task/ports/in/list-subtasks.port.ts";
 import type { RecordTaskEventPort } from "../../core/task/ports/in/record-task-event.port.ts";
@@ -14,8 +16,8 @@ import { PLANS_CLI } from "./adapters/in/cli/find-task-plan.cli.ts";
 import { planRoutes } from "./adapters/in/http/find-task-plan.route.ts";
 import { PLAN_TOOLS } from "./adapters/in/turn/plan.tools.ts";
 import { DefinitionsPlanWorkflowReader } from "./adapters/out/definitions/definitions-plan-workflow.reader.ts";
-import { AdaptiveWorkflowKindReader } from "./adapters/out/sqlite/adaptive-workflow-kind.reader.ts";
 import { PLANS_MIGRATION } from "./adapters/out/sqlite/migration.ts";
+import { SqliteAdaptiveWorkflowKindReader } from "./adapters/out/sqlite/sqlite-adaptive-workflow-kind.reader.ts";
 import { SqlitePlanRepository } from "./adapters/out/sqlite/sqlite-plan.repository.ts";
 import { AnswerPlanUseCase } from "./commands/answer-plan/answer-plan.use-case.ts";
 import { MarkPlanStepUseCase } from "./commands/mark-plan-step/mark-plan-step.use-case.ts";
@@ -50,7 +52,11 @@ export function planModule({
   findTaskChain,
   listSubtasks,
   recordTaskEvent,
+  unitOfWork,
+  clock,
 }: {
+  unitOfWork: UnitOfWork;
+  clock: Clock;
   store: Pick<FeatureRepositories, "plans">;
   workflows: Pick<WorkflowRepository, "workflows" | "workflow">;
   agents: { exists: CheckAgentExistsPort };
@@ -60,15 +66,19 @@ export function planModule({
 }): PlanUseCases {
   const { plans: repository } = store;
   const reads = [repository, findTaskChain, listSubtasks] as const;
+  const definitions = new DefinitionsPlanWorkflowReader(workflows);
   return {
-    get: new GetPlanUseCase(...reads),
-    set: new SetPlanUseCase(...reads, recordTaskEvent, agents.exists),
-    markStep: new MarkPlanStepUseCase(...reads, recordTaskEvent),
-    answer: new AnswerPlanUseCase(...reads, recordTaskEvent),
-    findTaskPlan: new FindTaskPlanUseCase(
+    get: new GetPlanUseCase(...reads, definitions),
+    set: new SetPlanUseCase(
       ...reads,
-      new DefinitionsPlanWorkflowReader(workflows),
+      recordTaskEvent,
+      agents.exists,
+      unitOfWork,
+      clock,
     ),
+    markStep: new MarkPlanStepUseCase(...reads, recordTaskEvent, unitOfWork),
+    answer: new AnswerPlanUseCase(...reads, recordTaskEvent, unitOfWork),
+    findTaskPlan: new FindTaskPlanUseCase(...reads, definitions),
   };
 }
 
@@ -76,7 +86,7 @@ export const plans = defineFeature({
   id: "plans",
   tools: PLAN_TOOLS,
   workflowKinds: {
-    adaptive: ({ store }) => new AdaptiveWorkflowKindReader(store),
+    adaptive: ({ store }) => new SqliteAdaptiveWorkflowKindReader(store),
   },
   migrations: [PLANS_MIGRATION],
   stores: (db) => ({ plans: new SqlitePlanRepository(db) }),
