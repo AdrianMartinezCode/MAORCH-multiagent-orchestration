@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import {
   type PluginScope,
+  pluginOf,
   qualified,
 } from "../../../core/plugin/domain/model/plugin-id.ts";
 import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
@@ -50,16 +51,14 @@ export function definitionFolders(agentsDir: string, pluginRoots: PluginRoots) {
     | { dir: string; plugin?: LoadedPlugin; scope?: PluginScope }
     | undefined => {
     if (!AGENT_ID.test(id)) return undefined;
-    const dot = id.indexOf(".");
-    if (dot < 0) {
+    const plugin = pluginOf(id);
+    if (plugin === undefined) {
       const dir = join(agentsDir, id);
       return existsSync(join(dir, "agent.md")) ? { dir } : undefined;
     }
-    const owner = folders().find(
-      (f) => f.plugin?.manifest.id === id.slice(0, dot),
-    );
+    const owner = folders().find((f) => f.plugin?.manifest.id === plugin);
     if (!owner?.plugin || !owner.scope) return undefined;
-    const dir = join(owner.agentsDir, id.slice(dot + 1));
+    const dir = join(owner.agentsDir, id.slice(plugin.length + 1));
     return existsSync(join(dir, "agent.md"))
       ? { dir, plugin: owner.plugin, scope: owner.scope }
       : undefined;

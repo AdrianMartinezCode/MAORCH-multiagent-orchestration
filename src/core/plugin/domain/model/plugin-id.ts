@@ -30,6 +30,12 @@ export function qualify(plugin: string | undefined, name: string): string {
   return plugin === undefined ? name : `${plugin}.${name}`;
 }
 
+/** The plugin of an id: what comes before the first dot; core's ids hold none. */
+export function pluginOf(id: string): string | undefined {
+  const dot = id.indexOf(".");
+  return dot > 0 ? id.slice(0, dot) : undefined;
+}
+
 /** The name below `plugin` that `id` is, or undefined when `id` is not of that plugin. */
 export function localName(plugin: string, id: string): string | undefined {
   return id.startsWith(`${plugin}.`) ? id.slice(plugin.length + 1) : undefined;
