@@ -19,14 +19,23 @@ export const knowsOfCancel = (
   thread: string | undefined,
 ): boolean => by === task.requestedBy && thread === task.replyThread;
 
+/** The header of a task's first message, and the pattern that recognises it. */
+const taskHeader = (task: Task) =>
+  `Task ${task.id} from ${task.requestedBy}:\n\n`;
+const TASK_HEADER = /^Task t_\w+ from \S+:\n\n/;
+
 /**
  * The first message of a task, as its agent reads it. A named folder is shown
  * so the agent can name it again in the tasks it creates (ADR 0076).
  */
 export const taskBody = (task: Task) =>
-  `Task ${task.id} from ${task.requestedBy}:\n\n${
+  `${taskHeader(task)}${
     task.workspace ? `Workspace: ${task.workspace}\n\n` : ""
   }${task.input}`;
+
+/** A message body without the header of `taskBody`. */
+export const withoutTaskHeader = (body: string): string =>
+  body.replace(TASK_HEADER, "");
 
 /** What an agent caller reads after the first timeout. */
 export const resumedBody = (task: Task, error: string): string =>
