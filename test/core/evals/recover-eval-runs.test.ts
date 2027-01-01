@@ -30,7 +30,7 @@ describe("RecoverEvalRunsUseCase", () => {
   it("interrupts the runs of a dead process of this host", () => {
     const s = setup(
       aRun({ id: "dead", pid: 99 }),
-      aRun({ id: "alive", pid: 10 }),
+      aRun({ id: "alive", pid: 20 }),
       aRun({ id: "elsewhere", pid: 99, host: "there" }),
     );
     s.recover();

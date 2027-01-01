@@ -29,12 +29,17 @@ const AGENT_NOTES = /^agents\/[^/]+\/memory\//;
 /** The branch the server's checkout must be on. */
 export const SERVER_BRANCH = "main";
 
+/** The HEAD an update started from, kept until its steps have all run. */
+const UNFINISHED = "refs/agentbus/unfinished-update";
+
 /**
  * Pulls `origin main` into `root` (fast-forward only), then runs
  * `pnpm install --frozen-lockfile` when the lockfile or a package.json
  * changed and `pnpm build:web` when `web/` changed. Throws, before pulling,
  * when the checkout is on another branch or has changes to tracked files
- * other than agents' memory notes, which are kept across the pull.
+ * other than agents' memory notes, which are kept across the pull. When a
+ * step fails, a later call runs the steps for everything pulled since the
+ * HEAD the failed update started from.
  */
 export function pullUpdate(root: string, exec: Exec = execReal): UpdateResult {
   const branch = exec("git", ["branch", "--show-current"], root);
@@ -54,14 +59,26 @@ export function pullUpdate(root: string, exec: Exec = execReal): UpdateResult {
       `the server's checkout ${root} has uncommitted changes:\n${dirty}`,
     );
   }
-  const from = exec("git", ["rev-parse", "HEAD"], root);
+  // A ref, not memory: the steps may be finished by another server process.
+  const unfinished = exec(
+    "git",
+    ["for-each-ref", "--format=%(objectname)", UNFINISHED],
+    root,
+  );
+  const from = unfinished || exec("git", ["rev-parse", "HEAD"], root);
+  // Written before the pull, so a process that dies during it loses nothing.
+  if (!unfinished) exec("git", ["update-ref", UNFINISHED, from], root);
+  const done = () => exec("git", ["update-ref", "-d", UNFINISHED], root);
   exec(
     "git",
     ["pull", "--ff-only", "--autostash", "origin", SERVER_BRANCH],
     root,
   );
   const to = exec("git", ["rev-parse", "HEAD"], root);
-  if (from === to) return { status: "up-to-date", head: to };
+  if (from === to) {
+    done();
+    return { status: "up-to-date", head: to };
+  }
   const changed = exec(
     "git",
     ["diff", "--name-only", `${from}..${to}`],
@@ -83,6 +100,7 @@ export function pullUpdate(root: string, exec: Exec = execReal): UpdateResult {
     exec("pnpm", ["build:web"], root);
     steps.push("pnpm build:web");
   }
+  done();
   return { status: "pulled", from, to, commits, steps };
 }
 

@@ -84,7 +84,7 @@ export function TaskList({
             {t.workflow && (
               <WorkflowChip workflow={t.workflow} step={t.step} task={t.id} />
             )}
-            <TaskState state={t.state} />
+            <TaskState state={t.state} requestedBy={t.requestedBy} />
           </span>
           <span className="input" title={t.input}>
             <InlineCode text={t.input} />

@@ -44,7 +44,8 @@ const item = (
   error: null,
   judges: [],
   feedback: null,
-  judgedAt: "2026-12-18T10:00:00.000Z",
+  // Recent, so the page's default Range keeps it.
+  judgedAt: new Date().toISOString(),
 });
 
 /** Reads of the labelling view, and of the endpoints it replaced. */

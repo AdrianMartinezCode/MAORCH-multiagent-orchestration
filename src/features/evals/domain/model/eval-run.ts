@@ -32,15 +32,32 @@ export type EvalRun = {
   readonly conclusions?: string;
 };
 
+/** How long after a run a process must have started to count as another one: the clock may be adjusted. */
+const REUSE_MARGIN_MS = 60_000;
+
+/** This process, and what the system tells of the others of its host. */
+type HostProcesses = {
+  host: string;
+  pid: number;
+  alive(pid: number): boolean;
+  startedAt(pid: number): number | null;
+};
+
 /**
  * Whether a `running` run will never finish: one of this host whose process is
- * gone. Another host's run and one with no pid (before v21) are left alone.
+ * gone. It is gone when its pid is dead, is this server's own (a starting server
+ * owns no run yet) or now belongs to a process started after the run. Another
+ * host's run and one with no pid (before v21) are left alone.
  */
-export const isDeadRun = (
-  run: EvalRun,
-  here: { host: string; alive(pid: number): boolean },
-): boolean =>
-  run.pid !== null && run.host === here.host && !here.alive(run.pid);
+export function isDeadRun(
+  { pid, host, startedAt }: EvalRun,
+  here: HostProcesses,
+): boolean {
+  if (pid === null || host !== here.host) return false;
+  if (pid === here.pid || !here.alive(pid)) return true;
+  const started = here.startedAt(pid);
+  return started !== null && started > Date.parse(startedAt) + REUSE_MARGIN_MS;
+}
 
 /** Who is still to hear how a run ended (`eval_run_waits`, ADR 0198). */
 export type EvalRunWait = {

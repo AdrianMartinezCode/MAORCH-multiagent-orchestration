@@ -47,7 +47,12 @@ export function evalRunStarter(
     },
     { all: () => [aCase({ target: "builder" })] },
     { execute: () => ({ plugins: [], errors: [] }) },
-    { pid: process.pid, host: "here", alive: () => true },
+    {
+      pid: process.pid,
+      host: "here",
+      alive: () => true,
+      startedAt: () => null,
+    },
     registry,
     { execute: () => trial },
     tellRunEnd,

@@ -114,10 +114,14 @@ export class FakeRubrics implements RubricRepository {
 export class FakeProcess implements RunProcessGateway {
   readonly pid = 10;
   readonly host = "here";
-  readonly living = new Set<number>([10]);
+  /** This process and another live one of this host. */
+  readonly living = new Set<number>([10, 20]);
 
   alive(pid: number): boolean {
     return this.living.has(pid);
+  }
+  startedAt(_pid: number): number | null {
+    return null;
   }
 }
 

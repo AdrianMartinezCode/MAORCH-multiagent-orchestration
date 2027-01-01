@@ -255,7 +255,12 @@ describe("the run starter's end message", () => {
     // The next server holds no run yet.
     const recover = new RecoverEvalRunsUseCase(
       w.store.evalRuns,
-      { pid: process.pid, host: "here", alive: () => true },
+      {
+        pid: process.pid,
+        host: "here",
+        alive: () => true,
+        startedAt: () => null,
+      },
       new EvalRunRegistry(),
       run.tellRunEnd,
       systemClock,

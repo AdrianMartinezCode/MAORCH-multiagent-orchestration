@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   closeWithin,
   type Exec,
@@ -96,6 +96,62 @@ describe("pulling an update (ADR 0091)", () => {
     git(server, "checkout", "-q", "--", "a.txt");
     git(server, "switch", "-qc", "other");
     expect(() => pullUpdate(server, exec([]))).toThrow(/not 'main'/);
+  });
+});
+
+describe("an update whose install or build failed after the pull", () => {
+  /** Real git; the first pnpm call fails. */
+  const failing: Exec = (cmd, args, cwd) => {
+    if (cmd === "pnpm") throw new Error("pnpm failed");
+    return exec([])(cmd, args, cwd);
+  };
+  const head = (repo: string) => git(repo, "rev-parse", "HEAD");
+
+  it("is finished by the next call, and only once", () => {
+    const from = head(server);
+    commit("pnpm-lock.yaml", "lock");
+    expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
+    const ran: string[] = [];
+    expect(pullUpdate(server, exec(ran))).toMatchObject({
+      status: "pulled",
+      from,
+      steps: ["pnpm install --frozen-lockfile"],
+    });
+    expect(ran).toEqual(["pnpm install --frozen-lockfile"]);
+    expect(pullUpdate(server, exec(ran))).toMatchObject({
+      status: "up-to-date",
+    });
+  });
+
+  it("is finished along with the commits that landed since", () => {
+    const from = head(server);
+    execFileSync("mkdir", ["-p", join(origin, "web")]);
+    commit("web/x.ts", "page");
+    expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
+    commit("a.txt", "later");
+    const r = pullUpdate(server, exec([]));
+    expect(r).toMatchObject({
+      status: "pulled",
+      from,
+      to: head(origin),
+      steps: ["pnpm build:web"],
+    });
+    const commits = r.status === "pulled" ? r.commits.join("\n") : "";
+    expect(commits).toMatch(/page$/m);
+    expect(commits).toMatch(/later$/m);
+  });
+
+  it("is finished after a server restart", async () => {
+    const from = head(server);
+    commit("pnpm-lock.yaml", "lock");
+    expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
+    vi.resetModules();
+    const fresh = await import("../src/adapters/out/system/self-update.ts");
+    expect(fresh.pullUpdate(server, exec([]))).toMatchObject({
+      status: "pulled",
+      from,
+      steps: ["pnpm install --frozen-lockfile"],
+    });
   });
 });
 

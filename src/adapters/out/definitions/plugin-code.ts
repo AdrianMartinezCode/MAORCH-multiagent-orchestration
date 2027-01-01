@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -29,6 +30,40 @@ const LINKED =
 
 const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
+/** A file or folder below `.agentbus/` the trust hash cannot cover: the plugin's code is then not trusted. */
+export class PluginCodeError extends Error {
+  override name = "PluginCodeError";
+  constructor(
+    readonly file: string,
+    readonly problem: string,
+  ) {
+    super(`${file}: ${problem}`);
+  }
+}
+
+/** `read`, with a failure to read `path` as a `PluginCodeError` naming it. */
+function reading<T>(path: string, read: () => T): T {
+  try {
+    return read();
+  } catch (err) {
+    const { code, message } = err as NodeJS.ErrnoException;
+    throw new PluginCodeError(
+      path,
+      `cannot be read (${code ?? message}), so the plugin's code cannot be checked`,
+    );
+  }
+}
+
+/** What stops the plugin's code being hashed, or undefined when nothing does. */
+export function codeProblem(definitionsDir: string): CodeProblem | undefined {
+  try {
+    pluginCodeHash(definitionsDir);
+  } catch (err) {
+    if (!(err instanceof PluginCodeError)) throw err;
+    return { file: err.file, problem: err.problem };
+  }
+}
+
 const sha256 = (data: Buffer | string): string =>
   createHash("sha256").update(data).digest("hex");
 
@@ -43,7 +78,7 @@ export const isPluginCodePath = (rel: string): boolean =>
 function agentFolders(definitionsDir: string): string[] {
   const agents = join(definitionsDir, "agents");
   if (!existsSync(agents) || !statSync(agents).isDirectory()) return [];
-  return readdirSync(agents, { withFileTypes: true })
+  return reading(agents, () => readdirSync(agents, { withFileTypes: true }))
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
@@ -69,7 +104,14 @@ export function agentCode(definitionsDir: string, folder: string): AgentCode {
     code.files.push(file);
     if (!SOURCE.test(file)) return;
     const flag = (problem: string) => code.problems.push({ file, problem });
-    for (const ref of importRefs(readFileSync(file, "utf8"))) {
+    let source: string;
+    try {
+      source = reading(file, () => readFileSync(file, "utf8"));
+    } catch (err) {
+      flag((err as PluginCodeError).problem);
+      return;
+    }
+    for (const ref of importRefs(source)) {
       if (ref.kind === "dynamic") {
         flag(
           "uses import(), require() or createRequire, which load code the trust hash does not pin",
@@ -121,7 +163,8 @@ export function linkProblems(definitionsDir: string): CodeProblem[] {
 function codeBelow(dir: string): string[] {
   const found: string[] = [];
   const walk = (at: string): void => {
-    for (const e of readdirSync(at, { withFileTypes: true })) {
+    const entries = reading(at, () => readdirSync(at, { withFileTypes: true }));
+    for (const e of entries) {
       const path = join(at, e.name);
       if (e.isDirectory()) {
         if (e.name !== "node_modules" && e.name !== ".git") walk(path);
@@ -130,6 +173,26 @@ function codeBelow(dir: string): string[] {
   };
   walk(dir);
   return found;
+}
+
+/**
+ * The agent's `events.json`, or undefined without one. The event loader reads it
+ * at this path and the snapshot copies it there, so it may not go through a symlink.
+ */
+function ownEvents(
+  definitionsDir: string,
+  realDefs: string,
+  folder: string,
+): string | undefined {
+  const events = join(definitionsDir, "agents", folder, "events.json");
+  if (!reading(events, () => lstatSync(events, { throwIfNoEntry: false }))) {
+    return;
+  }
+  const own = join(realDefs, "agents", folder, "events.json");
+  if (!existsSync(events) || realpathSync(events) !== own) {
+    throw new PluginCodeError(events, LINKED);
+  }
+  return own;
 }
 
 /** Every file the trust hash pins, as paths relative to the plugin's folder, sorted. */
@@ -142,8 +205,8 @@ export function pluginCodeFiles(definitionsDir: string): string[] {
     for (const file of agentCode(definitionsDir, folder).files) {
       if (within(realDefs, file)) files.add(relative(realDefs, file));
     }
-    const events = join(definitionsDir, "agents", folder, "events.json");
-    if (existsSync(events)) files.add(relative(realDefs, realpathSync(events)));
+    const events = ownEvents(definitionsDir, realDefs, folder);
+    if (events) files.add(relative(realDefs, events));
   }
   return [...files].map((f) => f.split(sep).join("/")).sort();
 }
@@ -153,7 +216,8 @@ export function pluginCodeHash(definitionsDir: string): string {
   const realDefs = realpathSync(definitionsDir);
   const all = createHash("sha256");
   for (const rel of pluginCodeFiles(definitionsDir)) {
-    all.update(`${rel}\0${sha256(readFileSync(join(realDefs, rel)))}\n`);
+    const file = join(realDefs, rel);
+    all.update(`${rel}\0${sha256(reading(file, () => readFileSync(file)))}\n`);
   }
   return all.digest("hex");
 }

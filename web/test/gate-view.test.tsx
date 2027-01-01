@@ -86,6 +86,7 @@ describe("Proof tree clause link", () => {
       view: "gate",
       id: "rules",
       sub: "core",
+      hash: "rules/core/gate.pl:L57",
     });
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -735,7 +736,9 @@ describe("Gate rules", () => {
     const link = await screen.findByRole("link", {
       name: "teams/dev/rules/git.pl:4",
     });
-    expect(link.getAttribute("href")).toBe("/gate/rules/team%3Adev#L4");
+    expect(link.getAttribute("href")).toBe(
+      "/gate/rules/team%3Adev#teams/dev/rules/git.pl:L4",
+    );
     expect(screen.getByText("team:dev")).toBeTruthy();
     expect(screen.getByText("bash_prefix/2")).toBeTruthy();
   });

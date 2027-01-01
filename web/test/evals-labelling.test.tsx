@@ -327,7 +327,8 @@ describe("the sections of the labels page", () => {
 
   it("pages one state by 50", async () => {
     const server = serve(everyState());
-    const { container } = open({ state: "labelled" });
+    // With no filter the server pages: a Range would read the whole queue.
+    const { container } = open({ state: "labelled", range: "all" });
     const more = await screen.findByRole("button", {
       name: "Show 50 more · 362 left",
     });
