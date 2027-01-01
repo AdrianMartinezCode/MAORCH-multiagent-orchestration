@@ -20,11 +20,12 @@ import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { sameRepo } from "../src/core/worktree/domain/model/push-scan.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md).
@@ -144,7 +145,7 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = (gh: Gh) =>
   planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -155,7 +156,7 @@ const plan = (gh: Gh) =>
 const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
   applySweep(
     {
-      store,
+      store: sweepStore(store),
       gh,
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),

@@ -1,22 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseAgentBranch,
+  parseWorktreeFolder,
+  pushBranch,
+  threadOfPart,
+} from "../src/core/worktree/domain/model/instance-name.ts";
+import {
+  type OutgoingCommit,
+  prText,
+  scanOutgoing,
+  scanPublished,
+} from "../src/core/worktree/domain/model/push-scan.ts";
+import {
   type FileState,
   landedCommit,
   landedPr,
   type MergedPr,
   type Outcome,
-  type OutgoingCommit,
-  parseAgentBranch,
-  parseWorktreeFolder,
-  prText,
-  pushBranch,
   removable,
-  scanOutgoing,
-  scanPublished,
   type TipFacts,
-  threadOfPart,
   tipOutcome,
-} from "../src/core/domain/worktree-sweep.ts";
+} from "../src/core/worktree/domain/model/tip-outcome.ts";
 
 // The pure rules of the sweep (docs/plan/worktree-sweep/spec.md).
 

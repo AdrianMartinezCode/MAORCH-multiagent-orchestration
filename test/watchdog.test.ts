@@ -5,7 +5,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
@@ -32,6 +31,7 @@ import {
   releaseOrCancelled,
   taskPorts,
 } from "./support/tasks.ts";
+import { listInstances } from "./support/worktrees.ts";
 
 let h: Harness;
 beforeEach(() => {

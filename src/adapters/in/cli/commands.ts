@@ -12,11 +12,11 @@ import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-tas
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { Store } from "../../../ports/store/store.ts";
-import { defaultWorktreesDir } from "../../out/claude/instances.ts";
 import type { SweepEntry } from "../../out/git/sweep-apply.ts";
 import { ghCli } from "../../out/git/sweep-facts.ts";
 import { planSweep, type SweepStore } from "../../out/git/sweep-plan.ts";
 import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
+import { defaultWorktreesDir } from "../../out/git/worktrees-dir.ts";
 
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */

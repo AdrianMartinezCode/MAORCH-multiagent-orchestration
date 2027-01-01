@@ -20,6 +20,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject, type TestProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // Local `agent/` branches without the `<agent>@<thread>` form. One named
 // `agent/<agent>-...` or `agent/<agent>/...` is swept; `agent/<agent>` is the
@@ -162,7 +163,7 @@ const later = () => Date.now() + 30 * DAY;
 
 const plan = (gh: Gh, now = later) =>
   planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => project().agents.all(),
     worktreesDir: trees,
     gh,
@@ -173,7 +174,7 @@ const plan = (gh: Gh, now = later) =>
 const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
   applySweep(
     {
-      store,
+      store: sweepStore(store),
       gh,
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),

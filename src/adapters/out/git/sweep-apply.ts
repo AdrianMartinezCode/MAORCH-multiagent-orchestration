@@ -8,46 +8,52 @@ import { dirname, join, resolve } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import {
+  folderBlockers,
+  KEPT_TASK,
+  movedAside,
+} from "../../../core/worktree/domain/model/folder-blockers.ts";
+import {
   agentbusBranch,
   type InstanceName,
   parseWorktreeFolder,
   pushBranch,
   SWEEP_BRANCH_PREFIX,
-  sameRepo,
-} from "../../../core/domain/worktree-sweep.ts";
-import { keptAfterTimeout } from "../claude/instances.ts";
+} from "../../../core/worktree/domain/model/instance-name.ts";
+import { sameRepo } from "../../../core/worktree/domain/model/push-scan.ts";
+import type {
+  LocalRepo,
+  RemoteFacts,
+  WorktreeState,
+} from "../../../core/worktree/domain/model/repo-facts.ts";
+import {
+  MAX_OPEN_SWEEP_PRS,
+  ownBranches,
+  type SweepItem,
+  type SweepPlan,
+  type SweepTip,
+  workspaceBranches,
+} from "../../../core/worktree/domain/model/sweep-plan.ts";
+import { outcomeOf } from "../../../core/worktree/domain/model/tip-outcome.ts";
+import { CheckKeptAfterTimeoutQuery } from "../../../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.query.ts";
+import { FindWorktreeHoldQuery } from "../../../core/worktree/queries/find-worktree-hold/find-worktree-hold.query.ts";
 import {
   CutShort,
   commitTimes,
   type Gh,
   git,
-  type LocalRepo,
-  type RemoteFacts,
   readRemote,
   readRepo,
   readTips,
   readWorktree,
   repoOf,
   unpublishedCommits,
-  type WorktreeState,
 } from "./sweep-facts.ts";
 import {
   diskTime,
-  folderBlockers,
-  holds,
   huntCheck,
-  KEPT_TASK,
-  MAX_OPEN_SWEEP_PRS,
-  movedAside,
-  outcomeOf,
-  ownBranches,
   pullRequestFor,
-  type SweepItem,
-  type SweepPlan,
   type SweepStore,
-  type SweepTip,
   scannedPush,
-  workspaceBranches,
 } from "./sweep-plan.ts";
 import { markRemoving } from "./worktree.ts";
 
@@ -153,7 +159,11 @@ function heldNow(
     diskTime(dir, item.path, name.branch),
     ...times.values(),
   );
-  const held = holds(deps.store, deps.now?.() ?? Date.now())(name, lastWrite);
+  const now = deps.now?.() ?? Date.now();
+  const holdOf = deps.store.findWorktreeHold.execute(
+    new FindWorktreeHoldQuery(now),
+  );
+  const held = holdOf(name, lastWrite);
   return held === null ? null : `held: ${held}`;
 }
 
@@ -257,7 +267,11 @@ async function recheckLocal(
     }
   }
   const blockers = [
-    ...(keptAfterTimeout(deps.store, name.thread) ? [KEPT_TASK] : []),
+    ...(deps.store.checkKeptAfterTimeout.execute(
+      new CheckKeptAfterTimeoutQuery(name.thread),
+    )
+      ? [KEPT_TASK]
+      : []),
     ...(status
       ? folderBlockers(status, entry?.locked ?? false)
       : entry?.locked

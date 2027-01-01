@@ -4,70 +4,25 @@
 import { execFile } from "node:child_process";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import type { OutgoingCommit } from "../../../core/worktree/domain/model/push-scan.ts";
+import type {
+  Branch,
+  LocalRepo,
+  Pr,
+  RemoteFacts,
+  TipRead,
+  WorktreeState,
+} from "../../../core/worktree/domain/model/repo-facts.ts";
 import {
   type FileState,
   landedCommit,
   landedPr,
-  type OutgoingCommit,
   type PrRef,
   type TipFacts,
-} from "../../../core/domain/worktree-sweep.ts";
+} from "../../../core/worktree/domain/model/tip-outcome.ts";
 
 /** Runs `gh` with `args` in `cwd` and resolves its stdout; rejects on failure. */
 export type Gh = (args: readonly string[], cwd: string) => Promise<string>;
-
-export type Branch = { name: string; sha: string };
-
-export type LocalRepo = {
-  /** The repo's git common dir, absolute. */
-  commonDir: string;
-  /** As `git worktree list` has them, the main one first. */
-  worktrees: {
-    path: string;
-    head: string | null;
-    /** Short name; null when detached. */
-    branch: string | null;
-    locked: boolean;
-  }[];
-  /** Every local branch. */
-  branches: Branch[];
-};
-
-export type WorktreeState = {
-  head: string | null;
-  branch: string | null;
-  /** Tracked files with uncommitted changes. */
-  changed: string[];
-  /** Every untracked file. */
-  untracked: string[];
-  /** Ignored files; a wholly ignored folder is one entry ending in `/`. */
-  ignored: string[];
-};
-
-export type Pr = {
-  number: number;
-  state: "open" | "closed" | "merged";
-  head: string;
-  headBranch: string;
-  base: string;
-  merge: string | null;
-  mergedAt: number | null;
-};
-
-export type RemoteFacts = {
-  /** `origin`'s URL, without credentials. */
-  url: string;
-  defaultBranch: string;
-  defaultSha: string;
-  /** Live refs from `ls-remote`, full names: branches, tags, `refs/pull/N/head`. */
-  refs: Branch[];
-  /** `complete` is false when the list was cut at the limit. */
-  prs: { list: Pr[]; complete: boolean } | { unknown: string };
-  /** True only when GitHub says so. */
-  isPrivate: boolean;
-};
-
-export type TipRead = TipFacts | { unknown: string };
 
 const TIMEOUT_MS = 60_000;
 const MAX_OUTPUT = 256 * 1024 * 1024;

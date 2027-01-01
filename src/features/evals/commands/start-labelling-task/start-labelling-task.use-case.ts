@@ -14,7 +14,6 @@ import { ApplyTaskChangesCommand } from "../../../../core/task/commands/apply-ta
 import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
-import type { Workspace } from "../../../../ports/workspace.ts";
 import { NoLabellerError } from "../../domain/errors/no-labeller.error.ts";
 import {
   labelBudget,
@@ -30,7 +29,14 @@ export class StartLabellingTaskUseCase implements StartLabellingTaskPort {
   constructor(
     private readonly findAgent: FindAgentPort,
     private readonly findTaskChain: FindTaskChainPort,
-    private readonly workspaces: Pick<Workspace, "taskWorkspace">,
+    /** What the worktree entity's `WorkspaceGateway` answers. */
+    private readonly workspaces: {
+      taskWorkspace(
+        root: string,
+        target: AgentSpec,
+        requested: string | undefined,
+      ): { workspace?: string } | { error: string };
+    },
     private readonly worktrees: Pick<AgentWorktreeGateway, "projectPath">,
     private readonly projectRoot: PluginRoot,
     private readonly labelJobs: Pick<LabelJobRepository, "insert" | "update">,

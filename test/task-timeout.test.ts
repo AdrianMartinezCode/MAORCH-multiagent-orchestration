@@ -4,7 +4,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { GitTaskBranchReader } from "../src/adapters/out/git/git-task-branch.reader.ts";
 import { ensureWorktree, git } from "../src/adapters/out/git/worktree.ts";
@@ -21,6 +20,7 @@ import type { Store } from "../src/ports/store/store.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { listInstances } from "./support/worktrees.ts";
 
 const feedSince = (store: Store, caller: Caller, cursor: number) =>
   new ReadTaskFeedUseCase(store.tasks).execute(

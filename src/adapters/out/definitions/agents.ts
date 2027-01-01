@@ -9,7 +9,7 @@ import type {
   PluginRoot,
   PluginRoots,
 } from "../../../core/plugin/domain/model/plugin-root.ts";
-import { realPath } from "../git/workspace.ts";
+import { realPath } from "../git/git-workspace.gateway.ts";
 import { scopeOf } from "./agent-names.ts";
 import { FsAgentFolderReader } from "./fs-agent-folder.reader.ts";
 import { loadPlugins } from "./plugins.ts";

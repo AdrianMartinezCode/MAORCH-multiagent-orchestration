@@ -5,7 +5,8 @@ import {
   type AppDeps,
   createApp as app,
 } from "../../src/adapters/in/http/app.ts";
-import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
+import { gitWorkspace } from "../../src/adapters/out/git/git-workspace.gateway.ts";
+import { defaultWorktreesDir } from "../../src/adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
 import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
@@ -14,6 +15,7 @@ import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explai
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
+import type { WorkspaceGateway } from "../../src/core/worktree/ports/out/workspace.gateway.ts";
 import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
 import { decideToolUseModule } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
@@ -21,10 +23,11 @@ import {
   agentGateModule,
   gateQueriesModule,
 } from "../../src/main/gate.module.ts";
+import { threadReadsModule } from "../../src/main/message.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
+import { worktreeListModule } from "../../src/main/worktree.module.ts";
 import type { Store } from "../../src/ports/store/store.ts";
-import type { Workspace } from "../../src/ports/workspace.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
@@ -51,6 +54,7 @@ type Filled =
   | "approvals"
   | "subscriptions"
   | "authenticateExternalCaller"
+  | "listWorktrees"
   | Exclude<keyof EntityDeps, "agentsDir">;
 
 export function createApp({
@@ -64,7 +68,9 @@ export function createApp({
   Partial<Pick<AppDeps, Filled>> & {
     store: Store;
     /** What the task use cases are built over; git on this machine by default. */
-    workspace?: Workspace;
+    workspace?: WorkspaceGateway;
+    /** Where the instances of the agent details live. */
+    worktreesDir?: string;
     /** The running turns a cancel stops. */
     cancels?: RunningTurnRegistry;
     project?: TestProject;
@@ -103,6 +109,14 @@ export function createApp({
       ids: deps.ids,
     });
   return app({
+    ...worktreeListModule({
+      worktreesDir:
+        deps.worktreesDir ?? defaultWorktreesDir(entities.agentsDir),
+      listSpecs: entities.agents.listSpecs,
+      findThreadTask: tasks.findThreadTask,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      ...threadReadsModule(deps.store),
+    }),
     features: featureUseCases({
       ...entities,
       events,

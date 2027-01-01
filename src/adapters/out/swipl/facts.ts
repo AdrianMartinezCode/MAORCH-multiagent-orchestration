@@ -8,7 +8,7 @@ import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import { capabilityFacts, capabilityTool } from "../capabilities/registry.ts";
-import { realPath, workspaceRoots } from "../git/workspace.ts";
+import { realPath, workspaceRoots } from "../git/git-workspace.gateway.ts";
 import type { Fact, PlValue } from "./engine.ts";
 import { searchFacts } from "./search-facts.ts";
 import { onDisk, type ToolPath, toolPath } from "./tool-path.ts";

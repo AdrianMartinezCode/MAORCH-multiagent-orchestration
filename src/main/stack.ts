@@ -5,7 +5,6 @@ import type { AntigravitySettings } from "../adapters/out/antigravity/antigravit
 import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
 import type { ClaudeCliSettings } from "../adapters/out/claude/claude-cli.runner.ts";
 import type { QueryFn } from "../adapters/out/claude/claude-sdk.runner.ts";
-import { defaultWorktreesDir } from "../adapters/out/claude/instances.ts";
 import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
 import {
   addAgentSources,
@@ -13,9 +12,10 @@ import {
   loadSources,
 } from "../adapters/out/definitions/sources.ts";
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
+import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
-import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
@@ -68,7 +68,11 @@ import {
   gateQueriesModule,
 } from "./gate.module.ts";
 import { headlessRunnersModule } from "./headless-runners.module.ts";
-import { messageEntries, messageModule } from "./message.module.ts";
+import {
+  messageEntries,
+  messageModule,
+  threadReadsModule,
+} from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
@@ -81,6 +85,7 @@ import {
 } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
+import { worktreeListModule, worktreeModule } from "./worktree.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -340,6 +345,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     workflows: entities.workflows,
     agentsDir,
   });
+  const threadReads = threadReadsModule(store);
   const app = createApp({
     store,
     features,
@@ -355,7 +361,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     subscriptions,
     authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
-    worktreesDir,
+    ...worktreeListModule({
+      worktreesDir,
+      listSpecs: entities.agents.listSpecs,
+      findThreadTask: tasks.findThreadTask,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      ...threadReads,
+    }),
     token,
     port,
     ...(opts.noAuth && { noAuth: true }),
@@ -489,7 +501,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ? startSweeps({
         sweep: (signal) =>
           runSweep({
-            store,
+            store: {
+              tasks: store.tasks,
+              ...worktreeModule({ ...tasks, ...threadReads }),
+            },
             specs,
             worktreesDir,
             ...sweep,

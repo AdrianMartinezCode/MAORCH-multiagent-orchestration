@@ -19,6 +19,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // The five pull request slots of the worktree and branch sweep
 // (docs/plan/worktree-sweep/gaps.md, fix 4).
@@ -164,7 +165,7 @@ describe("the pull request slots of a sweep", () => {
     });
 
     const planned = await planSweep({
-      store,
+      store: sweepStore(store),
       specs: () => fsProject(agents).agents.all(),
       worktreesDir: trees,
       gh: fakeGh().gh,
@@ -192,7 +193,7 @@ describe("the pull request slots of a sweep", () => {
     const { gh, tried } = fakeGh(heads);
     const sweep = () =>
       runSweep({
-        store,
+        store: sweepStore(store),
         specs: () => fsProject(agents).agents.all(),
         worktreesDir: trees,
         dataDir: join(root, "data"),

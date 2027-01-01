@@ -11,17 +11,18 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
-import {
-  planSweep,
-  type SweepItem,
-  type SweepPlan,
-} from "../src/adapters/out/git/sweep-plan.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import type {
+  SweepItem,
+  SweepPlan,
+} from "../src/core/worktree/domain/model/sweep-plan.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
 
@@ -147,7 +148,7 @@ function unpushed(extra: Partial<NewTask> = {}) {
 /** The plan `days` from now; 30 is past every grace period. */
 const plan = (days = 30, gh: Gh = fakeGh()) =>
   planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,

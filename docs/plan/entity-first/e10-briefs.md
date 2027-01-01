@@ -38,7 +38,8 @@ After 2a. Check first that `src/core/worktree/domain/model/tip-outcome.ts` exist
 2. **The report** is `SweepReportRepository` with a file adapter: append an entry, the last sweep, the tries that got no pull request, remember them. The rule "nothing is changed when what was done cannot be written down" stays true: the sweep proves it can write before it changes anything, and writes each entry as it happens.
 3. **Use cases**: the queries `plan-worktree-sweep` and `get-last-sweep`, the command `sweep-worktrees`. Time comes from `Clock`; the abort signal is passed on.
 4. **Entry points**: `adapters/in/timer/sweep-worktrees.timer.ts` (from `startSweeps`, same start, same one at a time, same stop) and `adapters/in/cli/worktree/*.cli.ts` for `worktrees`, `--prune` and its report, same lines, same exit codes. `commands.ts` loses them.
-5. `main/worktree.module.ts` builds all of it once.
+5. `main/worktree.module.ts` builds all of it once. Today `stack.ts` builds the sweep's queries again on every sweep, and the sweep gets them inside a `store` field: both go.
+6. **Two use cases spell a gateway out inline**: `core/task/queries/resolve-task-workspace` and evals' `start-labelling-task` may not import the out port of `core/worktree`. What they ask, in which folder a task works, is the task's question: `taskWorkspace` becomes `TaskWorkspaceGateway` in `core/task/ports/out/`, evals asks for it through a port of its own or an in port of the task, and `WorkspaceGateway` goes if nothing is left of it.
 
 Tests to run: as 2a, plus `test/cli*.test.ts`.
 
