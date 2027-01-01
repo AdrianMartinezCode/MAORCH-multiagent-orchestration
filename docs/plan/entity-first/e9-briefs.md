@@ -49,7 +49,7 @@ Tests to run: `test/features/evals` (in parts, at most 40 files at a time), `tes
 
 - **Nothing is set from outside.** `setRunStarter`, `setReportDeps`, `setReportHub`, `setLabelDeps`, `setServerParallel` and the texts for "cannot be done from here" go, each in the slice that owns it. Turn tools read `ctx.features.evals.<part>`, routes, external tools and commands `deps.features.evals.<part>` or `ctx.features.evals.<part>`.
 - **The one store of before is still there for who has not moved**: `store.evals` (`SqliteEvals`) gives today's method names over the nine repositories, and `ports/store.ts` the old type names. New code uses neither. Each slice moves the callers and the tests of its part to the repositories and the types of `domain/model/`; slice 6 deletes both. A test that spies on `store.evals` must spy on the repository the new code asks, or its "not called" checks nothing.
-- **One module per part**, `src/main/evals/<part>.module.ts`, joined by `evalsModule` in `src/main/evals/evals.module.ts`, which `featureUseCases` calls once. `FeatureUseCases` gets `evals` by declaration merging. The timers and the start-up work stay in the `onStart` slot of `index.ts`, as adapters that only ask use cases.
+- **One module per part**, `src/features/evals/<part>.module.ts` (today `eval-runs` and `eval-reports`), joined by `evalsModule` in `index.ts`, which `featureUseCases` calls once. `FeatureUseCases` gets `evals` by declaration merging. The timers and the start-up work stay in the `onStart` slot of `index.ts`, as adapters that only ask use cases.
 - **Shared files**: `adapters/in/mcp/team-tools.ts`, `adapters/in/http/route.ts`, `adapters/in/cli/cli.ts` and `adapters/in/mcp/mcp.ts` hold entry points of every part. Each slice takes its own out into the files the plan names and deletes only those; the rest stays for the slice that owns it. Schemas, texts, their order in the tool list, the gate's terms (`eval_read(Op)`) and the order of checks do not change.
 - A refusal is a `DomainError` in `domain/errors/`, with today's text and the kind that gives today's HTTP status: `POST /api/evals/reports` answers 400 for everything it refuses, also an unknown target. "Not there" on a read is `null` from the query, and the route answers today's body.
 - **Held out** ([ADR 0167](../../decisions/0167-evals-holdout-outside-checkout.md)): one rule in `domain/model/held-out.ts`, given the chain of a task and the suite of each run named in it. Every query that shows a task's text asks it. Slice 2 makes it.
@@ -106,7 +106,7 @@ Tests to run: `test/core/evals`, the files of `test/features/evals` about report
 
 ## E9 slice 4: labels and labelling
 
-After slice 2. Check first that `src/features/evals/domain/model/held-out.ts` and `src/main/evals/evals.module.ts` exist; if not, you are on a wrong base: stop and say so.
+After slice 2. Check first that `src/features/evals/domain/model/held-out.ts` and `src/features/evals/eval-runs.module.ts` exist; if not, you are on a wrong base: stop and say so.
 
 1. **Rules, pure, in `domain/model/`.** `label-queue.ts`: which judged items wait for the human, when a rating disagrees, their order, and the summary the evals team reads (`labelQueueView`). `labelling-item.ts`: today's `domain/labelling.ts` with what `app/labelling.ts` adds to it (whose items are left out, the counts, which are dispatchable and in which order). `label-job.ts` gets the next step of a job whose task ended or asked: wait, retry, or fail with which text (today's order: a human's label, one retry only, a changed rubric), the number of the next attempt, and what today's labelling may still come to, given the jobs and their tasks. `label-evidence.ts`: whether a piece of evidence holds, given the item, the tasks under it and the number of steps of each.
 2. **Use cases**, each with its port, command or query and a unit test in `test/core/evals/`:
@@ -182,3 +182,19 @@ Leave everything of wiring B.
 5. **Delete** `app/{reports,findings,proposals}.ts`, `setReportHub`, `setReportDeps`, `currentReportHub` and whatever nothing calls any more. Without a hub the old `close_report` stored the verdict and delivered nothing; the use case always delivers, which is right on a server. Say where an entry point without a server reaches it.
 
 Leave everything of wiring A, `run-tool.ts` included.
+
+## Slices 4 and 5 in parts
+
+Each slice is two tasks. **4a and 5a**, side by side: points 1 and 2 of slice 4; points 1 to 3 of slice 5. The rules, the ports, the use cases and their unit tests, with nothing wired: the old code keeps running, and no entry point, `index.ts` or module changes. A rule that moves to `domain/model/` may leave the old file re-exporting it, so that there is one copy. **4b and 5b**, after both are merged: the module part, the entry points, and the deletion of the old code with its tests moved.
+
+For all four:
+- One commit per point or smaller, green at each: commit early, a turn ends after 15 minutes. If the budget will not reach the end, stop at a commit and list what is left.
+- Behaviour stays exactly: texts, order of checks, transactions, what a failure does. No golden file touched, no casts, no `any`.
+- Unit tests go in `test/core/evals/`, over the typed fakes of `fakes.ts` there; add fakes of yours in a new file (`label-fakes.ts`, `scorecard-fakes.ts`), since the other task edits the same folder.
+- Several tools may share the action kind `eval_read`: a tool is found and run by its name, the kind only gives the gate's term.
+- Typecheck with `pnpm typecheck` (both halves). Not `test/gate-trace-golden*` or `test/gate-trace-cost.test.ts`.
+- 5a: `since.ts` and `eval-role.ts` are partly there from the wiring; `find-target` exists; `OpenReportCommand` already takes the refusal as `investigationRefusal`, keep that. `buildScorecard` uses a copy of the week calculation that `domain/model/iso-week.ts` has: use that one.
+
+### Old runner code (after wiring A)
+
+Nothing reaches it any more but tests and two reads. Delete `app/{runner,run-end,judge,sample,service}.ts`, `ports/runner.ts` and `adapters/out/system/{runner-ports,service}.ts`. Before that: `team-tools.ts` and `cli.ts` take the cases for the self measures from `FsCaseRepository` instead of `loadAllCases`; `adapters/out/git/{cases-at,eval-git,workspaces}.ts` take their types from `ports/out` or `domain/model`. The tests `runner`, `runner-judge`, `runner-service`, `sample`, `service`, `service-wiring` and what `external.test.ts` still takes from the old code move to the use cases: every case stays covered, no expectation weakened; a file whose every case already exists in `test/core/evals/` may go, with a table of old case to new case in your report. Labels and scorecards are other tasks' work: leave `app/{item,trace,labels,labelling,field,view,scorecard,signals,self-measures,task-sample,profiles,render}.ts`.
