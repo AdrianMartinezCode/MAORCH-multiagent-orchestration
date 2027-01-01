@@ -71,7 +71,7 @@ import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-us
 import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
-/** What the page and the API still read of the store: the audit log, an agent's instances and the query ports. */
+/** What the page and the API still read of the store: the audit, the tasks, a thread's messages and the database tab's tables. */
 export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
   Repositories,
   "tasks" | "dbTables"

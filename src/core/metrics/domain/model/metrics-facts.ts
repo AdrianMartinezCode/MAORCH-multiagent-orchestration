@@ -1,6 +1,6 @@
-// The facts a metrics query reads, as the core aggregates them into series,
-// failure lists and per-turn rows (`core/app/queries/metrics-series.ts`). The
-// SQLite adapter builds them from its tables.
+// The facts a metrics query reads, as the domain aggregates them into roll-ups,
+// series, failure lists and per-turn rows. The SQLite adapter builds them from
+// its tables.
 
 import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
 
