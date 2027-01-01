@@ -8,7 +8,7 @@ An eval says how well an agent or a team does its work. The project has five par
 - **Labels and calibration**, your verdicts on judged tasks, which say how far each judge can be trusted.
 - **The evals team**, which reads all of the above each week, turns failures into cases and brings you one batch of proposals (see [Evals team](#evals-team)).
 
-Design: [ADR 0162](../decisions/0162-evals.md), amended by [ADR 0163](../decisions/0163-evals-policy-and-run-access.md), [ADR 0168](../decisions/0168-evals-first-review-fixes.md) and [ADR 0173](../decisions/0173-evals-reports-and-investigations.md); research: [docs/research/evals](../research/evals/README.md).
+Design: [ADR 0162](../decisions/0162-evals.md), amended by [ADR 0163](../decisions/0163-evals-policy-and-run-access.md), [ADR 0168](../decisions/0168-evals-first-review-fixes.md), [ADR 0173](../decisions/0173-evals-reports-and-investigations.md) and [ADR 0202](../decisions/0202-a-verdict-counts-for-the-work-it-checked.md); research: [docs/research/evals](../research/evals/README.md).
 
 ## Targets
 
@@ -22,7 +22,7 @@ Each pass rate comes with its `n` (how many tasks it was judged on) and a Wilson
 | --- | --- | --- |
 | `success` | the task ended `completed` | `failed` counts as a fail. Tasks the caller canceled are left out of the rate and shown apart as `canceled N`. |
 | `rating` | the caller rated it `good` | `mixed` and `bad` count as fails; the three are counted separately. Needs [feedback](feedback.md). Only explicit ratings count. A task whose only rating was read from the human's reaction is left out of the rate and shown beside it as `auto +N (g/m/b)`, where N is the number of such tasks (`rating.auto` in the JSON, with `good`, `mixed` and `bad`). A task with both counts as explicit. |
-| `verified` | a verifier or reviewer passed it on the first try | From the `Verdict:` line of the checker's task. Unknown verdicts are not counted. |
+| `verified` | a verifier or reviewer passed this task's own work on the first try | From the `Verdict` line of the checker's task. A checker under the same parent counts for one task: the latest one whose branch its input names, else the one just before it. A checker that names only another task's branch counts for nobody. A batch of pieces checked together counts once, on the last. Rework does not count. Unknown verdicts and unfinished checkers are not counted ([ADR 0202](../decisions/0202-a-verdict-counts-for-the-work-it-checked.md)). Teams have none. |
 | `policy` | no timeout, stall or retry | Gate denials do **not** fail it ([ADR 0163](../decisions/0163-evals-policy-and-run-access.md)): they are shown as a number, **denials per task**, beside the rate. A denial means the gate did its job. |
 | `efficiency` | numbers, not pass or fail | Cost per successful task, turns, tool calls, median wall time. |
 | `collaboration` | numbers, for leads and teams | Subtasks per task, depth, rework, questions and approvals per task. |
