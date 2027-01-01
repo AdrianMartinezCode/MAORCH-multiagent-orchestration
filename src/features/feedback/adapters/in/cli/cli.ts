@@ -11,6 +11,7 @@ import type { CliCommand } from "../../../../adapter-types.ts";
 import {
   type DryRunTranscript,
   dryRun,
+  type ReactionReaderGateway,
   reportLines,
 } from "../../../app/dry-run.ts";
 import { giveFeedback, listFeedback } from "../../../app/service.ts";
@@ -20,8 +21,6 @@ import {
   type ReactionModel,
   type ReactionSettings,
 } from "../../../domain/model/feedback-values.ts";
-import type { ReactionReaderGateway } from "../../../ports/reader.ts";
-import { createClaudeReader } from "../../out/claude/claude-reader.ts";
 
 const REACTIONS_USAGE =
   "feedback reactions status|on|off|cap <n>|model haiku|sonnet";
@@ -150,7 +149,8 @@ export async function dryRunCommand(
     db: string;
     model?: string | undefined;
     out: (line: string) => void;
-    reader?: ReactionReaderGateway;
+    /** `main` gives the Claude one. */
+    reader: ReactionReaderGateway;
   },
 ): Promise<void> {
   if (files.length === 0) {
@@ -169,7 +169,7 @@ export async function dryRunCommand(
     const report = await dryRun(
       {
         taskOf: (id) => tasks.get(id),
-        reader: io.reader ?? createClaudeReader(),
+        reader: io.reader,
         model,
       },
       transcripts,

@@ -6,10 +6,13 @@ import { externalCaller } from "../../../../../adapters/in/http/auth.ts";
 import { refusal } from "../../../../../adapters/in/http/error.mapper.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { parseReactionsBody, readReactions } from "../../../app/reactions.ts";
+import {
+  parseReactionsBody,
+  type ReactionReaderGateway,
+  readReactions,
+} from "../../../app/reactions.ts";
 import { giveFeedback, listFeedback } from "../../../app/service.ts";
 import { feedbackView } from "../../../app/view.ts";
-import type { ReactionReaderGateway } from "../../../ports/reader.ts";
 
 let reader: ReactionReaderGateway | null = null;
 

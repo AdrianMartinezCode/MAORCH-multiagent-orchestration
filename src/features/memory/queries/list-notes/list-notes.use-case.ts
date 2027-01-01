@@ -18,6 +18,7 @@ import {
 } from "../../domain/model/note-view.ts";
 import { memoryDir } from "../../domain/model/topic-name.ts";
 import type { ListNotesPort } from "../../ports/in/list-notes.port.ts";
+import type { FeedbackOriginReader } from "../../ports/out/feedback-origin.reader.ts";
 import type { NoteChangeRepository } from "../../ports/out/note-change.repository.ts";
 import type { TopicRepository } from "../../ports/out/topic.repository.ts";
 import type { ListNotesQuery } from "./list-notes.query.ts";
@@ -33,9 +34,7 @@ export class ListNotesUseCase implements ListNotesPort {
     /** The message a note's tag names. */
     private readonly findMessage: FindMessagePort,
     /** The feedback a note's tag names; a server may keep none. */
-    private readonly feedback:
-      | { get(id: string): { taskId: string; createdAt: string } | null }
-      | undefined,
+    private readonly feedback: FeedbackOriginReader | undefined,
     private readonly agentsDir: string,
   ) {}
 

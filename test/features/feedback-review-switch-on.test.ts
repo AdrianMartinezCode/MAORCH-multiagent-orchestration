@@ -8,12 +8,12 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
-import { createClaudeReviewer } from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
+import { ClaudeNoteReviewerGateway } from "../../src/features/feedback/adapters/out/claude/claude-note-reviewer.gateway.ts";
+import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import type {
   NoteReview,
   NoteReviewInput,
-} from "../../src/features/feedback/app/note-review.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
+} from "../../src/features/feedback/domain/model/note-review.ts";
 import { feedback } from "../../src/features/feedback/index.ts";
 import { wireFeatures } from "../../src/main/features.ts";
 import { systemClock } from "../clock.ts";
@@ -34,20 +34,23 @@ const claude = vi.hoisted(() => {
   return { calls: [] as unknown[] };
 });
 vi.mock(
-  "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts",
+  "../../src/features/feedback/adapters/out/claude/claude-note-reviewer.gateway.ts",
   async (original) => ({
     ...(await original<object>()),
-    createClaudeReviewer: vi.fn(() => ({
-      async review(input: unknown) {
-        claude.calls.push(input);
-        return {
-          verdict: "accept",
-          reason: "because claude",
-          model: "sonnet",
-          costUsd: 0.02,
-        };
+    // A class, so `new` can call it.
+    ClaudeNoteReviewerGateway: vi.fn(
+      class {
+        async review(input: unknown) {
+          claude.calls.push(input);
+          return {
+            verdict: "accept",
+            reason: "because claude",
+            model: "sonnet",
+            costUsd: 0.02,
+          };
+        }
       },
-    })),
+    ),
   }),
 );
 
@@ -194,7 +197,7 @@ const pending = () => h.store.approvals.pending();
 describe("switching on the note review (ADR 0184)", () => {
   // Stays first: nothing in this file may have set a reviewer yet.
   it("reviews a note with the Claude reviewer when the server starts and none was set", async () => {
-    expect(vi.isMockFunction(createClaudeReviewer)).toBe(true);
+    expect(vi.isMockFunction(ClaudeNoteReviewerGateway)).toBe(true);
     start();
     const { fb, triage } = await setup();
     await propose(fb, triage);

@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import { now } from "../../../../../adapters/out/sqlite/rows.ts";
 import type { Caller } from "../../../../../core/shared/caller.ts";
+import type { FeedbackOriginReader } from "../../../../memory/ports/out/feedback-origin.reader.ts";
 import type {
   Feedback,
   FeedbackAction,
@@ -150,7 +151,9 @@ export class SqliteReactionReadRepository implements ReactionReadRepository {
   }
 }
 
-export class SqliteFeedbackRepository implements FeedbackRepository {
+export class SqliteFeedbackRepository
+  implements FeedbackRepository, FeedbackOriginReader
+{
   constructor(private readonly db: Database.Database) {}
 
   get(id: string): Feedback | null {

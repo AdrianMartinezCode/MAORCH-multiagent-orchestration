@@ -7,7 +7,7 @@
 import type { Caller } from "../../../core/shared/caller.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
+import type { Task } from "../../../core/task/domain/model/task.ts";
 import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
 import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type {
@@ -15,34 +15,37 @@ import type {
   Transactional,
 } from "../../../ports/store/store.ts";
 import type { ReadOutcome } from "../domain/model/feedback-values.ts";
+import {
+  candidatesAmong,
+  capReached,
+  type ReactionMessage,
+  reactionIn,
+  readKey,
+  utcDay,
+} from "../domain/model/reaction-candidates.ts";
 import type { Candidate, Reading } from "../domain/model/reaction-reading.ts";
 import type {
   FeedbackRepos,
   ReactionRepos,
 } from "../ports/out/feedback.repository.ts";
-import type { ReactionReaderGateway } from "../ports/reader.ts";
+import type { ReactionReaderGateway } from "../ports/out/reaction-reader.gateway.ts";
 import { recordReaction } from "./reaction-rating.ts";
-import { SUMMARY_MAX } from "./reader.ts";
+
+export {
+  candidatesAmong,
+  DEFAULT_WINDOW_MS,
+  MAX_CANDIDATES,
+  type ReactionMessage,
+} from "../domain/model/reaction-candidates.ts";
+
+/** For the route, which may not import a migrated port itself. */
+export type { ReactionReaderGateway };
 
 /** Most messages one POST may carry, and the longest one. */
 export const MAX_MESSAGES = 5;
 export const MESSAGE_MAX = 1000;
 /** Most task ids one POST may list. */
 const MAX_TASKS = 50;
-/** Most tasks one message is read against. */
-export const MAX_CANDIDATES = 3;
-/** How far back a message looks when there was no message before it. */
-export const DEFAULT_WINDOW_MS = 2 * 60 * 60 * 1000;
-
-export type ReactionMessage = {
-  /** The transcript entry's id, which makes one message read once. */
-  uuid: string;
-  /** When the human wrote it, ISO. */
-  at: string;
-  /** When the human's message before it was written, ISO, when there was one. */
-  prevAt?: string;
-  text: string;
-};
 
 export type ReactionsBody = {
   /** The Claude Code session the messages come from. */
@@ -119,36 +122,6 @@ export function parseReactionsBody(raw: unknown): ReactionsBody | string {
   return { session, tasks: tasks as string[], messages: out };
 }
 
-const clip = (s: string) =>
-  s.length > SUMMARY_MAX ? s.slice(0, SUMMARY_MAX) : s;
-
-const summary = (t: Task): Candidate => ({
-  id: t.id,
-  request: clip(t.input.trim()),
-  result: clip((t.result ?? (t.error ? `failed: ${t.error}` : "")).trim()),
-});
-
-/**
- * The tasks that are finished and ended after the message before this one (or
- * the window's start) and before this one, newest first, at most 3, as the
- * reader is told of them. The dry run uses it too.
- */
-export function candidatesAmong(
-  tasks: Task[],
-  m: { at: string; prevAt?: string | null | undefined },
-): Candidate[] {
-  const at = Date.parse(m.at);
-  const since = m.prevAt ? Date.parse(m.prevAt) : at - DEFAULT_WINDOW_MS;
-  return tasks
-    .filter((t) => {
-      const ended = Date.parse(t.updatedAt);
-      return Task.isFinal(t.state) && ended > since && ended < at;
-    })
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .slice(0, MAX_CANDIDATES)
-    .map(summary);
-}
-
 /** The finished tasks of the list that `caller` may read and that `m` may be about. */
 function candidatesFor(
   deps: ReactionDeps,
@@ -180,14 +153,9 @@ function record(
   caller: Caller,
   reading: Reading | null,
 ): ReadOutcome {
-  if (!reading) return "unread";
-  if (reading.rating === "none" || !reading.task) return "none";
-  const kept = recordReaction(deps.store, deps.tasks.getTask, caller, {
-    taskId: reading.task,
-    rating: reading.rating,
-    ...(reading.lesson && { lesson: reading.lesson }),
-    ...(reading.quote && { quote: reading.quote }),
-  });
+  const reaction = reactionIn(reading);
+  if (typeof reaction === "string") return reaction;
+  const kept = recordReaction(deps.store, deps.tasks.getTask, caller, reaction);
   return kept ? "rated" : "kept";
 }
 
@@ -200,18 +168,17 @@ async function readOne(
   const log = deps.log ?? stderr;
   const settings = deps.store.reactionSettings.get();
   if (!settings.enabled) return;
-  const at = new Date(deps.clock.now()).toISOString();
-  const day = at.slice(0, 10);
+  const now = deps.clock.now();
+  const at = new Date(now).toISOString();
+  const day = utcDay(now);
   if (deps.store.reactionReads.callsToday(day) >= settings.dailyCap) {
     if (capReported.get(deps.store) !== day) {
       capReported.set(deps.store, day);
-      log(
-        `feedback: reaction_skipped: the daily cap of ${settings.dailyCap} reads is reached; no more until tomorrow (UTC)`,
-      );
+      log(capReached(settings.dailyCap));
     }
     return;
   }
-  const key = `${body.session}:${m.uuid}`;
+  const key = readKey(body.session, m.uuid);
   // Claimed before the call: a message is never read twice, even after a crash.
   if (!deps.store.reactionReads.claim(key, body.session, null, at)) return;
   try {

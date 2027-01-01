@@ -7,12 +7,16 @@ import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildPrompt, parseReading, RUBRIC } from "../../../app/reader.ts";
+import {
+  buildPrompt,
+  parseReading,
+  RUBRIC,
+} from "../../../domain/model/reaction-prompt.ts";
 import type {
   ReaderInput,
   ReaderOutput,
 } from "../../../domain/model/reaction-reading.ts";
-import type { ReactionReaderGateway } from "../../../ports/reader.ts";
+import type { ReactionReaderGateway } from "../../../ports/out/reaction-reader.gateway.ts";
 
 export const READ_TIMEOUT_MS = 30_000;
 
@@ -99,15 +103,15 @@ async function readOnce(
   }
 }
 
-export function createClaudeReader(
-  run: Runner = execRunner,
-  env: NodeJS.ProcessEnv = process.env,
-): ReactionReaderGateway {
-  return {
-    read(input) {
-      const next = chain.then(() => readOnce(run, env, input));
-      chain = next;
-      return next;
-    },
-  };
+export class ClaudeReactionReaderGateway implements ReactionReaderGateway {
+  constructor(
+    private readonly run: Runner = execRunner,
+    private readonly env: NodeJS.ProcessEnv = process.env,
+  ) {}
+
+  read(input: ReaderInput): Promise<ReaderOutput> {
+    const next = chain.then(() => readOnce(this.run, this.env, input));
+    chain = next;
+    return next;
+  }
 }

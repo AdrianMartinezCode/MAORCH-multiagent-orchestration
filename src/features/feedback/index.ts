@@ -2,8 +2,8 @@
 import { defineFeature } from "../adapter-types.ts";
 import { FEEDBACK_CLI } from "./adapters/in/cli/cli.ts";
 import { feedbackRoutes, setReactionReader } from "./adapters/in/http/route.ts";
-import { createClaudeReader } from "./adapters/out/claude/claude-reader.ts";
-import { createClaudeReviewer } from "./adapters/out/claude/claude-reviewer.ts";
+import { ClaudeNoteReviewerGateway } from "./adapters/out/claude/claude-note-reviewer.gateway.ts";
+import { ClaudeReactionReaderGateway } from "./adapters/out/claude/claude-reaction-reader.gateway.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V25,
@@ -41,9 +41,9 @@ export const feedback = defineFeature({
   interceptors: [noteReviewStep],
   onStart() {
     // The reaction reader calls the `claude` CLI; tests set a fake (ADR 0172).
-    setReactionReader(createClaudeReader());
+    setReactionReader(new ClaudeReactionReaderGateway());
     // So does the note reviewer, unless a test chose one first (ADR 0184).
-    defaultNoteReviewer(createClaudeReviewer());
+    defaultNoteReviewer(new ClaudeNoteReviewerGateway());
   },
   cli: [FEEDBACK_CLI],
   external: FEEDBACK_EXTERNAL,

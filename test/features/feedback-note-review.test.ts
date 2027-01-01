@@ -1,5 +1,5 @@
 // The note review (ADR 0184): the rubric, the prompt and the check on the
-// model's answer (app/note-review.ts).
+// model's answer (domain/model/note-review.ts).
 import { describe, expect, it } from "vitest";
 import {
   buildReviewPrompt,
@@ -8,7 +8,7 @@ import {
   parseReview,
   REVIEW_RUBRIC,
   TASK_TEXT_MAX,
-} from "../../src/features/feedback/app/note-review.ts";
+} from "../../src/features/feedback/domain/model/note-review.ts";
 
 const input = (over: Partial<NoteReviewInput> = {}): NoteReviewInput => ({
   systemPrompt: "You write release notes.",

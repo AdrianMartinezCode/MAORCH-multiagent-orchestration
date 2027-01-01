@@ -4,8 +4,8 @@
 import { taskResponse } from "../../../core/engine/task-tools/task.response.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { SubscribeCommand } from "../../../core/subscription/commands/subscribe/subscribe.command.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart } from "../../types.ts";
+import { ratable } from "../domain/model/feedback-draft.ts";
 import {
   CATEGORIES,
   FEEDBACK_STATUSES,
@@ -117,13 +117,7 @@ export const FEEDBACK_EXTERNAL: ExternalPart = {
   taskView(deps, caller, id) {
     const task = deps.store.tasks.get(id);
     // An eval trial is never rated (ADR 0162).
-    if (
-      !task ||
-      !Task.isFinal(task.state) ||
-      task.requestedBy.startsWith("evals:")
-    ) {
-      return {};
-    }
+    if (!task || !ratable(task)) return {};
     const given = deps.store.feedback.of(task.id, caller);
     return given
       ? { feedback: feedbackView(deps.store, given) }
