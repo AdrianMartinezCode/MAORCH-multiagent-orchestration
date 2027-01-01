@@ -1,7 +1,18 @@
+import { createHash } from "node:crypto";
+import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import type { FindThreadTaskPort } from "../../../src/core/task/ports/in/find-thread-task.port.ts";
 import type { MemoryTurn } from "../../../src/features/memory/domain/model/memory-turn.ts";
+import type {
+  ChangeStatus,
+  MemoryChange,
+  NewMemoryChange,
+} from "../../../src/features/memory/domain/model/note-change.ts";
 import type { ClaudeNotes } from "../../../src/features/memory/domain/model/personal-notes.ts";
-import type { Topic } from "../../../src/features/memory/domain/model/topic.ts";
+import type {
+  ProjectFolder,
+  Topic,
+} from "../../../src/features/memory/domain/model/topic.ts";
+import type { NoteChangeRepository } from "../../../src/features/memory/ports/out/note-change.repository.ts";
 import type { PersonalNotesReader } from "../../../src/features/memory/ports/out/personal-notes.reader.ts";
 import type { TopicRepository } from "../../../src/features/memory/ports/out/topic.repository.ts";
 
@@ -39,6 +50,17 @@ export class FakeTopics
   put(dir: string, t: Topic): void {
     this.stored.set(`${dir}/${t.name}`, t);
   }
+  readonly legacy = new Map<string, Topic>();
+  readonly folders: ProjectFolder[] = [];
+  readLegacy(agentDir: string): Topic | null {
+    return this.legacy.get(agentDir) ?? null;
+  }
+  projects(): ProjectFolder[] {
+    return this.folders;
+  }
+  digest(text: string): string {
+    return createHash("sha256").update(text).digest("hex");
+  }
   readTopic(dir: string, name: string): Topic | null {
     const t = this.stored.get(`${dir}/${name}`);
     return t ? { ...t, notes: [...t.notes] } : null;
@@ -62,6 +84,65 @@ export class FakeTopics
     const dir = `${agentMemDir}/${scope}`;
     if (create && scope === "project") this.created.push(dir);
     return dir;
+  }
+}
+
+export class FakeNoteChanges implements NoteChangeRepository {
+  readonly stored: MemoryChange[] = [];
+
+  propose(c: NewMemoryChange): MemoryChange {
+    const change: MemoryChange = {
+      ...c,
+      id: `c${this.stored.length + 1}`,
+      proposedAt: "2027-01-01",
+      status: "pending",
+      decidedBy: null,
+      decidedAt: null,
+      reason: null,
+    };
+    this.stored.push(change);
+    return change;
+  }
+  get(id: string): MemoryChange | null {
+    return this.stored.find((c) => c.id === id) ?? null;
+  }
+  pending(agent?: string): MemoryChange[] {
+    return this.all(agent)
+      .reverse()
+      .filter((c) => c.status === "pending");
+  }
+  all(agent?: string): MemoryChange[] {
+    return this.stored
+      .filter((c) => agent === undefined || c.agent === agent)
+      .reverse();
+  }
+  decide(
+    id: string,
+    status: Exclude<ChangeStatus, "pending">,
+    by: string,
+    reason?: string,
+  ): MemoryChange {
+    const change = this.get(id);
+    if (!change) throw new Error(`no change ${id}`);
+    return Object.assign(change, {
+      status,
+      decidedBy: by,
+      reason: reason ?? null,
+    });
+  }
+}
+
+export class FakeUnitOfWork implements UnitOfWork {
+  readonly outcomes: ("returned" | "threw")[] = [];
+  run<T>(work: () => T): T {
+    try {
+      const out = work();
+      this.outcomes.push("returned");
+      return out;
+    } catch (error) {
+      this.outcomes.push("threw");
+      throw error;
+    }
   }
 }
 
