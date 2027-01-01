@@ -25,9 +25,14 @@ function loop(from: string, to: string): GraphEdge {
   return { from, to, on: "fail", maxTimes: 2 };
 }
 
-type Nodes = Record<string, { join?: "all"; outcomes?: string[] }>;
+/** A loop edge on `fail` that may be taken `maxTimes` times. */
+function bounded(from: string, to: string, maxTimes: number): GraphEdge {
+  return { from, to, on: "fail", maxTimes };
+}
 
-/** Starts at the first of `ids`; `ok` is the end node. */
+type Nodes = Record<string, { join?: "all" | "some"; outcomes?: string[] }>;
+
+/** Starts at the first of `ids`; `ok` and `no` are the end nodes. */
 function graph(
   ids: string,
   edges: readonly GraphEdge[],
@@ -35,6 +40,7 @@ function graph(
 ): Graph {
   const list = ids.split(" ").map((id): GraphNode => {
     if (id === "ok") return { id, kind: "end", name: id, result: "success" };
+    if (id === "no") return { id, kind: "end", name: id, result: "failed" };
     return {
       id,
       kind: "agent",
@@ -144,6 +150,103 @@ describe("a new round", () => {
     expect(ran(run, "b")).toBe(2);
     expect(run.marks.filter((m) => m.via === "b")).toEqual([]);
     run = done(run, "b", "pass");
+    expect(running(run)).toEqual(["t"]);
+  });
+});
+
+describe("work lost further back than the rejected node", () => {
+  /** `n0` also goes into `n3`, which the loop from `n5` to `n2` leads to. */
+  const sideDoorIntoALoop = graph(
+    "n0 n1 n2 n3 n4 n5 ok no",
+    [
+      edge("n0", "n5", "fail"),
+      edge("n0", "n3", "fail"),
+      bounded("n5", "n2", 2),
+      edge("n5", "ok", "exhausted"),
+      bounded("n2", "n2", 1),
+      edge("n2", "n4", "exhausted"),
+      edge("n2", "n3", "pass"),
+      bounded("n3", "n3", 2),
+      edge("n3", "no", "exhausted"),
+      edge("n3", "n4", "pass"),
+      edge("n4", "n5", "pass"),
+    ],
+    { n4: { join: "all" } },
+  );
+
+  it("does not start the join of sideDoorIntoALoop without n0's work", () => {
+    let run = done(begin(sideDoorIntoALoop), "n0", "fail");
+    for (let i = 0; i < 3; i++) run = done(run, "n3", "fail");
+    run = done(run, "n5", "fail");
+    const { marks } = run;
+    run = done(done(run, "n2", "fail"), "n2", "fail");
+    expect(ran(run, "n4")).toBe(0);
+    expect(marks).toContainEqual({ at: "n4", from: "n0", via: "n3" });
+  });
+
+  /** `p` and `a` go into `e`, whose work reaches `t` directly or through `n`. */
+  const twoSteps = graph(
+    "s p r a e n c t ok",
+    [
+      edge("s", "p"),
+      edge("s", "r"),
+      edge("p", "e"),
+      edge("r", "a"),
+      edge("a", "e", "pass"),
+      edge("a", "t", "fail"),
+      edge("e", "n"),
+      edge("e", "t", "pass"),
+      edge("n", "t", "pass"),
+      edge("n", "c", "fail"),
+      loop("c", "a"),
+      edge("t", "ok"),
+    ],
+    { t: { join: "all" }, e: { join: "some" } },
+  );
+
+  /** Up to the second execution of `a`, after `n` rejected the first round. */
+  const rejectedByN = (): WorkflowRun => {
+    let run = done(done(done(begin(twoSteps), "s"), "p"), "r");
+    run = done(done(run, "a", "pass"), "e");
+    return done(done(run, "n", "fail"), "c", "fail");
+  };
+
+  it("marks work that went into the node that started the rejected one", () => {
+    let run = rejectedByN();
+    expect(run.marks).toContainEqual({ at: "t", from: "p", via: "e" });
+    run = done(done(run, "a", "pass"), "e", "pass");
+    expect(running(run)).toEqual(["t"]);
+    expect(senders(run, "t")).toEqual(["e"]);
+    expect(ran(run, "n")).toBe(1);
+    expect(run.marks.filter((m) => m.via === "e")).toEqual([]);
+  });
+
+  it("drops the join when the node that took the work does not run again", () => {
+    const run = done(rejectedByN(), "a", "fail");
+    expect(ran(run, "t")).toBe(0);
+    expect(run.dropped.map((d) => d.at)).toEqual(["t"]);
+    expect(runResult(run)).toBe("stopped");
+  });
+
+  it("forgets work from before the loop's target, which the round redoes", () => {
+    const g = graph(
+      "s p a n c t ok",
+      [
+        edge("s", "p"),
+        edge("p", "a"),
+        edge("a", "n"),
+        edge("a", "t", "pass"),
+        edge("n", "t", "pass"),
+        edge("n", "c", "fail"),
+        loop("c", "a"),
+        edge("t", "ok"),
+      ],
+      { t: { join: "all" } },
+    );
+    let run = done(done(done(begin(g), "s"), "p"), "a");
+    run = done(done(run, "n", "fail"), "c", "fail");
+    expect(run.marks.filter((m) => m.from === "p")).toEqual([]);
+    run = done(run, "a", "pass");
     expect(running(run)).toEqual(["t"]);
   });
 });

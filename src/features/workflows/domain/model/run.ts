@@ -19,7 +19,10 @@ export type Arrival = {
 export type Mark = {
   readonly at: string;
   readonly from: string;
-  /** The join whose drop made the mark. The mark goes when that join runs. */
+  /**
+   * The node whose run removes the mark: the join whose drop made it, or the
+   * node that a new round found to have taken the work.
+   */
   readonly via?: string;
 };
 
