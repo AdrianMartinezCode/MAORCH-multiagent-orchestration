@@ -1,6 +1,6 @@
 # 0151. A read-only bridge to the human's Claude Code notes, and one memory API
 
-- Status: accepted
+- Status: accepted; correction: "a task run in a worktree still finds the notes of the main repo" (Consequences) was not so until [0217](0217-worktree-project-notes.md)
 - Date: 2026-12-17
 
 ## Context

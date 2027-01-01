@@ -15,7 +15,9 @@ import {
   type MemoryAction,
 } from "../../src/features/memory/adapters/in/turn/memory.tools.ts";
 import { ClaudePersonalNotesReader } from "../../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import { FsMemoryFolderRepository } from "../../src/features/memory/adapters/out/fs/fs-memory-folder.repository.ts";
 import { FsTopicRepository } from "../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
+import { GitProjectRepoReader } from "../../src/features/memory/adapters/out/git/git-project-repo.reader.ts";
 import { ConfirmNoteChangeCommand } from "../../src/features/memory/commands/confirm-note-change/confirm-note-change.command.ts";
 import { ForgetNoteUseCase } from "../../src/features/memory/commands/forget-note/forget-note.use-case.ts";
 import { ImportNotesCommand } from "../../src/features/memory/commands/import-notes/import-notes.command.ts";
@@ -50,10 +52,11 @@ import { RecallTopicUseCase } from "../../src/features/memory/queries/recall-top
 import type { TurnContext } from "../../src/features/types.ts";
 import type { Repositories, Store } from "../../src/ports/store/store.ts";
 
-const topics = new FsTopicRepository();
+const projectRepos = new GitProjectRepoReader();
+const topics = new FsTopicRepository(projectRepos);
 // Reads CLAUDE_CONFIG_DIR on each call: a test points it elsewhere.
 const personalNotes = new ClaudePersonalNotesReader();
-const reads = memoryReads({ topics, personalNotes });
+const reads = memoryReads({ topics, personalNotes, projectRepos });
 const feature = memoryFeature(reads);
 
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
@@ -113,6 +116,7 @@ export function runMemoryTool(
         recallPersonalNote: new RecallPersonalNoteUseCase(
           personalNotes,
           findThreadTask,
+          projectRepos,
         ),
       },
     },
@@ -185,6 +189,7 @@ export function memoryOverview({
     personalNotes,
     { execute: () => agents as never },
     { execute: () => repos.map((workspace) => ({ workspace })) as never },
+    projectRepos,
   ).execute(new GetMemoryOverviewQuery(root));
 }
 
@@ -233,6 +238,8 @@ const modules = ({ store, agents, agentsDir }: NotesCtx) =>
   memoryModule({
     topics,
     personalNotes,
+    projectRepos,
+    folders: new FsMemoryFolderRepository(),
     noteChanges: store.memoryChanges,
     feedback: store.feedback,
     unitOfWork: new SqliteUnitOfWork(store),

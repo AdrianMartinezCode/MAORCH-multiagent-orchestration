@@ -12,22 +12,25 @@ import {
 } from "../../domain/model/personal-notes.ts";
 import type { RecallPersonalNotePort } from "../../ports/in/recall-personal-note.port.ts";
 import type { PersonalNotesReader } from "../../ports/out/personal-notes.reader.ts";
+import type { ProjectRepoReader } from "../../ports/out/project-repo.reader.ts";
 import type { RecallPersonalNoteQuery } from "./recall-personal-note.query.ts";
 
 export class RecallPersonalNoteUseCase implements RecallPersonalNotePort {
   constructor(
     private readonly personalNotes: Pick<PersonalNotesReader, "notesFor">,
     private readonly findThreadTask: FindThreadTaskPort,
+    private readonly repos: ProjectRepoReader,
   ) {}
 
   execute({ turn, topic }: RecallPersonalNoteQuery): ClaudeNote {
     const task = this.findThreadTask.execute(
       new FindThreadTaskQuery(turn.thread),
     );
-    const repo = workspaceOf(task, turn.agent)?.repo ?? null;
-    if (repo === null) throw new NoProjectError();
+    const workspace = workspaceOf(task, turn.agent)?.repo ?? null;
+    if (workspace === null) throw new NoProjectError();
     const checked = checkClaudeTopic(topic);
     if ("error" in checked) throw new InvalidTopicError(checked.error);
+    const repo = this.repos.projectRepo(workspace);
     const { notes } = this.personalNotes.notesFor(repo);
     const note = notes.find((n) => n.file === checked.file);
     if (!note) {
