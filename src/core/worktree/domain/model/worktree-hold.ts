@@ -1,7 +1,7 @@
 // What holds an instance's worktree and commits
 // (docs/plan/worktree-sweep/spec.md).
 
-import type { Message } from "../../../message/domain/model/message.ts";
+import type { StoredMessage } from "../../../message/domain/model/message.ts";
 import { isEvalCaller } from "../../../shared/caller.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { InstanceName } from "./instance-name.ts";
@@ -46,7 +46,7 @@ export function threadHold({
   now: number;
   task: Task | null;
   tree: readonly Task[];
-  messages: readonly Message[];
+  messages: readonly StoredMessage[];
   open: readonly Task[];
 }): string | null {
   const waiting = messages.find(
