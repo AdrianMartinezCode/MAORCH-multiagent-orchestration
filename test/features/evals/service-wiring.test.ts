@@ -1,30 +1,36 @@
-// The evals service over the real stack (ADR 0162 §6, §9): case files of core and
-// of each plugin, with the plugin's id on its agents, and the service a server
-// builds from its task service deps.
+// Runs over the real stack (ADR 0162 §6, §9): case files of core and of each
+// plugin, with the plugin's id on its agents, and the use cases the evals module
+// builds from a server's ports.
 
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/out/system/ids.ts";
+import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import {
   corePluginRoot,
   type PluginRoot,
 } from "../../../src/core/plugin/domain/model/plugin-root.ts";
+import { FindTaskChainUseCase } from "../../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import {
   caseSources,
-  evalsService,
-  judgeParallel,
   loadAllCases,
-  setServerParallel,
-} from "../../../src/features/evals/adapters/out/system/service.ts";
+} from "../../../src/features/evals/adapters/out/fs/all-cases.ts";
+import { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-sample/judge-sample.command.ts";
+import { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
+import { judgeParallel } from "../../../src/features/evals/domain/model/judge-sample.ts";
+import { evalRunsModule } from "../../../src/features/evals/eval-runs.module.ts";
+import type { JudgedItemReader } from "../../../src/features/evals/ports/out/judged-item.reader.ts";
+import { GetEvalRunQuery } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.query.ts";
+import { ListEvalRunsQuery } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.query.ts";
 import { systemClock } from "../../clock.ts";
+import { aTask } from "../../core/fakes/a-task.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
-import { fsProject } from "../../support/agents.ts";
-import { withTasks } from "../../support/tasks.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { taskPorts, withTasks } from "../../support/tasks.ts";
 
 const repo = resolve(".");
 const FIXTURE = join(repo, "test", "fixtures", "plugins", "audio");
@@ -103,42 +109,133 @@ describe("loadAllCases", () => {
 
 // ADR 0168 §7: the judge sample runs as many judge tasks at once as the server runs turns.
 describe("judgeParallel", () => {
-  afterEach(() => setServerParallel(undefined));
-
-  it("is the deps' limit, else the one the server announced, else 4", () => {
-    expect(judgeParallel({})).toBe(4);
-    setServerParallel(7);
-    expect(judgeParallel({})).toBe(7);
-    expect(judgeParallel({ parallel: 2 })).toBe(2);
+  it("is the server's limit, else 4", () => {
+    expect(judgeParallel(undefined)).toBe(4);
+    expect(judgeParallel(7)).toBe(7);
+    expect(judgeParallel(2)).toBe(2);
   });
 
   it("ignores a limit that is not a whole number from 1 up", () => {
-    setServerParallel(Number.POSITIVE_INFINITY);
-    expect(judgeParallel({})).toBe(4);
-    setServerParallel(0);
-    expect(judgeParallel({})).toBe(4);
+    expect(judgeParallel(Number.POSITIVE_INFINITY)).toBe(4);
+    expect(judgeParallel(0)).toBe(4);
   });
 });
 
-describe("evalsService", () => {
-  it("is built from a server's task service deps and reads its store", () => {
+/** The module over a real store and repo, with the parts a test replaces. */
+function evalsParts(
+  store: SqliteStore,
+  over: Partial<Parameters<typeof evalRunsModule>[0]> = {},
+) {
+  const project = fsProject(agentsDir, [pluginRoot()]);
+  const { agents, projectRoot, listPlugins } = projectDeps(project);
+  const ports = withTasks({
+    clock: systemClock,
+    ids: hostPorts.ids,
+    store,
+    project,
+    workspace: hostPorts.workspace,
+    ...prolog(agentsDir),
+  }).tasks;
+  const { applyTaskChanges, sendMessage } = taskPorts(store);
+  return evalRunsModule({
+    evalRuns: store.evalRuns,
+    evalTasks: store.evalTasks,
+    evalLabels: store.evalLabels,
+    judgedItems: store.judgedItems,
+    findAgent: agents.find,
+    listPlugins,
+    findTaskChain: new FindTaskChainUseCase(store.tasks),
+    createTask: ports.createTask,
+    cancelTask: ports.cancelTask,
+    waitForTask: ports.waitForTask,
+    applyTaskChanges,
+    sendMessage,
+    gate: { decide: async () => ({ decision: "deny", rule: "none" }) },
+    unitOfWork: new SqliteUnitOfWork(store),
+    clock: systemClock,
+    ids: hostPorts.ids,
+    projectRoot,
+    agentsDir,
+    ...over,
+  });
+}
+
+describe("the evals module", () => {
+  it("is built from a server's ports and reads its store", () => {
     const store = new SqliteStore(join(tmp, "agents.db"));
     try {
-      const service = evalsService(
-        withTasks({
-          clock: systemClock,
-          ids: systemIds,
-          store,
-          project: fsProject(agentsDir, [pluginRoot()]),
-          workspace: hostPorts.workspace,
-          ...prolog(agentsDir),
-        }),
-      );
-      expect(service.listRuns()).toEqual([]);
-      expect(service.getRun("e_nope")).toBeNull();
-      expect(service.startRun("nobody", { createdBy: "human" })).toEqual({
-        error: "no regression cases for nobody",
+      const { runs } = evalsParts(store);
+      expect(runs.listEvalRuns.execute(new ListEvalRunsQuery())).toEqual([]);
+      expect(runs.getEvalRun.execute(new GetEvalRunQuery("e_nope"))).toBeNull();
+      expect(() =>
+        runs.startEvalRun.execute(new StartEvalRunCommand("nobody", "human")),
+      ).toThrow("no regression cases for nobody");
+    } finally {
+      store.close();
+    }
+  });
+
+  it("hands the server's parallel limit to the sample", async () => {
+    const store = new SqliteStore(join(tmp, "parallel.db"));
+    let open = 0;
+    let peak = 0;
+    let made = 0;
+    const release: (() => void)[] = [];
+    const candidates = Array.from({ length: 4 }, (_, i) => ({
+      id: `t${i}`,
+      agent: "boss",
+      team: null,
+      createdAt: new Date().toISOString(),
+      requestedBy: "human",
+      result: `result ${i}`,
+      rated: true,
+    }));
+    const judgedItems: JudgedItemReader = {
+      items: () => [],
+      candidates: () => candidates,
+      cachedVerdict: () => null,
+      realRows: () => [],
+    };
+    try {
+      const { judging } = evalsParts(store, {
+        parallel: 2,
+        judgedItems,
+        // Every task is done; the `lead` profile has two rubrics.
+        findTaskChain: {
+          execute: ({ id }) => [
+            aTask({ id, state: "completed", result: "done" }),
+          ],
+        },
+        findAgent: {
+          execute: ({ id }) =>
+            ({ id, evalProfile: "lead" }) as unknown as ReturnType<
+              Parameters<typeof evalRunsModule>[0]["findAgent"]["execute"]
+            >,
+        },
+        createTask: { execute: async () => aTask({ id: `j_${made++}` }) },
+        waitForTask: {
+          execute: async ({ id }) => {
+            open++;
+            peak = Math.max(peak, open);
+            await new Promise<void>((resolve) => release.push(resolve));
+            open--;
+            return aTask({
+              id,
+              state: "completed",
+              result: '{"reasoning":"ok","verdict":"pass"}',
+            });
+          },
+        },
       });
+      const run = judging.judgeSample.execute(new JudgeSampleCommand());
+      for (let guard = 0; guard < 200; guard++) {
+        await new Promise((r) => setTimeout(r, 0));
+        const next = release.splice(0);
+        if (next.length === 0 && open === 0) break;
+        for (const r of next) r();
+      }
+      expect(await run).toMatchObject({ judged: 8 });
+      expect(peak).toBe(2);
     } finally {
       store.close();
     }

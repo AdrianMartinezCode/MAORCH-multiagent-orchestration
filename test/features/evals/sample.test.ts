@@ -1,25 +1,26 @@
 // The weekly sampler (ADR 0162 §5, E3 spec piece 5): which real tasks are
 // judged, and the judging itself over a fake task service.
 import { describe, expect, it } from "vitest";
+import type { EvalResult } from "../../../src/features/evals/domain/model/eval-result.ts";
 import {
   JUDGE_TARGET,
-  judgeItem,
-} from "../../../src/features/evals/app/judge.ts";
+  resultHash,
+} from "../../../src/features/evals/domain/model/judge.ts";
 import {
-  judgeSample,
   pickSample,
   SAMPLE_CAP_USD,
   SAMPLE_MAX_ITEMS,
   type SampleTask,
-} from "../../../src/features/evals/app/sample.ts";
-import { createEvalsService } from "../../../src/features/evals/app/service.ts";
-import { resultHash } from "../../../src/features/evals/domain/model/judge.ts";
+} from "../../../src/features/evals/domain/model/judge-sample.ts";
+import type { SampleCandidate } from "../../../src/features/evals/domain/model/judged-item.ts";
 import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
 import type { Rubric } from "../../../src/features/evals/domain/model/rubric.ts";
-import type {
-  ResultRecord,
-  SampleCandidate,
-} from "../../../src/features/evals/ports/store.ts";
+import {
+  judgeItem,
+  judgeSample,
+  type SampleDeps,
+  type TaskRequest,
+} from "../../support/eval-runner.ts";
 
 const SINCE = "2026-12-14T00:00:00.000Z"; // a Monday
 
@@ -115,7 +116,7 @@ describe("pickSample", () => {
   });
 });
 
-// --- judgeSample over fakes ---
+// --- judge-sample over fakes ---
 
 const rubric = (name: string): Rubric => ({
   name,
@@ -141,12 +142,10 @@ const profile = (o: Partial<Profile> = {}): Profile => ({
 });
 
 function setup(candidates: SampleCandidate[], costUsd = 0.01) {
-  const results: ResultRecord[] = [];
-  const created: Parameters<
-    Parameters<typeof judgeSample>[0]["tasks"]["create"]
-  >[0][] = [];
+  const results: EvalResult[] = [];
+  const created: TaskRequest[] = [];
   let calls = 0;
-  const deps: Parameters<typeof judgeSample>[0] = {
+  const deps: SampleDeps & { judge: NonNullable<SampleDeps["judge"]> } = {
     store: {
       addResult: (r) => void results.push(r),
       cachedVerdict: (grader, taskId, model, hash) =>
@@ -209,7 +208,7 @@ function setup(candidates: SampleCandidate[], costUsd = 0.01) {
         return () => `id${n++}`;
       })(),
     },
-    profile: (agent) => (agent === "writer" ? profile() : null),
+    profiles: [profile()],
   };
   return { deps, results, created };
 }
@@ -264,7 +263,7 @@ describe("judgeSample", () => {
       cand("l", { agent: "eval-labeller", rated: true }),
       cand("a"),
     ]);
-    deps.profile = () => profile();
+    deps.profileName = () => "writer";
     await judgeSample(deps, { since: SINCE });
     expect([...new Set(results.map((r) => r.taskId))]).toEqual(["a"]);
   });
@@ -274,9 +273,9 @@ describe("judgeSample", () => {
       cand("l", { agent: "other-labeller", rated: true }),
       cand("a"),
     ]);
-    deps.profile = () => profile();
+    deps.profileName = () => "writer";
     const labeller = (agent: string) => agent === "other-labeller";
-    await judgeSample({ ...deps, labeller } as typeof deps, { since: SINCE });
+    await judgeSample({ ...deps, labeller }, { since: SINCE });
     expect([...new Set(results.map((r) => r.taskId))]).toEqual(["a"]);
   });
 
@@ -354,17 +353,6 @@ describe("judgeSample", () => {
     expect(out.judged).toBe(created.length);
   });
 
-  it("the evals service hands its parallel limit to the sample", async () => {
-    const g = gated();
-    const { deps } = setup(Array.from({ length: 4 }, (_, i) => cand(`t${i}`)));
-    deps.tasks.waitFinal = g.waitFinal;
-    const service = createEvalsService({ ...deps, parallel: 2 } as never);
-    const run = service.judgeSample({ since: SINCE });
-    await g.drain();
-    expect(await run).toMatchObject({ judged: 8 });
-    expect(g.peak()).toBe(2);
-  });
-
   it("a judge task that fails does not stop the others", async () => {
     const { deps } = setup(Array.from({ length: 3 }, (_, i) => cand(`t${i}`)));
     const waitFinal = deps.tasks.waitFinal;
@@ -399,12 +387,12 @@ describe("judgeSample", () => {
         }),
       );
       const s = setup(tasks, costUsd);
-      s.deps.profile = () => profile({ rubrics: ["overall"], dimensions: [] });
+      s.deps.profiles = [profile({ rubrics: ["overall"], dimensions: [] })];
       return s;
     }
 
     /** An earlier pass of the same rubric version, model and result. */
-    const cachedRow = (taskId: string): ResultRecord => ({
+    const cachedRow = (taskId: string): EvalResult => ({
       id: `er_old_${taskId}`,
       runId: null,
       caseId: "real",
@@ -582,8 +570,9 @@ describe("judgeSample", () => {
 
     it("does not count an item of a missing rubric", async () => {
       const { deps } = limitSetup(2);
-      deps.profile = () =>
-        profile({ rubrics: ["gone", "overall"], dimensions: [] });
+      deps.profiles = [
+        profile({ rubrics: ["gone", "overall"], dimensions: [] }),
+      ];
       deps.judge.rubric = (name) => (name === "gone" ? null : rubric(name));
       const out = await judgeSample(deps, { since: SINCE, maxItems: 2 });
       expect(out).toMatchObject({
@@ -655,8 +644,8 @@ describe("judgeSample", () => {
     const row = (
       taskId: string,
       rubricAt = "overall@sha0",
-      o: Partial<ResultRecord> = {},
-    ): ResultRecord => ({
+      o: Partial<EvalResult> = {},
+    ): EvalResult => ({
       id: `er_old_${taskId}_${rubricAt}`,
       runId: null,
       caseId: "real",
@@ -676,7 +665,7 @@ describe("judgeSample", () => {
     /** `setup` with rows already there; `added` gives what the call wrote. */
     function seeded(
       candidates: SampleCandidate[],
-      rows: ResultRecord[],
+      rows: EvalResult[],
       costUsd?: number,
     ) {
       const s = setup(candidates, costUsd);
