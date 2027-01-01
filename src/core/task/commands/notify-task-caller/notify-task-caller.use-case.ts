@@ -7,14 +7,17 @@ import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
 
 /**
  * Posts the task's news to an agent caller's inbox, in the thread it asked from.
- * `body` replaces the usual text (the first-timeout notice, ADR 0116). Runs
- * inside the caller's transaction.
+ * Posts nothing when the one who created the task follows it itself
+ * (`notifiesCaller` false). `body` replaces the usual text (the first-timeout
+ * notice, ADR 0116). Runs inside the caller's transaction.
  */
 export class NotifyTaskCallerUseCase implements NotifyTaskCallerPort {
   constructor(private readonly sendMessage: SendMessagePort) {}
 
   execute({ task, question, body }: NotifyTaskCallerCommand): Message | null {
-    if (!hasInbox(task.requestedBy)) return null;
+    if (task.notifiesCaller === false || !hasInbox(task.requestedBy)) {
+      return null;
+    }
     return this.sendMessage.execute(
       new SendMessageCommand({
         thread: task.replyThread ?? task.thread,

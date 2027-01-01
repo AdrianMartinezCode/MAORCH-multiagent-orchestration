@@ -1,5 +1,6 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
 import type Database from "better-sqlite3";
+import type { Effort } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Caller } from "../../../core/shared/caller.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type {
@@ -27,6 +28,8 @@ type TaskRow = {
   budget_usd: number | null;
   workspace: string | null;
   team: string | null;
+  effort: Effort | null;
+  notifies_caller: 0 | 1;
   cost_usd: number;
   created_at: string;
   updated_at: string;
@@ -55,6 +58,8 @@ const toTask = (r: TaskRow): Task => ({
   ...(r.budget_usd !== null && { budgetUsd: r.budget_usd }),
   ...(r.workspace !== null && { workspace: r.workspace }),
   ...(r.team !== null && { team: r.team }),
+  ...(r.effort !== null && { effort: r.effort }),
+  ...(r.notifies_caller === 0 && { notifiesCaller: false }),
   costUsd: r.cost_usd,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -75,6 +80,8 @@ const toRow = (t: Task): TaskRow => ({
   budget_usd: t.budgetUsd ?? null,
   workspace: t.workspace ?? null,
   team: t.team ?? null,
+  effort: t.effort ?? null,
+  notifies_caller: t.notifiesCaller === false ? 0 : 1,
   cost_usd: t.costUsd,
   created_at: t.createdAt,
   updated_at: t.updatedAt,
@@ -98,10 +105,10 @@ export class SqliteTaskRepository implements TaskRepository {
       .prepare(
         `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, reply_thread,
                             cause, input, state, result, error, budget_usd, workspace, team,
-                            cost_usd, created_at, updated_at)
+                            effort, notifies_caller, cost_usd, created_at, updated_at)
          VALUES (@id, @agent, @requested_by, @parent_task_id, @thread, @reply_thread,
                  @cause, @input, @state, @result, @error, @budget_usd, @workspace, @team,
-                 @cost_usd, @created_at, @updated_at)`,
+                 @effort, @notifies_caller, @cost_usd, @created_at, @updated_at)`,
       )
       .run(toRow(task));
   }
@@ -113,6 +120,7 @@ export class SqliteTaskRepository implements TaskRepository {
            parent_task_id = @parent_task_id, thread = @thread, reply_thread = @reply_thread,
            cause = @cause, input = @input, state = @state, result = @result, error = @error,
            budget_usd = @budget_usd, workspace = @workspace, team = @team,
+           effort = @effort, notifies_caller = @notifies_caller,
            cost_usd = @cost_usd, created_at = @created_at, updated_at = @updated_at
          WHERE id = @id`,
       )

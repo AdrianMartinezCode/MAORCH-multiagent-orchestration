@@ -29,8 +29,8 @@ const names = (db: Database.Database, table: string) =>
   (db.pragma(`table_info(${table})`) as { name: string }[]).map((c) => c.name);
 
 describe("core schema version 19", () => {
-  it("is the core version", () => {
-    expect(CORE_SCHEMA_VERSION).toBe(19);
+  it("was passed by the core version 29 (ADR 0221)", () => {
+    expect(CORE_SCHEMA_VERSION).toBe(29);
   });
 
   it("upgrades a v18 file: new columns null on old rows, new tables, rows kept", () => {
@@ -50,7 +50,7 @@ describe("core schema version 19", () => {
 
     const db = openDatabase(path);
     // The feature migrations of evals (versions 20, 21 and 22) run after the core schema.
-    expect(db.pragma("user_version", { simple: true })).toBe(28);
+    expect(db.pragma("user_version", { simple: true })).toBe(29);
     for (const c of AUDIT_COLUMNS) expect(names(db, "audit")).toContain(c);
     const row = db.prepare("SELECT * FROM audit").get() as Record<
       string,
@@ -73,7 +73,7 @@ describe("core schema version 19", () => {
     const path = join(dir, "twice.db");
     openDatabase(path).close();
     const db = openDatabase(path);
-    expect(db.pragma("user_version", { simple: true })).toBe(28);
+    expect(db.pragma("user_version", { simple: true })).toBe(29);
     db.close();
   });
 

@@ -35,7 +35,7 @@ You make one small change, run the tests and report the result.
 | `model` | Required: one model, no chain. |
 | `workspace`, `workspaces` | One is required, as for [Claude Code agents](claude-code-agents.md#worktrees). |
 | `bash`, `web` | As for Claude Code agents. |
-| `effort` | `low`, `medium`, `high`, `xhigh` or `max`. `agy models` lists each model with its effort as a suffix: write `gemini-4-hydrogen` with `effort: medium`, or `gemini-4-hydrogen-medium` with no `effort:`. A suffix and a different `effort:` fail the turn. |
+| `effort` | `low`, `medium`, `high`, `xhigh` or `max`. `agy models` lists each model with its effort as a suffix: write `gemini-4-hydrogen` with `effort: medium`, or `gemini-4-hydrogen-medium` with no `effort:`. A suffix and a different `effort:` fail the turn. A task may set its own effort, which replaces `effort:` in the turns of its thread, so a suffix and a different task effort fail the turn too. |
 | `max_budget_usd`, `subagents`, `skills`, `capabilities`, `fallback_model`, `tags` | Load errors, as is effort `none`. |
 
 ## How a turn works

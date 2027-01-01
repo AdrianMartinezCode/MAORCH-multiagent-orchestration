@@ -98,6 +98,7 @@ export type DispatcherModuleDeps = Omit<
   | "denyTurn"
   | "releaseTurn"
   | "failTaskRun"
+  | "findThreadTask"
 > & {
   /** Checks each turn before it runs. */
   gate: ActionPolicy;
@@ -135,6 +136,7 @@ export function dispatcherProcess({
     denyTurn: new DenyTurnUseCase(unitOfWork, store, store),
     releaseTurn: tasks.releaseTurn,
     failTaskRun: tasks.failTaskRun,
+    findThreadTask: tasks.findThreadTask,
   });
 }
 
