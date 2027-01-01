@@ -62,6 +62,7 @@ export const JUDGES_EVALS: FieldSpec = {
   key: "judges_evals",
   type: "boolean",
   specKey: "judgesEvals",
+  coreOnly: true,
 };
 
 /** Gets `get_label_item` and `submit_label`: it labels judged items (L2). Core agents only. */
@@ -69,6 +70,7 @@ export const LABELS_EVALS: FieldSpec = {
   key: "labels_evals",
   type: "boolean",
   specKey: "labelsEvals",
+  coreOnly: true,
 };
 
 /** Gets the evals team's tools, as one of its roles; the gate decides by role. Core agents only. */
@@ -76,6 +78,7 @@ export const RUNS_EVALS: FieldSpec = {
   key: "runs_evals",
   type: "string",
   specKey: "runsEvals",
+  coreOnly: true,
 };
 
 /** `judges_evals(Agent)`, `runs_evals(Agent, Role)` and `labels_evals(Agent)` for the agents with the keys. */

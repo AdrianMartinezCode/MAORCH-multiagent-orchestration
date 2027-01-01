@@ -11,7 +11,7 @@ import { loadSubagents } from "../src/adapters/out/definitions/subagents.ts";
 import { agentFactPreds } from "../src/adapters/out/swipl/inventory.ts";
 import { afterTurn } from "../src/core/engine/after-turn.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
-import { ModelsConfigError } from "../src/core/model/domain/model/models-config.ts";
+import { ModelsConfigError } from "../src/core/model/domain/errors/models-config.error.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "definition-load-errors-"));

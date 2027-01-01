@@ -597,6 +597,7 @@ describe("loop iterations", () => {
     ["failed", [it_(1, "fail", ["a"])], "failed"],
     ["canceled", [], "canceled"],
     ["working", [], "running"],
+    ["completed", [], "accepted"],
   ] as const)("a %s run with %j is %s", (state, its, outcome) => {
     expect(loopOutcome(state, [...its], 3)).toBe(outcome);
   });

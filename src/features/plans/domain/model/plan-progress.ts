@@ -5,7 +5,10 @@
 
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { AdaptiveSettings } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
-import { workflowRequest } from "../../../../core/workflow/domain/model/workflow-title.ts";
+import {
+  fileNamed,
+  workflowRequest,
+} from "../../../../core/workflow/domain/model/workflow-title.ts";
 import type { PlanApproval, PlanStep, StepStatus, StoredPlan } from "./plan.ts";
 
 /** The agent a step goes to: its own, else its template's; undefined means the lead does it. */
@@ -70,7 +73,6 @@ export type PlanView = {
 };
 
 const HEAD_STEP = /\bstep:\s*([a-z0-9-]+)/;
-const HEAD_FILE = /\bfile:\s*([^\s,;]+?)(?:\.md)?(?=[\s,;]|$)/;
 
 function fromTask(t: Task): StepStatus {
   if (!Task.isFinal(t.state)) return "running";
@@ -85,7 +87,8 @@ function stepOfInput(
   const head = input.split("\n")[0] ?? "";
   const byId = HEAD_STEP.exec(head)?.[1];
   if (byId && steps.some((s) => s.id === byId)) return byId;
-  const file = HEAD_FILE.exec(head)?.[1];
+  // A template is named with or without its `.md`.
+  const file = fileNamed(head)?.replace(/(?<=.)\.md$/, "");
   if (!file) return undefined;
   const named = steps.filter((s) => s.template === file);
   return named.length === 1 ? named[0]?.id : undefined;

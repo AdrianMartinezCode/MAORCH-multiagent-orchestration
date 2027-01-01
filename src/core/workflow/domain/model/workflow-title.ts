@@ -10,6 +10,11 @@ export function runWorkflowName(input: string): string | undefined {
   return name ? name : undefined;
 }
 
+/** The file a subtask's first line names with `file:`, as written there. */
+export function fileNamed(head: string): string | undefined {
+  return /\bfile:\s*([^\s,;]+)/.exec(head)?.[1];
+}
+
 /**
  * What a run asked for: its input without the `Workflow:` line's header and
  * `Workspace:` lines, and its first line without a markdown heading's `#`s.

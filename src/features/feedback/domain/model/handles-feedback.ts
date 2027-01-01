@@ -14,6 +14,7 @@ export const HANDLES_FEEDBACK: FieldSpec = {
   key: "handles_feedback",
   type: "boolean",
   specKey: "handlesFeedback",
+  coreOnly: true,
 };
 
 /** `handles_feedback(Agent)` for an agent with the key set to true. */

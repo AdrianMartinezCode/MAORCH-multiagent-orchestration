@@ -12,7 +12,12 @@ import {
 import { corePluginRoot } from "../../../plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import { fieldProblem } from "./agent-fields.ts";
-import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
+import {
+  AGENT_ID,
+  type AgentId,
+  type TeamId,
+  type TeamRole,
+} from "./agent-id.ts";
 import type { FieldSpec } from "./field-spec.ts";
 
 export type Team = {
@@ -81,10 +86,14 @@ export function namedInBrokenTeam(
     if (skip) continue;
     const value = line.replace(/#.*$/, "").replace(/^\s*[\w-]+\s*:/, "");
     for (const word of value.match(/[a-z0-9_.-]+/gi) ?? []) {
-      const id = agents.resolve(word.toLowerCase().replace(/\.+$/, ""));
-      // A plugin's team is made of its own agents only.
-      const own = plugin === undefined || localName(plugin, id) !== undefined;
-      if (own && agents.has(id)) found.add(id);
+      const written = word.replace(/\.+$/, "");
+      // Also in lower case, for a name typed with a capital it does not have.
+      for (const name of [written, written.toLowerCase()]) {
+        const id = agents.resolve(name);
+        // A plugin's team is made of its own agents only.
+        const own = plugin === undefined || localName(plugin, id) !== undefined;
+        if (own && agents.has(id)) found.add(id);
+      }
     }
   }
   return [...found];
@@ -93,8 +102,6 @@ export function namedInBrokenTeam(
 const KEYS = ["name", "description", "lead", "members", "workflows", "rules"];
 /** A team folder: always plain; the loader adds the plugin's prefix. */
 const PLAIN = /^[a-z][a-z0-9_-]*$/;
-/** A lead or member as written: an agent's name, or `<plugin>.<name>`. */
-const AGENT_ID = qualified("[a-z][a-z0-9_-]*");
 
 const isEmptyList = (v: unknown): boolean => Array.isArray(v) && v.length === 0;
 /** A workflow name as written in `workflows:`, or `<plugin>.<name>`. */

@@ -15,6 +15,7 @@ export const CLAUDE_MEMORY: FieldSpec = {
   key: "claude_memory",
   type: "string",
   specKey: "claudeMemory",
+  coreOnly: true,
 };
 
 /** `claude_memory(Agent, read)` for an agent with the key set to `read`. */

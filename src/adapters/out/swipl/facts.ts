@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
+import { SUBAGENT_TOOLS } from "../../../core/turn/domain/model/subagent.ts";
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import { capabilityFacts, capabilityTool } from "../capabilities/registry.ts";
 import { realPath, workspaceRoots } from "../git/git-workspace.gateway.ts";
@@ -374,7 +375,7 @@ function toolInfo(
     return ["capability", cap.capability.name, cap.tool, target ?? "none"];
   }
   // Which subagent the Agent tool starts (ADR 0069).
-  if (tool === "Agent" || tool === "Task") {
+  if (SUBAGENT_TOOLS.includes(tool)) {
     const type = args.subagent_type;
     return ["subagent", typeof type === "string" ? type : "none"];
   }

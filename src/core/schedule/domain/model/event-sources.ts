@@ -3,8 +3,10 @@
 // reported and skipped; the rest still load. The files are read in
 // adapters/out/definitions/sources.ts.
 
-import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
-import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
+import {
+  AGENT_ID,
+  type AgentId,
+} from "../../../agent/domain/model/agent-id.ts";
 import { isRecord } from "../../../shared/is-record.ts";
 import { Schedule } from "./schedule.ts";
 
@@ -20,7 +22,6 @@ export type Sources = {
 /** An event's own name and an agent's folder name: always plain. */
 export const EVENT_NAME = /^[\w-]+$/;
 /** An event's `to`: an agent's id, plain or `<plugin>.<name>` (ADR 0154). */
-const AGENT_ID = qualified("[\\w-]+");
 const EVERY = /^([1-9]\d*)([mhd])$/;
 const AT = /^([01]\d|2[0-3]):([0-5]\d)$/;
 

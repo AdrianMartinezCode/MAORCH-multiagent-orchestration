@@ -12,7 +12,7 @@ import type {
   Strength,
   TraceNode,
 } from "../../../core/gate/domain/model/gate-trace.ts";
-import { clauseRefOf } from "./trace.ts";
+import { clauseRefOf, list, num, str } from "./trace.ts";
 
 /** Where the clauses of rules written as `rules:` entries (ADR 0154) really came from. */
 export type ClauseSources = {
@@ -29,9 +29,6 @@ export type PlainSteps = {
   final: Answer;
 };
 
-const str = (v: unknown): string => (typeof v === "string" ? v : String(v));
-const num = (v: unknown): number => (typeof v === "number" ? v : Number(v));
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const answer = (d: unknown, r: unknown): Answer => ({
   decision: str(d) as D,
   rule: str(r),
@@ -192,14 +189,17 @@ function levelStep(
 ): LayerStep {
   const module = str(r[2]);
   const cands = candidates(list(r[12]), found, module, sources);
-  const entered = candidates(list(r[13]), []).map(
-    (e) =>
-      cands.find((c) => c.name === e.name && c.decision === e.decision) ?? e,
-  );
+  // Two clauses may share a name: a candidate is its name, decision and strength.
+  const among = (all: Candidate[], one: Candidate) =>
+    all.find(
+      (c) =>
+        c.name === one.name &&
+        c.decision === one.decision &&
+        c.strength === one.strength,
+    );
+  const entered = candidates(list(r[13]), []).map((e) => among(cands, e) ?? e);
   const chosenRow = candidates(list(r[14]), [])[0];
-  const chosen = chosenRow
-    ? entered.find((c) => c.name === chosenRow.name)
-    : undefined;
+  const chosen = chosenRow ? among(entered, chosenRow) : undefined;
   const out = answer(r[5], r[6]);
   const loosens = loosenedRule(out.rule);
   const step: LayerStep = {

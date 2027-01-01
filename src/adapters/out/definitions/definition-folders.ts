@@ -1,18 +1,15 @@
 // Which folder and plugin an agent id or a workflow folder belongs to (ADR 0154).
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { AGENT_ID } from "../../../core/agent/domain/model/agent-id.ts";
 import {
   type PluginScope,
   pluginOf,
-  qualified,
 } from "../../../core/plugin/domain/model/plugin-id.ts";
 import type { LoadedPlugin } from "../../../core/plugin/domain/model/plugin-manifest.ts";
 import type { PluginRoots } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { scopeOf } from "./agent-names.ts";
 import { loadPlugins } from "./plugins.ts";
-
-/** An agent id: a folder name, or `<plugin>.<folder>`. */
-const AGENT_ID = qualified("[\\w-]+");
 
 /** The plugins are read on every call, so a root added to the list applies on the next one. */
 export function definitionFolders(agentsDir: string, pluginRoots: PluginRoots) {

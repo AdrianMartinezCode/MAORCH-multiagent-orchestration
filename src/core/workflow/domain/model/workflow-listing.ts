@@ -2,9 +2,10 @@
 // asked of it (ADR 0108, 0110). The listing is read by the workflow repository
 // (adapters/out/definitions/workflow-listing.ts); shared by `cli workflows` and
 // `GET /api/workflows`. It only reports.
+
+import { byOrder } from "./file-order.ts";
 import type { WorkflowKind } from "./kinds/workflow-kind.ts";
 import type { Workflow } from "./workflow.ts";
-import { byOrder } from "./workflow-router.ts";
 
 export type WorkflowEntry = {
   readonly name: string;

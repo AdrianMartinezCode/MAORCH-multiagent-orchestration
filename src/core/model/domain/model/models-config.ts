@@ -1,6 +1,8 @@
 // `config/models.json` (ADR 0062): providers, models, chains and routers in
 // one name space. The old flat format (alias → { provider, model }) still loads.
 
+import { ModelsConfigError } from "../errors/models-config.error.ts";
+
 /** An OpenAI-compatible endpoint. The key is read from `apiKeyEnv`, never stored here. */
 export type ProviderEntry = {
   baseURL?: string;
@@ -75,13 +77,6 @@ export function splitInline(name: string): string[] {
     .split(INLINE_SEPARATOR)
     .map((n) => n.trim())
     .filter((n) => n !== "");
-}
-
-export class ModelsConfigError extends Error {
-  constructor(file: string, where: string, problem: string) {
-    super(`${file}: "${where}" ${problem}`);
-    this.name = "ModelsConfigError";
-  }
 }
 
 type Obj = Record<string, unknown>;
