@@ -78,7 +78,13 @@ A branch that was never started is waited for by neither. `end` nodes are always
 
 **When a new round starts.** When a node that was reached by a loop edge starts, everything left from earlier rounds is removed: forward arrivals, and the marks of turned-away branches, that came from nodes its forward edges lead to. A `pass` from round 1 therefore never counts in round 2.
 
-One thing outlives the round. Say a node N ahead of the loop's target had turned away from a join T, and N had been started by a node P that is outside the new round. N's mark at T goes, but P's work went into N and nobody will do it again. So P counts as turned away from T, unless another edge that P took leads there, until N runs again. Without this, T could start with P's work missing.
+One thing outlives the round: work from outside it that went into a node that turned away, and that nobody will do again. When the round removes a mark that N had at a join T, follow back what started N's last execution, then what started that one, and so on:
+
+- at the loop's target, stop: the round does that work again;
+- at T, stop: the work already got there;
+- at a node P outside the round, which the loop's target does not lead to, stop. P had started a node E inside the round. P now counts as turned away from T until E runs again, unless another edge that P took leads to T.
+
+Without this, T could start with P's work missing.
 
 **When a node ends**, its edges are chosen as above, counts go up, and new arrivals are stored with the result in one transaction.
 
@@ -111,6 +117,8 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 A `workflow` node gives the parameters of its shape in `with`: a fixed value, a parameter of its own graph, an output of an earlier node, or the item of its `for_each` (or one field of it).
 
 A parameter that was filled from an output or an item is data that an agent wrote. In the instructions of the nested workflow it is not put into the text: its place says "see the input `name`", and it arrives as an input, marked as data. The same holds when it is passed on to a further nested workflow.
+
+Such a parameter may choose the agent of a node only when its declaration lists the `allowed` values, so that a result cannot send work to just any agent.
 
 ## `for_each`
 
