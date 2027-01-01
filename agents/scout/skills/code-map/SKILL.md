@@ -15,7 +15,7 @@ The answer is a map someone can act on, not a tour. You are done when the map an
 
 ## 2. Follow the path
 
-- Go one hop at a time: open the function at the entry point, find what it calls that matters to the question, `git grep -n` that name, open it. Read only the function and its immediate neighbours, with a line range. Never dump a whole file to find one function.
+- Go one hop at a time: open the function at the entry point, find what it calls that matters to the question, `git grep -n` that name, open it. Hops go in order; the reads inside one hop go together: several names to search for, or several definitions to open, are asked for in one reply. Read only the function and its immediate neighbours, with a line range. Never dump a whole file to find one function.
 - Note each step as `path:line` and a few words on what happens there, as you go. These notes become **Flow**.
 - Mark where the path forks (a plugin point, an interface with several implementations, a config switch) and follow the branch that matches the question; list the others under **Not checked**.
 - Stop when you can say in two sentences how it works and every step has a `path:line` you read. Do not follow calls that do not change the answer (logging, plumbing, type helpers).

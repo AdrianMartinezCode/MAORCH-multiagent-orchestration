@@ -498,6 +498,8 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     release();
     await first;
     expect(calls).toHaveLength(1);
+    await propose(triage, note({ note: "Another." }));
+    expect(calls).toHaveLength(2);
   });
 
   it("grants and writes nothing when the triage task is cancelled during the review", async () => {
@@ -875,5 +877,65 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     expect(pending()[0]?.args.feedbackId).toBe(a.fb);
     expect(calls).toHaveLength(2);
     expect(notes()).toEqual([tagged(a.fb, full)]);
+  });
+
+  /** A call that failed is no accept: nothing granted, recorded or written. */
+  function nothingAccepted(fb: string) {
+    expect(notes()).toEqual([]);
+    expect(h.store.approvals.open()).toEqual([]);
+    expect(actions(fb)).toEqual([]);
+  }
+
+  it("reviews the same note again after preparing its review threw", async () => {
+    const { fb, triage, note } = await setup();
+    const get = h.store.feedback.get.bind(h.store.feedback);
+    // Only the review's input reads the categories.
+    const broken = vi
+      .spyOn(h.store.feedback, "get")
+      .mockImplementation((id) => {
+        const found = get(id);
+        return (
+          found &&
+          Object.defineProperty({ ...found }, "categories", {
+            get: () => {
+              throw new Error("boom");
+            },
+          })
+        );
+      });
+    await expect(propose(triage, note())).rejects.toThrow("boom");
+    broken.mockRestore();
+    expect(calls).toEqual([]);
+    nothingAccepted(fb);
+    expect(await propose(triage, note())).not.toContain("under review");
+    expect(calls).toHaveLength(1);
+    expect(notes()).toEqual([tagged(fb)]);
+  });
+
+  it("reviews the same note again after the reviewer threw synchronously", async () => {
+    let thrown = false;
+    setNoteReviewer({
+      review(input) {
+        if (thrown) return fake.review(input);
+        thrown = true;
+        throw new Error("boom");
+      },
+    });
+    const { fb, triage, note } = await setup();
+    await expect(propose(triage, note())).rejects.toThrow("boom");
+    nothingAccepted(fb);
+    expect(await propose(triage, note())).not.toContain("under review");
+    expect(calls).toHaveLength(1);
+    expect(notes()).toEqual([tagged(fb)]);
+  });
+
+  it("reviews the same note again after the reviewer's promise rejected", async () => {
+    answers = [() => Promise.reject(new Error("boom"))];
+    const { fb, triage, note } = await setup();
+    await expect(propose(triage, note())).rejects.toThrow("boom");
+    nothingAccepted(fb);
+    expect(await propose(triage, note())).not.toContain("under review");
+    expect(calls).toHaveLength(2);
+    expect(notes()).toEqual([tagged(fb)]);
   });
 });

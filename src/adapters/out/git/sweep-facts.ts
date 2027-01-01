@@ -717,6 +717,48 @@ export async function notOnDefault(
 }
 
 /**
+ * For each of `tips`, the commits of its own that a push of it would publish,
+ * the nearest first: those that no live remote ref and no branch of
+ * `ownBranches` reaches. What such a branch reaches is not the tip's own work:
+ * a worktree starts at the workspace's HEAD, pushed or not. Read for all tips
+ * at once.
+ */
+export async function unpublishedCommits(
+  dir: string,
+  remote: RemoteFacts,
+  tips: readonly string[],
+  ownBranches: readonly Branch[],
+): Promise<(tip: string) => Set<string>> {
+  const reached = [...remote.refs, ...ownBranches].map((r) => r.sha);
+  const present = await presentCommits(dir, [...tips, ...reached]);
+  const revs = [
+    ...tips.filter((sha) => present.has(sha)),
+    ...reached.filter((sha) => present.has(sha)).map((sha) => `^${sha}`),
+  ];
+  const out = await git(
+    dir,
+    ["rev-list", "--parents", "--stdin"],
+    `${revs.join("\n")}\n`,
+  );
+  const parents = new Map(
+    out.split("\n").map((entry) => {
+      const [sha = "", ...rest] = entry.split(" ");
+      return [sha, rest] as const;
+    }),
+  );
+  return (tip) => {
+    const found = new Set(parents.has(tip) ? [tip] : []);
+    // A Set's iteration also visits what is added while it runs.
+    for (const sha of found) {
+      for (const parent of parents.get(sha) ?? []) {
+        if (parents.has(parent)) found.add(parent);
+      }
+    }
+    return found;
+  };
+}
+
+/**
  * The commits a push of `tip` would publish, for `scanOutgoing`. A merge shows
  * what it adds beyond the automatic merge of its parents.
  */

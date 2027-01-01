@@ -15,3 +15,15 @@ The lead does not read or write code. It hands each step to one member with `cre
 - `debugger` takes a bug or a failing check to its root cause and fixes it.
 - `verifier` runs the repo's checks on a branch and returns a verdict in the `verify-change` loop.
 - `planner` sizes a change and stores its plan in the `adaptive-change` workflow.
+
+## Reviews
+
+One review is the default. For a risky change, each review is two `reviewer` tasks with the same input, neither mentioning the other: create both in one reply and wait for both. Then merge their findings as written: a finding both report counts once, and a finding only one reports still counts. It has no findings only when both have none. If a limit refuses the second task, create it after the first has answered; do not raise a limit.
+
+A change is risky when a miss is costly or hard to undo:
+
+- secrets or permissions
+- deleting or publishing data
+- the gate's rules
+- database schema changes
+- concurrency in the queue or the dispatcher
