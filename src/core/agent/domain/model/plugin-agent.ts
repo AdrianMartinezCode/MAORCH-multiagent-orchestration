@@ -4,6 +4,10 @@ import type { AgentConfig } from "./agent-config.ts";
 import type { Field } from "./agent-fields.ts";
 import { RUNNER_KINDS, worksInFolder } from "./runner-kind.ts";
 
+/** The keys of `fields` a plugin agent may not set, in their order. */
+export const coreOnlyKeys = (fields: readonly Field[]): string[] =>
+  fields.filter((f) => f.coreOnly).map((f) => f.key);
+
 /**
  * Throws for a `coreOnly` key of `fields` that is set (the first in their
  * order), then for the `devserver` capability.

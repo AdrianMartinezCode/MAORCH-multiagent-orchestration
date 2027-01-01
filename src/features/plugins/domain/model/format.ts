@@ -24,13 +24,18 @@ export type PluginFormat = FormatSection & {
 };
 
 /** How to write a plugin by hand: layout, manifest, load errors, limits and the rule catalogue. */
-export const formatWith = (rules: Record<string, unknown>): PluginFormat => ({
-  ...PLUGIN_FORMAT,
+export const formatWith = (
+  rules: Record<string, unknown>,
+  coreOnlyKeys: readonly string[],
+): PluginFormat => ({
+  ...pluginFormat(coreOnlyKeys),
   rules,
 });
 
-/** `plugin_format` without the rule catalogue. */
-export const PLUGIN_FORMAT: FormatSection = {
+/** `plugin_format` without the rule catalogue. `coreOnlyKeys` are the keys the loader refuses in a plugin. */
+export const pluginFormat = (
+  coreOnlyKeys: readonly string[],
+): FormatSection => ({
   layout: [
     {
       path: ".agentbus/plugin.md",
@@ -114,7 +119,7 @@ export const PLUGIN_FORMAT: FormatSection = {
   ],
   loadErrors: [
     "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
-    "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+    `${coreOnlyKeys.slice(0, -1).join(", ")} or ${coreOnlyKeys.at(-1)} in a plugin agent: they are for core agents only.`,
     "A workspace or workspaces entry outside the manifest's workspaces.",
     "A team lead or member from another plugin or from core: a team stays inside its plugin.",
     "A skill reference to another plugin's shared skill.",
@@ -126,10 +131,10 @@ export const PLUGIN_FORMAT: FormatSection = {
   ],
   frontmatterLimits: [
     "workspace and workspaces: inside the manifest's workspaces; default the repo.",
-    "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+    `${coreOnlyKeys.join(", ")}: not allowed.`,
     "capabilities: devserver is not allowed.",
     "runner: code needs trusted code.",
     "A short name in can_message, team members or workflow steps means this plugin's agent first, then core's.",
     "skills: shared:<plugin>.<name> for the plugin's own shared skills, shared:<name> for core's.",
   ],
-};
+});

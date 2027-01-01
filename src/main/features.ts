@@ -1,5 +1,7 @@
 import { join } from "node:path";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { commonFields } from "../core/agent/domain/model/agent-fields.ts";
+import { coreOnlyKeys } from "../core/agent/domain/model/plugin-agent.ts";
 import type { GrantApprovalPort } from "../core/approval/ports/in/grant-approval.port.ts";
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
 import type { ListRejectedApprovalsPort } from "../core/approval/ports/in/list-rejected-approvals.port.ts";
@@ -46,6 +48,7 @@ import {
   pluginModule,
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
+import { registry as installed } from "../features/registry.ts";
 import type {
   FeatureRepositories,
   FeatureUseCases,
@@ -127,6 +130,7 @@ function pluginUseCases(deps: FeatureUseCasesDeps) {
     source: diskPluginSource(),
     landing: new GitPluginLandingGateway(),
     coreAgents: new FsCoreAgentReader(join(serverRoot, "agents")),
+    coreOnlyKeys: coreOnlyKeys(commonFields([...installed.fields.values()])),
     serverRoot,
     clock: deps.clock,
     events,
