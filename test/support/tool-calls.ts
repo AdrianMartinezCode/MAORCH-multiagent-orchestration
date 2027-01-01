@@ -21,7 +21,7 @@ import {
   decideToolUseModule,
 } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
-import { cancellingPorts } from "./tasks.ts";
+import { cancellingPorts, noTaskWork } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
   deps: D,
@@ -45,6 +45,7 @@ export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
       listTasks: deps.tasks.listTasks,
       ...cancellingPorts(deps.store),
       getTask: new GetTaskUseCase(deps.store.tasks),
+      ...noTaskWork,
       // The tools of a turn start no task through a feature.
       createTask: {
         execute: () =>

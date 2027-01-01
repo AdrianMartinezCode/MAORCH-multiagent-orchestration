@@ -404,6 +404,10 @@ export const featuresApi = ({
     getTask: new GetTaskUseCase(store.tasks),
     createTask,
     noteReviewer,
+    ...noTaskWork,
+    gate: {
+      decide: () => Promise.reject(new Error("featuresApi has no gate")),
+    },
     chargeTask: chargeTaskApi(store),
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(store.tasks),
     listPendingApprovals: new ListPendingApprovalsUseCase(store.approvals),
@@ -416,7 +420,22 @@ export const featuresApi = ({
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
 
-export const chargeTaskApi = (store: FeatureDeps["store"]) =>
+/** For a test whose features run no eval: waiting, stopping or messaging is a mistake. */
+export const noTaskWork = {
+  cancelTask: {
+    execute: () => Promise.reject(new Error("no task is stopped here")),
+  },
+  waitForTask: {
+    execute: () => Promise.reject(new Error("no task is waited for here")),
+  },
+  sendMessage: {
+    execute: (): never => {
+      throw new Error("no message is sent here");
+    },
+  },
+};
+
+export const chargeTaskApi =(store: FeatureDeps["store"]) =>
   new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
 
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
