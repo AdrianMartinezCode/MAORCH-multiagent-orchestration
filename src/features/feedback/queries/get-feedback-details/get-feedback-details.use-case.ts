@@ -74,7 +74,7 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
         role: listed("role").topics.map(shownTopic),
         project:
           repo && project.folder !== null
-            ?{ repo, topics: project.topics.map(shownTopic) }
+            ? { repo, topics: project.topics.map(shownTopic) }
             : null,
       },
     };
