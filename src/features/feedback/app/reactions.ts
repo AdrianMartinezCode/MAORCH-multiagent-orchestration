@@ -168,8 +168,9 @@ async function readOne(
   const log = deps.log ?? stderr;
   const settings = deps.store.reactionSettings.get();
   if (!settings.enabled) return;
-  const at = new Date(deps.clock.now()).toISOString();
-  const day = utcDay(deps.clock.now());
+  const now = deps.clock.now();
+  const at = new Date(now).toISOString();
+  const day = utcDay(now);
   if (deps.store.reactionReads.callsToday(day) >= settings.dailyCap) {
     if (capReported.get(deps.store) !== day) {
       capReported.set(deps.store, day);

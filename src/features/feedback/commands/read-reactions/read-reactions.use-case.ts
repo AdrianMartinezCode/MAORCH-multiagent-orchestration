@@ -58,8 +58,9 @@ export class ReadReactionsUseCase implements ReadReactionsPort {
   ): Promise<void> {
     const settings = this.settings.get();
     if (!settings.enabled) return;
-    const at = new Date(this.clock.now()).toISOString();
-    const day = utcDay(this.clock.now());
+    const now = this.clock.now();
+    const at = new Date(now).toISOString();
+    const day = utcDay(now);
     if (this.reads.callsToday(day) >= settings.dailyCap) {
       if (this.capReportedOn !== day) {
         this.capReportedOn = day;
