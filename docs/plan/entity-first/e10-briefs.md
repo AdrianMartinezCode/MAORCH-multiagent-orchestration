@@ -124,3 +124,21 @@ From the audit of `engine`, `adapters`, `main` and `features` at `9c9ba4a8`. Beh
 4. `stackDispatcher` takes the agents from the repository, if its warnings and the moment it reads the folders stay the same; which agents are instantiated, and their task limits, are functions of `core/agent/domain/model/`.
 5. `decide()` of the dispatcher is a use case, `decide-turn`, beside `start-turn` and `deny-turn`: same reads in the same order.
 6. `git-workspace.gateway.ts` exports the class; `main` builds it.
+
+## Slice 7: what the audit found in the out adapters and the engine
+
+From the audit at `6c25dfb5`. Slices 5 and 6 are merged first. Behaviour stays the same except where a point says so.
+
+**7a. Turns** (`src/core/engine`, `src/adapters/out/{claude,antigravity,headless}`, `src/core/worktree/domain`, `src/adapters/out/git/{worktree,git-task-branch.reader}.ts`, `src/adapters/in/mcp/external.ts`)
+1. A command `core/engine/fail-turn`, beside `release-turn`: in one unit of work it leaves a message that is no longer `claimed` alone and answers `cancelled`, as `release-turn` does, and otherwise fails it for good. The three headless runners call it in place of `messages.fail`; each asks first whether the runner stopped the turn, so a timeout is released. **Changed on purpose:** a turn of the SDK runner cancelled in its budget wrap-up stays cancelled, and one that times out there is released. A failing test first for each.
+2. Which worktree a turn has is one domain function in `worktree/domain/model/instance-name.ts` (`worktreeThread`, `worktreeName` move there): none for a toolless agent or `worktree: false`. `turnWorkdir` and the task-branch reader both ask it.
+3. `withPendingCreates(facts, creates)` in `core/task/domain/model/` returns new facts; `prepare-task.ts` uses it.
+4. Written once: the earlier messages of a thread (`code.runner.ts`, `turn-context.ts`), and `team:<id>` becomes its lead (`resolve-call.ts`, `prepare-task.ts`).
+5. `mcp/external.ts`: a `DomainError` or `RefusedError` keeps its text. **Changed on purpose:** anything else is logged on stderr and answered with `error: internal error`.
+
+**7b. Threads and loading** (`src/adapters/out/sqlite/queries/`, `src/core/message/domain`, `src/adapters/out/definitions`, `src/core/engine/after-turn.ts`)
+1. The title of a thread, whether it failed and whether it was stopped are functions of `core/message/domain/model/`. The reader gives them facts, read with as many queries as today and no message bodies beyond the first: the thread list of the live database (thousands of messages) must not get slower. Each rule gets a table test, and the existing ones stay.
+2. The header of a task's message and the pattern that recognises it sit together in `task-notice.ts`; the `Workflow: ` prefix is written once.
+3. An unreadable file of an agent's folder is an `AgentConfigError` from the loader, as a broken one is. `fs-agent.repository.ts` and `loadable` catch that class alone, so one bad folder still hides only its agent and a bug is no longer hidden. `after-turn.ts` prints what it catches, since the turn has ended.
+
+Left as it is, and said in the final report: `when-free.ts` knows the code `SQLITE_BUSY`.
