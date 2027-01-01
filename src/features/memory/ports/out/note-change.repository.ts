@@ -12,11 +12,12 @@ export interface NoteChangeRepository {
   pending(agent?: string): MemoryChange[];
   /** Every change, newest first. */
   all(agent?: string): MemoryChange[];
-  /** Sets the outcome of a change. */
+  /** Sets the outcome of a change, decided `at` that ISO time. */
   decide(
     id: string,
     status: Exclude<ChangeStatus, "pending">,
     by: string,
+    at: string,
     reason?: string,
   ): MemoryChange;
 }

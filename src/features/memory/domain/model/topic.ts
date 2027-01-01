@@ -2,14 +2,14 @@
 import { NoProjectError } from "../errors/no-project.error.ts";
 
 export type Topic = {
-  name: string;
-  description: string;
-  always: boolean;
+  readonly name: string;
+  readonly description: string;
+  readonly always: boolean;
   /** ISO time of the last write, or null when unknown. */
-  modified: string | null;
+  readonly modified: string | null;
   /** Note lines without the leading `- `, msg tags kept. */
-  notes: string[];
-  readOnly?: boolean;
+  readonly notes: readonly string[];
+  readonly readOnly?: boolean;
 };
 
 /** Role notes hold in any project; project notes in one repo only (ADR 0125). */
@@ -17,10 +17,10 @@ export type MemoryScope = "role" | "project";
 
 /** One project folder of an agent's memory. */
 export type ProjectFolder = {
-  key: string;
-  dir: string;
+  readonly key: string;
+  readonly dir: string;
   /** The repo path in the folder's `.path`, or null. */
-  path: string | null;
+  readonly path: string | null;
 };
 
 const TAG = /\s*<!-- msg:[^>]*-->\s*$/;

@@ -1,6 +1,7 @@
 // Removes the one note of a topic that contains a text (ADR 0125). Synchronous
 // between read and write, as remember is.
 
+import type { Clock } from "../../../../core/shared/clock.ts";
 import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
 import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
@@ -21,6 +22,7 @@ export class ForgetNoteUseCase implements ForgetNotePort {
       "readTopic" | "writeTopic" | "scopeDir"
     >,
     private readonly findThreadTask: FindThreadTaskPort,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ turn, scope, topic, note }: ForgetNoteCommand): { notes: number } {
@@ -38,7 +40,7 @@ export class ForgetNoteUseCase implements ForgetNotePort {
     const { topic: left, hits } = removeNote(existing, note);
     if (hits.length === 0) throw new NoteNotMatchedError(topic, note);
     if (hits.length > 1) throw new AmbiguousNoteError(hits);
-    this.topics.writeTopic(dir, left);
+    this.topics.writeTopic(dir, left, new Date(this.clock.now()));
     return { notes: left.notes.length };
   }
 }

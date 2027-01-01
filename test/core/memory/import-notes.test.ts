@@ -3,7 +3,7 @@ import { ImportNotesCommand } from "../../../src/features/memory/commands/import
 import { ImportNotesUseCase } from "../../../src/features/memory/commands/import-notes/import-notes.use-case.ts";
 import { ImportShortfallError } from "../../../src/features/memory/domain/errors/import-shortfall.error.ts";
 import type { Topic } from "../../../src/features/memory/domain/model/topic.ts";
-import { FakeTopics, listing, topic } from "./fakes.ts";
+import { clock, FakeTopics, listing, topic } from "./fakes.ts";
 
 class ImportTopics extends FakeTopics {
   readonly removed: string[] = [];
@@ -32,6 +32,7 @@ const setup = () => {
       execute: () => [listing("a1"), listing("p.x", "p"), listing("empty")],
     },
     { execute: () => [] },
+    clock,
   );
   const run = (dryRun: boolean, agent?: string) =>
     useCase.execute(

@@ -9,11 +9,11 @@ export type NoteView = {
   project: { key: string; path: string | null } | null;
   topic: string;
   text: string;
-  origin_task: string | null;
+  originTask: string | null;
   created: string | null;
-  topic_modified: string | null;
-  read_only: boolean;
-  pending_change: string | null;
+  topicModified: string | null;
+  readOnly: boolean;
+  pendingChange: string | null;
 };
 
 export type NoteFilter = {
@@ -71,7 +71,8 @@ export function noteViews(
   of: {
     agent: string;
     digest: (text: string) => string;
-    originOf: (line: string) => NoteOrigin;
+    /** By the id in a note's msg tag (`noteTag`): where it came from. */
+    origins: ReadonlyMap<string, NoteOrigin>;
     /** Note id to the id of its pending change. */
     pending: ReadonlyMap<string, string>;
   },
@@ -81,7 +82,8 @@ export function noteViews(
     const text = noteText(note);
     const key = project?.key ?? null;
     const id = noteId(of.digest, of.agent, scope, key, topic.name, text);
-    const from = of.originOf(note);
+    const tag = noteTag(note);
+    const from = (tag && of.origins.get(tag)) || { task: null, created: null };
     return {
       note,
       view: {
@@ -91,11 +93,11 @@ export function noteViews(
         project,
         topic: topic.name,
         text,
-        origin_task: from.task,
+        originTask: from.task,
         created: from.created,
-        topic_modified: topic.modified,
-        read_only: topic.readOnly === true,
-        pending_change: of.pending.get(id) ?? null,
+        topicModified: topic.modified,
+        readOnly: topic.readOnly === true,
+        pendingChange: of.pending.get(id) ?? null,
       },
     };
   });

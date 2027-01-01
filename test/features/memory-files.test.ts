@@ -30,7 +30,11 @@ describe("TopicRepository (file adapter)", () => {
   it("writes a topic with a modified time, reads it back and lists it", () => {
     const files = new FsTopicRepository();
     files.writeTopic(join(dir, "role"), topic("b", ["one"]), new Date(5));
-    files.writeTopic(join(dir, "role"), topic("a", ["two <!-- msg:m1 -->"]));
+    files.writeTopic(
+      join(dir, "role"),
+      topic("a", ["two <!-- msg:m1 -->"]),
+      new Date(),
+    );
     expect(files.readTopic(join(dir, "role"), "b")).toEqual({
       ...topic("b", ["one"]),
       modified: "1970-01-01T00:00:00.005Z",
@@ -45,8 +49,8 @@ describe("TopicRepository (file adapter)", () => {
 
   it("deletes a topic file when no notes are left", () => {
     const files = new FsTopicRepository();
-    files.writeTopic(dir, topic("a", ["x"]));
-    files.writeTopic(dir, topic("a", []));
+    files.writeTopic(dir, topic("a", ["x"]), new Date());
+    files.writeTopic(dir, topic("a", []), new Date());
     expect(existsSync(join(dir, "a.md"))).toBe(false);
   });
 

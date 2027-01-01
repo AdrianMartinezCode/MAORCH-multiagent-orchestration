@@ -112,14 +112,18 @@ export class FakeTopics
   }
 }
 
+/** 2027-01-01, for a use case that stamps what it writes. */
+export const clock = { now: () => Date.UTC(2027, 0, 1) };
+export const ids = { shortId: () => "abc123" };
+/** What a proposal made straight on the repository needs besides its note. */
+export const stamp = { id: "c1", proposedAt: "2027-01-01T00:00:00.000Z" };
+
 export class FakeNoteChanges implements NoteChangeRepository {
   readonly stored: MemoryChange[] = [];
 
   propose(c: NewMemoryChange): MemoryChange {
     const change: MemoryChange = {
       ...c,
-      id: `c${this.stored.length + 1}`,
-      proposedAt: "2027-01-01",
       status: "pending",
       decidedBy: null,
       decidedAt: null,
@@ -145,6 +149,7 @@ export class FakeNoteChanges implements NoteChangeRepository {
     id: string,
     status: Exclude<ChangeStatus, "pending">,
     by: string,
+    at: string,
     reason?: string,
   ): MemoryChange {
     const change = this.get(id);
@@ -152,6 +157,7 @@ export class FakeNoteChanges implements NoteChangeRepository {
     return Object.assign(change, {
       status,
       decidedBy: by,
+      decidedAt: at,
       reason: reason ?? null,
     });
   }

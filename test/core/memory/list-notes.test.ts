@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AgentNotFoundError } from "../../../src/core/agent/domain/errors/agent-not-found.error.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
-import { ROLE, topic } from "./fakes.ts";
+import { ROLE, stamp, topic } from "./fakes.ts";
 import { noteWorld } from "./note-fakes.ts";
 
 const all = { memoryRoot: "/mem", agent: "a1", filter: {} };
@@ -29,7 +29,7 @@ describe("ListNotesUseCase", () => {
     topics.put("/mem/a1/projects/repo", topic("build", ["c"]));
     const notes = list.execute(all).map((f) => f.note);
     expect(notes.map((n) => n.text)).toEqual(["a", "b", "c"]);
-    expect(notes[0]?.read_only).toBe(true);
+    expect(notes[0]?.readOnly).toBe(true);
     expect(notes[2]?.project).toEqual({ key: "repo", path: "/repo" });
   });
 
@@ -48,7 +48,7 @@ describe("ListNotesUseCase", () => {
       topic("style", ["a <!-- msg:m1 -->", "b <!-- msg:fb_1 -->"]),
     );
     const notes = list.execute(all).map((f) => f.note);
-    expect(notes.map((n) => [n.origin_task, n.created])).toEqual([
+    expect(notes.map((n) => [n.originTask, n.created])).toEqual([
       [Task.idOf("task:t_1"), "2027-01-01"],
       ["t_2", "2027-01-02"],
     ]);
@@ -59,6 +59,7 @@ describe("ListNotesUseCase", () => {
     topics.put(ROLE, topic("style", ["a"]));
     const noteId = list.execute(all)[0]?.note.id ?? "";
     const change = changes.propose({
+      ...stamp,
       agent: "a1",
       scope: "role",
       projectKey: null,
@@ -69,6 +70,6 @@ describe("ListNotesUseCase", () => {
       newText: null,
       proposedBy: "me",
     });
-    expect(list.execute(all)[0]?.note.pending_change).toBe(change.id);
+    expect(list.execute(all)[0]?.note.pendingChange).toBe(change.id);
   });
 });

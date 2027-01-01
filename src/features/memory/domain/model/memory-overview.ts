@@ -27,17 +27,33 @@ type Group = MemoryOverview["projects"][number];
 const hasNotes = (c: ClaudeNotes | null) =>
   c !== null && (c.notes.length > 0 || c.index.length > 0);
 
+type AgentView = { id: string; view: MemoryView };
+
+/** The repo paths a group can have, whose Claude notes the overview shows. */
+export const overviewRepos = (
+  agents: AgentView[],
+  repos: string[],
+): string[] => [
+  ...new Set(
+    [
+      ...agents.flatMap((a) => a.view.projects.flatMap((p) => p.path || [])),
+      ...repos,
+    ].map((path) => resolve(path)),
+  ),
+];
+
 /**
  * `repos` are the repo paths the server knows besides the agents' project
- * folders (task and agent workspaces). A project with no agent topics and no
- * Claude notes is left out.
+ * folders (task and agent workspaces); `claude` holds the Claude notes of each
+ * of `overviewRepos`. A project with no agent topics and no Claude notes is
+ * left out.
  */
 export function groupOverview(read: {
   root: string;
   claudeDir: string;
-  agents: { id: string; view: MemoryView }[];
+  agents: AgentView[];
   repos: string[];
-  notesFor: (repo: string) => ClaudeNotes;
+  claude: ReadonlyMap<string, ClaudeNotes>;
 }): MemoryOverview {
   const groups = new Map<string, Group>();
   const group = (path: string | null, key: string): Group => {
@@ -68,8 +84,8 @@ export function groupOverview(read: {
   for (const repo of read.repos) group(resolve(repo), "");
   for (const g of groups.values()) {
     if (g.path === null) continue;
-    const notes = read.notesFor(g.path);
-    g.claude = notes.exists ? notes : null;
+    const notes = read.claude.get(g.path);
+    g.claude = notes?.exists ? notes : null;
   }
   const projects = [...groups.values()]
     .filter((g) => g.agents.length > 0 || hasNotes(g.claude))

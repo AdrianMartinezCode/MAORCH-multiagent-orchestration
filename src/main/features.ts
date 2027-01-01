@@ -37,7 +37,7 @@ import {
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
 import type { FeatureUseCases } from "../features/types.ts";
-import { FEATURES } from "./feature-list.ts";
+import { FEATURES, MEMORY_READS } from "./feature-list.ts";
 import { messageReadsModule } from "./message.module.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";
 
@@ -127,6 +127,9 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     listRecentTasks: deps.listRecentTasks,
     findMessage: messageReadsModule(store).findMessage,
     agentsDir: deps.agentsDir,
+    getAgentMemory: MEMORY_READS.getAgentMemory,
+    ids: deps.ids,
+    clock: deps.clock,
   });
   return {
     plans: planModule(deps),

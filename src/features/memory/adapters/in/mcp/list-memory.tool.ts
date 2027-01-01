@@ -2,6 +2,7 @@ import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memor
 import type { ExternalTool } from "../../../../types.ts";
 import { ListNotesQuery } from "../../../queries/list-notes/list-notes.query.ts";
 import { AGENT, bad, DATA, optional, str } from "./memory.args.ts";
+import { noteResponse } from "./note.response.ts";
 
 export const listMemoryTool: ExternalTool = {
   name: "list_memory",
@@ -38,6 +39,6 @@ export const listMemoryTool: ExternalTool = {
         },
       ),
     );
-    return { notes: found.map((f) => f.note) };
+    return { notes: found.map((f) => noteResponse(f.note)) };
   },
 };

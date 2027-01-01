@@ -1,6 +1,9 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { groupOverview } from "../../../src/features/memory/domain/model/memory-overview.ts";
+import {
+  groupOverview,
+  overviewRepos,
+} from "../../../src/features/memory/domain/model/memory-overview.ts";
 
 const topic = {
   name: "pipeline",
@@ -18,8 +21,32 @@ const claude = (project: string, exists: boolean, noted = exists) => ({
   notes: [],
 });
 const base = { root: "/m", claudeDir: "/c" };
+const read = (paths: string[], of = (repo: string) => claude(repo, false)) =>
+  new Map(paths.map((p) => [resolve(p), of(resolve(p))]));
 
 describe("memory-overview", () => {
+  it("overviewRepos lists the agents' project paths then the repos, each resolved and once", () => {
+    const view = (id: string, paths: (string | null)[]) => ({
+      id,
+      view: {
+        dir: `/m/${id}`,
+        role: [],
+        projects: paths.map((path, i) => ({
+          key: `k${i}`,
+          path,
+          topics: [],
+        })),
+      },
+    });
+    const agents = [
+      view("coder", ["/r/b", null, "/r/a/"]),
+      view("lead", ["/r/b"]),
+    ];
+    expect(overviewRepos(agents, ["/r/c/../c", "/r/a"])).toEqual(
+      ["/r/b", "/r/a", "/r/c"].map((p) => resolve(p)),
+    );
+  });
+
   it("groupOverview lists agents with role topics and groups projects by repo path", () => {
     const project = (key: string) => ({
       key,
@@ -43,7 +70,7 @@ describe("memory-overview", () => {
         },
       ],
       repos: ["/r/app"],
-      notesFor: (repo) => claude(repo, false),
+      claude: read(["/r/app"]),
     });
     expect(out).toEqual({
       root: "/m",
@@ -81,7 +108,8 @@ describe("memory-overview", () => {
         },
       ],
       repos: [],
-      notesFor: (repo) => claude(repo, false),
+      // A path whose notes were not read has none.
+      claude: read(["/r/b"]),
     });
     expect(out.projects.map((p) => [p.path, p.key, p.claude])).toEqual([
       [resolve("/r/b"), "b", null],
@@ -95,8 +123,9 @@ describe("memory-overview", () => {
       ...base,
       agents: [],
       repos: ["/r/noted", "/r/empty", "/r/none"],
-      notesFor: (repo) =>
+      claude: read(["/r/noted", "/r/empty", "/r/none"], (repo) =>
         claude(repo, !repo.endsWith("none"), repo.endsWith("noted")),
+      ),
     });
     expect(out.projects).toEqual([
       {

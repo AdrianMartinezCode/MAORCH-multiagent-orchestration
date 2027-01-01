@@ -66,10 +66,9 @@ describe("note-view", () => {
     const views = noteViews(at, {
       agent: "coder",
       digest: short,
-      originOf: (line) =>
-        line.includes("msg:m1")
-          ? { task: "t_1", created: "2026-01-01T00:00:00.000Z" }
-          : { task: null, created: null },
+      origins: new Map([
+        ["m1", { task: "t_1", created: "2026-01-01T00:00:00.000Z" }],
+      ]),
       pending: new Map([["n_aaaaaaaaaaaa", "c1"]]),
     });
     const base = {
@@ -77,8 +76,8 @@ describe("note-view", () => {
       scope: "project",
       project: { key: "app", path: "/r/app" },
       topic: "pipeline",
-      topic_modified: "2026-01-02T00:00:00.000Z",
-      read_only: false,
+      topicModified: "2026-01-02T00:00:00.000Z",
+      readOnly: false,
     };
     expect(views).toEqual([
       {
@@ -87,9 +86,9 @@ describe("note-view", () => {
           ...base,
           id: "n_aaaaaaaaaaaa",
           text: "use pnpm",
-          origin_task: "t_1",
+          originTask: "t_1",
           created: "2026-01-01T00:00:00.000Z",
-          pending_change: "c1",
+          pendingChange: "c1",
         },
       },
       {
@@ -98,9 +97,9 @@ describe("note-view", () => {
           ...base,
           id: "n_bbbbbbbbbbbb",
           text: "plain",
-          origin_task: null,
+          originTask: null,
           created: null,
-          pending_change: null,
+          pendingChange: null,
         },
       },
     ]);
@@ -112,10 +111,10 @@ describe("note-view", () => {
       {
         agent: "coder",
         digest,
-        originOf: () => ({ task: null, created: null }),
+        origins: new Map(),
         pending: new Map(),
       },
     );
-    expect(views.map((v) => v.view.read_only)).toEqual([true, true]);
+    expect(views.map((v) => v.view.readOnly)).toEqual([true, true]);
   });
 });
