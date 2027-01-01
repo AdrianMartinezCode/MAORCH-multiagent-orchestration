@@ -5,10 +5,9 @@ import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { seedEvals } from "../../scripts/seed-evals.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
-import {
-  calibrationRows,
-  labelQueue,
-} from "../../src/features/evals/app/labels.ts";
+import { calibrationRows } from "../../src/features/evals/app/labels.ts";
+import { ListLabelQueueQuery } from "../../src/features/evals/queries/list-label-queue/list-label-queue.query.ts";
+import { ListLabelQueueUseCase } from "../../src/features/evals/queries/list-label-queue/list-label-queue.use-case.ts";
 
 let dir = "";
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -27,12 +26,11 @@ describe("the evals demo seed", () => {
     expect(overall?.n).toBeGreaterThanOrEqual(20);
     expect(covers?.calibrated).toBe(false);
     expect(covers?.n).toBe(12);
-    const queue = labelQueue({
-      store: store.evals,
-      ids: { uuid: () => "x" },
-      clock: { now: () => Date.now() },
-      hasRubric: () => true,
-    });
+    const queue = new ListLabelQueueUseCase(
+      store.evalLabels,
+      store.judgedItems,
+      store.evalTasks,
+    ).execute(new ListLabelQueueQuery());
     expect(queue.filter((i) => i.disagrees).length).toBeGreaterThanOrEqual(3);
     expect(queue.length).toBeGreaterThan(20);
     store.close();

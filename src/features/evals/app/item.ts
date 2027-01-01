@@ -3,9 +3,5 @@
 export {
   buildItem,
   type ItemSource,
-  type ItemTask,
   isLabeller,
-  JUDGE_AGENT,
-  LABELLER_AGENT,
-  parseItemRef,
 } from "../domain/model/eval-item.ts";
