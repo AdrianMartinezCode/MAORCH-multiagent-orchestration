@@ -241,6 +241,13 @@ main.thread {
   padding: 8px 12px 10px;
   background: var(--surface);
   border: 1px solid var(--line);
+  /* A long URL wraps. Not `anywhere`: that also shrinks table cells into
+     broken words. */
+  overflow-wrap: break-word;
+}
+.bubble table {
+  display: block;
+  overflow-x: auto;
 }
 .bubble.mine {
   align-self: flex-end;

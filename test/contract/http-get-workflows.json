@@ -76,6 +76,7 @@
             "current": ["build"],
             "done": 2,
             "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+            "requestedBy": "human",
             "revisions": [
               {
                 "added": [],
@@ -163,6 +164,7 @@
             "current": [],
             "done": 1,
             "rationale": "One word in one markdown file; nothing to check beyond the diff.",
+            "requestedBy": "human",
             "revisions": [
               {
                 "added": [],
@@ -202,6 +204,7 @@
             "current": [],
             "done": 0,
             "rationale": "Touches team loading, the task store (a new column), the delegation guards in Prolog and the Teams view. Two outside questions: how other orchestrators split budgets.",
+            "requestedBy": "human",
             "revisions": [
               {
                 "added": [],
@@ -290,6 +293,7 @@
           "budgetUsd": 14,
           "costUsd": 2.1,
           "createdAt": "2026-12-21T12:03:45.000Z",
+          "requestedBy": "human",
           "state": "working",
           "step": "build",
           "stepIndex": 3,
@@ -302,6 +306,7 @@
           "budgetUsd": 14,
           "costUsd": 0,
           "createdAt": "2026-12-21T12:03:43.000Z",
+          "requestedBy": "human",
           "state": "completed",
           "steps": 2,
           "task": "<task1>",
@@ -312,6 +317,7 @@
           "budgetUsd": 14,
           "costUsd": 0,
           "createdAt": "2026-12-21T12:03:42.000Z",
+          "requestedBy": "human",
           "state": "working",
           "steps": 2,
           "task": "<task2>",
@@ -620,6 +626,7 @@
           "budgetUsd": 8,
           "costUsd": 0.6,
           "createdAt": "2026-12-21T12:03:32.000Z",
+          "requestedBy": "external:term",
           "state": "input-required",
           "step": "verify",
           "stepIndex": 3,
@@ -632,6 +639,7 @@
           "budgetUsd": 8,
           "costUsd": 0.3,
           "createdAt": "2026-12-21T12:03:25.000Z",
+          "requestedBy": "external:term",
           "state": "working",
           "step": "verify",
           "stepIndex": 2,
@@ -644,6 +652,7 @@
           "budgetUsd": 8,
           "costUsd": 0.4,
           "createdAt": "2026-12-21T12:03:18.000Z",
+          "requestedBy": "external:term",
           "state": "completed",
           "steps": 3,
           "task": "<task2>",

@@ -194,7 +194,7 @@ export function land(
   if (changes.length === 0) {
     bad(`land_plugin: the task branch has no changes to land over '${branch}'`);
   }
-  const pinned = pinnedNow(checkout);
+  const pinned = run("reading the plugin's code", () => pinnedNow(checkout));
   const refused = changes
     .map((c) => problem(c, pinned))
     .filter((p): p is string => p !== undefined);

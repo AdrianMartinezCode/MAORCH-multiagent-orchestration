@@ -91,8 +91,11 @@ export function useWorld() {
 
   const thinking = useRef(state.thinking);
   thinking.current = state.thinking;
+  const ended = useRef(state.ended);
+  ended.current = state.ended;
   const reload = useCallback(async () => {
     const since = thinking.current;
+    const endedBefore = ended.current;
     await Promise.all([
       api
         .agents()
@@ -103,7 +106,9 @@ export function useWorld() {
         ([approvals, questions]) =>
           dispatch({ type: "pending", approvals, questions }),
       ),
-      api.log().then((rows) => dispatch({ type: "log", rows })),
+      api
+        .log()
+        .then((rows) => dispatch({ type: "log", rows, since: endedBefore })),
       api.threads().then((list) => {
         setThreads(list);
         setThreadsLoaded(true);
@@ -162,10 +167,11 @@ export function useWorld() {
     let alive = true;
     const say = (whole: Whole) => alive && dispatch({ type: "whole", whole });
     say({ thread: open, status: "loading" });
+    const since = ended.current;
     api.log(open).then(
       (rows) => {
         if (!alive) return;
-        dispatch({ type: "threadRows", thread: open, rows });
+        dispatch({ type: "threadRows", thread: open, rows, since });
         say({ thread: open, status: "ready" });
       },
       (e: unknown) =>

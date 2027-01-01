@@ -56,6 +56,8 @@ export type PlanView = {
   workflow: string;
   title: string;
   state?: Task["state"];
+  /** Who answers the task while it waits; set with `state`. */
+  requestedBy?: Task["requestedBy"];
   version: number;
   size: string;
   rationale: string;
@@ -174,7 +176,7 @@ export function planView(
     task: plan.taskId,
     workflow: plan.workflow,
     title: task ? workflowRequest(task.input) : plan.taskId,
-    ...(task && { state: task.state }),
+    ...(task && { state: task.state, requestedBy: task.requestedBy }),
     version: plan.version,
     size: last?.size ?? "",
     rationale: last?.rationale ?? "",

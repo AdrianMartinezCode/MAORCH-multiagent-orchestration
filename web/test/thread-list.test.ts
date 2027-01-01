@@ -115,6 +115,7 @@ const entry = (
   running: false,
   needsYou: 0,
   failed: false,
+  cancelled: false,
   agents: [],
   taskIds: [],
   startedAt: "2026-12-01T10:00:00.000Z",

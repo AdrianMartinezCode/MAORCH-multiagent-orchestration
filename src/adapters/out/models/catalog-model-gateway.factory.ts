@@ -51,7 +51,7 @@ export class CatalogModelGatewayFactory
     return nameKind(this.config, name);
   }
 
-  /** The adapter for a name; throws on an unknown name, or a fixed model without its key. */
+  /** The adapter for a name; throws on an unknown name, or a fixed model without its key or address. */
   get(name: string): ModelGateway {
     const kind = this.kind(name);
     if (kind === "model") return this.model(name);
@@ -86,8 +86,7 @@ export class CatalogModelGatewayFactory
       const entry = this.config.models[m] as ModelEntry;
       return {
         adapter:
-          this.leaf(m, 0) ??
-          new MissingKeyModelGateway(m, this.keyEnv(m) ?? "key"),
+          this.leaf(m, 0) ?? new MissingKeyModelGateway(m, this.unsetEnv(m)),
         ...(entry.tools !== undefined && { tools: entry.tools }),
         ...(entry.context !== undefined && { context: entry.context }),
       };
@@ -107,7 +106,7 @@ export class CatalogModelGatewayFactory
     if (!adapter) {
       const leaf = this.leaf(name, 1);
       if (!leaf) {
-        throw new Error(`${this.keyEnv(name)} is not set (see .env.example)`);
+        throw new Error(`${this.unsetEnv(name)} is not set (see .env.example)`);
       }
       adapter = leaf;
       this.direct.set(name, adapter);
@@ -115,24 +114,29 @@ export class CatalogModelGatewayFactory
     return adapter;
   }
 
-  private keyEnv(name: string): string | undefined {
+  /** The variable to name for a model `leaf` could not build. */
+  private unsetEnv(name: string): string {
     const entry = this.config.models[name] as ModelEntry;
-    return this.config.providers[entry.provider]?.apiKeyEnv;
+    const p = this.config.providers[entry.provider];
+    if (p?.apiKeyEnv && !this.env[p.apiKeyEnv]) return p.apiKeyEnv;
+    return p?.baseURLEnv ?? "baseURL";
   }
 
-  /** Undefined when the provider needs a key that is not set. */
+  /** Undefined when the provider's key is not set, or there is no address. */
   private leaf(name: string, maxRetries: number): ModelGateway | undefined {
     const entry = this.config.models[name] as ModelEntry;
     const provider = this.config.providers[entry.provider];
     if (!provider) throw new Error(`model "${name}": unknown provider`);
     const keyEnv = provider.apiKeyEnv;
     const apiKey = keyEnv ? this.env[keyEnv] : "none"; // keyless servers ignore it
-    if (!apiKey) return undefined;
+    // An empty address would make the client use its own public one.
+    const baseURL = this.baseURL(entry);
+    if (!apiKey || !baseURL) return undefined;
     return this.factory.create({
       id: name,
       provider: entry.provider,
       model: entry.model,
-      baseURL: this.baseURL(entry),
+      baseURL,
       apiKey,
       maxRetries,
       timeoutMs: provider.timeoutMs ?? DEFAULT_TIMEOUT_MS,
@@ -144,7 +148,8 @@ export class CatalogModelGatewayFactory
   private baseURL(entry: ModelEntry): string {
     const p = this.config.providers[entry.provider];
     const fromEnv = p?.baseURLEnv ? this.env[p.baseURLEnv] : undefined;
-    return entry.baseURL ?? fromEnv ?? p?.baseURL ?? "";
+    // Empty counts as unset, as in `view`.
+    return entry.baseURL || fromEnv || p?.baseURL || "";
   }
 
   view(): CatalogView {

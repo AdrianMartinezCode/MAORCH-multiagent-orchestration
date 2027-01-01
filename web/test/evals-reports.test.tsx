@@ -112,7 +112,7 @@ const open = (
     <EvalsView
       sub={sub}
       detail={null}
-      query={undefined}
+      query={{ range: "all" }}
       teams={[dev]}
       names={{}}
       onRoute={onRoute}
@@ -208,7 +208,11 @@ describe("the Overview's review and failure cards", () => {
     fireEvent.click(
       within(card).getByRole("button", { name: "Review proposals (1)" }),
     );
-    expect(calls.at(-1)).toEqual({ view: "evals", id: "reports" });
+    expect(calls.at(-1)).toEqual({
+      view: "evals",
+      id: "reports",
+      query: { range: "all" },
+    });
     const taxonomy = screen.getByRole("region", { name: "Failure taxonomy" });
     expect(taxonomy.textContent).toContain(
       "From 46 labelled tasks across 11 agents.",
