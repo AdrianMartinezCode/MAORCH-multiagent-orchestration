@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { AgentListing } from "../../../src/core/agent/domain/model/agent-listing.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import type { FindThreadTaskPort } from "../../../src/core/task/ports/in/find-thread-task.port.ts";
 import type { MemoryTurn } from "../../../src/features/memory/domain/model/memory-turn.ts";
@@ -27,6 +29,29 @@ export const turn: MemoryTurn = {
 export const noProject: MemoryTurn = { ...turn, agent: { id: "a1" } };
 
 export const noTask: FindThreadTaskPort = { execute: () => null };
+
+export const spec = (
+  id: string,
+  extra: Partial<AgentSpec> = {},
+): AgentSpec => ({
+  id,
+  name: id,
+  route: "provider",
+  runner: "native",
+  canMessage: [],
+  bash: [],
+  web: false,
+  systemPrompt: "",
+  featureContext: "",
+  dir: `/agents/${id}`,
+  ...extra,
+});
+
+export const listing = (id: string, pluginId?: string): AgentListing =>
+  AgentListing.of(
+    { id, dir: `/agents/${id}`, memoryRoot: "/mem", pluginId },
+    { spec: spec(id, { workspace: "/repo" }) },
+  );
 
 export const topic = (name: string, notes: string[] = []): Topic => ({
   name,
