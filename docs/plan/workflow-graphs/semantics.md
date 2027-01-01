@@ -128,8 +128,8 @@ Such a parameter may choose the agent of a node only when its declaration lists 
 - The outcome is the worst among the items. A node lists its outcomes from best to worst for this.
 - A failed item fails the node, unless `allow_failed_items` is set; then the failed ones are listed as `failed_items`, and the outcome is the worst of the others, or `error` when all failed. Either way the items that already run finish, and after a failure that is not allowed no new one starts.
 - With no items the node ends with its best outcome.
-- Each item counts as one of the run's 100 executions. An item that would pass the cap is not started: it goes to `left_out`, and the run is marked as cut short.
-- An item that waits for an answer or an approval is held on its own; the others go on. When an item has no outcome, the owner decides for that item: an outcome with its outputs, run it again, or count it as failed.
+- Each item counts as one of the run's 100 executions. An item that would pass the cap is not started: it goes to `left_out`, and the run is marked as cut short. When the cap left out every item, the node fails: nothing was done.
+- An item that waits for an answer or an approval is held on its own and gives up its place; the others go on. Released, it waits for a free place. When an item has no outcome, the owner decides for that item: an outcome with its outputs, run it again, or count it as failed.
 
 ## The owner
 
