@@ -14,6 +14,7 @@ import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { approvalApi, taskApi } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -84,7 +85,7 @@ describe("turn steps", () => {
       runTurn(
         trigger,
         new Agent({ dir: join(h.root, "agents", "planner") }),
-        deps,
+        withToolCalls(deps),
       ),
     ).rejects.toThrow("crash before commit");
     expect(h.store.turns.steps(trigger.id)).toEqual([]);

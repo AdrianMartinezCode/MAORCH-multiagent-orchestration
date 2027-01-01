@@ -34,6 +34,7 @@ import {
   taskApi,
   taskPorts,
 } from "../../support/tasks.ts";
+import { withToolCalls } from "../../support/tool-calls.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -79,22 +80,24 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const native = new NativeRunner({
-    clock: systemClock,
-    store,
-    gate,
-    models: { get: () => fake },
-    ...hostPorts,
-    approvals: approvalApi({ store }),
-    tasks: taskApi({
+  const native = new NativeRunner(
+    withToolCalls({
+      clock: systemClock,
       store,
       gate,
-      project: fsProject(AGENTS),
-      clock: systemClock,
+      models: { get: () => fake },
       ...hostPorts,
+      approvals: approvalApi({ store }),
+      tasks: taskApi({
+        store,
+        gate,
+        project: fsProject(AGENTS),
+        clock: systemClock,
+        ...hostPorts,
+      }),
+      ...projectDeps(fsProject(AGENTS)),
     }),
-    ...projectDeps(fsProject(AGENTS)),
-  });
+  );
   const agent = new Agent({
     dir: join(AGENTS, agentId),
     memoryRoot: join(dir, "memory"),

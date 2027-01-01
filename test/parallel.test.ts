@@ -19,6 +19,7 @@ import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 // Parallel turns (ADR 0050) and the instance rule (ADR 0049) with models that wait.
 
@@ -75,24 +76,26 @@ function dispatcher(events?: EventPublisher) {
         a.load().kind === "instantiated" ? [a.id] : [],
       ),
     runners: {
-      native: new NativeRunner({
-        ...hostPorts,
-        ...projectDeps(fsProject(dir)),
-        clock: systemClock,
-        store,
-        gate,
-        models: { get: () => model },
-        ...(events && { events }),
-        approvals: approvalApi({ store, events }),
-        tasks: taskApi({
+      native: new NativeRunner(
+        withToolCalls({
+          ...hostPorts,
+          ...projectDeps(fsProject(dir)),
+          clock: systemClock,
           store,
           gate,
-          project: fsProject(dir),
-          clock: systemClock,
-          events,
-          ...hostPorts,
+          models: { get: () => model },
+          ...(events && { events }),
+          approvals: approvalApi({ store, events }),
+          tasks: taskApi({
+            store,
+            gate,
+            project: fsProject(dir),
+            clock: systemClock,
+            events,
+            ...hostPorts,
+          }),
         }),
-      }),
+      ),
     },
     gate,
     ...(events && { events }),

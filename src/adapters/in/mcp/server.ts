@@ -6,7 +6,6 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts";
-import { pluginsEnv, taskOfThread } from "../../../core/app/plugins-env.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
@@ -16,6 +15,10 @@ import type {
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
 import { agentToolSpecs } from "../../../core/engine/tool-call/bus-tools.ts";
+import {
+  pluginsEnv,
+  taskOfThread,
+} from "../../../core/engine/tool-call/plugins-env.ts";
 import { runTool } from "../../../core/engine/tool-call/run-tool.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import { stepDecision } from "../../../core/gate/domain/model/gate-result.ts";

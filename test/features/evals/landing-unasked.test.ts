@@ -26,6 +26,7 @@ import {
   taskApi,
   taskPorts,
 } from "../../support/tasks.ts";
+import { withToolCalls } from "../../support/tool-calls.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -57,25 +58,27 @@ function setup(steps: ModelEvent[][], agentId = "eval-lead") {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
   const project = fsProject(AGENTS);
-  const native = new NativeRunner({
-    clock: systemClock,
-    store,
-    gate,
-    models: { get: () => fake },
-    ...hostPorts,
-    approvals: approvalApi({ store }),
-    tasks: taskApi({
+  const native = new NativeRunner(
+    withToolCalls({
+      clock: systemClock,
       store,
       gate,
-      project,
-      clock: systemClock,
+      models: { get: () => fake },
       ...hostPorts,
+      approvals: approvalApi({ store }),
+      tasks: taskApi({
+        store,
+        gate,
+        project,
+        clock: systemClock,
+        ...hostPorts,
+      }),
+      ...projectDeps({
+        ...project,
+        root: { ...project.root, definitionsDir: repo.dir },
+      }),
     }),
-    ...projectDeps({
-      ...project,
-      root: { ...project.root, definitionsDir: repo.dir },
-    }),
-  });
+  );
   const agent = new Agent({
     dir: join(AGENTS, agentId),
     memoryRoot: join(dir, "memory"),

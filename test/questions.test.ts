@@ -26,6 +26,7 @@ import { prolog, RULES_DIR } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -148,7 +149,7 @@ describe("a native agent asks", () => {
       runTurn(
         trigger,
         new Agent({ dir: join(h.root, "agents", "planner") }),
-        deps,
+        withToolCalls(deps),
       ),
     ).rejects.toThrow("crash before commit");
     expect(h.store.questions.pending()).toEqual([]);

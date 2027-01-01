@@ -7,6 +7,11 @@ import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
+import type { RunToolCallPort } from "../core/engine/run-tool-call/run-tool-call.port.ts";
+import {
+  type RunToolCallDeps,
+  RunToolCallUseCase,
+} from "../core/engine/run-tool-call/run-tool-call.use-case.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
 import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
 import { StopTaskUseCase } from "../core/engine/stop-task/stop-task.use-case.ts";
@@ -55,6 +60,13 @@ export type CancellingModule = {
   cancelThread: CancelThreadPort;
   stopTask: StopTaskPort;
 };
+
+/** What a runner asks of the engine while a turn runs. */
+export function toolCallModule(d: RunToolCallDeps): {
+  runToolCall: RunToolCallPort;
+} {
+  return { runToolCall: new RunToolCallUseCase(d) };
+}
 
 /** Cancelling apart: the CLI has it and lacks what a commit needs. */
 export function cancellingModule(d: CancellingModuleDeps): CancellingModule {

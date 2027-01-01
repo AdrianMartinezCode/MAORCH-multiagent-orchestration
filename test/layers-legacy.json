@@ -2,7 +2,6 @@
   "src/core/app/context.ts",
   "src/core/app/dispatcher.ts",
   "src/core/app/loop.ts",
-  "src/core/app/plugins-env.ts",
   "src/core/app/queries/metrics-series.ts",
   "src/core/app/queries/verification-loop-runs.ts",
   "src/core/app/queries/workflow-runs.ts",
