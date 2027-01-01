@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { worktreeName } from "../../src/adapters/out/git/worktree.ts";
+import { worktreeName } from "../../src/core/worktree/domain/model/instance-name.ts";
 import { GitPluginLandingGateway } from "../../src/features/plugins/adapters/out/git/git-plugin-landing.gateway.ts";
 import { LandingGitError } from "../../src/features/plugins/domain/errors/landing-git.error.ts";
 
