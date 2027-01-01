@@ -11,21 +11,22 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
-} from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { planSweep } from "../src/adapters/git/sweep-plan.ts";
+} from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import {
   expireSaved,
   listSaved,
   restoreSaved,
   saveCommit,
-} from "../src/adapters/git/sweep-saved.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/git/sweep-saved.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The commits the sweep removes are saved under refs/agentbus/swept, expire
@@ -158,7 +159,7 @@ const now = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh = fakeGh().gh) =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
@@ -183,7 +184,7 @@ const apply = (
   );
 
 const newTask = () =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -193,8 +194,8 @@ const newTask = () =>
 /** A completed task and its worktree. */
 function done() {
   const id = newTask();
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   const folder = `res@task@${id}`;
   return { id, wt, folder, branch: `agent/${folder}` };

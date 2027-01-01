@@ -13,25 +13,26 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
-} from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import type { ProcessScan } from "../src/adapters/git/sweep-in-use.ts";
-import { planSweep } from "../src/adapters/git/sweep-plan.ts";
+} from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import type { ProcessScan } from "../src/adapters/out/git/sweep-in-use.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import {
   expireSaved,
   restoreSaved,
   saveCommit,
-} from "../src/adapters/git/sweep-saved.ts";
+} from "../src/adapters/out/git/sweep-saved.ts";
 import {
   ensureWorktree,
   markRemoving,
   repairRemovals,
-} from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // Locks, removal markers, unfinished work, reflog-only commits and expiry.
@@ -140,7 +141,7 @@ async function planAndApply({
 } = {}) {
   const planned = await planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
@@ -171,14 +172,14 @@ async function sweep(
 
 /** A completed task and its worktree. */
 function done() {
-  const id = store.tasks.create({
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
     workspace: repo,
   }).id;
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   const folder = `res@task@${id}`;
   return { id, wt, folder, branch: `agent/${folder}` };
@@ -212,7 +213,7 @@ function expectKept(
 
 /** Loaded here, so that only the tests of the lock need the module. */
 async function sweepLock() {
-  const path = "../src/adapters/git/sweep-lock.ts";
+  const path = "../src/adapters/out/git/sweep-lock.ts";
   return (await import(/* @vite-ignore */ path)) as {
     lockSweep: (commonDir: string) => (() => void) | null;
   };
@@ -242,7 +243,7 @@ describe("lockSweep", () => {
     const { lockSweep } = await sweepLock();
     const dir = join(repo, ".git");
     const url = pathToFileURL(
-      join(import.meta.dirname, "../src/adapters/git/sweep-lock.ts"),
+      join(import.meta.dirname, "../src/adapters/out/git/sweep-lock.ts"),
     ).href;
     const elsewhere = () =>
       spawnSync(

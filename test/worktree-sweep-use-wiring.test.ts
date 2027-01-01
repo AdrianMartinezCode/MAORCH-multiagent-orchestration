@@ -15,20 +15,24 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
-} from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
+} from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import {
   type ProcessScan,
   readProcesses,
-} from "../src/adapters/git/sweep-in-use.ts";
-import { planSweep, type SweepPlan } from "../src/adapters/git/sweep-plan.ts";
-import { runSweep } from "../src/adapters/git/sweep-run.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/git/sweep-in-use.ts";
+import {
+  planSweep,
+  type SweepPlan,
+} from "../src/adapters/out/git/sweep-plan.ts";
+import { runSweep } from "../src/adapters/out/git/sweep-run.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The worktree sweep keeps a folder that a process uses, or that changed
@@ -121,7 +125,7 @@ type Read = () => Promise<ProcessScan>;
 const plan = (read: Read | null = noProcesses) =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
@@ -149,14 +153,14 @@ const apply = (
 
 /** A done, merged worktree with a run report in `runs/`. */
 function merged() {
-  const id = store.tasks.create({
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
     workspace: repo,
   }).id;
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   // An earlier one of these has already moved the remote's main.
   git(wt, "fetch", "-q", "origin");
@@ -356,7 +360,7 @@ describe("the sweep and folders in use", () => {
 
     const report = await runSweep({
       store,
-      definitions: fsDefinitions(agents),
+      specs: () => fsProject(agents).agents.all(),
       worktreesDir: trees,
       dataDir: join(root, "data"),
       gh,

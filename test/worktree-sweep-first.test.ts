@@ -11,11 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { applySweep } from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { planSweep } from "../src/adapters/git/sweep-plan.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The first sweep of a repo removes only a few items.
@@ -92,7 +92,7 @@ async function sweep(count: number) {
   }
   const planned = await planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: join(root, "worktrees"),
     gh,
     fetch: true,
