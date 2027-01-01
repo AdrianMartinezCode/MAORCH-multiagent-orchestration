@@ -1,4 +1,5 @@
 import type { ReplyUsage } from "../../../core/turn/domain/model/metrics-tracker.ts";
+import { isRecord } from "../antigravity/tool-map.ts";
 
 /** The `reason` of a run whose model refused to answer (ADR 0178). */
 export const REFUSED = "refusal";
@@ -58,9 +59,6 @@ export type ClaudeEvent =
     };
 
 type Json = Record<string, unknown>;
-
-const isRecord = (v: unknown): v is Json =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const num = (v: unknown) =>
