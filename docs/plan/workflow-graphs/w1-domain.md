@@ -10,6 +10,7 @@ The folder `src/features/workflows/` already has an `index.ts` for the old featu
 |---|---|
 | `graph.ts` | `Graph`, `GraphNode` (a union by `kind`: `agent`, `human`, `workflow`, `end`), `GraphEdge`, `GraphLimits`, `GraphParameter`, and the caps |
 | `graph-paths.ts` | Forward edges, loop edges, what a node can reach by forward edges, which nodes always ran before another |
+| `graph-returns.ts` | Which nodes have always returned before another |
 | `graph-check.ts` | `checkGraph(graph, known)`: every problem at once, each with the node or edge it is about. `known` is plain data: the agents that exist and the shapes a graph may nest |
 | `condition.ts` | `when`: a closed set of comparisons as data, and its evaluation |
 | `template.ts` | `{{parameter}}` in instructions; anything else in braces is a problem |
@@ -17,7 +18,9 @@ The folder `src/features/workflows/` already has an `index.ts` for the old featu
 | `run-items.ts` | `for_each`: items, how many at once, the worst outcome, `left_out`, failed items |
 | `run-inputs.ts` | The inputs of a node from earlier outputs, last round or all rounds |
 | `run-revision.ts` | Whether a new graph may replace the one of a run, and the run with it |
-| `shape.ts` | `Shape`: identity, scope, origin, lifetime, status, version; who may see it; whether it may be made persistent |
+| `shape.ts` | `Shape`: identity, scope, origin, lifetime, status, version; its versions, copies and expiry |
+| `shape-access.ts` | Who may see a shape, start it, change it and make it persistent |
+| `shape-name.ts` | Which shape a name means |
 
 Errors in `domain/errors/`, one per file. Split a file that passes about 250 lines.
 

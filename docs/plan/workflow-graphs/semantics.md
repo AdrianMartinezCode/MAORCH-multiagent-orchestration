@@ -33,7 +33,7 @@ All problems are returned at once, each naming its node or edge.
 7. Two nodes tagged `writes` that may run side by side do not share a worktree.
 8. Nested workflows are at most 3 deep and never contain themselves.
 9. Agents exist, parameters are declared and used with their type, and every limit is within the caps below.
-10. A node where side-by-side branches meet says how it joins: `join: all` or `join: some`. They meet at a node when no single other node lies on every way from both to it, so nodes after a join need no `join`.
+10. A node where side-by-side branches meet says how it joins: `join: all` or `join: some`. They meet at a node when no single other node lies on every way from both to it, so nodes after a join need no `join`. Neither does a node that forward edges enter from fewer than two nodes: a loop edge starts its target without a join.
 11. With the policy `check_writes`, a node tagged `writes` is always followed by one tagged `checks`. It is the only policy in the first version.
 
 **When a node has always returned before another.** Node X has always returned before node T when one of these holds:
@@ -157,6 +157,8 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 - A shape that an agent makes is ephemeral unless it asks for a persistent one. An ephemeral shape is seen only inside the tree of tasks it was made in, and expires when the top task of that tree ends: agents can no longer see or start it. **It is never deleted**, and neither are its runs. Cleaning up worktrees or ending a task does not touch these records.
 - A persistent shape cannot nest an ephemeral one, which would expire. `persist` refuses it and names the nested shapes to make persistent first.
 - An agent cannot make a shape persistent under a name that a wider scope already has. The human can. Ephemeral shapes are found by id, never by name, so they cannot stand in for another shape.
+- An agent makes new versions only of shapes that agents made: its own ephemeral tree's, or persistent ones of its own project. The rules for making a shape persistent hold for a new version of a persistent one too: no tainted thread, and no ephemeral shape nested. Shapes of MAORCH, a plugin or the human are copied under another name.
+- An agent can only make persistent what it can see, so not a shape that has expired. The human can.
 - The server starts its own workflows by their full name, such as `global:eval-investigate`.
 - Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and shapes they made themselves. Any other shape needs approval, ephemeral or not.
 - A tainted owner passes the taint to its nodes, a tainted node passes it back, and a tainted thread cannot make a shape persistent, not even later from one of its runs.
