@@ -52,6 +52,38 @@ export type ItemRef = { readonly item: true | string };
 /** What fills a parameter of a nested shape: a fixed value or a reference. */
 export type WithValue = GraphValue | ParameterRef | OutputRef | ItemRef;
 
+/** What a value of `with` turns out to be. */
+export type Filling =
+  | { readonly parameter: ParameterRef }
+  | { readonly output: OutputRef }
+  | { readonly item: ItemRef }
+  | { readonly fixed: GraphValue };
+
+export const WithValue = {
+  /** An object with just the keys of a reference is one; the rest is fixed. */
+  filling(value: WithValue): Filling {
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      const object = value as Readonly<Record<string, unknown>>;
+      const { parameter, node, output, item } = object;
+      const keys = Object.keys(object).length;
+      if (keys === 1 && typeof parameter === "string") {
+        return { parameter: { parameter } };
+      }
+      if (
+        keys === 2 &&
+        typeof node === "string" &&
+        typeof output === "string"
+      ) {
+        return { output: { node, output } };
+      }
+      if (keys === 1 && (item === true || typeof item === "string")) {
+        return { item: { item } };
+      }
+    }
+    return { fixed: value as GraphValue };
+  },
+};
+
 export type GraphParameter = {
   readonly name: string;
   readonly type: ValueType;

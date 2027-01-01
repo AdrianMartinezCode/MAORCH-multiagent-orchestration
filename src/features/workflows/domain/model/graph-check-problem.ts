@@ -19,6 +19,8 @@ export type KnownShape = {
   readonly depth: number;
   /** Every shape nested inside it, at any level. */
   readonly nests?: readonly string[];
+  /** The parameters that choose the agent of a node, at any level. */
+  readonly agentParameters: readonly string[];
 };
 
 /** What exists outside a graph. */

@@ -1,9 +1,10 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Graph } from "../../../src/features/workflows/domain/model/graph.ts";
 import type {
   KnownParts,
   KnownShape,
 } from "../../../src/features/workflows/domain/model/graph-check.ts";
+import { agentParameters } from "../../../src/features/workflows/domain/model/graph-check-nested.ts";
 import { changed, expectOne, expectValid, line } from "./support/check.ts";
 import { known } from "./support/graphs.ts";
 
@@ -18,6 +19,7 @@ const sub: KnownShape = {
   ends: ["done"],
   outputs: [{ name: "report", type: "text" }],
   depth: 0,
+  agentParameters: [],
 };
 
 function parts(shape: Partial<KnownShape> = {}, self?: string): KnownParts {
@@ -120,5 +122,65 @@ describe("checkGraph of the with of a workflow node", () => {
     ["an item without forEach", { title: { item: true } }],
   ])("reports %s", (_name, values) => {
     expectOne(nesting({ with: values }), "node b", undefined, parts());
+  });
+});
+
+describe("checkGraph of a with that chooses an agent", () => {
+  const chooses = { agentParameters: ["title"] };
+  const [title, ...others] = sub.parameters as [
+    (typeof sub.parameters)[number],
+    ...(typeof sub.parameters)[number][],
+  ];
+  const limited = {
+    ...chooses,
+    parameters: [{ ...title, allowed: ["x"] }, ...others],
+  };
+  const output = { with: { title: { node: "a", output: "text" } } };
+  const item = {
+    with: { title: { item: true } },
+    forEach: { over: { parameter: "items" } },
+  };
+
+  it.each([
+    ["an output", output],
+    ["an item", item],
+  ])("reports %s without a list of allowed values", (_name, fields) => {
+    expectOne(nesting(fields), "node b", /allowed/, parts(chooses));
+  });
+
+  it.each([
+    ["an output", output],
+    ["an item", item],
+  ])("finds nothing in %s when allowed values are listed", (_name, fields) => {
+    expectValid(nesting(fields), parts(limited));
+  });
+
+  it.each([
+    ["a fixed value", "x"],
+    ["a parameter", { parameter: "name" }],
+  ])("asks for no allowed list with %s", (_name, value) => {
+    expectValid(nesting({ with: { title: value } }), parts(chooses));
+  });
+});
+
+describe("agentParameters", () => {
+  const shapes = { sub: { ...sub, agentParameters: ["title"] } };
+
+  it("names the parameters that choose the agent of a node, each once", () => {
+    const who = { agent: { parameter: "who" } };
+    const graph = changed(changed(line, "a", who), "b", who);
+    expect(agentParameters(graph, {})).toEqual(["who"]);
+  });
+
+  it("names a parameter passed on to one that chooses an agent further down", () => {
+    const graph = nesting({ with: { title: { parameter: "name" } } });
+    expect(agentParameters(graph, shapes)).toEqual(["name"]);
+  });
+
+  it("names no parameter passed on to one that chooses no agent", () => {
+    const graph = nesting({
+      with: { title: "x", mode: { parameter: "name" } },
+    });
+    expect(agentParameters(graph, shapes)).toEqual([]);
   });
 });
