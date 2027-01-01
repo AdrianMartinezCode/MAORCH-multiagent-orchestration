@@ -146,7 +146,7 @@ pnpm cli memory move-worktrees --only my-worktree          # move only this one
 - Past 30 notes, the rest go to `<name>-2`, then `-3`. The repo's own notes stay where they are.
 - An agent over 40 topics is reported (`OVER 40`) and nothing is cut.
 
-**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
+**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, its folder is still at a worktrees path but is no longer a git worktree (its `.git` is gone or pruned, or only build output is left), or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
 
 **Backup.** Before writing, the source folders and the repo's folders are copied to `<memory dir>.backup-<timestamp>` (for example `data/memory.backup-…`), and the command prints the path. A source folder is removed only after its notes read back; otherwise it is marked `kept`.
 

@@ -632,6 +632,19 @@ describe("memory move-worktrees", () => {
     expect(runCli(true)).toContain("worktree gone, repo taken from its path");
   });
 
+  it("skips a plain folder left at a worktree path", async () => {
+    const path = join(repo, ".claude/worktrees/x");
+    folder(join(path, "data"));
+    const from = project("x", path, { style: ["stays"] });
+
+    const result = await move();
+
+    expect(result.skipped).toMatchObject([{ agent: "alice", key: "x", path }]);
+    expect(read(from, "style")?.notes).toEqual(["stays"]);
+    expect(existsSync(join(path, "data"))).toBe(true);
+    await expect(move({ only: ["x"] })).resolves.toBeDefined();
+  });
+
   it("renames a hex key from the command line with nothing to move", () => {
     project("app-abc123", repo, { style: ["kept"] });
 

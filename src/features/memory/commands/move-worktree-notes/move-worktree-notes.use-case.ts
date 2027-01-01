@@ -80,7 +80,11 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
           const at = { ...folder, agent, path };
           if (this.folders.exists(path)) {
             const repo = this.repos.projectRepo(resolve(path));
-            return repo === resolve(path) ? [] : [{ ...at, repo }];
+            if (repo !== resolve(path)) return [{ ...at, repo }];
+            // A removed worktree whose folder, or part of it, is still there.
+            return repoFromWorktreePath(repo) === null || this.repos.isRepo(repo)
+              ? []
+              : [{ ...at, reason: "at a worktrees path, but not a git worktree" }];
           }
           const named = repoFromWorktreePath(path);
           if (named === null) {
