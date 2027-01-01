@@ -3,7 +3,7 @@
 // cannot be decided is denied. Every call and its decision is kept on the turn,
 // for the runner to hold the stream's tool steps against
 // (docs/plan/antigravity-cli/spec.md, fail-closed layer 4).
-import type { Context } from "hono";
+import type { Hono } from "hono";
 import { DecideToolUseCommand } from "../../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { HookCall, OpenTurn } from "../../../../core/engine/open-turn.ts";
 import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
@@ -53,30 +53,32 @@ async function decide(
   };
 }
 
-export async function antigravityGateHook(
-  c: Context,
+export function decideAntigravityToolUseRoute(
+  app: Hono,
   deps: AntigravityHookDeps,
-) {
-  const turn = deps.turns.get(bearer(c));
-  if (!turn) return c.json({ error: "missing or bad turn token" }, 401);
+): void {
+  app.post("/gate/antigravity", async (c) => {
+    const turn = deps.turns.get(bearer(c));
+    if (!turn) return c.json({ error: "missing or bad turn token" }, 401);
 
-  const request = DecideAntigravityToolUseRequest.parse(
-    await c.req.json().catch(() => null),
-  );
-  const reply = await decide(deps, turn, request).catch(
-    (e: unknown): Reply => ({
-      decision: "deny",
-      reason: `the gate failed: ${e instanceof Error ? e.message : String(e)}`,
-    }),
-  );
-  turn.hookCalls.push({
-    tool: request.tool,
-    key: keyArgument(request.tool, request.args ?? {}),
-    decision: reply.decision,
-  });
-  // agy runs a call only on `auto_approve`; `allow` was never probed.
-  return c.json({
-    decision: reply.decision === "allow" ? "auto_approve" : "deny",
-    reason: reply.reason,
+    const request = DecideAntigravityToolUseRequest.parse(
+      await c.req.json().catch(() => null),
+    );
+    const reply = await decide(deps, turn, request).catch(
+      (e: unknown): Reply => ({
+        decision: "deny",
+        reason: `the gate failed: ${e instanceof Error ? e.message : String(e)}`,
+      }),
+    );
+    turn.hookCalls.push({
+      tool: request.tool,
+      key: keyArgument(request.tool, request.args ?? {}),
+      decision: reply.decision,
+    });
+    // agy runs a call only on `auto_approve`; `allow` was never probed.
+    return c.json({
+      decision: reply.decision === "allow" ? "auto_approve" : "deny",
+      reason: reply.reason,
+    });
   });
 }

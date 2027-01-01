@@ -68,8 +68,8 @@ import {
   type SubscriptionRoutePorts,
   subscriptionRoutes,
 } from "./subscription/subscription.routes.ts";
-import { antigravityGateHook } from "./turn/decide-antigravity-tool-use.route.ts";
-import { gateHook } from "./turn/decide-tool-use.route.ts";
+import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-use.route.ts";
+import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */
@@ -300,14 +300,12 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   const { decideToolUse } = deps;
-  app.post("/gate", (c) => gateHook(c, { turns, decideToolUse }));
-  app.post("/gate/antigravity", (c) =>
-    antigravityGateHook(c, {
-      turns,
-      decideToolUse,
-      audit: (entry) => store.audit(entry),
-    }),
-  );
+  decideToolUseRoute(app, { turns, decideToolUse });
+  decideAntigravityToolUseRoute(app, {
+    turns,
+    decideToolUse,
+    audit: (entry) => store.audit(entry),
+  });
 
   app.all("/mcp", async (c) => {
     const turn = turns.get(bearer(c));
