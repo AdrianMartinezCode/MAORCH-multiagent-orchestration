@@ -22,6 +22,6 @@ export interface EvalsRepository {
 }
 
 // The feature adds its repositories to the store port; core never names them.
-declare module "../../../../ports/store/store.ts" {
+declare module "../../../types.ts" {
   interface FeatureRepositories extends EvalsRepository {}
 }

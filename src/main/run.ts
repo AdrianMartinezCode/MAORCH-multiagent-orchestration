@@ -15,6 +15,10 @@ import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { feedbackGatewaysModule } from "./feedback-gateways.module.ts";
 import { registryFileFor } from "./plugin-root.module.ts";
 import { type Stack, startStack } from "./stack.ts";
+import type { Store } from "./store.ts";
+
+/** A command's context, and the database `run` and `serve` start the server over. */
+export type ServerContext = CommandContext & { store: Store };
 
 /** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */
 export { systemClock, systemIds };
@@ -45,7 +49,7 @@ export type StartOptions = ClaudeOverrides & {
  * also freed when the process exits.
  */
 async function start(
-  ctx: CommandContext,
+  ctx: ServerContext,
   port: number,
   dev: StartOptions = {},
   parallel: number = DEFAULT_PARALLEL,
@@ -67,7 +71,7 @@ async function start(
 }
 
 function recoverAndStart(
-  ctx: CommandContext,
+  ctx: ServerContext,
   port: number,
   dev: StartOptions,
   parallel: number,
@@ -127,7 +131,7 @@ async function pollForever(
  * then the server closes, the same command starts again, and this one exits.
  */
 function restartWhenAsked(
-  ctx: CommandContext,
+  ctx: ServerContext,
   stack: Stack,
   release: () => void,
   drainMs = DRAIN_MS,
@@ -169,7 +173,7 @@ function restartWhenAsked(
  * page URL printed (ADR 0028).
  */
 export async function run(
-  ctx: CommandContext,
+  ctx: ServerContext,
   opts: {
     once?: boolean;
     parallel?: number;
@@ -219,7 +223,7 @@ export async function run(
  * URL has no token and stays the same across restarts (ADR 0083).
  */
 export async function serve(
-  ctx: CommandContext,
+  ctx: ServerContext,
   opts: { port: number; parallel?: number; urlFile?: string } & StartOptions,
 ): Promise<void> {
   const parallel = opts.parallel ?? DEFAULT_PARALLEL;
@@ -254,7 +258,7 @@ export async function serve(
  * without a database, and systemd restarts only one that exits.
  */
 async function endFailed(
-  ctx: CommandContext,
+  ctx: ServerContext,
   stack: Stack,
   release: () => void,
   err: unknown,

@@ -20,6 +20,7 @@ import type { ListSubscriptionsPort } from "../core/subscription/ports/in/list-s
 import type { SubscribePort } from "../core/subscription/ports/in/subscribe.port.ts";
 import type { UnsubscribePort } from "../core/subscription/ports/in/unsubscribe.port.ts";
 import type { WaitForNoticesPort } from "../core/subscription/ports/in/wait-for-notices.port.ts";
+import type { SubscriptionRepository } from "../core/subscription/ports/out/subscription.repository.ts";
 import { CheckTargetUseCase } from "../core/subscription/queries/check-target/check-target.use-case.ts";
 import { FindPendingNoticesUseCase } from "../core/subscription/queries/find-pending-notices/find-pending-notices.use-case.ts";
 import { ListSubscriptionsUseCase } from "../core/subscription/queries/list-subscriptions/list-subscriptions.use-case.ts";
@@ -27,8 +28,8 @@ import type { CreateTaskPort } from "../core/task/ports/in/create-task.port.ts";
 import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
 import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-cursor.port.ts";
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { ReadEventsSinceUseCase } from "../core/task/queries/read-events-since/read-events-since.use-case.ts";
-import type { Store } from "../ports/store/store.ts";
 
 export type SubscriptionModule = {
   subscribe: SubscribePort;
@@ -54,8 +55,10 @@ export function subscriptionModule({
 }: {
   /** From `taskLifecycleModule`. */
   findTaskChain: FindTaskChainPort;
-  store: Pick<Store, "subscriptions" | "tasks"> &
-    ConstructorParameters<typeof SqliteUnitOfWork>[0];
+  store: {
+    subscriptions: SubscriptionRepository;
+    tasks: TaskRepository;
+  } & ConstructorParameters<typeof SqliteUnitOfWork>[0];
   clock: Clock;
   /** From `agentModule`: a followed agent must exist. */
   checkAgentExists: CheckAgentExistsPort;

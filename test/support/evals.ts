@@ -5,9 +5,9 @@ import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-w
 import type { Clock } from "../../src/core/shared/clock.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
-import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { evalReportsModule } from "../../src/features/evals/eval-reports.module.ts";
 import { evalScorecardsModule } from "../../src/features/evals/eval-scorecards.module.ts";
+import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
@@ -38,7 +38,7 @@ export const evalsFeatures = ({
     loadTeams: agents.loadTeams,
     listRejectedApprovals: { execute: () => [] },
     applyTaskChanges: taskPorts(store).applyTaskChanges,
-    findTaskChain: new FindTaskChainUseCase(store.tasks),
+    findTaskChain: taskReadsModule(store.tasks).findTaskChain,
     projectRoot,
     ids,
     clock,

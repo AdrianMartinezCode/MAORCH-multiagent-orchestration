@@ -10,8 +10,8 @@ import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain
 import type { ListSubtasksPort } from "../../core/task/ports/in/list-subtasks.port.ts";
 import type { RecordTaskEventPort } from "../../core/task/ports/in/record-task-event.port.ts";
 import type { WorkflowRepository } from "../../core/workflow/ports/out/workflow.repository.ts";
-import type { FeatureRepositories } from "../../ports/store/store.ts";
 import { defineFeature } from "../adapter-types.ts";
+import type { FeatureRepositories } from "../types.ts";
 import { PLANS_CLI } from "./adapters/in/cli/find-task-plan.cli.ts";
 import { planRoutes } from "./adapters/in/http/find-task-plan.route.ts";
 import { PLAN_TOOLS } from "./adapters/in/turn/plan.tools.ts";

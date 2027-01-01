@@ -6,7 +6,7 @@
 import { dirname, join } from "node:path";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const FIXTURES = join("test", "fixtures", "plugins");

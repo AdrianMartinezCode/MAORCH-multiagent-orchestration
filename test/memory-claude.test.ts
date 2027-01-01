@@ -26,7 +26,7 @@ import {
   encodeProjectPath,
   parseIndex,
 } from "../src/features/memory/domain/model/personal-notes.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import {
   memoryDir,
   memoryOverview,

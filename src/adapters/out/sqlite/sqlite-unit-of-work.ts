@@ -1,5 +1,10 @@
 import type { UnitOfWork } from "../../../core/shared/unit-of-work.ts";
-import type { Transactional } from "../../../ports/store/store.ts";
+
+/** Runs several writes as one: they commit or roll back together. */
+export interface Transactional {
+  /** Runs `fn` in one transaction; everything in it commits or rolls back together. */
+  transaction<T>(fn: () => T): T;
+}
 
 export class SqliteUnitOfWork implements UnitOfWork {
   constructor(private readonly store: Transactional) {}

@@ -24,6 +24,7 @@ import { externalCallerModule } from "../src/main/external-caller.module.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
 import { questionModule } from "../src/main/question.module.ts";
+import { readsModule } from "../src/main/reads.module.ts";
 import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
 import { requestApproval } from "../test/support/seed-approval.ts";
 import { seedEvals } from "./seed-evals.ts";
@@ -188,16 +189,25 @@ function turn(
 
 // No listeners while seeding: the commits' events reach nobody.
 const events = new EventBus();
+const reads = readsModule(store);
 const message = messageModule({
   store,
+  reads,
   events,
   clock: systemClock,
   ids: systemIds,
 });
 const tasks = {
-  ...taskLifecycleModule({ store, events, clock: systemClock, message }),
+  ...taskLifecycleModule({
+    store,
+    reads,
+    events,
+    clock: systemClock,
+    message,
+  }),
   ...questionModule({
     store,
+    reads,
     events,
     clock: systemClock,
     message,

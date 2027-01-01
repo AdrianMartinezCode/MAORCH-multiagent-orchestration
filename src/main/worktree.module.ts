@@ -81,19 +81,36 @@ export function worktreeSweepModule({
   };
 }
 
+/** Whether a run was kept after a timeout: the list and the sweep both ask it. */
+export function keptAfterTimeoutModule({
+  findThreadTask,
+  listTaskEventsOfType,
+}: {
+  findThreadTask: FindThreadTaskPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
+}): { checkKeptAfterTimeout: CheckKeptAfterTimeoutPort } {
+  return {
+    checkKeptAfterTimeout: new CheckKeptAfterTimeoutUseCase(
+      findThreadTask,
+      listTaskEventsOfType,
+    ),
+  };
+}
+
 /** The list of instances, over the worktrees of `worktreesDir`. */
 export function worktreeListModule({
   worktreesDir,
   listSpecs,
   findThreadTask,
   listThreadMessages,
-  listTaskEventsOfType,
+  checkKeptAfterTimeout,
 }: {
   worktreesDir: string;
   listSpecs: ListAgentSpecsPort;
   findThreadTask: FindThreadTaskPort;
   listThreadMessages: ListThreadMessagesPort;
-  listTaskEventsOfType: ListTaskEventsOfTypePort;
+  /** From `keptAfterTimeoutModule`. */
+  checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
 }): { listWorktrees: ListWorktreesPort } {
   return {
     listWorktrees: new ListWorktreesUseCase(
@@ -101,7 +118,7 @@ export function worktreeListModule({
       listSpecs,
       findThreadTask,
       listThreadMessages,
-      new CheckKeptAfterTimeoutUseCase(findThreadTask, listTaskEventsOfType),
+      checkKeptAfterTimeout,
     ),
   };
 }
@@ -111,14 +128,15 @@ export function worktreeModule({
   findTaskChain,
   listSubtasks,
   listRecentTasks,
-  listTaskEventsOfType,
+  checkKeptAfterTimeout,
   listThreadMessages,
 }: {
   findThreadTask: FindThreadTaskPort;
   findTaskChain: FindTaskChainPort;
   listSubtasks: ListSubtasksPort;
   listRecentTasks: ListRecentTasksPort;
-  listTaskEventsOfType: ListTaskEventsOfTypePort;
+  /** From `keptAfterTimeoutModule`. */
+  checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
   listThreadMessages: ListThreadMessagesPort;
 }): WorktreeModule {
   return {
@@ -136,9 +154,6 @@ export function worktreeModule({
       listSubtasks,
       listThreadMessages,
     ),
-    checkKeptAfterTimeout: new CheckKeptAfterTimeoutUseCase(
-      findThreadTask,
-      listTaskEventsOfType,
-    ),
+    checkKeptAfterTimeout,
   };
 }

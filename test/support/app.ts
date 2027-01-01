@@ -25,10 +25,13 @@ import {
 } from "../../src/main/gate.module.ts";
 import { threadReadsModule } from "../../src/main/message.module.ts";
 import { metricsModule } from "../../src/main/metrics.module.ts";
+import type { Store } from "../../src/main/store.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
-import { worktreeListModule } from "../../src/main/worktree.module.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import {
+  keptAfterTimeoutModule,
+  worktreeListModule,
+} from "../../src/main/worktree.module.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
@@ -116,7 +119,7 @@ export function createApp({
         deps.worktreesDir ?? defaultWorktreesDir(entities.agentsDir),
       listSpecs: entities.agents.listSpecs,
       findThreadTask: tasks.findThreadTask,
-      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      ...keptAfterTimeoutModule(tasks),
       ...threadReadsModule(deps.store),
     }),
     features: featureUseCases({

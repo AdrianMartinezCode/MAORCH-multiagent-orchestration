@@ -2,10 +2,7 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { listTeamsCli } from "../adapters/in/cli/agent/list-teams.cli.ts";
 import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
-import {
-  type CommandContext,
-  UsageError,
-} from "../adapters/in/cli/commands.ts";
+import { UsageError } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
 import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
@@ -55,10 +52,12 @@ import {
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule, registryFileFor } from "./plugin-root.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
+import { readsModule } from "./reads.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
   run,
+  type ServerContext,
   serve,
   systemClock,
   systemIds,
@@ -71,7 +70,11 @@ import {
   taskReadsModule,
 } from "./task-lifecycle.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { sweepReportModule, worktreeSweepModule } from "./worktree.module.ts";
+import {
+  keptAfterTimeoutModule,
+  sweepReportModule,
+  worktreeSweepModule,
+} from "./worktree.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -247,8 +250,10 @@ export async function main(
   const store = new SqliteStore(values.db, limits);
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
+  const reads = readsModule(store);
   const message = messageModule({
     store,
+    reads,
     events,
     clock: systemClock,
     ids: systemIds,
@@ -260,6 +265,7 @@ export async function main(
   });
   const question = questionModule({
     store,
+    reads,
     events,
     clock: systemClock,
     message,
@@ -267,6 +273,7 @@ export async function main(
   });
   const lifecycle = taskLifecycleModule({
     store,
+    reads,
     events,
     clock: systemClock,
     message,
@@ -278,6 +285,7 @@ export async function main(
   };
   const approvals = approvalModule({
     store,
+    reads,
     events,
     clock: systemClock,
     ids: systemIds,
@@ -301,7 +309,7 @@ export async function main(
     );
     return started;
   };
-  const ctx: CommandContext = {
+  const ctx: ServerContext = {
     store,
     tasks,
     approvals,
@@ -549,9 +557,11 @@ async function worktreesCommand(
     store = openReadOnlyStore(values.db);
     const threadReads = threadReadsModule(store);
     const entities = entitiesOf(values.agents, values.db, io, values.memory);
+    const taskReads = taskReadsModule(store.tasks);
     const ctx = {
       ...worktreeSweepModule({
-        ...taskReadsModule(store.tasks),
+        ...taskReads,
+        ...keptAfterTimeoutModule(taskReads),
         ...threadReads,
         listSpecs: entities.agents.listSpecs,
         worktreesDir:
@@ -619,7 +629,7 @@ async function taskDeps(
     externalCallers,
     entities,
     features,
-  }: Pick<CommandContext, "store" | "features"> & {
+  }: Pick<ServerContext, "store" | "features"> & {
     approvals: FeatureDeps["approvals"];
     externalCallers: ExternalCallerModule;
     tasks: TaskLifecycleModule & QuestionModule & CancellingModule;

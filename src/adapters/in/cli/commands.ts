@@ -10,11 +10,8 @@ import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/l
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
-import type { Store } from "../../../ports/store/store.ts";
 
 export type CommandContext = {
-  /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
-  store: Store;
   /** The task's use cases a command needs; `serve`'s stack builds its own. */
   tasks: {
     applyTaskChanges: ApplyTaskChangesPort;

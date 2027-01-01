@@ -24,7 +24,7 @@ import {
   checkTopic,
   sanitizeKey,
 } from "../src/features/memory/domain/model/topic-name.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import {
   type MemoryToolContext,
   memoryDir,

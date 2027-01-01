@@ -22,7 +22,7 @@ import {
   dispatcherProcess,
   nativeRunnerModule,
 } from "../src/main/engine.module.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";

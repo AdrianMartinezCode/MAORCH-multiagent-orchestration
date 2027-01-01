@@ -45,8 +45,10 @@ import {
   pluginModule,
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
-import type { FeatureUseCases } from "../features/types.ts";
-import type { FeatureRepositories } from "../ports/store/store.ts";
+import type {
+  FeatureRepositories,
+  FeatureUseCases,
+} from "../features/types.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
 import { messageReadsModule } from "./message.module.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";

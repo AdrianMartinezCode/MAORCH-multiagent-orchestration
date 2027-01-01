@@ -15,13 +15,13 @@ import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts
 import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
-import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { GetMetricsPort } from "../../../core/metrics/ports/in/get-metrics.port.ts";
 import type { ListMetricsTurnsPort } from "../../../core/metrics/ports/in/list-metrics-turns.port.ts";
 import type { FindModelKindPort } from "../../../core/model/ports/in/find-model-kind.port.ts";
 import type { GetModelCatalogPort } from "../../../core/model/ports/in/get-model-catalog.port.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
+import type { DbTableReader } from "../../../core/shared/db-table.reader.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { EventSubscriber } from "../../../core/shared/event.subscriber.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
@@ -42,7 +42,6 @@ import type {
   FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -72,12 +71,11 @@ import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-us
 import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
-/** What the page and the API still read of the store: the audit, the tasks, a thread's messages and the database tab's tables. */
-export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
-  Repositories,
-  "tasks" | "dbTables"
-> &
-  Pick<ThreadReader, "threadMessages">;
+/** What the page and the API still read of the store: the audit and the database tab's tables. */
+export type AppStore = {
+  audit: (entry: AuditEntry) => void;
+  dbTables: DbTableReader;
+};
 
 export type AppDeps = {
   store: AppStore;

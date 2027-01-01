@@ -47,7 +47,6 @@ import type { ReactionReaderGateway } from "../features/feedback/ports/out/react
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
 import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
-import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import {
@@ -77,13 +76,19 @@ import { metricsModule } from "./metrics.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
+import { readsModule } from "./reads.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
+import type { Store } from "./store.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { worktreeListModule, worktreeSweepModule } from "./worktree.module.ts";
+import {
+  keptAfterTimeoutModule,
+  worktreeListModule,
+  worktreeSweepModule,
+} from "./worktree.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -171,10 +176,12 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const warn =
     opts.warn ?? ((line: string) => process.stderr.write(`${line}\n`));
   const events = new EventBus();
-  const message = messageModule({ store, events, clock, ids });
+  const reads = readsModule(store);
+  const message = messageModule({ store, reads, events, clock, ids });
   const externalCallers = externalCallerModule({ store, clock, ids });
   const lifecycle = taskLifecycleModule({
     store,
+    reads,
     events,
     clock,
     message,
@@ -272,11 +279,19 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       events,
     }),
-    ...questionModule({ store, events, clock, message, externalCallers }),
+    ...questionModule({
+      store,
+      reads,
+      events,
+      clock,
+      message,
+      externalCallers,
+    }),
     ...cancellingModule({ ...lifecycle, store, cancels, events }),
   };
   const approvals = approvalModule({
     store,
+    reads,
     events,
     clock,
     ids,
@@ -344,6 +359,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     agentsDir,
   });
   const threadReads = threadReadsModule(store);
+  const kept = keptAfterTimeoutModule(tasks);
   const app = createApp({
     store,
     features,
@@ -363,7 +379,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       worktreesDir,
       listSpecs: entities.agents.listSpecs,
       findThreadTask: tasks.findThreadTask,
-      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      ...kept,
       ...threadReads,
     }),
     token,
@@ -503,6 +519,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.sweep &&
     worktreeSweepModule({
       ...tasks,
+      ...kept,
       ...threadReads,
       listSpecs: entities.agents.listSpecs,
       worktreesDir,

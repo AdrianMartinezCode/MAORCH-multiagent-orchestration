@@ -7,7 +7,7 @@ import {
   type PlanStep,
   revisePlan,
 } from "../src/features/plans/domain/model/plan.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Store } from "../src/main/store.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const WF = "adaptive-change";

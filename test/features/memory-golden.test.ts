@@ -21,7 +21,7 @@ import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import type { Store } from "../../src/main/store.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";

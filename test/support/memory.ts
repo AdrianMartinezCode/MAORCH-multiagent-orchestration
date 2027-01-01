@@ -50,7 +50,7 @@ import { GetMemoryOverviewUseCase } from "../../src/features/memory/queries/get-
 import { RecallPersonalNoteUseCase } from "../../src/features/memory/queries/recall-personal-note/recall-personal-note.use-case.ts";
 import { RecallTopicUseCase } from "../../src/features/memory/queries/recall-topic/recall-topic.use-case.ts";
 import type { TurnContext } from "../../src/features/types.ts";
-import type { Repositories, Store } from "../../src/ports/store/store.ts";
+import type { Store } from "../../src/main/store.ts";
 
 const projectRepos = new GitProjectRepoReader();
 const topics = new FsTopicRepository(projectRepos);
@@ -81,14 +81,14 @@ export const noteId = (
 ) => noteIdOf((t) => topics.digest(t), agent, scope, project, topic, text);
 
 export const projectOf = (
-  store: Pick<Repositories, "tasks">,
+  store: Pick<Store, "tasks">,
   spec: Pick<AgentSpec, "id" | "workspace">,
   thread: string,
 ) => workspaceOf(store.tasks.ofThread(thread), spec)?.repo ?? null;
 
 export type MemoryToolContext = {
   spec: Pick<AgentSpec, "id" | "workspace">;
-  store: Pick<Repositories, "tasks">;
+  store: Pick<Store, "tasks">;
   thread: string;
   tag?: string;
   memoryRoot: string;
@@ -193,10 +193,7 @@ export function memoryOverview({
   ).execute(new GetMemoryOverviewQuery(root));
 }
 
-export const knownKeys = (
-  store: Pick<Repositories, "tasks">,
-  specs: AgentSpec[],
-) =>
+export const knownKeys = (store: Pick<Store, "tasks">, specs: AgentSpec[]) =>
   repoKeys(
     knownRepos(
       store.tasks.list({ limit: 1_000_000 }),
@@ -215,7 +212,7 @@ export function planImport(agentDir: string, keys: Map<string, string>) {
 export function applyImport(
   agentMemDir: string,
   agentDir: string,
-  store: Pick<Repositories, "tasks">,
+  store: Pick<Store, "tasks">,
   repository: FsTopicRepository = topics,
 ) {
   const id = basename(agentMemDir);

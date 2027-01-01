@@ -21,13 +21,16 @@ import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
-import type { Repositories } from "../ports/store/store.ts";
+import type { SessionRepository } from "../core/turn/ports/out/session.repository.ts";
 
 export type HeadlessRunnerModuleDeps = {
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    Pick<MessageQueue, "fail" | "get"> &
-    Pick<Repositories, "tasks" | "sessions">;
+    Pick<MessageQueue, "fail" | "get"> & {
+      tasks: TaskRepository;
+      sessions: SessionRepository;
+    };
   tasks: { commitTurn: CommitTurnPort; releaseTurn: ReleaseTurnPort };
   turns: OpenTurnRegistry;
   clock: Clock;

@@ -2,8 +2,10 @@
 // event bus, with those of the approvals and questions it dismisses. The task
 // lifecycle module takes them, so this one is built first.
 
+import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { DismissApprovalsUseCase } from "../core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
+import type { ApprovalRepository } from "../core/approval/ports/out/approval.repository.ts";
 import { ListOpenApprovalsUseCase } from "../core/approval/queries/list-open-approvals/list-open-approvals.use-case.ts";
 import type { AgentUseCases } from "../core/engine/entity-use-cases.ts";
 import { AnnounceEndedThreadsUseCase } from "../core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
@@ -35,16 +37,16 @@ import { FindMessageUseCase } from "../core/message/queries/find-message/find-me
 import { GetThreadContextUseCase } from "../core/message/queries/get-thread-context/get-thread-context.use-case.ts";
 import { ListThreadMessagesUseCase } from "../core/message/queries/list-thread-messages/list-thread-messages.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
-import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { QuestionRepository } from "../core/question/ports/out/question.repository.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
 import type { CheckThreadVisiblePort } from "../core/task/ports/in/check-thread-visible.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { CheckThreadEndedUseCase } from "../core/task/queries/check-thread-ended/check-thread-ended.use-case.ts";
 import { CheckThreadVisibleUseCase } from "../core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
-import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
-import type { Store } from "../ports/store/store.ts";
+import type { Reads } from "./reads.module.ts";
 import { type ThreadModule, threadModule } from "./thread.module.ts";
 
 export type MessageModule = {
@@ -127,11 +129,20 @@ export function messageEntries({
 
 export function messageModule({
   store,
+  reads,
   events,
   clock,
   ids,
 }: {
-  store: Store;
+  store: MessageQueue &
+    ThreadReader &
+    Transactional & {
+      tasks: TaskRepository;
+      approvals: ApprovalRepository;
+      questions: QuestionRepository;
+    };
+  /** From `readsModule`, over the same store. */
+  reads: Pick<Reads, "getTask" | "listPendingQuestions">;
   events: EventPublisher;
   clock: Clock;
   ids: IdGenerator;
@@ -150,7 +161,7 @@ export function messageModule({
     checkThreadEnded,
     checkThreadVisible: new CheckThreadVisibleUseCase(
       checkThreadEnded,
-      new GetTaskUseCase(tasks),
+      reads.getTask,
     ),
     dismissThreadWaits,
     endThread: new EndThreadUseCase(store, dismissThreadWaits),
@@ -158,7 +169,7 @@ export function messageModule({
     dismissAllStaleWaits: new DismissAllStaleWaitsUseCase(
       new SqliteUnitOfWork(store),
       new ListOpenApprovalsUseCase(approvals),
-      new ListPendingQuestionsUseCase(questions),
+      reads.listPendingQuestions,
       dismissStaleWaits,
     ),
     announceEndedThreads: new AnnounceEndedThreadsUseCase(events),

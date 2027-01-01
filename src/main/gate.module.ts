@@ -20,9 +20,13 @@ import type { ReevaluateDecisionPort } from "../core/gate/ports/in/reevaluate-de
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AgentRuleReader } from "../core/gate/ports/out/agent-rule.reader.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
+import type { AuditLogReader } from "../core/gate/ports/out/audit-log.reader.ts";
+import type { DecisionReader } from "../core/gate/ports/out/decision.reader.ts";
 import type { ExplainedActionPolicy } from "../core/gate/ports/out/explained-action.policy.ts";
+import type { GateTraceRepository } from "../core/gate/ports/out/gate-trace.repository.ts";
 import type { ReachReader } from "../core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../core/gate/ports/out/rule.reader.ts";
+import type { TraceSettingsRepository } from "../core/gate/ports/out/trace-settings.repository.ts";
 import { CompareActionsUseCase } from "../core/gate/queries/compare-actions/compare-actions.use-case.ts";
 import { ExplainActionUseCase } from "../core/gate/queries/explain-action/explain-action.use-case.ts";
 import { FindAffectedAgentsUseCase } from "../core/gate/queries/find-affected-agents/find-affected-agents.use-case.ts";
@@ -37,7 +41,6 @@ import { ListRulesUseCase } from "../core/gate/queries/list-rules/list-rules.use
 import { ReadDecisionTraceUseCase } from "../core/gate/queries/read-decision-trace/read-decision-trace.use-case.ts";
 import { ReevaluateDecisionUseCase } from "../core/gate/queries/reevaluate-decision/reevaluate-decision.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
-import type { Repositories } from "../ports/store/store.ts";
 
 export function gateModule({
   gate,
@@ -102,10 +105,12 @@ export function gateQueriesModule({
   clock,
   engine,
 }: {
-  store: Pick<
-    Repositories,
-    "logReader" | "decisions" | "gateTraces" | "traceSettings"
-  >;
+  store: {
+    logReader: AuditLogReader;
+    decisions: DecisionReader;
+    gateTraces: GateTraceRepository;
+    traceSettings: TraceSettingsRepository;
+  };
   clock: Pick<Clock, "now">;
   engine: { explained: ExplainedActionPolicy; rules: RuleReader } | null;
 }): GateQueriesModule {
@@ -130,7 +135,7 @@ export function gateQueriesModule({
   return {
     ...base,
     rules: {
-      explainAction: new ExplainActionUseCase(explained),
+      ...explainActionModule(explained),
       compareActions: new CompareActionsUseCase(explained, rules),
       listRules: new ListRulesUseCase(rules),
       findRuleEntity: new FindRuleEntityUseCase(rules),

@@ -19,7 +19,7 @@ export interface ReactionReadRepository {
   callsToday(dayUtc: string): number;
 }
 
-declare module "../../../../ports/store/store.ts" {
+declare module "../../../types.ts" {
   interface FeatureRepositories {
     readonly reactionReads: ReactionReadRepository;
   }

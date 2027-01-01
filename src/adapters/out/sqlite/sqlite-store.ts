@@ -4,6 +4,7 @@ import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
+import type { AuditLog } from "../../../core/gate/ports/out/audit.log.ts";
 import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
 import type { TraceSettingsRepository } from "../../../core/gate/ports/out/trace-settings.repository.ts";
 import type {
@@ -16,6 +17,8 @@ import type {
   ThreadSummary,
   ThreadTurnMetrics,
 } from "../../../core/message/domain/model/thread.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { QuestionRepository } from "../../../core/question/ports/out/question.repository.ts";
 import type { ScheduleRepository } from "../../../core/schedule/ports/out/schedule.repository.ts";
 import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
@@ -24,7 +27,7 @@ import type { SessionRepository } from "../../../core/turn/ports/out/session.rep
 import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
-import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
+import type { FeatureRepositories } from "../../../features/types.ts";
 import { repairSteps } from "./compact-steps.ts";
 import {
   listThreads,
@@ -52,6 +55,7 @@ import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteTraceSettingsRepository } from "./sqlite-trace-settings.repository.ts";
 import { SqliteTurnReader } from "./sqlite-turn.reader.ts";
 import { SqliteTurnRepository } from "./sqlite-turn.repository.ts";
+import type { Transactional } from "./sqlite-unit-of-work.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -85,8 +89,9 @@ export function openReadOnlyStore(path: string) {
 // the class their types without naming a feature.
 export interface SqliteStore extends FeatureRepositories {}
 
-// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: see above
-export class SqliteStore implements Store {
+export class SqliteStore
+  implements MessageQueue, AuditLog, Transactional, ThreadReader
+{
   private readonly db: Database.Database;
   readonly maxAttempts: number;
   readonly approvals: ApprovalRepository;
