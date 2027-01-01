@@ -250,7 +250,9 @@ describe("conditionHolds", () => {
     ["an output of a node with none", { node: "ghost", output: "score" }],
     ["an output not given", { node: "dev", output: "ghost" }],
     ["an output named constructor", { node: "dev", output: "constructor" }],
-  ])("makes every comparison false for %s", (_name, ref) => {
+  ])("makes empty true and all else false for %s", (_name, ref) => {
+    expect(holds({ op: "empty", ref })).toBe(true);
+    expect(holds({ not: { op: "empty", ref } })).toBe(false);
     const comparisons: Condition[] = [
       { op: "eq", ref, value: "x" },
       { op: "ne", ref, value: "x" },
@@ -259,7 +261,6 @@ describe("conditionHolds", () => {
       { op: "lt", ref, value: 0 },
       { op: "lte", ref, value: 0 },
       { op: "in", ref, value: ["x"] },
-      { op: "empty", ref },
     ];
     for (const comparison of comparisons) {
       expect(holds(comparison)).toBe(false);

@@ -5,6 +5,11 @@ import type { GraphValue } from "./graph.ts";
 const DOUBLE_BRACES = /\{\{([\s\S]*?)\}\}/g;
 const NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
+/** Whether instructions can name a parameter so. */
+export function isParameterName(name: string): boolean {
+  return NAME.test(name);
+}
+
 /** The parameters a text names, each once, in the order of their first use. */
 export function templateReferences(text: string): readonly string[] {
   const names = [...text.matchAll(DOUBLE_BRACES)].map((m) => m[1] ?? "");
