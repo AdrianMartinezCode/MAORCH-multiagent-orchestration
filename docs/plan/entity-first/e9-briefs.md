@@ -195,6 +195,19 @@ For all four:
 - Typecheck with `pnpm typecheck` (both halves). Not `test/gate-trace-golden*` or `test/gate-trace-cost.test.ts`.
 - 5a: `since.ts` and `eval-role.ts` are partly there from the wiring; `find-target` exists; `OpenReportCommand` already takes the refusal as `investigationRefusal`, keep that. `buildScorecard` uses a copy of the week calculation that `domain/model/iso-week.ts` has: use that one.
 
+### 4b: wiring labels and labelling
+
+Check first that `src/features/evals/commands/dispatch-labelling/` and `src/features/evals/eval-reports.module.ts` exist; if not, you are on a wrong base: stop and say so. "For both" of "Wiring slices 2 and 3" holds here too.
+
+1. **Module**: `eval-labels.module.ts` beside the other two, joined by `evalsModule` as `features.evals.{labels,labelling}`. No use case is built twice: what another part already builds (`getEvalItem`) is handed over by `evalsModule`, not made again.
+2. **Turn tools**: `adapters/in/turn/label.tools.ts` with `get_label_item`, `submit_label`, `list_label_queue` and `get_calibration`. `prepare` asks `check-label-answer` or `get-label-item`, and a `DomainError` there is the refusal; `execute` maps it to `error: <text>`. What `submit_label` answers stays word for word. The order of the tools in the list does not change.
+3. **Routes and commands**: the six routes of labels, labelling and calibration; the commands `label`, `calibration` and `labelling` (list, on, off, run), one file each, flags from `flags.cli.ts`. A refusal keeps today's status, body, text and exit code.
+4. **Timer**: `adapters/in/timer/labelling.ts` keeps the clock, the first round at the start and the line it logs, and asks `dispatch-labelling`.
+5. **Delete** `setLabelDeps`, `label-tools.ts`, `label-deps.ts`, `app/{labels,labelling}.ts`, the re-exporting `domain/model/labelling.ts`, and of `app/{item,trace}.ts` what nothing calls any more. If scorecards or self measures (slice 5) still need one of these, leave only that and name it.
+6. The use cases of 4a have these gaps to check while you wire: the dispatcher's rubric lookup reads files again for each job; that is fine, but say so if a test counted reads.
+
+Leave `app/{runner,run-end,judge,sample,service}.ts`, `ports/runner.ts` and the system adapters, and everything of scorecards, signals and self measures.
+
 ### Old runner code (after wiring A)
 
 Nothing reaches it any more but tests and two reads. Delete `app/{runner,run-end,judge,sample,service}.ts`, `ports/runner.ts` and `adapters/out/system/{runner-ports,service}.ts`. Before that: `team-tools.ts` and `cli.ts` take the cases for the self measures from `FsCaseRepository` instead of `loadAllCases`; `adapters/out/git/{cases-at,eval-git,workspaces}.ts` take their types from `ports/out` or `domain/model`. The tests `runner`, `runner-judge`, `runner-service`, `sample`, `service`, `service-wiring` and what `external.test.ts` still takes from the old code move to the use cases: every case stays covered, no expectation weakened; a file whose every case already exists in `test/core/evals/` may go, with a table of old case to new case in your report. Labels and scorecards are other tasks' work: leave `app/{item,trace,labels,labelling,field,view,scorecard,signals,self-measures,task-sample,profiles,render}.ts`.
