@@ -6,8 +6,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { GitTaskBranchReader } from "../src/adapters/out/git/git-task-branch.reader.ts";
+import { ensureWorktree, git } from "../src/adapters/out/git/worktree.ts";
+import { DEFAULT_TIMEOUT_MS } from "../src/adapters/out/headless/default-timeout.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
+import {
+  RESUME_NOTE,
+  TURN_TIMEOUT_MS,
+} from "../src/core/task/domain/model/task-timeout.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
@@ -79,7 +85,11 @@ const finishes: Step = (m) => {
  * A dispatcher whose runner plays `steps` for the writer's deliveries, the
  * last one for every delivery after; other agents' messages just complete.
  */
-function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
+function setup(
+  steps: Step[],
+  taskLimits: Record<string, number> = {},
+  tasks = taskPorts(h.store),
+) {
   const ids = ["writer", "lead"];
   const agents = new Map(
     ids.map((id) => [id, new Agent({ dir: h.writeAgent(id, []) })]),
@@ -101,9 +111,10 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
   const dispatcher = dispatcherProcess({
     clock: systemClock,
     store: h.store,
-    tasks: taskPorts(h.store),
+    tasks,
     agents: (id) => agents.get(id),
-    runners: { native },
+    // `claude-cli` too: a test may make the writer a Claude agent.
+    runners: { native, "claude-cli": native },
     gate: prolog(join(h.root, "agents")).gate,
     taskLimits: () => taskLimits,
   });
@@ -324,6 +335,195 @@ describe("a timed-out turn is resumed once", () => {
     });
     expect(inbox("lead").at(-1)).toBe(
       `Task ${task.id} (writer) failed: model down`,
+    );
+  });
+});
+
+describe("the resume note", () => {
+  it("takes its time limit from the runners' turn timer", () => {
+    expect(TURN_TIMEOUT_MS).toBe(15 * 60 * 1000);
+    expect(DEFAULT_TIMEOUT_MS).toBe(TURN_TIMEOUT_MS);
+  });
+
+  it.each([
+    ["how long the turn ran", "stopped after 15 minutes"],
+    ["that a second stop fails the task", "second stop fails the task"],
+    ["not to start a full test run", "do not start a full test run"],
+    [
+      "to report now and name what was not run",
+      "report now and say what you did not run",
+    ],
+  ])("says %s", (_, words) => {
+    expect(RESUME_NOTE).toContain(words);
+  });
+});
+
+/** Writes a Claude agent with these frontmatter lines and returns its id. */
+function claudeAgent(id: string, ...lines: string[]) {
+  const dir = join(h.root, "agents", id);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "agent.md"),
+    `---\n${["route: claude-code", ...lines].join("\n")}\n---\nWork.\n`,
+  );
+  // A config the loader refuses fails the arrange, not the reader under test.
+  specOf(id);
+  return id;
+}
+
+const specOf = (id: string) =>
+  new Agent({
+    dir: join(h.root, "agents", id),
+    memoryRoot: join(h.root, "data", "memory"),
+  }).load();
+
+/** Commits in `dir`; returns the commit as the reader lists it. */
+function commit(dir: string, subject: string) {
+  const who = ["-c", "user.email=t@t", "-c", "user.name=t"];
+  git(dir, [...who, "commit", "--allow-empty", "-qm", subject]);
+  return `${git(dir, ["rev-parse", "--short", "HEAD"])} ${subject}`;
+}
+
+describe("the branch of a task's agent, read from git", () => {
+  const repo = () => join(h.root, "repo");
+  const worktrees = () => join(h.root, "data", "worktrees");
+  beforeEach(() => {
+    gitRepo(repo());
+  });
+
+  const taskFor = (agent: string, workspace?: string) =>
+    seedTask(h.store.tasks, {
+      agent,
+      requestedBy: "human",
+      input: "x",
+      ...(workspace && { workspace }),
+    });
+  const instantiated = () =>
+    claudeAgent("res", "workspace: repo", "kind: instantiated");
+  const unmerged = (task: ReturnType<typeof taskFor>) =>
+    new GitTaskBranchReader(specOf).unmerged(task);
+
+  it("lists the per-thread branch's commits, newest first", () => {
+    const task = taskFor(instantiated());
+    const dir = ensureWorktree("res", repo(), worktrees(), task.thread);
+    const first = commit(dir, "first");
+    const second = commit(dir, "second");
+
+    expect(unmerged(task)).toEqual({
+      branch: `agent/res@task@${task.id}`,
+      commits: [second, first],
+      total: 2,
+    });
+  });
+
+  it("lists at most 10 commits and counts them all", () => {
+    const task = taskFor(instantiated());
+    const dir = ensureWorktree("res", repo(), worktrees(), task.thread);
+    const all = Array.from({ length: 12 }, (_, i) => commit(dir, `c${i}`));
+
+    const found = unmerged(task);
+    expect(found?.commits).toEqual(all.reverse().slice(0, 10));
+    expect(found?.total).toBe(12);
+  });
+
+  it("is null when the branch has no new commit", () => {
+    const task = taskFor(instantiated());
+    ensureWorktree("res", repo(), worktrees(), task.thread);
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null when the repo has already merged the branch's commits", () => {
+    const task = taskFor(instantiated());
+    const dir = ensureWorktree("res", repo(), worktrees(), task.thread);
+    commit(dir, "first");
+    git(repo(), ["merge", "-q", `agent/res@task@${task.id}`]);
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null when the branch was never created", () => {
+    expect(unmerged(taskFor(instantiated()))).toBeNull();
+  });
+
+  it("reads agent/<agent> for a persistent agent in its default workspace", () => {
+    const task = taskFor(claudeAgent("dev", "workspace: repo"));
+    const first = commit(
+      ensureWorktree("dev", repo(), worktrees()),
+      "on the agent's branch",
+    );
+
+    expect(unmerged(task)).toEqual({
+      branch: "agent/dev",
+      commits: [first],
+      total: 1,
+    });
+  });
+
+  it("reads the per-thread branch of a persistent agent when the task names a workspace", () => {
+    const other = gitRepo(join(h.root, "other"));
+    const task = taskFor(claudeAgent("dev", "workspace: repo"), other);
+    const first = commit(
+      ensureWorktree("dev", other, worktrees(), task.thread),
+      "in the named folder",
+    );
+
+    expect(unmerged(task)).toEqual({
+      branch: `agent/dev@task@${task.id}`,
+      commits: [first],
+      total: 1,
+    });
+  });
+
+  it("is null for an agent with no workspace", () => {
+    // `workspaces` only: no default one, and this task names none.
+    const task = taskFor(claudeAgent("dev", "workspaces: [repo]"));
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null for an agent with worktree: false", () => {
+    const task = taskFor(
+      claudeAgent("dev", "workspace: repo", "worktree: false"),
+    );
+    commit(ensureWorktree("dev", repo(), worktrees()), "left from before");
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null, without throwing, when the workspace is not a git repo", () => {
+    mkdirSync(join(h.root, "plain"));
+    const task = taskFor(claudeAgent("dev", "workspace: plain"));
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null, without throwing, when the agent cannot be read", () => {
+    const task = taskFor("res");
+    const reader = new GitTaskBranchReader(() => {
+      throw new Error("broken agent.md");
+    });
+    expect(reader.unmerged(task)).toBeNull();
+  });
+});
+
+describe("a task that timed out twice says where its work is", () => {
+  it("the caller reads the failure with the task's branch and its commit", async () => {
+    const repo = gitRepo(join(h.root, "repo"));
+    const tasks = taskPorts(
+      h.store,
+      undefined,
+      undefined,
+      new GitTaskBranchReader(specOf),
+    );
+    const { dispatcher } = setup([timesOut], {}, tasks);
+    claudeAgent("writer", "workspace: repo", "kind: instantiated");
+    const { task } = startTask("lead");
+    const worktrees = join(h.root, "data", "worktrees");
+    const done = commit(
+      ensureWorktree("writer", repo, worktrees, task.thread),
+      "draft the intro",
+    );
+
+    await dispatcher.runUntilIdle();
+
+    expect(inbox("lead").at(-1)).toBe(
+      `Task ${task.id} (writer) failed: timed out twice: ${TIMEOUT}\nBranch agent/writer@task@${task.id} has 1 commit its base does not have:\n- ${done}`,
     );
   });
 });

@@ -4,6 +4,7 @@ import {
   efficiencyChange,
   heatBucket,
   profileProblem,
+  rateFrom,
   repoRelative,
   signed,
   sinceOf,
@@ -38,6 +39,12 @@ describe("tileText (checks 3 and 4)", () => {
       sub: "No ratings yet (n 0)",
     });
     expect(tileText(rate(0, 0), "success").sub).toBe("No tasks yet (n 0)");
+  });
+  it("says there are no verdicts yet for verified with no data", () => {
+    expect(tileText(rateFrom(0, 0), "verified")).toEqual({
+      value: "—",
+      sub: "No verdicts yet (n 0)",
+    });
   });
 });
 

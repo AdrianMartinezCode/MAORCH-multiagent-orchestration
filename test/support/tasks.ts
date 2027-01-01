@@ -35,6 +35,7 @@ import { CreateTaskCommand } from "../../src/core/task/commands/create-task/crea
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
+import type { TaskBranchReader } from "../../src/core/task/ports/out/task-branch.reader.ts";
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
@@ -76,6 +77,8 @@ export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
+  // Without one, the module's own: no test of the rest names a branch.
+  taskBranches?: TaskBranchReader,
 ): TaskLifecycleModule &
   QuestionModule &
   EngineModule &
@@ -87,7 +90,13 @@ export const taskPorts = (
     ids: systemIds,
   });
   const tasks = {
-    ...taskLifecycleModule({ store, events, clock, message }),
+    ...taskLifecycleModule({
+      store,
+      events,
+      clock,
+      message,
+      ...(taskBranches && { taskBranches }),
+    }),
     ...questionModule({ store, events, clock, message, externalCallers }),
   };
   return {
