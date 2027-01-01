@@ -112,9 +112,12 @@ async function sweep(count: number) {
   );
 }
 
-/** A report line of an earlier sweep in the repo of common dir `commonDir`. */
-const earlier = (commonDir: string) =>
-  writeFileSync(reportPath, `${JSON.stringify({ repo: commonDir })}\n`);
+/** The report of earlier sweeps, one line for each set of fields. */
+const earlier = (...lines: object[]) =>
+  writeFileSync(
+    reportPath,
+    lines.map((line) => `${JSON.stringify(line)}\n`).join(""),
+  );
 
 describe("the first sweep of a repo", () => {
   it("removes at most 10 items in a repo the report does not name", async () => {
@@ -125,13 +128,44 @@ describe("the first sweep of a repo", () => {
     for (const e of waiting) expect(e.reason).toContain("first sweep");
   });
 
-  it("removes more than 10 once the report has a line of the repo", async () => {
-    earlier(join(repo, ".git"));
+  it("removes more than 10 once the report has a removal of the repo", async () => {
+    earlier({ repo: join(repo, ".git"), action: "removed" });
     expect((await sweep(12)).totals.removed).toBe(12);
   });
 
   it("does not count a report line of another repo", async () => {
-    earlier(join(root, "other", ".git"));
+    earlier({ repo: join(root, "other", ".git"), action: "removed" });
+    expect((await sweep(11)).totals.removed).toBe(10);
+  });
+
+  it.each([
+    ["a kept item", { action: "kept", reason: "held" }],
+    [
+      "a half-removed item",
+      {
+        action: "kept",
+        reason: "half removed: the folder is no longer a worktree",
+        movedTo: "/files/res@task@t1",
+        saved: ["refs/agentbus/swept/1"],
+      },
+    ],
+    [
+      "a push with no pull request",
+      { action: "kept", reason: "pushed", pushed: "agentbus/x", noPr: true },
+    ],
+    ["a waiting item", { action: "waiting", reason: "waits" }],
+    ["an opened pull request", { action: "pr-opened", reason: "opened" }],
+    ["a line with no action", {}],
+  ])("keeps the limit when the report only has %s", async (_, line) => {
+    earlier({ repo: join(repo, ".git"), ...line });
+    expect((await sweep(11)).totals.removed).toBe(10);
+  });
+
+  it("keeps the limit when only another repo has a removal", async () => {
+    earlier(
+      { repo: join(root, "other", ".git"), action: "removed" },
+      { repo: join(repo, ".git"), action: "kept" },
+    );
     expect((await sweep(11)).totals.removed).toBe(10);
   });
 });

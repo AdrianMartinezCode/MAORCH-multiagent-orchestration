@@ -22,7 +22,7 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **Deleted commits are saved for 30 days.** Before a branch or a detached HEAD goes, its commit, and the commits only its reflog or the worktree's HEAD reflog holds, are written under `refs/agentbus/swept/<date>/<name>/<sha>` and read back. Nothing is deleted when that fails. `worktrees --restore <name>` (a branch, a folder or a saved ref) puts the branch back, only where there is none. A sweep deletes a ref older than 30 days only when it is the sweep's own: its own tag on a commit, a name that matches the tag's date, name and sha, and unchanged since it was read.
 
-**A first sweep removes at most 10 per repository**, later ones 100. "First" means the report holds no line yet for that repository.
+**A first sweep removes at most 10 per repository**, later ones 100. "First" lasts until the report holds a `removed` line for that repository: a sweep that removed nothing there showed the human nothing to check.
 
 **Removals are marked, repaired and one at a time.** While a folder is removed, a marker `.removing-<folder>.json` in the worktrees folder makes every turn, in any process, refuse it. It holds the writer's pid and start time (boot id and start ticks), so that a reused pid does not look alive; the reader's own pid counts as dead for a folder it is not removing. A marker of a dead process makes the next sweep, or the next turn for that folder, repair the `.git` file and restore missing tracked files, writing over none. A sweep takes a SQLite lock, `agentbus-sweep.lock` in the repository's git dir, before it changes that repository; another sweep keeps every item it would push or remove there.
 
@@ -86,7 +86,7 @@ Removals cut short:
 
 Limits and locks:
 
-- A first sweep that only kept items already ends the limit of 10, as does one stopped after its first line for the repository. Failed removals do not count against a limit.
+- Any one removal ends the limit of 10, also when the sweep stopped right after it. Kept, waiting and opened pull request lines do not, nor does a half removed folder, which is reported as kept. Failed removals do not count against a limit.
 - Older code ignores the lock and the marker, and SQLite locks may fail on network filesystems. A person's shell ignores the marker.
 
 ## Alternatives considered

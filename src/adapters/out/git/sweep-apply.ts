@@ -772,7 +772,10 @@ export async function applySweep(
   await appendFile(deps.reportPath, "");
 
   const earlier = await reportEntries(deps.reportPath);
-  const swept = new Set(earlier.flatMap((e) => e.repo ?? []));
+  // Only a removal ends a repo's first sweep: then there is one to look at.
+  const swept = new Set(
+    earlier.flatMap((e) => (e.action === "removed" ? (e.repo ?? []) : [])),
+  );
   const removals = new Map<string, number>();
   // Each repository's, from its first change to the end of the sweep.
   const locks = new Map<string, () => void>();
