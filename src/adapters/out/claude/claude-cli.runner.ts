@@ -2,12 +2,12 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { AgentRunner } from "../../../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
+import type { FailTurnPort } from "../../../core/engine/fail-turn/fail-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import { whenFree } from "../../../core/engine/when-free.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
-import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../core/shared/unit-of-work.ts";
@@ -27,7 +27,7 @@ import { sampleProcess } from "../headless/sample.ts";
 import {
   clearSession,
   commitOpenTurn,
-  failTurn,
+  failOpenTurn,
   releaseOpenTurn,
 } from "../headless/turn-end.ts";
 import {
@@ -71,7 +71,6 @@ type CliRun = {
 export class ClaudeCliRunner implements AgentRunner {
   constructor(
     private readonly settings: ClaudeCliSettings,
-    private readonly messages: Pick<MessageQueue, "fail">,
     /** Whole, since the features' context of a turn reads it (ADR 0132). */
     private readonly tasks: TaskRepository,
     private readonly sessions: Pick<
@@ -82,6 +81,7 @@ export class ClaudeCliRunner implements AgentRunner {
     private readonly turns: OpenTurnRegistry,
     private readonly commitTurn: CommitTurnPort,
     private readonly releaseTurn: ReleaseTurnPort,
+    private readonly failTurn: FailTurnPort,
     private readonly chargeTask: ChargeTaskPort,
     private readonly clock: Clock,
     private readonly events?: EventPublisher,
@@ -224,7 +224,7 @@ export class ClaudeCliRunner implements AgentRunner {
     const error = failure(exit, result);
     if (!exit.stopped && result?.reason === REFUSED) {
       // Retrying would only be refused again (ADR 0178).
-      return failTurn(this.messages, this.clock, message.id, error);
+      return failOpenTurn(this.failTurn, this.clock, message, error);
     }
     if (session && error.includes(MISSING_SESSION)) {
       // The transcript is gone; the retry starts a new session.

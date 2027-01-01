@@ -54,3 +54,6 @@ The migration moves code; it does not change what the system does. These are the
 - Two submissions of the same feedback at once leave one triage task: the one that comes second stops its own and says so. Before, both ran.
 - Reading the tasks of a reaction, and the plan of a task, no longer hides an error that is ours; only a task that cannot be read, or a workflow that does not load, is left out.
 - An agent folder with an unreadable file is treated as one with a broken `agent.md`: listed with its reason, left out of the specs. A bug of ours in that reading is no longer taken for a broken agent. An `afterTurn` hook that cannot load prints why.
+- A turn of the SDK runner that is stopped while it wraps up a spent budget ends as what stopped it: cancelled by the human it stays cancelled; timed out, stalled or without the agentbus server it is released. Before, all four failed the message for good.
+- In both Claude runners, a cancel that lands between the end of a refused run and its write stays a cancel.
+- An outside session reads the text of a refusal only. Any other error is logged by the server and answered with `error: internal error`; before, it could show paths of ours.

@@ -2,6 +2,7 @@
 // (docs/plan/worktree-sweep/spec.md).
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
 import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 
@@ -15,8 +16,71 @@ export type InstanceName = {
 
 const AGENT = qualified("[A-Za-z0-9][\\w-]*");
 const THREAD_PART = /^(?:task@)?[A-Za-z0-9][\w-]{0,63}$/;
-const TASK_PART = "task@";
+/** Separates agent and thread in an instance worktree's name (ADR 0051); agent ids never hold it. */
+export const AT = "@";
+/**
+ * A task's thread `task:<id>` (ADR 0065) names its worktree `task@<id>`:
+ * other thread ids never hold `@`, so the name reads back unambiguously.
+ */
+const TASK_PART = `task${AT}`;
 const BRANCH_PREFIX = "agent/";
+/** A thread id that can name a folder and a branch: letters, digits, `_` and `-`. */
+const SAFE_THREAD = /^[A-Za-z0-9][\w-]{0,63}$/;
+
+/** The thread's part of a worktree name, or null when it cannot name one. */
+function threadPart(thread: string): string | null {
+  if (SAFE_THREAD.test(thread)) return thread;
+  const id = Task.idOf(thread);
+  return id !== null && SAFE_THREAD.test(id) ? `${TASK_PART}${id}` : null;
+}
+
+/** Where a worktree lives and which branch it is on. */
+export type WorktreeName = { folder: string; branch: string };
+
+/**
+ * The worktree of an agent (ADR 0024), or of one instance of it when
+ * `thread` is given (ADR 0051): `<agent>@<thread>` on `agent/<agent>@<thread>`,
+ * next to (not inside) the agent's own, so its branch never clashes with
+ * `agent/<agent>`.
+ */
+export function worktreeName(agent: AgentId, thread?: string): WorktreeName {
+  if (thread === undefined) {
+    return { folder: agent, branch: `${BRANCH_PREFIX}${agent}` };
+  }
+  const part = threadPart(thread);
+  if (part === null) {
+    throw new Error(
+      `thread id '${thread}' cannot name a worktree (letters, digits, _ and - only)`,
+    );
+  }
+  const name = `${agent}${AT}${part}`;
+  return { folder: name, branch: `${BRANCH_PREFIX}${name}` };
+}
+
+/**
+ * The thread that names the agent's worktree: a task's own folder gets one per
+ * thread, otherwise only an instantiated agent does (ADR 0051, 0073).
+ */
+export const worktreeThread = (
+  spec: Pick<AgentSpec, "kind">,
+  workspace: { ownWorktree: boolean } | null,
+  thread: string,
+): string | undefined =>
+  workspace?.ownWorktree || spec.kind === "instantiated" ? thread : undefined;
+
+/**
+ * Which worktree a turn of the agent in `thread` has: none for a toolless agent
+ * or one with `worktree: false`, else the one `thread` names here.
+ */
+export function turnWorktree(
+  spec: Pick<AgentSpec, "kind" | "worktree">,
+  toolless: boolean,
+  workspace: { ownWorktree: boolean } | null,
+  thread: string,
+): { thread: string | undefined } | null {
+  if (toolless || spec.worktree === false) return null;
+  return { thread: worktreeThread(spec, workspace, thread) };
+}
 
 /** The thread a worktree name's thread part stands for: `task@<id>` is `task:<id>`. */
 export function threadOfPart(part: string): string {

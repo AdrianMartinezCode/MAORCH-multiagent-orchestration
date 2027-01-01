@@ -6,11 +6,11 @@ import {
   isPluginCodePath,
   pluginCodeFiles,
 } from "../../../../../adapters/out/definitions/plugin-code.ts";
-import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import {
   type Exec,
   execReal,
 } from "../../../../../adapters/out/system/self-update.ts";
+import { worktreeName } from "../../../../../core/worktree/domain/model/instance-name.ts";
 import { LandingGitError } from "../../../domain/errors/landing-git.error.ts";
 import type {
   LandingChange,

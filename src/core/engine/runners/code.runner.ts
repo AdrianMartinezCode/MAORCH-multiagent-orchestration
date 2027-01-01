@@ -20,7 +20,7 @@ import type { ReleaseTurnPort } from "../release-turn/release-turn.port.ts";
 import { RunToolCallCommand } from "../run-tool-call/run-tool-call.command.ts";
 import type { RunToolCallPort } from "../run-tool-call/run-tool-call.port.ts";
 import { type Effects, newEffects } from "../run-tool-call/turn-effects.ts";
-import { HISTORY_LIMIT } from "../turn-context.ts";
+import { earlierMessages, HISTORY_LIMIT } from "../turn-context.ts";
 import { whenFree } from "../when-free.ts";
 
 export class CodeRunner implements AgentRunner {
@@ -70,9 +70,10 @@ export class CodeRunner implements AgentRunner {
       new GetThreadContextQuery(message),
     );
     const scope = { trigger: message, spec, agent, tools, thread };
-    const history = this.messages
-      .history(spec.id, message.thread, HISTORY_LIMIT)
-      .filter((m) => m.id !== message.id && m.createdAt <= message.createdAt);
+    const history = earlierMessages(
+      this.messages.history(spec.id, message.thread, HISTORY_LIMIT),
+      message,
+    );
     const output = await code.run({
       ...turnInfo(spec, message),
       message,
