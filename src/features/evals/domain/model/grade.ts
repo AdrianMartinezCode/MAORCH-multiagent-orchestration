@@ -171,6 +171,65 @@ function limit(
 }
 
 /** A trial passes only when every grade passes; one failure fails it; otherwise it is unknown. */
+/** The grade of a `run:` check whose task left nowhere to run it. */
+export const noWorkdirGrade = (dim: string): Grade => ({
+  dim,
+  grader: "code:run",
+  verdict: "unknown",
+  reason: "the task left no workspace to run in",
+});
+
+/** The grade of a `run:` check from what the gate and the shell said: exit 0 passes. */
+export function commandGrade(
+  dim: string,
+  command: string,
+  out:
+    | { allowed: false; reason: string }
+    | { allowed: true; exitCode: number | null; output: string },
+): Grade {
+  const base = { dim, grader: "code:run" };
+  if (!out.allowed) {
+    return { ...base, verdict: "fail", reason: `not allowed: ${out.reason}` };
+  }
+  if (out.exitCode === 0) {
+    return { ...base, verdict: "pass", value: 0, reason: `${command}: exit 0` };
+  }
+  return {
+    ...base,
+    verdict: "fail",
+    ...(out.exitCode !== null && { value: out.exitCode }),
+    reason: `${command}: exit ${out.exitCode ?? "none"}\n${out.output}`.trim(),
+  };
+}
+
+/** Why a trial's roll-up row did not pass; null when it did. */
+export const trialReason = (
+  verdict: Verdict,
+  grades: readonly Grade[],
+  workspace: string,
+): string | null =>
+  verdict === "pass"
+    ? null
+    : `${grades
+        .filter((g) => g.verdict !== "pass")
+        .map((g) => g.dim)
+        .join(", ")} did not pass; workspace kept at ${workspace}`;
+
+/**
+ * What a trial counts against the run. A run that ends on its budget or an error
+ * may record no cost, so a trial that did not complete counts its budget at
+ * least, as a judge task (ADR 0185).
+ */
+export const trialCost = (
+  snap: { state: string; costUsd: number },
+  budgetUsd: number,
+  judgeCostUsd: number,
+): number =>
+  judgeCostUsd +
+  (snap.state === "completed"
+    ? snap.costUsd
+    : Math.max(snap.costUsd, budgetUsd));
+
 export function trialVerdict(verdicts: Verdict[]): Verdict {
   if (verdicts.length === 0) return "unknown";
   if (verdicts.includes("fail")) return "fail";

@@ -4,16 +4,26 @@
 // before for the same rubric version, judge model, task and result is copied
 // from `eval_results` and costs nothing. Only pass and fail are reused: an
 // `unknown` is the record of a failure, and the next judging tries again.
-import type { Grade } from "../domain/model/grade.ts";
-import { judgeInput, parseVerdict, resultHash } from "../domain/model/judge.ts";
+import {
+  DEFAULT_JUDGE_TIMEOUT_MS,
+  JUDGE_TARGET,
+  type JudgeGrade,
+  judgeBudget,
+  judgeInput,
+  noRubric,
+  parseVerdict,
+  resultHash,
+  reusedVerdict,
+} from "../domain/model/judge.ts";
 import type { EvalJudge, EvalTasks } from "../ports/runner.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
-/** The agent that judges, and the most one judge call may spend. */
-export const JUDGE_TARGET = "eval-judge";
-export const JUDGE_BUDGET_USD = 0.35;
-/** How long a judge task may run before the runner cancels it. */
-export const DEFAULT_JUDGE_TIMEOUT_MS = 5 * 60 * 1000;
+export {
+  DEFAULT_JUDGE_TIMEOUT_MS,
+  JUDGE_BUDGET_USD,
+  JUDGE_TARGET,
+  type JudgeGrade,
+} from "../domain/model/judge.ts";
 
 const FINAL = ["completed", "failed", "canceled"];
 
@@ -38,16 +48,6 @@ export type JudgeRequest = {
   leftUsd?: number;
 };
 
-export type JudgeGrade = Grade & {
-  cached: boolean;
-  costUsd: number;
-  /** A judge task was made for this grade, however it ended. */
-  created: boolean;
-  /** The keys of the cache, null when no judge answered or could be asked. */
-  judgeModel: string | null;
-  resultHash: string | null;
-};
-
 export async function judgeItem(
   deps: JudgeDeps,
   req: JudgeRequest,
@@ -55,32 +55,17 @@ export async function judgeItem(
   const { judge } = deps;
   const rubric = judge.rubric(req.rubric);
   const base = { dim: req.dim, cached: false, costUsd: 0, created: false };
-  if (!rubric) {
-    return {
-      ...base,
-      grader: `judge:${req.rubric}`,
-      verdict: "unknown",
-      reason: `no rubric ${req.rubric}`,
-      judgeModel: null,
-      resultHash: null,
-    };
-  }
+  if (!rubric) return noRubric(req.rubric, req.dim);
   const grader = `judge:${rubric.name}@${rubric.sha}`;
   const model = judge.model();
   const hash = resultHash(req.result);
   const keys = { ...base, grader, judgeModel: model, resultHash: hash };
 
   const hit = deps.store.cachedVerdict(grader, req.taskId, model, hash);
-  if (hit && (hit.verdict === "pass" || hit.verdict === "fail")) {
-    return {
-      ...keys,
-      cached: true,
-      verdict: hit.verdict,
-      reason: `cached: ${hit.reason ?? ""}`.trimEnd(),
-    };
-  }
+  const reused = reusedVerdict(hit);
+  if (reused) return { ...keys, cached: true, ...reused };
 
-  const budgetUsd = Math.min(JUDGE_BUDGET_USD, req.leftUsd ?? JUDGE_BUDGET_USD);
+  const budgetUsd = judgeBudget(req.leftUsd);
   if (budgetUsd <= 0) {
     return { ...keys, verdict: "unknown", reason: "run budget spent" };
   }

@@ -1,22 +1,38 @@
 // The suite runner (ADR 0162 §2, §4): k trials of each case as real tasks to the
 // target, graded by code, one `eval_results` row per trial and dimension plus one
 // roll-up row per trial. It runs in the background: `startRun` returns the run id
-// at once. Everything outside is a port (ports/runner.ts).
+// at once. Everything outside is a port (ports/runner.ts); the rules are in
+// domain/model/.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
-import type { EvalCase, Suite } from "../domain/model/case.ts";
+import type { EvalCase } from "../domain/model/case.ts";
 import {
+  commandGrade,
   type Grade,
   gradeCheck,
   gradePolicy,
+  noWorkdirGrade,
   type TrialFacts,
+  trialCost,
+  trialReason,
   trialVerdict,
 } from "../domain/model/grade.ts";
+import type { RunReport } from "../domain/model/run-end.ts";
 import {
-  type RunSummary,
-  summarizeRun,
-  type TrialRow,
-} from "../domain/model/summary.ts";
+  CANCELED_REASON,
+  casesOfRun,
+  DEFAULT_RUN_BUDGET_USD,
+  DEFAULT_TRIAL_TIMEOUT_MS,
+  HELD_OUT_FROM_REF,
+  noCasesReason,
+  planRun,
+  type RunSuite,
+  runStatus,
+  skippedTrial,
+  type TrialResultInput,
+  trialResult,
+} from "../domain/model/run-plan.ts";
+import { summarizeRun, type TrialRow } from "../domain/model/run-summary.ts";
 import type {
   CasesAt,
   EvalCommands,
@@ -33,12 +49,12 @@ import {
   judgeItem,
 } from "./judge.ts";
 
-/** `regression` and `capability` cases outside held-out folders, or the held-out ones. */
-export type RunSuite = Suite | "holdout";
-
-export const DEFAULT_RUN_BUDGET_USD = 5;
-/** How long a trial's task may run before the runner cancels it. */
-export const DEFAULT_TRIAL_TIMEOUT_MS = 30 * 60 * 1000;
+export type { RunReport } from "../domain/model/run-end.ts";
+export {
+  DEFAULT_RUN_BUDGET_USD,
+  DEFAULT_TRIAL_TIMEOUT_MS,
+  type RunSuite,
+} from "../domain/model/run-plan.ts";
 
 export type RunnerDeps = {
   store: Pick<
@@ -79,30 +95,10 @@ export type RunRequest = {
   createdBy: string;
 };
 
-export type RunReport = {
-  runId: string;
-  /** `completed`, `stopped` (the run budget was spent), `canceled` (its starter canceled it) or `error`. */
-  status: "completed" | "stopped" | "canceled" | "error";
-  summary: RunSummary;
-  /** Workspaces kept because their trial did not pass. */
-  kept: { caseId: string; trial: number; path: string }[];
-  costUsd: number;
-  /** Why the run ended with `error`. */
-  error?: string;
-};
-
 const FINAL = ["completed", "failed", "canceled"];
 
 /** What a cancel changes mid-run: the loop stops, and the trial in flight is dropped (ADR 0168 §3). */
 type Control = { canceled: boolean; taskId: string | null };
-
-const CANCELED_REASON = "run canceled";
-
-/** The folder of the agent or team that owns a case file: `<owner>/<id>/evals/<suite>/<case>.md`. */
-const ownerDir = (file: string) => file.split("/").slice(0, -3).join("/");
-
-const selects = (c: EvalCase, suite: RunSuite) =>
-  suite === "holdout" ? c.heldout : !c.heldout && c.suite === suite;
 
 /**
  * Starts a run and returns its id at once; `done` settles when the last trial
@@ -120,40 +116,31 @@ export function startRun(
   if (req.ref === undefined) {
     all = deps.cases();
   } else {
-    // Held-out cases live outside every checkout, so no ref holds them (ADR 0167).
-    if (suite === "holdout") {
-      return { error: "held-out cases are never read from a ref" };
-    }
+    if (suite === "holdout") return { error: HELD_OUT_FROM_REF };
     if (!deps.casesAt) return { error: "a run cannot take a ref here" };
     const found = deps.casesAt(req.ref, req.target);
     if ("error" in found) return found;
     all = found.cases;
     at = found;
   }
-  const cases = all
-    .filter((c) => c.target === req.target && selects(c, suite))
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const cases = casesOfRun(all, req.target, suite);
   if (cases.length === 0) {
-    return {
-      error: `no ${suite} cases for ${req.target}${req.ref === undefined ? "" : ` at ${req.ref}`}`,
-    };
+    return { error: noCasesReason(req.target, suite, req.ref) };
   }
   const runId = `e_${deps.ids.shortId()}`;
-  const planned = Object.fromEntries(
-    cases.map((c) => [c.id, req.trials ?? c.trials]),
-  );
+  const { planned, kind, trials, ownerDir } = planRun(cases, req.trials);
   const run = {
     id: runId,
     target: req.target,
     suite,
-    kind: (cases[0] as EvalCase).suite,
-    trials: req.trials ?? Math.max(...cases.map((c) => c.trials)),
+    kind,
+    trials,
     createdBy: req.createdBy,
   };
   // A ref is a commit, so never dirty; the checkout is read at its HEAD.
   const version = at
     ? { sha: at.sha, tree: at.tree, dirty: false }
-    : deps.git.version(ownerDir((cases[0] as EvalCase).file));
+    : deps.git.version(ownerDir);
   // The row exists before the first await, so the id is real when it returns.
   deps.store.createRun({
     ...run,
@@ -213,32 +200,20 @@ async function execute(
   const trials: TrialRow[] = [];
   const kept: RunReport["kept"] = [];
   const now = () => new Date(deps.clock.now()).toISOString();
-  const record = (r: Record_Input) =>
-    deps.store.addResult({
-      judgeModel: null,
-      resultHash: null,
-      ...r,
-      id: `er_${deps.ids.shortId()}`,
-      runId,
-      createdAt: now(),
-    });
+  const record = (r: TrialResultInput) =>
+    deps.store.addResult(
+      trialResult(r, {
+        id: `er_${deps.ids.shortId()}`,
+        runId,
+        createdAt: now(),
+      }),
+    );
 
   for (const c of cases) {
     const k = planned[c.id] as number;
     for (let trial = 1; trial <= k; trial++) {
       if (control.canceled || ledger.spent >= budget) {
-        record({
-          caseId: c.id,
-          trial,
-          taskId: "",
-          dimension: "trial",
-          verdict: "unknown",
-          value: 0,
-          grader: "runner:skipped",
-          reason: control.canceled
-            ? CANCELED_REASON
-            : `run budget of $${budget} spent`,
-        });
+        record(skippedTrial(c.id, trial, control.canceled, budget));
         trials.push({
           caseId: c.id,
           trial,
@@ -271,11 +246,7 @@ async function execute(
     }
   }
   const summary = summarizeRun(trials, planned);
-  const status = control.canceled
-    ? "canceled"
-    : summary.skipped > 0
-      ? "stopped"
-      : "completed";
+  const status = runStatus(control.canceled, summary.skipped);
   deps.store.finishRun(runId, {
     status,
     costUsd: ledger.spent,
@@ -284,16 +255,7 @@ async function execute(
   return { runId, status, summary, kept, costUsd: ledger.spent };
 }
 
-/** A result row as a trial writes it; the judge keys are set only by judge grades. */
-type Record_Input = Omit<
-  Parameters<EvalsStore["addResult"]>[0],
-  "id" | "runId" | "createdAt" | "judgeModel" | "resultHash"
-> &
-  Partial<
-    Pick<Parameters<EvalsStore["addResult"]>[0], "judgeModel" | "resultHash">
-  >;
-
-type Record_ = (r: Record_Input) => void;
+type Record_ = (r: TrialResultInput) => void;
 
 async function runTrial(
   deps: RunnerDeps,
@@ -436,9 +398,6 @@ async function runTrial(
     });
   }
   const verdict = trialVerdict(grades.map((g) => g.verdict));
-  const notPassed = grades
-    .filter((g) => g.verdict !== "pass")
-    .map((g) => g.dim);
   record({
     caseId: c.id,
     trial,
@@ -447,18 +406,9 @@ async function runTrial(
     verdict,
     value: snap.costUsd,
     grader: "runner",
-    reason:
-      verdict === "pass"
-        ? null
-        : `${notPassed.join(", ")} did not pass; workspace kept at ${ws.path}`,
+    reason: trialReason(verdict, grades, ws.path),
   });
-  // A run that ends on its budget or an error may record no cost, so a trial
-  // that did not complete counts its budget at least, as a judge task (ADR 0185).
-  const costUsd =
-    judgeCost +
-    (snap.state === "completed"
-      ? snap.costUsd
-      : Math.max(snap.costUsd, made.budgetUsd ?? asked));
+  const costUsd = trialCost(snap, made.budgetUsd ?? asked, judgeCost);
   if (verdict === "pass") {
     await deps.workspaces.cleanup(ws, workdir);
     return { verdict, costUsd };
@@ -501,7 +451,7 @@ async function gradeJudge(
   );
 }
 
-/** A `run` check: the command in the task's worktree, through the gate; exit 0 passes. */
+/** A `run` check: the command in the task's worktree, through the gate. */
 async function gradeRun(
   deps: RunnerDeps,
   target: string,
@@ -509,25 +459,7 @@ async function gradeRun(
   command: string,
   workdir: string | null,
 ): Promise<Grade> {
-  const base = { dim, grader: "code:run" };
-  if (!workdir) {
-    return {
-      ...base,
-      verdict: "unknown",
-      reason: "the task left no workspace to run in",
-    };
-  }
+  if (!workdir) return noWorkdirGrade(dim);
   const out = await deps.commands.run(target, command, workdir);
-  if (!out.allowed) {
-    return { ...base, verdict: "fail", reason: `not allowed: ${out.reason}` };
-  }
-  if (out.exitCode === 0) {
-    return { ...base, verdict: "pass", value: 0, reason: `${command}: exit 0` };
-  }
-  return {
-    ...base,
-    verdict: "fail",
-    ...(out.exitCode !== null && { value: out.exitCode }),
-    reason: `${command}: exit ${out.exitCode ?? "none"}\n${out.output}`.trim(),
-  };
+  return commandGrade(dim, command, out);
 }

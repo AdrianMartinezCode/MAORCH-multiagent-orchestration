@@ -2,6 +2,7 @@
 // (ADR 0162 §6): start a run and get its id at once, read one run as a grid, list
 // runs. The runner does the work in the background (app/runner.ts).
 import type { EvalRun } from "../domain/model/eval-run.ts";
+import { startRefusal } from "../domain/model/run-plan.ts";
 import type { RunView } from "../domain/model/run-view.ts";
 import { runView } from "../domain/model/run-view.ts";
 import type { EvalsStore } from "../ports/store.ts";
@@ -70,9 +71,7 @@ export type EvalsService = {
   }): Promise<SampleReport | { error: string }>;
 };
 
-const SUITES: readonly string[] = ["regression", "capability", "holdout"];
-/** More trials than this per case is a mistake, not a measurement. */
-export const MAX_TRIALS = 50;
+export { MAX_TRIALS } from "../domain/model/run-plan.ts";
 
 /** The reads alone, for a caller that starts nothing (`evals runs` and `evals show`). */
 export function runsReader(
@@ -128,27 +127,8 @@ export function createEvalsService(deps: EvalsServiceDeps): EvalsService {
       );
     },
     startRun(target, opts) {
-      if (opts.suite !== undefined && !SUITES.includes(opts.suite)) {
-        return {
-          error: `suite must be one of ${SUITES.join(", ")}, got '${opts.suite}'`,
-        };
-      }
-      if (
-        opts.trials !== undefined &&
-        (!Number.isInteger(opts.trials) ||
-          opts.trials < 1 ||
-          opts.trials > MAX_TRIALS)
-      ) {
-        return {
-          error: `trials must be a whole number from 1 to ${MAX_TRIALS}`,
-        };
-      }
-      if (
-        opts.budgetUsd !== undefined &&
-        !(Number.isFinite(opts.budgetUsd) && opts.budgetUsd > 0)
-      ) {
-        return { error: "budget must be a number of USD above 0" };
-      }
+      const refusal = startRefusal(opts);
+      if (refusal !== null) return { error: refusal };
       return startSuiteRun(deps, {
         target,
         createdBy: opts.createdBy,

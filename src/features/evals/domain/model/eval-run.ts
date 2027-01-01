@@ -32,6 +32,16 @@ export type EvalRun = {
   readonly conclusions?: string;
 };
 
+/**
+ * Whether a `running` run will never finish: one of this host whose process is
+ * gone. Another host's run and one with no pid (before v21) are left alone.
+ */
+export const isDeadRun = (
+  run: EvalRun,
+  here: { host: string; alive(pid: number): boolean },
+): boolean =>
+  run.pid !== null && run.host === here.host && !here.alive(run.pid);
+
 /** Who is still to hear how a run ended (`eval_run_waits`, ADR 0198). */
 export type EvalRunWait = {
   readonly runId: string;

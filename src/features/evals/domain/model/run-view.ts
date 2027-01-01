@@ -4,8 +4,8 @@
 import type { CalibrationBasis } from "./calibration.ts";
 import type { EvalRun } from "./eval-run.ts";
 import { judgeGraderParts } from "./judge.ts";
+import { summarizeRun, type TrialRow } from "./run-summary.ts";
 import { type Interval, type Verdict, wilson } from "./stats.ts";
-import { summarizeRun, type TrialRow } from "./summary.ts";
 
 /** One grader's verdict on one dimension of a trial. */
 export type GradeView = {

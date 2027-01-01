@@ -254,6 +254,10 @@ export interface EvalsStore {
   runCosts(since?: string): { startedAt: string; costUsd: number }[];
 }
 
+// The nine repositories the store also carries: named here so every program
+// that reads this file sees them, whatever else it imports.
+export type { EvalsRepository } from "./out/evals.repository.ts";
+
 /** What code that reads evals data takes: the evals repository, under the name callers use. */
 export type EvalsRepos = { readonly evals: EvalsStore };
 

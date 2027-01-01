@@ -1,9 +1,15 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../core/agent/domain/model/team.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
+import { type EvalSpec, labelsEvals } from "../domain/model/eval-role.ts";
 
-/** The profile an agent without `eval_profile:` gets (ADR 0162 §3). */
-export const DEFAULT_PROFILE = "default";
+export {
+  DEFAULT_PROFILE,
+  type EvalSpec,
+  labelsEvals,
+  profileOf,
+} from "../domain/model/eval-role.ts";
+
 /** The profile a team without `eval_profile:` gets. */
 export const DEFAULT_TEAM_PROFILE = "team";
 
@@ -42,21 +48,9 @@ export const RUNS_EVALS: FieldSpec = {
   specKey: "runsEvals",
 };
 
-/** A spec with the keys this feature sets. */
-export type EvalSpec = AgentSpec & {
-  evalProfile?: string;
-  judgesEvals?: boolean;
-  runsEvals?: string;
-  labelsEvals?: boolean;
-};
-
 /** Whether the agent has `judges_evals: true`. */
 export const judgesEvals = (spec: AgentSpec): boolean =>
   (spec as EvalSpec).judgesEvals === true;
-
-/** Whether the agent has `labels_evals: true`. */
-export const labelsEvals = (spec: AgentSpec): boolean =>
-  (spec as EvalSpec).labelsEvals === true;
 
 /** The agent's `runs_evals` role; null when unset or not one of the roles. */
 export const runsEvals = (spec: AgentSpec): EvalRole | null => {
@@ -73,10 +67,6 @@ export const evalsFacts = (spec: AgentSpec): Fact[] => {
     ...(labelsEvals(spec) ? [{ name: "labels_evals", args: [spec.id] }] : []),
   ];
 };
-
-/** The agent's profile name: its `eval_profile:`, else `default`. */
-export const profileOf = (spec: AgentSpec): string =>
-  (spec as EvalSpec).evalProfile ?? DEFAULT_PROFILE;
 
 /** The team's profile name: its `eval_profile:`, else `team`. */
 export const teamProfileOf = (team: Pick<Team, "fields">): string => {

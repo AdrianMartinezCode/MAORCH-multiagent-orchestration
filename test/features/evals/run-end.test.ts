@@ -19,7 +19,7 @@ import {
 import { runEndMessage } from "../../../src/features/evals/app/run-end.ts";
 import type { RunReport } from "../../../src/features/evals/app/runner.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";
-import { summarizeRun } from "../../../src/features/evals/domain/model/summary.ts";
+import { summarizeRun } from "../../../src/features/evals/domain/model/run-summary.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { watchdogProcess } from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
