@@ -1,8 +1,8 @@
 // One report of the inbox (ADR 0173).
 import type { Hono } from "hono";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
 import { GetReportQuery } from "../../../queries/get-report/get-report.query.ts";
+import { reportResponse } from "./report.response.ts";
 
 export function getReportRoute(
   app: Hono,
@@ -13,7 +13,7 @@ export function getReportRoute(
       new GetReportQuery(c.req.param("id")),
     );
     return report
-      ? c.json(reportView(report))
+      ? c.json(reportResponse(report))
       : c.json({ error: "no such report" }, 404);
   });
 }

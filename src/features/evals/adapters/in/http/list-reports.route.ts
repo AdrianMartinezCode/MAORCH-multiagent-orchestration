@@ -5,8 +5,8 @@ import {
   isReportStatus,
   REPORT_STATUSES,
 } from "../../../domain/model/report.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
 import { ListReportsQuery } from "../../../queries/list-reports/list-reports.query.ts";
+import { reportResponse } from "./report.response.ts";
 
 /** How many reports the inbox lists unless asked for fewer or more. */
 const REPORTS_LIMIT = 50;
@@ -36,6 +36,6 @@ export function listReportsRoute(
         limit,
       }),
     );
-    return c.json({ reports: reports.map(reportView) });
+    return c.json({ reports: reports.map(reportResponse) });
   });
 }
