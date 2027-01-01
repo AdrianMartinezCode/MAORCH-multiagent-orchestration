@@ -1,0 +1,114 @@
+// The state of a run of a workflow graph
+// (docs/plan/workflow-graphs/semantics.md): plain data that every step copies.
+
+import { GRAPH_CAPS, type Graph, type GraphValue } from "./graph.ts";
+import { forwardReach } from "./graph-paths.ts";
+
+export type RunValues = Readonly<Record<string, GraphValue>>;
+
+/** An edge was taken, or the run began, and its target has not started. */
+export type Arrival = {
+  readonly to: string;
+  /** Absent for the arrival that begins the run. */
+  readonly from?: string;
+  /** It came by a loop edge. */
+  readonly loop: boolean;
+};
+
+/** A branch turned away: `from` ended and can no longer lead to `at`. */
+export type Mark = {
+  readonly at: string;
+  readonly from: string;
+  /** The join whose drop made the mark. The mark goes when that join runs. */
+  readonly via?: string;
+};
+
+/** An edge an execution took: where the run went. */
+export type TakenEdge = { readonly to: string; readonly on: string };
+
+/** What a held execution waits for. */
+export type HoldReason = "owner" | "answer" | "approval";
+
+export type Execution = {
+  readonly node: string;
+  /** 1 for the node's first execution. */
+  readonly number: number;
+  readonly state: "running" | "held" | "ended";
+  /** Only while `held`. */
+  readonly heldFor?: HoldReason;
+  readonly outcome?: string;
+  readonly outputs?: RunValues;
+  readonly error?: string;
+  /**
+   * Set when the execution ends: by its outcome, `error`, `exhausted`,
+   * `unchanged` or the owner's choice. Empty when it took none.
+   */
+  readonly took?: readonly TakenEdge[];
+};
+
+export type EdgeCount = {
+  readonly from: string;
+  readonly to: string;
+  readonly on: string;
+  readonly times: number;
+};
+
+/** A `join: all` that dropped its arrivals, which the owner is told. */
+export type DroppedJoin = {
+  readonly at: string;
+  readonly arrivedFrom: readonly string[];
+  readonly turnedAway: readonly string[];
+};
+
+export type RunResult = "success" | "failed" | "stopped";
+
+export type WorkflowRun = {
+  readonly graph: Graph;
+  readonly parameters: RunValues;
+  readonly arrivals: readonly Arrival[];
+  readonly marks: readonly Mark[];
+  /** In the order they started. End nodes have none. */
+  readonly executions: readonly Execution[];
+  readonly counts: readonly EdgeCount[];
+  /** Ids of the end nodes reached. */
+  readonly ends: readonly string[];
+  readonly dropped: readonly DroppedJoin[];
+  /** Why the run was cut short: a cap, or its owner ended it. */
+  readonly stopped?: "cap" | "owner";
+};
+
+/** The executions that run or are held: both still move. */
+export function activeExecutions(run: WorkflowRun): readonly Execution[] {
+  return run.executions.filter((e) => e.state !== "ended");
+}
+
+export function runsOf(run: WorkflowRun, node: string): number {
+  return run.executions.filter((e) => e.node === node).length;
+}
+
+/** R(from, to): the same node, or `to` is reached by forward edges. */
+export function leadsTo(graph: Graph, from: string, to: string): boolean {
+  return from === to || forwardReach(graph, from).has(to);
+}
+
+export function maxExecutionsOf(graph: Graph): number {
+  const own = graph.limits?.maxExecutions ?? GRAPH_CAPS.executions;
+  return Math.min(own, GRAPH_CAPS.executions);
+}
+
+export function maxRunsOf(graph: Graph, node: string): number {
+  const found = graph.nodes.find((n) => n.id === node);
+  const own = found?.kind === "end" ? undefined : found?.maxRuns;
+  return Math.min(own ?? GRAPH_CAPS.maxRuns, GRAPH_CAPS.maxRuns);
+}
+
+/** The run with `execution` in the place of the one with its node and number. */
+export function withExecution(
+  run: WorkflowRun,
+  execution: Execution,
+): WorkflowRun {
+  const executions = run.executions.map((e) =>
+    e.node === execution.node && e.number === execution.number ? execution : e,
+  );
+  return { ...run, executions };
+}
