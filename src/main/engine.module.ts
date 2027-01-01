@@ -16,6 +16,7 @@ import {
   type RunToolCallDeps,
   RunToolCallUseCase,
 } from "../core/engine/run-tool-call/run-tool-call.use-case.ts";
+import { CodeRunner } from "../core/engine/runners/code.runner.ts";
 import { NativeRunner } from "../core/engine/runners/native.runner.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
 import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
@@ -31,6 +32,7 @@ import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.
 import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.port.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
@@ -149,6 +151,35 @@ export function nativeRunnerModule(d: NativeRunnerModuleDeps): {
       d.tasks.chargeTask,
       d.clock,
       d.events,
+    ),
+  };
+}
+
+export type CodeRunnerModuleDeps = {
+  store: Pick<MessageQueue, "history">;
+  tasks: {
+    getThreadContext: GetThreadContextPort;
+    commitTurn: CommitTurnPort;
+    releaseTurn: ReleaseTurnPort;
+  };
+  runToolCall: RunToolCallPort;
+  ids: IdGenerator;
+  clock: Clock;
+};
+
+/** The runner of `runner: code` agents. */
+export function codeRunnerModule(d: CodeRunnerModuleDeps): {
+  code: AgentRunner;
+} {
+  return {
+    code: new CodeRunner(
+      d.store,
+      d.tasks.getThreadContext,
+      d.runToolCall,
+      d.tasks.commitTurn,
+      d.tasks.releaseTurn,
+      d.ids,
+      d.clock,
     ),
   };
 }

@@ -10,8 +10,8 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { CodeRunner } from "../src/core/app/runners/code.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import { codeRunnerModule } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
@@ -46,7 +46,7 @@ beforeEach(() => {
     tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: {
-      code: new CodeRunner(
+      ...codeRunnerModule(
         withToolCalls({
           ids: systemIds,
           clock: systemClock,

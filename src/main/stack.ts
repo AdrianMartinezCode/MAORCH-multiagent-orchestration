@@ -33,7 +33,6 @@ import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
-import { CodeRunner } from "../core/app/runners/code.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
@@ -58,6 +57,7 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import {
   cancellingModule,
+  codeRunnerModule,
   decideToolUseModule,
   engineModule,
   nativeRunnerModule,
@@ -374,13 +374,12 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ...opts.antigravity,
       worktreesDir,
     }),
-    code: new CodeRunner({
+    ...codeRunnerModule({
       store,
       tasks: runnerTasks,
       ...toolCalls,
       ids,
       clock,
-      events,
     }),
     "claude-sdk": new ClaudeSdkRunner({
       ...claudeDeps,

@@ -3,7 +3,6 @@
   "src/core/app/queries/metrics-series.ts",
   "src/core/app/queries/verification-loop-runs.ts",
   "src/core/app/queries/workflow-runs.ts",
-  "src/core/app/runners/code.ts",
   "src/core/app/watchdog.ts",
   "src/core/app/workflows/kind-runtime.ts",
   "src/core/app/workflows/verification-loop.ts",
