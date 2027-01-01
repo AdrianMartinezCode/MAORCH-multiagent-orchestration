@@ -1,23 +1,6 @@
-/** Tables the database tab may read (ADR 0046). Nothing else, and no writes. */
-export type DbTable =
-  | "messages"
-  | "turns"
-  | "turn_steps"
-  | "audit"
-  | "sessions"
-  | "approvals"
-  | "schedules"
-  | "tasks"
-  | "task_events"
-  | "plans"
-  | "plan_revisions"
-  | "plan_steps"
-  | "feedback"
-  | "eval_runs"
-  | "eval_results"
-  | "eval_labels"
-  | "eval_findings"
-  | "eval_proposals";
+// The database tab shows raw tables: no rule and no entity, so its route reads
+// this port directly (docs/standards/patterns.md, "Entry point").
+import type { DbTable } from "./db-tables.ts";
 
 export type TablePage = {
   table: DbTable;
@@ -27,7 +10,7 @@ export type TablePage = {
   next: number | null;
 };
 
-export interface DbBrowser {
+export interface DbTableReader {
   /** Row counts of the tables the database tab may read (ADR 0046). */
   tableCounts(): { name: DbTable; rows: number }[];
   /** One page of an allow-listed table, newest first (ADR 0046). */

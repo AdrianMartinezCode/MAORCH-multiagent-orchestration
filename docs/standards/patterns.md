@@ -189,6 +189,8 @@ export function createTaskRoute(app: Hono, createTask: CreateTaskPort) {
 }
 ```
 
+One exception, for the database tab alone: it shows raw tables, so there is no rule and no entity behind it. Its port `DbTableReader` and the allow-list of tables are in `core/shared/`, and its route (`adapters/in/http/db-route.ts`) reads the port directly, with no use case. No other route does.
+
 Errors become statuses in one place:
 
 ```ts

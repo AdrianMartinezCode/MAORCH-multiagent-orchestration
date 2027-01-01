@@ -24,10 +24,8 @@ import type { SessionRepository } from "../../../core/turn/ports/out/session.rep
 import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
-import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { readTable, tableCounts } from "./queries/browse.ts";
 import {
   listThreads,
   threadTainted,
@@ -38,6 +36,7 @@ import { type MessageRow, now, toMessage, toStored } from "./rows.ts";
 import { openDatabase } from "./schema.ts";
 import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
 import { SqliteAuditLogReader } from "./sqlite-audit-log.reader.ts";
+import { SqliteDbTableReader } from "./sqlite-db-table.reader.ts";
 import { SqliteDecisionReader } from "./sqlite-decision.reader.ts";
 import { SqliteExternalCallerRepository } from "./sqlite-external-caller.repository.ts";
 import {
@@ -103,6 +102,7 @@ export class SqliteStore implements Store {
   readonly gateTraces: SqliteGateTraceRepository;
   readonly metricsReader: SqliteMetricsReader;
   readonly logReader: SqliteAuditLogReader;
+  readonly dbTables: SqliteDbTableReader;
   /** Rules versions already stored, so the files of each are written once. */
   private readonly seenVersions = new Set<string>();
   readonly decisions: DecisionReader;
@@ -115,6 +115,7 @@ export class SqliteStore implements Store {
     this.decisions = new SqliteDecisionReader(this.db);
     this.metricsReader = new SqliteMetricsReader(this.db);
     this.logReader = new SqliteAuditLogReader(this.db);
+    this.dbTables = new SqliteDbTableReader(this.db);
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
@@ -140,17 +141,6 @@ export class SqliteStore implements Store {
     } catch (err) {
       log(`steps repair stopped: ${(err as Error).message}`);
     }
-  }
-
-  tableCounts(): { name: DbTable; rows: number }[] {
-    return tableCounts(this.db);
-  }
-
-  readTable(
-    table: DbTable,
-    opts: { before: number | null; limit: number },
-  ): TablePage {
-    return readTable(this.db, table, opts);
   }
 
   enqueue(message: Message): void {

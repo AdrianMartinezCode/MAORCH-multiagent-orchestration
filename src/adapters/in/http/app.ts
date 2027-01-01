@@ -41,7 +41,6 @@ import type {
   FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
-import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
@@ -75,10 +74,9 @@ import { webRoutes } from "./web.ts";
 /** What the page and the API still read of the store: the audit log, an agent's instances and the query ports. */
 export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
   Repositories,
-  "tasks"
+  "tasks" | "dbTables"
 > &
-  Pick<ThreadReader, "threadMessages"> &
-  DbBrowser;
+  Pick<ThreadReader, "threadMessages">;
 
 export type AppDeps = {
   store: AppStore;
@@ -271,7 +269,7 @@ export function createApp(deps: AppDeps): Hono {
       { agentsDir, ...withMemory },
     );
   }
-  dbRoutes(app, { store });
+  dbRoutes(app, { tables: store.dbTables });
   postWebhookMessageRoute(app, {
     postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,

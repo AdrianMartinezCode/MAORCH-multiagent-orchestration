@@ -20,12 +20,12 @@ import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts
 import type { MetricsReader } from "../../core/metrics/ports/out/metrics.reader.ts";
 import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
 import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
+import type { DbTableReader } from "../../core/shared/db-table.reader.ts";
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { SessionRepository } from "../../core/turn/ports/out/session.repository.ts";
 import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../core/turn/ports/out/turn.repository.ts";
-import type { DbBrowser } from "./browse.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
 export interface Transactional {
@@ -63,6 +63,8 @@ export interface Repositories {
   readonly metricsReader: MetricsReader;
   /** The log of messages, decisions and turns. */
   readonly logReader: AuditLogReader;
+  /** The raw tables the database tab shows (ADR 0046). */
+  readonly dbTables: DbTableReader;
 }
 
 /**
@@ -80,7 +82,6 @@ export interface Store
     AuditLog,
     Transactional,
     ThreadReader,
-    DbBrowser,
     Repositories,
     FeatureRepositories {
   close(): void;

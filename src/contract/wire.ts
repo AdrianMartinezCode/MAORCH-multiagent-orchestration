@@ -52,6 +52,8 @@ export type {
 export type { MetricsTurnRow } from "../core/metrics/domain/model/metrics-turn.ts";
 export type { Attempt } from "../core/model/domain/model/model-call.ts";
 export type { Question } from "../core/question/domain/model/question.ts";
+export type { TablePage } from "../core/shared/db-table.reader.ts";
+export type { DbTable } from "../core/shared/db-tables.ts";
 export type { Task } from "../core/task/domain/model/task.ts";
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
 export type { TaskState } from "../core/task/domain/model/task-state.ts";
@@ -83,7 +85,6 @@ export type {
   PlanView,
 } from "../features/plans/domain/model/plan-progress.ts";
 export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
-export type { DbTable, TablePage } from "../ports/store/browse.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";
 
