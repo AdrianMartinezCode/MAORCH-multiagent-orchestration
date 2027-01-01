@@ -18,9 +18,9 @@ import type { ListTasksPort } from "../../core/task/ports/in/list-tasks.port.ts"
 import type { RecordTaskEventPort } from "../../core/task/ports/in/record-task-event.port.ts";
 import { defineFeature } from "../adapter-types.ts";
 import type { TurnContext } from "../types.ts";
-import { PLUGINS_CLI } from "./adapters/in/cli/cli.ts";
-import { pluginsRoutes } from "./adapters/in/http/route.ts";
-import { PLUGINS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { PLUGINS_CLI } from "./adapters/in/cli/plugins.commands.ts";
+import { pluginsRoutes } from "./adapters/in/http/list-registered-plugins.route.ts";
+import { PLUGINS_EXTERNAL } from "./adapters/in/mcp/plugin.tools.ts";
 import { PLUGINS_TOOLS } from "./adapters/in/mcp/tools.ts";
 import { DisablePluginUseCase } from "./commands/disable-plugin/disable-plugin.use-case.ts";
 import { EnablePluginUseCase } from "./commands/enable-plugin/enable-plugin.use-case.ts";

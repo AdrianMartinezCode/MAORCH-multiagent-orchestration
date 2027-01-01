@@ -68,7 +68,7 @@ export type {
   PlanStepView,
   PlanView,
 } from "../features/plans/domain/model/plan-progress.ts";
-export type { PluginView } from "../features/plugins/app/list.ts";
+export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
 export type { DbTable, TablePage } from "../ports/store/browse.ts";
 export type { LogRow } from "../ports/store/log.ts";
 export type {
@@ -83,7 +83,7 @@ export type {
   SeriesPoint,
 } from "../ports/store/metrics.ts";
 
-import type { PluginView as ListedPlugin } from "../features/plugins/app/list.ts";
+import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";
 
 /** `GET /api/plugins`: the shape of `PluginListingView` in the plugins feature's route. */
 export type PluginListing = { plugins: ListedPlugin[] };
