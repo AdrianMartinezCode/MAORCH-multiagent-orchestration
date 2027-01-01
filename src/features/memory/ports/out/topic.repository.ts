@@ -18,15 +18,16 @@ export interface TopicRepository {
   /** Deletes the legacy file and its folder when that is empty. */
   removeLegacy(file: string): void;
   /**
-   * The key of `repo` under `<agentMemDir>/projects`: the sanitised basename,
-   * or `<base>-<6 hex>` when another repo already holds that folder. A read
-   * creates nothing; with `create` the folder and its `.path` are written.
-   * A linked git worktree has its main worktree's key and `.path`.
+   * The key of `repo` under `<agentMemDir>/projects`: the folder whose `.path`
+   * is the repo (the sanitised basename before any other). With none, the
+   * basename, or `<base>-<6 hex>` when another repo holds it or it is in
+   * `taken`. A read creates nothing; with `create` the folder and its `.path`
+   * are written. A linked git worktree has its main worktree's key and `.path`.
    */
   projectKey(
     agentMemDir: string,
     repo: string,
-    opts?: { create?: boolean },
+    opts?: { create?: boolean; taken?: readonly string[] },
   ): string;
   /**
    * The folder of one scope's topics, or null for a project scope with no
