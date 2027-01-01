@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type {
   EvalCalibrationRow,
@@ -24,13 +24,13 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 const agentsDir = resolve("agents");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 let db: ReturnType<typeof openDatabase>;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-labels-route-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   // A second connection to the same file seeds tasks and ratings.
   db = openDatabase(join(root, "agents.db"));
   app = createApp({

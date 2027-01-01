@@ -4,7 +4,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { seedEvals } from "../../scripts/seed-evals.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { GetCalibrationQuery } from "../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
 import { GetCalibrationUseCase } from "../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
 import { ListLabelQueueQuery } from "../../src/features/evals/queries/list-label-queue/list-label-queue.query.ts";
@@ -17,7 +17,7 @@ describe("the evals demo seed", () => {
   it("spreads tasks over six weeks, rates some, and records three runs", () => {
     dir = mkdtempSync(join(tmpdir(), "seed-evals-"));
     const path = join(dir, "agents.db");
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     seedEvals(store, path);
     // One calibrated judge and one that is not yet, and a queue with disagreements.
     const rows = new GetCalibrationUseCase(
@@ -81,7 +81,7 @@ describe("the evals demo seed", () => {
   it("holds an open, an investigating and a closed report, one closed report of the human and one with markup", () => {
     dir = mkdtempSync(join(tmpdir(), "seed-evals-"));
     const path = join(dir, "agents.db");
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     seedEvals(store, path);
     const reports = store.evalReports.list({ limit: 50 });
     const statuses = new Set(reports.map((r) => r.status));

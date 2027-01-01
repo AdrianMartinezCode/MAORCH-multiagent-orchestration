@@ -1,6 +1,6 @@
 // `pnpm cli evals show <run_id>`: a run as a grid, cases by trials, then why each
 // one did not pass. A person sees a held-out run whole (ADR 0167).
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CalibrationBasis } from "../../../domain/model/calibration.ts";
 import type { RunView } from "../../../domain/model/run-view.ts";
 import { GetEvalRunQuery } from "../../../queries/get-eval-run/get-eval-run.query.ts";

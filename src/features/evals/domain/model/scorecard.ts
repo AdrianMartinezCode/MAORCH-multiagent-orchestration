@@ -1,6 +1,10 @@
 // What a scorecard looks like on the wire (ADR 0162 §2), and how the facts of a
 // target become one. The page, the CLI and the HTTP route share the types;
 // src/contract/evals.ts re-exports them.
+import {
+  namesTeam,
+  TEAM_PREFIX,
+} from "../../../../core/agent/domain/model/team-address.ts";
 import type { CalibrationBasis } from "./calibration.ts";
 import { weekOf } from "./iso-week.ts";
 import type { Profile } from "./profile.ts";
@@ -111,12 +115,10 @@ export type ScorecardsView = {
   errors: { file: string; field: string | null; problem: string }[];
 };
 
-const TEAM = "team:";
-
 /** `team:<id>` is a team's trees; anything else is an agent id. */
 export function scopeOf(target: string): ScorecardScope {
-  return target.startsWith(TEAM)
-    ? { kind: "team", id: target.slice(TEAM.length) }
+  return namesTeam(target)
+    ? { kind: "team", id: target.slice(TEAM_PREFIX.length) }
     : { kind: "agent", id: target };
 }
 

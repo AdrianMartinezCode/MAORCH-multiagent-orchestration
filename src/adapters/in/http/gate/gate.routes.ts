@@ -10,6 +10,7 @@ import type { FindDecisionPort } from "../../../../core/gate/ports/in/find-decis
 import type { FindRuleEntityPort } from "../../../../core/gate/ports/in/find-rule-entity.port.ts";
 import type { GetTraceSettingsPort } from "../../../../core/gate/ports/in/get-trace-settings.port.ts";
 import type { ListDecisionsPort } from "../../../../core/gate/ports/in/list-decisions.port.ts";
+import type { ListLogPort } from "../../../../core/gate/ports/in/list-log.port.ts";
 import type { ListRulesPort } from "../../../../core/gate/ports/in/list-rules.port.ts";
 import type { ReadDecisionTracePort } from "../../../../core/gate/ports/in/read-decision-trace.port.ts";
 import type { ReevaluateDecisionPort } from "../../../../core/gate/ports/in/reevaluate-decision.port.ts";
@@ -21,11 +22,14 @@ import { findDecisionRoute } from "./find-decision.route.ts";
 import { findRuleEntityRoute } from "./find-rule-entity.route.ts";
 import { getTraceSettingsRoute } from "./get-trace-settings.route.ts";
 import { listDecisionsRoute } from "./list-decisions.route.ts";
+import { listLogRoute } from "./list-log.route.ts";
 import { listRulesRoute } from "./list-rules.route.ts";
 import { readDecisionTraceRoute } from "./read-decision-trace.route.ts";
 import { reevaluateDecisionRoute } from "./reevaluate-decision.route.ts";
 
 export type GatePorts = {
+  /** Messages, gate decisions and turns, as `GET /api/log` shows them. */
+  listLog: ListLogPort;
   listDecisions: ListDecisionsPort;
   findDecision: FindDecisionPort;
   readDecisionTrace: ReadDecisionTracePort;
@@ -55,6 +59,7 @@ function unavailableRoutes(app: Hono): void {
 }
 
 export function gateRoutes(app: Hono, gate: GatePorts): void {
+  listLogRoute(app, gate.listLog);
   listDecisionsRoute(app, gate.listDecisions);
   findDecisionRoute(app, gate.findDecision);
   readDecisionTraceRoute(app, gate.readDecisionTrace);

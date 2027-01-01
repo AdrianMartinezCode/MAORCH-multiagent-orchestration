@@ -1,6 +1,10 @@
 // A plugin agent that a core agent could do the work of (ADR 0165). Pure: the
 // core agent ids come in as an argument. It only warns; it never refuses.
 
+import {
+  folderName,
+  pluginOf,
+} from "../../../../core/plugin/domain/model/plugin-id.ts";
 import type { PluginIssue } from "./inspection.ts";
 
 /** Usual names for the work of a core agent, so `dev` is read as `builder`. */
@@ -44,7 +48,7 @@ export function overlapWarnings(
   coreIds: string[],
 ): PluginIssue[] {
   return agents.flatMap((agent) => {
-    const bare = agent.slice(agent.indexOf(".") + 1);
+    const bare = folderName(pluginOf(agent), agent);
     const coreId = overlapsCore(bare, coreIds);
     if (coreId === null) return [];
     return [

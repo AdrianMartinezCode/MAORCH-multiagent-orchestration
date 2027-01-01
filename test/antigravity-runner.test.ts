@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { DispatcherProcess } from "../src/core/engine/dispatcher.process.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
@@ -40,7 +40,7 @@ const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
 let root: string;
 let home: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let turns: OpenTurnRegistry;
 let bus: EventBus;
 let server: { close: () => Promise<void> };
@@ -69,7 +69,7 @@ beforeEach(async () => {
     join(agents, "planner", "agent.md"),
     "---\nmodel: default\ncan_message: [coder]\n---\nPrompt.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   port = await freePort();
@@ -178,8 +178,8 @@ const content = (start: Record<string, unknown> | undefined): string =>
   JSON.parse(String(start?.stdin)).message.content;
 
 const sent = () =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" &&
       r.message.from === "coder" &&
@@ -188,7 +188,7 @@ const sent = () =>
         : [],
     );
 
-const committed = () => store.log().filter((r) => r.type === "turn");
+const committed = () => store.logReader.read().filter((r) => r.type === "turn");
 
 /** The first spawn's `--add-dir`. */
 const runDir = (): string => {

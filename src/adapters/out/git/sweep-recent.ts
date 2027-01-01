@@ -1,6 +1,7 @@
 // Whether a file in a worktree changed recently, for the worktree sweep. git's
 // own files, `node_modules` and tool caches aside. It only reads; a folder
 // that cannot be read counts as changed.
+import { existsSync } from "node:fs";
 import { lstat, readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
@@ -69,3 +70,7 @@ export async function recentChange(
     return `cannot tell whether a file changed recently: ${why}`;
   }
 }
+
+/** Why a file that changed lately keeps the folder; one not there has none. */
+export const recentIn = async (dir: string, now: number) =>
+  existsSync(dir) ? recentChange(dir, now) : null;

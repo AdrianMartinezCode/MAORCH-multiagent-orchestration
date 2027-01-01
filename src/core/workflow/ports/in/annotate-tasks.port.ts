@@ -1,7 +1,7 @@
 import type { UseCase } from "../../../shared/use-case.ts";
-import type { Task } from "../../../task/domain/model/task.ts";
+import type { RunLabel } from "../../domain/model/workflow-run.ts";
 import type { AnnotateTasksQuery } from "../../queries/annotate-tasks/annotate-tasks.query.ts";
 
-/** The same tasks in order, with `workflow` and `step` filled in. */
+/** The label of each task that is about a workflow, by task id. */
 export interface AnnotateTasksPort
-  extends UseCase<AnnotateTasksQuery, Task[]> {}
+  extends UseCase<AnnotateTasksQuery, ReadonlyMap<string, RunLabel>> {}

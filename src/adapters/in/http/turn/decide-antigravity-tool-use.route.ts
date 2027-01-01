@@ -6,7 +6,8 @@
 import type { Hono } from "hono";
 import { DecideToolUseCommand } from "../../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { HookCall, OpenTurn } from "../../../../core/engine/open-turn.ts";
-import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
+import { RefuseToolUseCommand } from "../../../../core/engine/refuse-tool-use/refuse-tool-use.command.ts";
+import type { RefuseToolUsePort } from "../../../../core/engine/refuse-tool-use/refuse-tool-use.port.ts";
 import { keyArgument, mapAgyCall } from "../../../out/antigravity/tool-map.ts";
 import { bearer } from "../auth.ts";
 import { DecideAntigravityToolUseRequest } from "./decide-antigravity-tool-use.request.ts";
@@ -19,7 +20,7 @@ const RULE = "antigravity_tool_map";
 
 type AntigravityHookDeps = HookDeps & {
   /** For a call the rules never see. */
-  audit: (entry: AuditEntry) => void;
+  refuseToolUse: RefuseToolUsePort;
 };
 
 async function decide(
@@ -34,14 +35,15 @@ async function decide(
       : { deny: "malformed hook call" };
   if ("deny" in mapped) {
     // The rules never saw this call, so it is audited here.
-    deps.audit({
-      agent: turn.agent.load().id,
-      action: `tool:${name || "unknown"}`,
-      args: args ?? {},
-      decision: "deny",
-      rule: RULE,
-      messageId: turn.message.id,
-    });
+    deps.refuseToolUse.execute(
+      new RefuseToolUseCommand(
+        turn.agent.load().id,
+        turn.message.id,
+        name,
+        args ?? {},
+        RULE,
+      ),
+    );
     return { decision: "deny", reason: `denied by ${RULE}: ${mapped.deny}` };
   }
   const { result, text } = await deps.decideToolUse.execute(

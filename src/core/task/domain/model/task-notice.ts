@@ -1,21 +1,40 @@
 // The texts a task's messages carry, and who gets a notice.
-import type { Caller } from "../../../shared/caller.ts";
+import { type Caller, isEvalCaller } from "../../../shared/caller.ts";
+import { isExternal } from "../../../shared/external-name.ts";
 import type { Task } from "./task.ts";
 
 /** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */
 export const hasInbox = (caller: Caller) =>
-  caller !== "human" &&
-  !caller.startsWith("external:") &&
-  !caller.startsWith("evals:");
+  caller !== "human" && !isExternal(caller) && !isEvalCaller(caller);
+
+/**
+ * Whether the one who cancels a task already knows: only its requester, from the
+ * thread the result would reach. Anyone else is told, since the requester may
+ * wait on it (ADR 0090).
+ */
+export const knowsOfCancel = (
+  task: Task,
+  by: Caller,
+  thread: string | undefined,
+): boolean => by === task.requestedBy && thread === task.replyThread;
+
+/** The header of a task's first message, and the pattern that recognises it. */
+const taskHeader = (task: Task) =>
+  `Task ${task.id} from ${task.requestedBy}:\n\n`;
+const TASK_HEADER = /^Task t_\w+ from \S+:\n\n/;
 
 /**
  * The first message of a task, as its agent reads it. A named folder is shown
  * so the agent can name it again in the tasks it creates (ADR 0076).
  */
 export const taskBody = (task: Task) =>
-  `Task ${task.id} from ${task.requestedBy}:\n\n${
+  `${taskHeader(task)}${
     task.workspace ? `Workspace: ${task.workspace}\n\n` : ""
   }${task.input}`;
+
+/** A message body without the header of `taskBody`. */
+export const withoutTaskHeader = (body: string): string =>
+  body.replace(TASK_HEADER, "");
 
 /** What an agent caller reads after the first timeout. */
 export const resumedBody = (task: Task, error: string): string =>

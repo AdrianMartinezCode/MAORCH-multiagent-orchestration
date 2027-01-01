@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { FINAL_STATES } from "../../../../../core/task/domain/model/task-state.ts";
 import type {
   Report,
   ReportClose,
@@ -48,6 +49,9 @@ const toReport = (r: ReportRow): Report => ({
   createdAt: r.created_at,
   closedAt: r.closed_at,
 });
+
+/** One placeholder per final task state, bound from `FINAL_STATES`. */
+const FINAL = FINAL_STATES.map(() => "?").join(", ");
 
 export class SqliteReportRepository implements ReportRepository {
   constructor(private readonly db: Database.Database) {}
@@ -122,10 +126,12 @@ export class SqliteReportRepository implements ReportRepository {
          LEFT JOIN tasks t ON t.id = r.investigation_task
          WHERE r.target = ? AND r.status = 'investigating'
            AND r.investigation_task IS NOT NULL
-           AND (t.state IS NULL OR t.state NOT IN ('completed', 'failed', 'canceled'))
+           AND (t.state IS NULL OR t.state NOT IN (${FINAL}))
          ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1`,
       )
-      .get(target) as { investigation_task: string } | undefined;
+      .get(target, ...FINAL_STATES) as
+      | { investigation_task: string }
+      | undefined;
     return row?.investigation_task ?? null;
   }
 
@@ -136,10 +142,10 @@ export class SqliteReportRepository implements ReportRepository {
           `SELECT r.id FROM eval_reports r
            JOIN tasks t ON t.id = r.investigation_task
            WHERE r.target = ? AND r.status = 'investigating'
-             AND t.state IN ('completed', 'failed', 'canceled')
+             AND t.state IN (${FINAL})
            ORDER BY r.created_at, r.rowid`,
         )
-        .all(target) as { id: string }[]
+        .all(target, ...FINAL_STATES) as { id: string }[]
     ).map((r) => r.id);
     this.setInvestigation(ids, taskId);
     return ids;

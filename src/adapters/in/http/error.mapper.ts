@@ -3,6 +3,7 @@ import type { Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError, z } from "zod";
 import { ApprovalNotPendingError } from "../../../core/approval/domain/errors/approval-not-pending.error.ts";
+import { PluginRegistryFileError } from "../../../core/plugin/domain/errors/plugin-registry-file.error.ts";
 import {
   DomainError,
   type ErrorKind,
@@ -20,10 +21,13 @@ const STATUS = {
 export const refusal = (c: Context, e: DomainError) =>
   c.json({ error: e.message }, STATUS[e.kind]);
 
-/** A 400 for a body of the wrong shape, with the route's own text; a request's `parse` throws it. */
-export const wrongShape = (error: string) =>
+/**
+ * A 400 for a body of the wrong shape, with the route's own text, and the field
+ * it is about when the answer names it; a request's `parse` throws it.
+ */
+export const wrongShape = (error: string, field?: string) =>
   new HTTPException(400, {
-    res: Response.json({ error }, { status: 400 }),
+    res: Response.json({ error, field }, { status: 400 }),
   });
 
 /** Every route's errors. One the server does not know answers as Hono does by default. */
@@ -38,6 +42,9 @@ export function mapErrors(app: Hono): void {
         STATUS[e.kind],
       );
     }
+    // No refusal, yet the person must read which file to fix.
+    if (e instanceof PluginRegistryFileError)
+      return c.json({ error: e.message }, 500);
     const gate = gateErrorResponse(e);
     if (gate) return c.json(gate.body, gate.status);
     if (e instanceof DomainError) return refusal(c, e);

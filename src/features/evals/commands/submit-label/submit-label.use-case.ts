@@ -4,6 +4,7 @@ import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
 import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { LABELLER_AGENT } from "../../domain/model/eval-item.ts";
 import { splitOf } from "../../domain/model/judge.ts";
+import { isOutdatedAnswer } from "../../domain/model/label-job.ts";
 import type { CheckLabelAnswerPort } from "../../ports/in/check-label-answer.port.ts";
 import type { SubmitLabelPort } from "../../ports/in/submit-label.port.ts";
 import type { LabelRepository } from "../../ports/out/label.repository.ts";
@@ -30,12 +31,11 @@ export class SubmitLabelUseCase implements SubmitLabelPort {
     if (!job) return { recorded: false };
     const at = new Date(this.clock.now()).toISOString();
     this.unitOfWork.run(() => {
-      // An answer at an older version never replaces a label of the current one.
-      const outdated =
-        job.rubricSha !== currentSha &&
-        this.labels
-          .list(job.rubric)
-          .some((l) => l.taskId === job.taskId && l.rubricSha === currentSha);
+      const outdated = isOutdatedAnswer(
+        job,
+        currentSha,
+        this.labels.list(job.rubric),
+      );
       // A human's label stands over this one wherever labels are read.
       if (verdict !== "unsure" && !outdated) {
         this.labels.add({

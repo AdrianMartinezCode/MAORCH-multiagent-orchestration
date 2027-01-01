@@ -2,10 +2,9 @@
 // 12). Pure: they are the template under `templates/plugin/.agentbus/` with its
 // two placeholder names replaced, so the template is itself a valid plugin.
 import { isAbsolute, join } from "node:path";
-import {
-  PLUGIN_ID,
-  RESERVED_PLUGIN_IDS,
-} from "../../../../core/plugin/domain/model/plugin-manifest.ts";
+import { AGENT_NAME } from "../../../../core/agent/domain/model/agent-id.ts";
+import { pluginIdProblem } from "../../../../core/plugin/domain/model/plugin-manifest.ts";
+import { PLUGIN_DIR } from "../../../../core/plugin/domain/model/plugin-root.ts";
 import { BadManifestError } from "../errors/bad-manifest.error.ts";
 
 /** A file as a path below `.agentbus/` (`/`-separated) and its text. */
@@ -29,7 +28,7 @@ export function scaffoldIn(
   template: TemplateFile[],
   req: { repo: string; id: string; agents?: string[] },
 ): Scaffold["files"] {
-  const base = join(req.repo, ".agentbus");
+  const base = join(req.repo, PLUGIN_DIR);
   return scaffoldFiles(template, {
     id: req.id,
     agents: req.agents ?? [],
@@ -42,22 +41,17 @@ export const TEMPLATE_PLUGIN = "my-project";
 export const TEMPLATE_AGENT = "assistant";
 const TEAM_FILE = "teams/dev/team.md";
 
-const AGENT_NAME = /^[a-z0-9-]{1,32}$/;
+/** An agent folder's name: what loads as one (`agent-id.ts`). */
+const FOLDER_NAME = new RegExp(`^${AGENT_NAME}$`);
 
 /** The id and agent names a request may use, or a refusal naming the problem. */
 export function checkScaffoldRequest(req: { id: string; agents: string[] }) {
-  if (!PLUGIN_ID.test(req.id)) {
-    throw new BadManifestError(
-      `id '${req.id}' must be 1 to 32 characters of a-z, 0-9 and -`,
-    );
-  }
-  if ((RESERVED_PLUGIN_IDS as readonly string[]).includes(req.id)) {
-    throw new BadManifestError(`id '${req.id}' is reserved`);
-  }
+  const badId = pluginIdProblem(req.id);
+  if (badId) throw new BadManifestError(`id '${req.id}' ${badId}`);
   for (const a of req.agents) {
-    if (!AGENT_NAME.test(a)) {
+    if (!FOLDER_NAME.test(a)) {
       throw new BadManifestError(
-        `agent name '${a}' must be 1 to 32 characters of a-z, 0-9 and -`,
+        `agent name '${a}' must be letters, digits, _ and -`,
       );
     }
   }

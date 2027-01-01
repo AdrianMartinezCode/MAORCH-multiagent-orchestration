@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toPreToolUseReply } from "../../src/adapters/out/claude/pre-tool-use.mapper.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
@@ -69,7 +69,7 @@ export class World {
   readonly root = mkdtempSync(join(tmpdir(), "chain-test-"));
   readonly agentsDir = join(this.root, "agents");
   readonly memoryRoot = join(this.root, "data", "memory");
-  readonly store = new SqliteStore(join(this.root, "agents.db"));
+  readonly store = new SqliteDatabase(join(this.root, "agents.db"));
   readonly triggers: Message[] = [];
   feedback!: Feedback;
 
@@ -233,8 +233,8 @@ export class World {
   }
 
   /** The store, with every audit row also copied into `rows`. */
-  auditedStore(rows: AuditEntry[]): SqliteStore {
-    const store = Object.create(this.store) as SqliteStore;
+  auditedStore(rows: AuditEntry[]): SqliteDatabase {
+    const store = Object.create(this.store) as SqliteDatabase;
     store.audit = (e) => {
       rows.push(e);
       this.store.audit(e);

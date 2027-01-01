@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
 import { runWorkflowName } from "../src/core/workflow/domain/model/workflow-title.ts";
@@ -22,7 +22,7 @@ const BASE = "http://127.0.0.1:7777";
 const auth = { authorization: `Bearer ${TOKEN}` };
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 const write = (path: string, text: string) => {
@@ -44,7 +44,7 @@ const step = (name: string, title: string, extra = "") =>
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "workflow-runs-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   agent("lead");
   // Named by the agent and by its team: listed once.
   agent("builder", "workflows: [dev-change]\n");

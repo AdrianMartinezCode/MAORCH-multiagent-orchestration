@@ -75,6 +75,39 @@ export type ApprovalChange = {
   readonly version?: number;
 };
 
+/** The version an approval state holds for, when the plan is at `version`. */
+function approvedVersionOf(
+  { approval, version: named }: ApprovalChange,
+  version: number,
+): number | undefined {
+  if (approval === "approved") return named ?? version;
+  return approval === "not-required" ? version : undefined;
+}
+
+/** `plan` after an answer on it: the earlier answer is replaced whole. */
+export function withApproval(
+  plan: StoredPlan,
+  change: ApprovalChange,
+  at: string,
+): StoredPlan {
+  const {
+    approvedVersion: _v,
+    approvalBy: _b,
+    approvalNote: _n,
+    ...rest
+  } = plan;
+  const { approval, by, note } = change;
+  const approvedVersion = approvedVersionOf(change, plan.version);
+  return {
+    ...rest,
+    approval,
+    ...(approvedVersion !== undefined && { approvedVersion }),
+    ...(by !== undefined && { approvalBy: by }),
+    ...(note !== undefined && { approvalNote: note }),
+    updatedAt: at,
+  };
+}
+
 /**
  * `previous` with `revision` as its next version, in the approval state given;
  * version 1 when there is no `previous`. The marks stay.
@@ -85,7 +118,7 @@ export function revisePlan(
     taskId,
     workflow,
     revision,
-    approval: { approval, by, note, version: approved },
+    approval: change,
     at,
   }: {
     readonly taskId: string;
@@ -96,12 +129,8 @@ export function revisePlan(
   },
 ): StoredPlan {
   const version = (previous?.version ?? 0) + 1;
-  const approvedVersion =
-    approval === "approved"
-      ? (approved ?? version)
-      : approval === "not-required"
-        ? version
-        : undefined;
+  const { approval, by, note } = change;
+  const approvedVersion = approvedVersionOf(change, version);
   return {
     taskId,
     workflow: previous?.workflow ?? workflow,

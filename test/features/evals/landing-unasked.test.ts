@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { ModelEvent } from "../../../src/core/model/domain/model/model-call.ts";
 import {
   dispatcherProcess,
@@ -37,13 +37,13 @@ const BRANCH = "agent/eval-designer@t_1";
 const CASE = "agents/builder/evals/regression/tests-first.md";
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let repo: ReturnType<typeof branchRepo>;
 /** The head of `BRANCH`, which changes `CASE` alone. */
 let head: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "landing-unasked-"));
-  store = new SqliteStore(join(dir, "agents.db"));
+  store = new SqliteDatabase(join(dir, "agents.db"));
   repo = branchRepo();
   head = repo.onBranch(BRANCH, { [CASE]: GOOD_CASE });
 });
@@ -382,7 +382,7 @@ describe("a repeated case-only call", () => {
   it("makes no second ops task after a restart over the same database", async () => {
     const { id } = await firstTurn();
     store.close();
-    store = new SqliteStore(join(dir, "agents.db"));
+    store = new SqliteDatabase(join(dir, "agents.db"));
     const { runner, fake } = setup([[propose()]]);
     await runner.runOnce();
 
@@ -435,7 +435,7 @@ describe("cases the human rejected with their batch", () => {
   it("do not land alone after a restart over the same database", async () => {
     await rejectedThen(text("done"));
     store.close();
-    store = new SqliteStore(join(dir, "agents.db"));
+    store = new SqliteDatabase(join(dir, "agents.db"));
     const { runner, fake } = setup([[propose()]]);
     await runner.runOnce();
 

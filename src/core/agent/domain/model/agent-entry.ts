@@ -1,4 +1,5 @@
 import type { Caller } from "../../../shared/caller.ts";
+import { isExternal } from "../../../shared/external-name.ts";
 import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
 import type { AgentSpec } from "./agent-spec.ts";
 
@@ -21,9 +22,7 @@ export type AgentEntry = {
 function acceptsFrom(spec: AgentSpec, caller: Caller): boolean {
   return (spec.acceptsTasksFrom ?? []).some(
     (c) =>
-      c === "*" ||
-      c === caller ||
-      (c === "external:*" && caller.startsWith("external:")),
+      c === "*" || c === caller || (c === "external:*" && isExternal(caller)),
   );
 }
 

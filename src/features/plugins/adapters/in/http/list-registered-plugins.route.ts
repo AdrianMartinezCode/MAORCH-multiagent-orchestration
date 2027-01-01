@@ -18,15 +18,9 @@ export function pluginsRoutes(
   app.get("/api/plugins", (c) => {
     const { registry } = deps.features.plugins;
     if (!registry) return c.json({ plugins: [] } satisfies PluginListingView);
-    // An unreadable registry file answers 500 with its message, which the
-    // shared mapper would not show.
-    try {
-      const plugins = registry.listRegisteredPlugins.execute(
-        new ListRegisteredPluginsQuery(),
-      );
-      return c.json({ plugins } satisfies PluginListingView);
-    } catch (err) {
-      return c.json({ error: (err as Error).message }, 500);
-    }
+    const plugins = registry.listRegisteredPlugins.execute(
+      new ListRegisteredPluginsQuery(),
+    );
+    return c.json({ plugins } satisfies PluginListingView);
   });
 }

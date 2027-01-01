@@ -50,6 +50,7 @@ import type {
   FeatureTool,
 } from "../../../src/features/types.ts";
 import { runsContext } from "../../support/eval-run-tools.ts";
+import { toolAnswer } from "../../support/tool-answer.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const base = { id: "eval-lead" } as AgentSpec;
@@ -265,16 +266,19 @@ describe("run_eval", () => {
       seen.push(command);
       return { runId: "e_77", done: new Promise(() => {}) };
     },
-  ) =>
-    RUN_EVAL.execute(
-      actionOf("run_eval", args),
-      runsContext(
-        { startEvalRun: { execute } },
-        { spec: { id: "eval-lead" }, trigger: { thread: "task:t_9" } },
-      ),
-      { decision: "allow", rule: "r" } as never,
-      {} as never,
-    );
+  ) => {
+    const call = () =>
+      RUN_EVAL.execute(
+        actionOf("run_eval", args),
+        runsContext(
+          { startEvalRun: { execute } },
+          { spec: { id: "eval-lead" }, trigger: { thread: "task:t_9" } },
+        ),
+        { decision: "allow", rule: "r" } as never,
+        {} as never,
+      );
+    return toolAnswer(call);
+  };
 
   it("starts the run as the caller and answers with the run id at once", () => {
     seen.length = 0;
@@ -386,6 +390,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       // No proposal is recorded; the commit has no landing task yet.
       features: featuresOf({
         evalProposals: {},
+        unitOfWork: { run: (work: () => unknown) => work() },
         projectRoot: { definitionsDir: "/no-repo" },
         findAgent: { execute: () => null },
         findTaskChain: { execute: () => [] },
@@ -427,11 +432,13 @@ describe("cancel_eval_run (ADR 0168 §3)", () => {
   const ctxOf = (id: string) =>
     runsContext({ cancelEvalRun }, { spec: { id } });
   const cancel = (id: string, runId: string) =>
-    CANCEL_EVAL_RUN.execute(
-      actionOf("cancel_eval_run", { run_id: runId }),
-      ctxOf(id),
-      { decision: "allow", rule: "r" } as never,
-      {} as never,
+    toolAnswer(() =>
+      CANCEL_EVAL_RUN.execute(
+        actionOf("cancel_eval_run", { run_id: runId }),
+        ctxOf(id),
+        { decision: "allow", rule: "r" } as never,
+        {} as never,
+      ),
     );
 
   it("stops a run its caller started and says the end comes as a message", () => {

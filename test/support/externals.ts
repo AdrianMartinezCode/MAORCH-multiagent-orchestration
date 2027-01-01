@@ -1,5 +1,5 @@
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 import { GrantApprovalsCommand } from "../../src/core/external-caller/commands/grant-approvals/grant-approvals.command.ts";
 import { TrustAnswersCommand } from "../../src/core/external-caller/commands/trust-answers/trust-answers.command.ts";
 import { ExternalCaller } from "../../src/core/external-caller/domain/model/external-caller.ts";

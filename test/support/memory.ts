@@ -50,7 +50,8 @@ import { GetMemoryOverviewUseCase } from "../../src/features/memory/queries/get-
 import { RecallPersonalNoteUseCase } from "../../src/features/memory/queries/recall-personal-note/recall-personal-note.use-case.ts";
 import { RecallTopicUseCase } from "../../src/features/memory/queries/recall-topic/recall-topic.use-case.ts";
 import type { TurnContext } from "../../src/features/types.ts";
-import type { Repositories, Store } from "../../src/ports/store/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
+import { toolAnswer } from "./tool-answer.ts";
 
 const projectRepos = new GitProjectRepoReader();
 const topics = new FsTopicRepository(projectRepos);
@@ -59,8 +60,8 @@ const personalNotes = new ClaudePersonalNotesReader();
 const reads = memoryReads({ topics, personalNotes, projectRepos });
 const feature = memoryFeature(reads);
 
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 
 export const readTopic = (dir: string, name: string) =>
   topics.readTopic(dir, name);
@@ -123,7 +124,7 @@ export function runMemoryTool(
   } as unknown as ChainContext;
   const tool = MEMORY_TOOLS.find((t) => t.name === action.kind);
   if (!tool) throw new Error(`no memory tool '${action.kind}'`);
-  return tool.execute(action as never, ctx, {} as never, {});
+  return toolAnswer(() => tool.execute(action as never, ctx, {} as never, {}));
 }
 
 /** `recall(claude)` of a turn whose project is `repo`. */
@@ -228,7 +229,7 @@ export function applyImport(
 }
 
 export type NotesCtx = {
-  store: Store;
+  store: Repositories;
   memoryRoot: string;
   agents: AgentUseCases;
   agentsDir: string;

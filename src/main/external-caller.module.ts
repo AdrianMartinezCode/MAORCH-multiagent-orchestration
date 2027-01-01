@@ -1,5 +1,6 @@
 // The outside caller's use cases (ADR 0206), built by hand over one store.
 
+import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { AddExternalCallerUseCase } from "../core/external-caller/commands/add-external-caller/add-external-caller.use-case.ts";
 import { AuthenticateExternalCallerUseCase } from "../core/external-caller/commands/authenticate-external-caller/authenticate-external-caller.use-case.ts";
@@ -13,11 +14,11 @@ import type { GrantApprovalsPort } from "../core/external-caller/ports/in/grant-
 import type { ListExternalCallersPort } from "../core/external-caller/ports/in/list-external-callers.port.ts";
 import type { RemoveExternalCallerPort } from "../core/external-caller/ports/in/remove-external-caller.port.ts";
 import type { TrustAnswersPort } from "../core/external-caller/ports/in/trust-answers.port.ts";
+import type { ExternalCallerRepository } from "../core/external-caller/ports/out/external-caller.repository.ts";
 import { FindExternalCallerUseCase } from "../core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import { ListExternalCallersUseCase } from "../core/external-caller/queries/list-external-callers/list-external-callers.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
-import type { Store } from "../ports/store/store.ts";
 
 export type ExternalCallerModule = {
   add: AddExternalCallerPort;
@@ -35,7 +36,7 @@ export function externalCallerModule({
   clock,
   ids,
 }: {
-  store: Pick<Store, "externals" | "transaction">;
+  store: { externals: ExternalCallerRepository } & Transactional;
   clock: Clock;
   ids: IdGenerator;
 }): ExternalCallerModule {

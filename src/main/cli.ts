@@ -1,4 +1,5 @@
-// CLI entry point: `pnpm cli <command>`. See src/main/cli-main.ts for commands and options.
+// CLI entry point: `pnpm cli <command>`. The commands and options are in
+// src/adapters/in/cli/usage.ts.
 import { existsSync } from "node:fs";
 import { stopAllProcesses } from "../adapters/out/headless/process.ts";
 import { main } from "./cli-main.ts";

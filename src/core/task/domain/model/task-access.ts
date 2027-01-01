@@ -54,9 +54,3 @@ export function replyRefusal(
   }
   return null;
 }
-
-export function cancelRefusal(task: Task): DomainError | null {
-  return Task.isFinal(task.state)
-    ? new TaskStateError(task.id, task.state)
-    : null;
-}

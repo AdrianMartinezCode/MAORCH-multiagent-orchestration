@@ -1,10 +1,10 @@
 // Demo tasks for the page's Tasks view (ADR 0070): one completed research
 // run with its workers, one working, one waiting on the human. Event logs
 // only; their threads hold no messages, so nothing runs.
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
-export function seedTasks(store: Store): void {
+export function seedTasks(store: Repositories): void {
   const t = store.tasks;
 
   const done = seedTask(t, {

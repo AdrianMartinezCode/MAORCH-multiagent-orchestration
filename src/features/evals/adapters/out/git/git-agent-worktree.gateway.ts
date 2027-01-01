@@ -1,6 +1,6 @@
-import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
-import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
+import { projectPath } from "../../../../../adapters/out/git/git-workspace.gateway.ts";
 import type { AgentId } from "../../../../../core/agent/domain/model/agent-id.ts";
+import { worktreeName } from "../../../../../core/worktree/domain/model/instance-name.ts";
 import type { AgentWorktreeGateway } from "../../../ports/out/agent-worktree.gateway.ts";
 
 export class GitAgentWorktreeGateway implements AgentWorktreeGateway {

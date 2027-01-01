@@ -1,7 +1,9 @@
 // The targets of a scorecards request, the profile each uses and what is wrong
 // with the profiles (ADR 0162 §2).
+
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../../core/agent/domain/model/team.ts";
+import { TEAM_PREFIX } from "../../../../core/agent/domain/model/team-address.ts";
 import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
 import { ScorecardsError } from "../errors/scorecards.error.ts";
 import { profileOf, teamProfileOf } from "./eval-role.ts";
@@ -44,7 +46,7 @@ export function scorecardTargets(
     ...[...teams]
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .map((t) => ({
-        target: `team:${t.id}`,
+        target: `${TEAM_PREFIX}${t.id}`,
         profile: teamProfileOf(t),
         dir: t.dir,
       })),
@@ -89,14 +91,6 @@ export function profileErrors(
   ];
 }
 
-/** The `problem` an `AgentConfigError` was built with: its message without the file and field. */
-function problemOf(e: AgentConfigError): string {
-  const prefix = `${e.file}: ${e.field ? `"${e.field}" ` : ""}`;
-  return e.message.startsWith(prefix)
-    ? e.message.slice(prefix.length)
-    : e.message;
-}
-
 /** The errors of a view: the profile files that did not load, then the missing profiles. */
 export function viewErrors(
   loadErrors: AgentConfigError[],
@@ -107,6 +101,6 @@ export function viewErrors(
   return [...loadErrors, ...profileErrors(specs, teams, profiles)].map((e) => ({
     file: e.file,
     field: e.field,
-    problem: problemOf(e),
+    problem: e.problem,
   }));
 }

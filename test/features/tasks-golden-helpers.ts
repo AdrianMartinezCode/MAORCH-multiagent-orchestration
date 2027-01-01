@@ -17,12 +17,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
-import { loadSpecs } from "../../src/adapters/out/definitions/agents.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { AgentRunner } from "../../src/core/engine/agent.runner.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
@@ -37,7 +37,6 @@ import type { Task } from "../../src/core/task/domain/model/task.ts";
 import type { TaskChange as QueuedChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
-import type { AgentRunner } from "../../src/core/turn/ports/out/agent.runner.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import { dispatcherProcess } from "../../src/main/engine.module.ts";
 import { systemClock } from "../clock.ts";
@@ -46,6 +45,7 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
+import { loadSpecs } from "../support/definitions.ts";
 import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
@@ -107,7 +107,7 @@ export class TasksWorld {
   readonly root = realpathSync(mkdtempSync(join(tmpdir(), "tasks-golden-")));
   readonly agentsDir = join(this.root, "agents");
   readonly memoryRoot = join(this.root, "data", "memory");
-  readonly store: SqliteStore;
+  readonly store: SqliteDatabase;
   readonly masker: Masker;
   readonly rules: ReturnType<typeof prolog>;
   readonly gateLog: GateRecord[] = [];
@@ -129,7 +129,7 @@ export class TasksWorld {
       join(this.root, "teams", "squad", "team.md"),
       "---\nname: squad\ndescription: Team squad\nlead: mid\nmembers: [leaf]\n---\nCharter.\n",
     );
-    this.store = new SqliteStore(join(this.root, "agents.db"));
+    this.store = new SqliteDatabase(join(this.root, "agents.db"));
     this.masker = new Masker(this.root);
     this.rules = prolog(this.agentsDir);
   }
@@ -355,8 +355,8 @@ export class TasksWorld {
   }
 
   /** The store, with every audit row also copied into `storeAudit`. */
-  auditedStore(): SqliteStore {
-    const store = Object.create(this.store) as SqliteStore;
+  auditedStore(): SqliteDatabase {
+    const store = Object.create(this.store) as SqliteDatabase;
     store.audit = (e) => {
       this.storeAudit.push(e);
       this.store.audit(e);

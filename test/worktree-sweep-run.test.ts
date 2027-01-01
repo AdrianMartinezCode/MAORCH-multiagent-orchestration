@@ -14,14 +14,16 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { sweepReportPath } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { Clock } from "../src/core/shared/clock.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { runSweep } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The automatic worktree and branch sweep: one run, the hourly timer and the
@@ -30,7 +32,7 @@ import { noProcesses } from "./sweep-processes.ts";
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
-const sweepRun = () => import("../src/adapters/out/git/sweep-run.ts");
+const sweepRun = () => import("../src/adapters/in/timer/sweep-worktrees.ts");
 
 let root: string;
 let origin: string;
@@ -39,7 +41,7 @@ let agents: string;
 let dataDir: string;
 let trees: string;
 let reportPath: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -92,7 +94,7 @@ beforeEach(() => {
     "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
   );
   mkdirSync(dataDir);
-  store = new SqliteStore(join(dataDir, "agents.db"));
+  store = new SqliteDatabase(join(dataDir, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;
@@ -180,7 +182,6 @@ const lines = () =>
     .map((line) => JSON.parse(line) as { folder: string; action: string });
 
 async function sweep(gh: Gh, signal?: AbortSignal) {
-  const { runSweep } = await sweepRun();
   return runSweep({
     store,
     specs: () => fsProject(agents).agents.all(),
@@ -195,7 +196,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
 
 describe("runSweep", () => {
   it("sweeps every hour and reports to worktree-sweeps.jsonl in the data dir", async () => {
-    const { SWEEP_MS, sweepReportPath } = await sweepRun();
+    const { SWEEP_MS } = await sweepRun();
     expect(SWEEP_MS).toBe(HOUR);
     expect(sweepReportPath(dataDir)).toBe(reportPath);
   });
@@ -351,7 +352,16 @@ describe("startSweeps", () => {
     const time = fakeClock();
     const warnings: string[] = [];
     const stop = startSweeps({
-      sweep: run,
+      sweepWorktrees: {
+        // Not async: a sync throw of `run` must reach the timer as one.
+        execute: ({ signal = new AbortController().signal }) =>
+          run(signal).then(() => ({
+            sweep: "",
+            entries: [],
+            totals: { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 },
+            unreadProcesses: 0,
+          })),
+      },
       clock: time.clock,
       warn: (line) => warnings.push(line),
     });

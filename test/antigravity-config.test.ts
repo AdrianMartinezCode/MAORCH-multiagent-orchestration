@@ -14,14 +14,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
-import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { startStack } from "../src/main/stack.ts";
 import { gitRepo } from "./git.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
+import { taskWorkspace } from "./support/task-workspace.ts";
 
 const AGY = "runner: antigravity-cli\nmodel: gemini-3-pro\n";
 
@@ -156,7 +156,7 @@ describe("runner: antigravity-cli", () => {
   it("runs a turn through the antigravity runner of the stack", async () => {
     gitRepo(join(root, "data", "sandbox"));
     writeAgent(`${AGY}workspace: data/sandbox\ncan_message: []`);
-    const store = new SqliteStore(join(root, "data", "agents.db"));
+    const store = new SqliteDatabase(join(root, "data", "agents.db"));
     const outcomes: TurnOutcome[] = [];
     let stack: Awaited<ReturnType<typeof startStack>> | undefined;
     try {

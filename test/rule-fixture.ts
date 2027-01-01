@@ -74,6 +74,8 @@ export function ruleFixture() {
   };
 
   return {
+    /** The temp folders of the running test. */
+    dirs: fx as Readonly<typeof fx>,
     teamRules: (text: string, file = "own.pl") =>
       write(fx.teamsDir, "t", join("rules", file), text),
     agentRules: (agent: string, text: string, file = "own.pl") =>

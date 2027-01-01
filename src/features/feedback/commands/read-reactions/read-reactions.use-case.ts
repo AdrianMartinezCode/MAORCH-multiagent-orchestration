@@ -5,6 +5,7 @@
 
 import type { Caller } from "../../../../core/shared/caller.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
+import { DomainError } from "../../../../core/shared/domain.error.ts";
 import type { Task } from "../../../../core/task/domain/model/task.ts";
 import type { GetTaskPort } from "../../../../core/task/ports/in/get-task.port.ts";
 import { GetTaskQuery } from "../../../../core/task/queries/get-task/get-task.query.ts";
@@ -111,8 +112,9 @@ export class ReadReactionsUseCase implements ReadReactionsPort {
     for (const id of new Set(ids)) {
       try {
         tasks.push(this.getTask.execute(new GetTaskQuery(caller, id, 0)).task);
-      } catch {
+      } catch (e) {
         // Not readable by the caller, or gone.
+        if (!(e instanceof DomainError)) throw e;
       }
     }
     return tasks;

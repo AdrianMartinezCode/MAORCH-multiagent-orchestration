@@ -1,7 +1,8 @@
+import { CANCELLED } from "../message/domain/model/message.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { EventSubscriber } from "../shared/event.subscriber.ts";
 
-export const CANCELLED = "cancelled by the human";
+export { CANCELLED };
 
 /**
  * Running turns by message id, so a cancel can stop them, and when each last

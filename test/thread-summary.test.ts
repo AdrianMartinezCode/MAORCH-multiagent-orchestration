@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
@@ -13,10 +13,10 @@ import { requestApproval, resolveApproval } from "./support/seed-approval.ts";
 import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 
 afterEach(() => {

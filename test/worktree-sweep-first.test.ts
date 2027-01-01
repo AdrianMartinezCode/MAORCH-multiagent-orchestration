@@ -11,11 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { fsProject } from "./support/agents.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The first sweep of a repo removes only a few items.
@@ -27,7 +29,7 @@ let repo: string;
 let agents: string;
 let reportPath: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -52,7 +54,7 @@ beforeEach(() => {
   const origin = join(root, "origin.git");
   repo = join(root, "repo");
   agents = join(root, "agents");
-  reportPath = join(root, "sweeps.jsonl");
+  reportPath = join(root, "worktree-sweeps.jsonl");
   // No test may reach the real `gh`.
   marker = join(root, "real-gh-called");
   const guard = join(root, "guard");
@@ -70,7 +72,7 @@ beforeEach(() => {
   base = git(repo, "rev-parse", "HEAD");
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;
@@ -91,7 +93,7 @@ async function sweep(count: number) {
     git(repo, "branch", `agent/res@t${i}`, base);
   }
   const planned = await planSweep({
-    store,
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: join(root, "worktrees"),
     gh,
@@ -101,10 +103,10 @@ async function sweep(count: number) {
   });
   return applySweep(
     {
-      store,
+      ...sweepPorts(store),
       gh,
       filesDir: join(root, "files"),
-      reportPath,
+      report: new FsSweepReportRepository(root),
       now,
       readProcesses: noProcesses,
     },

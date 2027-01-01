@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { NewTask, Task } from "../src/core/task/domain/model/task.ts";
 import type { TaskRepository } from "../src/core/task/ports/out/task.repository.ts";
 import { aTask } from "./core/fakes/a-task.ts";
@@ -21,7 +21,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteTaskRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "tasks-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         tasks: store.tasks,
         close: () => {
@@ -218,7 +218,8 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
       const from = tasks.latestCursor();
       tasks.append(t.id, "message", { name: "a", list: [1] });
       for (const e of tasks.events(t.id, 1)) {
-        e.data.name = "b";
+        // Written past the type, as careless code would.
+        Object.assign(e.data, { name: "b" });
         if (Array.isArray(e.data.list)) e.data.list.push(2);
       }
       const stored = [{ data: { name: "a", list: [1] } }];
@@ -595,7 +596,9 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
     });
 
     it("does not store workflow and step on add or save", () => {
-      const task = aTask({ id: "t_added", workflow: "ship", step: "build" });
+      // A task as a route answers it, labelled with its run.
+      const labels = { workflow: "ship", step: "build" };
+      const task = { ...aTask({ id: "t_added" }), ...labels };
       const expectNeither = () => {
         expect(tasks.get("t_added")).not.toHaveProperty("workflow");
         expect(tasks.get("t_added")).not.toHaveProperty("step");

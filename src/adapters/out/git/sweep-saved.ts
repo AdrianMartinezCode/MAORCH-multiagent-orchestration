@@ -3,7 +3,7 @@
 // garbage collection cannot take it. No sweep reads these refs as branches, and
 // none pushes them. A ref points to a tag object that says who saved it and
 // when; only such refs expire.
-import { git } from "./sweep-facts.ts";
+import { git } from "./sweep-exec.ts";
 
 export const SWEPT_REFS = "refs/agentbus/swept/";
 export const SAVED_DAYS = 30;

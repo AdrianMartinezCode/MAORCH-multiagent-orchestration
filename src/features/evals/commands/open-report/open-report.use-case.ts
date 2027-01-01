@@ -7,14 +7,17 @@
 // When an investigation is due but does not start the report stays `open` and
 // `startError` says why.
 
+import type { Message } from "../../../../core/message/domain/model/message.ts";
+import { isEvalCaller } from "../../../../core/shared/caller.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
+import type { EventPublisher } from "../../../../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { NoInvestigatorError } from "../../domain/errors/no-investigator.error.ts";
 import { TooManyReportsError } from "../../domain/errors/too-many-reports.error.ts";
 import { TrialNotReportableError } from "../../domain/errors/trial-not-reportable.error.ts";
 import { UnknownEvidenceTaskError } from "../../domain/errors/unknown-evidence-task.error.ts";
 import { UnknownReportTargetError } from "../../domain/errors/unknown-report-target.error.ts";
-import { isEvalCaller } from "../../domain/model/eval-caller.ts";
 import {
   newReport,
   type OpenedReport,
@@ -26,7 +29,10 @@ import {
 } from "../../domain/model/report.ts";
 import type { FindTargetPort } from "../../ports/in/find-target.port.ts";
 import type { OpenReportPort } from "../../ports/in/open-report.port.ts";
-import type { StartInvestigationPort } from "../../ports/in/start-investigation.port.ts";
+import type {
+  StartedInvestigation,
+  StartInvestigationPort,
+} from "../../ports/in/start-investigation.port.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
 import type { ReportRepository } from "../../ports/out/report.repository.ts";
 import { FindTargetQuery } from "../../queries/find-target/find-target.query.ts";
@@ -55,6 +61,8 @@ export class OpenReportUseCase implements OpenReportPort {
     private readonly startInvestigation: StartInvestigationPort,
     private readonly ids: Pick<IdGenerator, "uuid">,
     private readonly clock: Pick<Clock, "now">,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly events: EventPublisher,
   ) {}
 
   execute({
@@ -62,10 +70,26 @@ export class OpenReportUseCase implements OpenReportPort {
     investigationRefusal,
   }: OpenReportCommand): OpenedReport {
     this.check(input);
-    const { target } = input;
     const now = this.clock.now();
     const report = newReport(input, `rp_${this.ids.uuid()}`, iso(now));
+    const queued: Message[] = [];
+    const opened = this.unitOfWork.run(() =>
+      this.write(report, now, investigationRefusal, queued),
+    );
+    for (const message of queued) {
+      this.events.publish({ type: "message_queued", message });
+    }
+    return opened;
+  }
 
+  /** Every write of the report, one commit. `queued` is announced after it. */
+  private write(
+    report: Report,
+    now: number,
+    refusal: string | undefined,
+    queued: Message[],
+  ): OpenedReport {
+    const { target } = report;
     const open = this.evalReports.openInvestigation(target);
     if (open !== null) {
       this.evalReports.add({
@@ -82,10 +106,11 @@ export class OpenReportUseCase implements OpenReportPort {
       return { report, outcome: "opened" };
     }
 
-    const started = this.investigate(report, investigationRefusal);
+    const started = this.investigate(report, refusal);
     if ("startError" in started) {
       return { report, outcome: "opened", startError: started.startError };
     }
+    queued.push(...started.queued);
     // Reports left under an investigation that ended without a verdict follow the new one.
     this.evalReports.relinkStale(target, started.taskId);
     const waiting = week.filter((r) => r.status === "open").map((r) => r.id);
@@ -121,7 +146,7 @@ export class OpenReportUseCase implements OpenReportPort {
   private investigate(
     report: Report,
     refusal: string | undefined,
-  ): { taskId: string } | { startError: string } {
+  ): StartedInvestigation | { startError: string } {
     if (refusal !== undefined) return { startError: refusal };
     try {
       return this.startInvestigation.execute(

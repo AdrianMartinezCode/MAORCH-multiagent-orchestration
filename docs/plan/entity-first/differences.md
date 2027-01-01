@@ -38,3 +38,31 @@ The migration moves code; it does not change what the system does. These are the
 - The scorecard tools show any refusal of the domain as `error: ...`.
 - Reports of the daily signal check are timed by the server's clock.
 - Refusals that the real server could never give are gone: "no judge configured", "a run cannot take a ref here", "runs cannot be started from here", "labels cannot be recorded from here".
+
+## E10: metrics, worktrees, main
+
+- The times of `GET /api/metrics`, the sweep and its report come from the server's clock object, as everywhere else.
+- A call to `/mcp` reads the thread's context before the thread's task.
+- The labelling reads change only in how often they read: the step counts of every named task are read before the first answer is checked; an agent, a rubric or a held-out check is read once per list; the trace of a task and a label item read the chain twice.
+- `pnpm layers:prune` is gone, with the lists it kept.
+- A reply to a task, or a cancel, is refused when the task ended while the gate decided; before, it was dropped and answered as if it had landed.
+- Opening or closing an eval report, concluding a run and recording a batch of proposals are one transaction each; a crash between the writes no longer leaves half of them.
+- An eval run's cancel that fails for another reason than a refusal is logged.
+- A workflow file that cannot be read is that workflow's error, as a broken one is; any other failure while its steps are read is no longer hidden.
+- What cannot be read is never taken as missing ([ADR 0220](../../decisions/0220-unreadable-definitions-hold-their-agents.md)): an unreadable teams, rules or agent file denies its agents. Before, they acted without those rules.
+- A missing or broken `config/models.json` is reported with its path; an unreadable skill or subagent file gives the real reason instead of "no file".
+- Two submissions of the same feedback at once leave one triage task: the one that comes second stops its own and says so. Before, both ran.
+- Reading the tasks of a reaction, and the plan of a task, no longer hides an error that is ours; only a task that cannot be read, or a workflow that does not load, is left out.
+- An agent folder with an unreadable file is treated as one with a broken `agent.md`: listed with its reason, left out of the specs. A bug of ours in that reading is no longer taken for a broken agent. An `afterTurn` hook that cannot load prints why.
+- A turn of the SDK runner that is stopped while it wraps up a spent budget ends as what stopped it: cancelled by the human it stays cancelled; timed out, stalled or without the agentbus server it is released. Before, all four failed the message for good.
+- In both Claude runners, a cancel that lands between the end of a refused run and its write stays a cancel.
+- An outside session reads the text of a refusal only. Any other error is logged by the server and answered with `error: internal error`; before, it could show paths of ours.
+- `GET /api/plugins`: an error that is ours answers the default `Internal Server Error`; a broken registry file still answers with its message.
+- The server's lock: one that cannot be read, or a new one that names no pid, stops the start with its reason; before, it was taken over. One left without a pid, as a power cut leaves it, is still taken over after 10 seconds.
+- `pnpm cli external` with a missing name or an unknown action exits 2 with the usage. The advice for a refused token names `--save`.
+- The waiter's log names the error's code where it said nothing or `retry error`. `external remove` deletes the token file after the caller is removed.
+- The model that reads a reaction sees `...` after a request or result that was cut.
+- Evals: a `since` too far back for a date is refused (400) instead of a server error. A case of a running or interrupted run with fewer results than planned has no pass rate yet; before, it was worked out from the trials that had run.
+- An agent's name is valid everywhere its folder loads: a workflow file may name `data_gen`. `rules:` keeps refusing a capital or a leading `-`.
+- A completed verification loop that was never checked shows as accepted, not passed. In a decision's trace, two clauses of one name show the one that decided. A plugin agent with two refused keys may be told about the other one first.
+- Plugins: `plugin_format` names every key a plugin agent may not set (three evals ones were missing). `scaffold_plugin` accepts every agent name that loads, such as `data_gen`, of any length. A workspace inside the repo whose name starts with two dots, such as `..data`, is accepted.

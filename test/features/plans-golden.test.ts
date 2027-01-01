@@ -12,15 +12,16 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
+import { usage } from "../../src/adapters/in/cli/usage.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
-import { main, usage } from "../../src/main/cli-main.ts";
+import { main } from "../../src/main/cli-main.ts";
 import { T, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -454,7 +455,7 @@ describe("plans golden (before plans become a feature module)", () => {
 
   it("7. the schema: user_version and the plan tables, by name", () => {
     const file = join(w.root, "fresh.db");
-    new SqliteStore(file).close();
+    new SqliteDatabase(file).close();
     const db = new Database(file, { readonly: true });
     try {
       check("schema.userVersion", db.pragma("user_version", { simple: true }));

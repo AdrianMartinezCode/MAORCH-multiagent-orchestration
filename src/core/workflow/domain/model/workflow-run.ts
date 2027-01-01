@@ -24,6 +24,12 @@ export type WorkflowRun = {
   createdAt: string;
 };
 
+/**
+ * What the page shows on a task or a thread that is about a workflow: its name
+ * and the step it is at (ADR 0115). Never stored.
+ */
+export type RunLabel = { readonly workflow: string; readonly step?: string };
+
 /** Where an open run is, for the step chip: `verify 2/3`, `build 3/5`. */
 export type KindRunStep = { step: string; stepIndex: number; steps: number };
 

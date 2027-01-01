@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
@@ -22,6 +21,7 @@ import { blobSha } from "../../../src/features/evals/domain/model/judge.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
+import { loadSpecs } from "../../support/definitions.ts";
 
 const repo = resolve(".");
 const NOW = "2026-12-19T10:00:00.000Z";

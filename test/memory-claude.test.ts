@@ -26,7 +26,7 @@ import {
   encodeProjectPath,
   parseIndex,
 } from "../src/features/memory/domain/model/personal-notes.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import {
   memoryDir,
   memoryOverview,
@@ -306,7 +306,7 @@ describe("recall with scope claude", () => {
   it("runs through the memory tool for the turn's project, and says so when there is none", () => {
     const ctx = (workspace?: string) => ({
       spec: { id: "coder", ...(workspace && { workspace }) },
-      store: { tasks: { ofThread: () => null } } as unknown as Store,
+      store: { tasks: { ofThread: () => null } } as unknown as Repositories,
       thread: "t-main",
       memoryRoot: mem,
     });

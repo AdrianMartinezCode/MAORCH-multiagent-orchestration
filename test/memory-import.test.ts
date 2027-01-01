@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { FsTopicRepository } from "../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
 import type { Topic } from "../src/features/memory/domain/model/topic.ts";
@@ -42,14 +42,14 @@ class LossyTopicRepository extends FsTopicRepository {
 let root: string;
 let agentDir: string;
 let mem: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "memory-import-"));
   agentDir = join(root, "agents", "coder");
   mkdirSync(join(agentDir, "memory"), { recursive: true });
   mem = memoryDir(join(root, "data", "memory"), "coder");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   store.close();

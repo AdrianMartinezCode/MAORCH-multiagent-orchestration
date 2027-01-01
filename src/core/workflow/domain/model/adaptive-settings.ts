@@ -2,7 +2,7 @@
 // `WORKFLOW.md` with their defaults, and the step library (files with `when:`).
 // `readAdaptive` throws an AgentConfigError naming file and field.
 import { join } from "node:path";
-import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
+import { AGENT_ID } from "../../../agent/domain/model/agent-id.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import type { Workflow, WorkflowFile } from "./workflow.ts";
 
@@ -16,8 +16,6 @@ export const DEFAULT_SIZES = ["trivial", "small", "medium", "large"];
 export const DEFAULT_MAX_STEPS = 10;
 const MAX_STEPS_LIMIT = 30;
 const ID = /^[a-z0-9-]+$/;
-/** A `planner:` as written: an agent's name, or `<plugin>.<name>` (ADR 0154). */
-const AGENT_ID = qualified("[a-z0-9-]+");
 
 export type StepTemplate = {
   /** The file name: what a plan step's `template` names. */

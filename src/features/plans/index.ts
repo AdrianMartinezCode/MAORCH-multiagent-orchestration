@@ -10,8 +10,8 @@ import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain
 import type { ListSubtasksPort } from "../../core/task/ports/in/list-subtasks.port.ts";
 import type { RecordTaskEventPort } from "../../core/task/ports/in/record-task-event.port.ts";
 import type { WorkflowRepository } from "../../core/workflow/ports/out/workflow.repository.ts";
-import type { FeatureRepositories } from "../../ports/store/store.ts";
 import { defineFeature } from "../adapter-types.ts";
+import type { FeatureRepositories } from "../types.ts";
 import { PLANS_CLI } from "./adapters/in/cli/find-task-plan.cli.ts";
 import { planRoutes } from "./adapters/in/http/find-task-plan.route.ts";
 import { PLAN_TOOLS } from "./adapters/in/turn/plan.tools.ts";
@@ -29,6 +29,7 @@ import type { MarkPlanStepPort } from "./ports/in/mark-plan-step.port.ts";
 import type { SetPlanPort } from "./ports/in/set-plan.port.ts";
 import { FindTaskPlanUseCase } from "./queries/find-task-plan/find-task-plan.use-case.ts";
 import { GetPlanUseCase } from "./queries/get-plan/get-plan.use-case.ts";
+import { ViewPlanUseCase } from "./queries/view-plan/view-plan.use-case.ts";
 
 export type PlanUseCases = {
   get: GetPlanPort;
@@ -65,20 +66,22 @@ export function planModule({
   recordTaskEvent: RecordTaskEventPort;
 }): PlanUseCases {
   const { plans: repository } = store;
-  const reads = [repository, findTaskChain, listSubtasks] as const;
+  const viewPlan = new ViewPlanUseCase(findTaskChain, listSubtasks);
+  const writes = [repository, viewPlan] as const;
   const definitions = new DefinitionsPlanWorkflowReader(workflows);
   return {
-    get: new GetPlanUseCase(...reads, definitions),
+    get: new GetPlanUseCase(repository, findTaskChain, viewPlan, definitions),
     set: new SetPlanUseCase(
-      ...reads,
+      ...writes,
+      listSubtasks,
       recordTaskEvent,
       agents.exists,
       unitOfWork,
       clock,
     ),
-    markStep: new MarkPlanStepUseCase(...reads, recordTaskEvent, unitOfWork),
-    answer: new AnswerPlanUseCase(...reads, recordTaskEvent, unitOfWork),
-    findTaskPlan: new FindTaskPlanUseCase(...reads, definitions),
+    markStep: new MarkPlanStepUseCase(...writes, recordTaskEvent, unitOfWork),
+    answer: new AnswerPlanUseCase(...writes, recordTaskEvent, unitOfWork),
+    findTaskPlan: new FindTaskPlanUseCase(repository, viewPlan, definitions),
   };
 }
 

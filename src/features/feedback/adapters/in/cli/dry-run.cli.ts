@@ -4,9 +4,9 @@
 // touched, nothing is stored.
 
 import { readFileSync } from "node:fs";
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { claimsFrom } from "../../../../../adapters/in/cli/subscription/transcript-claims.ts";
 import { humanMessages } from "../../../../../adapters/in/cli/subscription/transcript-reactions.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type {
   DryRunReport,
   DryRunTranscript,

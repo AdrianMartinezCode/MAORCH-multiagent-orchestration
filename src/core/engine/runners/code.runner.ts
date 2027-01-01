@@ -12,7 +12,7 @@ import { GetThreadContextQuery } from "../../message/queries/get-thread-context/
 import type { Clock } from "../../shared/clock.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
-import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
+import type { AgentRunner } from "../agent.runner.ts";
 import { CommitTurnCommand } from "../commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../commit-turn/commit-turn.port.ts";
 import { ReleaseTurnCommand } from "../release-turn/release-turn.command.ts";
@@ -20,7 +20,7 @@ import type { ReleaseTurnPort } from "../release-turn/release-turn.port.ts";
 import { RunToolCallCommand } from "../run-tool-call/run-tool-call.command.ts";
 import type { RunToolCallPort } from "../run-tool-call/run-tool-call.port.ts";
 import { type Effects, newEffects } from "../run-tool-call/turn-effects.ts";
-import { HISTORY_LIMIT } from "../turn-context.ts";
+import { earlierMessages, HISTORY_LIMIT } from "../turn-context.ts";
 import { whenFree } from "../when-free.ts";
 
 export class CodeRunner implements AgentRunner {
@@ -70,9 +70,10 @@ export class CodeRunner implements AgentRunner {
       new GetThreadContextQuery(message),
     );
     const scope = { trigger: message, spec, agent, tools, thread };
-    const history = this.messages
-      .history(spec.id, message.thread, HISTORY_LIMIT)
-      .filter((m) => m.id !== message.id && m.createdAt <= message.createdAt);
+    const history = earlierMessages(
+      this.messages.history(spec.id, message.thread, HISTORY_LIMIT),
+      message,
+    );
     const output = await code.run({
       ...turnInfo(spec, message),
       message,

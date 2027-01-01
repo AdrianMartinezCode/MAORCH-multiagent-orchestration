@@ -4,47 +4,47 @@ import type { Message } from "./message.ts";
 // The subconversation graph of one thread (ADR 0040, 0043), derived on read.
 
 export type GraphNode = {
-  id: string;
-  kind: "human" | "source" | "agent";
+  readonly id: string;
+  readonly kind: "human" | "source" | "agent";
 };
 
 /** The messages between two agents in a thread, both directions. */
 export type Subconversation = {
   /** `a~b`, the two agents sorted. */
-  id: string;
-  a: string;
-  b: string;
+  readonly id: string;
+  readonly a: string;
+  readonly b: string;
   /** The agent that sent the first message between them. */
-  opener: string;
+  readonly opener: string;
   /**
    * Where the opening message came from: the id of the subconversation that
    * holds its cause, or the outside sender (`human`, `source:<name>`,
    * `schedule:<name>`) whose message the opener was working on.
    */
-  parent: string;
-  count: number;
-  first: string;
-  last: string;
+  readonly parent: string;
+  readonly count: number;
+  readonly first: string;
+  readonly last: string;
 };
 
 /** An edge from the agent that opened a conversation to the one it asked. */
 export type GraphEdge = {
-  from: string;
-  to: string;
+  readonly from: string;
+  readonly to: string;
   /** The subconversation, or null for a message from an outside sender. */
-  subconversation: string | null;
+  readonly subconversation: string | null;
 };
 
 export type ThreadGraph = {
-  thread: string;
+  readonly thread: string;
   /** Sender of the thread's first message. */
-  root: string;
+  readonly root: string;
   /** In order of first appearance. */
-  nodes: GraphNode[];
-  subconversations: Subconversation[];
-  edges: GraphEdge[];
-  /** Claude subagents the thread's turns used (ADR 0048); filled by `get-thread-graph`. */
-  subagents: SubagentUse[];
+  readonly nodes: readonly GraphNode[];
+  readonly subconversations: readonly Subconversation[];
+  readonly edges: readonly GraphEdge[];
+  /** Claude subagents the thread's turns used (ADR 0048). */
+  readonly subagents: readonly SubagentUse[];
 };
 
 const isSource = (id: string) =>
@@ -70,6 +70,7 @@ export const pairKey = (a: string, b: string) => [a, b].sort().join("~");
 export function threadGraph(
   thread: string,
   messages: Message[],
+  subagents: readonly SubagentUse[] = [],
 ): ThreadGraph | null {
   const first = messages[0];
   if (!first) return null;
@@ -105,8 +106,7 @@ export function threadGraph(
     const id = pairKey(m.from, m.to);
     const sub = subs.get(id);
     if (sub) {
-      sub.count += 1;
-      sub.last = m.createdAt;
+      subs.set(id, { ...sub, count: sub.count + 1, last: m.createdAt });
       return;
     }
     const cause = causeOf(m, index);
@@ -130,7 +130,7 @@ export function threadGraph(
     nodes: [...nodes.values()],
     subconversations: [...subs.values()],
     edges,
-    subagents: [],
+    subagents,
   };
 }
 

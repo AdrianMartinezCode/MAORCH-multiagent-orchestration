@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import { REPORT_BEHAVIOUR } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
@@ -41,11 +41,11 @@ const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let events: unknown[];
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "report-triggers-"));
-  store = new SqliteStore(join(dir, "agents.db"));
+  store = new SqliteDatabase(join(dir, "agents.db"));
   events = [];
 });
 afterEach(() => {
@@ -116,8 +116,8 @@ const tell = (thread: string, to: string, body = "Go on.") =>
 
 /** The audit decisions of one action, in order. */
 const decisions = (action: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === action ? [r.entry.decision] : [],
     );

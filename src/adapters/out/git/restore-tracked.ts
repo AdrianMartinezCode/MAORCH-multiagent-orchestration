@@ -13,7 +13,7 @@ import {
   rmSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { environment } from "./sweep-facts.ts";
+import { environment } from "./sweep-exec.ts";
 
 /** A filter that hangs must not hang the server for ever. */
 const TIMEOUT_MS = 600_000;

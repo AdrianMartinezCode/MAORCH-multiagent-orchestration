@@ -1,6 +1,6 @@
 # E9: evals
 
-The last feature, about 13,000 lines. Same method as [E8](e8-features.md), same rules for a task as in [e8-briefs.md](e8-briefs.md) ("Every task"). No behaviour change.
+The last feature, about 13,000 lines. Same method as [E8](e8-features.md), same rules for a task. No behaviour change.
 
 ## The decisions that shape it
 

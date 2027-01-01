@@ -3,6 +3,7 @@ import type { AnnounceEndedThreadsCommand } from "../../../src/core/message/comm
 import type { AnnounceEndedThreadsPort } from "../../../src/core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../src/core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { MessageQueue } from "../../../src/core/message/ports/out/message.queue.ts";
+import { FindMessageUseCase } from "../../../src/core/message/queries/find-message/find-message.use-case.ts";
 import {
   AnswerQuestionCommand,
   type AnswerRelay,
@@ -90,7 +91,7 @@ function setup(
   const useCase = new AnswerQuestionUseCase(
     unitOfWork,
     questions,
-    messages,
+    new FindMessageUseCase(messages),
     sendMessageInto(queue, messages),
     dismissStale,
     announce,

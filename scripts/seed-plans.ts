@@ -7,7 +7,7 @@ import {
   type PlanStep,
   revisePlan,
 } from "../src/features/plans/domain/model/plan.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const WF = "adaptive-change";
@@ -20,7 +20,7 @@ const step = (
   extra: Partial<PlanStep> = {},
 ): PlanStep => ({ id, template, title, dependsOn, acceptance: [], ...extra });
 
-function run(store: Store, request: string) {
+function run(store: Repositories, request: string) {
   const task = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
@@ -33,7 +33,7 @@ function run(store: Store, request: string) {
 
 /** Stores the next version of the plan of `taskId`. */
 function revise(
-  store: Store,
+  store: Repositories,
   taskId: string,
   workflow: string,
   revision: NewRevision,
@@ -52,7 +52,7 @@ function revise(
 
 /** A subtask for `step` of the run, left in `state`. */
 function sub(
-  store: Store,
+  store: Repositories,
   parent: string,
   agent: string,
   stepId: string,
@@ -72,7 +72,7 @@ function sub(
   return t;
 }
 
-export function seedPlans(store: Store): void {
+export function seedPlans(store: Repositories): void {
   // 1. Large, waiting for approval: the oldest of the three.
   const large = run(
     store,

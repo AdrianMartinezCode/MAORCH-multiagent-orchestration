@@ -6,39 +6,19 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { LoadedAgent } from "../../../../core/agent/domain/model/agent-code.ts";
-import type {
-  ApprovalUseCases,
-  EntityDeps,
-  TaskReads,
-  ThreadContextReads,
-} from "../../../../core/engine/entity-use-cases.ts";
+import type { ThreadContextReads } from "../../../../core/engine/entity-use-cases.ts";
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
+import { RunToolCallCommand } from "../../../../core/engine/run-tool-call/run-tool-call.command.ts";
+import type { RunToolCallPort } from "../../../../core/engine/run-tool-call/run-tool-call.port.ts";
 import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
-import { runTool } from "../../../../core/engine/tool-call/run-tool.ts";
-import { taskContextOf } from "../../../../core/engine/tool-call/task-context.ts";
-import type { ToolCallContext } from "../../../../core/engine/tool-call/tool-call-context.ts";
-import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
-import { stepDecision } from "../../../../core/gate/domain/model/gate-result.ts";
 import { GetThreadContextQuery } from "../../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
 import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
-import type { Clock } from "../../../../core/shared/clock.ts";
-import type { EventPublisher } from "../../../../core/shared/event.publisher.ts";
-import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
-import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
-import type { FeatureUseCases } from "../../../../features/types.ts";
 
 export type AgentbusDeps = {
-  /** Writes a call's decision, at once. */
-  audit: (entry: AuditEntry) => void;
-  features: FeatureUseCases;
-  tasks: TaskReads & ThreadContextReads;
-  gate: ToolCallContext["gate"];
-  approvals: ApprovalUseCases;
-  events: EventPublisher;
-  ids: IdGenerator;
-  clock: Clock;
-} & EntityDeps;
+  runToolCall: RunToolCallPort;
+  tasks: ThreadContextReads;
+};
 
 /**
  * The agent with its code tools (ADR 0082). A broken `agent.ts` leaves only
@@ -83,64 +63,29 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       args: req.params.arguments ?? {},
     };
     const { spec, tools } = await loaded(turn);
-    const task = taskContextOf(
-      deps.tasks.findThreadTask.execute(
-        new FindThreadTaskQuery(turn.message.thread),
-      ),
-    );
-    let audited: AuditEntry | undefined;
-    const { content, decision } = await runTool(call, {
-      trigger: turn.message,
-      spec,
-      agent: turn.agent,
-      gate: deps.gate,
-      agents: deps.agents,
-      listPlugins: deps.listPlugins,
-      workflows: deps.workflows,
-      readWorkflow: deps.readWorkflow,
-      projectRoot: deps.projectRoot,
-      agentsDir: deps.agentsDir,
-      ids: deps.ids,
-      clock: deps.clock,
-      thread: deps.tasks.getThreadContext.execute(
-        new GetThreadContextQuery(turn.message),
-      ),
-      approvals: deps.approvals,
-      features: deps.features,
-      events: deps.events,
-      tasks: deps.tasks,
-      // The call already happened; write its decision now, like the hook does.
-      audit: (entry) => {
-        audited = entry;
-        deps.audit(entry);
-      },
-      // Held in the turn until the runner commits it (ADR 0014).
+    // Held in the turn until the runner commits it (ADR 0014); the audit row
+    // of an `agentbus` call is written at once, so none is held here.
+    const effects = {
       outgoing: turn.outgoing,
       questions: turn.questions,
       taskOps: turn.taskOps,
+      toolCalls: turn.toolCalls,
+      steps: turn.steps,
+      audit: [],
+      texts: [],
+    };
+    const scope = {
+      trigger: turn.message,
+      spec,
+      agent: turn.agent,
       tools,
-      path: "agentbus",
-      ...(task && { task }),
-    });
-    turn.toolCalls.push(call);
-    turn.steps.push({
-      kind: "tool_call",
-      name: call.name,
-      args: call.args,
-      result: content,
-      ...(decision && { decision: stepDecision(decision) }),
-    });
-    deps.events.publish({
-      type: "tool_result",
-      agent: spec.id,
-      messageId: turn.message.id,
-      call,
-      result: content,
-      ...(decision && { decision: stepDecision(decision) }),
-      ...(audited && {
-        audit: { action: audited.action, args: audited.args },
-      }),
-    });
+      thread: deps.tasks.getThreadContext.execute(
+        new GetThreadContextQuery(turn.message),
+      ),
+    };
+    const content = await deps.runToolCall.execute(
+      new RunToolCallCommand(call, effects, scope, "agentbus"),
+    );
     return {
       content: [{ type: "text", text: content }],
       isError: content.startsWith("error:"),

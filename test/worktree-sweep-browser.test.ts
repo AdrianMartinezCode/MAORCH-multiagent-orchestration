@@ -13,16 +13,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  applySweep,
-  type SweepEntry,
-} from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // A worktree's `data/browser/` (screenshots) moves to the files folder, so that
@@ -41,7 +41,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let files: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -96,7 +96,7 @@ beforeEach(() => {
     "res/agent.md",
     "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;
@@ -113,7 +113,7 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = () =>
   planSweep({
-    store,
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -126,10 +126,10 @@ const plan = () =>
 async function sweep(removeTimeoutMs?: number) {
   return applySweep(
     {
-      store,
+      ...sweepPorts(store),
       gh,
       filesDir: files,
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       now,
       readProcesses: noProcesses,
       ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),

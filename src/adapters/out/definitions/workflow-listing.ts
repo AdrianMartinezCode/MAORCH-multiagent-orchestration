@@ -9,7 +9,7 @@ import {
   qualify,
 } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
-import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import {
   type WorkflowOwner,
   workflowsDirOf,
@@ -20,9 +20,10 @@ import type {
   WorkflowLoadError,
 } from "../../../core/workflow/domain/model/workflow-listing.ts";
 import { loadAgents } from "./agents.ts";
+import { isLoadError } from "./file-errors.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadTeams } from "./teams.ts";
-import { loadWorkflow, resolveWorkflow } from "./workflows.ts";
+import { loadWorkflow, resolveScoped } from "./workflows.ts";
 
 function folders(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -41,8 +42,10 @@ function agentNames(agentsDir: string, id: string): string[] {
     const { data } = splitFrontmatter(readFileSync(file, "utf8"), file);
     const names = (data as { workflows?: unknown } | null)?.workflows;
     return Array.isArray(names) ? names.map(String) : [];
-  } catch {
-    return [];
+  } catch (err) {
+    // A broken agent.md attaches nothing; its own loader says why.
+    if (isLoadError(err)) return [];
+    throw err;
   }
 }
 
@@ -90,10 +93,14 @@ export function listWorkflows(
         subWorkflows: wf.subs.length,
       });
     } catch (err) {
-      const e = err as AgentConfigError;
+      if (!isLoadError(err)) throw err;
+      const file =
+        err instanceof AgentConfigError
+          ? err.file
+          : (err as NodeJS.ErrnoException).path;
       errors.push({
-        file: e.file ?? join(dir, "WORKFLOW.md"),
-        message: e.message,
+        file: file ?? join(dir, "WORKFLOW.md"),
+        message: err.message,
         dir,
       });
       rows.set(dir, row);
@@ -123,23 +130,11 @@ export function listWorkflows(
     for (const name of names) {
       const short = folderName(scope?.id, name);
       try {
-        const found = resolveWorkflow(root, owners, short);
-        rows.get(found.dir)?.attachedBy.push(by);
+        const found = resolveScoped(root, owners, short, scope);
+        // Core's own listing has the row of its shared workflow.
+        if (found.own) rows.get(found.dir)?.attachedBy.push(by);
       } catch {
-        // A short name falls back to core's shared workflow (ADR 0154).
-        const inCore =
-          scope !== undefined &&
-          !short.includes(".") &&
-          existsSync(
-            join(
-              workflowsDirOf(
-                corePluginRoot(scope.coreAgentsDir).definitionsDir,
-              ),
-              short,
-              "WORKFLOW.md",
-            ),
-          );
-        if (!inCore) unresolved.push({ by, name });
+        unresolved.push({ by, name });
       }
     }
   };

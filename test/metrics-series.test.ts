@@ -6,25 +6,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { MetricsResult } from "../src/core/metrics/domain/model/metrics-rollup.ts";
+import type { MetricsTurnRow } from "../src/core/metrics/domain/model/metrics-turn.ts";
 import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
 import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
-import type {
-  MetricsResult,
-  MetricsTurnRow,
-} from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
+import { metricsOf, metricsTurnsOf } from "./support/metrics.ts";
 import { seedTask } from "./support/seed-task.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
   vi.useFakeTimers({ toFake: ["Date"] });
 });
 
@@ -117,7 +116,7 @@ const rollup = (q: {
   bucket?: "30m" | "1h" | "1d";
   scope?: string;
   since?: string;
-}): MetricsResult => store.metrics({ by: "agent", ...q });
+}): MetricsResult => metricsOf(store, { by: "agent", ...q });
 
 describe("metrics series", () => {
   beforeEach(fixture);
@@ -299,8 +298,8 @@ describe("metrics budgets", () => {
 describe("GET /api/metrics/turns", () => {
   beforeEach(fixture);
 
-  const rows = (q: Parameters<SqliteStore["metricsTurns"]>[0] = {}) =>
-    store.metricsTurns(q).rows;
+  const rows = (q: Parameters<typeof metricsTurnsOf>[1] = {}) =>
+    metricsTurnsOf(store, q).rows;
 
   it("answers one row per turn, newest first, with what it used", () => {
     const all = rows();

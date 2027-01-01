@@ -17,6 +17,10 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { AgentCode } from "../../../core/agent/domain/model/agent-code.ts";
+import {
+  staleCodeText,
+  untrustedCodeText,
+} from "../../../core/plugin/domain/errors/code-off.error.ts";
 import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { loadAgentCode } from "./agent-code.ts";
@@ -51,11 +55,7 @@ function hashIs(dir: string, hash: string): boolean {
  */
 export function snapshotPluginCode(root: PluginRoot, pluginId: string): string {
   const pinned = root.trustedHash;
-  if (!pinned) {
-    throw new Error(
-      `its code is not trusted: run \`plugins trust ${pluginId}\` after reading it`,
-    );
-  }
+  if (!pinned) throw new Error(untrustedCodeText(pluginId));
   const dest = snapshotDirOf(root.serverRoot, pluginId, pinned);
   if (hashIs(dest, pinned)) return dest;
 
@@ -76,9 +76,7 @@ export function snapshotPluginCode(root: PluginRoot, pluginId: string): string {
       writeFileSync(to, readFileSync(join(from, rel)));
     }
     if (pluginCodeHash(work) !== pinned) {
-      throw new Error(
-        `its code changed since it was trusted (stale hash): read it and run \`plugins trust ${pluginId}\` again`,
-      );
+      throw new Error(staleCodeText(pluginId));
     }
     rmSync(dest, { recursive: true, force: true });
     try {
@@ -117,11 +115,6 @@ export async function loadPluginAgentCode(
   } catch (err) {
     if (!(err instanceof AgentConfigError)) throw err;
     // Name the agent's own file, not its copy.
-    const prefix = `${err.file}: ${err.field ? `"${err.field}" ` : ""}`;
-    throw new AgentConfigError(
-      file,
-      err.field,
-      err.message.slice(prefix.length),
-    );
+    throw new AgentConfigError(file, err.field, err.problem);
   }
 }

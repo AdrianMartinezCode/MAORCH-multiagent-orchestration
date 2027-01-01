@@ -8,14 +8,13 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { MetricsResult } from "../src/core/metrics/domain/model/metrics-rollup.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { main } from "../src/main/cli-main.ts";
-import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
@@ -25,6 +24,7 @@ import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
 import { addRevision } from "./support/plans.ts";
 import { seedTask } from "./support/seed-task.ts";
+import { listInstances } from "./support/worktrees.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -36,11 +36,11 @@ const FIXTURE = join(
 const BASE = "http://127.0.0.1:7777";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "plugin-agents-adapters-"));
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 
 afterEach(() => {
@@ -365,7 +365,7 @@ describe("pnpm cli with a registered plugin", () => {
       join(flow, "build.md"),
       "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
     );
-    const db = new SqliteStore(join(root, "data", "agents.db"));
+    const db = new SqliteDatabase(join(root, "data", "agents.db"));
     const task = seedTask(db.tasks, {
       agent: "audio.mixer",
       requestedBy: "human",

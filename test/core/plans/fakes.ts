@@ -4,13 +4,15 @@ import type { ListSubtasksPort } from "../../../src/core/task/ports/in/list-subt
 import type { RecordTaskEventPort } from "../../../src/core/task/ports/in/record-task-event.port.ts";
 import { readAdaptive } from "../../../src/core/workflow/domain/model/adaptive-settings.ts";
 import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
-import type {
-  ApprovalChange,
-  PlanStep,
-  StepStatus,
-  StoredPlan,
+import {
+  type ApprovalChange,
+  type PlanStep,
+  type StepStatus,
+  type StoredPlan,
+  withApproval,
 } from "../../../src/features/plans/domain/model/plan.ts";
 import type { PlanRepository } from "../../../src/features/plans/ports/out/plan.repository.ts";
+import { ViewPlanUseCase } from "../../../src/features/plans/queries/view-plan/view-plan.use-case.ts";
 import { addRevision } from "../../support/plans.ts";
 
 const AT = "2026-01-01T00:00:00.000Z";
@@ -27,17 +29,8 @@ export class MapPlans implements PlanRepository {
   addRevision(plan: StoredPlan) {
     return this.save(plan);
   }
-  setApproval(taskId: string, { approval, by, note, version }: ApprovalChange) {
-    const plan = this.need(taskId);
-    return this.save({
-      ...plan,
-      approval,
-      ...(by !== undefined && { approvalBy: by }),
-      ...(note !== undefined && { approvalNote: note }),
-      ...(approval === "approved" && {
-        approvedVersion: version ?? plan.version,
-      }),
-    });
+  setApproval(taskId: string, change: ApprovalChange) {
+    return this.save(withApproval(this.need(taskId), change, AT));
   }
   mark(
     taskId: string,
@@ -153,5 +146,14 @@ export function world() {
       { size: "small", rationale: "r", risks: [], steps, by: "lead" },
       { approval },
     );
-  return { plans, events, findTaskChain, listSubtasks, recordTaskEvent, seed };
+  const viewPlan = new ViewPlanUseCase(findTaskChain, listSubtasks);
+  return {
+    plans,
+    events,
+    findTaskChain,
+    listSubtasks,
+    viewPlan,
+    recordTaskEvent,
+    seed,
+  };
 }

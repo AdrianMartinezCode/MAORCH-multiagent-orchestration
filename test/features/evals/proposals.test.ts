@@ -89,6 +89,7 @@ function executeProposals(
     },
     deps.ids,
     deps.clock,
+    { run: (work) => work() },
   ).execute(new ProposeChangesCommand(action, base, approved, [], {}));
 }
 

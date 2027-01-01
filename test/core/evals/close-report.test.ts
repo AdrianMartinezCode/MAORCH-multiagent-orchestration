@@ -62,7 +62,7 @@ describe("CloseReportUseCase", () => {
     });
   });
 
-  it("replies to each agent reporter's task, one unit of work and publish each", () => {
+  it("replies to each agent reporter's task in one unit of work and publishes each", () => {
     const { reports, unitOfWork, changes, events, useCase } = setup([
       shared("rp_1", "worker", Task.threadOf("t_a")),
       shared("rp_2", "tester", Task.threadOf("t_b")),
@@ -92,7 +92,7 @@ describe("CloseReportUseCase", () => {
       reply("rp_1", "t_a"),
       reply("rp_2", "t_b"),
     ]);
-    expect(unitOfWork.runs).toBe(2);
+    expect(unitOfWork.runs).toBe(1);
     expect(events.emitted.map((e) => e.type)).toEqual([
       "message_queued",
       "message_queued",

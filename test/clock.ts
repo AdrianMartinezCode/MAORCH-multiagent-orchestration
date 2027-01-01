@@ -1,5 +1,5 @@
 // A Clock for tests: the real timers, with `now` pinned to a function.
-import { systemClock } from "../src/adapters/out/system/clock.ts";
+import { systemClock } from "../src/adapters/out/system/system-clock.ts";
 import type { Clock } from "../src/core/shared/clock.ts";
 
 export { systemClock };

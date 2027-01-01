@@ -216,6 +216,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0217](0217-worktree-project-notes.md) | Memory treats a linked git worktree as its repo (project notes, Claude notes, overview; runners still work in the worktree), and `pnpm cli memory move-worktrees` moves notes already kept under worktree paths, after a backup; amends 0125, corrects 0151 |
 | [0218](0218-eval-trials-keep-no-project-memory.md) | Eval trial repos (under `evals/workspaces/`, their worktrees too) keep no project memory, a trial that replays a real repo reads its project notes without changing them, and memory reads a worktree's repo from its `.git` entry, asking git only when the files do not settle it, so the overview starts no git process; amends 0217 |
 | [0219](0219-branch-age-from-the-reflog-entry.md) | The sweep reads a branch's age from the time in its last reflog entry, not the reflog file's mtime, which `git gc` renews; an empty or unreadable one still counts by the file; refines 0207 |
+| [0220](0220-unreadable-definitions-hold-their-agents.md) | A `teams/` or `rules/` folder or an `agent.md` that cannot be read holds its agents instead of dropping their rules; only `ENOENT` says nothing is there; extends 0195 |
 
 ## Template
 

@@ -1,6 +1,6 @@
 // Labels and labelling: the part of the evals module that keeps what a person
 // and the labeller say about the judged items.
-import { gitWorkspace } from "../../adapters/out/git/workspace.ts";
+import { GitWorkspaceGateway } from "../../adapters/out/git/git-workspace.gateway.ts";
 import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
 import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { PluginRoot } from "../../core/plugin/domain/model/plugin-root.ts";
@@ -45,6 +45,7 @@ import { GetLabelQueueSummaryUseCase } from "./queries/get-label-queue-summary/g
 import { GetTaskLabelItemUseCase } from "./queries/get-task-label-item/get-task-label-item.use-case.ts";
 import { ListLabelQueueUseCase } from "./queries/list-label-queue/list-label-queue.use-case.ts";
 import { ListLabellingItemsUseCase } from "./queries/list-labelling-items/list-labelling-items.use-case.ts";
+import { ListTasksUnderUseCase } from "./queries/list-tasks-under/list-tasks-under.use-case.ts";
 
 /** What labels offer their entry points. */
 export type LabelUseCases = {
@@ -100,12 +101,12 @@ export function evalLabelsModule(
     getEvalItem,
     isHeldOut,
   );
+  const listTasksUnder = new ListTasksUnderUseCase(listSubtasks, findAgent);
   const checkLabelAnswer = new CheckLabelAnswerUseCase(
     getTaskLabelItem,
     labelJobs,
-    listSubtasks,
+    listTasksUnder,
     findTaskChain,
-    findAgent,
     evalTasks,
   );
   const listLabellingItems = new ListLabellingItemsUseCase(
@@ -122,7 +123,7 @@ export function evalLabelsModule(
   const startLabellingTask = new StartLabellingTaskUseCase(
     findAgent,
     findTaskChain,
-    gitWorkspace,
+    new GitWorkspaceGateway(),
     worktrees,
     projectRoot,
     labelJobs,
@@ -143,7 +144,7 @@ export function evalLabelsModule(
       ),
       getLabelItem: new GetLabelItemUseCase(
         getTaskLabelItem,
-        listSubtasks,
+        listTasksUnder,
         findTaskChain,
         findAgent,
         evalTasks,

@@ -8,7 +8,7 @@ import type { Task } from "../src/core/task/domain/model/task.ts";
 import { actingWorkspace } from "../src/core/task/domain/model/task-workspace.ts";
 import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
 import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
-import type { Repositories } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 
 const spec = (id: string, extra: Partial<AgentSpec> = {}) =>
   ({

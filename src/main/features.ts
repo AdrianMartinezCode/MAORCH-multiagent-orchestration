@@ -1,13 +1,15 @@
 import { join } from "node:path";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { commonFields } from "../core/agent/domain/model/agent-fields.ts";
+import { coreOnlyKeys } from "../core/agent/domain/model/plugin-agent.ts";
 import type { GrantApprovalPort } from "../core/approval/ports/in/grant-approval.port.ts";
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
 import type { ListRejectedApprovalsPort } from "../core/approval/ports/in/list-rejected-approvals.port.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
+import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
-import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -25,6 +27,7 @@ import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-e
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
+import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
 import { evalsModule } from "../features/evals/index.ts";
 import { feedbackModule } from "../features/feedback/index.ts";
@@ -45,10 +48,12 @@ import {
   pluginModule,
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
-import type { FeatureUseCases } from "../features/types.ts";
-import type { FeatureRepositories } from "../ports/store/store.ts";
+import { registry as installed } from "../features/registry.ts";
+import type {
+  FeatureRepositories,
+  FeatureUseCases,
+} from "../features/types.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
-import { messageReadsModule } from "./message.module.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";
 
 /**
@@ -61,9 +66,9 @@ export function wireFeatures(): void {
 
 /** What the features' use cases are built from. */
 export type FeatureUseCasesDeps = EntityDeps & {
-  /** The features' repositories, what their units of work open on, and the message they read. */
+  workflows: WorkflowRepository;
+  /** The features' repositories and what their units of work open on. */
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    Pick<MessageQueue, "get"> &
     FeatureRepositories;
   clock: Clock;
   ids: IdGenerator;
@@ -97,6 +102,7 @@ export type FeatureUseCasesDeps = EntityDeps & {
   cancelTask: CancelTaskPort;
   waitForTask: WaitForTaskPort;
   sendMessage: SendMessagePort;
+  findMessage: FindMessagePort;
   gate: Pick<ActionPolicy, "decide">;
   /** The folder of the agents' instance worktrees when it is not the default. */
   worktreesDir?: string | undefined;
@@ -124,6 +130,7 @@ function pluginUseCases(deps: FeatureUseCasesDeps) {
     source: diskPluginSource(),
     landing: new GitPluginLandingGateway(),
     coreAgents: new FsCoreAgentReader(join(serverRoot, "agents")),
+    coreOnlyKeys: coreOnlyKeys(commonFields([...installed.fields.values()])),
     serverRoot,
     clock: deps.clock,
     events,
@@ -152,7 +159,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     listAgentListings: agents.listListings,
     findThreadTask: deps.findThreadTask,
     listRecentTasks: deps.listRecentTasks,
-    findMessage: messageReadsModule(store).findMessage,
+    findMessage: deps.findMessage,
     agentsDir: deps.agentsDir,
     getAgentMemory: MEMORY_READS.getAgentMemory,
     ids: deps.ids,

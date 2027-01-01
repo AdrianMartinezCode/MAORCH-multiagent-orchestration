@@ -4,6 +4,7 @@ import type { CreateTaskPort } from "../../../../core/task/ports/in/create-task.
 import type { AnnotateTasksPort } from "../../../../core/workflow/ports/in/annotate-tasks.port.ts";
 import { AnnotateTasksQuery } from "../../../../core/workflow/queries/annotate-tasks/annotate-tasks.query.ts";
 import { CreateTaskRequest } from "./create-task.request.ts";
+import { taskResponse } from "./task.response.ts";
 
 export function createTaskRoute(
   app: Hono,
@@ -15,7 +16,7 @@ export function createTaskRoute(
     const body: unknown = await c.req.json().catch(() => null);
     const command = CreateTaskRequest.parse(body).toCommand("human");
     const task = await createTask.execute(command);
-    const [annotated] = annotateTasks.execute(new AnnotateTasksQuery([task]));
-    return c.json(annotated, 201);
+    const labels = annotateTasks.execute(new AnnotateTasksQuery([task]));
+    return c.json(taskResponse(task, labels), 201);
   });
 }

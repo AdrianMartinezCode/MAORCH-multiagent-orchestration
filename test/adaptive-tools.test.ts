@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import {
@@ -26,10 +26,11 @@ import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { featuresApi } from "./support/tasks.ts";
+import { toolAnswer } from "./support/tool-answer.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const write = (path: string, text: string) => {
   mkdirSync(join(path, ".."), { recursive: true });
@@ -51,7 +52,7 @@ const tmpl = (name: string, extra: string) =>
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "adaptive-tools-"));
   agentsDir = join(root, "agents");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   for (const id of ["lead", "planner", "builder", "reviewer", "ops"]) agent(id);
   write(
     join(root, "teams", "dev", "team.md"),
@@ -100,11 +101,13 @@ const call = (
 ) => {
   const parsed = toAction({ id: "c1", name, args });
   if ("error" in parsed) return `error: ${parsed.error}`;
-  return runPlanTool(parsed.action as unknown as PlanAction, {
-    features: featuresApi({ store, project: fsProject(agentsDir) }),
-    spec: spec(who),
-    thread,
-  });
+  return toolAnswer(() =>
+    runPlanTool(parsed.action as unknown as PlanAction, {
+      features: featuresApi({ store, project: fsProject(agentsDir) }),
+      spec: spec(who),
+      thread,
+    }),
+  );
 };
 
 const plan = (op: PlanAction["op"], workflow: string) =>

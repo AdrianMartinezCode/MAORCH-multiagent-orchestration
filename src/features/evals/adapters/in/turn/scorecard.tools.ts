@@ -5,7 +5,6 @@
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import type { FeatureAction } from "../../../../../core/gate/domain/model/action.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureTool } from "../../../../types.ts";
 import { runsEvals } from "../../../domain/model/eval-role.ts";
 import { parseSince } from "../../../domain/model/since.ts";
@@ -94,21 +93,13 @@ function parseSample(
 
 const json = (v: unknown) => JSON.stringify(v);
 
-/**
- * What `work` answers for the time `since` names, or the refusal as text; any
- * other error goes through.
- */
+/** What `work` answers for the time `since` names. */
 function read(
   action: EvalRead,
   ctx: ChainContext,
   work: (since: string | null) => string,
 ): string {
-  try {
-    return work(parseSince(action.since, ctx.clock.now()));
-  } catch (e) {
-    if (e instanceof DomainError) return `error: ${e.message}`;
-    throw e;
-  }
+  return work(parseSince(action.since, ctx.clock.now()));
 }
 
 type Spec = {

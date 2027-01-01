@@ -336,6 +336,7 @@ describe("parseRuleAssignments: errors", () => {
       ["Scout"],
       ["a b"],
       ["-x"],
+      ["a/b"],
       ["a.b.c"],
       ["Audio.reviewer"],
       ["audio."],

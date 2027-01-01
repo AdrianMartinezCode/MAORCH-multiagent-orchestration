@@ -21,6 +21,7 @@ import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { fsProject } from "./support/agents.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { featuresApi } from "./support/tasks.ts";
+import { toolAnswer } from "./support/tool-answer.ts";
 
 const SIX = [
   "land_plugin",
@@ -331,11 +332,8 @@ describe("land_plugin", () => {
     // A grant covers that commit only: the branch moving refuses the execute.
     commitOnTask(repo, (d) => put(d, ".agentbus/more.md"));
     const before = state(repo);
-    const out = tool.execute(
-      prepared.action,
-      full,
-      { decision: "allow" } as never,
-      {},
+    const out = toolAnswer(() =>
+      tool.execute(prepared.action, full, { decision: "allow" } as never, {}),
     );
     expect(out).toMatch(/^error: .*moved/);
     expect(state(repo)).toEqual(before);

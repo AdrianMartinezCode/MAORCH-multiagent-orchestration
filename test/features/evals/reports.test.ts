@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { DomainError } from "../../../src/core/shared/domain.error.ts";
+import { reportResponse } from "../../../src/features/evals/adapters/in/http/report.response.ts";
 import { parseReport } from "../../../src/features/evals/adapters/in/turn/report.args.ts";
 import { parseCloseReport } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
 import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
@@ -16,7 +17,6 @@ import type {
   ReportInput,
   Report as ReportRecord,
 } from "../../../src/features/evals/domain/model/report.ts";
-import { reportView } from "../../../src/features/evals/domain/model/report-view.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 type ReportDeps = ReturnType<typeof sqliteEvalsRepository> & {
@@ -52,7 +52,7 @@ const openReport = (d: ReportDeps, report: ReportInput) =>
       {
         execute: (command) => {
           const started = d.startInvestigation(command.report);
-          if ("taskId" in started) return started;
+          if ("taskId" in started) return { ...started, queued: [] };
           const refused = new NoInvestigatorError();
           refused.message = started.error;
           throw refused;
@@ -60,6 +60,8 @@ const openReport = (d: ReportDeps, report: ReportInput) =>
       },
       d.ids,
       d.clock,
+      { run: (work) => work() },
+      { publish: () => {} },
     ).execute(new OpenReportCommand(report)),
   );
 
@@ -554,12 +556,12 @@ describe("store reads", () => {
   });
 });
 
-describe("reportView", () => {
+describe("reportResponse", () => {
   it("shapes a record for the API", () => {
     const r = openReport(deps(), input({ kind: "bug", expected: "stop" }));
     if ("error" in r) throw new Error("refused");
     expect(
-      reportView(store.evalReports.get(r.report.id) as ReportRecord),
+      reportResponse(store.evalReports.get(r.report.id) as ReportRecord),
     ).toEqual({
       id: r.report.id,
       target: "builder",
@@ -580,7 +582,8 @@ describe("reportView", () => {
       summary: "fix it",
     });
     expect(
-      reportView(store.evalReports.get(r.report.id) as ReportRecord).verdict,
+      reportResponse(store.evalReports.get(r.report.id) as ReportRecord)
+        .verdict,
     ).toEqual({
       verdict: "confirmed",
       severity: "medium",

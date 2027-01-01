@@ -3,9 +3,12 @@
 // reported and skipped; the rest still load. The files are read in
 // adapters/out/definitions/sources.ts.
 
-import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
-import { qualified } from "../../../plugin/domain/model/plugin-id.ts";
-import type { Schedule } from "./schedule.ts";
+import {
+  AGENT_ID,
+  type AgentId,
+} from "../../../agent/domain/model/agent-id.ts";
+import { isRecord } from "../../../shared/is-record.ts";
+import { Schedule } from "./schedule.ts";
 
 export type Webhook = { name: string; to: AgentId; secret: string };
 
@@ -19,7 +22,6 @@ export type Sources = {
 /** An event's own name and an agent's folder name: always plain. */
 export const EVENT_NAME = /^[\w-]+$/;
 /** An event's `to`: an agent's id, plain or `<plugin>.<name>` (ADR 0154). */
-const AGENT_ID = qualified("[\\w-]+");
 const EVERY = /^([1-9]\d*)([mhd])$/;
 const AT = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -32,9 +34,6 @@ export function splitEventName(full: string): { agent: string; name: string } {
   return { agent: full.slice(0, dot), name: full.slice(dot + 1) };
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
 /** One parsed events file into `sources`; with `agent`, its own file (ADR 0085). */
 export function parseSources(
   raw: unknown,
@@ -43,7 +42,7 @@ export function parseSources(
   sources: Sources,
   agent?: AgentId,
 ): void {
-  if (!isObject(raw)) {
+  if (!isRecord(raw)) {
     sources.errors.push(`${path}: must be an object`);
     return;
   }
@@ -51,17 +50,17 @@ export function parseSources(
   const scoped = (name: string, entry: unknown): [string, unknown] | string => {
     if (agent === undefined) return [name, entry];
     if (!EVENT_NAME.test(name)) return "name must be letters, digits, _ or -";
-    if (isObject(entry) && entry.to !== undefined) {
+    if (isRecord(entry) && entry.to !== undefined) {
       return '"to" is not allowed: an agent\'s events wake that agent';
     }
     return [
       `${agent}.${name}`,
-      isObject(entry) ? { ...entry, to: agent } : entry,
+      isRecord(entry) ? { ...entry, to: agent } : entry,
     ];
   };
   const section = (key: string) => {
     const value = raw[key] ?? {};
-    if (isObject(value)) return Object.entries(value);
+    if (isRecord(value)) return Object.entries(value);
     sources.errors.push(`${path}: "${key}" must be an object`);
     return [];
   };
@@ -77,7 +76,7 @@ export function parseSources(
     if (agent === undefined && !EVENT_NAME.test(name))
       problem("name must be letters, digits, _ or -");
     else if (
-      !isObject(entry) ||
+      !isRecord(entry) ||
       typeof entry.to !== "string" ||
       !AGENT_ID.test(entry.to)
     )
@@ -114,7 +113,7 @@ function parseSchedule(
   // An agent's own name is already checked and scoped (`<agent>.<name>`).
   if (agent === undefined && !EVENT_NAME.test(name))
     return "name must be letters, digits, _ or -";
-  if (!isObject(entry)) return "must be an object";
+  if (!isRecord(entry)) return "must be an object";
   if (typeof entry.to !== "string" || !AGENT_ID.test(entry.to))
     return '"to" must be an agent id';
   if (typeof entry.body !== "string" || !entry.body.trim())
@@ -122,15 +121,18 @@ function parseSchedule(
   const every = typeof entry.every === "string" && EVERY.exec(entry.every);
   if (!every) return '"every" must look like 15m, 2h or 1d';
   const unit = every[2] as Schedule["every"]["unit"];
-  const schedule: Schedule = {
+  const fields = {
     name,
     to: entry.to,
     body: entry.body,
     every: { n: Number(every[1]), unit },
   };
-  if (entry.at === undefined) return schedule;
+  if (entry.at === undefined) return Schedule.create(fields);
   const at = typeof entry.at === "string" && AT.exec(entry.at);
   if (!at) return '"at" must be HH:MM';
   if (unit !== "d") return '"at" is only for day schedules (every: Nd)';
-  return { ...schedule, at: { hour: Number(at[1]), minute: Number(at[2]) } };
+  return Schedule.create({
+    ...fields,
+    at: { hour: Number(at[1]), minute: Number(at[2]) },
+  });
 }

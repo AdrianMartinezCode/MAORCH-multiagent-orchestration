@@ -46,19 +46,33 @@ export const Subscription = {
   }): Subscription => ({ target, level, createdAt: at }),
 
   /**
-   * The state a subscribe at `from` gives a known session that follows
-   * nothing: following starts from there (ADR 0118), and its cursor never
-   * goes back. Null keeps what is stored, for a new session or one that
-   * still follows something.
+   * Where a subscribe at `from` starts a session, so that it hears only what
+   * comes next (ADR 0118): a new one at `from`; a known one that follows
+   * nothing there too, its cursor never going back. Null keeps what is stored,
+   * for a session that still follows something.
    */
-  restarted: (
+  startAt(
     state: SubscriberState | null,
     followed: readonly Subscription[],
     from: number,
-  ): SubscriberState | null =>
-    state && followed.length === 0
+  ): SubscriberState | null {
+    if (!state) return { taskCursor: from, told: [] };
+    return followed.length === 0
       ? { ...state, taskCursor: Math.max(state.taskCursor, from) }
-      : null,
+      : null;
+  },
+
+  /**
+   * What is stored for `asked`: a target already followed keeps its first
+   * `createdAt` and takes the new level.
+   */
+  repeated(
+    followed: readonly Subscription[],
+    asked: Subscription,
+  ): Subscription {
+    const known = followed.find((s) => s.target === asked.target);
+    return known ? { ...known, level: asked.level } : asked;
+  },
 
   /** A bare `t_…` id means `task:t_…`. */
   normalizeTarget: (raw: string): string =>
@@ -108,9 +122,9 @@ export const Subscription = {
 
 export type SubscriberState = {
   /** The `task_events` rowid notices were delivered up to. */
-  taskCursor: number;
+  readonly taskCursor: number;
   /** Approval and question ids already told. */
-  told: string[];
+  readonly told: readonly string[];
 };
 
 /** A session id as Claude Code writes it; anything else is refused. */

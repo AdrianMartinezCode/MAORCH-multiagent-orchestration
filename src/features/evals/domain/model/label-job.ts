@@ -1,4 +1,19 @@
-import type { LabelEvidence } from "./label.ts";
+import type { Label, LabelEvidence } from "./label.ts";
+
+/**
+ * Whether a job's answer was made at an older rubric version than a label the
+ * task already has at the current one. Such an answer never replaces that label.
+ */
+export function isOutdatedAnswer(
+  job: { readonly taskId: string; readonly rubricSha: string },
+  currentSha: string,
+  labels: readonly Pick<Label, "taskId" | "rubricSha">[],
+): boolean {
+  return (
+    job.rubricSha !== currentSha &&
+    labels.some((l) => l.taskId === job.taskId && l.rubricSha === currentSha)
+  );
+}
 
 export type LabelJobState =
   | "working"
@@ -63,10 +78,6 @@ export const labelBudget = (
   maxBudgetUsd: number | undefined,
   taskUsd: number,
 ): number => Math.min(taskUsd, maxBudgetUsd ?? taskUsd);
-
-/** Midnight UTC of the day of `now`, where the daily cap starts. */
-export const startOfDay = (now: number): string =>
-  `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`;
 
 /** What the dispatcher reads of a labelling task. */
 export type LabelTask = {

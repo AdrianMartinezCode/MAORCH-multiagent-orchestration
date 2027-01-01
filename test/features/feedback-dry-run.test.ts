@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { UsageError } from "../../src/adapters/in/cli/commands.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { UsageError } from "../../src/adapters/in/cli/usage-error.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
 import {
   dryRunCommand,
@@ -379,7 +379,7 @@ describe("pnpm cli feedback reactions dry-run", () => {
 
   /** A migrated DB holding t_1, finished at T_END, closed again. */
   function fixtureDb() {
-    const store = new SqliteStore(dbPath);
+    const store = new SqliteDatabase(dbPath);
     seedTask(store.tasks, {
       id: "t_1",
       agent: "writer",

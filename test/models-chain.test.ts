@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { Health } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import { ChainModelGateway } from "../src/adapters/out/models/chain-model.gateway.ts";
 import { RouterModelGateway } from "../src/adapters/out/models/router-model.gateway.ts";
 import { ChainError } from "../src/core/model/domain/errors/chain.error.ts";
@@ -9,7 +10,6 @@ import type {
   RouteContext,
 } from "../src/core/model/domain/model/model-call.ts";
 import { estimateTokens } from "../src/core/model/domain/model/model-chain.ts";
-import { Health } from "../src/core/model/domain/model/model-health.ts";
 import {
   pickRoute,
   ruleMatches,

@@ -45,6 +45,7 @@ import type {
 } from "../../ports/in/review-note.port.ts";
 import type { FeedbackRepository } from "../../ports/out/feedback.repository.ts";
 import type { NoteReviewerGateway } from "../../ports/out/note-reviewer.gateway.ts";
+import type { NoteReviewRegistry } from "./note-review.registry.ts";
 import type { ReviewNoteCommand } from "./review-note.command.ts";
 
 /** The rated agent, and where its notes for the rated task are. */
@@ -56,9 +57,6 @@ const refused = (text: string): NoteReviewOutcome => ({
 });
 
 export class ReviewNoteUseCase implements ReviewNotePort {
-  /** The feedback with a review running: one at a time for each. */
-  private readonly underReview = new Set<string>();
-
   constructor(
     private readonly feedback: Pick<FeedbackRepository, "get" | "addAction">,
     private readonly listPending: ListPendingApprovalsPort,
@@ -72,6 +70,7 @@ export class ReviewNoteUseCase implements ReviewNotePort {
     private readonly reviewer: NoteReviewerGateway | undefined,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Pick<Clock, "now">,
+    private readonly underReview: NoteReviewRegistry,
   ) {}
 
   async execute({
@@ -138,7 +137,7 @@ export class ReviewNoteUseCase implements ReviewNotePort {
         ),
       );
     } finally {
-      this.underReview.delete(feedback.id);
+      this.underReview.remove(feedback.id);
     }
     const { verdict, reason, costUsd } = answer;
     const record = () => {

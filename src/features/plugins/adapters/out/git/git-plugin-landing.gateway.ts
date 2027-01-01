@@ -6,11 +6,12 @@ import {
   isPluginCodePath,
   pluginCodeFiles,
 } from "../../../../../adapters/out/definitions/plugin-code.ts";
-import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import {
   type Exec,
   execReal,
 } from "../../../../../adapters/out/system/self-update.ts";
+import { PLUGIN_DIR } from "../../../../../core/plugin/domain/model/plugin-root.ts";
+import { worktreeName } from "../../../../../core/worktree/domain/model/instance-name.ts";
 import { LandingGitError } from "../../../domain/errors/landing-git.error.ts";
 import type {
   LandingChange,
@@ -18,8 +19,6 @@ import type {
   LandingFact,
 } from "../../../domain/model/landing.ts";
 import type { PluginLandingGateway } from "../../../ports/out/plugin-landing.gateway.ts";
-
-const PLUGIN_DIR = ".agentbus";
 
 /** The files the trust hash pins in what `checkout` holds now: code the plugin's agents import counts too. */
 function pinnedNow(checkout: string): Set<string> {

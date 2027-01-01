@@ -8,7 +8,7 @@ import {
   FakeModel,
   type FakeScript,
 } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type {
   CapabilityGateway,
@@ -86,7 +86,7 @@ class FakeThreadContext implements GetThreadContextPort {
 /** The real release, recording what it was asked. */
 class RecordingReleaseTurn implements ReleaseTurnPort {
   readonly errors: string[] = [];
-  constructor(private readonly store: SqliteStore) {}
+  constructor(private readonly store: SqliteDatabase) {}
   execute(command: ReleaseTurnCommand): TurnResult {
     this.errors.push(command.error);
     return new ReleaseTurnUseCase(
@@ -118,7 +118,7 @@ class FakeCapabilities implements CapabilityGateway {
 
 const newFakes = (root: string) => {
   const log: string[] = [];
-  const store = new SqliteStore(join(root, "agents.db"));
+  const store = new SqliteDatabase(join(root, "agents.db"));
   return {
     root,
     log,

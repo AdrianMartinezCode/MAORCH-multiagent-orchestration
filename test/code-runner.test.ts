@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { DispatcherProcess } from "../src/core/engine/dispatcher.process.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
@@ -25,14 +25,14 @@ import { withToolCalls } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let events: LiveEvent[];
 let dispatcher: DispatcherProcess;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "code-runner-"));
   agentsDir = join(root, "agents");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   write("lead", "agent.md", "---\nmodel: m\ncan_message: [bot]\n---\nLead.\n");
   write(
     "bot",
@@ -105,8 +105,8 @@ const toBot = (body: string, thread = "t1") =>
   });
 
 const messagesTo = (to: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === to ? [r.message] : [],
     );

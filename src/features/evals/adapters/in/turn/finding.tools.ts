@@ -2,11 +2,9 @@
 // `record_finding`, `list_findings` and `conclude_run`.
 
 import type { FeatureAction } from "../../../../../core/gate/domain/model/action.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureTool } from "../../../../types.ts";
 import { ConcludeEvalRunCommand } from "../../../commands/conclude-eval-run/conclude-eval-run.command.ts";
 import { RecordFindingCommand } from "../../../commands/record-finding/record-finding.command.ts";
-import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import { runsEvals } from "../../../domain/model/eval-role.ts";
 import { parseSince } from "../../../domain/model/since.ts";
 import { ListFindingsQuery } from "../../../queries/list-findings/list-findings.query.ts";
@@ -44,16 +42,6 @@ const asFeature = (a: RecordFinding | ListFindings | ConcludeRun) =>
 
 const offered = (spec: Parameters<typeof runsEvals>[0]) =>
   runsEvals(spec) !== null;
-
-/** A refusal as the model reads it; any other error goes through. */
-function answered(work: () => string): string {
-  try {
-    return work();
-  } catch (e) {
-    if (e instanceof DomainError) return `error: ${e.message}`;
-    throw e;
-  }
-}
 
 export function parseRecordFinding(
   args: Record<string, unknown>,
@@ -171,12 +159,10 @@ export const RECORD_FINDING: FeatureTool = {
   term: (action) => ["record_finding", recordOf(action).target],
   execute(action, ctx) {
     const { taskId, target, label, note } = recordOf(action);
-    return answered(() => {
-      const { id } = ctx.features.evals.findings.recordFinding.execute(
-        new RecordFindingCommand(ctx.spec.id, taskId, target, label, note),
-      );
-      return `recorded finding ${id}`;
-    });
+    const { id } = ctx.features.evals.findings.recordFinding.execute(
+      new RecordFindingCommand(ctx.spec.id, taskId, target, label, note),
+    );
+    return `recorded finding ${id}`;
   },
 };
 
@@ -207,13 +193,7 @@ export const LIST_FINDINGS: FeatureTool = {
   term: (action) => ["eval_read", listOf(action).op],
   execute(action, ctx) {
     const { target, label, since: raw, limit } = listOf(action);
-    let since: string | null;
-    try {
-      since = parseSince(raw, ctx.clock.now());
-    } catch (e) {
-      if (e instanceof ScorecardsError) return `error: ${e.message}`;
-      throw e;
-    }
+    const since = parseSince(raw, ctx.clock.now());
     const findings = ctx.features.evals.findings.listFindings.execute(
       new ListFindingsQuery({
         ...(target !== undefined && { target }),
@@ -252,16 +232,14 @@ export const CONCLUDE_RUN: FeatureTool = {
   term: (action) => ["conclude_run", concludeOf(action).runId],
   execute(action, ctx) {
     const { runId, conclusions, proposalId, outcome } = concludeOf(action);
-    return answered(() =>
-      JSON.stringify(
-        ctx.features.evals.findings.concludeRun.execute(
-          new ConcludeEvalRunCommand(
-            runId,
-            conclusions,
-            proposalId !== undefined && outcome !== undefined
-              ? { id: proposalId, outcome }
-              : undefined,
-          ),
+    return JSON.stringify(
+      ctx.features.evals.findings.concludeRun.execute(
+        new ConcludeEvalRunCommand(
+          runId,
+          conclusions,
+          proposalId !== undefined && outcome !== undefined
+            ? { id: proposalId, outcome }
+            : undefined,
         ),
       ),
     );

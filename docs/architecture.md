@@ -16,44 +16,54 @@ Requirements:
 
 ## Layers
 
-[ADR 0142](decisions/0142-full-hexagonal.md), [plan](plan/hexagonal/README.md). `src/` is hexagonal; a file's folder is its layer, and `test/layers.test.ts` fails on any import that breaks the rules below.
+`src/` is hexagonal and grouped by entity ([ADR 0206](decisions/0206-entity-first-code-standards.md), on top of [ADR 0142](decisions/0142-full-hexagonal.md)). The binding rules are in [standards](standards/README.md): where a file goes and what it may import ([layout](standards/layout.md)), what kind of component it is ([components](standards/components.md)) and how it is written ([patterns](standards/patterns.md)). `test/layers.test.ts` fails on any file that breaks the layout.
 
 ```
-                 web/src (the page)
-                        │ types only
-                        ▼
-                  src/contract ───────────────┐
-                                              │ re-exports
-  src/main ──builds──► src/adapters/          ▼
-  (composition root)    in: http mcp cli     src/core/app ──► src/ports ◄── implemented by adapters
-        │               out: sqlite swipl     (engine, use      (interfaces)
-        │               claude openai git      cases, queries)       │
-        │               definitions system          │                 │
-        │               and the rest                ▼                 ▼
-        │                                     src/core/domain (pure: no I/O, no clock, no ids)
-        └──wires──► src/features/<id>/{domain,app,ports,adapters} (same rules, through the registry)
+              web/src (the page)
+                     │ types only
+                     ▼
+               src/contract
+                     │
+  src/adapters/in ───┼──► ports/in ◄── commands, queries ──► ports/out ◄── src/adapters/out
+  http mcp cli timer │     (one per     (use cases)          (interfaces)   sqlite swipl claude
+                     │      use case)        │                              openai git fs ...
+                     │                       ▼
+                     │                  domain/model, domain/errors
+                     │                  (pure: no I/O, no clock, no ids)
+                     │
+                     │    └───────────── src/core/<entity>/ ─────────────┘
+                     │
+  src/core/engine    the long-running processes: dispatcher, runners, tool-call chain, watchdog
+  src/core/shared    UseCase, DomainError, UnitOfWork, EventPublisher, Clock, IdGenerator
+  src/features/<id>  optional modules with the same inside, reached through the registry
+  src/main           builds every object by hand and connects them (one `<entity>.module.ts` each)
 ```
 
-| Layer | May import | Externals |
-| --- | --- | --- |
-| `core/domain`, `features/*/domain` | `core/domain`, own feature's `domain` | `node:path`, `node:util` |
-| `ports`, `features/*/ports` | `core/domain`, `ports`, own feature's `domain`/`ports` | none |
-| `core/app` | `core/domain`, `ports`, `core/app`, the feature bridge (`features/{registry,types,context}.ts`) | `node:path`, `node:util` |
-| `features/*/app` | the above, its own feature's layers, and the `domain`/`ports`/`app` of features in its `dependsOn` | `node:path`, `node:util` |
-| feature bridge (`features/{registry,types,context}.ts`) | `core/domain`, `ports`, `core/app`, the bridge | none |
-| `adapters/{in,out}/<tech>`, `features/*/adapters` | anything but `main` | their libraries |
-| `contract` | `core/domain`, `ports`, `app` layers, `contract` | none |
-| `sdk` | `core/domain`, `ports`, `contract`, `sdk` | none |
-| `main`, `src/cli.ts` | everything | everything |
-| `web/src` | `src/contract/` only | |
+A request goes one way: an entry point in `adapters/in` parses it into a command or a query, a use case reads the entity through a repository, the entity decides, the repository stores, and the events go out after the commit. Nothing in `core` reads a clock, makes an id, reads the environment or touches the disk except through a port.
 
-Domain and app read no clock (`Clock`), make no ids (`Ids`), read no environment (`main` passes values in) and touch no disk (the repositories of agents, teams, plugins and workflows, `Workspace`, the store ports). Outside `src/features/`, only `main` and `contract` reach a feature's own files.
+| Entity (`src/core/`) | What it is |
+| --- | --- |
+| `agent` | Agent and team folders: fields, prompts, skills, capabilities |
+| `message` | The queue of messages and the threads they form |
+| `task` | Tasks, their events, limits and budgets |
+| `turn` | One run of an agent: sessions, steps, live activity |
+| `approval`, `question` | What waits for the human |
+| `gate` | The policy's input, answer, audit log and traces |
+| `model` | The catalog, chains, routers and health of models |
+| `workflow` | Workflow folders, their kinds and open runs |
+| `worktree` | Git worktrees of instances and what may be swept |
+| `plugin` | The folders of other repos that bring agents |
+| `external-caller`, `subscription` | Outside sessions, and the notices they get |
+| `schedule` | Timed and webhook messages |
+| `metrics` | Cost, tokens and time over turns |
+
+The features are `memory`, `feedback`, `evals`, `plans` and `plugins`. `approvals`, `questions`, `tasks` and `workflows` are also entries of the registry, but their code is in the core entity of the same name.
 
 ## Tool-call chain and feature registry
 
-[ADR 0128](decisions/0128-feature-modules-tool-call-chain.md), [plan](plan/feature-modules/README.md). A bus tool call runs through one ordered interceptor chain (`src/core/app/chain/`): resolve → guards → gate → approvals → limits → budget → execute → audit → metrics. Within a stage, core steps run before feature steps; a step that does not call `next()` ends the chain (a guard error never reaches the gate). The core steps (`core/app/chain/core-steps.ts`) are the old `act.ts` code (now `core/app/act.ts`): the gate is the policy decision point, the chain is an enforcement point, and the audit row is written as soon as the decision is known, before any effect. The effect of an allowed call is applied by the `execute` step (a handler, a feature tool's `execute`, or core's own `send_message`); only that step gets the `EffectSink`. `test/layers.test.ts` keeps files outside `src/features/` (but `main` and `contract`) from importing a feature beyond the bridge ([ADR 0139](decisions/0139-feature-modules-contract.md), [0142](decisions/0142-full-hexagonal.md)). Phase 1a puts `runTool` on the chain, so the native runner and agentbus internal use it; code tools, capabilities, `core/app/task-service.ts` and the hook and SDK path follow in 1b.
+[ADR 0128](decisions/0128-feature-modules-tool-call-chain.md). Every tool call runs through one ordered chain of interceptors (`src/core/engine/tool-call/`): resolve → guards → gate → approvals → limits → budget → audit → execute → metrics. Within a stage, core steps run before feature steps; a step that does not call `next()` ends the chain, so a guard error never reaches the gate. The core steps are in `steps/`, listed in `core-steps.ts` (a bus tool) and `hook-steps.ts` (the tools of Claude Code and the SDK, which run elsewhere). The gate is the policy decision point and the chain is the enforcement point: the audit row is written as soon as the decision is known, before any effect. Only the execute step gets the `EffectSink`.
 
-Features will each be one `defineFeature({...})` listed in `src/features/registry.ts`. The registry is empty for now; it builds the lookup maps (tools, frontmatter fields, fact names, migrations, routes, CLI, external tools) and throws `RegistryError` on a duplicate or a missing `dependsOn`. Core code reads the registry and never imports a feature. `test/chain/golden.json` pins `runTool`'s texts, decisions and audit rows across every phase.
+Each feature is one `defineFeature({...})` in its `index.ts`, listed in `src/main/feature-list.ts`. `src/features/registry.ts` builds the lookup maps from them (tools, frontmatter fields, fact names, interceptors, external tools, workflow kinds) and `adapter-registry.ts` the ones of the adapters (routes, migrations, CLI, repositories). Both throw `RegistryError` on a duplicate or a missing `dependsOn`. Core reads the registry and never imports a feature ([ADR 0139](decisions/0139-feature-modules-contract.md)). `test/chain/golden.json` pins the texts, decisions and audit rows of the chain.
 
 ## Iterative plan
 
@@ -183,7 +193,7 @@ runtime.register(reviewer, dev);
 - `can_message`, `subscribes` and `route` (the family of the `runner:` kind) also become facts for the logic engine.
 - `capabilities:` opts an agent into shared powers such as a browser, each an MCP server per turn defined in `src/adapters/out/capabilities/` and gated by `capability_allowed/2` (ADR 0100, [guide](guides/capabilities.md)).
 - An optional `agent.ts` (own tools, ADR 0082) and restrict-only `rules/*.pl` per agent (ADR 0083); `agent.ts` hooks and `runner: code` (ADR 0084); per-agent `events.json` (ADR 0085) ([docs/research/agent-packages](research/agent-packages/README.md)).
-- `Agent` is our own class. A provider library only handles model calls (wrapped by `ModelAdapter`). No LangChain, no Claude Agent SDK.
+- `Agent` is our own class. A provider library only handles model calls (wrapped by `ModelGateway`). No LangChain, no Claude Agent SDK.
 - `shared/` (at the project root) holds modules several `agent.ts` files import; shared rules are `rules/*.pl`; shared skills are `shared/skills/<name>/SKILL.md`, listed as `shared:<name>` in `skills:` and loaded as a second plugin (ADR 0127); the dev agents share four on sizing architecture to the project.
 
 ## Components (target)
@@ -249,10 +259,9 @@ status: queued -> claimed -> done   (or failed after N attempts)
 
 - Claimed messages are marked `done` only after the turn is saved; unfinished claims return to `queued` on restart.
 - Delivery is at-least-once; the message id makes handling idempotent.
-- **One writer:** only the server process writes the database. Claude Code, the agentbus MCP server and other processes go through the server API.
+- **One writer of turns:** only the server process claims messages and commits turns. Claude Code, the agentbus MCP server and other processes go through the server API. The CLI commands the human runs (`send`, `cancel`, `approve` and the like) open the same database and write it themselves, in short transactions.
 - **Leases** are deferred: one process owns the queue and `recover()` re-queues claims on start ([ADR 0036](decisions/0036-lease-renewal-deferred.md)); `run` and `serve` lock the database (`<db>.server.pid`) before that, so a second server exits instead of re-queuing the first one's turns ([ADR 0099](decisions/0099-one-server-per-database.md)). Parallel turns in that one process do not change this ([ADR 0050](decisions/0050-parallel-turns.md)).
-- **Repository and query ports** (`src/ports/store/`) for all storage, so Postgres would be a new implementation, not a rewrite: `MessageQueue`, `SessionRepo`, `AuditLog`, `TurnRepo`, one repository per entity (`TaskRepository`, `ApprovalRepository` and `QuestionRepository` in `src/core/<entity>/ports/out/`, where [ADR 0206](decisions/0206-entity-first-code-standards.md) moves them all), and the read ports `ThreadQueries`, `MetricsQueries`, `AgentDetailsQueries`, `DbBrowser`, `LogQueries`. Code takes only the ports it uses (`Pick<Repositories, "tasks">` and the like); `Store` is all of them at once, named only by `main/`, the SQLite adapter, scripts and tests. `SqliteStore` is the one adapter object that implements them all, built in `main/`, over one connection. The repositories a feature owns (`plans`, `feedback`) are not in core: each lives in the feature's `ports/store.ts` (the interface, and the merge into `FeatureRepositories`) and `adapters/out/sqlite/sqlite.ts`, and the feature's registry entry builds it from the shared database through its `stores` slot.
-- **Features are layered inside** (`src/features/<id>/{domain,app,ports,adapters}`, the registry entry in `index.ts`): pure rules in `domain/`, tools, interceptors and services in `app/`, the feature's own repositories and file access as `ports/`, and its routes, migrations, CLI commands and SQLite or file adapters in `adapters/{in,out}/<tech>/`. Core reads the core slots of a feature through `features/types.ts` and `features/registry.ts`; the adapter slots (`routes`, `migrations`, `cli`, `stores`) are in `features/adapter-types.ts`, read only by the HTTP, SQLite and CLI adapters and `main/`. A feature's `app` may use the `app` of a feature it names in `dependsOn`.
+- **Repositories and readers** in each entity's `ports/out/` cover all storage, so Postgres would be a new implementation, not a rewrite: `MessageQueue`, `TaskRepository`, `AuditLog`, `TurnReader` and the others. A use case takes only the ones it uses. `src/adapters/out/sqlite/` implements them over one connection, opened in `main/`. What a feature stores is the feature's own: the port in its `ports/out/`, the SQLite class and the migrations in its `adapters/out/sqlite/`, built from the shared database by its registry entry (the `stores` slot).
 - **The page reads the server only through `src/contract/`** (`wire.ts`: type-only re-exports of every type the page reads; `views.ts`: the response shapes the HTTP adapters build). `test/layers.test.ts` fails on any other import from `web/src` into `src/`.
 - Claude Code session ids are stored; on restart, agents resume with `claude --resume <id>` in the same worktree.
 
@@ -261,15 +270,15 @@ status: queued -> claimed -> done   (or failed after N attempts)
 | | Provider route | Claude Code route |
 | --- | --- | --- |
 | Used for | Chat, planning, triage, summaries, reviews | Multi-file changes, refactors, features, debugging |
-| Runs as | `ModelAdapter` HTTP call (OpenRouter, Ollama, other OpenAI-compatible) | `claude -p --resume <id> --output-format stream-json` in a worktree |
+| Runs as | `ModelGateway` HTTP call (OpenRouter, Ollama, other OpenAI-compatible) | `claude -p --resume <id> --output-format stream-json` in a worktree |
 | Paid by | Free tiers | User's Claude subscription |
 
 A third route, `antigravity` (`runner: antigravity-cli`, [ADR 0181](decisions/0181-antigravity-cli-runner.md)), runs Google's `agy --print=` in a worktree on the user's own account. Its `PreToolUse` hook calls `POST /gate/antigravity`, the turn fails closed, and no cost is reported ([guide](guides/antigravity-agents.md)). Each turn's run files are in a fresh private `agentbus-agy-*` folder in the OS temp folder, removed when the turn ends; its token counts are summed from the stream's steps.
 
 ```ts
-interface ModelAdapter {
+interface ModelGateway {
   id: string;
-  complete(req: TurnRequest): AsyncIterable<TurnEvent>;
+  complete(req: ModelRequest): AsyncIterable<ModelEvent>;
   cost(usage: Usage): number;
 }
 ```

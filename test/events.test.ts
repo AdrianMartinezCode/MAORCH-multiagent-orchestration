@@ -115,8 +115,8 @@ describe("live events", () => {
     h.fromHuman("planner", "go");
     await runner.runOnce();
 
-    const [row] = h.store
-      .log()
+    const [row] = h.store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(row?.action).toBe("ask_human");
     expect(events.find((e) => e.type === "tool_result")).toHaveProperty(

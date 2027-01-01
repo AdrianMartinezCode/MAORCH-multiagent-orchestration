@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Health } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import {
   classify,
   retryAfterMs,
@@ -6,7 +7,6 @@ import {
 import {
   BACKOFF_BASE_MS,
   BACKOFF_MAX_MS,
-  Health,
 } from "../src/core/model/domain/model/model-health.ts";
 
 const httpError = (status: number, message = "err", headers = {}) =>

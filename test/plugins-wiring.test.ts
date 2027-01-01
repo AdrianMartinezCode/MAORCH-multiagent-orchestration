@@ -20,7 +20,7 @@ import {
   addPluginSources,
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { splitEventName } from "../src/core/schedule/domain/model/event-sources.ts";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
@@ -44,7 +44,7 @@ let serverRoot: string;
 let home: string;
 let dropHome: () => void;
 let deps: PluginsDeps;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack | undefined;
 const registryFile = () => join(serverRoot, "data", "plugins.json");
 
@@ -56,7 +56,7 @@ beforeEach(() => {
     "---\nmodel: default\n---\nPrompt.\n",
   );
   ({ home, drop: dropHome } = tempHome());
-  store = new SqliteStore(join(serverRoot, "data", "agents.db"));
+  store = new SqliteDatabase(join(serverRoot, "data", "agents.db"));
   deps = {
     registry: new FsPluginEntryRepository(registryFile()),
     source: new FsPluginSourceReader({ home }),

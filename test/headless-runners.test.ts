@@ -15,15 +15,15 @@ import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../src/core/engine/commit-turn/commit-turn.port.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { ReleaseTurnCommand } from "../src/core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../src/core/engine/release-turn/release-turn.port.ts";
 import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
-import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
 import {
   antigravityRunnerModule,
@@ -44,7 +44,7 @@ const FAKE_AGY = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let turns: OpenTurnRegistry;
 let bus: EventBus;
 let server: { close: () => Promise<void> };
@@ -66,7 +66,7 @@ beforeEach(async () => {
   agentsDir = join(root, "agents");
   writeAgent("coder", "route: claude-code\nworkspace: repo");
   writeAgent("planner", "model: default\ncan_message: [coder]");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   port = await freePort();
@@ -452,19 +452,20 @@ describe("AntigravityRunner, a turn that does not end well", () => {
     expectClosed(spawnTokens()[0]);
   });
 
-  it("releases instead of failing a permanent failure of a message it no longer claims", async () => {
+  it("reports cancelled instead of failing a permanent failure of a message it no longer claims", async () => {
     const config = join(root, "home", ".gemini", "config");
     mkdirSync(config, { recursive: true });
     writeFileSync(join(config, "hooks.json"), "{}");
-    const { released, releaseTurn } = watchedRelease();
     const fail = vi.spyOn(store, "fail");
     const msg = send();
     const agent = loadAgents(agentsDir).find((a) => a.id === "coder");
     if (!agent) throw new Error("no coder");
-    await runner({}, { releaseTurn }).deliver(msg, agent);
+    const outcome = await runner({}).deliver(msg, agent);
     expect(fail).not.toHaveBeenCalled();
-    expect(released).toHaveLength(1);
-    expect(released[0]?.error).toContain("refusing to start agy");
+    expect(outcome).toMatchObject({
+      status: "cancelled",
+      error: expect.stringContaining("refusing to start agy"),
+    });
     expect(store.get(msg.id)?.status).toBe("queued");
   });
 

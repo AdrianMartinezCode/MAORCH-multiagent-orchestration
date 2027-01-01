@@ -3,8 +3,9 @@ import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stal
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { FindMessagePort } from "../../../message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
-import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import { FindMessageQuery } from "../../../message/queries/find-message/find-message.query.ts";
 import type { Caller } from "../../../shared/caller.ts";
 import type { Clock } from "../../../shared/clock.ts";
 import type { EventPublisher } from "../../../shared/event.publisher.ts";
@@ -12,9 +13,9 @@ import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../domain/errors/approval-stale.error.ts";
-import { ApprovalsNotGrantedError } from "../../domain/errors/approvals-not-granted.error.ts";
 import { PendingApprovalNotFoundError } from "../../domain/errors/pending-approval-not-found.error.ts";
 import { Approval } from "../../domain/model/approval.ts";
+import { requireApprovalGrant } from "../../domain/model/approval-grant.ts";
 import type { CheckApprovalGrantPort } from "../../ports/in/check-approval-grant.port.ts";
 import type {
   DecideApprovalPort,
@@ -29,7 +30,7 @@ import type { DecideApprovalCommand } from "./decide-approval.command.ts";
 export class DecideApprovalUseCase implements DecideApprovalPort {
   constructor(
     private readonly approvals: Pick<ApprovalRepository, "get" | "save">,
-    private readonly messages: Pick<MessageQueue, "get">,
+    private readonly findMessage: FindMessagePort,
     private readonly sendMessage: SendMessagePort,
     private readonly unitOfWork: UnitOfWork,
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
@@ -58,9 +59,10 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
   /** An outside caller decides only with a grant, and only what it is shown (ADR 0093). */
   private checkOutside(caller: Caller, id: string): void {
     if (caller === "human") return;
-    if (!this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller))) {
-      throw new ApprovalsNotGrantedError(caller);
-    }
+    requireApprovalGrant(
+      caller,
+      this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller)),
+    );
     const shown = this.listApprovals.execute(new ListApprovalsQuery(caller));
     if (!shown.some((a) => a.id === id)) {
       throw new PendingApprovalNotFoundError(id);
@@ -88,7 +90,9 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
     );
     if (!approval) throw new ApprovalNotPendingError(id, waiting.status);
     this.approvals.save(approval);
-    const trigger = this.messages.get(approval.messageId);
+    const trigger = this.findMessage.execute(
+      new FindMessageQuery(approval.messageId),
+    );
     const what = `${Approval.summarize(approval)} (request ${approval.id})`;
     const who = caller === "human" ? "" : ` by ${caller}`;
     const body = approve

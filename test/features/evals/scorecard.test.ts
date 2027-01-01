@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../src/core/agent/domain/model/team.ts";
 import { scorecardLines } from "../../../src/features/evals/adapters/in/cli/get-scorecards.cli.ts";
@@ -88,7 +88,7 @@ describe("judge tiles", () => {
     "count a task once at its newest verdict across %s",
     (_name, older, newer) => {
       const root = mkdtempSync(join(tmpdir(), "scorecard-test-"));
-      const store = new SqliteStore(join(root, "agents.db"));
+      const store = new SqliteDatabase(join(root, "agents.db"));
       const db = openDatabase(join(root, "agents.db"));
       try {
         seedTask(db, "t_a");
@@ -453,12 +453,12 @@ describe("scorecardsView over a real store", () => {
   const team = (id: string) => ({ id, dir: `/defs/teams/${id}` }) as Team;
 
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let db: ReturnType<typeof openDatabase>;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "evals-scorecards-view-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     db = openDatabase(join(root, "agents.db"));
   });
   afterEach(() => {

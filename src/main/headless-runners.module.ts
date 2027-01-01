@@ -13,21 +13,26 @@ import {
   type ClaudeSdkSettings,
 } from "../adapters/out/claude/claude-sdk.runner.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import type { AgentRunner } from "../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import type { DecideToolUsePort } from "../core/engine/decide-tool-use/decide-tool-use.port.ts";
+import type { FailTurnPort } from "../core/engine/fail-turn/fail-turn.port.ts";
+import { FailTurnUseCase } from "../core/engine/fail-turn/fail-turn.use-case.ts";
 import type { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
-import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
-import type { Repositories } from "../ports/store/store.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import type { SessionRepository } from "../core/turn/ports/out/session.repository.ts";
 
 export type HeadlessRunnerModuleDeps = {
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    Pick<MessageQueue, "fail" | "get"> &
-    Pick<Repositories, "tasks" | "sessions">;
+    Pick<MessageQueue, "fail" | "get"> & {
+      tasks: TaskRepository;
+      sessions: SessionRepository;
+    };
   tasks: { commitTurn: CommitTurnPort; releaseTurn: ReleaseTurnPort };
   turns: OpenTurnRegistry;
   clock: Clock;
@@ -38,6 +43,10 @@ export type HeadlessRunnerModuleDeps = {
 export type ClaudeRunnerModuleDeps = HeadlessRunnerModuleDeps & {
   tasks: { chargeTask: ChargeTaskPort };
 };
+
+/** For each runner's module, so a test can build one alone. */
+const failTurn = (d: HeadlessRunnerModuleDeps): FailTurnPort =>
+  new FailTurnUseCase(new SqliteUnitOfWork(d.store), d.store);
 
 /** The three runners, for the server; a test builds the one it needs. */
 export function headlessRunnersModule(
@@ -63,13 +72,13 @@ export function claudeCliRunnerModule(
   return {
     "claude-cli": new ClaudeCliRunner(
       settings,
-      d.store,
       d.store.tasks,
       d.store.sessions,
       new SqliteUnitOfWork(d.store),
       d.turns,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
+      failTurn(d),
       d.tasks.chargeTask,
       d.clock,
       d.events,
@@ -85,7 +94,6 @@ export function claudeSdkRunnerModule(
   return {
     "claude-sdk": new ClaudeSdkRunner(
       settings,
-      d.store,
       d.store.tasks,
       d.store.sessions,
       new SqliteUnitOfWork(d.store),
@@ -93,6 +101,7 @@ export function claudeSdkRunnerModule(
       d.decideToolUse,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
+      failTurn(d),
       d.tasks.chargeTask,
       d.clock,
       d.events,
@@ -108,12 +117,12 @@ export function antigravityRunnerModule(
   return {
     "antigravity-cli": new AntigravityRunner(
       settings,
-      d.store,
       d.store.tasks,
       d.store.sessions,
       d.turns,
       d.tasks.commitTurn,
       d.tasks.releaseTurn,
+      failTurn(d),
       d.clock,
       d.events,
     ),

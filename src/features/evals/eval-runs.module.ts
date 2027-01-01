@@ -1,6 +1,6 @@
 // Suite runs and judging: the part of the evals module that starts tasks.
 import { join } from "node:path";
-import { defaultWorktreesDir } from "../../adapters/out/claude/instances.ts";
+import { defaultWorktreesDir } from "../../adapters/out/git/worktrees-dir.ts";
 import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
 import type { ActionPolicy } from "../../core/gate/ports/out/action.policy.ts";
 import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";

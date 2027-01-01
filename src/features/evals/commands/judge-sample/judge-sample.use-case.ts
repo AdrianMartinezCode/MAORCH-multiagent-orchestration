@@ -2,6 +2,7 @@
 // writes each grade as a row of no run (`case_id` "real"). `stale` judges the
 // stale pairs alone, `since` the sample of that period alone; with neither, the
 // last week's sample and then the stale pairs, under one cap.
+import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
 import type { FindAgentPort } from "../../../../core/agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
@@ -12,6 +13,7 @@ import {
   capReached,
   EMPTY_SAMPLE,
   type ItemPick,
+  judgedPairs,
   leftForJudge,
   mergePicks,
   periodPicks,
@@ -22,6 +24,7 @@ import {
   stalePicks,
   withGrade,
 } from "../../domain/model/judge-sample.ts";
+import type { SampleCandidate } from "../../domain/model/judged-item.ts";
 import type { Profile } from "../../domain/model/profile.ts";
 import type { JudgeItemPort } from "../../ports/in/judge-item.port.ts";
 import type { JudgeSamplePort } from "../../ports/in/judge-sample.port.ts";
@@ -56,39 +59,73 @@ export class JudgeSampleUseCase implements JudgeSamplePort {
     maxItems,
   }: JudgeSampleCommand): Promise<SampleReport> {
     const since = sampleSince(asked, this.clock.now());
-    const find = (agent: string) =>
-      this.findAgent.execute(new FindAgentQuery(agent));
-    const labeller = (agent: string) => isLabeller(agent, find(agent));
-    // The profile files are read once per call.
-    let loaded: Profile[] | undefined;
-    const profile = (agent: string): Profile | null => {
-      const spec = find(agent);
-      if (!spec) return null;
-      loaded ??= this.profiles.all();
-      const name = profileOf(spec);
-      return loaded.find((p) => p.name === name) ?? null;
-    };
+    // Each agent's spec is read once per call.
+    const specs = new Map<string, AgentSpec | null>();
     const period = staleAlone
       ? []
-      : periodPicks(
-          this.judgedItems.candidates(since, target),
-          since,
-          profile,
-          labeller,
-        );
+      : this.period(this.judgedItems.candidates(since, target), since, specs);
     const stale =
-      staleAlone || asked === undefined
-        ? stalePicks(
-            this.judgedItems.realRows(),
-            () => this.judgedItems.candidates("", target),
-            labeller,
-            (rubric) => this.rubrics.find(rubric)?.sha ?? null,
-          )
-        : [];
+      staleAlone || asked === undefined ? this.stale(target, specs) : [];
     return this.judgeAll(
       mergePicks(period, stale),
       maxItems ?? SAMPLE_MAX_ITEMS,
     );
+  }
+
+  private period(
+    candidates: readonly SampleCandidate[],
+    since: string,
+    specs: Map<string, AgentSpec | null>,
+  ): ItemPick[] {
+    const labellers = this.labellers(candidates, specs);
+    // The profile files are read once, when a candidate's agent exists.
+    let loaded: Profile[] | undefined;
+    const profiles = new Map<string, Profile>();
+    for (const { agent } of candidates) {
+      const spec = specs.get(agent);
+      if (!spec) continue;
+      loaded ??= this.profiles.all();
+      const name = profileOf(spec);
+      const profile = loaded.find((p) => p.name === name);
+      if (profile) profiles.set(agent, profile);
+    }
+    return periodPicks(candidates, since, profiles, labellers);
+  }
+
+  private stale(
+    target: string | undefined,
+    specs: Map<string, AgentSpec | null>,
+  ): ItemPick[] {
+    const rows = this.judgedItems.realRows();
+    const candidates = this.judgedItems.candidates("", target);
+    const pairs = judgedPairs(
+      rows,
+      candidates,
+      this.labellers(candidates, specs),
+    );
+    const shas = new Map<string, string>();
+    for (const rubric of new Set(pairs.map((p) => p.rubric))) {
+      const sha = this.rubrics.find(rubric)?.sha;
+      if (sha !== undefined) shas.set(rubric, sha);
+    }
+    return stalePicks(pairs, shas);
+  }
+
+  /** Which of the candidates' agents label judged items; reads the specs into `specs`. */
+  private labellers(
+    candidates: readonly SampleCandidate[],
+    specs: Map<string, AgentSpec | null>,
+  ): Set<string> {
+    const labellers = new Set<string>();
+    for (const { agent } of candidates) {
+      let spec = specs.get(agent);
+      if (spec === undefined) {
+        spec = this.findAgent.execute(new FindAgentQuery(agent));
+        specs.set(agent, spec);
+      }
+      if (isLabeller(agent, spec)) labellers.add(agent);
+    }
+    return labellers;
   }
 
   /** Judges the picks, up to `parallel` at a time, until a cap forbids one more. */

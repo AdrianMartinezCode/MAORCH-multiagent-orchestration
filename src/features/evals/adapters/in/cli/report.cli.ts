@@ -1,11 +1,11 @@
 // `evals report`: opens a report as the human (ADR 0173), through the same use
 // case as every other trigger.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { OpenReportCommand } from "../../../commands/open-report/open-report.command.ts";
 import type { OpenedReport } from "../../../domain/model/report.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
+import { reportResponse } from "../http/report.response.ts";
 import { parseReport } from "../turn/report.args.ts";
 import { type Ctx, one } from "./flags.cli.ts";
 
@@ -46,7 +46,7 @@ export function reportCommand(
   }
   const { report: r, outcome, startError } = made;
   if (ctx.json) {
-    ctx.out(JSON.stringify({ report: reportView(r), outcome }, null, 2));
+    ctx.out(JSON.stringify({ report: reportResponse(r), outcome }, null, 2));
   } else {
     // The id first: it is the contract.
     ctx.out(

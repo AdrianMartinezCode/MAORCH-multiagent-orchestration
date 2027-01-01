@@ -2,6 +2,7 @@
 // another feature adds is looked up in the registry on each call.
 
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { ListWorkflowTasksUseCase } from "../core/task/queries/list-workflow-tasks/list-workflow-tasks.use-case.ts";
 import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import type { WorkflowKindReaders } from "../core/workflow/ports/out/workflow-kind.reader.ts";
@@ -12,10 +13,7 @@ import { ListThreadWorkflowsUseCase } from "../core/workflow/queries/list-thread
 import { ListWorkflowsUseCase } from "../core/workflow/queries/list-workflows/list-workflows.use-case.ts";
 import type { FeatureWorkflowViews } from "../features/feature-deps.ts";
 import { registry } from "../features/registry.ts";
-import type {
-  FeatureRepositories,
-  Repositories,
-} from "../ports/store/store.ts";
+import type { FeatureRepositories } from "../features/types.ts";
 
 export function workflowModule({
   store,
@@ -23,7 +21,7 @@ export function workflowModule({
   agentsDir,
   listSubtasks,
 }: {
-  store: Pick<Repositories, "tasks"> & Partial<FeatureRepositories>;
+  store: { tasks: TaskRepository } & Partial<FeatureRepositories>;
   agentsDir: string;
   workflows: WorkflowRepository;
   listSubtasks: ListSubtasksPort;

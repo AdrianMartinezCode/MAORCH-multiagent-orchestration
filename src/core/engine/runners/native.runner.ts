@@ -28,7 +28,7 @@ import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import { MetricsTracker } from "../../turn/domain/model/metrics-tracker.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
-import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
+import type { AgentRunner } from "../agent.runner.ts";
 import { CommitTurnCommand } from "../commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../commit-turn/commit-turn.port.ts";
 import { ReleaseTurnCommand } from "../release-turn/release-turn.command.ts";

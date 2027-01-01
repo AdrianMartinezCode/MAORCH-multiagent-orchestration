@@ -19,9 +19,17 @@ export class ListLabelQueueUseCase implements ListLabelQueuePort {
   ) {}
 
   execute({ limit }: ListLabelQueueQuery): LabelQueueItem[] {
-    return queueItems(
-      unlabelledItems(this.labels.list(), this.judgedItems.items({})),
-      (id) => this.evalTasks.rating(id),
-    ).slice(0, limit ?? DEFAULT_QUEUE_LIMIT);
+    const unlabelled = unlabelledItems(
+      this.labels.list(),
+      this.judgedItems.items({}),
+    );
+    const tasks = new Set(unlabelled.map((j) => j.taskId));
+    const ratings = new Map(
+      [...tasks].map((id) => [id, this.evalTasks.rating(id)]),
+    );
+    return queueItems(unlabelled, ratings).slice(
+      0,
+      limit ?? DEFAULT_QUEUE_LIMIT,
+    );
   }
 }

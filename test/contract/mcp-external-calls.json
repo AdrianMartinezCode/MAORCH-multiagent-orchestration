@@ -502,7 +502,7 @@
     "json": {
       "frontmatterLimits": [
         "workspace and workspaces: inside the manifest's workspaces; default the repo.",
-        "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+        "manages_tasks, claude_memory, handles_feedback, manages_plugins, judges_evals, runs_evals, labels_evals: not allowed.",
         "capabilities: devserver is not allowed.",
         {
           "<more>": 3,
@@ -529,7 +529,7 @@
       ],
       "loadErrors": [
         "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
-        "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+        "manages_tasks, claude_memory, handles_feedback, manages_plugins, judges_evals, runs_evals or labels_evals in a plugin agent: they are for core agents only.",
         "A workspace or workspaces entry outside the manifest's workspaces.",
         {
           "<more>": 7,
@@ -708,7 +708,7 @@
     "json": {
       "frontmatterLimits": [
         "workspace and workspaces: inside the manifest's workspaces; default the repo.",
-        "manages_tasks, handles_feedback, claude_memory, manages_plugins: not allowed.",
+        "manages_tasks, claude_memory, handles_feedback, manages_plugins, judges_evals, runs_evals, labels_evals: not allowed.",
         "capabilities: devserver is not allowed.",
         {
           "<more>": 3,
@@ -735,7 +735,7 @@
       ],
       "loadErrors": [
         "A .pl file anywhere under .agentbus/: plugins carry no Prolog; use rules: from the catalogue.",
-        "manages_tasks, handles_feedback, claude_memory or manages_plugins in a plugin agent: they are for core agents only.",
+        "manages_tasks, claude_memory, handles_feedback, manages_plugins, judges_evals, runs_evals or labels_evals in a plugin agent: they are for core agents only.",
         "A workspace or workspaces entry outside the manifest's workspaces.",
         {
           "<more>": 7,

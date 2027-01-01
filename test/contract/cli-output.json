@@ -2707,7 +2707,7 @@
       "  rules: list of { <rule>: { strength?, ...parameters } }",
       {
         "<more>": 51,
-        "<digest>": "2dba603650019e63"
+        "<digest>": "6ad514ac6d1bf587"
       }
     ]
   },

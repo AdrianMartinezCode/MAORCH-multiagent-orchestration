@@ -1,7 +1,6 @@
 // One bucket of a scorecard (ADR 0162 §2): the numbers of each dimension over
 // the facts created in it.
 import { Task } from "../../../../core/task/domain/model/task.ts";
-import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
 import { parseVerdict } from "../../../../core/workflow/domain/model/loop-verdict.ts";
 import type {
   Collaboration,
@@ -36,7 +35,7 @@ function median(xs: number[]): number | null {
     : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
 }
 
-const finished = (f: ScorecardFact) => Task.isFinal(f.state as TaskState);
+const finished = (f: ScorecardFact) => Task.isFinal(f.state);
 
 /** Wall time of a task in seconds. */
 const wallSeconds = (f: ScorecardFact) =>

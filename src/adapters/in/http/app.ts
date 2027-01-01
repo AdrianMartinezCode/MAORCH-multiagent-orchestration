@@ -3,34 +3,25 @@ import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/dec
 import type {
   ApprovalUseCases,
   EntityDeps,
-  TaskReads,
   ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
-import { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { RefuseToolUsePort } from "../../../core/engine/refuse-tool-use/refuse-tool-use.port.ts";
+import type { RunToolCallPort } from "../../../core/engine/run-tool-call/run-tool-call.port.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
-import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
-import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
-import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
-import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
-import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
-import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { GetMetricsPort } from "../../../core/metrics/ports/in/get-metrics.port.ts";
+import type { ListMetricsTurnsPort } from "../../../core/metrics/ports/in/list-metrics-turns.port.ts";
 import type { FindModelKindPort } from "../../../core/model/ports/in/find-model-kind.port.ts";
 import type { GetModelCatalogPort } from "../../../core/model/ports/in/get-model-catalog.port.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
+import type { DbTableReader } from "../../../core/shared/db-table.reader.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { EventSubscriber } from "../../../core/shared/event.subscriber.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
-import {
-  type AgentRun,
-  type LiveTurn,
-  stateAfter,
-  trackLiveTurns,
-} from "../../../core/turn/domain/model/live-turn.ts";
-import type { GetAgentActivityPort } from "../../../core/turn/ports/in/get-agent-activity.port.ts";
 import type { ListTurnStepsPort } from "../../../core/turn/ports/in/list-turn-steps.port.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
@@ -39,15 +30,10 @@ import type {
   FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
-import type { DbBrowser } from "../../../ports/store/browse.ts";
-import type { LogQueries } from "../../../ports/store/log.ts";
-import type { MetricsQueries } from "../../../ports/store/metrics.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
-import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
 import { handleAgentbus } from "../mcp/turn/server.ts";
-import { agentRoutes } from "./agent/agent.routes.ts";
+import { type AgentRoutesDeps, agentRoutes } from "./agent/agent.routes.ts";
 import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
@@ -59,7 +45,8 @@ import {
   type ThreadPorts,
   threadRoutes,
 } from "./message/message.routes.ts";
-import { metricsRoutes } from "./metrics-route.ts";
+import { getMetricsRoute } from "./metrics/get-metrics.route.ts";
+import { listMetricsTurnsRoute } from "./metrics/list-metrics-turns.route.ts";
 import { getModelCatalogRoute } from "./model/get-model-catalog.route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
@@ -71,18 +58,9 @@ import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-us
 import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
-/** What the page and the API still read of the store: the audit log, an agent's instances and the query ports. */
-export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
-  Repositories,
-  "tasks"
-> &
-  Pick<ThreadReader, "threadMessages"> &
-  MetricsQueries &
-  DbBrowser &
-  LogQueries;
-
 export type AppDeps = {
-  store: AppStore;
+  /** The raw tables of the database tab, the one read with no use case. */
+  tables: DbTableReader;
   /** The use cases of the features. */
   features: FeatureUseCases;
   workflowViews: FeatureWorkflowViews;
@@ -90,21 +68,23 @@ export type AppDeps = {
   messages: ThreadPorts & {
     postHumanMessage: PostHumanMessagePort;
     postWebhookMessage: PostWebhookMessagePort;
-    countQueuedMessages: CountQueuedMessagesPort;
   };
-  /** The features' task ports, and the reads the tools of an agentbus turn use. */
-  tasks: FeatureDeps["tasks"] & TaskReads & ThreadContextReads;
+  /** The features' task ports, and the thread an agentbus turn's call is in. */
+  tasks: FeatureDeps["tasks"] & ThreadContextReads;
   agentsDir: string;
   token: string;
   port: number;
   /** The page and the API need no token from local requests (ADR 0083). */
   noAuth?: boolean;
-  events?: EventPublisher & EventSubscriber;
+  events: EventPublisher & EventSubscriber;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
-  turns?: OpenTurnRegistry;
+  turns: OpenTurnRegistry;
   /** What `POST /gate` and `/gate/antigravity` ask. */
   decideToolUse: DecideToolUsePort;
-  gate: ActionPolicy;
+  /** Audits the calls `/gate/antigravity` denies before the rules. */
+  refuseToolUse: RefuseToolUsePort;
+  /** What a tool call of `/mcp` runs on. */
+  runToolCall: RunToolCallPort;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
   /** Checks an outside caller's token, for its own routes (ADR 0066). */
@@ -115,19 +95,18 @@ export type AppDeps = {
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
   ids: IdGenerator;
-  /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */
-  listReachableAgents: ListReachableAgentsPort;
-  /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
-  getAgentRules: GetAgentRulesPort;
-  /** An agent's sessions, pending work and recent turns, built in `main/`. */
-  getAgentActivity: GetAgentActivityPort;
+  /** The queries of the agents and teams pages, built in `main/`. */
+  agentPages: Omit<AgentRoutesDeps, "listTurnSteps">;
   listTurnSteps: ListTurnStepsPort;
+  /** Turns and cost rolled up, and turn by turn, built in `main/`. */
+  metrics: {
+    getMetrics: GetMetricsPort;
+    listMetricsTurns: ListMetricsTurnsPort;
+  };
   /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
   webDir?: string;
-  /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
-  worktreesDir?: string;
   /** Models, chains and routers with their health (ADR 0062). */
   models?: {
     getModelCatalog: GetModelCatalogPort;
@@ -163,28 +142,16 @@ const TURN_PATHS = [
 
 /** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
 export function createApp(deps: AppDeps): Hono {
-  const { store, agentsDir, memoryRoot } = deps;
+  const { agentsDir, memoryRoot } = deps;
   const entities: EntityDeps = {
     agents: deps.agents,
     listPlugins: deps.listPlugins,
-    workflows: deps.workflows,
     readWorkflow: deps.readWorkflow,
     projectRoot: deps.projectRoot,
     agentsDir,
   };
   const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
-  const events = deps.events ?? new EventBus();
-  const turns = deps.turns ?? new OpenTurnRegistry(deps.ids);
-  const { gate } = deps;
-  // The server's view of each agent, kept current from live events.
-  const runs = new Map<string, AgentRun>();
-  const liveTurns = new Map<string, LiveTurn>();
-  events.subscribe((e) => {
-    trackLiveTurns(liveTurns, e);
-    const agent = "agent" in e ? e.agent : undefined;
-    const change = stateAfter(e, agent ? runs.get(agent) : undefined);
-    if (change) runs.set(change.agent, change.run);
-  });
+  const { events, turns } = deps;
   const app = new Hono();
   mapErrors(app);
   app.use(
@@ -207,42 +174,9 @@ export function createApp(deps: AppDeps): Hono {
 
   webRoutes(app, deps.webDir);
 
-  agentRoutes(app, {
-    store,
-    countQueuedMessages: deps.messages.countQueuedMessages,
-    agents: deps.agents,
-    workflows: deps.workflows,
-    listPendingApprovals: deps.approvals.listPending,
-    listPendingQuestions: deps.tasks.listPendingQuestions,
-    getAgentActivity: deps.getAgentActivity,
-    listTurnSteps: deps.listTurnSteps,
-    agentsDir,
-    listReachableAgents: deps.listReachableAgents,
-    getAgentRules: deps.getAgentRules,
-    ...(deps.models && { findModelKind: deps.models.findModelKind }),
-    ...(deps.worktreesDir !== undefined && {
-      worktreesDir: deps.worktreesDir,
-    }),
-    run: (agent) => runs.get(agent),
-    live: (agent) => [...liveTurns.values()].filter((t) => t.agent === agent),
-  });
+  agentRoutes(app, { ...deps.agentPages, listTurnSteps: deps.listTurnSteps });
 
   getModelCatalogRoute(app, deps.models ?? {});
-
-  app.get("/api/log", (c) => {
-    const thread = c.req.query("thread");
-    const rawLimit = c.req.query("limit");
-    const limit = rawLimit === undefined ? undefined : Number(rawLimit);
-    if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0)) {
-      return c.json({ error: "limit must be a positive integer" }, 400);
-    }
-    return c.json(
-      store.log({
-        ...(thread !== undefined && { thread }),
-        ...(limit !== undefined && { limit }),
-      }),
-    );
-  });
 
   postMessageRoute(app, deps.messages.postHumanMessage);
 
@@ -253,7 +187,8 @@ export function createApp(deps: AppDeps): Hono {
     cancelThread: deps.tasks.cancelThread,
   });
   threadRoutes(app, deps.messages, deps.workflowViews.listThreadWorkflows);
-  metricsRoutes(app, { store, agents: deps.agents });
+  getMetricsRoute(app, deps.metrics.getMetrics, deps.clock);
+  listMetricsTurnsRoute(app, deps.metrics.listMetricsTurns, deps.clock);
   gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
     authenticateExternalCaller: deps.authenticateExternalCaller,
@@ -261,7 +196,7 @@ export function createApp(deps: AppDeps): Hono {
     tasks: deps.tasks,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
   });
-  // Each feature's routes, with the task service's deps (ADR 0128); the
+  // Each feature's routes, with the task use cases' deps (ADR 0128); the
   // tasks feature's come first (ADR 0138).
   for (const { mount } of adapterRegistry.routes) {
     mount(
@@ -281,20 +216,16 @@ export function createApp(deps: AppDeps): Hono {
       { agentsDir, ...withMemory },
     );
   }
-  dbRoutes(app, { store });
+  dbRoutes(app, { tables: deps.tables });
   postWebhookMessageRoute(app, {
     postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,
     webhooks: deps.webhooks ?? new Map(),
   });
 
-  const { decideToolUse } = deps;
+  const { decideToolUse, refuseToolUse } = deps;
   decideToolUseRoute(app, { turns, decideToolUse });
-  decideAntigravityToolUseRoute(app, {
-    turns,
-    decideToolUse,
-    audit: (entry) => store.audit(entry),
-  });
+  decideAntigravityToolUseRoute(app, { turns, decideToolUse, refuseToolUse });
 
   app.all("/mcp", async (c) => {
     const turn = turns.get(bearer(c));
@@ -305,15 +236,8 @@ export function createApp(deps: AppDeps): Hono {
       return c.body(null, 405, { Allow: "POST" });
     }
     return handleAgentbus(c.req.raw, turn, {
-      audit: (entry) => store.audit(entry),
-      features: deps.features,
+      runToolCall: deps.runToolCall,
       tasks: deps.tasks,
-      gate,
-      approvals: deps.approvals,
-      events,
-      ...entities,
-      ids: deps.ids,
-      clock: deps.clock,
     });
   });
 

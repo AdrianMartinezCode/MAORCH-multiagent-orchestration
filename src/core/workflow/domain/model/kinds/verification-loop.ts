@@ -3,7 +3,9 @@
 // note; the page derives the loop's state from the run's subtasks.
 
 import { AgentConfigError } from "../../../../shared/agent-config.error.ts";
+import { byOrder } from "../file-order.ts";
 import type { Workflow, WorkflowFile } from "../workflow.ts";
+import { WORKFLOW_PREFIX } from "../workflow-title.ts";
 import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
 /** Iterations when `max_iterations` is absent (Aider and CrewAI also stop at 3). */
@@ -60,11 +62,7 @@ export function loopFiles(wf: Workflow): {
 } {
   const roled = wf.files
     .filter((f) => f.group === "" && f.extra.role !== undefined)
-    .sort(
-      (a, b) =>
-        (a.order ?? Number.POSITIVE_INFINITY) -
-          (b.order ?? Number.POSITIVE_INFINITY) || (a.name < b.name ? -1 : 1),
-    )
+    .sort(byOrder)
     .map(toLoopFile);
   const maker = roled.find((f) => f.role === "maker");
   if (!maker) throw new Error(`workflow ${wf.name} has no maker`);
@@ -191,7 +189,7 @@ function routerNote(wf: Workflow): string {
     .map((v) => `\`${v.file}\` (${v.agent}, ${v.check} check)`)
     .join(", ");
   const head = (file: string) =>
-    `Workflow: ${wf.name}, file: ${file}, iteration: <n>/${s.maxIterations}`;
+    `${WORKFLOW_PREFIX}${wf.name}, file: ${file}, iteration: <n>/${s.maxIterations}`;
   const exhausted: Record<OnExhausted, string> = {
     escalate:
       "ask your caller with `update_task` (state `input-required`; `ask_human` when you have none): the last artifact, the open blocking findings and one line per iteration. Offer Accept, One more iteration and Stop. End your turn.",

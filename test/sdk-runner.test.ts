@@ -11,13 +11,17 @@ import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
 import { WRAP_UP_PROMPT } from "../src/adapters/out/claude/sdk-budget.ts";
 import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import {
+  CANCELLED,
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
-import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { claudeSdkRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
@@ -30,7 +34,7 @@ import { withToolUse } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "sdk-runner-test-"));
@@ -41,7 +45,7 @@ beforeEach(() => {
     join(agentsDir, "coder", "agent.md"),
     "---\nroute: claude-code\nrunner: sdk\nworkspace: repo\nmodel: sonnet\nbash: [ls]\nsubagents: true\n---\nCode.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 
 afterEach(() => {
@@ -123,7 +127,10 @@ const useTool = (
     { signal: new AbortController().signal },
   );
 
-function setup(script: Script, opts: { timeoutMs?: number } = {}) {
+function setup(
+  script: Script,
+  opts: { timeoutMs?: number; cancels?: RunningTurnRegistry } = {},
+) {
   const { fn, calls } = fakeQuery(script);
   const { gate } = prolog(agentsDir);
   const { "claude-sdk": runner } = claudeSdkRunnerModule(
@@ -151,6 +158,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     runners: { "claude-sdk": runner },
     gate,
     onTurn: (o) => outcomes.push(o),
+    cancels: opts.cancels,
   });
   return { dispatcher, calls, outcomes };
 }
@@ -197,8 +205,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
     await dispatcher.runUntilIdle();
     expect(calls[1]?.options.resume).toBe("sess-1");
     expect(calls[1]?.options.systemPrompt).toBeUndefined();
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect(turn).toMatchObject({
       outputText: "Done.",
@@ -257,8 +265,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
       send(body);
       await dispatcher.runUntilIdle();
     }
-    const metrics = store
-      .log()
+    const metrics = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn.metrics] : []));
     expect(
       metrics.map((m) => [
@@ -415,6 +423,80 @@ describe("Agent SDK runner (ADR 0068)", () => {
     });
   });
 
+  /** A task with a budget and its queued message, so a run gets a wrap-up. */
+  function budgetedTask() {
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "research",
+      budgetUsd: 1,
+    });
+    return enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind: "task",
+      body: "research",
+      hops: 0,
+    });
+  }
+
+  const budgetStop = () =>
+    result("", {
+      subtype: "error_max_budget_usd",
+      is_error: true,
+      errors: [],
+    });
+
+  it("keeps a turn cancelled during its wrap-up cancelled", async () => {
+    const cancels = new RunningTurnRegistry(systemClock);
+    const msg = budgetedTask();
+    let run = 0;
+    const { dispatcher, calls, outcomes } = setup(
+      async function* () {
+        run += 1;
+        yield init();
+        if (run === 1) {
+          yield budgetStop();
+        } else {
+          // As CancelThreadUseCase does: the message first, then the run.
+          store.fail(msg.id, CANCELLED);
+          cancels.abort([msg.id]);
+        }
+      },
+      { cancels },
+    );
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({
+      status: "cancelled",
+      error: CANCELLED,
+    });
+    expect(store.get(msg.id)?.lastError).toBe(CANCELLED);
+  });
+
+  it("releases a turn that timed out during its wrap-up", async () => {
+    const msg = budgetedTask();
+    let run = 0;
+    const { dispatcher, calls, outcomes } = setup(
+      async function* (options, hook) {
+        run += 1;
+        if (run === 1) {
+          yield init();
+          yield budgetStop();
+        } else {
+          yield* hangsUntilAborted(options, hook);
+        }
+      },
+      // Long enough for the first run to end before the timer fires.
+      { timeoutMs: 1000 },
+    );
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
+    expect(store.get(msg.id)?.status).toBe("queued");
+  });
+
   it("fails the message instead of retrying when the budget stopped the run", async () => {
     const { dispatcher, calls } = setup(async function* () {
       yield init();
@@ -486,8 +568,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
     });
     send("Go.");
     await dispatcher.runUntilIdle();
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect(turn?.metrics?.model).toBe("claude-opus-5-5");
   });
@@ -664,8 +746,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
 
     await dispatcher.runOnce();
     expect(store.get(message.id)?.status).toBe("done");
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect({ ...costs(), turn: turn?.metrics?.costUsd }).toEqual({
       child: 5,

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { ScheduleRepository } from "../src/core/schedule/ports/out/schedule.repository.ts";
 import { FakeScheduleRepository } from "./core/fakes/fake-schedule.repository.ts";
 
@@ -18,7 +18,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteScheduleRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "schedules-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         schedules: store.schedules,
         close: () => {

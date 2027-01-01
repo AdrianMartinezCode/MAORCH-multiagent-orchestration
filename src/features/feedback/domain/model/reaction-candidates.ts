@@ -1,7 +1,6 @@
 // Which finished tasks a message of the human may be about (ADR 0172).
 
 import { Task } from "../../../../core/task/domain/model/task.ts";
-import { SUMMARY_MAX } from "./reaction-prompt.ts";
 import type { Candidate, Reading } from "./reaction-reading.ts";
 
 /** Most tasks one message is read against. */
@@ -19,13 +18,11 @@ export type ReactionMessage = {
   text: string;
 };
 
-const clip = (s: string) =>
-  s.length > SUMMARY_MAX ? s.slice(0, SUMMARY_MAX) : s;
-
+/** Whole texts: `buildPrompt` is what cuts them, and marks the cut. */
 const summary = (t: Task): Candidate => ({
   id: t.id,
-  request: clip(t.input.trim()),
-  result: clip((t.result ?? (t.error ? `failed: ${t.error}` : "")).trim()),
+  request: t.input.trim(),
+  result: (t.result ?? (t.error ? `failed: ${t.error}` : "")).trim(),
 });
 
 /**

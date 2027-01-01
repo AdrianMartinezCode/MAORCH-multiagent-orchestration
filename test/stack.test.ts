@@ -14,7 +14,7 @@ import {
   type FakeScript,
 } from "../src/adapters/out/fake/fake-model.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { gitRepo } from "./git.ts";
@@ -26,7 +26,7 @@ import { seedTask } from "./support/seed-task.ts";
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack | undefined;
 
 beforeEach(() => {
@@ -45,7 +45,7 @@ beforeEach(() => {
       `---\n${md}\n---\nPrompt.\n`,
     );
   }
-  store = new SqliteStore(join(root, "data", "agents.db"));
+  store = new SqliteDatabase(join(root, "data", "agents.db"));
 });
 
 afterEach(async () => {
@@ -213,7 +213,7 @@ describe("startStack (serve wiring)", () => {
       ["coder", "done"],
       ["planner", "done"],
     ]);
-    const log = store.log({ thread: "t1" });
+    const log = store.logReader.read({ thread: "t1" });
     const messages = log.flatMap((r) =>
       r.type === "message" ? [[r.message.from, r.message.to]] : [],
     );
@@ -257,8 +257,8 @@ describe("startStack (serve wiring)", () => {
       hops: 0,
     });
     await stack.dispatcher.runOnce();
-    const audits = store
-      .log({ thread: "t3" })
+    const audits = store.logReader
+      .read({ thread: "t3" })
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(audits).toContainEqual(
       expect.objectContaining({ decision: "deny", rule: "can_message/2" }),
@@ -339,8 +339,8 @@ describe("startStack (serve wiring)", () => {
     await stack.dispatcher.runOnce();
 
     const toCoder = () =>
-      store
-        .log()
+      store.logReader
+        .read()
         .filter((r) => r.type === "message" && r.message.to === "coder");
     const pending = (await (
       await fetch(`${base}/api/approvals`, { headers: page })
@@ -363,8 +363,8 @@ describe("startStack (serve wiring)", () => {
     });
     await stack.dispatcher.runOnce(); // planner gets "Approved" and retries
     expect(toCoder()).toHaveLength(1);
-    const audits = store
-      .log()
+    const audits = store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry.rule] : []));
     expect(audits).toEqual(["tainted_thread/1", "approved/0"]);
   });
@@ -405,8 +405,8 @@ describe("startStack (serve wiring)", () => {
       { headers: { authorization: `Bearer ${stack.token}` } },
     );
     expect(await pending.json()).toEqual([]);
-    const toCoder = store
-      .log()
+    const toCoder = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "message" && r.message.to === "coder" ? [r.message] : [],
       );
@@ -440,8 +440,8 @@ describe("startStack (serve wiring)", () => {
     stack.fireSchedules(now);
     stack.fireSchedules(new Date(now.getTime() + 60_000));
 
-    const tainted = store
-      .log()
+    const tainted = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "message"
           ? [[r.message.from, store.threadTainted(r.message.thread)]]

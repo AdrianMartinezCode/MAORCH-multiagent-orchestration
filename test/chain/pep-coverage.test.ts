@@ -17,7 +17,6 @@ import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
-import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -25,6 +24,7 @@ import { CreateTaskCommand } from "../../src/core/task/commands/create-task/crea
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { FeedbackSpec } from "../../src/features/feedback/domain/model/handles-feedback.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
+import { toolCallModule } from "../../src/main/tool-call.module.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
@@ -131,23 +131,26 @@ async function viaAgentbus(
     workdir: world.root,
   });
   const project = fsProject(world.agentsDir);
-  const deps = {
-    audit: (entry: AuditEntry) => world.store.audit(entry),
-    tasks: taskApi({
-      store: world.store,
-      gate,
-      project,
-      clock: systemClock,
-      ...hostPorts,
-    }),
+  const tasks = taskApi({
+    store: world.store,
     gate,
-    events: new EventBus(),
-    approvals: approvalApi({ store: world.store }),
-    workspace: hostPorts.workspace,
-    features: featuresApi({ store: world.store, project }),
-    ...projectDeps(project),
-    ids: hostPorts.ids,
+    project,
     clock: systemClock,
+    ...hostPorts,
+  });
+  const deps = {
+    tasks,
+    ...toolCallModule({
+      auditLog: world.store,
+      tasks,
+      gate,
+      events: new EventBus(),
+      approvals: approvalApi({ store: world.store }),
+      features: featuresApi({ store: world.store, project }),
+      ...projectDeps(project),
+      ids: hostPorts.ids,
+      clock: systemClock,
+    }),
   };
   const transport = new StreamableHTTPClientTransport(
     new URL("http://127.0.0.1/mcp"),

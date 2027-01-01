@@ -4,7 +4,6 @@
 // only read: they share the action kind `eval_read` with the team's other reads,
 // and each runs its own call, since a tool is found by its name.
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { CancelEvalRunCommand } from "../../../commands/cancel-eval-run/cancel-eval-run.command.ts";
 import { StartEvalRunCommand } from "../../../commands/start-eval-run/start-eval-run.command.ts";
@@ -16,12 +15,6 @@ import { ListEvalRunsQuery } from "../../../queries/list-eval-runs/list-eval-run
 
 const SUITES = ["regression", "capability", "holdout"] as const;
 const DEFAULT_SUITE = "regression";
-
-/** A refusal of evals as the turn reads it; anything else is a bug and goes up. */
-const refused = (err: unknown): string => {
-  if (err instanceof DomainError) return `error: ${err.message}`;
-  throw err;
-};
 
 type RunEval = {
   kind: "run_eval";
@@ -98,22 +91,18 @@ export const RUN_EVAL: FeatureTool = {
   ],
   execute(action, ctx: ChainContext) {
     const { target, suite, trials, ref } = asRun(action);
-    try {
-      const { runId } = ctx.features.evals.runs.startEvalRun.execute(
-        new StartEvalRunCommand(
-          target,
-          ctx.spec.id,
-          suite,
-          trials,
-          undefined,
-          ref,
-          ctx.trigger.thread,
-        ),
-      );
-      return `started run ${runId}; it goes on in the background and its end arrives as a message here, so end your turn when you have nothing else to do; read it with get_eval_run`;
-    } catch (err) {
-      return refused(err);
-    }
+    const { runId } = ctx.features.evals.runs.startEvalRun.execute(
+      new StartEvalRunCommand(
+        target,
+        ctx.spec.id,
+        suite,
+        trials,
+        undefined,
+        ref,
+        ctx.trigger.thread,
+      ),
+    );
+    return `started run ${runId}; it goes on in the background and its end arrives as a message here, so end your turn when you have nothing else to do; read it with get_eval_run`;
   },
 };
 
@@ -148,13 +137,9 @@ export const CANCEL_EVAL_RUN: FeatureTool = {
   term: (action) => ["cancel_eval_run", asCancel(action).runId],
   execute(action, ctx: ChainContext) {
     const { runId } = asCancel(action);
-    try {
-      ctx.features.evals.runs.cancelEvalRun.execute(
-        new CancelEvalRunCommand(runId, ctx.spec.id),
-      );
-    } catch (err) {
-      return refused(err);
-    }
+    ctx.features.evals.runs.cancelEvalRun.execute(
+      new CancelEvalRunCommand(runId, ctx.spec.id),
+    );
     return `canceling run ${runId}: its trial in flight is stopped and the rest are skipped; the end arrives as a message here`;
   },
 };
@@ -188,14 +173,10 @@ function readRuns(action: RunRead, ctx: ChainContext): string {
     }
     case "task": {
       const taskId = action.taskId ?? "";
-      try {
-        const trace = getTaskTrace.execute(
-          new GetTaskTraceQuery(taskId, action.offset),
-        );
-        return trace ?? `error: no task ${taskId}`;
-      } catch (err) {
-        return refused(err);
-      }
+      const trace = getTaskTrace.execute(
+        new GetTaskTraceQuery(taskId, action.offset),
+      );
+      return trace ?? `error: no task ${taskId}`;
     }
   }
 }

@@ -6,9 +6,10 @@ import { resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
+import { SUBAGENT_TOOLS } from "../../../core/turn/domain/model/subagent.ts";
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import { capabilityFacts, capabilityTool } from "../capabilities/registry.ts";
-import { realPath, workspaceRoots } from "../git/workspace.ts";
+import { realPath, workspaceRoots } from "../git/git-workspace.gateway.ts";
 import type { Fact, PlValue } from "./engine.ts";
 import { searchFacts } from "./search-facts.ts";
 import { onDisk, type ToolPath, toolPath } from "./tool-path.ts";
@@ -208,23 +209,20 @@ function specFacts(specs: AgentSpec[]): Fact[] {
 }
 
 /**
- * Facts for one decision: the acting agent's spec from the input (read this
- * turn), every other agent from `specs`. No spec for the actor, no facts.
- * `addressed_team/1` says the action came in as `team:<id>` (ADR 0096);
- * `capability_denied/2` and `capability_risky/2` come from the capability
- * registry (ADR 0100).
+ * The facts built from the specs: the actor's from the input (read this turn),
+ * the others' from `specs`. No spec for the actor, no facts of its own.
  */
-export function decisionFacts(input: GateInput, specs: AgentSpec[]): Fact[] {
-  return [...specFactsOf(input, specs), ...contextFacts(input)];
-}
-
-/** The facts built from the specs: the actor's from the input, the others' from `specs`. */
 export function specFactsOf(input: GateInput, specs: AgentSpec[]): Fact[] {
   const others = specs.filter((s) => s.id !== input.agent);
   return agentFacts(input.spec ? [input.spec, ...others] : others);
 }
 
-/** The facts of the decision itself: thread, task, team and capabilities. */
+/**
+ * The facts of the decision itself: thread, task, team and capabilities.
+ * `addressed_team/1` says the action came in as `team:<id>` (ADR 0096);
+ * `capability_denied/2` and `capability_risky/2` come from the capability
+ * registry (ADR 0100).
+ */
 export function contextFacts(input: GateInput): Fact[] {
   return [
     ...threadFacts(input),
@@ -377,7 +375,7 @@ function toolInfo(
     return ["capability", cap.capability.name, cap.tool, target ?? "none"];
   }
   // Which subagent the Agent tool starts (ADR 0069).
-  if (tool === "Agent" || tool === "Task") {
+  if (SUBAGENT_TOOLS.includes(tool)) {
     const type = args.subagent_type;
     return ["subagent", typeof type === "string" ? type : "none"];
   }

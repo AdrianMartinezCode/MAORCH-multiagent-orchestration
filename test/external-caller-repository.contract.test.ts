@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { ExternalCallerExistsError } from "../src/core/external-caller/domain/errors/external-caller-exists.error.ts";
 import type { ExternalCaller } from "../src/core/external-caller/domain/model/external-caller.ts";
 import type { ExternalCallerRepository } from "../src/core/external-caller/ports/out/external-caller.repository.ts";
@@ -24,7 +24,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteExternalCallerRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "externals-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         externals: store.externals,
         close: () => {

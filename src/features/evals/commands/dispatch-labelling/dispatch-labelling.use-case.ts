@@ -22,10 +22,10 @@ import {
   labelBudget,
   nextAttempt,
   nextStep,
-  startOfDay,
   workingJobs,
 } from "../../domain/model/label-job.ts";
 import { dispatchable } from "../../domain/model/labelling-item.ts";
+import { startOfDay } from "../../domain/model/utc-day.ts";
 import type { DispatchLabellingPort } from "../../ports/in/dispatch-labelling.port.ts";
 import type { ListLabellingItemsPort } from "../../ports/in/list-labelling-items.port.ts";
 import type { StartLabellingTaskPort } from "../../ports/in/start-labelling-task.port.ts";

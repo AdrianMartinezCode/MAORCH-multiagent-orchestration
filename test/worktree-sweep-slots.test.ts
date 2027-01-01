@@ -11,14 +11,15 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { SweepEntry } from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
-import { noPrAttempts, runSweep } from "../src/adapters/out/git/sweep-run.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { runSweep, sweepPorts } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The five pull request slots of the worktree and branch sweep
@@ -31,7 +32,7 @@ let origin: string;
 let repo: string;
 let agents: string;
 let trees: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -89,7 +90,7 @@ beforeEach(() => {
   commit(repo, { "a.txt": "hello\n" }, "init");
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;
@@ -165,7 +166,7 @@ describe("the pull request slots of a sweep", () => {
     });
 
     const planned = await planSweep({
-      store,
+      ...sweepPorts(store),
       specs: () => fsProject(agents).agents.all(),
       worktreesDir: trees,
       gh: fakeGh().gh,
@@ -232,10 +233,11 @@ describe("the pull request slots of a sweep", () => {
     await sweep();
     // The report is never trimmed, so the server must not read it.
     rmSync(join(data, "worktree-sweeps.jsonl"));
-    expect((await noPrAttempts(data)).size).toBe(5);
+    const reports = new FsSweepReportRepository(data);
+    expect((await reports.noPrAttempts()).size).toBe(5);
 
     const second = (await sweep()).entries;
     expect(entryOf(second, last.folder).action).toBe("pr-opened");
-    expect((await noPrAttempts(data)).size).toBeGreaterThanOrEqual(5);
+    expect((await reports.noPrAttempts()).size).toBeGreaterThanOrEqual(5);
   }, 30_000);
 });

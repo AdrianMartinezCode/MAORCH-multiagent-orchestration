@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cancel } from "../src/adapters/in/cli/message/message.commands.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
@@ -264,7 +264,7 @@ describe("schema v12", () => {
     );
     db.pragma("user_version = 11");
     db.close();
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     expect(store.externals.get("old")?.canApprove).toBe(false);
     expect(store.externals.get("old")?.trustsAnswers).toBe(false);
     expect(store.approvals.get("a1")?.decidedBy).toBe("human");

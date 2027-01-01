@@ -59,4 +59,18 @@ describe("cli models", () => {
     expect(r.out).toContain("agents:");
     expect(r.out.join("\n")).toContain("  native  m  (fixed)");
   });
+
+  it("prints the whole agents block: fixed, unknown and agy agents, no other route", async () => {
+    agent("native", "model: m");
+    agent("stray", "model: nope");
+    agent("agy", "runner: antigravity-cli\nmodel: gemini-pro\nworkspace: repo");
+    agent("claude", "route: claude-code\nmodel: sonnet\nworkspace: repo");
+    const r = await models();
+    expect(r.out.slice(r.out.indexOf("agents:"))).toEqual([
+      "agents:",
+      "  agy  gemini-pro  (antigravity-cli)",
+      "  native  m  (fixed)",
+      "  stray  nope  (unknown)",
+    ]);
+  });
 });

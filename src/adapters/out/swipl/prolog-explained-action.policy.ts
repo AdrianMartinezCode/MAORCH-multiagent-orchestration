@@ -51,11 +51,10 @@ export class PrologExplainedActionPolicy implements ExplainedActionPolicy {
     checkAction(engine, req.action);
     const context = this.decisionFacts(req);
     const agent = this.agentFacts(specs, req.agentFacts);
-    if (req.agent !== "human") {
-      this.rules.checkAgent(req.agent);
-      const team = specs.find((s) => s.id === req.agent)?.team;
-      if (team) this.rules.checkTeam(team);
-    }
+    this.rules.checkDecision(
+      req.agent,
+      specs.find((s) => s.id === req.agent)?.team,
+    );
     const version = this.rules.version();
     engine.assertFacts([...agent, ...context]);
     try {
@@ -124,11 +123,7 @@ export class PrologExplainedActionPolicy implements ExplainedActionPolicy {
     specs: AgentSpec[],
   ): { decision: D; rule: string; error?: string } {
     try {
-      if (agent !== "human") {
-        this.rules.checkAgent(agent);
-        const team = specs.find((s) => s.id === agent)?.team;
-        if (team) this.rules.checkTeam(team);
-      }
+      this.rules.checkDecision(agent, specs.find((s) => s.id === agent)?.team);
       const found = this.rules.engine.once(PLAIN, { Agent: agent, S: term });
       const { final } = plainOf(found);
       return { decision: final.decision, rule: final.rule };

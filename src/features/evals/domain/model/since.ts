@@ -11,13 +11,15 @@ export function parseSince(
 ): string | null {
   if (raw === undefined || raw === "") return null;
   const days = /^(\d+)d$/.exec(raw);
-  if (days) return new Date(nowMs - Number(days[1]) * DAY_MS).toISOString();
-  const ms = /^\d{4}-\d{2}-\d{2}/.test(raw) ? Date.parse(raw) : Number.NaN;
-  if (Number.isNaN(ms)) {
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(raw) ? Date.parse(raw) : Number.NaN;
+  const ms = days ? nowMs - Number(days[1]) * DAY_MS : iso;
+  // A span can reach past the dates a Date holds: its time is NaN there.
+  const at = new Date(ms);
+  if (Number.isNaN(at.getTime())) {
     throw new ScorecardsError(
       "bad_request",
       `since must be an ISO date or a number of days like 7d, got '${raw}'`,
     );
   }
-  return new Date(ms).toISOString();
+  return at.toISOString();
 }

@@ -2,12 +2,13 @@
 // its `.agentbus/` folder, nothing else, so the files the trust hash pins are
 // every file the code can load. Pure: the adapter reads the files and the
 // folders; this reads paths. The imports of a file are found in plugin-imports.ts.
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 /** Whether `path` is `dir` or below it. */
 export function within(dir: string, path: string): boolean {
   const rel = relative(dir, path);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  // `..name` is a child; `..` alone or `../…` leaves.
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 /** What a specifier means for a file at `from`: a built-in, a path, or a package (or a URL: only paths are files). */

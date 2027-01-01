@@ -4,7 +4,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { GitTaskBranchReader } from "../src/adapters/out/git/git-task-branch.reader.ts";
 import { ensureWorktree, git } from "../src/adapters/out/git/worktree.ts";
@@ -17,21 +16,22 @@ import {
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { listInstances } from "./support/worktrees.ts";
 
-const feedSince = (store: Store, caller: Caller, cursor: number) =>
+const feedSince = (store: Repositories, caller: Caller, cursor: number) =>
   new ReadTaskFeedUseCase(store.tasks).execute(
     new ReadTaskFeedQuery(caller, cursor),
   );
 
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
-import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";

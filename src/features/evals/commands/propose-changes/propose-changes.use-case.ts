@@ -7,6 +7,7 @@ import type { FindAgentPort } from "../../../../core/agent/ports/in/find-agent.p
 import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { newTaskBudget } from "../../../../core/task/domain/model/task-budget.ts";
 import type { TaskChange } from "../../../../core/task/domain/model/task-change.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
@@ -33,9 +34,15 @@ export class ProposeChangesUseCase implements ProposeChangesPort {
     private readonly findTaskChain: FindTaskChainPort,
     private readonly ids: Pick<IdGenerator, "uuid" | "taskId">,
     private readonly clock: Pick<Clock, "now">,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute(command: ProposeChangesCommand): ProposedTasks {
+    // Every proposal of the batch is recorded, or none.
+    return this.unitOfWork.run(() => this.record(command));
+  }
+
+  private record(command: ProposeChangesCommand): ProposedTasks {
     const { batch, base, approved } = command;
     const { caseChanges } = batch;
     const led = batch.proposals.flatMap((p) =>

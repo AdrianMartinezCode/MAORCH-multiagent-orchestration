@@ -3,7 +3,7 @@
 // The switch stays off, so the sandbox starts no labeller turn of its own.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { loadRubrics } from "../src/features/evals/adapters/out/fs/rubrics.ts";
 import { splitOf } from "../src/features/evals/domain/model/judge.ts";
 import type { LabelJob } from "../src/features/evals/domain/model/label-job.ts";
@@ -17,7 +17,7 @@ const MODEL = "claude-opus-5-5";
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
-export function seedLabelling(store: SqliteStore): void {
+export function seedLabelling(store: SqliteDatabase): void {
   const evals = store;
   const tasks = store.tasks;
   // The labeller's label counts only against the rubric as it is now.

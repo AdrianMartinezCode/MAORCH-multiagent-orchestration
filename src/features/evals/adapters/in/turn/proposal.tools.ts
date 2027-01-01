@@ -6,7 +6,6 @@
 
 import type { FeatureAction } from "../../../../../core/gate/domain/model/action.ts";
 import { APPROVED_RULE } from "../../../../../core/gate/domain/model/approved-rule.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureTool } from "../../../../types.ts";
 import { ProposeChangesCommand } from "../../../commands/propose-changes/propose-changes.command.ts";
@@ -200,15 +199,10 @@ export const PROPOSE_CHANGE: FeatureTool = {
   },
   prepare(action, ctx) {
     const asked = proposeOf(action);
-    try {
-      const batch = ctx.features.evals.findings.prepareProposals.execute(
-        new PrepareProposalsQuery(asked.proposals, asked.caseChanges),
-      );
-      return { action: asFeature({ ...asked, ...batch }) };
-    } catch (e) {
-      if (e instanceof DomainError) return { error: e.message };
-      throw e;
-    }
+    const batch = ctx.features.evals.findings.prepareProposals.execute(
+      new PrepareProposalsQuery(asked.proposals, asked.caseChanges),
+    );
+    return { action: asFeature({ ...asked, ...batch }) };
   },
   execute(action, ctx, decision, state) {
     const batch = proposeOf(action);

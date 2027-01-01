@@ -5,7 +5,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
@@ -19,7 +19,7 @@ const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let turns: OpenTurnRegistry;
 let events: LiveEvent[];
 let app: Hono;
@@ -28,7 +28,7 @@ let messageId: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "gate-hook-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const dir = join(root, "agents", "coder");
   mkdirSync(dir, { recursive: true });
   writeFileSync(
@@ -113,7 +113,7 @@ describe("POST /gate", () => {
       permissionDecision: "deny",
       permissionDecisionReason: "denied by bash_allowed",
     });
-    const audit = store.log().filter((r) => r.type === "audit");
+    const audit = store.logReader.read().filter((r) => r.type === "audit");
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
       entry: {
@@ -179,8 +179,8 @@ describe("POST /gate", () => {
     turnFrom("source:x", "event");
     await hook("Bash", { command: "git status" });
     await hook("Edit", inWorktree());
-    const audits = store
-      .log()
+    const audits = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "audit" ? [[r.entry.decision, r.entry.rule]] : [],
       );
@@ -200,7 +200,9 @@ describe("POST /gate", () => {
     expect((await hook("Read", {}, {})).status).toBe(401);
     turns.close(token);
     expect((await hook("Read", { file_path: "a" })).status).toBe(401);
-    expect(store.log().filter((r) => r.type === "audit")).toEqual([]);
+    expect(store.logReader.read().filter((r) => r.type === "audit")).toEqual(
+      [],
+    );
   });
 
   it("keeps the Host and Origin checks", async () => {

@@ -7,13 +7,13 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultWorktreesDir } from "../src/adapters/out/claude/instances.ts";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import {
   ensureWorktree,
   git,
   instanceWorktrees,
 } from "../src/adapters/out/git/worktree.ts";
+import { defaultWorktreesDir } from "../src/adapters/out/git/worktrees-dir.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { memoryDir } from "../src/features/memory/domain/model/topic-name.ts";
 import { gitRepo } from "./git.ts";

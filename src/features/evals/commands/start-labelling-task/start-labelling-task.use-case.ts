@@ -3,6 +3,7 @@
 // caller's `create_task`. The job is inserted in the transaction of its task, so
 // a restart neither loses an item nor makes a second task.
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
+import { workspaceRefusal } from "../../../../core/agent/domain/model/task-workspace.ts";
 import type { FindAgentPort } from "../../../../core/agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { PluginRoot } from "../../../../core/plugin/domain/model/plugin-root.ts";
@@ -14,7 +15,6 @@ import { ApplyTaskChangesCommand } from "../../../../core/task/commands/apply-ta
 import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
-import type { Workspace } from "../../../../ports/workspace.ts";
 import { NoLabellerError } from "../../domain/errors/no-labeller.error.ts";
 import {
   labelBudget,
@@ -24,13 +24,14 @@ import {
 import type { StartLabellingTaskPort } from "../../ports/in/start-labelling-task.port.ts";
 import type { AgentWorktreeGateway } from "../../ports/out/agent-worktree.gateway.ts";
 import type { LabelJobRepository } from "../../ports/out/label-job.repository.ts";
+import type { LabellingWorkspaceGateway } from "../../ports/out/labelling-workspace.gateway.ts";
 import type { StartLabellingTaskCommand } from "./start-labelling-task.command.ts";
 
 export class StartLabellingTaskUseCase implements StartLabellingTaskPort {
   constructor(
     private readonly findAgent: FindAgentPort,
     private readonly findTaskChain: FindTaskChainPort,
-    private readonly workspaces: Pick<Workspace, "taskWorkspace">,
+    private readonly workspaces: LabellingWorkspaceGateway,
     private readonly worktrees: Pick<AgentWorktreeGateway, "projectPath">,
     private readonly projectRoot: PluginRoot,
     private readonly labelJobs: Pick<LabelJobRepository, "insert" | "update">,
@@ -102,10 +103,13 @@ export class StartLabellingTaskUseCase implements StartLabellingTaskPort {
         : undefined);
     if (!path) return NO_WORKSPACE;
     const root = this.projectRoot.repoDir;
-    const made = this.workspaces.taskWorkspace(root, labeller, path);
+    const made =
+      workspaceRefusal(labeller, path) === null
+        ? this.workspaces.repoTop(root, path)
+        : null;
     // A repo that is gone is kept as named: it must not fail the labelling.
     return (
-      ("workspace" in made && made.workspace) ||
+      (made && "workspace" in made && made.workspace) ||
       this.worktrees.projectPath(root, path)
     );
   }

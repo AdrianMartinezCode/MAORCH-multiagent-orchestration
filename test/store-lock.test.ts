@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { holdWriteLock } from "./db-lock.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask } from "./support/seed-task.ts";
@@ -12,12 +12,12 @@ import { pendingApproval, waitingTask } from "./waits.ts";
 
 let root: string;
 let db: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "store-lock-"));
   db = join(root, "agents.db");
-  store = new SqliteStore(db);
+  store = new SqliteDatabase(db);
   waitingTask(store, "t_1", "external:term");
 });
 afterEach(() => {

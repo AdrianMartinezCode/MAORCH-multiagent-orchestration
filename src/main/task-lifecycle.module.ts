@@ -3,9 +3,10 @@
 // exist; `task.module.ts` builds the rest over them.
 
 import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
+import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
-import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
+import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -39,6 +40,7 @@ import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-even
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
@@ -48,40 +50,70 @@ import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/l
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTaskEventsOfTypeUseCase } from "../core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
-import type { Store } from "../ports/store/store.ts";
+import type { FeatureRepositories } from "../features/types.ts";
 import type { MessageModule } from "./message.module.ts";
+import type { Reads } from "./reads.module.ts";
 
 /** With the ports of a thread's end, which its callers need beside these. */
-export type TaskLifecycleModule = MessageModule & {
-  applyTaskChanges: ApplyTaskChangesPort;
-  cancelSubtasks: CancelSubtasksPort;
-  cancelThreadTask: CancelThreadTaskPort;
-  chargeTask: ChargeTaskPort;
-  failTask: FailTaskPort;
-  failTaskRun: FailTaskRunPort;
+export type TaskLifecycleModule = MessageModule &
+  Pick<Reads, "listPendingApprovals" | "listPendingQuestions"> & {
+    applyTaskChanges: ApplyTaskChangesPort;
+    cancelSubtasks: CancelSubtasksPort;
+    cancelThreadTask: CancelThreadTaskPort;
+    chargeTask: ChargeTaskPort;
+    failTask: FailTaskPort;
+    failTaskRun: FailTaskRunPort;
+    findThreadTask: FindThreadTaskPort;
+    findTaskChain: FindTaskChainPort;
+    getTask: GetTaskPort;
+    listLatestTaskEvents: ListLatestTaskEventsPort;
+    listRecentTasks: ListRecentTasksPort;
+    listSubtasks: ListSubtasksPort;
+    listTaskEventsOfType: ListTaskEventsOfTypePort;
+    listTasks: ListTasksPort;
+    notifyTaskCaller: NotifyTaskCallerPort;
+    recordTaskEvent: RecordTaskEventPort;
+    recordTaskToolCall: RecordTaskToolCallPort;
+    settleTaskRun: SettleTaskRunPort;
+    startTaskRun: StartTaskRunPort;
+  };
+
+export type TaskReadsModule = {
   findThreadTask: FindThreadTaskPort;
   findTaskChain: FindTaskChainPort;
-  getTask: GetTaskPort;
-  listLatestTaskEvents: ListLatestTaskEventsPort;
   listRecentTasks: ListRecentTasksPort;
   listSubtasks: ListSubtasksPort;
   listTaskEventsOfType: ListTaskEventsOfTypePort;
-  listTasks: ListTasksPort;
-  notifyTaskCaller: NotifyTaskCallerPort;
-  recordTaskEvent: RecordTaskEventPort;
-  recordTaskToolCall: RecordTaskToolCallPort;
-  settleTaskRun: SettleTaskRunPort;
-  startTaskRun: StartTaskRunPort;
+  getTask: GetTaskPort;
 };
+
+/** The task reads that need only the repository, for what is built without the whole module. */
+export function taskReadsModule(tasks: TaskRepository): TaskReadsModule {
+  return {
+    findThreadTask: new FindThreadTaskUseCase(tasks),
+    findTaskChain: new FindTaskChainUseCase(tasks),
+    listRecentTasks: new ListRecentTasksUseCase(tasks),
+    listSubtasks: new ListSubtasksUseCase(tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+    // Answered by a server without a gate too.
+    getTask: new GetTaskUseCase(tasks),
+  };
+}
 
 export function taskLifecycleModule({
   store,
+  reads,
   events,
   clock,
   message,
   taskBranches = { unmerged: () => null },
 }: {
-  store: Store;
+  store: MessageQueue &
+    AuditLog &
+    Transactional &
+    FeatureRepositories & { tasks: TaskRepository };
+  /** From `readsModule`, over the same store. */
+  reads: Reads;
   events: EventPublisher;
   clock: Clock;
   /** From `messageModule`, over the same store and bus. */
@@ -89,7 +121,7 @@ export function taskLifecycleModule({
   /** Where a task's work is; none for a caller that runs no turns. */
   taskBranches?: TaskBranchReader;
 }): TaskLifecycleModule {
-  const { tasks, approvals, questions } = store;
+  const { tasks } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
   const moveTask = new MoveTaskUseCase(tasks, clock);
   const { endThread, dismissThreadWaits, announceEndedThreads, sendMessage } =
@@ -110,11 +142,12 @@ export function taskLifecycleModule({
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
-      store,
+      message.cancelThreadMessages,
       sendMessage,
       endThread,
       cancelSubtasks,
       notifyTaskCaller,
+      failTask,
       clock,
     ),
     cancelSubtasks,
@@ -124,13 +157,14 @@ export function taskLifecycleModule({
       notifyTaskCaller,
     ),
     chargeTask,
-    // Two reads a server without a gate answers too.
-    getTask: new GetTaskUseCase(tasks),
+    // A read a server without a gate answers too.
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
     failTask,
     failTaskRun: new FailTaskRunUseCase(
       tasks,
-      store,
+      message.findMessage,
+      message.failMessage,
+      store.maxAttempts,
       checkThreadBusy,
       unitOfWork,
       events,
@@ -139,21 +173,20 @@ export function taskLifecycleModule({
       announceEndedThreads,
       taskBranches,
     ),
-    findThreadTask: new FindThreadTaskUseCase(tasks),
-    findTaskChain: new FindTaskChainUseCase(tasks),
-    listRecentTasks: new ListRecentTasksUseCase(tasks),
-    listSubtasks: new ListSubtasksUseCase(tasks),
-    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+    ...reads,
     listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),
-    recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
+    recordTaskToolCall: new RecordTaskToolCallUseCase(
+      tasks,
+      message.findMessage,
+    ),
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,
       moveTask,
       checkThreadBusy,
-      new ListPendingApprovalsUseCase(approvals),
-      new ListPendingQuestionsUseCase(questions),
+      reads.listPendingApprovals,
+      reads.listPendingQuestions,
       new RegistryTaskHoldReader(store),
       chargeTask,
       failTask,

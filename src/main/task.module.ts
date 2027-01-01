@@ -6,10 +6,8 @@ import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts"
 import type { FindAgentPort } from "../core/agent/ports/in/find-agent.port.ts";
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
 import type { ResolveTaskTargetPort } from "../core/agent/ports/in/resolve-task-target.port.ts";
-import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { AuthorizeActionPort } from "../core/gate/ports/in/authorize-action.port.ts";
 import type { PluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
-import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -35,6 +33,8 @@ import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { ResolveTaskWorkspacePort } from "../core/task/ports/in/resolve-task-workspace.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import type { TaskWorkspaceGateway } from "../core/task/ports/out/task-workspace.gateway.ts";
 import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { FindDelegationFactsUseCase } from "../core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
@@ -45,8 +45,6 @@ import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-ta
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
-import type { Store } from "../ports/store/store.ts";
-import type { Workspace } from "../ports/workspace.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
 
 export type TaskModule = TaskLifecycleModule & {
@@ -88,8 +86,9 @@ export function taskModule({
   pollMs,
 }: {
   lifecycle: TaskLifecycleModule;
-  store: Pick<Store, "tasks" | "approvals" | "questions"> &
-    ConstructorParameters<typeof SqliteUnitOfWork>[0];
+  store: { tasks: TaskRepository } & ConstructorParameters<
+    typeof SqliteUnitOfWork
+  >[0];
   /** From `gateModule`. */
   authorizeAction: AuthorizeActionPort;
   /** From `agentModule`. */
@@ -99,22 +98,21 @@ export function taskModule({
   /** The project's folders: a workspace is taken relative to its repo. */
   projectRoot: PluginRoot;
   /** Normalises the folder a new task names (ADR 0073). */
-  workspace: Workspace;
+  workspace: TaskWorkspaceGateway;
   clock: Clock;
   ids: IdGenerator;
   events: EventPublisher;
   /** How often a wait looks at the store; 250 ms by default. */
   pollMs?: number;
 }): TaskModule {
-  const { tasks, approvals, questions } = store;
+  const { tasks } = store;
+  const { getTask, listPendingApprovals, listPendingQuestions } = lifecycle;
   const changeTasks = new ChangeTasksUseCase(
     new SqliteUnitOfWork(store),
     lifecycle.applyTaskChanges,
     events,
     lifecycle.announceEndedThreads,
   );
-  const listPendingApprovals = new ListPendingApprovalsUseCase(approvals);
-  const listPendingQuestions = new ListPendingQuestionsUseCase(questions);
   const checkTaskAction = new CheckTaskActionUseCase(
     tasks,
     listPendingApprovals,
@@ -126,7 +124,6 @@ export function taskModule({
     projectRoot,
     workspace,
   );
-  const { getTask } = lifecycle;
   return {
     ...lifecycle,
     authorizeAction,

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
@@ -597,6 +597,7 @@ describe("loop iterations", () => {
     ["failed", [it_(1, "fail", ["a"])], "failed"],
     ["canceled", [], "canceled"],
     ["working", [], "running"],
+    ["completed", [], "accepted"],
   ] as const)("a %s run with %j is %s", (state, its, outcome) => {
     expect(loopOutcome(state, [...its], 3)).toBe(outcome);
   });
@@ -604,10 +605,10 @@ describe("loop iterations", () => {
 
 describe("GET /api/workflows/:name for a loop", () => {
   const TOKEN = "test-token";
-  let store: SqliteStore;
+  let store: SqliteDatabase;
 
   beforeEach(() => {
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     for (const id of ["lead", "builder", "reviewer", "verifier"]) {
       put(`agents/${id}/agent.md`, "---\nmodel: default\n---\nPrompt.\n");
     }

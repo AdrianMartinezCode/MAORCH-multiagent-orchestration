@@ -1,5 +1,5 @@
 // `pnpm cli plugins ...` (ADR 0154, epic E2): the only way to trust a plugin.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { disablePluginCli } from "./disable-plugin.cli.ts";
 import { enablePluginCli } from "./enable-plugin.cli.ts";

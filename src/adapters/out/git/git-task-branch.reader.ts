@@ -6,8 +6,11 @@ import type { Task } from "../../../core/task/domain/model/task.ts";
 import type { TaskBranch } from "../../../core/task/domain/model/task-notice.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import type { TaskBranchReader } from "../../../core/task/ports/out/task-branch.reader.ts";
+import {
+  turnWorktree,
+  worktreeName,
+} from "../../../core/worktree/domain/model/instance-name.ts";
 import { isToolless } from "../../../features/context.ts";
-import { worktreeName, worktreeThread } from "./worktree.ts";
 
 /** How many commits a failure lists. */
 const LISTED = 10;
@@ -33,13 +36,11 @@ export class GitTaskBranchReader implements TaskBranchReader {
   unmerged(task: Task): TaskBranch | null {
     try {
       const spec = this.specOf(task.agent);
-      if (!spec || isToolless(spec) || spec.worktree === false) return null;
+      if (!spec) return null;
       const ws = workspaceOf(task, spec);
-      if (!ws) return null;
-      const { branch } = worktreeName(
-        spec.id,
-        worktreeThread(spec, ws, task.thread),
-      );
+      const worktree = turnWorktree(spec, isToolless(spec), ws, task.thread);
+      if (!ws || !worktree) return null;
+      const { branch } = worktreeName(spec.id, worktree.thread);
       const range = `HEAD..refs/heads/${branch}`;
       const total = Number(read(ws.repo, ["rev-list", "--count", range]));
       if (total === 0) return null;

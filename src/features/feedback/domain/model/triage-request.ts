@@ -20,6 +20,9 @@ export function triageInput(
   ].join("\n");
 }
 
+/** Whether the row still waits for the triage its submission asked for. */
+export const awaitsTriage = (f: Feedback): boolean => f.status === "new";
+
 /** What happens next to a given feedback, in one sentence for the giver. */
 export const nextStep = {
   noted: (noTriage: boolean | undefined) =>
@@ -32,6 +35,8 @@ export const nextStep = {
     `Agent ${curator} triages it in task ${triageTask}: it may propose a memory note for ${rated} (the rated agent reviews each note; the human decides when it is unsure) or hand a change to the system on, and records the outcome here.`,
   notStarted: (why: string) =>
     `Stored as new, but its triage did not start: ${why}. Send it again later to retry.`,
+  superseded:
+    "Another submission of this feedback came in meanwhile: the triage started for this one is stopped, and the stored feedback is shown.",
 };
 
 /** The feedback that the task of `thread` triages, or why it does not. */

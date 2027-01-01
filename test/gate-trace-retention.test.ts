@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AuditEntry } from "../src/core/gate/domain/model/audit-entry.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore | undefined;
+let store: SqliteDatabase | undefined;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "gate-retention-"));
   path = join(dir, "agents.db");
@@ -55,7 +55,7 @@ describe("trace retention", () => {
     const sizes = traces.map(gz);
     // Room for two and a half traces: the two newest stay.
     const cap = Math.floor(((sizes[2] ?? 0) + (sizes[3] ?? 0)) * 1.25);
-    store = new SqliteStore(path, { traceMaxBytes: cap });
+    store = new SqliteDatabase(path, { traceMaxBytes: cap });
     for (const [n, t] of traces.entries()) store.audit(withTrace(n, t));
     const rows = audit();
     expect(rows.map((r) => r.trace_id === null)).toEqual([
@@ -74,7 +74,7 @@ describe("trace retention", () => {
   it("keeps traces whose raw size is over the cap when they compress under it", () => {
     // 4 x 100 KB raw against a 1 KB cap: each gzips to about 100 bytes.
     const big = "x".repeat(100_000);
-    store = new SqliteStore(path, { traceMaxBytes: 1000 });
+    store = new SqliteDatabase(path, { traceMaxBytes: 1000 });
     for (let n = 0; n < 4; n++) store.audit(withTrace(n, big));
     expect(store.gateTraces.stats().traces).toBe(4);
     expect(store.gateTraces.stats().bytes).toBe(4 * gz(big));
@@ -82,7 +82,7 @@ describe("trace retention", () => {
   });
 
   it("deletes traces older than the day cap on the next insert", () => {
-    store = new SqliteStore(path, { traceMaxDays: 30 });
+    store = new SqliteDatabase(path, { traceMaxDays: 30 });
     store.audit(withTrace(0, "{}"));
     const raw = new Database(path);
     raw.exec("UPDATE gate_traces SET created_at = '2020-01-01T00:00:00.000Z'");
@@ -94,14 +94,14 @@ describe("trace retention", () => {
   });
 
   it("keeps everything under both caps", () => {
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     for (let n = 0; n < 3; n++) store.audit(withTrace(n, noisy(n)));
     expect(store.gateTraces.stats().traces).toBe(3);
     expect(audit().every((r) => r.trace_id !== null)).toBe(true);
   });
 
   it("never touches the audit table's own rows", () => {
-    store = new SqliteStore(path, { traceMaxBytes: 1, traceMaxDays: 1 });
+    store = new SqliteDatabase(path, { traceMaxBytes: 1, traceMaxDays: 1 });
     for (let n = 0; n < 3; n++) store.audit(withTrace(n, noisy(n)));
     expect(audit()).toHaveLength(3);
     expect(store.gateTraces.stats().traces).toBe(0);

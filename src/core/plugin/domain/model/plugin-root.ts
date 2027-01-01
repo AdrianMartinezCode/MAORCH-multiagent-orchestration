@@ -3,6 +3,9 @@
 // `dirname` itself, so a second plugin can give each its own.
 import { dirname, resolve } from "node:path";
 
+/** The folder of a repo that holds its plugin. */
+export const PLUGIN_DIR = ".agentbus";
+
 /**
  * Where a plugin's things live. `definitionsDir` holds `agents/`, `teams/`,
  * `workflows/` and `shared/`; `repoDir` is what workspaces are relative to;

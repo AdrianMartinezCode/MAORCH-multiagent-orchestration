@@ -1,6 +1,6 @@
 // Reads the workflow folders (ADR 0108): `WORKFLOW.md`, the `.md` files below it
 // and the sub-workflows, fresh on every call. The checks are in
-// core/domain/workflows/.
+// core/workflow/domain/model/.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type {
@@ -18,8 +18,10 @@ import {
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import {
-  resolveWorkflow as resolveIn,
+  readableWorkflows,
   type WorkflowOwner,
+  workflowCandidates,
+  workflowNotFound,
 } from "../../../core/workflow/domain/model/resolve-workflow.ts";
 import {
   buildWorkflow,
@@ -131,9 +133,35 @@ export function resolveWorkflow(
   owners: WorkflowOwner[],
   name: string,
 ): { dir: string; owner: "agent" | "team" | "shared" } {
-  return resolveIn(root, owners, name, (dir) =>
+  const found = workflowCandidates(root, owners, name).find(({ dir }) =>
     existsSync(join(dir, "WORKFLOW.md")),
   );
+  if (!found) throw workflowNotFound(root, owners, name);
+  return found;
+}
+
+/**
+ * `resolveWorkflow`, then for a plugin's short name core's shared workflow
+ * (ADR 0154); `own` is false for that one. Throws the first refusal when
+ * neither has it.
+ */
+export function resolveScoped(
+  root: string,
+  owners: WorkflowOwner[],
+  short: string,
+  scope?: PluginScope,
+): ReturnType<typeof resolveWorkflow> & { own: boolean } {
+  try {
+    return { ...resolveWorkflow(root, owners, short), own: true };
+  } catch (err) {
+    if (!scope || short.includes(".")) throw err;
+    const coreRoot = corePluginRoot(scope.coreAgentsDir).definitionsDir;
+    try {
+      return { ...resolveWorkflow(coreRoot, [], short), own: false };
+    } catch {
+      throw err;
+    }
+  }
 }
 
 /** The root files of the workflow in `dir` as steps; throws when it fails to load. */
@@ -180,39 +208,22 @@ export function workflowFields(
     kind: "team",
     id: folderName(scope?.id, team.id),
   };
-  const wanted: {
-    owners: WorkflowOwner[];
-    name: string;
-    inPrompt: boolean;
-  }[] = [
-    ...own.map((name) => ({
-      owners: teamOwner ? [agentOwner, teamOwner] : [agentOwner],
-      name,
-      inPrompt: true,
-    })),
-    ...(team?.workflowNames ?? []).map((name) => ({
-      owners: teamOwner ? [teamOwner] : [],
-      name,
-      inPrompt: team?.role === "lead",
-    })),
-  ];
+  const wanted = readableWorkflows(
+    agentOwner,
+    own,
+    team &&
+      teamOwner && {
+        owner: teamOwner,
+        role: team.role,
+        names: team.workflowNames,
+      },
+  );
   const seen = new Set<string>();
   const workflows: WorkflowDef[] = [];
   for (const { owners, name: written, inPrompt } of wanted) {
     // A short name is the plugin's workflow first, then core's shared one (ADR 0154).
     const short = folderName(scope?.id, written);
-    let found: ReturnType<typeof resolveWorkflow> & { own: boolean };
-    try {
-      found = { ...resolveWorkflow(root, owners, short), own: true };
-    } catch (err) {
-      if (!scope || short.includes(".")) throw err;
-      try {
-        const coreRoot = corePluginRoot(scope.coreAgentsDir).definitionsDir;
-        found = { ...resolveWorkflow(coreRoot, [], short), own: false };
-      } catch {
-        throw err;
-      }
-    }
+    const found = resolveScoped(root, owners, short, scope);
     const name = scope && found.own ? qualify(scope.id, short) : short;
     if (seen.has(name)) continue;
     seen.add(name);

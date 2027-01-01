@@ -5,6 +5,7 @@ import type { CapabilitySession } from "../../agent/ports/out/capability.gateway
 import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
+import type { ToolPath } from "../tool-call/interceptor.ts";
 import type { Effects } from "./turn-effects.ts";
 
 /** What a turn's tool calls act for: the trigger, the agent, its code tools. */
@@ -24,5 +25,7 @@ export class RunToolCallCommand {
     readonly call: ToolCall,
     readonly effects: Effects,
     readonly scope: ToolScope,
+    /** An `agentbus` call's audit row is written at once, not with the turn. */
+    readonly path: ToolPath = "native",
   ) {}
 }

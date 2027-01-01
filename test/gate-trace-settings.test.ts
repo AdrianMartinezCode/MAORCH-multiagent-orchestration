@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { ChangeTraceSettingsCommand } from "../src/core/gate/commands/change-trace-settings/change-trace-settings.command.ts";
+import { ChangeTraceSettingsUseCase } from "../src/core/gate/commands/change-trace-settings/change-trace-settings.use-case.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import {
@@ -61,10 +63,10 @@ describe("modeFor and shouldTrace", () => {
 
 describe("the setting in the store", () => {
   let dir: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "trace-settings-"));
-    store = new SqliteStore(join(dir, "agents.db"));
+    store = new SqliteDatabase(join(dir, "agents.db"));
   });
   afterEach(() => {
     store.close();
@@ -91,7 +93,9 @@ describe("the setting in the store", () => {
   it("refuses to store an invalid setting and keeps the old one", () => {
     store.traceSettings.put({ default: "all", agents: {} });
     expect(() =>
-      store.traceSettings.put({ default: "most" } as never),
+      new ChangeTraceSettingsUseCase(store.traceSettings, null).execute(
+        new ChangeTraceSettingsCommand({ default: "most" }),
+      ),
     ).toThrow();
     expect(store.traceSettings.get().default).toBe("all");
   });
@@ -112,10 +116,10 @@ describe("the setting in the store", () => {
 describe("recording by the stored setting", () => {
   const fx = ruleFixture();
   let dir: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "trace-settings-"));
-    store = new SqliteStore(join(dir, "agents.db"));
+    store = new SqliteDatabase(join(dir, "agents.db"));
   });
   afterEach(() => {
     store.close();

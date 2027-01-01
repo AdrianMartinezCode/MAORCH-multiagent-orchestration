@@ -1,7 +1,7 @@
 import type { CheckThreadVisiblePort } from "../../../task/ports/in/check-thread-visible.port.ts";
 import { CheckThreadVisibleQuery } from "../../../task/queries/check-thread-visible/check-thread-visible.query.ts";
-import { ApprovalsNotGrantedError } from "../../domain/errors/approvals-not-granted.error.ts";
 import type { Approval } from "../../domain/model/approval.ts";
+import { requireApprovalGrant } from "../../domain/model/approval-grant.ts";
 import type { CheckApprovalGrantPort } from "../../ports/in/check-approval-grant.port.ts";
 import type { ListApprovalsPort } from "../../ports/in/list-approvals.port.ts";
 import type { ListPendingApprovalsPort } from "../../ports/in/list-pending-approvals.port.ts";
@@ -18,9 +18,10 @@ export class ListApprovalsUseCase implements ListApprovalsPort {
 
   /** Throws ApprovalsNotGrantedError for a caller without the human's grant. */
   execute({ caller }: ListApprovalsQuery): Approval[] {
-    if (!this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller))) {
-      throw new ApprovalsNotGrantedError(caller);
-    }
+    requireApprovalGrant(
+      caller,
+      this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller)),
+    );
     return this.listPendingApprovals
       .execute(new ListPendingApprovalsQuery())
       .filter((approval) =>

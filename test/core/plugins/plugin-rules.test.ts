@@ -28,6 +28,7 @@ describe("MANAGES_PLUGINS", () => {
       key: "manages_plugins",
       type: "boolean",
       specKey: "managesPlugins",
+      coreOnly: true,
     });
   });
 });

@@ -7,16 +7,16 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterAll, expect, it } from "vitest";
 import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
 import { HOOK_STEPS } from "../../src/core/engine/tool-call/hook-steps.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
-import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import { toolCallModule } from "../../src/main/tool-call.module.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
@@ -59,7 +59,7 @@ it("HOOK_STEPS are these stages and ids, in this order, all core", () => {
 /** One log of the audit rows and the published events, as they happen. */
 function recorder() {
   const log: unknown[] = [];
-  const store: SqliteStore = Object.create(world.store);
+  const store: SqliteDatabase = Object.create(world.store);
   store.audit = (row) => {
     log.push({ audit: row });
     world.store.audit(row);
@@ -89,23 +89,26 @@ async function sendViaAgentbus(result: GateResult) {
   const { gate } = world.scriptedGate(result);
   const turn = openTurn();
   const project = fsProject(world.agentsDir);
-  const deps = {
-    audit: (entry: AuditEntry) => store.audit(entry),
-    tasks: taskApi({
-      store: world.store,
-      gate,
-      project,
-      clock: systemClock,
-      ...hostPorts,
-    }),
+  const tasks = taskApi({
+    store: world.store,
     gate,
-    events,
-    approvals: approvalApi({ store: world.store, events }),
-    workspace: hostPorts.workspace,
-    features: featuresApi({ store, project }),
-    ...projectDeps(project),
-    ids: hostPorts.ids,
+    project,
     clock: systemClock,
+    ...hostPorts,
+  });
+  const deps = {
+    tasks,
+    ...toolCallModule({
+      auditLog: store,
+      tasks,
+      gate,
+      events,
+      approvals: approvalApi({ store: world.store, events }),
+      features: featuresApi({ store, project }),
+      ...projectDeps(project),
+      ids: hostPorts.ids,
+      clock: systemClock,
+    }),
   };
   const transport = new StreamableHTTPClientTransport(
     new URL("http://127.0.0.1/mcp"),

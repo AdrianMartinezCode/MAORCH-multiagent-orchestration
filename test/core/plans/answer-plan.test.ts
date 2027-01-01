@@ -9,8 +9,7 @@ function setup() {
   const w = world();
   const useCase = new AnswerPlanUseCase(
     w.plans,
-    w.findTaskChain,
-    w.listSubtasks,
+    w.viewPlan,
     w.recordTaskEvent,
     { run: (work) => work() },
   );

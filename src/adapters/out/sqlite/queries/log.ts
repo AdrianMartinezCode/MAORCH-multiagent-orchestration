@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import type { LogRow } from "../../../../ports/store/log.ts";
+import type { LogRow } from "../../../../core/gate/domain/model/log-row.ts";
 import {
   type AuditRow,
   type MessageRow,

@@ -9,7 +9,7 @@ export interface ReactionSettingsRepository {
   put(settings: ReactionSettings): void;
 }
 
-declare module "../../../../ports/store/store.ts" {
+declare module "../../../types.ts" {
   interface FeatureRepositories {
     readonly reactionSettings: ReactionSettingsRepository;
   }

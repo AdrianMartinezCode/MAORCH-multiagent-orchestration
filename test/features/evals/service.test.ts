@@ -2,7 +2,7 @@
 // id at once, get-eval-run gives the grid, list-eval-runs the rows. Fake ports, a
 // real store.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
 import { GetEvalRunQuery } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.query.ts";
 import { GetEvalRunUseCase } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.use-case.ts";
@@ -10,7 +10,7 @@ import { ListEvalRunsQuery } from "../../../src/features/evals/queries/list-eval
 import { ListEvalRunsUseCase } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.use-case.ts";
 import { type RunnerDeps, startRun } from "../../support/eval-runner.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 let service: ReturnType<typeof makeService>;
 let release: () => void;
 let ids = 0;
@@ -57,7 +57,7 @@ function makeService(fakes: Omit<RunnerDeps, "store">) {
 }
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
   ids = 0;
   const gate = new Promise<void>((r) => {
     release = r;

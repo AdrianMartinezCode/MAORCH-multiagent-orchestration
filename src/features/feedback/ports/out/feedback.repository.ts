@@ -40,6 +40,6 @@ export interface FeedbackRepository {
 export type FeedbackRepos = { readonly feedback: FeedbackRepository };
 
 // The feature adds its repositories to the store port; core never names them.
-declare module "../../../../ports/store/store.ts" {
+declare module "../../../types.ts" {
   interface FeatureRepositories extends FeedbackRepos {}
 }

@@ -23,13 +23,18 @@ export class GetLabelQueueSummaryUseCase implements GetLabelQueueSummaryPort {
   ) {}
 
   execute({ limit }: GetLabelQueueSummaryQuery): LabelQueueView {
-    const queue = queueItems(
-      unlabelledItems(this.labels.list(), this.judgedItems.items({})),
-      (id) => this.evalTasks.rating(id),
+    const unlabelled = unlabelledItems(
+      this.labels.list(),
+      this.judgedItems.items({}),
     );
-    return queueSummary(queue, {
+    const tasks = [...new Set(unlabelled.map((j) => j.taskId))];
+    const ratings = new Map(tasks.map((id) => [id, this.evalTasks.rating(id)]));
+    const hidden = new Set(
+      tasks.filter((id) => this.isHeldOut.execute(new IsHeldOutQuery(id))),
+    );
+    return queueSummary(queueItems(unlabelled, ratings), {
       ...(limit !== undefined && { limit }),
-      hidden: (taskId) => this.isHeldOut.execute(new IsHeldOutQuery(taskId)),
+      hidden,
     });
   }
 }

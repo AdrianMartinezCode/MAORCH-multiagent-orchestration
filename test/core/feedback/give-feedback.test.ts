@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { ListAgentSpecsQuery } from "../../../src/core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
+import type { CancelTaskCommand } from "../../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import type { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { GiveFeedbackCommand } from "../../../src/features/feedback/commands/give-feedback/give-feedback.command.ts";
@@ -52,6 +53,9 @@ const setup = (task: Task = doneTask(), specs: AgentSpec[] = [curator]) => {
       return triageTask();
     },
   );
+  const cancelTask = new FakePort(
+    async (_c: CancelTaskCommand): Promise<Task> => triageTask(),
+  );
   const useCase = new GiveFeedbackUseCase(
     repo,
     tasks.getTask,
@@ -61,8 +65,25 @@ const setup = (task: Task = doneTask(), specs: AgentSpec[] = [curator]) => {
     tasks.recordTaskEvent,
     unitOfWork,
     new ViewFeedbackUseCase(tasks.findTaskChain),
+    cancelTask,
   );
-  return { repo, tasks, createTask, depths, useCase };
+  return { repo, tasks, createTask, cancelTask, depths, useCase };
+};
+
+/** A bad rating whose triage task is not created until `release`. */
+const heldTriage = () => {
+  const context = setup();
+  let resolve: (task: Task) => void = () => {};
+  context.createTask.answer = () =>
+    new Promise<Task>((r) => {
+      resolve = r;
+    });
+  const pending = context.useCase.execute(give({ rating: "bad" }));
+  const release = () => {
+    resolve(triageTask());
+    return pending;
+  };
+  return { ...context, release };
 };
 
 const give = (
@@ -174,5 +195,37 @@ describe("GiveFeedbackUseCase", () => {
     await expect(useCase.execute(give({ rating: "bad" }))).rejects.toThrow(
       TriageRunningError,
     );
+  });
+
+  it("cancels its triage task when another submission's triage won", async () => {
+    const { repo, tasks, cancelTask, release } = heldTriage();
+    tasks.byId.set("t_other", triageTask({ id: "t_other" }));
+    const [row] = repo.all();
+    repo.setTriage(row?.id ?? "", "t_other", "triaging");
+
+    const result = await release();
+
+    expect(cancelTask.calls).toMatchObject([
+      { caller: "human", taskId: "t_triage" },
+    ]);
+    expect(repo.all()).toMatchObject([{ triageTaskId: "t_other" }]);
+    expect(result.feedback.triageTaskId).toBe("t_other");
+    expect(result.triageTask).toBeUndefined();
+    expect(result.next).toBe(nextStep.superseded);
+  });
+
+  it("cancels its triage task when the feedback no longer asks for one", async () => {
+    const { useCase, repo, cancelTask, release } = heldTriage();
+    await useCase.execute(give({ rating: "good" }));
+
+    const result = await release();
+
+    expect(cancelTask.calls).toMatchObject([
+      { caller: "human", taskId: "t_triage" },
+    ]);
+    expect(repo.all()).toMatchObject([{ status: "noted" }]);
+    expect(repo.all()[0]?.triageTaskId).toBeUndefined();
+    expect(result.feedback.status).toBe("noted");
+    expect(result.triageTask).toBeUndefined();
   });
 });

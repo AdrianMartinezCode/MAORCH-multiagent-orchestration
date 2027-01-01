@@ -1,5 +1,5 @@
 // `pnpm cli evals labelling run`: one item labelled now.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { LabelItemCommand } from "../../../commands/label-item/label-item.command.ts";
 import { type Ctx, one } from "./flags.cli.ts";

@@ -1,5 +1,5 @@
 // `pnpm cli evals runs [<target>]`: runs, newest first.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { EvalRun } from "../../../domain/model/eval-run.ts";
 import { ListEvalRunsQuery } from "../../../queries/list-eval-runs/list-eval-runs.query.ts";
 import type { Ctx } from "./flags.cli.ts";

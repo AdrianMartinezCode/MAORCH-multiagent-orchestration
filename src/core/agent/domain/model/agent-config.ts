@@ -6,6 +6,7 @@ import type {
   CapabilityUse,
   Effort,
   RunnerName,
+  SubagentDef,
 } from "./agent-spec.ts";
 import type { FieldSpec } from "./field-spec.ts";
 import {
@@ -116,6 +117,22 @@ export function parseAgentConfig(
 /** The runner kind's checks across fields; run after the model override. */
 export function checkAgentConfig(config: AgentConfig, file: string): void {
   RUNNER_KINDS[config.runner].check(config, failIn(file));
+}
+
+/** A subagent's skills are among its agent's; `file` is the subagent's. */
+export function checkSubagentSkills(
+  def: SubagentDef,
+  agentSkills: readonly string[],
+  file: string,
+): void {
+  const unknown = def.skills?.find((s) => !agentSkills.includes(s));
+  if (unknown) {
+    throw new AgentConfigError(
+      file,
+      "skills",
+      `'${unknown}' is not one of the agent's skills`,
+    );
+  }
 }
 
 const failIn =

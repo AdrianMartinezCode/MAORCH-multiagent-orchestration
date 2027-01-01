@@ -2,7 +2,7 @@
 // with no gateway unless one is given.
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
+import { GitWorkspaceGateway } from "../../src/adapters/out/git/git-workspace.gateway.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
 import { systemClock } from "../clock.ts";
@@ -26,7 +26,7 @@ const deps = () => {
     ...prolog(agentsDir),
     store: h.store,
     project: fsProject(agentsDir, [], join(h.root, "memory")),
-    workspace: gitWorkspace,
+    workspace: new GitWorkspaceGateway(),
     clock: systemClock,
     ids: systemIds,
   };

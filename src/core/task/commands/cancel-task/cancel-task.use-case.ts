@@ -27,6 +27,8 @@ export class CancelTaskUseCase implements CancelTaskPort {
     await this.authorizeAction.execute(
       new AuthorizeActionCommand(caller, action, { relation }),
     );
+    // Again: the authorization awaits, and the task may have ended.
+    this.checkTaskAction.execute(new CheckTaskActionQuery(action, caller));
     this.changeTasks.execute(
       new ChangeTasksCommand([{ op: "cancel", taskId, by: caller }]),
     );

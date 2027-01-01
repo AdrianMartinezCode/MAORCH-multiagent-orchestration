@@ -15,24 +15,21 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  applySweep,
-  type SweepEntry,
-} from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import {
   type ProcessScan,
   readProcesses,
 } from "../src/adapters/out/git/sweep-in-use.ts";
-import {
-  planSweep,
-  type SweepPlan,
-} from "../src/adapters/out/git/sweep-plan.ts";
-import { runSweep } from "../src/adapters/out/git/sweep-run.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { SweepPlan } from "../src/core/worktree/domain/model/sweep-plan.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { runSweep, sweepPorts } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The worktree sweep keeps a folder that a process uses, or that changed
@@ -49,7 +46,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let files: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -104,7 +101,7 @@ beforeEach(() => {
     "res/agent.md",
     "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;
@@ -124,7 +121,7 @@ type Read = () => Promise<ProcessScan>;
 /** Plans with this scan; with the real one when `read` is null. */
 const plan = (read: Read | null = noProcesses) =>
   planSweep({
-    store,
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -140,10 +137,10 @@ const apply = (
 ) =>
   applySweep(
     {
-      store,
+      ...sweepPorts(store),
       gh,
       filesDir: files,
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       now,
       ...(read && { readProcesses: read }),
       ...(signal && { signal }),

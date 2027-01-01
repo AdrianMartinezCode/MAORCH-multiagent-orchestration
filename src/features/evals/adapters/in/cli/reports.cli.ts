@@ -1,18 +1,18 @@
 // `evals reports`: the inbox, newest first.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import {
   isReportStatus,
   REPORT_STATUSES,
 } from "../../../domain/model/report.ts";
-import {
-  type ReportView,
-  reportView,
-} from "../../../domain/model/report-view.ts";
 import { ListReportsQuery } from "../../../queries/list-reports/list-reports.query.ts";
+import {
+  type ReportResponse,
+  reportResponse,
+} from "../http/report.response.ts";
 import { type Ctx, one } from "./flags.cli.ts";
 
 /** One line per report: id, target, kind, status, reporter, the verdict once closed, then what happened. */
-function reportListLines(reports: ReportView[]): string[] {
+function reportListLines(reports: ReportResponse[]): string[] {
   return reports.map((r) =>
     [
       r.id.padEnd(12),
@@ -48,7 +48,7 @@ export function reportsCommand(ctx: Ctx, args: string[]): number {
         ...(status !== undefined && { status }),
       }),
     )
-    .map(reportView);
+    .map(reportResponse);
   if (ctx.json) {
     ctx.out(JSON.stringify({ reports: views }, null, 2));
     return 0;

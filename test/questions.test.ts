@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
@@ -113,8 +113,8 @@ describe("a native agent asks", () => {
       question,
     });
     expect(
-      h.store
-        .log()
+      h.store.logReader
+        .read()
         .some((r) => r.type === "audit" && r.entry.action === "ask_human"),
     ).toBe(true);
   });
@@ -308,6 +308,6 @@ describe("cli questions and answer", () => {
     expect(await cli("answer", question.id)).toBe(2);
     expect(await cli("questions")).toBe(0);
     expect(out.at(-1)).toBe("no pending questions");
-    h.store = new SqliteStore(h.dbPath);
+    h.store = new SqliteDatabase(h.dbPath);
   });
 });

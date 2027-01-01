@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type FakeOpenAI, startFakeOpenAI } from "../scripts/fake-openai.ts";
 import type { AgentDetails } from "../src/adapters/in/http/agent/agent-details.response.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import type { TurnStep } from "../src/core/turn/domain/model/turn-step.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
@@ -15,7 +15,7 @@ import { enqueue } from "./support/messages.ts";
 
 let fake: FakeOpenAI;
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack;
 let outcomes: TurnOutcome[];
 
@@ -73,7 +73,7 @@ beforeEach(async () => {
       },
     }),
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   outcomes = [];
   stack = await startStack({
     store,

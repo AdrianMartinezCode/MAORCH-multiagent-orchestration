@@ -84,6 +84,19 @@ export type AgentSpec = {
   dir: string;
 };
 
+/** The model an agent's turns name: an entry of the catalog, or one of agy's own slugs. */
+export function namedModel({
+  route,
+  model,
+}: Pick<AgentSpec, "route" | "model">):
+  | { name: string; of: "catalog" | "agy" }
+  | undefined {
+  if (!model) return undefined;
+  if (route === "provider") return { name: model, of: "catalog" };
+  if (route === "antigravity") return { name: model, of: "agy" };
+  return undefined;
+}
+
 /** A subagent the agent owns, from `subagents/<name>.md` (ADR 0069). */
 export type SubagentDef = {
   name: string;

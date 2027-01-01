@@ -8,6 +8,7 @@ import type { Report, ReportKind } from "./report.ts";
 import type { Scorecard, ScorecardWeek } from "./scorecard.ts";
 import type { ScorecardFact } from "./scorecard-fact.ts";
 import { wilson } from "./stats.ts";
+import { startOfDay } from "./utc-day.ts";
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -87,7 +88,7 @@ export function investigationsLeft(
   reports: readonly Report[],
   nowMs: number,
 ): number {
-  const dayStart = new Date(nowMs - (nowMs % DAY_MS)).toISOString();
+  const dayStart = startOfDay(nowMs);
   const startedToday = new Set(
     reports
       .filter((r) => r.investigationTask !== null && r.createdAt >= dayStart)

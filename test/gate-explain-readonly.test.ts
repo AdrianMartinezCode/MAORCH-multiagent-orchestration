@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type {
   Explanation,
@@ -30,13 +30,13 @@ cpSync(RULES_DIR, rulesDir, { recursive: true });
 afterAll(() => rmSync(rulesDir, { recursive: true, force: true }));
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 let deps: ReturnType<typeof prologDeps>;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "gate-explain-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   deps = prologDeps({
     engine,
     rulesDir,

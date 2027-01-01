@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import {
   Subscription,
   type SubscriptionLevel,
@@ -22,7 +22,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteSubscriptionRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "subscriptions-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         subs: store.subscriptions,
         close: () => {
@@ -58,36 +58,47 @@ describe.each(implementations)(
       close();
     });
 
+    /** A subscriber starting at `cursor`, with nothing told. */
+    const start = (as: typeof who, cursor: number) =>
+      subs.start(as, { taskCursor: cursor, told: [] }, T0);
+
     it("starts a new subscriber at the cursor with nothing told", () => {
       expect(subs.state(who)).toBeNull();
-      expect(subs.subscribe(who, made("task:t_1", "actionable"), 7)).toEqual({
-        target: "task:t_1",
-        level: "actionable",
-        createdAt: T0,
-      });
+      start(who, 7);
+      subs.save(who, made("task:t_1", "actionable"));
+      expect(subs.list(who)).toEqual([
+        { target: "task:t_1", level: "actionable", createdAt: T0 },
+      ]);
       expect(subs.state(who)).toEqual({ taskCursor: 7, told: [] });
     });
 
-    it("updates the level on a second subscribe, keeping cursor, age and place", () => {
-      subs.subscribe(who, made("task:t_1", "actionable"), 7);
-      subs.subscribe(who, made("agent:a", "actionable"), 8);
-      const again = subs.subscribe(who, made("task:t_1", "all", T1), 9);
-      expect(again).toEqual({
-        target: "task:t_1",
-        level: "all",
-        createdAt: T0,
-      });
-      expect(subs.list(who).map((s) => s.target)).toEqual([
-        "task:t_1",
-        "agent:a",
+    it("overwrites the state of a known subscriber, keeping what it follows", () => {
+      start(who, 7);
+      subs.save(who, made("task:t_1", "actionable"));
+      subs.start(who, { taskCursor: 9, told: ["a1"] }, T1);
+      expect(subs.state(who)).toEqual({ taskCursor: 9, told: ["a1"] });
+      expect(subs.list(who)).toEqual([made("task:t_1", "actionable")]);
+    });
+
+    it("replaces level and createdAt on a second save, keeping cursor and place", () => {
+      start(who, 7);
+      subs.save(who, made("task:t_1", "actionable"));
+      subs.save(who, made("agent:a", "actionable", T1));
+      subs.save(who, made("task:t_1", "all", T1));
+      // Both are as old now: the order is that of their first save.
+      expect(subs.list(who)).toEqual([
+        made("task:t_1", "all", T1),
+        made("agent:a", "actionable", T1),
       ]);
       expect(subs.state(who)?.taskCursor).toBe(7);
     });
 
     it("keeps each session's subscriptions apart, oldest first", () => {
-      subs.subscribe(who, made("task:t_2", "actionable"), 0);
-      subs.subscribe(who, made("task:t_1", "actionable"), 0);
-      subs.subscribe(other, made("agent:a", "all"), 0);
+      start(who, 0);
+      start(other, 0);
+      subs.save(who, made("task:t_2", "actionable"));
+      subs.save(who, made("task:t_1", "actionable"));
+      subs.save(other, made("agent:a", "all"));
       expect(subs.list(who).map((s) => s.target)).toEqual([
         "task:t_2",
         "task:t_1",
@@ -96,7 +107,8 @@ describe.each(implementations)(
     });
 
     it("says whether it unsubscribed something and keeps the subscriber", () => {
-      subs.subscribe(who, made("task:t_1", "actionable"), 3);
+      start(who, 3);
+      subs.save(who, made("task:t_1", "actionable"));
       expect(subs.unsubscribe(other, "task:t_1")).toBe(false);
       expect(subs.unsubscribe(who, "task:t_1")).toBe(true);
       expect(subs.unsubscribe(who, "task:t_1")).toBe(false);
@@ -105,7 +117,8 @@ describe.each(implementations)(
     });
 
     it("records what was delivered, only for a known subscriber", () => {
-      subs.subscribe(who, made("task:t_1", "actionable"), 3);
+      start(who, 3);
+      subs.save(who, made("task:t_1", "actionable"));
       subs.advance(who, { taskCursor: 9, told: ["a1", "q1"] });
       subs.advance(other, { taskCursor: 9, told: [] });
       expect(subs.state(who)).toEqual({ taskCursor: 9, told: ["a1", "q1"] });

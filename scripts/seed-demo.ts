@@ -10,9 +10,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { systemClock } from "../src/adapters/out/system/clock.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { systemClock } from "../src/adapters/out/system/system-clock.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { CommitTurnCommand } from "../src/core/engine/commit-turn/commit-turn.command.ts";
 import { SendMessageCommand } from "../src/core/message/commands/send-message/send-message.command.ts";
@@ -24,6 +24,7 @@ import { externalCallerModule } from "../src/main/external-caller.module.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { messageModule } from "../src/main/message.module.ts";
 import { questionModule } from "../src/main/question.module.ts";
+import { readsModule } from "../src/main/reads.module.ts";
 import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
 import { requestApproval } from "../test/support/seed-approval.ts";
 import { seedEvals } from "./seed-evals.ts";
@@ -56,7 +57,7 @@ if (workspace) {
   git("add", "hello.js");
   git("commit", "-q", "-m", "demo");
 }
-const store = new SqliteStore(path);
+const store = new SqliteDatabase(path);
 
 const claude = (ctx: number, cost: number, s: number): TurnMetrics => ({
   contextTokens: ctx,
@@ -188,16 +189,25 @@ function turn(
 
 // No listeners while seeding: the commits' events reach nobody.
 const events = new EventBus();
+const reads = readsModule(store);
 const message = messageModule({
   store,
+  reads,
   events,
   clock: systemClock,
   ids: systemIds,
 });
 const tasks = {
-  ...taskLifecycleModule({ store, events, clock: systemClock, message }),
+  ...taskLifecycleModule({
+    store,
+    reads,
+    events,
+    clock: systemClock,
+    message,
+  }),
   ...questionModule({
     store,
+    reads,
     events,
     clock: systemClock,
     message,

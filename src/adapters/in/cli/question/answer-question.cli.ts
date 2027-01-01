@@ -1,6 +1,6 @@
 import { AnswerQuestionCommand } from "../../../../core/question/commands/answer-question/answer-question.command.ts";
 import type { CliCommand } from "../../../../features/adapter-types.ts";
-import { UsageError } from "../commands.ts";
+import { UsageError } from "../usage-error.ts";
 
 /** Answers one question: an exact option is chosen, other text is free text. */
 export const answerQuestionCli: CliCommand = {

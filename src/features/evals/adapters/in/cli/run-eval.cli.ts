@@ -1,6 +1,6 @@
 // `pnpm cli evals run <target>` (ADR 0162 §6): prints the run id at once, then
 // waits for the grades.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { StartEvalRunCommand } from "../../../commands/start-eval-run/start-eval-run.command.ts";
 import { MAX_TRIALS } from "../../../domain/model/run-plan.ts";

@@ -6,7 +6,6 @@
 // tools.
 import { resolve } from "node:path";
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { LandPluginCommand } from "../../../commands/land-plugin/land-plugin.command.ts";
 import { RegisterPluginCommand } from "../../../commands/register-plugin/register-plugin.command.ts";
@@ -92,34 +91,25 @@ const specs = [
 function toPluginAction(
   name: PluginAction["op"],
   args: Record<string, unknown>,
-): { action: FeatureAction } | { error: string } {
-  try {
-    if (name === "register_plugin") absolute(args, "repo");
-    if (name === "land_plugin") text(args, "branch");
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
+): { action: FeatureAction } {
+  if (name === "register_plugin") absolute(args, "repo");
+  if (name === "land_plugin") text(args, "branch");
   return { action: asFeature({ kind: "plugins", op: name, args }) };
 }
 
-/** The land action's arguments: checkout, branch and commit, or why not. */
+/** The land action's arguments: checkout, branch and commit. */
 function findLanding(
   args: Record<string, unknown>,
   ctx: ChainContext,
-): LandArgs | { error: string } {
-  try {
-    return ctx.features.plugins.findLanding.execute(
-      new FindLandingQuery(
-        ctx.agentId,
-        ctx.thread.id,
-        String(args.branch),
-        ctx.task?.workspace,
-      ),
-    );
-  } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
-    throw e;
-  }
+): LandArgs {
+  return ctx.features.plugins.findLanding.execute(
+    new FindLandingQuery(
+      ctx.agentId,
+      ctx.thread.id,
+      String(args.branch),
+      ctx.task?.workspace,
+    ),
+  );
 }
 
 function run(a: PluginAction, ctx: ChainContext): unknown {
@@ -198,7 +188,6 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
     const a = asPlugin(action);
     if (a.op === "land_plugin") {
       const landing = findLanding(a.args, ctx);
-      if ("error" in landing) return landing;
       // The note is part of the approval the human reads; the gate's term and
       // the grant key do not use it.
       return {
@@ -238,11 +227,6 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
     return landedCheckouts ? { landedCheckouts } : {};
   },
   execute(action, ctx) {
-    try {
-      return JSON.stringify(run(asPlugin(action), ctx));
-    } catch (e) {
-      if (e instanceof DomainError) return `error: ${e.message}`;
-      throw e;
-    }
+    return JSON.stringify(run(asPlugin(action), ctx));
   },
 }));

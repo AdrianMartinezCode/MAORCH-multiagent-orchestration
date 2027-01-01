@@ -39,7 +39,7 @@ The live server runs from the main checkout. We update it on purpose only after 
 | E7 | Turn and engine | Spec: [e7-turn-engine.md](e7-turn-engine.md). `core/turn`, `core/engine`, `core/model`, the runners and the tool-call chain | on `main` (PR 289) |
 | E8 | Small features | Design: [e8-features.md](e8-features.md). `features/{memory,feedback,plans,plugins}`, `core/workflow` | on `main` (PR 295) |
 | E9 | Evals | Design: [e9-evals.md](e9-evals.md). `features/evals`; no tool, route, timer or command of a feature takes the store any more | on `main` (PR 298) |
-| E10 | Close | Readers, `main` modules, the legacy list and `core/{domain,app}`, `ports/` gone, docs, a full audit, the page checked in a browser | |
+| E10 | Close | Design: [e10-close.md](e10-close.md). `core/metrics`, `core/worktree`, `main` split by what it starts; `src/ports` and the list of exceptions gone; docs; an audit of the whole tree | on `main` (PR 306) |
 
 The small differences in behaviour that were accepted on the way: [differences.md](differences.md).
 

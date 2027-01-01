@@ -1,14 +1,14 @@
 // The engine's use cases, built by hand (ADR 0206).
 
+import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CapabilityGateway } from "../core/agent/ports/out/capability.gateway.ts";
-import type { SettleApprovalPort } from "../core/approval/ports/in/settle-approval.port.ts";
+import type { AgentRunner } from "../core/engine/agent.runner.ts";
 import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
 import { CancelThreadUseCase } from "../core/engine/cancel-thread/cancel-thread.use-case.ts";
 import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port.ts";
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
-import type { DecideToolUsePort } from "../core/engine/decide-tool-use/decide-tool-use.port.ts";
-import { DecideToolUseUseCase } from "../core/engine/decide-tool-use/decide-tool-use.use-case.ts";
+import { DecideTurnUseCase } from "../core/engine/decide-turn/decide-turn.use-case.ts";
 import { DenyTurnUseCase } from "../core/engine/deny-turn/deny-turn.use-case.ts";
 import {
   type DispatcherDeps,
@@ -17,10 +17,6 @@ import {
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
 import type { RunToolCallPort } from "../core/engine/run-tool-call/run-tool-call.port.ts";
-import {
-  type RunToolCallDeps,
-  RunToolCallUseCase,
-} from "../core/engine/run-tool-call/run-tool-call.use-case.ts";
 import { CodeRunner } from "../core/engine/runners/code.runner.ts";
 import { NativeRunner } from "../core/engine/runners/native.runner.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
@@ -54,15 +50,16 @@ import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
-import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
-import type {
-  Repositories,
-  Store,
-  Transactional,
-} from "../ports/store/store.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import type { TurnRepository } from "../core/turn/ports/out/turn.repository.ts";
 
 export type EngineModuleDeps = {
-  store: Store & AuditLog & Pick<MessageQueue, "complete" | "get" | "release">;
+  store: Transactional &
+    AuditLog &
+    Pick<MessageQueue, "complete" | "get" | "release"> & {
+      tasks: TaskRepository;
+      turns: TurnRepository;
+    };
   events?: EventPublisher | undefined;
   sendMessage: SendMessagePort;
   askQuestions: AskQuestionsPort;
@@ -78,7 +75,7 @@ export type EngineModule = {
 };
 
 export type CancellingModuleDeps = {
-  store: Transactional & Pick<Repositories, "tasks">;
+  store: Transactional & { tasks: TaskRepository };
   endThread: EndThreadPort;
   cancelThreadTask: CancelThreadTaskPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
@@ -92,47 +89,18 @@ export type CancellingModule = {
   stopTask: StopTaskPort;
 };
 
-/** What a runner asks of the engine while a turn runs. */
-export function toolCallModule(d: RunToolCallDeps): {
-  runToolCall: RunToolCallPort;
-} {
-  return { runToolCall: new RunToolCallUseCase(d) };
-}
-
-export type DecideToolUseModuleDeps = {
-  store: AuditLog;
-  gate: ActionPolicy;
-  approvals: { settle: SettleApprovalPort };
-  tasks: { getThreadContext: GetThreadContextPort };
-  events?: EventPublisher | undefined;
-};
-
-/** What the PreToolUse hooks ask: over HTTP and in the SDK runner. */
-export function decideToolUseModule(d: DecideToolUseModuleDeps): {
-  decideToolUse: DecideToolUsePort;
-} {
-  return {
-    decideToolUse: new DecideToolUseUseCase(
-      d.store,
-      d.gate,
-      d.approvals.settle,
-      d.tasks.getThreadContext,
-      d.events,
-    ),
-  };
-}
-
 export type DispatcherModuleDeps = Omit<
   DispatcherDeps,
   | "queue"
-  | "findThreadTask"
-  | "getThreadContext"
+  | "decideTurn"
   | "startTurn"
   | "unclaimTurn"
   | "denyTurn"
   | "releaseTurn"
   | "failTaskRun"
 > & {
+  /** Checks each turn before it runs. */
+  gate: ActionPolicy;
   store: Transactional &
     DispatcherDeps["queue"] &
     Pick<MessageQueue, "get" | "unclaim"> &
@@ -150,14 +118,18 @@ export type DispatcherModuleDeps = Omit<
 export function dispatcherProcess({
   store,
   tasks,
+  gate,
   ...d
 }: DispatcherModuleDeps): DispatcherProcess {
   const unitOfWork = new SqliteUnitOfWork(store);
   return new DispatcherProcess({
     ...d,
     queue: store,
-    findThreadTask: tasks.findThreadTask,
-    getThreadContext: tasks.getThreadContext,
+    decideTurn: new DecideTurnUseCase(
+      tasks.getThreadContext,
+      tasks.findThreadTask,
+      gate,
+    ),
     startTurn: new StartTurnUseCase(unitOfWork, store, tasks.startTaskRun),
     unclaimTurn: new UnclaimTurnUseCase(unitOfWork, store),
     denyTurn: new DenyTurnUseCase(unitOfWork, store, store),
@@ -172,8 +144,9 @@ export type WatchdogModuleDeps = Omit<
 > & {
   store: Transactional &
     WatchdogDeps["queue"] &
-    Pick<MessageQueue, "fail" | "get" | "maxAttempts" | "release"> &
-    Pick<Repositories, "tasks">;
+    Pick<MessageQueue, "fail" | "get" | "maxAttempts" | "release"> & {
+      tasks: TaskRepository;
+    };
   tasks: {
     findThreadTask: FindThreadTaskPort;
     failTask: FailTaskPort;
@@ -220,7 +193,7 @@ export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
 }
 
 export type NativeRunnerModuleDeps = {
-  store: Pick<MessageQueue, "history"> & Pick<Repositories, "tasks">;
+  store: Pick<MessageQueue, "history"> & { tasks: TaskRepository };
   tasks: {
     getThreadContext: GetThreadContextPort;
     commitTurn: CommitTurnPort;

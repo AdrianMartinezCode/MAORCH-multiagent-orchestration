@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
+import { worktreeName } from "../../../../../core/worktree/domain/model/instance-name.ts";
 import type { TrialWorkspaceGateway } from "../../../ports/out/trial-workspace.gateway.ts";
 import { GitWorkspaces } from "./workspaces.ts";
 

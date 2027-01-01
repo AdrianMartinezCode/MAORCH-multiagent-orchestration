@@ -4,6 +4,7 @@
 import type { CalibrationBasis } from "./calibration.ts";
 import type { EvalRun } from "./eval-run.ts";
 import { judgeGraderParts } from "./judge.ts";
+import { SKIPPED_GRADER } from "./run-plan.ts";
 import { summarizeRun, type TrialRow } from "./run-summary.ts";
 import { type Interval, type Verdict, wilson } from "./stats.ts";
 
@@ -176,7 +177,7 @@ export function runView(
     const roll = mine.find((r) => r.dimension === "trial");
     // A trial still running has graders only after it ends; one without a roll-up is not shown yet.
     if (!roll) continue;
-    const skipped = roll.grader === "runner:skipped";
+    const skipped = roll.grader === SKIPPED_GRADER;
     const grades = mine
       .filter((r) => r.dimension !== "trial")
       .map((r) => grade(r, isCalibrated, basisOf));
@@ -213,7 +214,12 @@ export function runView(
       });
     }
   }
-  const summary = summarizeRun(rows, {});
+  // A run that did not reach its end has not shown all the trials it planned.
+  const unfinished = run.status === "running" || run.status === "interrupted";
+  const planned = unfinished
+    ? Object.fromEntries([...cases.keys()].map((id) => [id, run.trials]))
+    : {};
+  const summary = summarizeRun(rows, planned);
   const totalDenials = policyRows.reduce((s, d) => s + d.denials, 0);
   return {
     run,

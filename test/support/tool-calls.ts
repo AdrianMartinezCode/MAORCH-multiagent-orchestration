@@ -7,22 +7,19 @@ import {
   type RunToolCallDeps,
   RunToolCallUseCase,
 } from "../../src/core/engine/run-tool-call/run-tool-call.use-case.ts";
+import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
-import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
-import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
-import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
-import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
-import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
-import { ListTaskEventsOfTypeUseCase } from "../../src/core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
+import type { WorkflowRepository } from "../../src/core/workflow/ports/out/workflow.repository.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
+import { featureUseCases } from "../../src/main/features.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
+import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
 import {
   type DecideToolUseModuleDeps,
   decideToolUseModule,
-} from "../../src/main/engine.module.ts";
-import { featureUseCases } from "../../src/main/features.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+} from "../../src/main/tool-call.module.ts";
 import { cancellingPorts, noTaskWork } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
@@ -33,23 +30,22 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
 });
 
 export const withToolCalls = <
-  D extends Omit<RunToolCallDeps, "features"> & { store: Store },
+  D extends Omit<RunToolCallDeps, "features" | "auditLog"> & {
+    store: Repositories;
+    workflows: WorkflowRepository;
+  },
 >(
   deps: D,
   /** Replaces what a test fakes of the features' use cases. */
   fake: (features: FeatureUseCases) => FeatureUseCases = (f) => f,
 ): D & { runToolCall: RunToolCallPort } => {
   const built = featureUseCases({
-    findTaskChain: new FindTaskChainUseCase(deps.store.tasks),
-    findThreadTask: new FindThreadTaskUseCase(deps.store.tasks),
-    listRecentTasks: new ListRecentTasksUseCase(deps.store.tasks),
-    listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
-    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(deps.store.tasks),
+    ...taskReadsModule(deps.store.tasks),
     recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
     listTasks: deps.tasks.listTasks,
     ...cancellingPorts(deps.store),
-    getTask: new GetTaskUseCase(deps.store.tasks),
     ...noTaskWork,
+    findMessage: new FindMessageUseCase(deps.store),
     // The tools of a turn start no task through a feature.
     createTask: {
       execute: () => Promise.reject(new Error("withToolCalls starts no task")),
@@ -66,6 +62,10 @@ export const withToolCalls = <
   });
   return {
     ...deps,
-    runToolCall: new RunToolCallUseCase({ features: fake(built), ...deps }),
+    runToolCall: new RunToolCallUseCase({
+      features: fake(built),
+      auditLog: deps.store,
+      ...deps,
+    }),
   };
 };

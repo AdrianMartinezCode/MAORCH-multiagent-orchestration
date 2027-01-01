@@ -78,11 +78,9 @@ const concludeRun = (
   },
 ) =>
   refusals(() =>
-    new ConcludeEvalRunUseCase(
-      deps.evalRuns,
-      deps.evalProposals,
-      deps.clock,
-    ).execute(
+    new ConcludeEvalRunUseCase(deps.evalRuns, deps.evalProposals, deps.clock, {
+      run: (work) => work(),
+    }).execute(
       new ConcludeEvalRunCommand(
         a.runId,
         a.conclusions,

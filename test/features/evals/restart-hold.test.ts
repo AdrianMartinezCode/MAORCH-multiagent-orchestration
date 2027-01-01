@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { restart } from "../../../src/adapters/out/system/self-update.ts";
 import { ListSubtasksUseCase } from "../../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { run } from "../../../src/main/run.ts";
@@ -32,7 +32,7 @@ describe("server start", () => {
       join(agents, "planner", "agent.md"),
       "---\nmodel: default\ncan_message: []\n---\nYou are planner.\n",
     );
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     try {
       await run(
         {

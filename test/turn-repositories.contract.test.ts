@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AuditEntry } from "../src/core/gate/domain/model/audit-entry.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import type { SessionTotals } from "../src/core/turn/domain/model/claude-session.ts";
@@ -51,7 +51,7 @@ const implementations: [string, () => Opened][] = [
     "SQLite",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "turns-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         turns: store.turns,
         sessions: store.sessions,

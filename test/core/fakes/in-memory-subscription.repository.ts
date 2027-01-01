@@ -13,25 +13,17 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
   /** In insertion order, SQLite's rowid. */
   private readonly rows = new Map<string, Subscription[]>();
 
-  subscribe(
-    who: Subscriber,
-    subscription: Subscription,
-    cursor: number,
-  ): Subscription {
+  start(who: Subscriber, state: SubscriberState, _createdAt: string): void {
+    this.subscribers.set(keyOf(who), structuredClone(state));
+  }
+
+  save(who: Subscriber, subscription: Subscription): void {
     const key = keyOf(who);
-    if (!this.subscribers.has(key)) {
-      this.subscribers.set(key, { taskCursor: cursor, told: [] });
-    }
     const subs = this.rows.get(key) ?? [];
     this.rows.set(key, subs);
     const at = subs.findIndex((s) => s.target === subscription.target);
-    const known = subs[at];
-    const stored = known
-      ? { ...known, level: subscription.level }
-      : { ...subscription };
-    if (known) subs[at] = stored;
-    else subs.push(stored);
-    return { ...stored };
+    if (at < 0) subs.push({ ...subscription });
+    else subs[at] = { ...subscription };
   }
 
   unsubscribe(who: Subscriber, target: string): boolean {

@@ -1,5 +1,5 @@
 // The flags of the `pnpm cli evals` commands.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 
 /** What a command is given. */

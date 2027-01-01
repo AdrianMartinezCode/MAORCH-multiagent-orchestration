@@ -1,12 +1,41 @@
 // What the turns of a task's thread leave behind: whether the thread still has
 // work, and what a stopped run leads to.
-import type { MessageStatus } from "../../../message/domain/model/message.ts";
+import {
+  isActiveStatus,
+  type MessageStatus,
+} from "../../../message/domain/model/message.ts";
+import { Task } from "./task.ts";
+import type { TaskState } from "./task-state.ts";
 
 /** Whether the thread still has work queued or running. */
 export function threadBusy(
   messages: readonly { status: MessageStatus }[],
 ): boolean {
-  return messages.some((m) => m.status === "queued" || m.status === "claimed");
+  return messages.some((m) => isActiveStatus(m.status));
+}
+
+/** The oldest question and approval in `thread` that wait on the human, by id. */
+export function humanWaits(
+  thread: string,
+  questions: readonly { id: string; thread: string }[],
+  approvals: readonly { id: string; thread: string }[],
+): { question?: string; approval?: string } {
+  const question = questions.find((q) => q.thread === thread);
+  const approval = approvals.find((a) => a.thread === thread);
+  return {
+    ...(question && { question: question.id }),
+    ...(approval && { approval: approval.id }),
+  };
+}
+
+/**
+ * Whether a task waits on a task it created that is not final: its notice will
+ * come back into the thread (ADR 0076).
+ */
+export function waitsOnSubtask(
+  subtasks: readonly { state: TaskState }[],
+): boolean {
+  return subtasks.some((c) => !Task.isFinal(c.state));
 }
 
 /**

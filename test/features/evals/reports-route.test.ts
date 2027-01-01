@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
+import type { EvalReportView } from "../../../src/contract/evals.ts";
 import type { Report as ReportRecord } from "../../../src/features/evals/domain/model/report.ts";
-import type { ReportView } from "../../../src/features/evals/domain/model/report-view.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
 import { createApp } from "../../support/app.ts";
@@ -21,12 +21,12 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 const agentsDir = resolve("agents");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-reports-route-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -97,7 +97,7 @@ describe("GET /api/evals/reports", () => {
     );
     const res = await get("/api/evals/reports");
     expect(res.status).toBe(200);
-    const { reports } = (await res.json()) as { reports: ReportView[] };
+    const { reports } = (await res.json()) as { reports: EvalReportView[] };
     expect(reports.map((r) => r.id)).toEqual(["rp_2", "rp_1"]);
     expect(reports[0]).toEqual({
       id: "rp_2",
@@ -141,11 +141,11 @@ describe("GET /api/evals/reports", () => {
     expect(all.reports).toHaveLength(50);
     const some = (await (
       await get("/api/evals/reports?target=builder&status=open&limit=2")
-    ).json()) as { reports: ReportView[] };
+    ).json()) as { reports: EvalReportView[] };
     expect(some.reports.map((r) => r.id)).toEqual(["rp_51", "rp_50"]);
     const closed = (await (
       await get("/api/evals/reports?status=closed")
-    ).json()) as { reports: ReportView[] };
+    ).json()) as { reports: EvalReportView[] };
     expect(closed.reports.map((r) => r.id)).toEqual(["rp_other"]);
   });
 
@@ -176,7 +176,7 @@ describe("POST /api/evals/reports", () => {
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      report: ReportView;
+      report: EvalReportView;
       outcome: string;
     };
     expect(body.outcome).toBe("opened");
@@ -199,7 +199,7 @@ describe("POST /api/evals/reports", () => {
       what: "It committed without tests",
     });
     const { report, outcome } = (await res.json()) as {
-      report: ReportView;
+      report: EvalReportView;
       outcome: string;
     };
     expect(outcome).toBe("investigating");

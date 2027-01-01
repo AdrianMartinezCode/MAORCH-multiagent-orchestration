@@ -10,7 +10,7 @@ import {
   FakeModel,
   type FakeScript,
 } from "../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import type { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
@@ -22,7 +22,7 @@ import {
   dispatcherProcess,
   nativeRunnerModule,
 } from "../src/main/engine.module.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
@@ -44,7 +44,7 @@ export const lastToolResult = (messages: ChatMessage[]) => {
 export class Harness {
   readonly root = mkdtempSync(join(tmpdir(), "loop-test-"));
   readonly dbPath = join(this.root, "agents.db");
-  store = new SqliteStore(this.dbPath);
+  store = new SqliteDatabase(this.dbPath);
   /** Who reviews a proposed note in the dispatchers made next; none asks the human. */
   noteReviewer?: NoteReviewerGateway | undefined;
 
@@ -66,7 +66,7 @@ export class Harness {
     scripts: Record<AgentId, FakeScript>,
     opts: {
       plannerCanMessage?: string[];
-      store?: Store;
+      store?: Repositories;
       events?: EventPublisher;
       /** Wraps the Prolog gate, e.g. to force a turn decision. */
       gate?: (gate: ActionPolicy) => ActionPolicy;
@@ -168,7 +168,7 @@ export class Harness {
   /** Closes the store and opens the same file again, like a process restart. */
   reopen() {
     this.store.close();
-    this.store = new SqliteStore(this.dbPath);
+    this.store = new SqliteDatabase(this.dbPath);
   }
 
   cleanup() {
@@ -178,12 +178,12 @@ export class Harness {
 }
 
 /** Makes the next saved turn throw, simulating a crash before the turn commits. */
-export function crashOnNextCommit(s: SqliteStore): Store {
+export function crashOnNextCommit(s: SqliteDatabase): Repositories {
   let armed = true;
   return new Proxy(s, {
     get(target, prop, receiver) {
       if (prop === "turns" && armed) {
-        const turns: Store["turns"] = {
+        const turns: Repositories["turns"] = {
           steps: (id) => target.turns.steps(id),
           subagentSteps: (id) => target.turns.subagentSteps(id),
           // Written, then lost with the transaction. A use case keeps this

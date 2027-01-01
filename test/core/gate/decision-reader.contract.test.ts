@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import type {
   DecisionFilter,
   DecisionRecord,
@@ -68,11 +68,11 @@ const ROWS: DecisionRecord[] = [
 const FILES = { "a.pl": "h1" };
 
 const dir = mkdtempSync(join(tmpdir(), "decisions-"));
-const stores: SqliteStore[] = [];
+const stores: SqliteDatabase[] = [];
 
 function sqliteReader(): DecisionReader {
   const path = join(dir, "store.db");
-  const store = new SqliteStore(path);
+  const store = new SqliteDatabase(path);
   stores.push(store);
   for (const r of ROWS) {
     if (r.messageId && r.threadId) {

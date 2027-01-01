@@ -24,7 +24,7 @@ import {
   checkTopic,
   sanitizeKey,
 } from "../src/features/memory/domain/model/topic-name.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import {
   type MemoryToolContext,
   memoryDir,
@@ -46,7 +46,7 @@ const store = (task?: { agent: string; workspace?: string }) =>
       ofThread: (thread: string) =>
         thread === "task:t1" && task ? task : null,
     },
-  }) as unknown as Store;
+  }) as unknown as Repositories;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "memory-test-"));

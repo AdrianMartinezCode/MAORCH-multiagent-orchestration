@@ -7,6 +7,7 @@ import {
   ClaudeReactionReaderGateway,
   type Runner,
 } from "../../src/features/feedback/adapters/out/claude/claude-reaction-reader.gateway.ts";
+import { candidatesAmong } from "../../src/features/feedback/domain/model/reaction-candidates.ts";
 import {
   buildPrompt,
   parseReading,
@@ -14,6 +15,7 @@ import {
   SUMMARY_MAX,
 } from "../../src/features/feedback/domain/model/reaction-prompt.ts";
 import type { ReaderInput } from "../../src/features/feedback/domain/model/reaction-reading.ts";
+import { doneTask } from "../core/feedback/fakes.ts";
 
 const createClaudeReader = (run: Runner, env: NodeJS.ProcessEnv) =>
   new ClaudeReactionReaderGateway(run, env);
@@ -176,6 +178,20 @@ describe("buildPrompt", () => {
     );
     expect(prompt).not.toContain("x".repeat(SUMMARY_MAX + 1));
     expect(prompt).toContain("x".repeat(SUMMARY_MAX - 50));
+  });
+
+  it("marks a finished task's cut request and result with ...", () => {
+    const task = doneTask({
+      input: "q".repeat(1000),
+      result: "z".repeat(1000),
+      updatedAt: "2026-01-02T09:00:00.000Z",
+    });
+    const candidates = candidatesAmong([task], {
+      at: "2026-01-02T10:00:00.000Z",
+    });
+    const prompt = buildPrompt(input({ candidates }));
+    expect(prompt).toContain(`asked: ${"q".repeat(SUMMARY_MAX)}...\n`);
+    expect(prompt).toContain(`result: ${"z".repeat(SUMMARY_MAX)}...</tasks>`);
   });
 
   it("cannot be closed early by a closing human tag in the message", () => {

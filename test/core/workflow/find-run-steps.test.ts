@@ -60,6 +60,23 @@ describe("FindRunStepsUseCase", () => {
     expect(got.size).toBe(0);
   });
 
+  it.each(["workflow", "workflowSteps"] as const)(
+    "rethrows an error of %s() that is not a broken folder's",
+    (call) => {
+      const workflows = fakeWorkflows();
+      workflows[call].mockImplementation(() => {
+        throw new Error("boom");
+      });
+      const useCase = new FindRunStepsUseCase(
+        listSubtasksOf([]),
+        workflows,
+        noKinds,
+      );
+      const query = new FindRunStepsQuery([run("dev-change", task("a"))]);
+      expect(() => useCase.execute(query)).toThrow("boom");
+    },
+  );
+
   it("reads nothing for runs that are over", () => {
     const workflows = fakeWorkflows();
     const useCase = new FindRunStepsUseCase(

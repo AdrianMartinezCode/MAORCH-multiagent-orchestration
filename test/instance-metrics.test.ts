@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { instanceMetrics } from "../src/core/turn/domain/model/instance-metrics.ts";
 import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
@@ -66,10 +66,10 @@ describe("instanceMetrics (ADR 0057)", () => {
 
 describe("GET /api/threads/:id/metrics", () => {
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "imetrics-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
   });
   afterEach(() => {
     store.close();

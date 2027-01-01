@@ -14,14 +14,17 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
-import { diskTime, planSweep } from "../src/adapters/out/git/sweep-plan.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
+import { diskTime } from "../src/adapters/out/git/sweep-items.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { restoreSaved } from "../src/adapters/out/git/sweep-saved.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // How the sweep tells when a branch was last written: by the last entry of its
@@ -38,7 +41,7 @@ let origin: string;
 let repo: string;
 let agents: string;
 let trees: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
@@ -87,7 +90,7 @@ beforeEach(() => {
   commit(repo, { "a.txt": "hello\n" }, "init");
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -101,7 +104,7 @@ const gh: Gh = async (args) =>
 
 const plan = () =>
   planSweep({
-    store,
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -112,10 +115,10 @@ const plan = () =>
 const apply = (planned: Awaited<ReturnType<typeof plan>>) =>
   applySweep(
     {
-      store,
+      ...sweepPorts(store),
       gh,
       filesDir: join(root, "files"),
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       readProcesses: noProcesses,
     },
     planned,
