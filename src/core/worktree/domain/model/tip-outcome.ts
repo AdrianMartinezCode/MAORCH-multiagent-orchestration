@@ -2,34 +2,50 @@
 
 import type { RemoteFacts, TipRead } from "./repo-facts.ts";
 
-export type PrRef = { number: number; state: "open" | "closed" | "merged" };
+export type PrRef = {
+  readonly number: number;
+  readonly state: "open" | "closed" | "merged";
+};
 
 /** What was read about one commit: a worktree's HEAD or an `agent/` branch tip. */
 export type TipFacts = {
   /** Reachable from the live default branch. */
-  onDefault: boolean;
+  readonly onDefault: boolean;
   /** Its changes are on the default branch by squash or rebase. */
-  landed: boolean;
+  readonly landed: boolean;
   /** A PR whose head holds the tip; "unknown" when GitHub could not be asked. */
-  pr: PrRef | null | "unknown";
+  readonly pr: PrRef | null | "unknown";
   /** A ref that `git ls-remote` lists right now holds the tip. */
-  onRemote: boolean;
+  readonly onRemote: boolean;
   /** A live remote branch that holds the tip; `exact` when the tip is its head. */
-  remoteBranch: { name: string; exact: boolean } | null;
+  readonly remoteBranch: {
+    readonly name: string;
+    readonly exact: boolean;
+  } | null;
   /** The net change against the merge base is empty. */
-  noChange: boolean;
+  readonly noChange: boolean;
   /** Another agentbus tip that holds this one. */
-  outerTip: string | null;
+  readonly outerTip: string | null;
   /** The human's own local branches that hold the tip. */
-  localBranches: string[];
+  readonly localBranches: readonly string[];
 };
 
+/** `tip` with what its change against the default branch showed. */
+export const withChange = (
+  tip: TipFacts,
+  change: Pick<TipFacts, "noChange" | "landed">,
+): TipFacts => ({ ...tip, ...change });
+
 export type Outcome =
-  | { action: "remove"; reason: string }
-  | { action: "open-pr"; branch: string; reason: string }
-  | { action: "push-pr"; reason: string }
-  | { action: "wait"; for: string; reason: string }
-  | { action: "keep"; reason: string };
+  | { readonly action: "remove"; readonly reason: string }
+  | {
+      readonly action: "open-pr";
+      readonly branch: string;
+      readonly reason: string;
+    }
+  | { readonly action: "push-pr"; readonly reason: string }
+  | { readonly action: "wait"; readonly for: string; readonly reason: string }
+  | { readonly action: "keep"; readonly reason: string };
 
 const remove = (reason: string): Outcome => ({ action: "remove", reason });
 const keep = (reason: string): Outcome => ({ action: "keep", reason });
@@ -136,11 +152,11 @@ export function landedCommit(
 
 /** A merged PR as GitHub lists it, with what git says about it. Times in ms. */
 export type MergedPr = {
-  number: number;
-  base: string;
-  containsTip: boolean;
-  mergeOnDefault: boolean;
-  mergedAt: number;
+  readonly number: number;
+  readonly base: string;
+  readonly containsTip: boolean;
+  readonly mergeOnDefault: boolean;
+  readonly mergedAt: number;
 };
 
 /** The merged PR that landed a tip committed at `committedAt`, or null. */

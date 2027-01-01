@@ -14,45 +14,60 @@ export type IncomingTopics = { key: string; topics: readonly Topic[] };
 
 /** One topic of the repo's folder that a move writes. */
 export type TargetTopic = {
-  name: string;
+  readonly name: string;
   /** Notes the repo's folder had, and has after the move. */
-  before: number;
-  after: number;
+  readonly before: number;
+  readonly after: number;
   /** The source folder keys the notes come from. */
-  from: string[];
+  readonly from: readonly string[];
   /** The full topic these notes did not fit in, or null. */
-  overflowOf: string | null;
-  droppedDescriptions: string[];
+  readonly overflowOf: string | null;
+  readonly droppedDescriptions: readonly string[];
+};
+
+export type MoveSource = {
+  readonly key: string;
+  readonly path: string;
+  /** The worktree is gone: its repo was taken from its path. */
+  readonly gone?: true;
+  readonly topics: readonly {
+    readonly name: string;
+    readonly notes: number;
+  }[];
+  readonly outcome: "planned" | "moved" | "kept";
+  readonly reason?: string;
 };
 
 export type Move = {
-  agent: string;
-  repo: string;
-  targetKey: string;
+  readonly agent: string;
+  readonly repo: string;
+  readonly targetKey: string;
   /** Role and project topics the prompt would list after the move. */
-  index: number;
-  sources: {
-    key: string;
-    path: string;
-    /** The worktree is gone: its repo was taken from its path. */
-    gone?: true;
-    topics: { name: string; notes: number }[];
-    outcome: "planned" | "moved" | "kept";
-    reason?: string;
-  }[];
-  topics: TargetTopic[];
+  readonly index: number;
+  readonly sources: readonly MoveSource[];
+  readonly topics: readonly TargetTopic[];
 };
 
+/** `move` with what became of its source at `at`. */
+export const withOutcome = (
+  move: Move,
+  at: number,
+  result: Pick<MoveSource, "outcome" | "reason">,
+): Move => ({
+  ...move,
+  sources: move.sources.map((s, i) => (i === at ? { ...s, ...result } : s)),
+});
+
 export type SkippedFolder = {
-  agent: string;
-  key: string;
-  path: string;
-  reason: string;
+  readonly agent: string;
+  readonly key: string;
+  readonly path: string;
+  readonly reason: string;
 };
 
 export type MovePlan = {
-  moves: Move[];
-  skipped: SkippedFolder[];
+  readonly moves: readonly Move[];
+  readonly skipped: readonly SkippedFolder[];
 };
 
 const tagged = (line: string) => line.trim() !== noteText(line);

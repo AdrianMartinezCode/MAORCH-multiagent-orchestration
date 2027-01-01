@@ -11,6 +11,7 @@ import {
   landedPr,
   type PrRef,
   type TipFacts,
+  withChange,
 } from "../../../core/worktree/domain/model/tip-outcome.ts";
 import { git, line, message } from "./sweep-exec.ts";
 import { HEADS, presentCommits } from "./sweep-local-facts.ts";
@@ -187,7 +188,7 @@ export async function readTips(
     const merged = onDefault(tip);
     const exact = heads.find((r) => r.sha === tip);
     const branch = exact ?? heads.find((r) => holds(r.sha, tip));
-    const facts: TipFacts = {
+    let facts: TipFacts = {
       onDefault: merged,
       landed: false,
       pr: prOf(tip),
@@ -220,8 +221,10 @@ export async function readTips(
           ),
           defaultBranch,
         );
-        facts.noChange = change.noChange;
-        facts.landed = byPr !== null || (await change.landed());
+        facts = withChange(facts, {
+          noChange: change.noChange,
+          landed: byPr !== null || (await change.landed()),
+        });
       }
       read.set(tip, facts);
     } catch (error) {
