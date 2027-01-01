@@ -41,6 +41,8 @@ export type UiState = {
   threadOf: Record<string, string>;
   /** Message id → the message of a running turn; one agent may run several (ADR 0050). */
   thinking: Record<string, Envelope>;
+  /** Message id → how many of its turns this page saw finish. */
+  ended: Record<string, number>;
   /** Message id → a running turn's latest metrics, from `turn_metrics` (ADR 0053). */
   metrics: Record<string, { agent: string; metrics: TurnMetrics }>;
   /** Pending approval requests, oldest first. */
@@ -79,6 +81,7 @@ export const initialState: UiState = {
   rows: [],
   threadOf: {},
   thinking: {},
+  ended: {},
   metrics: {},
   approvals: [],
   questions: [],
@@ -99,13 +102,12 @@ export type Action =
       questions: Question[];
     }
   // The pieces of "loaded", each applied when its own request returns.
-  // `since` is `thinking` as a reload found it, to drop the turns that ended
-  // unseen.
+  // `since` is `thinking` (or, for rows, `ended`) as the request found it.
   | { type: "agents"; agents: AgentCard[]; since?: UiState["thinking"] }
   | { type: "teams"; teams: TeamView[] }
   | { type: "plugins"; plugins: PluginsLoad }
   | { type: "pending"; approvals: Approval[]; questions: Question[] }
-  | { type: "log"; rows: LogRow[] }
+  | { type: "log"; rows: LogRow[]; since?: UiState["ended"] }
   | { type: "threadRows"; thread: string; rows: LogRow[] }
   | { type: "whole"; whole: Whole }
   | { type: "tasks"; tasks: Task[] }
@@ -113,6 +115,30 @@ export type Action =
   | { type: "select"; thread: string | null }
   | { type: "decided"; id: string }
   | { type: "answered"; id: string };
+
+/**
+ * `thinking` after a read of stored rows. A message they show done or failed is
+ * over: its end may have been missed (a closed stream). A claimed one is a turn
+ * running now, which a page loaded in the middle of it was not told about,
+ * unless it finished after the request started (`ended` was then `since`).
+ */
+function liveTurns(
+  state: UiState,
+  rows: LogRow[],
+  since: UiState["ended"] | undefined,
+): UiState["thinking"] {
+  const thinking = { ...state.thinking };
+  for (const r of rows) {
+    if (r.type !== "message") continue;
+    const { id, to, status } = r.message;
+    if (status === "done" || status === "failed") delete thinking[id];
+    if (status !== "claimed") continue;
+    if (since && state.ended[id] !== since[id]) continue;
+    if (to === "human" || to.startsWith("external:")) continue;
+    thinking[id] ??= r.message;
+  }
+  return thinking;
+}
 
 export function reducer(state: UiState, action: Action): UiState {
   switch (action.type) {
@@ -130,26 +156,7 @@ export function reducer(state: UiState, action: Action): UiState {
       return parts.reduce(reducer, state);
     }
     case "log": {
-      // A turn whose end was missed (a closed stream) must not stay "thinking".
-      const ended = new Set(
-        action.rows.flatMap((r) =>
-          r.type === "message" &&
-          (r.message.status === "done" || r.message.status === "failed")
-            ? [r.message.id]
-            : [],
-        ),
-      );
-      const thinking = Object.fromEntries(
-        Object.entries(state.thinking).filter(([id]) => !ended.has(id)),
-      );
-      // A claimed message is a turn running now: a page loaded in the middle of
-      // it got no `turn_started`.
-      for (const r of action.rows) {
-        if (r.type !== "message" || r.message.status !== "claimed") continue;
-        const { id, to } = r.message;
-        if (to === "human" || to.startsWith("external:")) continue;
-        thinking[id] ??= r.message;
-      }
+      const thinking = liveTurns(state, action.rows, action.since);
       const cut = action.rows.length >= LOG_LIMIT;
       const read = withRows(
         { ...state, rows: [], threadOf: {}, loaded: true, cut, thinking },

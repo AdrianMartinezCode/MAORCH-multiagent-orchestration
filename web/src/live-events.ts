@@ -138,6 +138,11 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
     case "turn_finished": {
       const { [e.messageId]: _, ...thinking } = state.thinking;
       const { [e.messageId]: last, ...metrics } = state.metrics;
+      // Counted, so a read still out cannot bring this turn's row back.
+      const ended = {
+        ...state.ended,
+        [e.messageId]: (state.ended[e.messageId] ?? 0) + 1,
+      };
       const stillRunning = Object.values(thinking).some(
         (m) => m.to === e.agent,
       );
@@ -146,7 +151,7 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
         // The store fails the message on the next claim and emits nothing, so
         // the page does it: the state is what a reload would show.
         return withAgentState(
-          { ...failedFor, thinking, metrics },
+          { ...failedFor, thinking, ended, metrics },
           e.agent,
           stillRunning ? "thinking" : "error",
         );
@@ -191,7 +196,7 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
             )
           : state.rows;
       return withAgentState(
-        withRows({ ...state, rows: settled, thinking, metrics }, added),
+        withRows({ ...state, rows: settled, thinking, ended, metrics }, added),
         e.agent,
         stillRunning
           ? "thinking"
