@@ -13,7 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { RECENT_MS, recentChange } from "../src/adapters/git/sweep-recent.ts";
+import {
+  RECENT_MS,
+  recentChange,
+} from "../src/adapters/out/git/sweep-recent.ts";
 
 // A worktree with a recent change is not swept.
 

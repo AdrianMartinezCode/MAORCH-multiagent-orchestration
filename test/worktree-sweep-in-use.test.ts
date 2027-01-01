@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   readProcesses,
   whyInUse as useOf,
-} from "../src/adapters/git/sweep-in-use.ts";
+} from "../src/adapters/out/git/sweep-in-use.ts";
 
 // Which live processes keep a worktree from being swept.
 

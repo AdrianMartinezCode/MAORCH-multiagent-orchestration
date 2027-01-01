@@ -29,9 +29,9 @@ import { enqueue } from "./support/messages.ts";
 const scan = vi.hoisted(() => ({ unread: 0 }));
 
 // `main` runs in this process: its sweeps must not read the real `/proc`.
-vi.mock("../src/adapters/git/sweep-in-use.ts", async (importActual) => ({
+vi.mock("../src/adapters/out/git/sweep-in-use.ts", async (importActual) => ({
   ...(await importActual<
-    typeof import("../src/adapters/git/sweep-in-use.ts")
+    typeof import("../src/adapters/out/git/sweep-in-use.ts")
   >()),
   readProcesses: async () => ({ processes: [], blind: [], ...scan }),
 }));
