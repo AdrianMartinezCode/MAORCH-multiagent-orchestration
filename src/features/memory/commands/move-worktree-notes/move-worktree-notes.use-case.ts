@@ -145,6 +145,8 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         leave(f.reason);
       } else if (keepsNoProject(f.repo)) {
         leave("its repo keeps no project memory");
+      } else if (keepsNoProject(resolve(f.path))) {
+        leave("an eval trial's folder, which changes no project notes");
       } else {
         const [stray] = this.folders.strays(f.dir);
         if (stray) {

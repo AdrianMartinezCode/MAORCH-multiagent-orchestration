@@ -16,6 +16,7 @@ import {
 } from "../../domain/model/memory-section.ts";
 import {
   addNote,
+  keepsNoProject,
   noteText,
   requiredDir,
   type Topic,
@@ -45,8 +46,15 @@ export class RememberNoteUseCase implements RememberNotePort {
     const repo = workspaceOf(task, turn.agent)?.repo ?? null;
     const agentMem = memoryDir(turn.memoryRoot, turn.agent.id);
     const found = this.topics.scopeDir(agentMem, repo, scope);
-    // A repo and still no folder: one that keeps no project memory.
-    if (found === null && repo !== null) throw new EvalTrialMemoryError();
+    // A repo and still no folder: one that keeps no project memory. A trial's
+    // folder may have one, the replayed repo's, which it does not change.
+    if (
+      scope === "project" &&
+      repo !== null &&
+      (found === null || keepsNoProject(repo))
+    ) {
+      throw new EvalTrialMemoryError();
+    }
     const dir = requiredDir(found);
     const bad = checkTopic(topic);
     if (bad) throw new InvalidTopicError(bad);

@@ -1,12 +1,16 @@
 // A repo under `evals/workspaces/` is a throwaway eval trial: it has no
-// project memory, and neither has a linked worktree of it.
+// project memory, and neither has a linked worktree of it. A trial that replays
+// a real repo (a worktree of it under `evals/workspaces/`) only reads its notes.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,9 +20,12 @@ import { AgentListing } from "../../../src/core/agent/domain/model/agent-listing
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { AmendMemoryCommand } from "../../../src/features/feedback/commands/amend-memory/amend-memory.command.ts";
 import { AmendMemoryUseCase } from "../../../src/features/feedback/commands/amend-memory/amend-memory.use-case.ts";
+import { FsMemoryFolderRepository } from "../../../src/features/memory/adapters/out/fs/fs-memory-folder.repository.ts";
 import { FsTopicRepository } from "../../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
 import { GitProjectRepoReader } from "../../../src/features/memory/adapters/out/git/git-project-repo.reader.ts";
 import { ForgetNoteUseCase } from "../../../src/features/memory/commands/forget-note/forget-note.use-case.ts";
+import { MoveWorktreeNotesCommand } from "../../../src/features/memory/commands/move-worktree-notes/move-worktree-notes.command.ts";
+import { MoveWorktreeNotesUseCase } from "../../../src/features/memory/commands/move-worktree-notes/move-worktree-notes.use-case.ts";
 import { RememberNoteUseCase } from "../../../src/features/memory/commands/remember-note/remember-note.use-case.ts";
 import { NoProjectError } from "../../../src/features/memory/domain/errors/no-project.error.ts";
 import { knownRepos } from "../../../src/features/memory/domain/model/memory-import.ts";
@@ -107,15 +114,16 @@ const turnOf = (workspace: string | undefined) => ({
   memoryRoot,
 });
 
-const remember = (workspace: string) =>
+const remember = (
+  workspace: string,
+  {
+    scope = "project" as "role" | "project",
+    topic = "testing",
+    note = "use vitest",
+  } = {},
+) =>
   runMemoryTool(
-    {
-      kind: "remember",
-      scope: "project",
-      topic: "testing",
-      description: "how to test",
-      note: "use vitest",
-    },
+    { kind: "remember", scope, topic, description: "how to test", note },
     turnOf(workspace),
   );
 
@@ -147,6 +155,8 @@ const section = (workspace: string | undefined) =>
 
 const projectsDir = () => join(memoryRoot, "coder", "projects");
 
+const PROJECT_SCOPE_HINT = "Scope project when it holds only for this repo";
+
 const aTopic = {
   name: "testing",
   description: "how to test",
@@ -156,8 +166,8 @@ const aTopic = {
 };
 
 /** A project folder written to disk before trial repos lost project memory. */
-const oldFolder = (repo: string) => {
-  const project = folder(join(projectsDir(), "case-1"));
+const oldFolder = (repo: string, name = "case-1") => {
+  const project = folder(join(projectsDir(), name));
   writeFileSync(join(project, ".path"), `${repo}\n`);
   writeTopic(project, aTopic);
   return project;
@@ -237,50 +247,186 @@ describe("project memory of a repo that only has evals in its path", () => {
   );
 });
 
-describe("amend_memory on a task in a trial repo", () => {
-  const setup = () => {
-    const feedback = new FakeFeedbackRepository();
-    feedback.seed();
-    const task = doneTask({ workspace: trial });
-    const topics = new FsTopicRepository(new GitProjectRepoReader());
-    const findThreadTask = { execute: () => task };
-    const useCase = new AmendMemoryUseCase(
-      feedback,
-      new FakePort(() => anAgentSpec()),
-      taskPorts(task).findTaskChain,
-      new RememberNoteUseCase(topics, findThreadTask, clock),
-      new ForgetNoteUseCase(topics, findThreadTask, clock),
-      clock,
+const amendSetup = (workspace: string) => {
+  const feedback = new FakeFeedbackRepository();
+  feedback.seed();
+  const task = doneTask({ workspace });
+  const topics = new FsTopicRepository(new GitProjectRepoReader());
+  const findThreadTask = { execute: () => task };
+  const useCase = new AmendMemoryUseCase(
+    feedback,
+    new FakePort(() => anAgentSpec()),
+    taskPorts(task).findTaskChain,
+    new RememberNoteUseCase(topics, findThreadTask, clock),
+    new ForgetNoteUseCase(topics, findThreadTask, clock),
+    clock,
+  );
+  const amend = (
+    scope: "role" | "project",
+    action: { op?: "remember" | "forget"; topic?: string; note?: string } = {},
+  ) =>
+    useCase.execute(
+      new AmendMemoryCommand(
+        {
+          kind: "amend_memory",
+          feedbackId: "fb_00000001",
+          op: "remember",
+          scope,
+          topic: "ci",
+          description: "about ci",
+          note: "run lint",
+          ...action,
+        },
+        "curator",
+        memoryRoot,
+      ),
     );
-    const amend = (scope: "role" | "project") =>
-      useCase.execute(
-        new AmendMemoryCommand(
-          {
-            kind: "amend_memory",
-            feedbackId: "fb_00000001",
-            op: "remember",
-            scope,
-            topic: "ci",
-            description: "about ci",
-            note: "run lint",
-          },
-          "curator",
-          memoryRoot,
-        ),
-      );
-    return { feedback, amend };
-  };
+  return { feedback, amend };
+};
 
+describe("amend_memory on a task in a trial repo", () => {
   it("refuses a project note and creates no project folder", () => {
-    const { feedback, amend } = setup();
+    const { feedback, amend } = amendSetup(trial);
     expect(() => amend("project")).toThrow(/eval trial/i);
     expect(existsSync(join(memoryRoot, "worker", "projects"))).toBe(false);
     expect(feedback.get("fb_00000001")?.actions).toEqual([]);
   });
 
   it("still saves a role note", () => {
-    const { amend } = setup();
+    const { amend } = amendSetup(trial);
     expect(amend("role")).toMatchObject({ outcome: "saved", agent: "worker" });
+  });
+});
+
+describe("a trial that replays a real repo", () => {
+  let app: string;
+  let replay: string;
+
+  beforeEach(() => {
+    app = initRepo(join(dir, "app"));
+    replay = addWorktree(
+      app,
+      join(dir, "data", "evals", "workspaces", "e_1", "case-2"),
+      "replay-branch",
+    );
+  });
+
+  const appNotes = (agent = "coder") => {
+    const project = folder(join(memoryRoot, agent, "projects", "app"));
+    writeFileSync(join(project, ".path"), `${app}\n`);
+    writeTopic(project, aTopic);
+  };
+
+  /** Every file and folder under the memory root, with the files' text. */
+  const onDisk = () =>
+    readdirSync(memoryRoot, { recursive: true, encoding: "utf8" })
+      .sort()
+      .map((name) => {
+        const path = join(memoryRoot, name);
+        return statSync(path).isDirectory()
+          ? [name]
+          : [name, readFileSync(path, "utf8")];
+      });
+
+  const expectRefusal = (answer: string) => {
+    expect(answer).toMatch(/eval trial/i);
+    expect(answer).not.toMatch(/role|retry|try again/i);
+  };
+
+  it("recalls the real repo's project note", () => {
+    appNotes();
+    expect(recall(replay)).toContain("- use vitest");
+  });
+
+  it("lists the real repo's topics as read-only in the prompt section", () => {
+    appNotes();
+    const shown = section(replay);
+    expect(shown).toContain("### Project `app`");
+    expect(shown).toContain("- `testing` (1 note,");
+    expect(shown).toMatch(/read-only this turn/i);
+    expect(shown).not.toContain(PROJECT_SCOPE_HINT);
+  });
+
+  it("says project notes are read-only when the real repo has none", () => {
+    const shown = section(replay);
+    expect(shown).toMatch(/read-only this turn/i);
+    expect(shown).not.toContain(PROJECT_SCOPE_HINT);
+  });
+
+  it("keeps the project scope guidance for a normal repo", () => {
+    expect(section(app)).toContain(PROJECT_SCOPE_HINT);
+  });
+
+  it.each([
+    ["an existing topic", "testing"],
+    ["a new topic", "ci"],
+  ])("refuses to remember a project note in %s", (_, topic) => {
+    appNotes();
+    const before = onDisk();
+    const answer = remember(replay, { topic, note: "run lint" });
+    expectRefusal(answer);
+    expect(answer).toMatch(/nothing was saved/i);
+    expect(onDisk()).toEqual(before);
+  });
+
+  it("refuses to forget a project note", () => {
+    appNotes();
+    const before = onDisk();
+    expectRefusal(forget(replay));
+    expect(onDisk()).toEqual(before);
+  });
+
+  it("still saves a role note", () => {
+    expect(remember(replay, { scope: "role" })).not.toMatch(/^error: /);
+    const role = join(memoryRoot, "coder", "role");
+    expect(readTopic(role, "testing")?.notes).toEqual(["use vitest"]);
+  });
+
+  it.each([
+    ["remember", {}],
+    ["forget", { op: "forget" as const, topic: "testing", note: "vitest" }],
+  ])("refuses to amend_memory %s a project note", (_, action) => {
+    appNotes("worker");
+    const before = onDisk();
+    const { feedback, amend } = amendSetup(replay);
+    expect(() => amend("project", action)).toThrow(/eval trial/i);
+    expect(onDisk()).toEqual(before);
+    expect(feedback.get("fb_00000001")?.actions).toEqual([]);
+  });
+
+  it.each([
+    ["the replay folder", "case-2", () => replay],
+    [
+      "a gone worktree under the replay folder",
+      "x",
+      () => join(replay, ".claude", "worktrees", "x"),
+    ],
+  ])("does not move the old notes of %s", (_, key, path) => {
+    appNotes();
+    oldFolder(path(), key);
+    const before = onDisk();
+    const repos = new GitProjectRepoReader();
+    const plan = new MoveWorktreeNotesUseCase(
+      new FsTopicRepository(repos),
+      new FsMemoryFolderRepository(),
+      repos,
+      clock,
+    ).execute(
+      new MoveWorktreeNotesCommand(memoryRoot, {
+        dryRun: false,
+        backupDir: join(dir, "backup"),
+        only: [],
+        skip: [],
+      }),
+    );
+    expect(plan.skipped.map((s) => s.path)).toEqual([path()]);
+    expect(plan.moves).toEqual([]);
+    expect(onDisk()).toEqual(before);
+  });
+
+  it("lists no project in the overview for an old folder of the replay", () => {
+    oldFolder(replay, "case-2");
+    expect(overview([]).projects).toEqual([]);
   });
 });
 
@@ -292,6 +438,11 @@ describe("memory overview with trial repos", () => {
 
   it("lists no project for an old memory folder of a trial repo", () => {
     oldFolder(trial);
+    expect(overview([]).projects).toEqual([]);
+  });
+
+  it("lists no project for an old folder of a trial repo's worktree", () => {
+    oldFolder(trialTree);
     expect(overview([]).projects).toEqual([]);
   });
 

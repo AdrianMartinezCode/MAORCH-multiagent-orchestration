@@ -44,6 +44,8 @@ export class GetMemorySectionUseCase implements GetMemorySectionPort {
               topics: this.topics.listTopics(
                 this.topics.scopeDir(dir, repo, "project"),
               ),
+              // A trial replaying a real repo: asked of the workspace itself.
+              readOnly: workspace !== null && keepsNoProject(workspace),
             },
     }).trim();
     if (!block) return "";

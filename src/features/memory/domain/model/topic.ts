@@ -26,9 +26,11 @@ export type ProjectFolder = {
 const TAG = /\s*<!-- msg:[^>]*-->\s*$/;
 
 /**
- * Whether the repo at this absolute path has no project memory: an eval trial's
- * throwaway repo (ADR 0162), by the path `rules/features/tasks.pl` knows it by.
- * Ask it of a linked worktree's main repo, not of the worktree.
+ * Whether this absolute path is an eval trial's throwaway folder (ADR 0162), by
+ * the path `rules/features/tasks.pl` knows it by (ADR 0218). Asked of a linked
+ * worktree's main repo, it says that the repo has no project memory. Asked of
+ * the workspace itself, that its notes are not to be changed: a trial that
+ * replays a real repo only reads them.
  */
 export const keepsNoProject = (repo: string) =>
   repo.includes("/evals/workspaces/");

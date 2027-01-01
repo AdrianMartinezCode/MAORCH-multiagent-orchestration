@@ -6,7 +6,7 @@ export class EvalTrialMemoryError extends DomainError {
 
   constructor() {
     super(
-      "an eval trial repo keeps no project memory: nothing was saved; carry on with your task",
+      "an eval trial cannot change project notes: nothing was saved or removed; carry on with your task",
     );
   }
 }
