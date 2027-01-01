@@ -34,6 +34,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { cancelThread, taskApi, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
@@ -50,10 +51,14 @@ let recordFile: string;
 let tmp: string;
 let oldTmpdir: string | undefined;
 
-const writeCoder = (prompt = "Prompt.", frontmatter = "") =>
+const writeCoder = (
+  prompt = "Prompt.",
+  frontmatter = "",
+  model = "gemini-3-pro",
+) =>
   writeFileSync(
     join(root, "agents", "coder", "agent.md"),
-    `---\nrunner: antigravity-cli\nmodel: gemini-3-pro\nworkspace: repo\ncan_message: [planner]\nbash: [ls]\n${frontmatter}---\n${prompt}\n`,
+    `---\nrunner: antigravity-cli\nmodel: ${model}\nworkspace: repo\ncan_message: [planner]\nbash: [ls]\n${frontmatter}---\n${prompt}\n`,
   );
 
 beforeEach(async () => {
@@ -252,6 +257,45 @@ function expectStopped(outcomes: TurnOutcome[], msg: { id: string }): void {
 }
 
 describe("AntigravityRunner with a fake agy", () => {
+  it.each([
+    [
+      "the task's effort over the agent's",
+      "gemini-3-pro",
+      "effort: low\n",
+      { effort: "high" as const },
+      "high",
+    ],
+    [
+      "the agent's effort for a task without one",
+      "gemini-3-pro",
+      "effort: low\n",
+      {},
+      "low",
+    ],
+    [
+      "the task's effort beside a model slug naming another",
+      "gemini-4-hydrogen-medium",
+      "",
+      { effort: "high" as const },
+      "high",
+    ],
+  ])("runs a task's turn with %s", async (_name, model, md, extra, effort) => {
+    writeCoder("Prompt.", md, model);
+    const child = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "planner",
+      input: "work",
+      ...extra,
+    });
+    moveTask(store.tasks, child.id, "working");
+    task("work", child.thread);
+    const { dispatcher } = setup({ response: "ok" });
+    await dispatcher.runOnce();
+    const argv = (starts()[0]?.argv ?? []) as string[];
+    expect(argv[argv.indexOf("--model") + 1]).toBe(model);
+    expect(argv[argv.indexOf("--effort") + 1]).toBe(effort);
+  });
+
   it("runs in the worktree, commits a send, and stores steps and tokens without a cost", async () => {
     const { dispatcher, outcomes } = setup({
       steps: [read, ls, push, send],

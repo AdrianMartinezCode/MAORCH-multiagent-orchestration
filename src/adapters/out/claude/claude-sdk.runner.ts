@@ -3,7 +3,10 @@
 // with the gate as an in-process PreToolUse callback and a budget per run.
 
 import { type HookCallback, query } from "@anthropic-ai/claude-agent-sdk";
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type {
+  AgentSpec,
+  Effort,
+} from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { AgentRunner } from "../../../core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
@@ -104,6 +107,7 @@ export class ClaudeSdkRunner implements AgentRunner {
     message: Message,
     agent: AgentFolderReader,
     signal?: AbortSignal,
+    taskEffort?: Effort,
   ): Promise<TurnResult> {
     let turn: OpenTurn | undefined;
     let stream: TurnStream | undefined;
@@ -120,6 +124,7 @@ export class ClaudeSdkRunner implements AgentRunner {
         agent,
         this.tasks,
         this.settings.worktreesDir,
+        taskEffort,
       );
       const { spec, workdir } = prepared;
       turn = this.turns.open({ agent, message, workdir });

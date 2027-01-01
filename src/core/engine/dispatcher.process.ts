@@ -14,6 +14,8 @@ import type { Clock } from "../shared/clock.ts";
 import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
 import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
+import type { FindThreadTaskPort } from "../task/ports/in/find-thread-task.port.ts";
+import { FindThreadTaskQuery } from "../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import { afterTurn } from "./after-turn.ts";
 import type { AgentRunner } from "./agent.runner.ts";
@@ -46,6 +48,8 @@ export type DispatcherDeps = {
   denyTurn: DenyTurnPort;
   releaseTurn: ReleaseTurnPort;
   failTaskRun: FailTaskRunPort;
+  /** The task of a turn's thread, for what it sets for its turns. */
+  findThreadTask: FindThreadTaskPort;
   /** Looked up on every claim, so an agent folder added while running is found. */
   agents: (id: AgentId) => AgentFolderReader | undefined;
   /** Agents with `kind: instantiated`, read on every claim (ADR 0049). Default: none. */
@@ -375,7 +379,10 @@ export class DispatcherProcess {
     const signal = this.deps.cancels?.start(message.id);
     this.delivering++;
     try {
-      const result = await runner.deliver(message, agent, signal);
+      const task = this.deps.findThreadTask.execute(
+        new FindThreadTaskQuery(message.thread),
+      );
+      const result = await runner.deliver(message, agent, signal, task?.effort);
       await afterTurn(agent, message, result);
       return await this.finished(message, result);
     } finally {
