@@ -12,8 +12,8 @@ import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task
 import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
 import {
   parseReactionsBody,
-  type ReactionsBody,
-} from "../../src/features/feedback/adapters/in/http/read-reactions.route.ts";
+  type ReactionsRequest as ReactionsBody,
+} from "../../src/features/feedback/adapters/in/http/reactions.request.ts";
 import { ReadReactionsCommand } from "../../src/features/feedback/commands/read-reactions/read-reactions.command.ts";
 import { ReadReactionsUseCase } from "../../src/features/feedback/commands/read-reactions/read-reactions.use-case.ts";
 import { RecordReactionUseCase } from "../../src/features/feedback/commands/record-reaction/record-reaction.use-case.ts";
