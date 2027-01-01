@@ -1,3 +1,4 @@
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
 import { ListSubtasksQuery } from "../../../task/queries/list-subtasks/list-subtasks.query.ts";
@@ -55,7 +56,8 @@ export class FindRunStepsUseCase implements FindRunStepsPort {
     if (entry) {
       try {
         workflow = this.workflows.workflow(entry.dir);
-      } catch {
+      } catch (err) {
+        if (!(err instanceof AgentConfigError)) throw err;
         // A broken folder has no steps.
       }
     }
@@ -67,7 +69,8 @@ export class FindRunStepsUseCase implements FindRunStepsPort {
         if (entry) {
           try {
             steps = this.workflows.workflowSteps(entry.dir);
-          } catch {
+          } catch (err) {
+            if (!(err instanceof AgentConfigError)) throw err;
             // A broken folder has no steps; the page shows its errors.
           }
         }

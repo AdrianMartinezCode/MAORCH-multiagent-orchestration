@@ -123,6 +123,35 @@ describe("FindWorkflowUseCase", () => {
     expect(got.runs).toMatchObject([{ task: "a", steps: 0 }]);
   });
 
+  it("rethrows an error of workflowSteps() that is not a broken folder's", () => {
+    // With listing errors the count is the only call of workflowSteps().
+    const errors = [{ file: "a.md", message: "bad", dir: "/w/dev-change" }];
+    const workflows = fakeWorkflows(listingOf({ errors }));
+    workflows.workflowSteps.mockImplementation(() => {
+      throw new Error("boom");
+    });
+    // The run steps are stubbed: the count of steps is this query's own read.
+    const own = new FindWorkflowUseCase(
+      listWorkflowTasksOf([]),
+      listSubtasksOf([]),
+      workflows,
+      noKinds,
+      { execute: () => new Map() },
+    );
+    const execute = () => own.execute(new FindWorkflowQuery("dev-change"));
+    expect(execute).toThrow("boom");
+  });
+
+  it("rethrows an error of workflow() that is not a broken folder's", () => {
+    const workflows = fakeWorkflows();
+    workflows.workflow.mockImplementation(() => {
+      throw new Error("boom");
+    });
+    const execute = () =>
+      useCase([], workflows).execute(new FindWorkflowQuery("dev-change"));
+    expect(execute).toThrow("boom");
+  });
+
   it("refuses a name no workflow has", () => {
     const execute = () => useCase().execute(new FindWorkflowQuery("ghost"));
     expect(execute).toThrow(WorkflowNotFoundError);
