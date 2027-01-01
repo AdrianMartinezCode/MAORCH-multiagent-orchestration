@@ -5,7 +5,6 @@ import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
 import { evalsRoutes } from "./adapters/in/http/route.ts";
 import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
-import { EVALS_TEAM_TOOLS } from "./adapters/in/mcp/team-tools.ts";
 import { liveRunsHold, recoverRuns } from "./adapters/in/server/recover.ts";
 import { startLabelling } from "./adapters/in/timer/labelling.ts";
 import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
@@ -35,6 +34,11 @@ import {
   LIST_EVAL_RUNS,
   RUN_EVAL,
 } from "./adapters/in/turn/run.tools.ts";
+import {
+  GET_SCORECARD,
+  GET_SELF_MEASURES,
+  SAMPLE_TASKS,
+} from "./adapters/in/turn/scorecard.tools.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
@@ -122,17 +126,16 @@ export const evals = defineFeature({
     GET_EVAL_ITEM,
     RECORD_FINDING,
     LIST_FINDINGS,
-    // get_scorecard; sample_tasks and list_label_queue; get_calibration and get_self_measures.
-    ...EVALS_TEAM_TOOLS.slice(0, 1),
+    GET_SCORECARD,
     LIST_EVAL_RUNS,
     GET_EVAL_RUN,
     GET_TASK_TRACE,
-    ...EVALS_TEAM_TOOLS.slice(1, 2),
+    SAMPLE_TASKS,
     LIST_LABEL_QUEUE,
     LIST_REPORTS,
     CLOSE_REPORT,
     GET_CALIBRATION,
-    ...EVALS_TEAM_TOOLS.slice(2),
+    GET_SELF_MEASURES,
     CONCLUDE_RUN,
     PROPOSE_CHANGE,
     RUN_EVAL,

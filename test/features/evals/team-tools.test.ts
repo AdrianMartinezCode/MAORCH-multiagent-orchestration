@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import "../../../src/features/evals/index.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
   CONCLUDE_RUN,
   LIST_FINDINGS,
@@ -28,6 +27,11 @@ import {
   LIST_EVAL_RUNS,
   RUN_EVAL,
 } from "../../../src/features/evals/adapters/in/turn/run.tools.ts";
+import {
+  GET_SCORECARD,
+  GET_SELF_MEASURES,
+  SAMPLE_TASKS,
+} from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
 import {
   evalsFacts,
   RUNS_EVALS,
@@ -54,7 +58,9 @@ const as = (role: string) =>
 const tools = [
   RECORD_FINDING,
   LIST_FINDINGS,
-  ...EVALS_TEAM_TOOLS,
+  GET_SCORECARD,
+  SAMPLE_TASKS,
+  GET_SELF_MEASURES,
   LIST_LABEL_QUEUE,
   GET_CALIBRATION,
   LIST_REPORTS,
