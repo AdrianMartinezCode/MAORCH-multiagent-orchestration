@@ -128,9 +128,29 @@ function randomGraph(random: Random): Graph {
     nodes,
     edges: [...edges.values()],
   });
-  for (const { from, on } of back) {
-    const to = random.pick(ids.filter((id) => reaches(id, from)));
-    add({ from, to, on, maxTimes: random.int(1, 3) });
+  // A loop into a join all needs that join on every way from the start to the
+  // edge's source, or to be the source. Other targets may be any ancestor.
+  const joinAll = new Set(
+    nodes.flatMap((n) => (n.kind !== "end" && n.join === "all" ? [n.id] : [])),
+  );
+  const allowed = (all: GraphEdge[], from: string, to: string): boolean =>
+    to === from ||
+    !joinAll.has(to) ||
+    !reachable(
+      all.filter((e) => e.from !== to),
+      "n0",
+    ).has(from);
+  const forward = [...edges.values()];
+  const loops = back.map(({ from, on }) => {
+    const targets = ids.filter(
+      (id) => reaches(id, from) && allowed(forward, from, id),
+    );
+    return { from, on, to: random.pick(targets), maxTimes: random.int(1, 3) };
+  });
+  // Another loop may open a way around a join: such a loop turns to its source.
+  const every = [...forward, ...loops];
+  for (const loop of loops) {
+    add(allowed(every, loop.from, loop.to) ? loop : { ...loop, to: loop.from });
   }
 
   return {
@@ -202,9 +222,9 @@ function returnedBefore(graph: Graph): Map<string, Set<string>> {
         );
         if (!reachable(unreturned, start).has(at)) return true;
         const around = forward.filter((e) => e.from !== x);
-        // Narrower than semantics.md: a branch that a sibling leads into is
-        // not promised. Its join all may drop while the sibling still reaches
-        // `at`, as in s -> a, b; a pass -> b, a fail -> t; b -> t.
+        // Nothing is promised about a node that another branch also leads to.
+        // It may drop while that branch still reaches `at`, as in s -> a, b;
+        // a pass -> b, a fail -> t; b -> t.
         return branches.some(
           ({ to, siblings }) =>
             !siblings.some((other) => reachable(forward, other).has(x)) &&
@@ -246,8 +266,6 @@ type Walk = {
   /** In the order of `run.executions`. */
   readonly past: Past[];
   clock: number;
-  /** Whether the promise of `returned` still holds in this run. */
-  promising: boolean;
   /** Whether it was checked on a node that has something promised. */
   checked: boolean;
 };
@@ -312,7 +330,9 @@ function randomStep(
 
   const edges = run.graph.edges.filter((e) => e.from === node);
   const choices: Decision[] = [{ kind: "again" }, { kind: "skip" }];
-  for (const { to, on } of edges) choices.push({ kind: "take", to, on });
+  for (const on of new Set(edges.map((e) => e.on))) {
+    choices.push({ kind: "take", on });
+  }
   const decision: Decision = random.chance(0.05)
     ? { kind: "end" }
     : random.pick(choices);
@@ -343,13 +363,6 @@ function noteStep(
       .filter((a) => a.from === execution.node)
       .map((a) => a.to);
   }
-  // The owner took one edge of several that go together: nothing is promised.
-  if (decision?.kind === "take") {
-    const together = run.graph.edges.filter(
-      (e) => e.from === execution.node && e.on === decision.on,
-    );
-    if (together.length > 1) walk.promising = false;
-  }
   noteStarts(walk, run);
 }
 
@@ -364,23 +377,21 @@ function checkedStart(walk: Walk, before: WorkflowRun): WorkflowRun {
     return found?.kind !== "end" && found?.join === "all";
   };
 
-  for (const { node, number } of started.filter((s) => byLoop(s.node))) {
+  for (const { node } of started.filter((s) => byLoop(s.node))) {
     for (const e of walk.past) if (reaches(node, e.node)) e.branch = false;
     const stale = run.arrivals.filter(
       (a) => !a.loop && a.from !== undefined && reaches(node, a.from),
     );
     expect(stale, `left over after ${node} started by a loop`).toEqual([]);
-    // A join all that a loop starts first did not wait for its branches.
-    if (joinsAll(node) && number === 1) walk.promising = false;
   }
   for (const { node } of started) {
-    if (byLoop(node)) continue;
-    if (joinsAll(node)) {
+    // A loop starts its target without waiting for branches to arrive again.
+    if (!byLoop(node) && joinsAll(node)) {
       const away = turnedAway(walk, node);
       expect(away, `join all ${node} started, turned away`).toEqual([]);
     }
     const promised = [...(walk.returned.get(node) ?? [])];
-    if (!walk.promising || promised.length === 0) continue;
+    if (promised.length === 0) continue;
     const missing = promised.filter(
       (x) => !run.executions.some((e) => e.node === x && e.state === "ended"),
     );
@@ -404,7 +415,6 @@ function walkRun(seed: number, seen: Seen): void {
     returned: returnedBefore(graph),
     past: [],
     clock: 0,
-    promising: true,
     checked: false,
   };
   let run = checkedStart(walk, startRun(graph, {}));
