@@ -166,7 +166,7 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
   // landed (ADR 0161): the gate reads the landings the task recorded.
   facts(action, ctx) {
     if (asPlugin(action).op !== "register_plugin" || !ctx.task) return {};
-    const { tasks } = ctx.approvals.store;
+    const { tasks } = ctx.store;
     const { landedCheckouts } = pluginMarks(
       tasks.eventsOfType(ctx.task.id, "plugin.landed"),
       tasks.eventsOfType(ctx.task.id, "plugin.registered"),
@@ -191,7 +191,7 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
           // The human approved this land, so the gate lets the same task
           // register this checkout without a second ask (ADR 0161).
           if (ctx.task)
-            ctx.approvals.store.tasks.append(ctx.task.id, "plugin.landed", {
+            ctx.store.tasks.append(ctx.task.id, "plugin.landed", {
               checkout: resolve((a.args as LandArgs).checkout),
               sha: landed.landed,
             });
@@ -200,7 +200,7 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
         case "register_plugin": {
           const plugin = registerOp(String(a.args.repo), registry);
           if (ctx.task)
-            ctx.approvals.store.tasks.append(ctx.task.id, "plugin.registered", {
+            ctx.store.tasks.append(ctx.task.id, "plugin.registered", {
               plugin: plugin.id,
               repo: String(a.args.repo),
             });

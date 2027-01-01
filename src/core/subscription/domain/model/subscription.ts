@@ -1,6 +1,6 @@
 // What outside sessions follow, and how far each was told (ADR 0118).
 
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "../../../task/domain/model/task.ts";
 import { taskRelation } from "../../../task/domain/model/task-relation.ts";
 import { InvalidTargetError } from "../errors/invalid-target.error.ts";

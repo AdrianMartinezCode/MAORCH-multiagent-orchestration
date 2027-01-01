@@ -4,7 +4,7 @@
 // trimmed item as JSON. It is in adapters/ because it reads the rubric files.
 import type { FindAgentPort } from "../../../../../core/agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { judgesEvals } from "../../../app/field.ts";
@@ -17,12 +17,11 @@ type GetEvalItem = { kind: "get_eval_item"; item: string };
 const asItem = (a: FeatureAction) => a as unknown as GetEvalItem;
 
 /** The parts of an item from the store and `<definitions>/evals/rubrics`. */
-const sourceOf = (ctx: ChainContext): ItemSource =>
-  itemSource(ctx.approvals.store, ctx);
+const sourceOf = (ctx: ChainContext): ItemSource => itemSource(ctx.store, ctx);
 
 /** An item's parts from a store, the rubric files and the agents. */
 export function itemSource(
-  store: Pick<ChainContext["approvals"]["store"], "tasks" | "evals">,
+  store: Pick<ChainContext["store"], "tasks" | "evals">,
   {
     projectRoot,
     agents,
@@ -44,11 +43,11 @@ export function itemSource(
 
 /** What the trace reader (app/trace.ts) reads of tasks, steps and runs. */
 export const traceSource = (ctx: ChainContext): TraceSource =>
-  traceSourceOf(ctx.approvals.store);
+  traceSourceOf(ctx.store);
 
 /** The same, from a store. */
 export function traceSourceOf(
-  store: Pick<ChainContext["approvals"]["store"], "tasks" | "evals">,
+  store: Pick<ChainContext["store"], "tasks" | "evals">,
 ): TraceSource {
   const { tasks, evals } = store;
   return {

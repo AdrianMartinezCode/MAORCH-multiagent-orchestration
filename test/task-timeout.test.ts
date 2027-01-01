@@ -5,17 +5,18 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
-import { DEFAULT_TIMEOUT_MS } from "../src/adapters/out/claude/runner.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { GitTaskBranchReader } from "../src/adapters/out/git/git-task-branch.reader.ts";
 import { ensureWorktree, git } from "../src/adapters/out/git/worktree.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { RESUME_NOTE, TURN_TIMEOUT_MS } from "../src/core/app/task-timeout.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import { DEFAULT_TIMEOUT_MS } from "../src/adapters/out/headless/default-timeout.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import {
+  RESUME_NOTE,
+  TURN_TIMEOUT_MS,
+} from "../src/core/task/domain/model/task-timeout.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
@@ -27,13 +28,15 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
   );
 
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import { Task } from "../src/core/task/domain/model/task.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
-import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
+import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
+import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { commitTurn, releaseOrCancelled, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -43,10 +46,14 @@ afterEach(() => h.cleanup());
 
 const TIMEOUT = "claude timed out after 900000 ms";
 
-/** The runner's resume note, read from the module the feature adds. */
+/** The resume note a runner would give, from the task's events. */
 async function noteFor(message: Message) {
-  const { resumeNote } = await import("../src/core/app/task-timeout.ts");
-  return resumeNote(h.store, message);
+  const { resumeNote } = await import(
+    "../src/core/task/domain/model/task-timeout.ts"
+  );
+  const id = Task.idOf(message.thread);
+  const timeouts = id ? h.store.tasks.eventsOfType(id, "run.timeout") : [];
+  return resumeNote(timeouts, message.id);
 }
 
 type Step = (message: Message) => TurnResult;
@@ -101,7 +108,7 @@ function setup(
       return (step as Step)(message);
     },
   };
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store: h.store,
     tasks,

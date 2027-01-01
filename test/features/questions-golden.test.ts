@@ -12,10 +12,12 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { type OpenTurn, TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../../src/core/engine/open-turn.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../../src/main/cli-main.ts";
 import type { Store } from "../../src/ports/store/store.ts";
@@ -30,7 +32,7 @@ import { golden, Masker } from "./golden.ts";
 
 // --- adapter: where each entry point lives ---------------------------------
 /** The questions a native call holds until its turn commits. */
-const heldByCall = (ctx: ActContext) => ctx.questions;
+const heldByCall = (ctx: ToolCallContext) => ctx.questions;
 /** The questions a Claude Code turn holds until it commits. */
 const heldByTurn = (turn: OpenTurn) => turn.questions;
 /** The stored questions. */
@@ -191,7 +193,7 @@ describe("questions golden (before feature modules phase 4)", () => {
     const audit: Parameters<World["auditedStore"]>[0] = [];
     let result: GateResult = ALLOW;
     const gateActions: unknown[] = [];
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const hono = app({
       store: w.auditedStore(audit),
       turns,

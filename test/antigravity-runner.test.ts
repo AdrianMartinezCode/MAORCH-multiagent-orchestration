@@ -13,20 +13,20 @@ import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
-import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { DispatcherProcess } from "../src/core/engine/dispatcher.process.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import {
   CANCELLED,
-  CancelRegistry,
-  cancelThread,
-} from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { antigravityRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
@@ -34,14 +34,14 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
-import { taskApi, taskPorts } from "./support/tasks.ts";
+import { cancelThread, taskApi, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
 let root: string;
 let home: string;
 let store: SqliteStore;
-let turns: TurnRegistry;
+let turns: OpenTurnRegistry;
 let bus: EventBus;
 let server: { close: () => Promise<void> };
 let port: number;
@@ -70,7 +70,7 @@ beforeEach(async () => {
     "---\nmodel: default\ncan_message: [coder]\n---\nPrompt.\n",
   );
   store = new SqliteStore(join(root, "agents.db"));
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   port = await freePort();
   const app = createApp({
@@ -110,28 +110,33 @@ function setup(
     timeoutMs?: number;
     toolWaitMs?: number;
     port?: number;
-    cancels?: CancelRegistry;
+    cancels?: RunningTurnRegistry;
     bin?: string;
   } = {},
 ) {
-  const runner = new AntigravityRunner({
-    store,
-    turns,
-    port: opts.port ?? port,
-    worktreesDir: join(root, "worktrees"),
-    events: bus,
-    tasks: taskPorts(store, bus),
-    bin: opts.bin ?? FAKE,
-    home,
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-    ...(opts.toolWaitMs !== undefined && { toolWaitMs: opts.toolWaitMs }),
-    env: {
-      ...process.env,
-      FAKE_AGY: JSON.stringify({ record: recordFile, ...script }),
+  const { "antigravity-cli": runner } = antigravityRunnerModule(
+    {
+      store,
+      turns,
+      clock: systemClock,
+      events: bus,
+      tasks: taskPorts(store, bus),
     },
-  });
+    {
+      port: opts.port ?? port,
+      worktreesDir: join(root, "worktrees"),
+      bin: opts.bin ?? FAKE,
+      home,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+      ...(opts.toolWaitMs !== undefined && { toolWaitMs: opts.toolWaitMs }),
+      env: {
+        ...process.env,
+        FAKE_AGY: JSON.stringify({ record: recordFile, ...script }),
+      },
+    },
+  );
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, bus),
@@ -215,7 +220,7 @@ const push = { tool: "run_command", args: { CommandLine: "git push" } };
  * 1 ms before `ms` have passed, and the timer of `ms` must then end it.
  */
 async function runPast(
-  dispatcher: Dispatcher,
+  dispatcher: DispatcherProcess,
   ms: number,
   ready: () => boolean,
 ): Promise<void> {
@@ -280,7 +285,7 @@ describe("AntigravityRunner with a fake agy", () => {
         .filter((r) => r.hook === "run_command")
         .map((r) => (r.reply as { decision: string }).decision),
     ).toEqual(["auto_approve", "deny"]);
-    expect(store.steps.forMessage(msg.id)).toEqual(
+    expect(store.turns.steps(msg.id)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "tool_call", name: "Read" }),
         expect.objectContaining({ kind: "tool_call", name: "send_message" }),
@@ -289,7 +294,7 @@ describe("AntigravityRunner with a fake agy", () => {
     expect(committed()).toMatchObject([
       { turn: { agent: "coder", outputText: "All done." } },
     ]);
-    const metrics = store.activity("coder").turns[0]?.metrics;
+    const metrics = store.turnReader.activity("coder").turns[0]?.metrics;
     expect(metrics).toMatchObject({
       inputTokens: 100,
       cachedTokens: 40,
@@ -492,7 +497,7 @@ describe("AntigravityRunner with a fake agy", () => {
     task();
     await dispatcher.runOnce();
     // The last step is the final reply: 100 in, 20 out, 40 read from the cache.
-    expect(store.activity("coder").turns[0]?.metrics).toMatchObject({
+    expect(store.turnReader.activity("coder").turns[0]?.metrics).toMatchObject({
       inputTokens: 18643,
       outputTokens: 101,
       cachedTokens: 17040,
@@ -504,7 +509,7 @@ describe("AntigravityRunner with a fake agy", () => {
     const { dispatcher } = setup({ usage: false });
     task();
     await dispatcher.runOnce();
-    const metrics = store.activity("coder").turns[0]?.metrics;
+    const metrics = store.turnReader.activity("coder").turns[0]?.metrics;
     expect(metrics).toMatchObject({
       inputTokens: 0,
       cachedTokens: 0,
@@ -518,18 +523,18 @@ describe("AntigravityRunner with a fake agy", () => {
     const msg = task();
     await dispatcher.runOnce();
     expect(
-      store.steps.forMessage(msg.id).filter((s) => s.kind === "model_call"),
+      store.turns.steps(msg.id).filter((s) => s.kind === "model_call"),
     ).toMatchObject([{ text: "Done." }]);
   });
 
   it("clears the session of a conversation agy does not know, then starts anew", async () => {
-    store.saveSession("coder", "t1", { id: "gone", promptHash: null });
+    store.sessions.save("coder", "t1", { id: "gone", promptHash: null });
     const { dispatcher, outcomes } = setup({ unknown: true });
     task();
     await dispatcher.runOnce();
     expect(outcomes[0]?.status).toBe("released");
     expect(outcomes[0]?.error).toContain('conversation "gone" not found');
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
     await dispatcher.runOnce();
     expect(outcomes[1]).toMatchObject({ status: "done" });
     expect(starts()[1]?.argv).not.toContain("--conversation");
@@ -609,7 +614,7 @@ describe("AntigravityRunner with a fake agy", () => {
     const { dispatcher } = setup();
     task("first");
     await dispatcher.runOnce();
-    const session = store.getSession("coder", "t1");
+    const session = store.sessions.find("coder", "t1");
     expect(session).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -638,7 +643,7 @@ describe("AntigravityRunner with a fake agy", () => {
   });
 
   it("clears the session when a resumed run fails before init", async () => {
-    store.saveSession("coder", "t1", { id: "gone", promptHash: null });
+    store.sessions.save("coder", "t1", { id: "gone", promptHash: null });
     const { dispatcher, outcomes } = setup({
       init: false,
       result: "none",
@@ -648,7 +653,7 @@ describe("AntigravityRunner with a fake agy", () => {
     await dispatcher.runOnce();
     expect(outcomes[0]?.status).toBe("released");
     expect(starts()[0]?.argv).toContain("gone");
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
   });
 
   it("never spawns agy when the preflight fails, and retries as usual", async () => {
@@ -788,7 +793,7 @@ describe("AntigravityRunner with a fake agy", () => {
   }, 30_000);
 
   it("stops a running turn when the human cancels its thread; its send never commits", async () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const { dispatcher, outcomes } = setup(
       { steps: [send, { sleep: 8000 }] },
       { cancels },
@@ -886,11 +891,11 @@ describe("AntigravityRunner on agy errors", () => {
 
   it("keeps the stored session on an unknown model", async () => {
     const session = { id: "kept", promptHash: null };
-    store.saveSession("coder", "t1", session);
+    store.sessions.save("coder", "t1", session);
     const { dispatcher } = setup(unknownModel);
     task();
     await dispatcher.runOnce();
-    expect(store.getSession("coder", "t1")).toMatchObject(session);
+    expect(store.sessions.find("coder", "t1")).toMatchObject(session);
   });
 
   it.each([

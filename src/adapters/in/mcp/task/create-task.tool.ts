@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
 import { taskResponse } from "../../../../core/engine/task-tools/task.response.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { CreateFollowedTaskCommand } from "../../../../core/subscription/commands/create-followed-task/create-followed-task.command.ts";
 import { WaitForTaskQuery } from "../../../../core/task/queries/wait-for-task/wait-for-task.query.ts";
 import type {

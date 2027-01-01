@@ -14,7 +14,7 @@ Same method as [E2](e2-task.md) to [E6](e6-gate.md). No behaviour change. The co
 
 ## `core/shared`
 
-`caller.ts`, `all-of.ts`, `live-event.ts` (`LiveEvent`, `LiveEventBody`), `clock.ts`, `id.generator.ts`, `event.publisher.ts`, `event.subscriber.ts`. `Transactional` becomes `UnitOfWork`, which exists already.
+`caller.ts`, `all-of.ts`, `live-event.ts` (`LiveEvent`, `LiveEventBody`), `clock.ts`, `id.generator.ts`, `event.publisher.ts`, `event.subscriber.ts`. `Transactional` goes as its callers move to `UnitOfWork`, which exists already; the last ones are features (E8).
 
 ## `core/turn`
 
@@ -47,9 +47,10 @@ Same method as [E2](e2-task.md) to [E6](e6-gate.md). No behaviour change. The co
 | New | From |
 | --- | --- |
 | `dispatcher.process.ts`, `watchdog.process.ts` | `dispatcher.ts`, `watchdog.ts`, `task-timeout.ts` |
-| `running-turns.ts` | `CancelRegistry` |
-| `open-turns.ts` | `TurnRegistry` (`turns.ts`) |
-| `commit-turn/`, `release-turn/`, `cancel-thread/` | `commit.ts`, `runners/release.ts`, `cancel.ts` |
+| `running-turn.registry.ts` | `CancelRegistry` |
+| `open-turn.registry.ts`, `open-turn.ts` | `TurnRegistry` (`turns.ts`) |
+| `entity-use-cases.ts` | what an entry point or a turn is given, from `act.ts` |
+| `commit-turn/`, `release-turn/`, `cancel-thread/`, `stop-task/` | `commit.ts`, `runners/release.ts`, `cancel.ts` |
 | `tool-call/`: the stages, the chain, one file per step; `run-tool-call` | `act.ts`, `chain/*`, `tools.ts`, `code-tool.ts`, `capability-tool.ts` |
 | `runners/native.runner.ts`, `runners/code.runner.ts`, `turn-context.ts` | `loop.ts`, `runners/*`, `context.ts` |
 | `when-free.ts` | the same |
@@ -64,13 +65,14 @@ The Claude and Antigravity runners stay in `adapters/out`, behind `AgentRunner`:
 
 | # | Slice | After |
 | --- | --- | --- |
-| 0 | Moves and renames by script: `shared`, `emit` to `publish`, `Ids` to `IdGenerator`, `Transactional` to `UnitOfWork`, the domain files | E6 |
+| 0 | Moves and renames by script: `shared`, `emit` to `publish`, `Ids` to `IdGenerator`, the domain files | E6 |
 | 1 | `core/model` and `adapters/out/models` | 0 |
 | 2 | `core/turn`: repositories, reader, queries and their routes | 0 |
 | 3 | `commit-turn`, `release-turn`, `cancel-thread`, the running and the open turns | 1, 2 |
-| 4 | The tool-call chain: a context of use cases, one file per step, the entry points of a turn's tools | 3 |
-| 5 | The native, code, Claude and Antigravity runners | 4 |
-| 6 | The dispatcher and the watchdog | 4 |
+| 4a | The tool-call chain: one file per step, a context of use cases | 3 |
+| 4b | `run-tool-call`, `decide-tool-use` and the entry points of a turn's tools | 4a |
+| 5 | The native, code, Claude and Antigravity runners | 4b |
+| 6 | The dispatcher and the watchdog | 4b |
 
 1 and 2 run in parallel, then 5 and 6.
 

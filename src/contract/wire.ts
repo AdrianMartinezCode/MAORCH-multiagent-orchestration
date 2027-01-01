@@ -2,22 +2,17 @@
 // The page imports server types only from src/contract/.
 
 export type {
-  CatalogView,
-  NameKind,
-} from "../core/app/models/catalog.ts";
-export type {
-  LiveEvent,
-  LiveEventBody,
-  LiveTurn,
-} from "../core/domain/events.ts";
-export type { TurnMetrics } from "../core/domain/metrics.ts";
-export type {
   GraphEdge,
   GraphNode,
   Subconversation,
   ThreadGraph,
 } from "../core/message/domain/model/thread-graph.ts";
+export type { CatalogView } from "../core/model/domain/model/model-catalog.ts";
+export type { NameKind } from "../core/model/domain/model/model-name.ts";
+export type { LiveEvent, LiveEventBody } from "../core/shared/live-event.ts";
 export type { InstanceMetrics } from "../core/turn/domain/model/instance-metrics.ts";
+export type { LiveTurn } from "../core/turn/domain/model/live-turn.ts";
+export type { TurnMetrics } from "../core/turn/domain/model/turn-metrics.ts";
 
 import type { MemoryView } from "../features/memory/app/view.ts";
 
@@ -45,8 +40,6 @@ export type {
 } from "../core/app/queries/verification-loop-runs.ts";
 export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
-export type { TurnStep } from "../core/domain/steps.ts";
-export type { Attempt } from "../core/domain/turn.ts";
 export type {
   LoopFile,
   LoopSettings,
@@ -57,6 +50,7 @@ export type {
   StoredMessage,
 } from "../core/message/domain/model/message.ts";
 export type { ThreadSummary } from "../core/message/domain/model/thread.ts";
+export type { Attempt } from "../core/model/domain/model/model-call.ts";
 export type { Question } from "../core/question/domain/model/question.ts";
 export type { Task } from "../core/task/domain/model/task.ts";
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
@@ -65,6 +59,7 @@ export type {
   SubagentRun,
   SubagentUse,
 } from "../core/turn/domain/model/subagent.ts";
+export type { TurnStep } from "../core/turn/domain/model/turn-step.ts";
 // The adaptive kind's plan view (ADR 0120).
 export type {
   AdaptiveKindView,

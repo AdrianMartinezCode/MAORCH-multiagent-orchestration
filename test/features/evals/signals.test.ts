@@ -380,7 +380,7 @@ describe("reportSignals: dedupe and the daily cap", () => {
       tasks: taskPorts(store),
       ...projectDeps(fsProject(AGENTS)),
       ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
-      events: { emit: () => {} },
+      events: { publish: () => {} },
       clock: { now: () => now, every: () => () => {} },
     }) as unknown as FeatureDeps;
 

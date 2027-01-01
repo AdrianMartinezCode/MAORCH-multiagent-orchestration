@@ -11,7 +11,10 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { agentToolSpecs, toAction } from "../src/core/app/tools.ts";
+import {
+  agentToolSpecs,
+  toAction,
+} from "../src/core/engine/tool-call/bus-tools.ts";
 import {
   type PlanAction,
   runPlanTool,

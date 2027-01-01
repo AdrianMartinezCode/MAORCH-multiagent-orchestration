@@ -2,14 +2,12 @@
 // and the ledger that holds every tool step against the hook's decisions
 // (docs/plan/antigravity-cli/spec.md, fail-closed layer 4). agy can silently
 // never load our hook, so a step without an allow decision stops the turn.
-import type { OpenTurn } from "../../../core/app/turns.ts";
-import {
-  MetricsTracker,
-  type TurnMetrics,
-} from "../../../core/domain/metrics.ts";
-import type { TurnStep } from "../../../core/domain/steps.ts";
-import type { EventPublisher } from "../../../ports/events.ts";
-import type { SessionRepo } from "../../../ports/store/session.ts";
+import type { OpenTurn } from "../../../core/engine/open-turn.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import { MetricsTracker } from "../../../core/turn/domain/model/metrics-tracker.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
+import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { throttle } from "../headless/throttle.ts";
 import { type RunFiles, runFilesUnchanged } from "./run-files.ts";
 import type { AgyEvent, AgyUsage } from "./stream.ts";
@@ -41,8 +39,8 @@ export class AgyTurnStream {
   constructor(
     private readonly turn: OpenTurn,
     private readonly deps: {
-      store: Pick<SessionRepo, "saveSession">;
-      events?: EventPublisher;
+      sessions: Pick<SessionRepository, "save">;
+      events: EventPublisher | undefined;
     },
     private readonly opts: {
       files: RunFiles;
@@ -54,7 +52,7 @@ export class AgyTurnStream {
   ) {
     this.live = throttle(
       () =>
-        deps.events?.emit({
+        deps.events?.publish({
           type: "turn_metrics",
           agent: turn.agent.id,
           messageId: turn.message.id,
@@ -75,14 +73,10 @@ export class AgyTurnStream {
     this.stop = stop;
     if (event.kind === "init") {
       this.sawInit = true;
-      this.deps.store.saveSession(
-        this.turn.agent.id,
-        this.turn.message.thread,
-        {
-          id: event.conversationId,
-          promptHash: this.opts.promptHash,
-        },
-      );
+      this.deps.sessions.save(this.turn.agent.id, this.turn.message.thread, {
+        id: event.conversationId,
+        promptHash: this.opts.promptHash,
+      });
       if (this.opts.model) this.tracker.served(this.opts.model);
     } else if (event.kind === "text") {
       if (event.usage) this.usage(event.usage, event.stepIndex);
@@ -216,7 +210,7 @@ export class AgyTurnStream {
       this.textStep = stepIndex;
       this.reply = { kind: "model_call", round: ++this.round, text: "" };
       this.turn.steps.push(this.reply);
-      this.deps.events?.emit({
+      this.deps.events?.publish({
         type: "model_call",
         agent: this.turn.agent.id,
         messageId: this.turn.message.id,

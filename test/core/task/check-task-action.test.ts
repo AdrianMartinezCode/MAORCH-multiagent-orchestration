@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
 import type { Action } from "../../../src/core/gate/domain/model/action.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
 import { CheckTaskActionQuery } from "../../../src/core/task/queries/check-task-action/check-task-action.query.ts";

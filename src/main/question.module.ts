@@ -14,8 +14,8 @@ import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pe
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
 import { CheckAnswerTrustUseCase } from "../core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";

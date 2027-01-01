@@ -1,0 +1,39 @@
+import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
+import { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
+import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
+import type { ModelsConfig } from "../core/model/domain/model/models-config.ts";
+import type { FindModelKindPort } from "../core/model/ports/in/find-model-kind.port.ts";
+import type { GetModelCatalogPort } from "../core/model/ports/in/get-model-catalog.port.ts";
+import type { ModelCatalogReader } from "../core/model/ports/out/model-catalog.reader.ts";
+import { FindModelKindUseCase } from "../core/model/queries/find-model-kind/find-model-kind.use-case.ts";
+import { GetModelCatalogUseCase } from "../core/model/queries/get-model-catalog/get-model-catalog.use-case.ts";
+import type { Clock } from "../core/shared/clock.ts";
+
+/** The configured catalog over OpenAI-compatible clients, built on first use. */
+export function modelCatalog(
+  config: ModelsConfig,
+  clock: Clock,
+  env: NodeJS.ProcessEnv = process.env,
+): CatalogModelGatewayFactory {
+  return new CatalogModelGatewayFactory(config, clock, env, openaiModelFactory);
+}
+
+/** `modelCatalog` of a models file, `config/models.json` by default. */
+export function modelCatalogOf(
+  file: string | undefined,
+  clock: Clock,
+  env?: NodeJS.ProcessEnv,
+): CatalogModelGatewayFactory {
+  return modelCatalog(loadModelsConfig(file), clock, env);
+}
+
+/** The model queries over a catalog. */
+export function modelModule({ catalog }: { catalog: ModelCatalogReader }): {
+  getModelCatalog: GetModelCatalogPort;
+  findModelKind: FindModelKindPort;
+} {
+  return {
+    getModelCatalog: new GetModelCatalogUseCase(catalog),
+    findModelKind: new FindModelKindUseCase(catalog),
+  };
+}

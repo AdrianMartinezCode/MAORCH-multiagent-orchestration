@@ -1,5 +1,5 @@
 // The task feed: the milestone lines a caller reads about its tasks.
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "../../domain/model/task.ts";
 import { milestoneLine } from "../../domain/model/task-milestone.ts";
 import { taskRelation } from "../../domain/model/task-relation.ts";

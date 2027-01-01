@@ -6,7 +6,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import type { Subscriber } from "../../../core/subscription/domain/model/subscription.ts";
 import type { FeatureDeps } from "../../../features/feature-deps.ts";

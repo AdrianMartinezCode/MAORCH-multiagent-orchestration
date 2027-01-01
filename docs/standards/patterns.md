@@ -17,7 +17,7 @@ export interface UseCase<Input, Output> {
 - The input is always **one** object: a `Command` if it changes something (an audit row counts), a `Query` if it only reads.
 - A use case throws a `DomainError` when it refuses. It never returns an error value.
 - `Output` is a `Promise` only when the work waits for something.
-- Commands and queries carry data only: no functions, no ports. The one exception is `signal`, an `AbortSignal`, on one that waits.
+- Commands and queries carry data only: no functions, no ports. Two exceptions: `signal`, an `AbortSignal`, on one that waits; and the engine's `RunToolCallCommand` and `DecideToolUseCommand`, which carry the live turn they act on (its agent folder, its tools, its capability session), because it exists only inside that turn and they write into it, and the sink that records what the call was granted.
 - A query returns entities, or a type of the domain. The shape an API shows (`task_id`, `cost_usd`) is a `Response`, made at the edge.
 - A use case asks for no more than it uses: `Pick<TaskRepository, "get" | "chain">` when it needs two methods of many. The samples here show the whole port to stay short.
 - The in port gives this shape a name, so others depend on it and not on the class:
@@ -176,7 +176,7 @@ MCP tools use the same idea; `z.toJSONSchema()` gives the tool's input schema, s
 
 ## Entry point
 
-Parse, execute, answer. No `try`/`catch`. Entry points know in ports only: a route that needs data the core has asks a query for it, never a repository. One use case does the work; a second call may only read what the answer shows.
+Parse, execute, answer. No `try`/`catch`. Entry points know in ports only: a route that needs data the core has asks a query for it, never a repository. One use case does the work; a second call may only read: what the answer shows, or that the thing asked for exists (the query refuses it). The entry points a running turn calls (`POST /gate`, the turn's MCP server) also look up their token in `OpenTurnRegistry`.
 
 ```ts
 // adapters/in/http/task/create-task.route.ts

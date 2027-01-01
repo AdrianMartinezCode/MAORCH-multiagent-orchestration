@@ -1,10 +1,10 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { CheckThreadBusyPort } from "../../../message/ports/in/check-thread-busy.port.ts";
 import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
 import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy/check-thread-busy.query.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
 import { stoppedRun } from "../../domain/model/task-run.ts";
@@ -99,6 +99,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       return out.notice;
     });
     this.announceEndedThreads.execute(new AnnounceEndedThreadsCommand(ended));
-    if (notice) this.events.emit({ type: "message_queued", message: notice });
+    if (notice)
+      this.events.publish({ type: "message_queued", message: notice });
   }
 }

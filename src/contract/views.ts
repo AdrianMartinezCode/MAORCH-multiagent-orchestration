@@ -5,10 +5,10 @@ import type { AgentId } from "../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { WorkflowRunView } from "../core/app/queries/workflow-runs.ts";
 import type { Approval } from "../core/approval/domain/model/approval.ts";
-import type { LiveTurn } from "../core/domain/events.ts";
 import type { WorkflowKind } from "../core/domain/workflows/kinds/index.ts";
 import type { WorkflowStep } from "../core/domain/workflows/listing.ts";
-import type { AgentActivity } from "../ports/store/agent-activity.ts";
+import type { AgentActivity } from "../core/turn/domain/model/agent-activity.ts";
+import type { LiveTurn } from "../core/turn/domain/model/live-turn.ts";
 
 /** One instance worktree of an instantiated Claude agent (ADR 0051). */
 export type InstanceInfo = {

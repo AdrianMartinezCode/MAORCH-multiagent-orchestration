@@ -1,7 +1,7 @@
 // The body of `POST /external/subscriptions`. Lenient: only a bad `session` is
 // refused; entries of the wrong shape are dropped.
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { ClaimSubscriptionsCommand } from "../../../../core/subscription/commands/claim-subscriptions/claim-subscriptions.command.ts";
 import { isSessionId } from "../../../../core/subscription/domain/model/subscription.ts";
 import { wrongShape } from "../error.mapper.ts";

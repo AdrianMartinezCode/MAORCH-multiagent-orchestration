@@ -9,21 +9,25 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { CodeRunner } from "../src/core/app/runners/code.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { DispatcherProcess } from "../src/core/engine/dispatcher.process.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import {
+  codeRunnerModule,
+  dispatcherProcess,
+} from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
 let store: SqliteStore;
 let events: LiveEvent[];
-let dispatcher: Dispatcher;
+let dispatcher: DispatcherProcess;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "code-runner-"));
@@ -39,29 +43,31 @@ beforeEach(() => {
   events = [];
   bus.subscribe((e) => events.push(e));
   const { gate } = prolog(agentsDir);
-  dispatcher = new Dispatcher({
+  dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: {
-      code: new CodeRunner({
-        ids: systemIds,
-        clock: systemClock,
-        store,
-        gate,
-        approvals: approvalApi({ store, events: bus }),
-        ...projectDeps(fsProject(agentsDir)),
-        events: bus,
-        tasks: taskApi({
+      ...codeRunnerModule(
+        withToolCalls({
+          ids: systemIds,
+          clock: systemClock,
           store,
           gate,
-          project: fsProject(agentsDir),
-          clock: systemClock,
+          approvals: approvalApi({ store, events: bus }),
+          ...projectDeps(fsProject(agentsDir)),
           events: bus,
-          ...hostPorts,
+          tasks: taskApi({
+            store,
+            gate,
+            project: fsProject(agentsDir),
+            clock: systemClock,
+            events: bus,
+            ...hostPorts,
+          }),
         }),
-      }),
+      ),
     },
     gate,
     events: bus,
@@ -144,7 +150,7 @@ describe("runner: code (ADR 0084)", () => {
     expect((finished as { output: string }).output).toMatch(
       /^sent to lead \| .*can_message/,
     );
-    expect(store.steps.forMessage(trigger.id).map((s) => s.kind)).toEqual([
+    expect(store.turns.steps(trigger.id).map((s) => s.kind)).toEqual([
       "tool_call",
       "tool_call",
     ]);

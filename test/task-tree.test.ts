@@ -2,9 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskRelation } from "../src/core/task/domain/model/task-relation.ts";
 import { ListTasksQuery } from "../src/core/task/queries/list-tasks/list-tasks.query.ts";
@@ -13,7 +13,7 @@ import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { applyChanges, taskPorts } from "./support/tasks.ts";
+import { applyChanges, cancelThread, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -92,7 +92,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
 
   it("the human cancelling a thread stops the tasks below and aborts their turns", () => {
     tree();
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const [running] = h.store.threadMessages("task:t_aa");
     const signal = cancels.start(running?.id as string);
     const events = new EventBus();
@@ -100,7 +100,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
     cancelThread(
-      { store: h.store, tasks: taskPorts(h.store, events), cancels, events },
+      { store: h.store, tasks: taskPorts(h.store, events), cancels },
       "task:t_a",
     );
     expect(state("t_a")).toBe("canceled");
@@ -200,11 +200,15 @@ describe("cancelling a task tree (ADR 0090)", () => {
   });
 
   it("the registry aborts turns of every thread_cancelled event", () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const events = new EventBus();
     cancels.follow(events);
     const signal = cancels.start("m1");
-    events.emit({ type: "thread_cancelled", thread: "t", messageIds: ["m1"] });
+    events.publish({
+      type: "thread_cancelled",
+      thread: "t",
+      messageIds: ["m1"],
+    });
     expect(signal.aborted).toBe(true);
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
-import { CancelRegistry } from "../../../src/core/app/cancel.ts";
+import { RunningTurnRegistry } from "../../../src/core/engine/running-turn.registry.ts";
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { ChangeTasksCommand } from "../../../src/core/task/commands/change-tasks/change-tasks.command.ts";
 import { ChangeTasksUseCase } from "../../../src/core/task/commands/change-tasks/change-tasks.use-case.ts";
@@ -10,7 +10,7 @@ import { FakeClock } from "../fakes/fake-clock.ts";
 describe("ChangeTasksUseCase", () => {
   it("applies in the unit of work, then aborts and announces cancelled before queued", async () => {
     const calls: unknown[] = [];
-    const cancels = new CancelRegistry(new FakeClock());
+    const cancels = new RunningTurnRegistry(new FakeClock());
     cancels
       .start("m0")
       .addEventListener("abort", () => calls.push("m0 aborted"));

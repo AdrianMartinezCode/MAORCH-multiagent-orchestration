@@ -1,0 +1,42 @@
+// What the plugin tools read from a call's context (ADR 0160): the registry's
+// inputs and the task of the trigger's thread. One mapping for the external
+// server, native and code turns and the agentbus endpoint.
+
+import type { PluginRoot } from "../../plugin/domain/model/plugin-root.ts";
+import type { Clock } from "../../shared/clock.ts";
+import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { Task } from "../../task/domain/model/task.ts";
+import type { PluginsEnv, TaskContext } from "./tool-call-context.ts";
+
+/** What a server has that the registry's inputs come from. */
+export type PluginsEnvSource = {
+  pluginsFile?: string | undefined;
+  projectRoot: PluginRoot;
+  store: PluginsEnv["store"];
+  tasks: PluginsEnv["tasks"];
+  /** The server's clock. */
+  clock: Clock;
+  events?: EventPublisher | undefined;
+};
+
+/** The registry's inputs, or undefined on a server with no registry file. */
+export function pluginsEnv(from: PluginsEnvSource): PluginsEnv | undefined {
+  if (from.pluginsFile === undefined) return undefined;
+  return {
+    file: from.pluginsFile,
+    serverRoot: from.projectRoot.serverRoot,
+    store: from.store,
+    tasks: from.tasks,
+    clock: from.clock,
+    ...(from.events && { events: from.events }),
+  };
+}
+
+/** A thread's task as a call sees it, with the workspace stored at create time. */
+export function taskContextOf(task: Task | null): TaskContext | undefined {
+  if (!task) return undefined;
+  return {
+    id: task.id,
+    ...(task.workspace && { workspace: task.workspace }),
+  };
+}

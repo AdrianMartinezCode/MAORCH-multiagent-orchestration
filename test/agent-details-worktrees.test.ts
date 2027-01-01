@@ -28,8 +28,10 @@ beforeEach(async () => {
     agentsDir: join(root, "agents"),
     rulesDir: RULES_DIR,
     port: 0,
-    models: () => {
-      throw new Error("no model calls in this test");
+    models: {
+      get: () => {
+        throw new Error("no model calls in this test");
+      },
     },
     claude: { worktreesDir: join(root, "elsewhere") },
   });

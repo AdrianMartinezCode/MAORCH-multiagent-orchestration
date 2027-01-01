@@ -1,7 +1,7 @@
-import type { ApprovalUseCases } from "../../../../core/app/act.ts";
 import { CheckApprovalGrantQuery } from "../../../../core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
 import { ListApprovalsQuery } from "../../../../core/approval/queries/list-approvals/list-approvals.query.ts";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { ApprovalUseCases } from "../../../../core/engine/entity-use-cases.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import type { ExternalTool } from "../../../../features/types.ts";
 import { approvalResponse } from "./approval.response.ts";
 

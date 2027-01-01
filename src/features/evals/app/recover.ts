@@ -2,7 +2,7 @@
 // it. When the server starts, a run of this host whose process is gone will never
 // finish, so it is marked `interrupted`. A live pid, another host's run and a run
 // from before v21 (no pid) are left alone.
-import type { Clock } from "../../../ports/clock.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
 export type RecoverDeps = {

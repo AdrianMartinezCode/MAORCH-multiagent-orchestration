@@ -16,7 +16,7 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -30,7 +30,7 @@ const RUN = "/tmp/agentbus-agy-x1";
 let root: string;
 let wt: string;
 let store: SqliteStore;
-let turns: TurnRegistry;
+let turns: OpenTurnRegistry;
 let app: Hono;
 let dirs: { coder: string; agy: string };
 
@@ -54,7 +54,7 @@ beforeEach(() => {
       `runner: antigravity-cli\nmodel: gemini-3-pro\n${FIELDS}`,
     ),
   };
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   app = createApp({
     ids: systemIds,
     clock: systemClock,

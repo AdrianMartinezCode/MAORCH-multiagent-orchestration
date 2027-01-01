@@ -2,8 +2,8 @@
 // words of each line.
 
 import { Approval } from "../../../approval/domain/model/approval.ts";
-import type { Caller } from "../../../domain/caller.ts";
 import type { Question } from "../../../question/domain/model/question.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { TaskEvent } from "../../../task/domain/model/task-event.ts";
 import type { SubscriberState } from "./subscription.ts";

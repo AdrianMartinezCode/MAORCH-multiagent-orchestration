@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, describe, it } from "vitest";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import type { LiveEvent } from "../../src/core/domain/events.ts";
+import type { LiveEvent } from "../../src/core/shared/live-event.ts";
 import type { LogRow } from "../../src/ports/store/log.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text, toolCall } from "../harness.ts";

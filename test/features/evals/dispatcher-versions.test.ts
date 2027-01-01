@@ -1,7 +1,7 @@
 // Labelling across rubric versions: CURRENT is the loaded rubric's version, SHA
 // and OLDER are earlier ones.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ChainContext } from "../../../src/core/app/chain/types.ts";
+import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import {
   SUBMIT_LABEL,
   setLabelDeps,
@@ -158,7 +158,7 @@ describe("submit_label from a job at an older version", () => {
     const ctx = {
       spec: { id: "eval-labeller", labelsEvals: true },
       trigger: { thread: "task:t_label" },
-      approvals: { store },
+      store,
       agents,
       projectRoot,
       ids,

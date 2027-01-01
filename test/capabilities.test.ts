@@ -19,12 +19,12 @@ import {
   claudeArgs,
   claudeSystemPrompt,
 } from "../src/adapters/out/claude/args.ts";
-import { sdkOptions } from "../src/adapters/out/claude/sdk-runner.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 import { parseAgentConfig } from "../src/core/agent/domain/model/agent-config.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { StdioServer } from "../src/core/agent/domain/model/capability.ts";
-import type { OpenTurn } from "../src/core/app/turns.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
 import { registry } from "../src/features/registry.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 

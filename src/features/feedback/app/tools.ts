@@ -3,7 +3,7 @@
 // record the outcome. Gated as `feedback(Op)` and `amend_memory(...)`.
 
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
-import type { ToolSpec } from "../../../core/domain/tool.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import type { MemoryScope } from "../../memory/app/act.ts";
 import { noteText } from "../../memory/app/files.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
@@ -156,7 +156,7 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
   term: (action) => feedbackTerm(asFeedback(action)),
   prepare(action, ctx) {
     const ready = prepareFeedbackAction(
-      ctx.approvals.store,
+      ctx.store,
       asFeedback(action),
       ctx.trigger.thread,
     );
@@ -165,7 +165,7 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
   // Written at once, like memory; a replayed note is "already saved" (ADR 0126).
   execute: (action, ctx) =>
     runFeedbackTool(asFeedback(action), {
-      store: ctx.approvals.store,
+      store: ctx.store,
       tasks: ctx.tasks,
       agent: ctx.spec.id,
       thread: ctx.trigger.thread,

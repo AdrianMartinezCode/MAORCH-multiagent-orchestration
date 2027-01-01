@@ -7,8 +7,8 @@
 
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import { LoadTeamsQuery } from "../../../../../core/agent/queries/load-teams/load-teams.query.ts";
-import type { ChainContext } from "../../../../../core/app/chain/types.ts";
 import { ListRejectedApprovalsQuery } from "../../../../../core/approval/queries/list-rejected-approvals/list-rejected-approvals.query.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { APPROVED_RULE } from "../../../../../core/gate/domain/model/approved-rule.ts";
 import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
@@ -523,7 +523,7 @@ function sinceOf(
 const json = (v: unknown) => JSON.stringify(v);
 
 function read(action: EvalRead | ListFindings, ctx: ChainContext): string {
-  const evals = ctx.approvals.store.evals;
+  const evals = ctx.store.evals;
   const since = sinceOf(action.since, ctx.clock.now());
   if ("error" in since) return `error: ${since.error}`;
   if (action.op === "findings") {
@@ -615,7 +615,7 @@ function execute(
   approved: boolean,
 ): string {
   const a = asTeam(action);
-  const evals = ctx.approvals.store.evals;
+  const evals = ctx.store.evals;
   switch (a.kind) {
     case "eval_read":
       return read(a, ctx);
@@ -657,7 +657,7 @@ function execute(
           taskState: (id) =>
             ctx.taskOps.some((op) => op.op === "create" && op.id === id)
               ? "submitted"
-              : ctx.approvals.store.tasks.get(id)?.state,
+              : ctx.store.tasks.get(id)?.state,
         },
         a,
         {
@@ -733,7 +733,7 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
   },
   ...(s.name === "propose_change" && {
     prepare(action: FeatureAction, ctx: ChainContext) {
-      const store = ctx.approvals.store.evals;
+      const store = ctx.store.evals;
       const dir = ctx.projectRoot.definitionsDir;
       const ready = prepareProposeChange(asTeam(action) as ProposeChange, {
         teams: ctx.agents.loadTeams.execute(new LoadTeamsQuery()).teams,

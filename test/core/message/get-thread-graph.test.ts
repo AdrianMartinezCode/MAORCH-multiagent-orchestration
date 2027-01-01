@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import type { TurnStep } from "../../../src/core/domain/steps.ts";
 import { ThreadNotFoundError } from "../../../src/core/message/domain/errors/thread-not-found.error.ts";
 import { threadGraph } from "../../../src/core/message/domain/model/thread-graph.ts";
 import { GetThreadGraphQuery } from "../../../src/core/message/queries/get-thread-graph/get-thread-graph.query.ts";
 import { GetThreadGraphUseCase } from "../../../src/core/message/queries/get-thread-graph/get-thread-graph.use-case.ts";
+import type { TurnStep } from "../../../src/core/turn/domain/model/turn-step.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { InMemoryThreadReader } from "../fakes/in-memory-thread.reader.ts";
 import { refusal } from "../fakes/refusal.ts";
@@ -28,7 +28,7 @@ const graphing = () => {
   const threads = new InMemoryThreadReader();
   threads.messages.push(...messages);
   return new GetThreadGraphUseCase(threads, {
-    subagentSteps: (id) => (id === "m2" ? explore : []),
+    execute: ({ messageId }) => (messageId === "m2" ? explore : []),
   });
 };
 

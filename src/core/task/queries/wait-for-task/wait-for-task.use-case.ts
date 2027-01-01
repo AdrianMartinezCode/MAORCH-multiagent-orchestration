@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { Task } from "../../domain/model/task.ts";
 import { clampWait } from "../../domain/model/task-wait.ts";
 import type { GetTaskPort } from "../../ports/in/get-task.port.ts";
