@@ -81,17 +81,17 @@ export type LabelTask = {
 /**
  * What today's labelling may still come to: what the tasks that ended cost
  * (`spentUsd`, counted from `since`), and the whole budget of each one still
- * running (never its cost as well). `running` are the jobs' tasks that did not
- * end.
+ * running (never its cost as well). `tasks` are those of the jobs.
  */
 export function committedUsd(
   spentUsd: number,
-  tasks: readonly Omit<LabelTask, "final" | "error">[],
+  tasks: readonly Omit<LabelTask, "error">[],
   since: string,
   taskUsd: number,
 ): number {
   let usd = spentUsd;
   for (const task of tasks) {
+    if (task.final) continue;
     if (task.createdAt >= since) usd -= task.costUsd;
     usd += Math.max(task.budgetUsd ?? taskUsd, task.costUsd);
   }

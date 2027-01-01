@@ -157,11 +157,20 @@ export class DispatchLabellingUseCase implements DispatchLabellingPort {
   private committed(now: number, taskUsd: number): number {
     const since = startOfDay(now);
     const spent = this.labelJobs.spend(since);
-    const running = this.labelJobs.list().flatMap((job) => {
+    const tasks = this.labelJobs.list().flatMap((job) => {
       const task = this.task(job.labelTaskId);
-      return task && !Task.isFinal(task.state) ? [task] : [];
+      if (!task) return [];
+      const { createdAt, costUsd, budgetUsd, state } = task;
+      return [
+        {
+          final: Task.isFinal(state),
+          createdAt,
+          costUsd,
+          ...(budgetUsd !== undefined && { budgetUsd }),
+        },
+      ];
     });
-    return committedUsd(spent, running, since, taskUsd);
+    return committedUsd(spent, tasks, since, taskUsd);
   }
 
   /**
