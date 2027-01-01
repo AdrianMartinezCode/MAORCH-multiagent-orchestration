@@ -1,0 +1,201 @@
+// A workflow as a graph of nodes and edges, stored as data
+// (docs/plan/workflow-graphs/semantics.md). Names here are camelCase; where the
+// JSON that agents write differs, the field says so.
+
+import type { Effort } from "../../../../core/agent/domain/model/agent-spec.ts";
+import type { Condition } from "./condition.ts";
+
+/** The run's owner, as the agent of a node or the `to` of an edge. */
+export const OWNER = "$owner";
+
+/** What takes an edge besides an outcome, so no node may name an outcome so. */
+export const RESERVED_OUTCOMES = ["error", "exhausted", "unchanged"] as const;
+
+export const GRAPH_CAPS = {
+  /** Nodes in a graph. */
+  nodes: 40,
+  /** `max_times` of a loop edge. */
+  maxTimes: 10,
+  /** `max_runs` of a node. */
+  maxRuns: 10,
+  /** Node executions in a run, nested ones and retries included. */
+  executions: 100,
+  /** Items of a `for_each`. */
+  forEachItems: 20,
+  /** Revisions of a run. */
+  revisions: 10,
+  /** Runs started by one task. */
+  runsPerTask: 5,
+  /** Size of one output. */
+  outputBytes: 16 * 1024,
+  /** Nested workflows inside one another. */
+  nestingDepth: 3,
+} as const;
+
+export type ValueType = "text" | "number" | "boolean" | "list" | "json";
+
+export type GraphValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly GraphValue[]
+  | { readonly [key: string]: GraphValue };
+
+export type ParameterRef = { readonly parameter: string };
+
+export type OutputRef = { readonly node: string; readonly output: string };
+
+export type GraphParameter = {
+  readonly name: string;
+  readonly type: ValueType;
+  readonly description: string;
+  readonly required: boolean;
+  readonly default?: GraphValue;
+  readonly allowed?: readonly GraphValue[];
+};
+
+export type GraphOutput = { readonly name: string; readonly type: ValueType };
+
+export type GraphInput = OutputRef & {
+  readonly optional?: boolean;
+  /** `all` gives one entry per execution; the default is the last one. */
+  readonly rounds?: "last" | "all";
+};
+
+export type ForEach = {
+  /** The list to run over. */
+  readonly over: ParameterRef | OutputRef;
+  readonly max?: number;
+  /** JSON `at_once`. */
+  readonly atOnce?: number;
+  /** JSON `allow_failed_items`. */
+  readonly allowFailedItems?: boolean;
+};
+
+export type GraphNodeBase = {
+  readonly id: string;
+  readonly join?: "all" | "some";
+  /** JSON `max_runs`. */
+  readonly maxRuns?: number;
+  readonly tags?: readonly ("writes" | "checks")[];
+};
+
+export type AgentNode = GraphNodeBase & {
+  readonly kind: "agent";
+  /** An agent or team, `$owner`, a parameter, or a list to choose from. */
+  readonly agent: string | ParameterRef | readonly string[];
+  readonly instructions: string;
+  readonly inputs?: readonly GraphInput[];
+  /** From best to worst. */
+  readonly outcomes: readonly string[];
+  readonly outputs?: readonly GraphOutput[];
+  readonly acceptance?: string;
+  /** JSON `same_as` inside `context`. */
+  readonly context?: "fresh" | { readonly sameAs: string };
+  /** JSON `for_each`. */
+  readonly forEach?: ForEach;
+  readonly retry?: number;
+  /** JSON `budget_usd`. */
+  readonly budgetUsd?: number;
+  /** Minutes. */
+  readonly timeout?: number;
+  readonly effort?: Effort | ParameterRef;
+  /** Names of the graph's documents that this node attaches. */
+  readonly documents?: readonly string[];
+};
+
+export type HumanNode = GraphNodeBase & {
+  readonly kind: "human";
+  /** The question. */
+  readonly instructions: string;
+  readonly inputs?: readonly GraphInput[];
+  /** The options, from best to worst. */
+  readonly outcomes: readonly string[];
+  /** Several options may be picked. */
+  readonly multiple?: boolean;
+  readonly documents?: readonly string[];
+};
+
+export type WorkflowNode = GraphNodeBase & {
+  readonly kind: "workflow";
+  /** The shape it runs. */
+  readonly shape: string;
+  readonly inputs?: readonly GraphInput[];
+  /** Names of the shape's ends, from best to worst. */
+  readonly outcomes: readonly string[];
+  readonly outputs?: readonly GraphOutput[];
+  /** JSON `for_each`. */
+  readonly forEach?: ForEach;
+  readonly retry?: number;
+  /** JSON `budget_usd`. */
+  readonly budgetUsd?: number;
+  /** Minutes. */
+  readonly timeout?: number;
+};
+
+/** An end is always `join: some`, so it has no `join`. */
+export type EndNode = {
+  readonly id: string;
+  readonly kind: "end";
+  readonly name: string;
+  readonly result: "success" | "failed" | "stopped";
+  readonly outputs?: readonly (GraphInput & { readonly name: string })[];
+};
+
+export type GraphNode = AgentNode | HumanNode | WorkflowNode | EndNode;
+
+export const GraphNode = {
+  /**
+   * The outputs a node returns, which a condition or an input may name. With a
+   * `for_each`, the node returns lists over its items instead of its declared
+   * outputs.
+   */
+  outputsOf(node: GraphNode): readonly GraphOutput[] {
+    if (node.kind === "end") return [];
+    if (node.kind === "human") {
+      const text: GraphOutput = { name: "text", type: "text" };
+      return node.multiple ? [text, { name: "choices", type: "list" }] : [text];
+    }
+    if (!node.forEach) return node.outputs ?? [];
+    const lists = ["results", "left_out"];
+    if (node.forEach.allowFailedItems) lists.push("failed_items");
+    return lists.map((name) => ({ name, type: "list" }));
+  },
+};
+
+export type GraphEdge = {
+  readonly from: string;
+  /** A node, or `$owner`. */
+  readonly to: string;
+  /** An outcome of `from`, `error`, `exhausted` or `unchanged`. */
+  readonly on: string;
+  readonly when?: Condition;
+  readonly else?: boolean;
+  /** JSON `max_times`. An edge that has it is a loop edge. */
+  readonly maxTimes?: number;
+  /** The `list` output that an `unchanged` edge compares. */
+  readonly output?: string;
+};
+
+/** The limits of a whole run. */
+export type GraphLimits = {
+  /** JSON `max_executions`. */
+  readonly maxExecutions?: number;
+  /** JSON `budget_usd`. */
+  readonly budgetUsd?: number;
+  readonly hours?: number;
+};
+
+/** Named markdown that nodes attach. */
+export type GraphDocument = { readonly name: string; readonly text: string };
+
+export type Graph = {
+  readonly start: string;
+  readonly nodes: readonly GraphNode[];
+  readonly edges: readonly GraphEdge[];
+  readonly parameters?: readonly GraphParameter[];
+  readonly limits?: GraphLimits;
+  readonly documents?: readonly GraphDocument[];
+  readonly policies?: readonly "check_writes"[];
+};
