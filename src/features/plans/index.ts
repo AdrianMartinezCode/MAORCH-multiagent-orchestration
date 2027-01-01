@@ -28,8 +28,8 @@ import type { GetPlanPort } from "./ports/in/get-plan.port.ts";
 import type { MarkPlanStepPort } from "./ports/in/mark-plan-step.port.ts";
 import type { SetPlanPort } from "./ports/in/set-plan.port.ts";
 import { FindTaskPlanUseCase } from "./queries/find-task-plan/find-task-plan.use-case.ts";
-import { ViewPlanUseCase } from "./queries/view-plan/view-plan.use-case.ts";
 import { GetPlanUseCase } from "./queries/get-plan/get-plan.use-case.ts";
+import { ViewPlanUseCase } from "./queries/view-plan/view-plan.use-case.ts";
 
 export type PlanUseCases = {
   get: GetPlanPort;

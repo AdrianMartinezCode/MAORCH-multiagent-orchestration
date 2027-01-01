@@ -11,11 +11,7 @@ function setup(
   },
 ) {
   const w = world();
-  const useCase = new FindTaskPlanUseCase(
-    w.plans,
-    w.viewPlan,
-    reader,
-  );
+  const useCase = new FindTaskPlanUseCase(w.plans, w.viewPlan, reader);
   const find = () => useCase.execute(new FindTaskPlanQuery("t_root"));
   return { ...w, find };
 }

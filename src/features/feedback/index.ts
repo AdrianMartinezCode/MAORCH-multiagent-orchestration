@@ -6,8 +6,8 @@ import type { GrantApprovalPort } from "../../core/approval/ports/in/grant-appro
 import type { ListPendingApprovalsPort } from "../../core/approval/ports/in/list-pending-approvals.port.ts";
 import type { Clock } from "../../core/shared/clock.ts";
 import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
-import type { ChargeTaskPort } from "../../core/task/ports/in/charge-task.port.ts";
 import type { CancelTaskPort } from "../../core/task/ports/in/cancel-task.port.ts";
+import type { ChargeTaskPort } from "../../core/task/ports/in/charge-task.port.ts";
 import type { CreateTaskPort } from "../../core/task/ports/in/create-task.port.ts";
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../../core/task/ports/in/find-thread-task.port.ts";
@@ -37,11 +37,11 @@ import { AmendMemoryUseCase } from "./commands/amend-memory/amend-memory.use-cas
 import { ChangeReactionSettingsUseCase } from "./commands/change-reaction-settings/change-reaction-settings.use-case.ts";
 import { ConfirmReactionUseCase } from "./commands/confirm-reaction/confirm-reaction.use-case.ts";
 import { GiveFeedbackUseCase } from "./commands/give-feedback/give-feedback.use-case.ts";
-import { NoteReviewRegistry } from "./commands/review-note/note-review.registry.ts";
 import { RateSubtaskUseCase } from "./commands/rate-subtask/rate-subtask.use-case.ts";
 import { ReadReactionsUseCase } from "./commands/read-reactions/read-reactions.use-case.ts";
 import { RecordReactionUseCase } from "./commands/record-reaction/record-reaction.use-case.ts";
 import { ResolveFeedbackUseCase } from "./commands/resolve-feedback/resolve-feedback.use-case.ts";
+import { NoteReviewRegistry } from "./commands/review-note/note-review.registry.ts";
 import { ReviewNoteUseCase } from "./commands/review-note/review-note.use-case.ts";
 import {
   feedbackFacts,

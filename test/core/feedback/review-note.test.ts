@@ -6,8 +6,8 @@ import { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 import type { ListPendingApprovalsQuery } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { ChargeTaskCommand } from "../../../src/core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
-import { ReviewNoteCommand } from "../../../src/features/feedback/commands/review-note/review-note.command.ts";
 import { NoteReviewRegistry } from "../../../src/features/feedback/commands/review-note/note-review.registry.ts";
+import { ReviewNoteCommand } from "../../../src/features/feedback/commands/review-note/review-note.command.ts";
 import { ReviewNoteUseCase } from "../../../src/features/feedback/commands/review-note/review-note.use-case.ts";
 import type { FeedbackAction } from "../../../src/features/feedback/domain/model/feedback.ts";
 import type {

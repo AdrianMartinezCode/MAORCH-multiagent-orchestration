@@ -90,7 +90,12 @@ export function withApproval(
   change: ApprovalChange,
   at: string,
 ): StoredPlan {
-  const { approvedVersion: _v, approvalBy: _b, approvalNote: _n, ...rest } = plan;
+  const {
+    approvedVersion: _v,
+    approvalBy: _b,
+    approvalNote: _n,
+    ...rest
+  } = plan;
   const { approval, by, note } = change;
   const approvedVersion = approvedVersionOf(change, plan.version);
   return {
