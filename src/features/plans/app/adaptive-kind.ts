@@ -6,7 +6,15 @@
 import { readAdaptive } from "../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { WorkflowKindReader } from "../../../core/workflow/ports/out/workflow-kind.reader.ts";
 import type { WorkflowKindDeps } from "../../types.ts";
-import { type AdaptiveKindView, planView } from "./plan-view.ts";
+import {
+  type AdaptiveKindView,
+  planView,
+} from "../domain/model/plan-progress.ts";
+
+const runOf = (store: WorkflowKindDeps["store"], taskId: string) => ({
+  task: store.tasks.get(taskId),
+  children: store.tasks.children(taskId),
+});
 
 export const adaptiveKind = ({
   store,
@@ -19,14 +27,16 @@ export const adaptiveKind = ({
     return {
       settings,
       library,
-      plans: plans.byWorkflow(wf.name).map((p) => planView(p, st, store.tasks)),
+      plans: plans
+        .byWorkflow(wf.name)
+        .map((p) => planView(p, st, runOf(store, p.taskId))),
     };
   },
   // An open run's chip: the first step that runs now, and how far the plan is.
   runStep(wf, task) {
     const plan = store.plans?.get(task.id);
     if (!plan) return undefined;
-    const v = planView(plan, readAdaptive(wf), store.tasks);
+    const v = planView(plan, readAdaptive(wf), runOf(store, plan.taskId));
     const step = v.current[0];
     if (step === undefined || v.total === 0) return undefined;
     return {

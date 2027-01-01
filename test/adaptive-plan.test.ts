@@ -13,15 +13,20 @@ import {
   readAdaptive,
 } from "../src/core/workflow/domain/model/adaptive-settings.ts";
 import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
+import type { PlanStep } from "../src/features/plans/domain/model/plan.ts";
 import {
   approvalFor,
   checkPlan,
   findCycle,
+} from "../src/features/plans/domain/model/plan-check.ts";
+import {
   type PlanDraft,
   readDraft,
-} from "../src/features/plans/app/check.ts";
-import { planView, stepStatuses } from "../src/features/plans/app/plan-view.ts";
-import type { PlanStep } from "../src/features/plans/domain/model/plan.ts";
+} from "../src/features/plans/domain/model/plan-draft.ts";
+import {
+  planView,
+  stepStatuses,
+} from "../src/features/plans/domain/model/plan-progress.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
@@ -391,7 +396,11 @@ describe("plan store, revisions and approval", () => {
     // `file:` names a step when one step uses that template.
     const build = sub("Workflow: x, file: build.md\n\nBuild it");
     moveTask(store.tasks, build.id, "working");
-    let view = planView(store.plans.get(t.id) as never, st, store.tasks);
+    const run = () => ({
+      task: store.tasks.get(t.id),
+      children: store.tasks.children(t.id),
+    });
+    let view = planView(store.plans.get(t.id) as never, st, run());
     expect(view.steps.map((s) => [s.id, s.status, s.level])).toEqual([
       ["scout", "running", 0],
       ["build", "running", 1],
@@ -400,7 +409,10 @@ describe("plan store, revisions and approval", () => {
     expect(view.current).toEqual(["scout", "build"]);
     moveTask(store.tasks, scout.id, "completed", { result: "ok" });
     moveTask(store.tasks, build.id, "failed", { error: "boom" });
-    const statuses = stepStatuses(store.plans.get(t.id) as never, store.tasks);
+    const statuses = stepStatuses(
+      store.plans.get(t.id) as never,
+      run().children,
+    );
     expect(statuses.get("scout")).toEqual({
       status: "done",
       subtask: scout.id,
@@ -408,7 +420,7 @@ describe("plan store, revisions and approval", () => {
     expect(statuses.get("build")?.status).toBe("failed");
     // A later mark wins over the failed subtask.
     store.plans.mark(t.id, "build", "skipped", "lead", "done by hand");
-    view = planView(store.plans.get(t.id) as never, st, store.tasks);
+    view = planView(store.plans.get(t.id) as never, st, run());
     expect(view.steps[1]).toMatchObject({
       status: "skipped",
       note: "done by hand",

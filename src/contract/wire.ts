@@ -67,7 +67,7 @@ export type {
   AdaptiveKindView,
   PlanStepView,
   PlanView,
-} from "../features/plans/app/plan-view.ts";
+} from "../features/plans/domain/model/plan-progress.ts";
 export type { PluginView } from "../features/plugins/app/list.ts";
 export type { DbTable, TablePage } from "../ports/store/browse.ts";
 export type { LogRow } from "../ports/store/log.ts";

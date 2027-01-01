@@ -7,7 +7,7 @@ import {
   readAdaptive,
 } from "../../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
-import { planView } from "../../../app/plan-view.ts";
+import { planView } from "../../../domain/model/plan-progress.ts";
 
 /** `pnpm cli plan <task_id> [--json]` (ADR 0120): exit 1 when the task has no plan. */
 export const PLANS_CLI: CliCommand[] = [
@@ -45,7 +45,10 @@ function plan(ctx: CommandContext, taskId: string, json: boolean) {
   } catch {
     // A broken folder still shows the stored plan, with agents as written.
   }
-  const view = planView(stored, settings, ctx.store.tasks);
+  const view = planView(stored, settings, {
+    task: ctx.store.tasks.get(stored.taskId),
+    children: ctx.store.tasks.children(stored.taskId),
+  });
   if (json) {
     ctx.out(JSON.stringify(view, null, 2));
     return true;

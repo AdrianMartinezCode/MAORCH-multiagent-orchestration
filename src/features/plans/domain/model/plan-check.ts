@@ -1,105 +1,21 @@
-// A plan for one run of an adaptive workflow (ADR 0120): read from the tool's
-// arguments, checked against the workflow's library and limits before it is
-// stored, and the approval state a new version starts in. Every problem is
-// reported at once, so the planner can fix them all in one more call.
+// A plan's draft checked against the workflow's library and limits before it is
+// stored (ADR 0120), and the approval state a new version starts in. Every
+// problem is reported at once, so the planner can fix them all in one more call.
 
 import {
   type AdaptiveSettings,
   needsApproval,
-} from "../../../core/workflow/domain/model/adaptive-settings.ts";
+} from "../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type {
   ApprovalChange,
   PlanStep,
   StepStatus,
   StoredPlan,
-} from "../domain/model/plan.ts";
-import { stepAgent } from "./plan-view.ts";
+} from "./plan.ts";
+import type { PlanDraft } from "./plan-draft.ts";
+import { stepAgent } from "./plan-progress.ts";
 
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-const MAX_TEXT = 2000;
-
-export type PlanDraft = {
-  size: string;
-  rationale: string;
-  risks: string[];
-  steps: PlanStep[];
-  reason?: string;
-};
-
-const isText = (v: unknown): v is string =>
-  typeof v === "string" && v.trim() !== "";
-
-const textList = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every(isText);
-
-/** The draft in `args` (`size`, `rationale`, `risks?`, `steps`, `reason?`), or what is wrong with its shape. */
-export function readDraft(
-  args: Record<string, unknown>,
-): { draft: PlanDraft } | { errors: string[] } {
-  const errors: string[] = [];
-  const { size, rationale, risks, steps, reason } = args;
-  if (!isText(size)) errors.push("'size' must be one of the workflow's sizes");
-  if (!isText(rationale) || rationale.length > MAX_TEXT) {
-    errors.push(
-      `'rationale' must be a non-empty string of at most ${MAX_TEXT} characters: why this size and these steps`,
-    );
-  }
-  if (risks !== undefined && !textList(risks)) {
-    errors.push("'risks' must be a list of strings");
-  }
-  if (reason !== undefined && !isText(reason)) {
-    errors.push("'reason' must be a non-empty string");
-  }
-  if (!Array.isArray(steps) || steps.length === 0) {
-    errors.push("'steps' must be a non-empty list");
-    return { errors };
-  }
-  const out: PlanStep[] = [];
-  steps.forEach((raw, i) => {
-    const at = `steps[${i}]`;
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-      errors.push(`${at} must be an object`);
-      return;
-    }
-    const s = raw as Record<string, unknown>;
-    const { id, template, title, agent, depends_on, gate, acceptance } = s;
-    if (!isText(id)) errors.push(`${at}.id must be a non-empty string`);
-    if (!isText(template))
-      errors.push(`${at}.template must name a step template`);
-    if (!isText(title)) errors.push(`${at}.title must be a non-empty string`);
-    if (agent !== undefined && !isText(agent)) {
-      errors.push(`${at}.agent must be an agent id`);
-    }
-    if (depends_on !== undefined && !textList(depends_on)) {
-      errors.push(`${at}.depends_on must be a list of step ids`);
-    }
-    if (gate !== undefined && gate !== "human") {
-      errors.push(`${at}.gate must be human`);
-    }
-    if (acceptance !== undefined && !textList(acceptance)) {
-      errors.push(`${at}.acceptance must be a list of strings`);
-    }
-    out.push({
-      id: String(id ?? "").trim(),
-      template: String(template ?? "").trim(),
-      title: String(title ?? "").trim(),
-      ...(isText(agent) && { agent: agent.trim() }),
-      dependsOn: textList(depends_on) ? depends_on.map((d) => d.trim()) : [],
-      ...(gate === "human" && { gate: "human" as const }),
-      acceptance: textList(acceptance) ? acceptance : [],
-    });
-  });
-  if (errors.length > 0) return { errors };
-  return {
-    draft: {
-      size: (size as string).trim(),
-      rationale: (rationale as string).trim(),
-      risks: textList(risks) ? risks : [],
-      steps: out,
-      ...(isText(reason) && { reason: reason.trim() }),
-    },
-  };
-}
 
 /** The ids of a cycle among `steps`, or undefined when they form a DAG (Kahn's algorithm). */
 export function findCycle(steps: PlanStep[]): string[] | undefined {

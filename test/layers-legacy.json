@@ -69,8 +69,6 @@
   "src/features/memory/app/tools.ts",
   "src/features/memory/app/view.ts",
   "src/features/plans/app/adaptive-kind.ts",
-  "src/features/plans/app/check.ts",
-  "src/features/plans/app/plan-view.ts",
   "src/features/plans/app/tool.ts",
   "src/features/plans/ports/store.ts",
   "src/features/plugins/app/context.ts",

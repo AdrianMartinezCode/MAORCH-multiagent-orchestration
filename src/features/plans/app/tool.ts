@@ -3,7 +3,6 @@
 // `plan(Op, Workflow)`. A plan is written at once, not at the turn's commit, so
 // the planner hears what is wrong with it in the same turn; storing the same
 // version twice (a replayed turn) changes nothing.
-import { isDeepStrictEqual } from "node:util";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
@@ -21,9 +20,14 @@ import {
   type StepStatus,
   type StoredPlan,
 } from "../domain/model/plan.ts";
+import { approvalFor, checkPlan } from "../domain/model/plan-check.ts";
+import { readDraft, sameAsRevision } from "../domain/model/plan-draft.ts";
+import {
+  type PlanView,
+  planView,
+  stepStatuses,
+} from "../domain/model/plan-progress.ts";
 import type { PlanRepos } from "../ports/store.ts";
-import { approvalFor, checkPlan, readDraft } from "./check.ts";
-import { type PlanView, planView, stepStatuses } from "./plan-view.ts";
 
 /** A read, set or update of the plan of an adaptive workflow run. */
 export type PlanAction = {
@@ -248,7 +252,13 @@ function run(action: PlanAction, ctx: PlanToolContext): string {
   if (plan && plan.workflow !== wf.name) {
     return `error: task ${taskId} has a plan of workflow ${plan.workflow}`;
   }
-  const show = (p: StoredPlan) => compact(planView(p, st, store.tasks));
+  const show = (p: StoredPlan) =>
+    compact(
+      planView(p, st, {
+        task: store.tasks.get(p.taskId),
+        children: store.tasks.children(p.taskId),
+      }),
+    );
   if (action.op === "get") {
     return plan ? show(plan) : `no plan yet for task ${taskId}`;
   }
@@ -257,28 +267,13 @@ function run(action: PlanAction, ctx: PlanToolContext): string {
     if ("errors" in read) return notStored(read.errors);
     const { draft } = read;
     const last = plan?.revisions.at(-1);
-    if (
-      last &&
-      isDeepStrictEqual(
-        {
-          size: last.size,
-          rationale: last.rationale,
-          risks: last.risks,
-          steps: last.steps,
-        },
-        {
-          size: draft.size,
-          rationale: draft.rationale,
-          risks: draft.risks,
-          steps: draft.steps,
-        },
-      )
-    ) {
+    if (last && sameAsRevision(draft, last)) {
       return `unchanged: this is already v${last.version}\n${show(plan as StoredPlan)}`;
     }
     const statuses: Record<string, StepStatus> = {};
     if (plan) {
-      for (const [id, s] of stepStatuses(plan, store.tasks)) {
+      const children = store.tasks.children(plan.taskId);
+      for (const [id, s] of stepStatuses(plan, children)) {
         statuses[id] = s.status;
       }
     }

@@ -3,10 +3,8 @@ import {
   type AdaptiveSettings,
   readAdaptive,
 } from "../../../../../core/workflow/domain/model/adaptive-settings.ts";
-import type { Repositories } from "../../../../../ports/store/store.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { planView } from "../../../app/plan-view.ts";
-import type { PlanRepos } from "../../../ports/store.ts";
+import { planView } from "../../../domain/model/plan-progress.ts";
 
 /**
  * `GET /api/tasks/:id/plan` (ADR 0120): the plan of an adaptive workflow run,
@@ -17,7 +15,7 @@ export function planRoutes(
   app: Hono,
   deps: {
     workflows: Pick<FeatureDeps["workflows"], "workflows" | "workflow">;
-    store: Pick<Repositories, "tasks"> & PlanRepos;
+    store: Pick<FeatureDeps["store"], "tasks" | "plans">;
   },
 ): void {
   app.get("/api/tasks/:id/plan", (c) => {
@@ -34,6 +32,11 @@ export function planRoutes(
     } catch {
       // A broken folder still shows the stored plan, with agents as written.
     }
-    return c.json(planView(plan, settings, deps.store.tasks));
+    return c.json(
+      planView(plan, settings, {
+        task: deps.store.tasks.get(plan.taskId),
+        children: deps.store.tasks.children(plan.taskId),
+      }),
+    );
   });
 }
