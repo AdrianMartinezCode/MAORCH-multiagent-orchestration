@@ -16,6 +16,7 @@ import type {
 import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import { feedback } from "../../src/features/feedback/index.ts";
 import { readTopic } from "../../src/features/memory/app/files.ts";
+import { wireFeatures } from "../../src/main/features.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
@@ -27,7 +28,11 @@ import { enqueue } from "../support/messages.ts";
 import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
-const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
+const claude = vi.hoisted(() => {
+  // The setup file loaded the features with the real reviewer; load them again.
+  vi.resetModules();
+  return { calls: [] as unknown[] };
+});
 vi.mock(
   "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts",
   async (original) => ({
@@ -45,6 +50,8 @@ vi.mock(
     })),
   }),
 );
+
+wireFeatures();
 
 const BASE = "http://127.0.0.1:7777";
 const NOTE = "End every intro with a one-line summary.";
