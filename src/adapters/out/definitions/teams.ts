@@ -7,6 +7,7 @@ import type {
   TeamRole,
 } from "../../../core/agent/domain/model/agent-id.ts";
 import {
+  checkTeamFolder,
   frontmatterOpen,
   namedInBrokenTeam,
   parseTeam,
@@ -14,7 +15,10 @@ import {
   teamRoles,
   teamsDirFor,
 } from "../../../core/agent/domain/model/team.ts";
-import { teamContext } from "../../../core/agent/domain/model/team-context.ts";
+import {
+  describedMembers,
+  teamContext,
+} from "../../../core/agent/domain/model/team-context.ts";
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
@@ -58,12 +62,11 @@ export function loadTeams(
     const file = join(dir, "team.md");
     let text = "";
     try {
+      checkTeamFolder(dir);
+      text = readFileSync(file, "utf8");
       const team = parseTeam(
         dir,
-        () => {
-          text = readFileSync(file, "utf8");
-          return splitFrontmatter(text, file);
-        },
+        splitFrontmatter(text, file),
         agents,
         claimed,
         scope?.id,
@@ -136,12 +139,15 @@ export function teamFields(
   const role = teamRoles(teams).get(id);
   const team = teams.find((t) => t.id === role?.team);
   if (!role || !team) return undefined;
+  const descriptions = new Map<AgentId, string>();
+  for (const member of describedMembers(team, id)) {
+    const text = describeFromFile(agentsDir, member, scope);
+    if (text !== undefined) descriptions.set(member, text);
+  }
   return {
     team: role.team,
     teamRole: role.role,
-    teamContext: teamContext(team, id, (m) =>
-      describeFromFile(agentsDir, m, scope),
-    ),
+    teamContext: teamContext(team, id, descriptions),
     workflowNames: team.workflowNames,
   };
 }

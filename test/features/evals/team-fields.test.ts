@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
-import { parseTeam } from "../../../src/core/agent/domain/model/team.ts";
+import {
+  checkTeamFolder,
+  parseTeam,
+} from "../../../src/core/agent/domain/model/team.ts";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { defineFeature } from "../../../src/features/adapter-types.ts";
 import {
   EVAL_PROFILE,
@@ -66,7 +70,7 @@ describe("team frontmatter keys of a feature", () => {
   });
 
   it("rejects the key as unknown when no feature declares it", () => {
-    const read = () => ({
+    const file = {
       data: {
         name: "T",
         description: "d",
@@ -75,14 +79,21 @@ describe("team frontmatter keys of a feature", () => {
         eval_profile: "team",
       },
       body: "",
-    });
-    expect(() => parseTeam("/x/teams/t", read, NAMES, new Map())).toThrow(
+    };
+    expect(() => parseTeam("/x/teams/t", file, NAMES, new Map())).toThrow(
       /unknown key/,
     );
-    const team = parseTeam("/x/teams/t", read, NAMES, new Map(), undefined, [
+    const team = parseTeam("/x/teams/t", file, NAMES, new Map(), undefined, [
       EVAL_PROFILE_TEAM,
     ]);
     expect(team.fields).toEqual({ evalProfile: "team" });
+  });
+
+  it("checks the team folder name before the file is read", () => {
+    expect(checkTeamFolder("/x/teams/t")).toBe("t");
+    expect(() => checkTeamFolder("/x/teams/Bad Name")).toThrow(
+      AgentConfigError,
+    );
   });
 
   it("names the file and the field when the value has the wrong type", () => {
