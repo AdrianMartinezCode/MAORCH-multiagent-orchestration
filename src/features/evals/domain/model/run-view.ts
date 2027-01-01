@@ -213,7 +213,12 @@ export function runView(
       });
     }
   }
-  const summary = summarizeRun(rows, {});
+  // A run that did not reach its end has not shown all the trials it planned.
+  const unfinished = run.status === "running" || run.status === "interrupted";
+  const planned = unfinished
+    ? Object.fromEntries([...cases.keys()].map((id) => [id, run.trials]))
+    : {};
+  const summary = summarizeRun(rows, planned);
   const totalDenials = policyRows.reduce((s, d) => s + d.denials, 0);
   return {
     run,
