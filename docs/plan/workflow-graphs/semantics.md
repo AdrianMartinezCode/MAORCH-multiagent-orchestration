@@ -78,10 +78,9 @@ A branch that was never started is waited for by neither. `end` nodes are always
 
 **When a new round starts.** When a node that was reached by a loop edge starts, everything left from earlier rounds is removed: forward arrivals, and the marks of turned-away branches, that came from nodes its forward edges lead to. A `pass` from round 1 therefore never counts in round 2.
 
-One thing outlives the round: work from outside it that went into a node that turned away, and that nobody will do again. When the round removes a mark that N had at a join T, follow back what started N's last execution, then what started that one, and so on:
+One thing outlives the round: work from outside it that went into a node that turned away, and that nobody will do again. When the round removes a mark that N had at a join T, follow back what started N's executions, then what started those, and so on. Look only at executions that began after T last did: what came before had reached T by then. Look at all of them, not only the last of each node, since a node may have taken in outside work some rounds ago.
 
 - at the loop's target, stop: the round does that work again;
-- at T, stop: the work already got there;
 - at a node P outside the round, which the loop's target does not lead to, stop. P had started a node E inside the round. P now counts as turned away from T until E runs again, unless another edge that P took leads to T.
 
 Without this, T could start with P's work missing.
