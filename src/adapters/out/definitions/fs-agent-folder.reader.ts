@@ -31,6 +31,7 @@ import { projectPath } from "../git/git-workspace.gateway.ts";
 import { loadAgentCode } from "./agent-code.ts";
 import { agentNamesFor } from "./agent-names.ts";
 import { loadable, pluginAgents, specsAt } from "./agents.ts";
+import { configRead } from "./config-read.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { defaultMemoryRoot } from "./memory-root.ts";
 import { checkPluginAgent } from "./plugin-checks.ts";
@@ -133,7 +134,12 @@ export class FsAgentFolderReader implements AgentFolderReader {
     return join(this.dir, "agent.md");
   }
 
+  /** Throws `AgentConfigError` on a broken or unreadable file. */
   load(): AgentSpec {
+    return configRead(this.dir, () => this.read());
+  }
+
+  private read(): AgentSpec {
     const file = this.agentFile;
     if (!existsSync(file)) {
       throw new AgentConfigError(file, null, "not found");
