@@ -26,6 +26,10 @@ Run the checks on the tree you are about to merge. A green run earlier, by the b
 
 On the branch, detached in your worktree: `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test:e2e`. All three must pass; on a failure report the command and its failing lines, and stop. Do not retry a failing test hoping it passes, and do not call it flaky: a failure on the tree you merge stops everything.
 
+**Docs only.** For a branch that changes docs only, `pnpm check:docs` replaces `pnpm check` and `pnpm test:e2e`, here and in section 4. The command decides: if it refuses, the full checks are needed. Markdown under `agents/`, `teams/`, `workflows/` and `shared/` is not docs.
+
+**Exit 75** from `pnpm check` means the machine is busy and the tests did not run: neither a pass nor a failure. Never merge on it. Try again later; if it is still busy, report that the branch is unchecked.
+
 `gh pr checks <n>` must show no failing check. "No checks reported" is not a failure (this repo has no CI workflow today); your own run is the gate then.
 
 A rejected push means the remote moved. Look at what is there (`git fetch origin`, `git log`); never force.
@@ -52,7 +56,7 @@ A task that lands eval case changes carries its own brief: follow it. The brief 
 | Excuse | Reality |
 | --- | --- |
 | "The builder's checks passed" | They ran on the builder's tree. Run them on the merge. |
-| "It is only a docs change" | The folder tests (`pnpm check`) read docs, agents and skills. Run it. |
+| "It is only docs, so I can skip the checks" | Run `pnpm check:docs`: it runs the tests that read docs, and refuses when anything else changed. |
 | "The check failed once, it is probably flaky" | Report the failure; the human decides. |
 | "The ADR number is probably free" | Look at `origin/main`, not at your checkout. |
 | "The restart will pick up the fix" | `apply_update` restarts into whatever main holds. |
