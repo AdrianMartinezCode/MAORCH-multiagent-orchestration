@@ -164,3 +164,23 @@ From the audit at `6c25dfb5`. Slices 5 and 6 are merged first. Answers and texts
 7. Values changed in place become `readonly`, with a function that returns the new one: `worktree-move.ts`, `instance-metrics.ts`, `gate-trace.ts`, `tip-outcome.ts`, `trackLiveTurns`. Only where no output changes.
 
 Left as it is, and said in the final report: `get-label-item` answers with text that is JSON.
+
+## Slice 9: what the last audit found in the definitions, the rules, the CLI and the system adapters
+
+From the audit at `312488a2`. Slices 5 to 7 are merged first (7b changes the agent loader).
+
+**9a. Definitions and rules fail closed** (`src/adapters/out/definitions`, `src/adapters/out/swipl`, `src/core/{agent,plugin,workflow}/domain`)
+1. **Changed on purpose, failing tests first:** a `teams/` folder that exists and cannot be read holds its agents, as a team file that cannot be read does (ADR 0195): an entry in `broken`, and `foldersWithRules` says "no teams" for `ENOENT` alone. An `agent.md` broken while its turn runs holds that agent, as a broken `rules:` list does. An agents folder that cannot be read is reported in `sources.errors`. Use a fake that throws `EACCES` or a folder in place of a file, since tests may run as root.
+2. To the domain, asked by the adapter: the keys a plugin agent may not set and the `devserver` ban; its default workspace; a subagent's skills are among its agent's; which workflows an agent may read and which its prompt lists.
+3. Written once: a plugin's short workflow name falls back to core's (`workflow-listing.ts`, `workflows.ts`); which load errors fail a decision closed (the two policies, three places); `within` of `search-facts.ts`.
+4. Catches that hide a bug or the real reason: `plugins.ts:68`, `teams.ts:79` and `:106`, `workflow-listing.ts:38` and `:93`, `skills.ts:64`, `subagents.ts:128`, `inventory.ts:12`, `prolog-agent-rule.reader.ts:22`. Each handles `AgentConfigError`, `ENOENT` and file errors with the real message, and rethrows the rest. Where a rethrow would stop the whole server for one folder, report it as that folder's error and say so in your report.
+5. `models.ts`: a missing or broken catalog is a `ModelsConfigError`.
+6. `loadAgentTools`, `loadSpecs` and `decisionFacts` are used by tests alone: they go to the tests' support. The comments that say "E2 fills it" and "are E4's" say what is true now.
+
+**9b. The CLI and the system adapters** (`src/adapters/in/cli`, `src/adapters/out/system`, `src/adapters/in/mcp/stdio-bridge.ts`, the queries named)
+1. `models` and `teams` of the CLI each ask one query, `GET /api/agents` the same one for what they share: agents with the kind of their model and who uses a model; agents in no team. Same output.
+2. The advice for a refused token in `stdio-bridge.ts` names `--save`. **Changed on purpose:** the text.
+3. `gate trace` of an unknown decision throws the query's own error; two bad command lines of `external-caller.commands.ts` are a `UsageError`. **Changed on purpose:** those two exit 2 with the usage, as every other bad command line.
+4. `server-lock.ts`: only a missing lock counts as free, and only a dead pid as stale; a lock that cannot be read stops the start with its reason. A failing test first.
+5. `notices-command.ts`: the waiter logs the error's code where it now logs nothing or `retry error`. `remove-external-caller` deletes the token file after the caller is removed.
+6. `restart` of `self-update.ts` is made in `main` and passed in. `alive` of `notices-pids.ts` goes if `isWaiter` covers it, and a pid of another user is alive.
