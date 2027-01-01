@@ -25,6 +25,13 @@ export type ThreadStats = {
   cancelled?: boolean;
 };
 
+/**
+ * What a thread cost: its turns' sum or its tasks' sum, whichever is larger,
+ * never both (ADR 0115). Metrics uses it too, so the two screens agree.
+ */
+export const combinedCost = (turnCost: number, taskCost: number): number =>
+  Math.max(turnCost, taskCost);
+
 /** One thread in `GET /api/threads`. */
 export type ThreadSummary = {
   id: string;

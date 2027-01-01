@@ -455,7 +455,8 @@ export async function main(
         break;
       case "log":
         log(
-          store,
+          gateQueriesModule({ store, clock: systemClock, engine: null })
+            .listLog,
           {
             ...(values.thread !== undefined && { thread: values.thread }),
             ...(values.limit !== undefined && { limit: toLimit(values.limit) }),

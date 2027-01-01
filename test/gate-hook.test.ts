@@ -113,7 +113,7 @@ describe("POST /gate", () => {
       permissionDecision: "deny",
       permissionDecisionReason: "denied by bash_allowed",
     });
-    const audit = store.log().filter((r) => r.type === "audit");
+    const audit = store.logReader.read().filter((r) => r.type === "audit");
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
       entry: {
@@ -179,8 +179,8 @@ describe("POST /gate", () => {
     turnFrom("source:x", "event");
     await hook("Bash", { command: "git status" });
     await hook("Edit", inWorktree());
-    const audits = store
-      .log()
+    const audits = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "audit" ? [[r.entry.decision, r.entry.rule]] : [],
       );
@@ -200,7 +200,9 @@ describe("POST /gate", () => {
     expect((await hook("Read", {}, {})).status).toBe(401);
     turns.close(token);
     expect((await hook("Read", { file_path: "a" })).status).toBe(401);
-    expect(store.log().filter((r) => r.type === "audit")).toEqual([]);
+    expect(store.logReader.read().filter((r) => r.type === "audit")).toEqual(
+      [],
+    );
   });
 
   it("keeps the Host and Origin checks", async () => {

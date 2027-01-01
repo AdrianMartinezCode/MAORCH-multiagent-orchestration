@@ -161,8 +161,8 @@ const records = (): Record<string, unknown>[] => {
 };
 
 const toPlanner = () =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === "planner" ? [r.message] : [],
     );
@@ -334,9 +334,11 @@ describe("ClaudeCliRunner with a fake claude", () => {
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
-    expect(store.log().find((r) => r.type === "turn")).toMatchObject({
-      turn: { agent: "coder", outputText: "All done." },
-    });
+    expect(store.logReader.read().find((r) => r.type === "turn")).toMatchObject(
+      {
+        turn: { agent: "coder", outputText: "All done." },
+      },
+    );
     expect(turns.size).toBe(0);
   });
 
@@ -382,8 +384,8 @@ describe("ClaudeCliRunner with a fake claude", () => {
         ["Bash", "deny"],
       ]);
       expect(
-        store
-          .log()
+        store.logReader
+          .read()
           .flatMap((r) =>
             r.type === "audit" ? [[r.entry.action, r.entry.rule]] : [],
           ),
@@ -482,8 +484,8 @@ describe("ClaudeCliRunner with a fake claude", () => {
       join(root, "worktrees", "coder@t2"),
     ]);
     // In t1's turn, an edit in t2's worktree is outside the workdir.
-    const t1Edits = store
-      .log()
+    const t1Edits = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "audit" && r.entry.action === "tool:Edit" ? [r.entry] : [],
       )

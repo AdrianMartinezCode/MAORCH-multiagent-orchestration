@@ -11,21 +11,21 @@
 import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
 import type { ExternalCallerRepository } from "../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { AuditLog } from "../../core/gate/ports/out/audit.log.ts";
+import type { AuditLogReader } from "../../core/gate/ports/out/audit-log.reader.ts";
 import type { DecisionReader } from "../../core/gate/ports/out/decision.reader.ts";
 import type { GateTraceRepository } from "../../core/gate/ports/out/gate-trace.repository.ts";
 import type { TraceSettingsRepository } from "../../core/gate/ports/out/trace-settings.repository.ts";
 import type { MessageQueue } from "../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
+import type { MetricsReader } from "../../core/metrics/ports/out/metrics.reader.ts";
 import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
 import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
+import type { DbTableReader } from "../../core/shared/db-table.reader.ts";
 import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { SessionRepository } from "../../core/turn/ports/out/session.repository.ts";
 import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../core/turn/ports/out/turn.repository.ts";
-import type { DbBrowser } from "./browse.ts";
-import type { LogQueries } from "./log.ts";
-import type { MetricsQueries } from "./metrics.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
 export interface Transactional {
@@ -59,6 +59,12 @@ export interface Repositories {
   readonly traceSettings: TraceSettingsRepository;
   /** The kept traces (ADR 0153). */
   readonly gateTraces: GateTraceRepository;
+  /** The facts a metrics roll-up reads. */
+  readonly metricsReader: MetricsReader;
+  /** The log of messages, decisions and turns. */
+  readonly logReader: AuditLogReader;
+  /** The raw tables the database tab shows (ADR 0046). */
+  readonly dbTables: DbTableReader;
 }
 
 /**
@@ -76,9 +82,6 @@ export interface Store
     AuditLog,
     Transactional,
     ThreadReader,
-    MetricsQueries,
-    DbBrowser,
-    LogQueries,
     Repositories,
     FeatureRepositories {
   close(): void;

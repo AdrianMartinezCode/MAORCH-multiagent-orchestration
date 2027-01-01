@@ -197,8 +197,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
     await dispatcher.runUntilIdle();
     expect(calls[1]?.options.resume).toBe("sess-1");
     expect(calls[1]?.options.systemPrompt).toBeUndefined();
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect(turn).toMatchObject({
       outputText: "Done.",
@@ -257,8 +257,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
       send(body);
       await dispatcher.runUntilIdle();
     }
-    const metrics = store
-      .log()
+    const metrics = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn.metrics] : []));
     expect(
       metrics.map((m) => [
@@ -486,8 +486,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
     });
     send("Go.");
     await dispatcher.runUntilIdle();
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect(turn?.metrics?.model).toBe("claude-opus-5-5");
   });
@@ -664,8 +664,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
 
     await dispatcher.runOnce();
     expect(store.get(message.id)?.status).toBe("done");
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect({ ...costs(), turn: turn?.metrics?.costUsd }).toEqual({
       child: 5,

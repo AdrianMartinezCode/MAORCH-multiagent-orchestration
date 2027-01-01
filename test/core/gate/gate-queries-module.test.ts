@@ -14,6 +14,7 @@ import { FakeTraceSettingsRepository } from "../fakes/fake-trace-settings.reposi
 
 const deps = () => ({
   store: {
+    logReader: { read: () => [] },
     decisions: new FakeDecisionReader([aDecision()]),
     gateTraces: new FakeGateTraceRepository(),
     traceSettings: new FakeTraceSettingsRepository(),

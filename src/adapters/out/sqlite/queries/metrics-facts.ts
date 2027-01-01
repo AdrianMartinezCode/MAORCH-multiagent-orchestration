@@ -1,31 +1,14 @@
 // The rows a metrics roll-up reads: committed turns with their chain attempts,
 // dead deliveries, and tasks (redesign step 11, ADR 0115 addendum).
 import type Database from "better-sqlite3";
-import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import type {
   Facts,
   FailFact,
   TaskFact,
   TurnFact,
-} from "../../../../ports/store/metrics-facts.ts";
-
-/** What a roll-up covers: everything, or one thread, agent or task. */
-export type MetricsScope =
-  | { kind: "all" }
-  | { kind: "thread" | "agent" | "task"; id: string };
-
-/** `all`, `thread:<id>`, `agent:<id>` or `task:<id>`; null for anything else. */
-export function parseScope(raw: string | undefined): MetricsScope | null {
-  if (raw === undefined || raw === "all") return { kind: "all" };
-  const colon = raw.indexOf(":");
-  const kind = raw.slice(0, colon);
-  const id = raw.slice(colon + 1);
-  if (colon < 0 || id === "") return null;
-  if (kind === "thread" || kind === "agent" || kind === "task") {
-    return { kind, id };
-  }
-  return null;
-}
+} from "../../../../core/metrics/domain/model/metrics-facts.ts";
+import type { MetricsScope } from "../../../../core/metrics/domain/model/metrics-scope.ts";
+import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 
 // Per picked turn: model calls, each worth its chain's candidates (one with
 // none), and the candidates after the first that answered. CROSS JOIN reads the

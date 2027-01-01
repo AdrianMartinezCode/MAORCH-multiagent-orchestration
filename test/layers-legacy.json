@@ -1,8 +1,1 @@
-[
-  "src/core/app/queries/metrics-series.ts",
-  "src/ports/store/browse.ts",
-  "src/ports/store/log.ts",
-  "src/ports/store/metrics-facts.ts",
-  "src/ports/store/metrics.ts",
-  "src/ports/store/store.ts"
-]
+["src/ports/store/store.ts"]

@@ -105,8 +105,8 @@ const toBot = (body: string, thread = "t1") =>
   });
 
 const messagesTo = (to: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === to ? [r.message] : [],
     );

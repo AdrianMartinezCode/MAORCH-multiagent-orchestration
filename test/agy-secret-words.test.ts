@@ -114,8 +114,8 @@ const agyBash = async (line: string) => {
 };
 
 const audits = (agent: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) => (r.type === "audit" ? [r.entry] : []))
     .filter((e) => e.agent === agent);
 

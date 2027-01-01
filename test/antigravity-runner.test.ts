@@ -178,8 +178,8 @@ const content = (start: Record<string, unknown> | undefined): string =>
   JSON.parse(String(start?.stdin)).message.content;
 
 const sent = () =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" &&
       r.message.from === "coder" &&
@@ -188,7 +188,7 @@ const sent = () =>
         : [],
     );
 
-const committed = () => store.log().filter((r) => r.type === "turn");
+const committed = () => store.logReader.read().filter((r) => r.type === "turn");
 
 /** The first spawn's `--add-dir`. */
 const runDir = (): string => {

@@ -100,8 +100,8 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { type: string; text: string }[])[0]?.text;
 
 const messagesTo = (to: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === to ? [r.message] : [],
     );
@@ -165,8 +165,8 @@ describe("agentbus MCP endpoint", () => {
       name: "ask_human",
       arguments: { question: "which?" },
     });
-    const [row] = store
-      .log()
+    const [row] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(row?.action).toBe("ask_human");
     expect(events.find((e) => e.type === "tool_result")).toHaveProperty(
@@ -228,7 +228,7 @@ describe("agentbus MCP endpoint", () => {
     });
     expect(textOf(result)).toBe("denied by can_message");
     expect(turn.outgoing).toEqual([]);
-    const audit = store.log().filter((r) => r.type === "audit");
+    const audit = store.logReader.read().filter((r) => r.type === "audit");
     expect(audit).toMatchObject([
       {
         entry: {
@@ -304,7 +304,9 @@ describe("POST /gate for agentbus tools", () => {
       hookSpecificOutput: { permissionDecision: string };
     };
     expect(hookSpecificOutput.permissionDecision).toBe("allow");
-    expect(store.log().filter((r) => r.type === "audit")).toEqual([]);
+    expect(store.logReader.read().filter((r) => r.type === "audit")).toEqual(
+      [],
+    );
     expect(events).toEqual([]);
   });
 });

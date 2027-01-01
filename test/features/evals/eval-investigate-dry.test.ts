@@ -111,8 +111,8 @@ const tell = (thread: string, to: string) =>
   });
 
 const decisions = (action: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === action ? [r.entry.decision] : [],
     );

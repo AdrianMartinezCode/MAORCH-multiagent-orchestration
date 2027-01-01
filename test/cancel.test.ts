@@ -23,8 +23,8 @@ beforeEach(() => {
 afterEach(() => h.cleanup());
 
 const toWriter = () =>
-  h.store
-    .log()
+  h.store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === "writer" ? [r.message] : [],
     );

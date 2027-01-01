@@ -35,10 +35,12 @@ beforeEach(() => {
 afterEach(() => h.cleanup());
 
 const audits = () =>
-  h.store.log().flatMap((r) => (r.type === "audit" ? [r.entry] : []));
+  h.store.logReader
+    .read()
+    .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
 const queuedTo = (agent: string) =>
-  h.store
-    .log()
+  h.store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" &&
       r.message.to === agent &&

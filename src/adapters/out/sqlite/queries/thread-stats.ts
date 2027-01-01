@@ -2,16 +2,12 @@
 // working, what waits on the human and whether it failed (ui redesign, step 3).
 import type Database from "better-sqlite3";
 import { CANCELLED } from "../../../../core/engine/running-turn.registry.ts";
-import type { ThreadStats } from "../../../../core/message/domain/model/thread.ts";
+import {
+  combinedCost,
+  type ThreadStats,
+} from "../../../../core/message/domain/model/thread.ts";
 
 const marks = (ids: readonly string[]) => ids.map(() => "?").join(", ");
-
-/**
- * What a thread cost: its turns' sum or its tasks' sum, whichever is larger,
- * never both (ADR 0115). Metrics uses it too, so the two screens agree.
- */
-export const combinedCost = (turnCost: number, taskCost: number): number =>
-  Math.max(turnCost, taskCost);
 
 function turnRows(db: Database.Database, ids: readonly string[]) {
   return db

@@ -24,19 +24,8 @@ import type { SessionRepository } from "../../../core/turn/ports/out/session.rep
 import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
-import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
-import type { LogRow } from "../../../ports/store/log.ts";
-import type {
-  MetricsQuery,
-  MetricsResult,
-  MetricsTurnRow,
-  MetricsTurnsQuery,
-} from "../../../ports/store/metrics.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { readTable, tableCounts } from "./queries/browse.ts";
-import { readLog } from "./queries/log.ts";
-import { metricsRollup, metricsTurns } from "./queries/metrics-rollup.ts";
 import {
   listThreads,
   threadTainted,
@@ -46,12 +35,15 @@ import {
 import { type MessageRow, now, toMessage, toStored } from "./rows.ts";
 import { openDatabase } from "./schema.ts";
 import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
+import { SqliteAuditLogReader } from "./sqlite-audit-log.reader.ts";
+import { SqliteDbTableReader } from "./sqlite-db-table.reader.ts";
 import { SqliteDecisionReader } from "./sqlite-decision.reader.ts";
 import { SqliteExternalCallerRepository } from "./sqlite-external-caller.repository.ts";
 import {
   SqliteGateTraceRepository,
   type TraceLimits,
 } from "./sqlite-gate-trace.repository.ts";
+import { SqliteMetricsReader } from "./sqlite-metrics.reader.ts";
 import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
 import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
 import { SqliteSessionRepository } from "./sqlite-session.repository.ts";
@@ -108,6 +100,9 @@ export class SqliteStore implements Store {
   readonly subscriptions: SubscriptionRepository;
   readonly traceSettings: TraceSettingsRepository;
   readonly gateTraces: SqliteGateTraceRepository;
+  readonly metricsReader: SqliteMetricsReader;
+  readonly logReader: SqliteAuditLogReader;
+  readonly dbTables: SqliteDbTableReader;
   /** Rules versions already stored, so the files of each are written once. */
   private readonly seenVersions = new Set<string>();
   readonly decisions: DecisionReader;
@@ -118,6 +113,9 @@ export class SqliteStore implements Store {
     this.traceSettings = new SqliteTraceSettingsRepository(this.db);
     this.gateTraces = new SqliteGateTraceRepository(this.db, opts);
     this.decisions = new SqliteDecisionReader(this.db);
+    this.metricsReader = new SqliteMetricsReader(this.db);
+    this.logReader = new SqliteAuditLogReader(this.db);
+    this.dbTables = new SqliteDbTableReader(this.db);
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
@@ -143,17 +141,6 @@ export class SqliteStore implements Store {
     } catch (err) {
       log(`steps repair stopped: ${(err as Error).message}`);
     }
-  }
-
-  tableCounts(): { name: DbTable; rows: number }[] {
-    return tableCounts(this.db);
-  }
-
-  readTable(
-    table: DbTable,
-    opts: { before: number | null; limit: number },
-  ): TablePage {
-    return readTable(this.db, table, opts);
   }
 
   enqueue(message: Message): void {
@@ -345,14 +332,6 @@ export class SqliteStore implements Store {
     return threadTurnMetrics(this.db, thread);
   }
 
-  metrics(query: MetricsQuery): MetricsResult {
-    return metricsRollup(this.db, query);
-  }
-
-  metricsTurns(query: MetricsTurnsQuery): { rows: MetricsTurnRow[] } {
-    return metricsTurns(this.db, query);
-  }
-
   threadMessages(thread: string): StoredMessage[] {
     return threadMessages(this.db, thread);
   }
@@ -412,10 +391,6 @@ export class SqliteStore implements Store {
       )
       .run(rulesVersion, JSON.stringify(rulesFiles));
     this.seenVersions.add(rulesVersion);
-  }
-
-  log(opts: { thread?: string; limit?: number } = {}): LogRow[] {
-    return readLog(this.db, opts);
   }
 
   /**

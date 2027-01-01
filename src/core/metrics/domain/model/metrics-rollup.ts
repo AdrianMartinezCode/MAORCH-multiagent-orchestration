@@ -1,42 +1,74 @@
 // Rolls turns, chain attempts, dead deliveries and tasks up by agent, thread,
 // task or model, for `GET /api/metrics` (redesign step 11, ADR 0115 addendum).
-import type Database from "better-sqlite3";
+import { combinedCost } from "../../../message/domain/model/thread.ts";
+import { type BudgetRow, metricsBudgets } from "./metrics-budgets.ts";
+import type { Facts, FailFact, TaskFact, TurnFact } from "./metrics-facts.ts";
+import { type FailureRow, metricsFailures } from "./metrics-failures.ts";
+import type { MetricsScope } from "./metrics-scope.ts";
 import {
-  metricsBudgets,
-  metricsFailures,
+  type MetricsBucket,
   metricsSeries,
-  metricsTurnRows,
-} from "../../../../core/app/queries/metrics-series.ts";
-import type {
-  MetricsBy,
-  MetricsCells,
-  MetricsQuery,
-  MetricsResult,
-  MetricsRow,
-  MetricsTurnRow,
-  MetricsTurnsQuery,
-} from "../../../../ports/store/metrics.ts";
-import type {
-  Facts,
-  FailFact,
-  TaskFact,
-  TurnFact,
-} from "../../../../ports/store/metrics-facts.ts";
-import { type MetricsScope, parseScope, readFacts } from "./metrics-facts.ts";
-import { combinedCost } from "./thread-stats.ts";
+  type SeriesPoint,
+} from "./metrics-series.ts";
 
-export {
-  METRICS_BUCKETS,
-  TooManyBuckets,
-} from "../../../../core/app/queries/metrics-series.ts";
-export { type MetricsScope, parseScope };
+export const METRICS_BY = ["agent", "thread", "task", "model"] as const;
 
-export const METRICS_BY: readonly MetricsBy[] = [
-  "agent",
-  "thread",
-  "task",
-  "model",
-];
+export type MetricsBy = (typeof METRICS_BY)[number];
+
+/** The numbers every summary and row carries. */
+export type MetricsCells = {
+  /** Never turn cost plus task cost; see `combinedCost`. */
+  costUsd: number;
+  /** Sum of the budgets of the tasks in range; absent when none has one. */
+  budgetUsd?: number;
+  /** Committed turns plus dead messages. */
+  turns: number;
+  agents: number;
+  /** Messages that died after at least one try. */
+  failedTurns: number;
+  /** Chain candidates tried, plus the tries of dead messages. */
+  attempts: number;
+  /** Candidates after the first that answered. */
+  fallbacks: number;
+  tokens: { in: number; cached: number; out: number };
+  /** Nearest-rank percentiles of committed turns' duration; 0 with none. */
+  durationMs: { p50: number; p95: number };
+  /** Highest memory any Claude turn reached; absent when none reported. */
+  peakRssBytes?: number;
+  /** CPU time summed over Claude turns; absent when none reported. */
+  cpuSeconds?: number;
+};
+
+export type MetricsRow = MetricsCells & {
+  key: string;
+  /** The models that answered, in the order first seen. */
+  models: string[];
+  /** The agent's own `model:` (a chain as written); set for by=agent. */
+  configured?: string;
+  /** Context of the group's last turn that reported one. */
+  context?: { used: number; window?: number };
+};
+
+export type MetricsResult = {
+  summary: MetricsCells;
+  rows: MetricsRow[];
+  /** With a `bucket`: every bucket of the range, oldest first; empty with no turns. */
+  series?: SeriesPoint[];
+  /** With a `bucket`: the 50 newest failures. */
+  failures?: FailureRow[];
+  /** With a `bucket`: tasks in range that have a budget. */
+  budgets?: BudgetRow[];
+};
+
+/** What a roll-up is asked for. */
+export type MetricsFilter = {
+  by: MetricsBy;
+  scope: MetricsScope;
+  /** ISO time: turns and failures from then on. */
+  since?: string;
+  /** Adds `series`, `failures` and `budgets` to the result. */
+  bucket?: MetricsBucket;
+};
 
 type Group = { turns: TurnFact[]; fails: FailFact[]; tasks: TaskFact[] };
 
@@ -161,16 +193,16 @@ function groupsOf(by: MetricsBy, facts: Facts): Map<string, Group> {
   return groups;
 }
 
+/** The summary and rows of `facts`; `now` ends the series of a range. */
 export function metricsRollup(
-  db: Database.Database,
-  q: MetricsQuery,
+  facts: Facts,
+  q: MetricsFilter,
+  now: number,
 ): MetricsResult {
-  const scope = parseScope(q.scope) ?? { kind: "all" };
-  const facts = readFacts(db, scope, q.since);
   const all: Group = facts;
   // An agent's own cost is its turns'; tasks mix in other agents' turns.
   const summaryCost =
-    scope.kind === "agent" ? turnCost(all.turns) : perThreadCost(all);
+    q.scope.kind === "agent" ? turnCost(all.turns) : perThreadCost(all);
   const rows = [...groupsOf(q.by, facts)].map(([key, g]) =>
     rowOf(
       key,
@@ -185,27 +217,9 @@ export function metricsRollup(
     summary: cells(all, summaryCost),
     rows,
     ...(q.bucket && {
-      series: metricsSeries(facts, q.bucket, q.since, Date.now()),
+      series: metricsSeries(facts, q.bucket, q.since, now),
       failures: metricsFailures(facts),
       budgets: metricsBudgets(facts),
     }),
   };
-}
-
-/** Per-turn rows for one agent, one thread, or both, newest first. */
-export function metricsTurns(
-  db: Database.Database,
-  q: MetricsTurnsQuery,
-): { rows: MetricsTurnRow[] } {
-  const scope: MetricsScope = q.agent
-    ? { kind: "agent", id: q.agent }
-    : q.thread
-      ? { kind: "thread", id: q.thread }
-      : { kind: "all" };
-  const limit = q.limit ?? 50;
-  const facts = readFacts(db, scope, q.since, {
-    limit,
-    ...(q.thread && { thread: q.thread }),
-  });
-  return { rows: metricsTurnRows(facts, limit) };
 }

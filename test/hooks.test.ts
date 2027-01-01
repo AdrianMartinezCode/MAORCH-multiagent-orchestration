@@ -102,13 +102,13 @@ describe("POST /hooks/:name", () => {
     expect(
       (await hook("ci", "x", { authorization: "Bearer page" })).status,
     ).toBe(401);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 
   it("answers 413 for a body over the limit", async () => {
     const res = await hook("ci", "x".repeat(MAX_HOOK_BYTES + 1));
     expect(res.status).toBe(413);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
     expect((await hook("ci", "x".repeat(MAX_HOOK_BYTES))).status).toBe(202);
   });
 

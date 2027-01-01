@@ -309,8 +309,8 @@ describe("commit-turn use case", () => {
       expect(raw.prepare("SELECT * FROM audit").all()).toEqual([]);
       raw.close();
       expect(
-        store
-          .log()
+        store.logReader
+          .read()
           .flatMap((r) => (r.type === "message" ? [r.message.id] : [])),
       ).toEqual([trigger.id]);
       expect(store.turnReader.activity("planner").turns).toEqual([]);

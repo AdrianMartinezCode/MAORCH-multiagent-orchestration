@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
-import type { DbBrowser } from "../../../ports/store/browse.ts";
-import { isDbTable } from "../../out/sqlite/queries/browse.ts";
+import type { DbTableReader } from "../../../core/shared/db-table.reader.ts";
+import { isDbTable } from "../../../core/shared/db-tables.ts";
 
 const MAX_LIMIT = 200;
 
@@ -9,8 +9,8 @@ const MAX_LIMIT = 200;
  * `GET /api/db/:table?before=<rowid>&limit=<n>`: rows newest first, with
  * `next` as the cursor for older rows (ADR 0046). Read-only.
  */
-export function dbRoutes(app: Hono, deps: { store: DbBrowser }): void {
-  app.get("/api/db", (c) => c.json(deps.store.tableCounts()));
+export function dbRoutes(app: Hono, deps: { tables: DbTableReader }): void {
+  app.get("/api/db", (c) => c.json(deps.tables.tableCounts()));
 
   app.get("/api/db/:table", (c) => {
     const table = c.req.param("table");
@@ -27,6 +27,6 @@ export function dbRoutes(app: Hono, deps: { store: DbBrowser }): void {
     if (before !== null && !Number.isInteger(before)) {
       return c.json({ error: "before must be a row id" }, 400);
     }
-    return c.json(deps.store.readTable(table, { before, limit }));
+    return c.json(deps.tables.readTable(table, { before, limit }));
   });
 }

@@ -113,8 +113,8 @@ describe("a native agent asks", () => {
       question,
     });
     expect(
-      h.store
-        .log()
+      h.store.logReader
+        .read()
         .some((r) => r.type === "audit" && r.entry.action === "ask_human"),
     ).toBe(true);
   });

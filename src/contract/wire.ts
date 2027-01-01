@@ -31,13 +31,29 @@ export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 
 export type { Approval } from "../core/approval/domain/model/approval.ts";
 export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
+export type { LogRow } from "../core/gate/domain/model/log-row.ts";
 export type {
   Message as Envelope,
   StoredMessage,
 } from "../core/message/domain/model/message.ts";
 export type { ThreadSummary } from "../core/message/domain/model/thread.ts";
+export type { BudgetRow } from "../core/metrics/domain/model/metrics-budgets.ts";
+export type { FailureRow } from "../core/metrics/domain/model/metrics-failures.ts";
+export type {
+  MetricsBy,
+  MetricsCells,
+  MetricsResult,
+  MetricsRow,
+} from "../core/metrics/domain/model/metrics-rollup.ts";
+export type {
+  MetricsBucket,
+  SeriesPoint,
+} from "../core/metrics/domain/model/metrics-series.ts";
+export type { MetricsTurnRow } from "../core/metrics/domain/model/metrics-turn.ts";
 export type { Attempt } from "../core/model/domain/model/model-call.ts";
 export type { Question } from "../core/question/domain/model/question.ts";
+export type { TablePage } from "../core/shared/db-table.reader.ts";
+export type { DbTable } from "../core/shared/db-tables.ts";
 export type { Task } from "../core/task/domain/model/task.ts";
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
 export type { TaskState } from "../core/task/domain/model/task-state.ts";
@@ -69,19 +85,6 @@ export type {
   PlanView,
 } from "../features/plans/domain/model/plan-progress.ts";
 export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
-export type { DbTable, TablePage } from "../ports/store/browse.ts";
-export type { LogRow } from "../ports/store/log.ts";
-export type {
-  BudgetRow,
-  FailureRow,
-  MetricsBucket,
-  MetricsBy,
-  MetricsCells,
-  MetricsResult,
-  MetricsRow,
-  MetricsTurnRow,
-  SeriesPoint,
-} from "../ports/store/metrics.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";
 

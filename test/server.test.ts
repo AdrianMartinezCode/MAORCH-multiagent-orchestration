@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listenLocal } from "../src/adapters/in/http/start.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { LogRow } from "../src/ports/store/log.ts";
+import type { LogRow } from "../src/core/gate/domain/model/log-row.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -242,19 +242,19 @@ describe("api", () => {
     expect((await post({ to: "planner", body: "  " })).status).toBe(400);
     expect((await post("not json")).status).toBe(400);
     expect((await get("/api/log?limit=0")).status).toBe(400);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 
   it("returns 404 naming the team for a post to an unknown team (ADR 0096)", async () => {
     const res = await post({ to: "team:nope", body: "hi" });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "unknown team 'nope'" });
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 
   it("refuses a post without the token", async () => {
     expect((await post({ to: "planner", body: "hi" }, {})).status).toBe(401);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 });
 

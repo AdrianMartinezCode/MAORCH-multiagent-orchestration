@@ -1,31 +1,10 @@
 import type Database from "better-sqlite3";
-import type { DbTable, TablePage } from "../../../../ports/store/browse.ts";
-import { allOf } from "../rows.ts";
-
-/** Tables the database tab may read (ADR 0046). Nothing else, and no writes. */
-export const DB_TABLES = allOf<DbTable>()([
-  "messages",
-  "turns",
-  "turn_steps",
-  "audit",
-  "sessions",
-  "approvals",
-  "schedules",
-  "tasks",
-  "task_events",
-  "plans",
-  "plan_revisions",
-  "plan_steps",
-  "feedback",
-  "eval_runs",
-  "eval_results",
-  "eval_labels",
-  "eval_findings",
-  "eval_proposals",
-]);
-
-export const isDbTable = (name: string): name is DbTable =>
-  (DB_TABLES as readonly string[]).includes(name);
+import type { TablePage } from "../../../../core/shared/db-table.reader.ts";
+import {
+  DB_TABLES,
+  type DbTable,
+  isDbTable,
+} from "../../../../core/shared/db-tables.ts";
 
 /** `*_json` columns come back parsed, so the page shows structure, not escaped strings. */
 function parseJson(row: Record<string, unknown>): Record<string, unknown> {

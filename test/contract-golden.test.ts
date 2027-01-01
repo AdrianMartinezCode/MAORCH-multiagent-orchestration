@@ -530,8 +530,8 @@ const matrix = "/api/gate/matrix";
 const traces = "/api/settings/gate-traces";
 
 const posted = (o: Opened) => ({
-  queued: o.store
-    .log({ limit: 3 })
+  queued: o.store.logReader
+    .read({ limit: 3 })
     .map((r) => JSON.parse(JSON.stringify(r)) as unknown),
 });
 const approvals = (o: Opened) => ({ pending: o.store.approvals.pending() });

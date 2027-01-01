@@ -16,6 +16,8 @@ import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/cou
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { GetMetricsPort } from "../../../core/metrics/ports/in/get-metrics.port.ts";
+import type { ListMetricsTurnsPort } from "../../../core/metrics/ports/in/list-metrics-turns.port.ts";
 import type { FindModelKindPort } from "../../../core/model/ports/in/find-model-kind.port.ts";
 import type { GetModelCatalogPort } from "../../../core/model/ports/in/get-model-catalog.port.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
@@ -40,9 +42,6 @@ import type {
   FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
-import type { DbBrowser } from "../../../ports/store/browse.ts";
-import type { LogQueries } from "../../../ports/store/log.ts";
-import type { MetricsQueries } from "../../../ports/store/metrics.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
@@ -60,7 +59,8 @@ import {
   type ThreadPorts,
   threadRoutes,
 } from "./message/message.routes.ts";
-import { metricsRoutes } from "./metrics-route.ts";
+import { getMetricsRoute } from "./metrics/get-metrics.route.ts";
+import { listMetricsTurnsRoute } from "./metrics/list-metrics-turns.route.ts";
 import { getModelCatalogRoute } from "./model/get-model-catalog.route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
@@ -72,15 +72,12 @@ import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-us
 import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
-/** What the page and the API still read of the store: the audit log, an agent's instances and the query ports. */
+/** What the page and the API still read of the store: the audit, the tasks, a thread's messages and the database tab's tables. */
 export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
   Repositories,
-  "tasks"
+  "tasks" | "dbTables"
 > &
-  Pick<ThreadReader, "threadMessages"> &
-  MetricsQueries &
-  DbBrowser &
-  LogQueries;
+  Pick<ThreadReader, "threadMessages">;
 
 export type AppDeps = {
   store: AppStore;
@@ -123,6 +120,11 @@ export type AppDeps = {
   /** An agent's sessions, pending work and recent turns, built in `main/`. */
   getAgentActivity: GetAgentActivityPort;
   listTurnSteps: ListTurnStepsPort;
+  /** Turns and cost rolled up, and turn by turn, built in `main/`. */
+  metrics: {
+    getMetrics: GetMetricsPort;
+    listMetricsTurns: ListMetricsTurnsPort;
+  };
   /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
@@ -226,21 +228,6 @@ export function createApp(deps: AppDeps): Hono {
 
   getModelCatalogRoute(app, deps.models ?? {});
 
-  app.get("/api/log", (c) => {
-    const thread = c.req.query("thread");
-    const rawLimit = c.req.query("limit");
-    const limit = rawLimit === undefined ? undefined : Number(rawLimit);
-    if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0)) {
-      return c.json({ error: "limit must be a positive integer" }, 400);
-    }
-    return c.json(
-      store.log({
-        ...(thread !== undefined && { thread }),
-        ...(limit !== undefined && { limit }),
-      }),
-    );
-  });
-
   postMessageRoute(app, deps.messages.postHumanMessage);
 
   app.get("/api/events", (c) => liveEvents(c, events));
@@ -250,7 +237,8 @@ export function createApp(deps: AppDeps): Hono {
     cancelThread: deps.tasks.cancelThread,
   });
   threadRoutes(app, deps.messages, deps.workflowViews.listThreadWorkflows);
-  metricsRoutes(app, { store, agents: deps.agents });
+  getMetricsRoute(app, deps.metrics.getMetrics, deps.clock);
+  listMetricsTurnsRoute(app, deps.metrics.listMetricsTurns, deps.clock);
   gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
     authenticateExternalCaller: deps.authenticateExternalCaller,
@@ -278,7 +266,7 @@ export function createApp(deps: AppDeps): Hono {
       { agentsDir, ...withMemory },
     );
   }
-  dbRoutes(app, { store });
+  dbRoutes(app, { tables: store.dbTables });
   postWebhookMessageRoute(app, {
     postWebhookMessage: deps.messages.postWebhookMessage,
     ids: deps.ids,

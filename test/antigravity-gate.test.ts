@@ -161,8 +161,8 @@ const asAgy = ({ decision, reason }: Reply): Reply => ({
 });
 
 const audits = (agent = "agy") =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) => (r.type === "audit" ? [r.entry] : []))
     .filter((e) => e.agent === agent);
 
