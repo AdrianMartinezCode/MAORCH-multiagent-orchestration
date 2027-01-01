@@ -46,10 +46,16 @@ export class GetMemoryOverviewUseCase implements GetMemoryOverviewPort {
       const view = this.getAgentMemory.execute(
         new GetAgentMemoryQuery(root, a.id, a.dir),
       );
-      // Old folders of repos that keep no project memory stay on disk.
-      const projects = view.projects.filter(
-        (p) => p.path === null || !keepsNoProject(resolve(p.path)),
-      );
+      // Old folders of trial repos stay on disk: those stored under a trial's
+      // path, and those under a worktree of a trial repo.
+      const projects = view.projects.filter((p) => {
+        if (p.path === null) return true;
+        const path = resolve(p.path);
+        return (
+          !keepsNoProject(path) &&
+          !keepsNoProject(this.projectRepos.projectRepo(path))
+        );
+      });
       return { id: a.id, view: { ...view, projects } };
     });
     // A worktree workspace is no project of its own, and its repo may be one
