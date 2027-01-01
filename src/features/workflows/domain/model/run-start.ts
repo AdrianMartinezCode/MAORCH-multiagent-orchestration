@@ -11,13 +11,19 @@ import {
   runsOf,
   type WorkflowRun,
 } from "./run.ts";
-import { turnAway } from "./run-edges.ts";
+import { turnAway, withMarks } from "./run-edges.ts";
+import { marksLeftByRound } from "./run-round.ts";
 
 /** A new run: one arrival at the start, nothing running yet. */
-export function startRun(graph: Graph, parameters: RunValues): WorkflowRun {
+export function startRun(
+  graph: Graph,
+  parameters: RunValues,
+  dataParameters: readonly string[] = [],
+): WorkflowRun {
   return {
     graph,
     parameters,
+    dataParameters,
     arrivals: [{ to: graph.start, loop: false }],
     marks: [],
     executions: [],
@@ -71,12 +77,13 @@ function takeArrivals(
   const arrivals = run.arrivals.filter(
     (a) => a.to !== node.id && (a.loop || !stale(a.from)),
   );
+  const arrivedFrom = [...new Set(mine.flatMap((a) => a.from ?? []))];
 
   // The marks stay: only a new round, or the run of a drop's join, removes one.
   if (turnedAway.length > 0) {
     const dropped: DroppedJoin = {
       at: node.id,
-      arrivedFrom: mine.flatMap((a) => a.from ?? []),
+      arrivedFrom,
       turnedAway: [...new Set(turnedAway.map((m) => m.from))],
     };
     return turnAway(
@@ -85,13 +92,16 @@ function takeArrivals(
       dropped.arrivedFrom,
     );
   }
-  const taken: WorkflowRun = {
+  const cleared: WorkflowRun = {
     ...run,
     arrivals,
     marks: run.marks.filter(
       (m) => m.at !== node.id && m.via !== node.id && !stale(m.from),
     ),
   };
+  const taken = loop
+    ? withMarks(cleared, marksLeftByRound(run, node.id))
+    : cleared;
   if (node.kind === "end") {
     if (taken.ends.includes(node.id)) return taken;
     return { ...taken, ends: [...taken.ends, node.id] };
@@ -104,7 +114,7 @@ function takeArrivals(
     ...taken,
     executions: [
       ...taken.executions,
-      { node: node.id, number, state: "running" },
+      { node: node.id, number, arrivedFrom, state: "running" },
     ],
   };
 }

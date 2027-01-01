@@ -8,6 +8,7 @@ import {
   leadsTo,
   type Mark,
   maxRunsOf,
+  returnedExecutions,
   runsOf,
   type TakenEdge,
   type WorkflowRun,
@@ -31,12 +32,11 @@ export function isSpent(run: WorkflowRun, edge: GraphEdge): boolean {
 
 /** What `when` reads: each node's outputs are those of its last execution. */
 function valuesOf(run: WorkflowRun): ConditionValues {
-  const done = run.executions.filter(
-    (e) => e.state === "ended" || e.outputs !== undefined,
-  );
   return {
     parameters: run.parameters,
-    outputs: Object.fromEntries(done.map((e) => [e.node, e.outputs])),
+    outputs: Object.fromEntries(
+      returnedExecutions(run).map((e) => [e.node, e.outputs]),
+    ),
   };
 }
 
@@ -102,7 +102,31 @@ function notLedTo(
   );
 }
 
-function withMarks(run: WorkflowRun, added: readonly Mark[]): WorkflowRun {
+/**
+ * The edges that the last execution of `from` took, less those into `dropping`
+ * and those an earlier drop lost, until its join runs: its mark at that join
+ * says so.
+ */
+export function edgesKept(
+  run: WorkflowRun,
+  from: string,
+  dropping?: string,
+): readonly TakenEdge[] {
+  const lost = new Set(
+    run.marks
+      .filter((m) => m.from === from && m.via === m.at)
+      .map((m) => m.at),
+  );
+  const last = run.executions.findLast((e) => e.node === from);
+  return (last?.took ?? []).filter(
+    (e) => e.to !== dropping && !lost.has(e.to),
+  );
+}
+
+export function withMarks(
+  run: WorkflowRun,
+  added: readonly Mark[],
+): WorkflowRun {
   const fresh = added.filter(
     (a) =>
       !run.marks.some(
@@ -114,28 +138,20 @@ function withMarks(run: WorkflowRun, added: readonly Mark[]): WorkflowRun {
 
 /**
  * Judges again each of `senders`, whose arrival `join` dropped, as if it had not
- * taken that edge. An edge that an earlier drop lost stays lost until its join
- * runs: its mark at that join says so.
+ * taken that edge.
  */
 export function turnAway(
   run: WorkflowRun,
   join: string,
   senders: readonly string[],
 ): WorkflowRun {
-  const added = senders.flatMap((from) => {
-    const lost = new Set(
-      run.marks
-        .filter((m) => m.from === from && m.via === m.at)
-        .map((m) => m.at),
-    ).add(join);
-    const last = run.executions.findLast((e) => e.node === from);
-    const left = (last?.took ?? []).filter((e) => !lost.has(e.to));
-    return notLedTo(run.graph, from, left).map((at) => ({
+  const added = senders.flatMap((from) =>
+    notLedTo(run.graph, from, edgesKept(run, from, join)).map((at) => ({
       at,
       from,
       via: join,
-    }));
-  });
+    })),
+  );
   return withMarks(run, added);
 }
 

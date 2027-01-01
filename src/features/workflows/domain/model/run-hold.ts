@@ -127,7 +127,12 @@ function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
     ...closed,
     executions: [
       ...closed.executions,
-      { node, number: runs + 1, state: "running" },
+      {
+        node,
+        number: runs + 1,
+        arrivedFrom: execution.arrivedFrom,
+        state: "running",
+      },
     ],
   };
 }
