@@ -4,7 +4,7 @@ Condensed from the original architecture draft (Nov 30, 2026). Decisions are rec
 
 ## Summary
 
-One local server runs every agent, routes their messages through a durable queue, and asks a small rule base (the gate) what each agent may do. Native agents call models through an OpenAI-compatible client (free OpenRouter models, Ollama as fallback). Heavy coding work goes to Claude Code, run headless on the user's subscription as one more agent. Everything listens on `127.0.0.1` only.
+MAORCH is one local server that runs every agent, routes their messages through a durable queue, and asks a small rule base (the gate) what each agent may do. Native agents call models through an OpenAI-compatible client (free OpenRouter models, Ollama as fallback). Heavy coding work goes to Claude Code, run headless on the user's subscription as one more agent. Everything listens on `127.0.0.1` only.
 
 Requirements:
 
