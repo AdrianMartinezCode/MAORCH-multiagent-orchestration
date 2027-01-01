@@ -119,12 +119,25 @@ export function teamRoles(
 }
 
 /**
- * The team in folder `dir`. `read` gives the frontmatter and body of its
- * `team.md`; it runs after the folder name is checked.
+ * The folder name of `dir`, refused when it is no team's. Asked before the
+ * folder's `team.md` is read.
  */
+export function checkTeamFolder(dir: string): string {
+  const folder = dir.slice(dirname(dir).length + 1);
+  if (!PLAIN.test(folder)) {
+    throw new AgentConfigError(
+      join(dir, "team.md"),
+      null,
+      "folder name must be lowercase letters, digits, - or _",
+    );
+  }
+  return folder;
+}
+
+/** The team in folder `dir`, from the frontmatter and body of its `team.md`. */
 export function parseTeam(
   dir: string,
-  read: () => { data: unknown; body: string },
+  { data, body }: { data: unknown; body: string },
   agents: AgentNames,
   claimed: Map<AgentId, TeamId>,
   /** The plugin the team is in: its id is `<plugin>.<folder>`. */
@@ -133,15 +146,10 @@ export function parseTeam(
   features: FieldSpec[] = [],
 ): Team {
   const file = join(dir, "team.md");
-  const folder = dir.slice(dirname(dir).length + 1);
-  const id = qualify(plugin, folder);
+  const id = qualify(plugin, checkTeamFolder(dir));
   const fail = (field: string | null, problem: string): never => {
     throw new AgentConfigError(file, field, problem);
   };
-  if (!PLAIN.test(folder)) {
-    fail(null, "folder name must be lowercase letters, digits, - or _");
-  }
-  const { data, body } = read();
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     fail(null, "frontmatter must be a YAML mapping");
   }

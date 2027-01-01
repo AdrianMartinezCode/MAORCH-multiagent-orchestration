@@ -3,7 +3,7 @@
 // ones per ISO week, picked by the hash of the task id so the pick is stable.
 // Stale pairs (judged, but not at the rubric's version of today) are judged
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
-import { isEvalCaller } from "./eval-caller.ts";
+import { isEvalCaller } from "../../../../core/shared/caller.ts";
 import { JUDGE_AGENT } from "./eval-item.ts";
 import type { RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
@@ -103,18 +103,17 @@ export const sampleSince = (since: string | undefined, now: number): string =>
 /** One task to judge by one rubric, written under one dimension. */
 export type ItemPick = { task: SampleCandidate; rubric: string; dim: string };
 
-/** The pairs `pickSample` takes from the candidates created since `since`. */
+/**
+ * The pairs `pickSample` takes from the candidates created since `since`.
+ * `profiles` holds the eval profile of each agent that has one, `labellers` the
+ * agents that label judged items.
+ */
 export function periodPicks(
   candidates: readonly SampleCandidate[],
   since: string,
-  profile: (agent: string) => Profile | null,
-  labeller: (agent: string) => boolean,
+  profiles: ReadonlyMap<string, Profile>,
+  labellers: ReadonlySet<string>,
 ): ItemPick[] {
-  const profiles = new Map<string, Profile | null>();
-  const profileOf = (agent: string) => {
-    if (!profiles.has(agent)) profiles.set(agent, profile(agent));
-    return profiles.get(agent) ?? null;
-  };
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const picks = pickSample(
     candidates.map((c) => ({
@@ -124,8 +123,8 @@ export function periodPicks(
       createdAt: c.createdAt,
       rated: c.rated,
       requestedBy: c.requestedBy,
-      profileRubrics: profileOf(c.agent)?.rubrics ?? [],
-      labeller: labeller(c.agent),
+      profileRubrics: profiles.get(c.agent)?.rubrics ?? [],
+      labeller: labellers.has(c.agent),
     })),
     { since },
   );
@@ -134,23 +133,29 @@ export function periodPicks(
     if (!task) return [];
     // The profile dimension that names the rubric, else the rubric's own name.
     const dim =
-      profileOf(task.agent)?.dimensions.find((d) => d.rubric === rubric)
+      profiles.get(task.agent)?.dimensions.find((d) => d.rubric === rubric)
         ?.name ?? rubric;
     return [{ task, rubric, dim }];
   });
 }
 
+/** A task a sample may judge again, with the rows of one rubric it was judged by. */
+export type JudgedPair = {
+  task: SampleCandidate;
+  rubric: string;
+  /** Oldest first. */
+  rows: RealJudgeRow[];
+};
+
 /**
- * The pairs judged before whose newest verdict at the rubric's current version
- * is missing or `unknown` (ADR 0183). The rubric is the stored grader's, the
- * dimension the one of the pair's newest row. `rows` come oldest first.
+ * The pairs judged before of the tasks a sample may judge, in the order of the
+ * tasks. The rubric is the stored grader's; `rows` come oldest first.
  */
-export function stalePicks(
+export function judgedPairs(
   rows: readonly RealJudgeRow[],
-  tasks: () => readonly SampleCandidate[],
-  labeller: (agent: string) => boolean,
-  currentSha: (rubric: string) => string | null,
-): ItemPick[] {
+  tasks: readonly SampleCandidate[],
+  labellers: ReadonlySet<string>,
+): JudgedPair[] {
   // Per task, then per rubric.
   const judged = new Map<string, Map<string, RealJudgeRow[]>>();
   for (const row of rows) {
@@ -160,20 +165,36 @@ export function stalePicks(
     const of = pairs.get(parts.rubric) ?? [];
     judged.set(row.taskId, pairs.set(parts.rubric, [...of, row]));
   }
-  return tasks()
-    .filter((t) => judgeable({ ...t, labeller: labeller(t.agent) }))
+  return tasks
+    .filter((t) => judgeable({ ...t, labeller: labellers.has(t.agent) }))
     .flatMap((task) =>
-      [...(judged.get(task.id) ?? [])].flatMap(([rubric, of]) => {
-        const sha = currentSha(rubric);
-        if (sha === null) return [];
-        const atCurrent = of
-          .filter((r) => judgeGraderParts(r.grader)?.sha === sha)
-          .at(-1);
-        if (atCurrent && atCurrent.verdict !== "unknown") return [];
-        const { dimension } = of.at(-1) as RealJudgeRow;
-        return [{ task, rubric, dim: dimension }];
-      }),
+      [...(judged.get(task.id) ?? [])].map(([rubric, of]) => ({
+        task,
+        rubric,
+        rows: of,
+      })),
     );
+}
+
+/**
+ * The pairs whose newest verdict at the rubric's current version is missing or
+ * `unknown` (ADR 0183). The dimension is the one of the pair's newest row.
+ * `shas` holds the current version of each rubric that has a file.
+ */
+export function stalePicks(
+  pairs: readonly JudgedPair[],
+  shas: ReadonlyMap<string, string>,
+): ItemPick[] {
+  return pairs.flatMap(({ task, rubric, rows }) => {
+    const sha = shas.get(rubric);
+    if (sha === undefined) return [];
+    const atCurrent = rows
+      .filter((r) => judgeGraderParts(r.grader)?.sha === sha)
+      .at(-1);
+    if (atCurrent && atCurrent.verdict !== "unknown") return [];
+    const { dimension } = rows.at(-1) as RealJudgeRow;
+    return [{ task, rubric, dim: dimension }];
+  });
 }
 
 /** The period's picks, then the stale pairs it does not hold already. */

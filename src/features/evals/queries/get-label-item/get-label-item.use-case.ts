@@ -4,13 +4,10 @@ import type { FindAgentPort } from "../../../../core/agent/ports/in/find-agent.p
 import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { Task } from "../../../../core/task/domain/model/task.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
-import type { ListSubtasksPort } from "../../../../core/task/ports/in/list-subtasks.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
-import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
 import { HeldOutTaskError } from "../../domain/errors/held-out-task.error.ts";
 import { LabellingRefusedError } from "../../domain/errors/labelling-refused.error.ts";
 import { TraceOffsetError } from "../../domain/errors/trace-offset.error.ts";
-import { isLabeller, tasksUnder } from "../../domain/model/eval-item.ts";
 import {
   cutMiddle,
   MAX_ITEM_CHARS,
@@ -20,16 +17,18 @@ import { traceText } from "../../domain/model/task-trace.ts";
 import type { GetLabelItemPort } from "../../ports/in/get-label-item.port.ts";
 import type { GetTaskLabelItemPort } from "../../ports/in/get-task-label-item.port.ts";
 import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
+import type { ListTasksUnderPort } from "../../ports/in/list-tasks-under.port.ts";
 import type { AgentWorktreeGateway } from "../../ports/out/agent-worktree.gateway.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
 import { GetTaskLabelItemQuery } from "../get-task-label-item/get-task-label-item.query.ts";
 import { IsHeldOutQuery } from "../is-held-out/is-held-out.query.ts";
+import { ListTasksUnderQuery } from "../list-tasks-under/list-tasks-under.query.ts";
 import type { GetLabelItemQuery } from "./get-label-item.query.ts";
 
 export class GetLabelItemUseCase implements GetLabelItemPort {
   constructor(
     private readonly getTaskLabelItem: GetTaskLabelItemPort,
-    private readonly listSubtasks: ListSubtasksPort,
+    private readonly listTasksUnder: ListTasksUnderPort,
     private readonly findTaskChain: FindTaskChainPort,
     private readonly findAgent: FindAgentPort,
     private readonly evalTasks: Pick<EvalTaskReader, "trajectory">,
@@ -43,11 +42,8 @@ export class GetLabelItemUseCase implements GetLabelItemPort {
     );
     if (trimmed) return JSON.stringify(trimItem(item));
 
-    const below = tasksUnder(
-      item.taskId,
-      (id) => this.listSubtasks.execute(new ListSubtasksQuery(id)),
-      (agent) =>
-        isLabeller(agent, this.findAgent.execute(new FindAgentQuery(agent))),
+    const below = this.listTasksUnder.execute(
+      new ListTasksUnderQuery(item.taskId),
     );
     const target = taskId ?? item.taskId;
     if (target !== item.taskId && !below.some((t) => t.id === target)) {

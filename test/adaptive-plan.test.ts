@@ -108,7 +108,7 @@ const draft = (
 const agents = new Set(["scout", "builder", "reviewer", "planner"]);
 const ctx = (extra = {}) => ({
   settings: settings(),
-  agentExists: (id: string) => agents.has(id),
+  agents,
   ...extra,
 });
 

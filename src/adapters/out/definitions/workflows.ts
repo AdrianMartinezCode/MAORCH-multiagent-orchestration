@@ -18,8 +18,9 @@ import {
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import {
-  resolveWorkflow as resolveIn,
   type WorkflowOwner,
+  workflowCandidates,
+  workflowNotFound,
 } from "../../../core/workflow/domain/model/resolve-workflow.ts";
 import {
   buildWorkflow,
@@ -131,9 +132,11 @@ export function resolveWorkflow(
   owners: WorkflowOwner[],
   name: string,
 ): { dir: string; owner: "agent" | "team" | "shared" } {
-  return resolveIn(root, owners, name, (dir) =>
+  const found = workflowCandidates(root, owners, name).find(({ dir }) =>
     existsSync(join(dir, "WORKFLOW.md")),
   );
+  if (!found) throw workflowNotFound(root, owners, name);
+  return found;
 }
 
 /** The root files of the workflow in `dir` as steps; throws when it fails to load. */

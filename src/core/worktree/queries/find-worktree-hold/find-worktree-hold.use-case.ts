@@ -1,5 +1,6 @@
 import type { ListThreadMessagesPort } from "../../../message/ports/in/list-thread-messages.port.ts";
 import { ListThreadMessagesQuery } from "../../../message/queries/list-thread-messages/list-thread-messages.query.ts";
+import { isEvalCaller } from "../../../shared/caller.ts";
 import { FINAL_STATES } from "../../../task/domain/model/task-state.ts";
 import type { FindTaskChainPort } from "../../../task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../../../task/ports/in/find-thread-task.port.ts";
@@ -17,7 +18,6 @@ import type { FindWorktreeHoldQuery } from "./find-worktree-hold.query.ts";
 const DAY_MS = 86_400_000;
 const KNOWN_GRACE_DAYS = 3;
 const UNKNOWN_GRACE_DAYS = 14;
-const EVAL_CALLER = "evals:";
 
 export class FindWorktreeHoldUseCase implements FindWorktreeHoldPort {
   constructor(
@@ -41,7 +41,7 @@ export class FindWorktreeHoldUseCase implements FindWorktreeHoldPort {
         new FindThreadTaskQuery(name.thread),
       );
       const tree = task ? treeOf(task) : [];
-      const evals = tree.find((t) => t.requestedBy.startsWith(EVAL_CALLER));
+      const evals = tree.find((t) => isEvalCaller(t.requestedBy));
       if (evals) return `its task tree was started by ${evals.requestedBy}`;
       const busy = tree.find((t) => !FINAL_STATES.includes(t.state));
       if (busy) return `task ${busy.id} in its tree is ${busy.state}`;

@@ -1,5 +1,6 @@
 // The checks and limits of a given feedback (ADR 0126, 0172, 0173).
 
+import { isEvalCaller } from "../../../../core/shared/caller.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { InvalidFeedbackError } from "../errors/invalid-feedback.error.ts";
 import { NotYourSubtaskError } from "../errors/not-your-subtask.error.ts";
@@ -94,7 +95,7 @@ export function checkSubtask(task: Task, currentTask: string): void {
 }
 
 const isTrial = (requester: string | undefined) =>
-  requester?.startsWith("evals:") === true;
+  requester !== undefined && isEvalCaller(requester);
 
 /** `rootRequester` is who asked for the root of the rating agent's tree. */
 export function checkNotTrial(task: Task, rootRequester?: string): void {
