@@ -5,6 +5,7 @@ import { OWNER } from "./graph.ts";
 import {
   activeExecutions,
   type Execution,
+  everyItemFailed,
   type RunValues,
   type WorkflowRun,
   withExecution,
@@ -56,10 +57,7 @@ export function finishNode(
     throw new InvalidRunStepError(`node ${node} returns nothing`);
   }
   // A `for_each` of which every item failed, where that is allowed.
-  const allFailed =
-    execution.items?.length &&
-    execution.items.every((i) => i.error !== undefined);
-  const outcomes = allFailed ? ["error"] : found.outcomes;
+  const outcomes = everyItemFailed(execution) ? ["error"] : found.outcomes;
   const problems = [
     ...(outcomes.includes(outcome)
       ? []

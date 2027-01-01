@@ -4,7 +4,7 @@
 // of an item (`run-item-steps.ts`); once the node has ended, `startDue`.
 
 import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
-import { type ForEach, GRAPH_CAPS, type GraphValue } from "./graph.ts";
+import { ForEach, type GraphValue } from "./graph.ts";
 import {
   executionsUsed,
   maxExecutionsOf,
@@ -56,10 +56,7 @@ export function giveItems(run: WorkflowRun, node: string): WorkflowRun {
     throw new InvalidRunStepError(`node ${node} has its items already`);
   }
   const list = listOf(run, found.forEach.over);
-  const most = Math.min(
-    found.forEach.max ?? GRAPH_CAPS.forEachItems,
-    GRAPH_CAPS.forEachItems,
-  );
+  const most = ForEach.maxOf(found.forEach);
   const items: RunItem[] = list
     .slice(0, most)
     .map((item) => ({ item, state: "waiting", runs: 0 }));

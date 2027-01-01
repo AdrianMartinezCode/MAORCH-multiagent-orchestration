@@ -3,13 +3,13 @@
 // marks and counts are handled there.
 
 import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
+import { type AgentNode, ForEach, type WorkflowNode } from "./graph.ts";
 import {
-  type AgentNode,
-  type ForEach,
-  GRAPH_CAPS,
-  type WorkflowNode,
-} from "./graph.ts";
-import { activeExecutions, type RunItem, type WorkflowRun } from "./run.ts";
+  activeExecutions,
+  everyItemFailed,
+  type RunItem,
+  type WorkflowRun,
+} from "./run.ts";
 import { failNode, finishNode } from "./run-finish.ts";
 
 export type ForEachNode = (AgentNode | WorkflowNode) & {
@@ -57,8 +57,8 @@ export function freePlaces(
   node: ForEachNode,
   items: readonly RunItem[],
 ): number {
-  const atOnce = Math.min(node.forEach.atOnce ?? 1, GRAPH_CAPS.forEachItems);
-  return atOnce - items.filter((i) => i.state === "running").length;
+  const running = items.filter((i) => i.state === "running").length;
+  return ForEach.atOnceOf(node.forEach) - running;
 }
 
 /** An item failed that may not: no new one starts and the node fails. */
@@ -98,8 +98,7 @@ export function endIfDone(run: WorkflowRun, node: ForEachNode): WorkflowRun {
     0,
     ...results.map((r) => node.outcomes.indexOf(r.outcome)),
   );
-  const outcome =
-    failed.length > 0 && results.length === 0 ? "error" : node.outcomes[worst];
+  const outcome = everyItemFailed(execution) ? "error" : node.outcomes[worst];
   const listed = failed.map(({ item, error }) => ({ item, error }));
   return finishNode(run, node.id, outcome as string, {
     results,

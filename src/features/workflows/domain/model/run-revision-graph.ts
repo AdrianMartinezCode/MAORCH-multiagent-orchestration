@@ -2,7 +2,7 @@
 // reached, what an active node was told, and, for an agent, the limits.
 
 import {
-  type ForEach,
+  ForEach,
   GRAPH_CAPS,
   type Graph,
   type GraphEdge,
@@ -49,11 +49,11 @@ function identityProblem(
 /** A `for_each` with its defaults written out, to compare two of them. */
 function written(forEach: ForEach | undefined): string | undefined {
   if (!forEach) return undefined;
-  const { over, max, atOnce, allowFailedItems } = forEach;
+  const { over, allowFailedItems } = forEach;
   return JSON.stringify([
     "parameter" in over ? [over.parameter] : [over.node, over.output],
-    max ?? GRAPH_CAPS.forEachItems,
-    atOnce ?? 1,
+    ForEach.maxOf(forEach),
+    ForEach.atOnceOf(forEach),
     allowFailedItems ?? false,
   ]);
 }

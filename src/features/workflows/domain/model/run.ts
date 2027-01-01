@@ -139,6 +139,11 @@ export function maxExecutionsOf(graph: Graph): number {
   return Math.min(own, GRAPH_CAPS.executions);
 }
 
+/** Items of its `for_each` ran, and all of them failed. */
+export function everyItemFailed({ items = [] }: Execution): boolean {
+  return items.length > 0 && items.every((i) => i.error !== undefined);
+}
+
 /** What counts toward the cap: every execution and every run of an item. */
 export function executionsUsed(run: WorkflowRun): number {
   return run.executions
