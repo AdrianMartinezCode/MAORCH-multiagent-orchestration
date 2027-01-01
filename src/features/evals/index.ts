@@ -34,7 +34,10 @@ import {
   EVALS_MIGRATION_V27,
   EVALS_MIGRATION_V28,
 } from "./adapters/out/sqlite/migration.ts";
-import { SqliteEvals } from "./adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "./adapters/out/sqlite/sqlite.ts";
 import { setServerParallel } from "./adapters/out/system/service.ts";
 import { EVALS_TOOLS } from "./app/check-action.ts";
 import {
@@ -76,9 +79,13 @@ export const evals = defineFeature({
     EVALS_MIGRATION_V27,
     EVALS_MIGRATION_V28,
   ],
-  stores: (db) => ({
-    evals: new SqliteEvals(db, new SqliteDecisionReader(db)),
-  }),
+  stores: (db) => {
+    const decisions = new SqliteDecisionReader(db);
+    return {
+      ...sqliteEvalsRepository(db, decisions),
+      evals: new SqliteEvals(db, decisions),
+    };
+  },
   external: EVALS_EXTERNAL,
   routes: evalsRoutes,
   cli: [EVALS_CLI],
