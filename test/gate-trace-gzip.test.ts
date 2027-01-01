@@ -1,4 +1,4 @@
-// A trace is stored gzipped (ADR 0153); reads give the JSON back, and the size
+// A trace is stored gzipped (ADR 0153); reads give it back parsed, and the size
 // column is the compressed bytes.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,7 +58,13 @@ describe("gzipped traces", () => {
     });
     store.audit(entry(json));
     const row = stored();
-    expect(store.gateTraces.read(row.id)).toBe(json);
+    expect(store.gateTraces.read(row.id)).toEqual(JSON.parse(json));
+  });
+
+  it("throws SyntaxError from read() for a broken stored trace", () => {
+    store.audit(entry("{not json"));
+    const { id } = stored();
+    expect(() => store.gateTraces.read(id)).toThrow(SyntaxError);
   });
 
   it("stores gzip bytes, and size is the compressed length", () => {

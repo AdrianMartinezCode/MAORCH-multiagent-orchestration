@@ -7,9 +7,9 @@ import { FakeDecisionReader } from "../fakes/fake-decision.reader.ts";
 import { FakeGateTraceRepository } from "../fakes/fake-gate-trace.repository.ts";
 import { FakeTraceSettingsRepository } from "../fakes/fake-trace-settings.repository.ts";
 
-function setup() {
+function setup(stored = JSON.stringify(aTrace())) {
   const traces = new FakeGateTraceRepository();
-  traces.traces.set(9, JSON.stringify(aTrace()));
+  traces.traces.set(9, stored);
   const useCase = new ReadDecisionTraceUseCase(
     new FakeDecisionReader([
       aDecision({ id: 1, traceId: 9 }),
@@ -39,6 +39,11 @@ describe("ReadDecisionTraceUseCase", () => {
 
   it("says not recorded, with the agent's mode, for a pruned trace", () => {
     expect(setup()(3)).toEqual({ kind: "not_recorded", mode: "all" });
+  });
+
+  it("throws SyntaxError for a broken stored trace", () => {
+    const read = setup("{not json");
+    expect(() => read(1)).toThrow(SyntaxError);
   });
 
   it("throws for an unknown decision", () => {

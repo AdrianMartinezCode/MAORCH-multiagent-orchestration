@@ -6,6 +6,8 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { ChangeTraceSettingsCommand } from "../src/core/gate/commands/change-trace-settings/change-trace-settings.command.ts";
+import { ChangeTraceSettingsUseCase } from "../src/core/gate/commands/change-trace-settings/change-trace-settings.use-case.ts";
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import {
@@ -91,7 +93,9 @@ describe("the setting in the store", () => {
   it("refuses to store an invalid setting and keeps the old one", () => {
     store.traceSettings.put({ default: "all", agents: {} });
     expect(() =>
-      store.traceSettings.put({ default: "most" } as never),
+      new ChangeTraceSettingsUseCase(store.traceSettings, null).execute(
+        new ChangeTraceSettingsCommand({ default: "most" }),
+      ),
     ).toThrow();
     expect(store.traceSettings.get().default).toBe("all");
   });
