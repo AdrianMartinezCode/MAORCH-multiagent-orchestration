@@ -1,0 +1,771 @@
+import { describe, expect, it } from "vitest";
+import { InvalidRunStepError } from "../../../src/features/workflows/domain/errors/invalid-run-step.error.ts";
+import {
+  type Graph,
+  type GraphEdge,
+  type GraphLimits,
+  type GraphNode,
+  OWNER,
+} from "../../../src/features/workflows/domain/model/graph.ts";
+import type {
+  RunResult,
+  RunValues,
+  WorkflowRun,
+} from "../../../src/features/workflows/domain/model/run.ts";
+import {
+  failNode,
+  finishNode,
+} from "../../../src/features/workflows/domain/model/run-finish.ts";
+import {
+  type Decision,
+  decideNode,
+  holdNode,
+  releaseNode,
+} from "../../../src/features/workflows/domain/model/run-hold.ts";
+import {
+  isOver,
+  runResult,
+} from "../../../src/features/workflows/domain/model/run-result.ts";
+import {
+  startDue,
+  startRun,
+} from "../../../src/features/workflows/domain/model/run-start.ts";
+
+type Extra = Partial<Omit<GraphEdge, "from" | "to" | "on">>;
+
+function edge(
+  from: string,
+  to: string,
+  on = "done",
+  extra: Extra = {},
+): GraphEdge {
+  return { from, to, on, ...extra };
+}
+
+function loop(from: string, to: string, maxTimes = 2): GraphEdge {
+  return edge(from, to, "fail", { maxTimes });
+}
+
+/** The ids that are end nodes, with their results. */
+const ENDS: Readonly<Record<string, RunResult>> = {
+  ok: "success",
+  aside: "success",
+  no: "failed",
+  rejected: "failed",
+  gaveUp: "failed",
+  stuck: "failed",
+  halt: "stopped",
+};
+
+type Options = {
+  readonly nodes?: Record<string, { join?: "all" | "some"; maxRuns?: number }>;
+  readonly limits?: GraphLimits;
+};
+
+/** Starts at the first of `ids`. */
+function graph(
+  ids: string,
+  edges: readonly GraphEdge[],
+  { nodes = {}, limits }: Options = {},
+): Graph {
+  const list = ids.split(" ").map((id): GraphNode => {
+    const result = ENDS[id];
+    if (result) return { id, kind: "end", name: id, result };
+    return {
+      id,
+      kind: "agent",
+      agent: OWNER,
+      instructions: "",
+      outcomes: ["done", "pass", "fail"],
+      ...nodes[id],
+    };
+  });
+  return {
+    start: list[0]?.id ?? "",
+    nodes: list,
+    edges,
+    ...(limits ? { limits } : {}),
+  };
+}
+
+const go = (run: WorkflowRun): WorkflowRun => startDue(run).run;
+
+const begin = (g: Graph, parameters: RunValues = {}): WorkflowRun =>
+  go(startRun(g, parameters));
+
+const done = (
+  run: WorkflowRun,
+  node: string,
+  outcome = "done",
+  outputs: RunValues = {},
+): WorkflowRun => go(finishNode(run, node, outcome, outputs));
+
+const decide = (
+  run: WorkflowRun,
+  node: string,
+  decision: Decision,
+): WorkflowRun => go(decideNode(run, node, decision));
+
+const inState = (run: WorkflowRun, state: "running" | "held"): string[] =>
+  run.executions
+    .filter((e) => e.state === state)
+    .map((e) => e.node)
+    .sort();
+
+const running = (run: WorkflowRun) => inState(run, "running");
+
+const ran = (run: WorkflowRun, node: string): number =>
+  run.executions.filter((e) => e.node === node).length;
+
+const line = graph("a b ok", [edge("a", "b"), edge("b", "ok")]);
+
+/** `s` forks to `a` and `b`, which meet at `m`. */
+function forkJoin(join: "all" | "some", extra: GraphEdge[] = []): Graph {
+  return graph(
+    "s a b m ok aside",
+    [
+      edge("s", "a"),
+      edge("s", "b"),
+      edge("a", "m"),
+      edge("b", "m"),
+      edge("m", "ok"),
+      ...extra,
+    ],
+    { nodes: { m: { join } } },
+  );
+}
+
+const reviewFix = (maxTimes: number, maxRuns?: number): Graph =>
+  graph(
+    "build review fix ok gaveUp",
+    [
+      edge("build", "review"),
+      edge("review", "ok", "pass"),
+      loop("review", "fix", maxTimes),
+      edge("review", "gaveUp", "exhausted"),
+      edge("fix", "review"),
+    ],
+    maxRuns ? { nodes: { fix: { maxRuns } } } : {},
+  );
+
+describe("startRun and startDue", () => {
+  it("begins with one arrival at the start and starts it", () => {
+    const fresh = startRun(line, {});
+    expect(fresh.arrivals).toEqual([{ to: "a", loop: false }]);
+    expect(fresh.executions).toEqual([]);
+
+    const { run, started, dropped } = startDue(fresh);
+    expect(started).toEqual([{ node: "a", number: 1 }]);
+    expect(dropped).toEqual([]);
+    expect(run.arrivals).toEqual([]);
+    expect(running(run)).toEqual(["a"]);
+  });
+
+  it("runs a line to its end, which gets no execution", () => {
+    let run = done(begin(line), "a");
+    expect(running(run)).toEqual(["b"]);
+    expect(run.executions[0]).toMatchObject({
+      node: "a",
+      number: 1,
+      state: "ended",
+      outcome: "done",
+    });
+
+    run = done(run, "b");
+    expect(run.executions.map((e) => e.node)).toEqual(["a", "b"]);
+    expect(run.ends).toEqual(["ok"]);
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe("success");
+  });
+
+  it("does not change the run it is given", () => {
+    const run = finishNode(begin(line), "a", "done");
+    const copy = structuredClone(run);
+    startDue(run);
+    expect(run).toEqual(copy);
+  });
+});
+
+describe("isOver and runResult", () => {
+  it("is not over while an arrival waits or a node runs or is held", () => {
+    const fresh = startRun(line, {});
+    const started = go(fresh);
+    const held = holdNode(started, "a", "answer");
+    for (const run of [fresh, started, held]) {
+      expect(isOver(run)).toBe(false);
+      expect(runResult(run)).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["ok halt", "stopped"],
+    ["ok halt no", "failed"],
+  ])("gives the worst of the ends %s", (ends, result) => {
+    const ids = ends.split(" ");
+    const run = done(
+      begin(
+        graph(
+          `a ${ends}`,
+          ids.map((id) => edge("a", id)),
+        ),
+      ),
+      "a",
+    );
+    expect([...run.ends].sort()).toEqual([...ids].sort());
+    expect(runResult(run)).toBe(result);
+  });
+
+  it("is stopped when every join dropped and no end was reached", () => {
+    const crossed = graph(
+      "s a b m n ok",
+      [
+        edge("s", "a"),
+        edge("s", "b"),
+        edge("a", "m", "pass"),
+        edge("a", "n", "fail"),
+        edge("b", "n", "pass"),
+        edge("b", "m", "fail"),
+        edge("m", "ok"),
+        edge("n", "ok"),
+      ],
+      { nodes: { m: { join: "all" }, n: { join: "all" } } },
+    );
+    const run = done(done(done(begin(crossed), "s"), "a", "pass"), "b", "pass");
+    expect(run.dropped.map((d) => d.at).sort()).toEqual(["m", "n"]);
+    expect(run.ends).toEqual([]);
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe("stopped");
+  });
+});
+
+describe("joins", () => {
+  it("forks, and joins once when both branches arrived", () => {
+    let run = done(begin(forkJoin("all")), "s");
+    expect(running(run)).toEqual(["a", "b"]);
+    run = done(run, "a");
+    expect(running(run)).toEqual(["b"]);
+    run = done(run, "b");
+    expect(running(run)).toEqual(["m"]);
+    expect(ran(run, "m")).toBe(1);
+    expect(run.arrivals).toEqual([]);
+  });
+
+  it("starts a join some with what came when a branch turned away", () => {
+    const g = forkJoin("some", [edge("b", "aside", "fail")]);
+    const run = done(done(done(begin(g), "s"), "a"), "b", "fail");
+    expect(running(run)).toEqual(["m"]);
+    expect(run.dropped).toEqual([]);
+  });
+
+  it("drops the arrivals of a join all when a branch turned away", () => {
+    const g = forkJoin("all", [edge("b", "aside", "fail")]);
+    const before = done(done(begin(g), "s"), "a");
+    const step = startDue(finishNode(before, "b", "fail"));
+    const drop = { at: "m", arrivedFrom: ["a"], turnedAway: ["b"] };
+    expect(step.dropped).toEqual([drop]);
+    expect(step.run.dropped).toEqual([drop]);
+    expect(step.run.arrivals).toEqual([]);
+    expect(ran(step.run, "m")).toBe(0);
+  });
+
+  it("does not wait for a branch that never started", () => {
+    const g = graph(
+      "s a b m ok",
+      [
+        edge("s", "a"),
+        edge("s", "b", "fail"),
+        edge("a", "m"),
+        edge("b", "m"),
+        edge("m", "ok"),
+      ],
+      { nodes: { m: { join: "all" } } },
+    );
+    expect(running(done(done(begin(g), "s"), "a"))).toEqual(["m"]);
+  });
+
+  const rejected = graph(
+    "build r1 r2 merge ok rejected",
+    [
+      edge("build", "r1"),
+      edge("build", "r2"),
+      edge("r1", "merge", "pass"),
+      edge("r2", "merge", "pass"),
+      edge("r2", "rejected", "fail"),
+      edge("merge", "ok"),
+    ],
+    { nodes: { merge: { join: "all" } } },
+  );
+
+  it.each([
+    ["r1", "r2"],
+    ["r2", "r1"],
+  ])(
+    "a join whose branch was rejected does not start (%s ends first)",
+    (first, second) => {
+      let run = done(begin(rejected), "build");
+      const outcome = (node: string) => (node === "r1" ? "pass" : "fail");
+      run = done(run, first, outcome(first));
+      run = done(run, second, outcome(second));
+      expect(ran(run, "merge")).toBe(0);
+      expect(isOver(run)).toBe(true);
+      expect(runResult(run)).toBe("failed");
+    },
+  );
+});
+
+describe("loops", () => {
+  it("goes round a review loop and leaves by its exhausted edge", () => {
+    let run = done(begin(reviewFix(2)), "build");
+    for (let round = 0; round < 2; round++) {
+      run = done(run, "review", "fail");
+      expect(running(run)).toEqual(["fix"]);
+      run = done(run, "fix");
+    }
+    run = done(run, "review", "fail");
+    expect(ran(run, "review")).toBe(3);
+    expect(ran(run, "fix")).toBe(2);
+    expect(run.counts).toContainEqual({
+      from: "review",
+      to: "fix",
+      on: "fail",
+      times: 2,
+    });
+    expect(run.ends).toEqual(["gaveUp"]);
+    expect(runResult(run)).toBe("failed");
+  });
+
+  it("never resets the count of a loop inside a loop", () => {
+    const nested = graph("a b c d ok", [
+      edge("a", "b"),
+      edge("b", "c"),
+      edge("c", "d"),
+      loop("c", "b"),
+      edge("c", OWNER, "exhausted"),
+      edge("d", "ok"),
+      loop("d", "a"),
+      edge("d", OWNER, "exhausted"),
+    ]);
+    let run = done(begin(nested), "a");
+    for (let round = 0; round < 2; round++) {
+      run = done(done(run, "b"), "c", "fail");
+    }
+    run = done(done(run, "b"), "c");
+    run = done(run, "d", "fail");
+    run = done(done(run, "a"), "b");
+    run = done(run, "c", "fail");
+    expect(inState(run, "held")).toEqual(["c"]);
+    expect(run.counts).toContainEqual({
+      from: "c",
+      to: "b",
+      on: "fail",
+      times: 2,
+    });
+  });
+
+  it("takes the exhausted edge when the target has its maxRuns", () => {
+    let run = done(begin(reviewFix(5, 1)), "build");
+    run = done(done(run, "review", "fail"), "fix");
+    run = done(run, "review", "fail");
+    expect(ran(run, "fix")).toBe(1);
+    expect(run.ends).toEqual(["gaveUp"]);
+  });
+
+  it("runs a node at most 10 times by default", () => {
+    const again = graph("a ok gaveUp", [
+      edge("a", "ok"),
+      loop("a", "a", 10),
+      edge("a", "gaveUp", "exhausted"),
+    ]);
+    let run = begin(again);
+    for (let i = 0; i < 10; i++) run = done(run, "a", "fail");
+    expect(ran(run, "a")).toBe(10);
+    expect(run.ends).toEqual(["gaveUp"]);
+  });
+
+  const findings = graph("build review fix ok stuck", [
+    edge("build", "review"),
+    edge("review", "ok", "pass"),
+    loop("review", "fix", 5),
+    edge("review", "stuck", "unchanged", { output: "findings" }),
+    edge("review", OWNER, "exhausted"),
+    edge("fix", "review"),
+  ]);
+
+  function twoReviews(first: string[], second: string[]): WorkflowRun {
+    let run = done(begin(findings), "build");
+    run = done(run, "review", "fail", { findings: first });
+    run = done(run, "fix");
+    return done(run, "review", "fail", { findings: second });
+  }
+
+  it("takes the unchanged edge when the findings are the same", () => {
+    const run = twoReviews(
+      ["Null check missing.", "No tests"],
+      ["no tests!", "null  check missing"],
+    );
+    expect(run.ends).toEqual(["stuck"]);
+    expect(ran(run, "fix")).toBe(1);
+  });
+
+  it("loops again when the findings differ", () => {
+    const run = twoReviews(["Null check missing"], ["No tests"]);
+    expect(run.ends).toEqual([]);
+    expect(running(run)).toEqual(["fix"]);
+  });
+
+  const twoChecks = graph(
+    "build a b fix m ok aside",
+    [
+      edge("build", "a"),
+      edge("build", "b"),
+      edge("fix", "a"),
+      edge("fix", "b"),
+      edge("a", "m", "pass"),
+      edge("a", "aside", "fail"),
+      edge("b", "m", "pass"),
+      loop("b", "fix", 1),
+      edge("b", OWNER, "exhausted"),
+      edge("m", "ok"),
+    ],
+    { nodes: { m: { join: "all" } } },
+  );
+
+  it("waits to start a loop while a node ahead of it runs", () => {
+    const run = done(done(begin(twoChecks), "build"), "b", "fail");
+    expect(running(run)).toEqual(["a"]);
+    expect(running(done(run, "a", "pass"))).toEqual(["fix"]);
+  });
+
+  it("forgets a branch turned away in an earlier round", () => {
+    let run = done(begin(twoChecks), "build");
+    run = done(done(run, "a", "fail"), "b", "fail");
+    expect(running(run)).toEqual(["fix"]);
+    expect(run.marks).toEqual([]);
+    run = done(done(done(run, "fix"), "a", "pass"), "b", "pass");
+    expect(running(run)).toEqual(["m"]);
+  });
+
+  it("an exhausted arrival of an earlier round does not survive", () => {
+    const g = graph(
+      "build r1 r2 fix merge ok",
+      [
+        edge("build", "r1"),
+        edge("build", "r2"),
+        edge("fix", "r1"),
+        edge("fix", "r2"),
+        loop("r1", "fix", 1),
+        edge("r1", "merge", "exhausted"),
+        loop("r2", "fix", 2),
+        edge("r2", OWNER, "exhausted"),
+        edge("r1", "merge", "pass"),
+        edge("r2", "merge", "pass"),
+        edge("merge", "ok"),
+      ],
+      { nodes: { merge: { join: "all" } } },
+    );
+    let run = done(begin(g), "build");
+    run = done(done(run, "r1", "fail"), "r2", "fail");
+    run = done(run, "fix");
+    run = done(done(run, "r1", "fail"), "r2", "fail");
+    expect(running(run)).toEqual(["fix"]);
+    expect(run.arrivals).toEqual([]);
+
+    run = done(run, "fix");
+    run = done(run, "r1", "pass");
+    expect(running(run)).toEqual(["r2"]);
+    run = done(run, "r2", "pass");
+    expect(running(run)).toEqual(["merge"]);
+    run = done(run, "merge");
+    expect(runResult(run)).toBe("success");
+  });
+});
+
+describe("choosing edges", () => {
+  const byMode = graph("a fast slow", [
+    edge("a", "fast", "done", {
+      when: { op: "eq", ref: { parameter: "mode" }, value: "fast" },
+    }),
+    edge("a", "slow", "done", { else: true }),
+  ]);
+
+  it.each([
+    ["fast", "fast"],
+    ["careful", "slow"],
+  ])("takes the when edge or else the else edge (mode %s)", (mode, to) => {
+    const run = done(begin(byMode, { mode }), "a");
+    expect(running(run)).toEqual([to]);
+  });
+
+  it("reads the latest outputs of a node in a when", () => {
+    const g = graph("a b empty full", [
+      edge("a", "b"),
+      loop("b", "a"),
+      edge("b", OWNER, "exhausted"),
+      edge("b", "empty", "done", {
+        when: { op: "empty", ref: { node: "a", output: "items" } },
+      }),
+      edge("b", "full", "done", { else: true }),
+    ]);
+    let run = done(begin(g), "a", "done", { items: ["x"] });
+    run = done(run, "b", "fail");
+    run = done(done(run, "a", "done", { items: [] }), "b");
+    expect(running(run)).toEqual(["empty"]);
+  });
+
+  it("takes the error edges of a node that failed", () => {
+    const g = graph("a recover ok", [
+      edge("a", "ok"),
+      edge("a", "recover", "error"),
+      edge("recover", "ok"),
+    ]);
+    const run = go(failNode(begin(g), "a", "boom"));
+    expect(running(run)).toEqual(["recover"]);
+    expect(run.executions[0]).toMatchObject({ state: "ended", error: "boom" });
+  });
+
+  it.each([
+    ["no error edge", []],
+    ["an error edge to the owner", [edge("a", OWNER, "error")]],
+  ])("holds for the owner a node that failed with %s", (_name, extra) => {
+    const g = graph("a ok", [edge("a", "ok"), ...extra]);
+    const run = go(failNode(begin(g), "a", "boom"));
+    expect(run.executions).toMatchObject([
+      { node: "a", state: "held", heldFor: "owner", error: "boom" },
+    ]);
+    expect(run.arrivals).toEqual([]);
+    expect(isOver(run)).toBe(false);
+  });
+
+  it("applies nothing when one chosen edge goes to the owner", () => {
+    const g = graph("a b", [edge("a", "b"), edge("a", OWNER)]);
+    const run = done(begin(g), "a", "done", { note: "hi" });
+    expect(run.executions).toMatchObject([
+      {
+        node: "a",
+        state: "held",
+        heldFor: "owner",
+        outcome: "done",
+        outputs: { note: "hi" },
+      },
+    ]);
+    expect(run.arrivals).toEqual([]);
+    expect(run.marks).toEqual([]);
+    expect(run.counts).toEqual([]);
+  });
+});
+
+describe("held nodes", () => {
+  it.each(["answer", "approval"] as const)(
+    "waits behind a node held for an %s until it is released",
+    (reason) => {
+      let run = done(begin(forkJoin("some")), "s");
+      run = go(holdNode(run, "a", reason));
+      expect(run.executions).toContainEqual(
+        expect.objectContaining({
+          node: "a",
+          state: "held",
+          heldFor: reason,
+        }),
+      );
+      run = done(run, "b");
+      expect(ran(run, "m")).toBe(0);
+
+      run = go(releaseNode(run, "a"));
+      expect(running(run)).toEqual(["a"]);
+      expect(run.executions.find((e) => e.node === "a")?.heldFor).toBe(
+        undefined,
+      );
+      expect(running(done(run, "a"))).toEqual(["m"]);
+    },
+  );
+});
+
+describe("decideNode", () => {
+  const ask = graph("a b c", [
+    edge("a", OWNER),
+    edge("a", "b"),
+    edge("a", "c"),
+  ]);
+  const asked = () => done(begin(ask), "a");
+
+  it("takes the one edge the owner chose and no other", () => {
+    const run = decide(asked(), "a", { kind: "take", to: "b", on: "done" });
+    expect(running(run)).toEqual(["b"]);
+    expect(ran(run, "c")).toBe(0);
+    expect(run.executions[0]).toMatchObject({ node: "a", state: "ended" });
+    expect(run.counts).toEqual([{ from: "a", to: "b", on: "done", times: 1 }]);
+  });
+
+  it("runs the node again as a new execution", () => {
+    const run = decide(asked(), "a", { kind: "again" });
+    expect(run.executions).toMatchObject([
+      { node: "a", number: 1, state: "ended" },
+      { node: "a", number: 2, state: "running" },
+    ]);
+  });
+
+  it("skips the node, which turns away every node ahead of it", () => {
+    let run = done(begin(forkJoin("all")), "s");
+    run = done(go(failNode(run, "a", "boom")), "b");
+    expect(ran(run, "m")).toBe(0);
+    run = decide(run, "a", { kind: "skip" });
+    expect(run.executions.find((e) => e.node === "a")?.state).toBe("ended");
+    expect(run.dropped).toEqual([
+      { at: "m", arrivedFrom: ["b"], turnedAway: ["a"] },
+    ]);
+    expect(ran(run, "m")).toBe(0);
+  });
+
+  it("ends the whole run when the owner says so", () => {
+    const g = graph("s a b c m", [
+      edge("s", "a"),
+      edge("s", "b"),
+      edge("s", "c"),
+      edge("a", "m"),
+      edge("b", "m"),
+      edge("c", "m"),
+    ]);
+    let run = done(done(begin(g), "s"), "c");
+    run = go(failNode(run, "a", "boom"));
+    run = decide(run, "a", { kind: "end" });
+    expect(run.executions.map((e) => e.state)).toEqual([
+      "ended",
+      "ended",
+      "ended",
+      "ended",
+    ]);
+    expect(run.arrivals).toEqual([]);
+    expect(run.marks).toEqual([]);
+    expect(run.stopped).toBe("owner");
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe("stopped");
+  });
+});
+
+describe("refusals", () => {
+  const started = () => begin(line);
+  const owned = () => go(failNode(started(), "a", "boom"));
+
+  it.each<[string, () => unknown]>([
+    [
+      "to finish a node that is not running",
+      () => finishNode(started(), "b", "done"),
+    ],
+    [
+      "an outcome the node does not have",
+      () => finishNode(started(), "a", "maybe"),
+    ],
+    [
+      "to finish a held node",
+      () => finishNode(holdNode(started(), "a", "answer"), "a", "done"),
+    ],
+    [
+      "to fail a node that is not running",
+      () => failNode(started(), "b", "boom"),
+    ],
+    [
+      "to hold a node that is not running",
+      () => holdNode(started(), "b", "answer"),
+    ],
+    ["to release a running node", () => releaseNode(started(), "a")],
+    ["to release a node that failed", () => releaseNode(owned(), "a")],
+    [
+      "to release a node that has an outcome",
+      () => {
+        const g = graph("a", [edge("a", OWNER)]);
+        return releaseNode(done(begin(g), "a"), "a");
+      },
+    ],
+    [
+      "a decision on a running node",
+      () => decideNode(started(), "a", { kind: "skip" }),
+    ],
+    [
+      "a decision on a node that waits for an answer",
+      () =>
+        decideNode(holdNode(started(), "a", "answer"), "a", { kind: "skip" }),
+    ],
+    [
+      "to take an edge the node does not have",
+      () => decideNode(owned(), "a", { kind: "take", to: "ok", on: "done" }),
+    ],
+    [
+      "to take an edge to the owner",
+      () => {
+        const g = graph("a", [edge("a", OWNER)]);
+        const run = done(begin(g), "a");
+        return decideNode(run, "a", { kind: "take", to: OWNER, on: "done" });
+      },
+    ],
+    [
+      "to take a loop edge at its limit",
+      () => {
+        const g = graph("a ok", [
+          edge("a", "ok"),
+          loop("a", "a", 1),
+          edge("a", OWNER, "exhausted"),
+        ]);
+        const run = done(done(begin(g), "a", "fail"), "a", "fail");
+        return decideNode(run, "a", { kind: "take", to: "a", on: "fail" });
+      },
+    ],
+    [
+      "to run a node again at its maxRuns",
+      () => {
+        const g = graph("a", [], { nodes: { a: { maxRuns: 1 } } });
+        const run = go(failNode(begin(g), "a", "boom"));
+        return decideNode(run, "a", { kind: "again" });
+      },
+    ],
+    [
+      "to run a node again at the cap of the run",
+      () => {
+        const g = graph("a", [], { limits: { maxExecutions: 1 } });
+        const run = go(failNode(begin(g), "a", "boom"));
+        return decideNode(run, "a", { kind: "again" });
+      },
+    ],
+  ])("refuses %s", (_name, step) => {
+    expect(step).toThrow(InvalidRunStepError);
+  });
+});
+
+describe("caps", () => {
+  const capped = (maxExecutions: number): Graph => ({
+    ...line,
+    limits: { maxExecutions },
+  });
+
+  it("does not start a node past the cap and stops the run", () => {
+    const run = done(begin(capped(1)), "a");
+    expect(ran(run, "b")).toBe(0);
+    expect(run.arrivals).toEqual([]);
+    expect(run.stopped).toBe("cap");
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe("stopped");
+  });
+
+  it("still reaches an end once the cap is used up", () => {
+    const run = done(done(begin(capped(2)), "a"), "b");
+    expect(run.ends).toEqual(["ok"]);
+    expect(run.stopped).toBeUndefined();
+    expect(runResult(run)).toBe("success");
+  });
+
+  it("never passes 100 executions, whatever the graph allows", () => {
+    const ids = Array.from({ length: 11 }, (_, i) => `n${i}`);
+    const edges = ids.flatMap((id, i) => {
+      const next = ids[i + 1] ?? "ok";
+      return [loop(id, id, 10), edge(id, next, "exhausted")];
+    });
+    const g = graph(`${ids.join(" ")} ok`, edges, {
+      limits: { maxExecutions: 500 },
+    });
+    let run = begin(g);
+    for (let i = 0; i < 120 && !isOver(run); i++) {
+      run = done(run, running(run)[0] ?? "", "fail");
+    }
+    expect(run.executions).toHaveLength(100);
+    expect(run.stopped).toBe("cap");
+  });
+});

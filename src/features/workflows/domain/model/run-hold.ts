@@ -1,0 +1,133 @@
+// Held nodes: waiting for the owner, an answer or an approval.
+
+import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
+import { OWNER } from "./graph.ts";
+import {
+  activeExecutions,
+  type Execution,
+  type HoldReason,
+  maxExecutionsOf,
+  maxRunsOf,
+  runsOf,
+  type WorkflowRun,
+  withExecution,
+} from "./run.ts";
+import { isSpent, takeEdges } from "./run-edges.ts";
+
+function active(run: WorkflowRun, node: string): Execution {
+  const found = activeExecutions(run).find((e) => e.node === node);
+  if (!found) throw new InvalidRunStepError(`node ${node} is not running`);
+  return found;
+}
+
+function moved(
+  execution: Execution,
+  state: Execution["state"],
+  heldFor?: HoldReason,
+): Execution {
+  const { heldFor: _, ...rest } = execution;
+  return heldFor ? { ...rest, state, heldFor } : { ...rest, state };
+}
+
+/** The running execution of `node` now waits. */
+export function holdNode(
+  run: WorkflowRun,
+  node: string,
+  heldFor: HoldReason,
+): WorkflowRun {
+  const execution = active(run, node);
+  if (execution.state !== "running") {
+    throw new InvalidRunStepError(`node ${node} is already held`);
+  }
+  return withExecution(run, moved(execution, "held", heldFor));
+}
+
+/** A held execution that has no outcome and no error runs again. */
+export function releaseNode(run: WorkflowRun, node: string): WorkflowRun {
+  const execution = active(run, node);
+  if (execution.state !== "held") {
+    throw new InvalidRunStepError(`node ${node} is not held`);
+  }
+  if (execution.outcome !== undefined || execution.error !== undefined) {
+    throw new InvalidRunStepError(
+      `node ${node} already returned; its owner decides what happens`,
+    );
+  }
+  return withExecution(run, moved(execution, "running"));
+}
+
+/** What the owner decides on a node held for them. */
+export type Decision =
+  /** Take this edge of the node, and no other. */
+  | { readonly kind: "take"; readonly to: string; readonly on: string }
+  | { readonly kind: "again" }
+  /** The node ends and takes no edge. */
+  | { readonly kind: "skip" }
+  /** The whole run ends. */
+  | { readonly kind: "end" };
+
+function endRun(run: WorkflowRun): WorkflowRun {
+  const executions = run.executions.map((e) =>
+    e.state === "ended" ? e : moved(e, "ended"),
+  );
+  return { ...run, executions, arrivals: [], marks: [], stopped: "owner" };
+}
+
+function takeNamed(
+  run: WorkflowRun,
+  execution: Execution,
+  to: string,
+  on: string,
+): WorkflowRun {
+  const { node } = execution;
+  const named = run.graph.edges.filter(
+    (e) => e.from === node && e.to === to && e.on === on,
+  );
+  const edge = named.find((e) => !isSpent(run, e));
+  if (to === OWNER || !edge) {
+    const why = named.length > 0 ? "cannot be taken" : "does not exist";
+    throw new InvalidRunStepError(`the edge ${node} -${on}-> ${to} ${why}`);
+  }
+  const ended = withExecution(run, moved(execution, "ended"));
+  return takeEdges(ended, node, [edge]);
+}
+
+function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
+  const { node } = execution;
+  const runs = runsOf(run, node);
+  if (
+    runs >= maxRunsOf(run.graph, node) ||
+    run.executions.length >= maxExecutionsOf(run.graph)
+  ) {
+    throw new InvalidRunStepError(`node ${node} cannot run again: a cap`);
+  }
+  const ended = withExecution(run, moved(execution, "ended"));
+  return {
+    ...ended,
+    executions: [
+      ...ended.executions,
+      { node, number: runs + 1, state: "running" },
+    ],
+  };
+}
+
+export function decideNode(
+  run: WorkflowRun,
+  node: string,
+  decision: Decision,
+): WorkflowRun {
+  const execution = active(run, node);
+  if (execution.heldFor !== "owner") {
+    throw new InvalidRunStepError(`node ${node} is not held for its owner`);
+  }
+  switch (decision.kind) {
+    case "take":
+      return takeNamed(run, execution, decision.to, decision.on);
+    case "again":
+      return runAgain(run, execution);
+    case "skip":
+      return takeEdges(withExecution(run, moved(execution, "ended")), node, []);
+    case "end":
+      return endRun(run);
+  }
+}
