@@ -184,7 +184,7 @@ const expectClosed = (token: string | undefined) => {
   expect(turns.size).toBe(0);
 };
 
-describe("ClaudeCodeRunner, a turn that does not end well", () => {
+describe("ClaudeCliRunner, a turn that does not end well", () => {
   function setup(
     script: Record<string, unknown>,
     over: Ports = {},
