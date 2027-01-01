@@ -13,6 +13,8 @@ import type {
   EntityDeps,
   TaskReads,
 } from "../../src/core/engine/entity-use-cases.ts";
+import { LiveAgentRegistry } from "../../src/core/engine/live-agent.registry.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
@@ -54,6 +56,9 @@ import {
 /** The fields filled in from the project when a test gives none. */
 type Filled =
   | "features"
+  | "events"
+  | "turns"
+  | "liveAgents"
   | "listReachableAgents"
   | "getAgentRules"
   | "getAgentActivity"
@@ -158,7 +163,11 @@ export function createApp({
     tasks,
     events,
   });
+  const liveAgents = deps.liveAgents ?? new LiveAgentRegistry();
+  liveAgents.follow(events);
   return app({
+    liveAgents,
+    turns: deps.turns ?? new OpenTurnRegistry(deps.ids),
     tables: deps.store.dbTables,
     ...worktreeListModule({
       worktreesDir:

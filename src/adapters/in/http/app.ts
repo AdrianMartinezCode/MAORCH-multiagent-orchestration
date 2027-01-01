@@ -5,7 +5,8 @@ import type {
   EntityDeps,
   ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
-import { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { LiveAgentRegistry } from "../../../core/engine/live-agent.registry.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { RefuseToolUsePort } from "../../../core/engine/refuse-tool-use/refuse-tool-use.port.ts";
 import type { RunToolCallPort } from "../../../core/engine/run-tool-call/run-tool-call.port.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
@@ -25,12 +26,6 @@ import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import type { EventSubscriber } from "../../../core/shared/event.subscriber.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
-import {
-  type AgentRun,
-  type LiveTurn,
-  stateAfter,
-  trackLiveTurns,
-} from "../../../core/turn/domain/model/live-turn.ts";
 import type { GetAgentActivityPort } from "../../../core/turn/ports/in/get-agent-activity.port.ts";
 import type { ListTurnStepsPort } from "../../../core/turn/ports/in/list-turn-steps.port.ts";
 import type { ListWorktreesPort } from "../../../core/worktree/ports/in/list-worktrees.port.ts";
@@ -41,7 +36,6 @@ import type {
   FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
-import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
 import { handleAgentbus } from "../mcp/turn/server.ts";
@@ -89,9 +83,11 @@ export type AppDeps = {
   port: number;
   /** The page and the API need no token from local requests (ADR 0083). */
   noAuth?: boolean;
-  events?: EventPublisher & EventSubscriber;
+  events: EventPublisher & EventSubscriber;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
-  turns?: OpenTurnRegistry;
+  turns: OpenTurnRegistry;
+  /** Each agent's runs and running turns, following `events`; built in `main/`. */
+  liveAgents: LiveAgentRegistry;
   /** What `POST /gate` and `/gate/antigravity` ask. */
   decideToolUse: DecideToolUsePort;
   /** Audits the calls `/gate/antigravity` denies before the rules. */
@@ -171,17 +167,7 @@ export function createApp(deps: AppDeps): Hono {
     agentsDir,
   };
   const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
-  const events = deps.events ?? new EventBus();
-  const turns = deps.turns ?? new OpenTurnRegistry(deps.ids);
-  // The server's view of each agent, kept current from live events.
-  const runs = new Map<string, AgentRun>();
-  const liveTurns = new Map<string, LiveTurn>();
-  events.subscribe((e) => {
-    trackLiveTurns(liveTurns, e);
-    const agent = "agent" in e ? e.agent : undefined;
-    const change = stateAfter(e, agent ? runs.get(agent) : undefined);
-    if (change) runs.set(change.agent, change.run);
-  });
+  const { events, turns, liveAgents } = deps;
   const app = new Hono();
   mapErrors(app);
   app.use(
@@ -216,8 +202,8 @@ export function createApp(deps: AppDeps): Hono {
     getAgentRules: deps.getAgentRules,
     ...(deps.models && { findModelKind: deps.models.findModelKind }),
     listWorktrees: deps.listWorktrees,
-    run: (agent) => runs.get(agent),
-    live: (agent) => [...liveTurns.values()].filter((t) => t.agent === agent),
+    run: (agent) => liveAgents.run(agent),
+    live: (agent) => liveAgents.live(agent),
   });
 
   getModelCatalogRoute(app, deps.models ?? {});

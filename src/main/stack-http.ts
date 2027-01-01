@@ -4,6 +4,7 @@
 import { createApp } from "../adapters/in/http/app.ts";
 import { listenLocal } from "../adapters/in/http/start.ts";
 import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
+import { LiveAgentRegistry } from "../core/engine/live-agent.registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { agentGateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries } from "./message.module.ts";
@@ -50,7 +51,11 @@ export async function startHttp(
     threadReads,
     kept,
   } = services;
+  // Follows the bus before the app and its features subscribe to anything.
+  const liveAgents = new LiveAgentRegistry();
+  liveAgents.follow(events);
   const app = createApp({
+    liveAgents,
     tables: store.dbTables,
     features,
     workflowViews,
