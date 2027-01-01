@@ -2,6 +2,7 @@
 // investigation; each agent reporter hears the verdict in its thread. A
 // confirmed verdict needs a severity and only it takes one.
 
+import type { Message } from "../../../../core/message/domain/model/message.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../../core/shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
@@ -37,34 +38,40 @@ export class CloseReportUseCase implements CloseReportPort {
     if (own.status === "closed") throw new ReportAlreadyClosedError(reportId);
     const problem = severityProblem(verdict, severity);
     if (problem !== null) throw new VerdictSeverityError(problem);
-    const closed = this.evalReports.close(reportId, {
-      verdict,
-      severity: severity ?? null,
-      summary,
-      closedAt: new Date(this.clock.now()).toISOString(),
-    });
-    for (const id of closed) {
-      const report = this.evalReports.get(id);
-      if (report && hearsByMessage(report) && report.replyThread !== null) {
-        this.tell(report.replyThread, reportClosedMessage(report));
+    const closedAt = new Date(this.clock.now()).toISOString();
+    const queued: Message[] = [];
+    // The verdict and every reply are one commit, announced after it.
+    const closed = this.unitOfWork.run(() => {
+      const ids = this.evalReports.close(reportId, {
+        verdict,
+        severity: severity ?? null,
+        summary,
+        closedAt,
+      });
+      for (const id of ids) {
+        const report = this.evalReports.get(id);
+        if (report && hearsByMessage(report) && report.replyThread !== null) {
+          queued.push(
+            ...this.tell(report.replyThread, reportClosedMessage(report)),
+          );
+        }
       }
+      return ids;
+    });
+    for (const message of queued) {
+      this.events.publish({ type: "message_queued", message });
     }
     return { closed };
   }
 
   /** Posts `message` in the thread of the task that asked, waking its agent. */
-  private tell(thread: string, message: string): void {
+  private tell(thread: string, message: string): readonly Message[] {
     const taskId = Task.idOf(thread);
-    if (!taskId) return;
-    const { queued } = this.unitOfWork.run(() =>
-      this.applyTaskChanges.execute(
-        new ApplyTaskChangesCommand([
-          { op: "reply", taskId, from: "evals:report", message },
-        ]),
-      ),
-    );
-    for (const m of queued) {
-      this.events.publish({ type: "message_queued", message: m });
-    }
+    if (!taskId) return [];
+    return this.applyTaskChanges.execute(
+      new ApplyTaskChangesCommand([
+        { op: "reply", taskId, from: "evals:report", message },
+      ]),
+    ).queued;
   }
 }
