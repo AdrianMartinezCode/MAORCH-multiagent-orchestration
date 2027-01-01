@@ -8,14 +8,17 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitNoticesCommand } from "../src/adapters/in/cli/subscription/notices-command.ts";
 import {
   LOG_MAX_BYTES,
   logFile,
   logWaiter,
 } from "../src/adapters/in/cli/subscription/notices-log.ts";
-import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
+import {
+  pidFile,
+  takeOver,
+} from "../src/adapters/in/cli/subscription/notices-pids.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
@@ -129,6 +132,71 @@ describe("the waiter keeps waiting through a flaky server (ADR 0140)", () => {
     expect(retries).toHaveLength(2);
     expect(retries[0]).toMatch(/ retry http 503$/);
     expect(retries[1]).toMatch(/ retry error$/);
+  });
+
+  /** What `fetch` throws when nothing listens. */
+  const refused = () =>
+    new TypeError("fetch failed", {
+      cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }),
+    });
+
+  it("logs a refused connection's code on retry", async () => {
+    saveToken();
+    followWithWakingNotice();
+    let calls = 0;
+    const { code } = run(async (url, init) => {
+      calls += 1;
+      if (calls === 1) throw refused();
+      return fetchVia(url, init);
+    });
+    expect(await code).toBe(2);
+    expect(logLines().filter((l) => / retry /.test(l))).toEqual([
+      expect.stringMatching(/ retry ECONNREFUSED$/),
+    ]);
+  });
+
+  it("logs a refused connection's code on a failed claim", async () => {
+    saveToken();
+    followWithWakingNotice();
+    const transcript = join(h.root, "transcript.jsonl");
+    const line = (type: string, block: object) =>
+      JSON.stringify({ type, message: { content: [block] } });
+    writeFileSync(
+      transcript,
+      `${line("assistant", {
+        type: "tool_use",
+        id: "u1",
+        name: "mcp__agentbus__subscribe",
+        input: { target: "task:t_1" },
+      })}\n${line("user", { type: "tool_result", tool_use_id: "u1", content: "ok" })}\n`,
+    );
+    const code = waitNoticesCommand("term", 7777, {
+      err: () => {},
+      fetch: async (url, init) => {
+        if (init?.method === "POST") throw refused();
+        return fetchVia(url, init);
+      },
+      root: h.root,
+      stdin: JSON.stringify({
+        session_id: "sess-a",
+        hook_event_name: "Stop",
+        transcript_path: transcript,
+      }),
+      retryMs: 1,
+    });
+    expect(await code).toBe(2);
+    expect(logLines().filter((l) => / claim /.test(l))).toEqual([
+      expect.stringMatching(/ claim fail ECONNREFUSED$/),
+    ]);
+  });
+
+  it("logs why a token cannot be read, unless it is missing, and exits 0", async () => {
+    mkdirSync(join(h.root, "data", "externals", "term.token"), {
+      recursive: true,
+    });
+    const { code } = run();
+    expect(await code).toBe(0);
+    expect(logLines()).toEqual([expect.stringMatching(/ end token EISDIR$/)]);
   });
 
   it("retries after a 5xx and still wakes the session", async () => {
@@ -262,6 +330,28 @@ describe("the waiter's pid files (ADR 0140)", () => {
       expect(other.signalCode).toBeNull();
       expect(alive(other.pid as number)).toBe(true);
     } finally {
+      other.kill("SIGKILL");
+    }
+  });
+
+  it("keeps the pid file of a live waiter that belongs to another user", () => {
+    const other = fakeWaiter();
+    // `kill(pid, 0)` on another user's process fails with EPERM; nothing is
+    // really signalled while the spy is in place.
+    const kill = vi.spyOn(process, "kill").mockImplementation((pid, signal) => {
+      if (pid === other.pid && signal === 0) {
+        throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+      }
+      return true;
+    });
+    try {
+      mkdirSync(join(h.root, "data", "notices"), { recursive: true });
+      const theirs = join(h.root, pidFile("sess-other"));
+      writeFileSync(theirs, `${other.pid}\n`);
+      takeOver(h.root, "sess-a")();
+      expect(existsSync(theirs)).toBe(true);
+    } finally {
+      kill.mockRestore();
       other.kill("SIGKILL");
     }
   });
