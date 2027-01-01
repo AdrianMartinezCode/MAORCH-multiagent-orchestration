@@ -25,7 +25,9 @@ describe("ListTasksUnderUseCase", () => {
       new FakeAgents([anAgentSpec()]),
     );
 
-    const ids = useCase.execute(new ListTasksUnderQuery("t_1")).map((t) => t.id);
+    const ids = useCase
+      .execute(new ListTasksUnderQuery("t_1"))
+      .map((t) => t.id);
 
     expect(ids).toEqual(["t_a", "t_deep", "t_b"]);
   });
