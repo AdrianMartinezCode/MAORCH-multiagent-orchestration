@@ -72,24 +72,47 @@ export function Transcript({
   const [scrolledUp, setScrolledUp] = useState(false);
   const seen = useRef(0);
   const total = items.length + thinking.length;
+  const lastTop = useRef(0);
+  const toEnd = (el: HTMLDivElement) => {
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+  };
   useLayoutEffect(() => {
     const el = box.current;
     if (el && atBottom.current) {
-      el.scrollTop = el.scrollHeight;
+      toEnd(el);
       seen.current = total;
     }
+  });
+  // Sizes also change with no render here: the message box grows, the window is
+  // resized, a group is opened.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => {
+      if (atBottom.current) toEnd(el);
+    });
+    for (const node of [el, ...el.children]) watch.observe(node);
+    return () => watch.disconnect();
   });
   const onScroll = () => {
     const el = box.current;
     if (!el) return;
-    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    // Only a move up, or the very top, leaves the end. The browser also scrolls
+    // on its own when sizes change, and that can be far from the end until it
+    // is followed.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 40)
+      atBottom.current = true;
+    else if (el.scrollTop < lastTop.current || el.scrollTop === 0)
+      atBottom.current = false;
+    lastTop.current = el.scrollTop;
     setScrolledUp(!atBottom.current);
   };
   const fresh = scrolledUp ? total - seen.current : 0;
   const jump = () => {
     const el = box.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
+    toEnd(el);
     atBottom.current = true;
     seen.current = total;
     setScrolledUp(false);

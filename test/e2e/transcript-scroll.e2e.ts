@@ -67,8 +67,14 @@ async function clearBox() {
 async function startAt(gap: number) {
   await page.setViewportSize(WIDE);
   await clearBox();
-  await scrollToGap(gap);
-  expect(Math.abs((await distanceFromEnd()) - gap)).toBeLessThanOrEqual(2);
+  // Retried: a late row of the last reply can render, and pin the reader to the
+  // end, before the scroll event of this move is handled.
+  await expect
+    .poll(async () => {
+      await scrollToGap(gap);
+      return Math.abs((await distanceFromEnd()) - gap);
+    })
+    .toBeLessThanOrEqual(2);
 }
 
 /** Types 12 lines with real keys, so that every keystroke re-measures the box. */
@@ -134,7 +140,8 @@ describe("transcript scroll position", () => {
     async (_, enter) => {
       await startAt(0);
       await enter();
-      expect(await distanceFromEnd()).toBeLessThanOrEqual(2);
+      // Soft: what sending does from here is the other half of the report.
+      expect.soft(await distanceFromEnd()).toBeLessThanOrEqual(2);
 
       await sendAndAwaitReply();
       expect(await distanceFromEnd()).toBeLessThanOrEqual(2);
