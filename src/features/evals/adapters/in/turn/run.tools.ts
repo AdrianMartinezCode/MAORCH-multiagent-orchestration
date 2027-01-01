@@ -2,7 +2,7 @@
 // run id at once, as `pnpm cli evals run` does, and `cancel_eval_run` stops a
 // run of the caller's. `list_eval_runs`, `get_eval_run` and `get_task_trace`
 // only read: they share the action kind `eval_read` with the team's other reads,
-// so the tool listed first for that kind runs them all, through `readRuns`.
+// and each runs its own call, since a tool is found by its name.
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
@@ -160,7 +160,7 @@ export const CANCEL_EVAL_RUN: FeatureTool = {
 };
 
 /** One read of runs, as its tool made it. */
-export type RunRead = {
+type RunRead = {
   kind: "eval_read";
   op: "runs" | "run" | "task";
   target?: string;
@@ -172,7 +172,7 @@ export type RunRead = {
 };
 
 /** The text `list_eval_runs`, `get_eval_run` and `get_task_trace` answer with. */
-export function readRuns(action: RunRead, ctx: ChainContext): string {
+function readRuns(action: RunRead, ctx: ChainContext): string {
   const { listEvalRuns, getEvalRun, getTaskTrace } = ctx.features.evals.runs;
   switch (action.op) {
     case "runs":
