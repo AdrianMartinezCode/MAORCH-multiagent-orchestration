@@ -4,6 +4,7 @@ import type { ListRecentTasksPort } from "../../../../core/task/ports/in/list-re
 import type { AnnotateTasksPort } from "../../../../core/workflow/ports/in/annotate-tasks.port.ts";
 import { AnnotateTasksQuery } from "../../../../core/workflow/queries/annotate-tasks/annotate-tasks.query.ts";
 import { ListTasksRequest } from "./list-tasks.request.ts";
+import { taskResponse } from "./task.response.ts";
 
 export function listTasksRoute(
   app: Hono,
@@ -13,6 +14,7 @@ export function listTasksRoute(
   app.get("/api/tasks", (c) => {
     const query = ListTasksRequest.parse(c.req.query("limit")).toQuery();
     const listed = listRecentTasks.execute(query);
-    return c.json(annotateTasks.execute(new AnnotateTasksQuery(listed)));
+    const labels = annotateTasks.execute(new AnnotateTasksQuery(listed));
+    return c.json(listed.map((task) => taskResponse(task, labels)));
   });
 }

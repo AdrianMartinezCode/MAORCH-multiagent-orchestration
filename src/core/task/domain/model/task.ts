@@ -32,13 +32,6 @@ export type Task = {
   readonly costUsd: number;
   readonly createdAt: string;
   readonly updatedAt: string;
-  /**
-   * Set only when the page's routes serialize the task: the workflow named by
-   * an input starting `Workflow: <name>`, and its current step (ADR 0115).
-   * Never stored.
-   */
-  readonly workflow?: string;
-  readonly step?: string;
 };
 
 const THREAD_PREFIX = "task:";

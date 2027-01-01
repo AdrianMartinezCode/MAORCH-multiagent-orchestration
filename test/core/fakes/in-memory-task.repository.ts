@@ -129,7 +129,11 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   /** As SQLite, which has no column for `workflow` and `step`. */
-  private store({ workflow: _, step: __, ...task }: Task): void {
+  private store({
+    workflow: _,
+    step: __,
+    ...task
+  }: Task & { workflow?: string; step?: string }): void {
     this.rows.set(task.id, task);
   }
 

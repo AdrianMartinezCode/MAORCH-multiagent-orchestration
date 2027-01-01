@@ -595,7 +595,9 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
     });
 
     it("does not store workflow and step on add or save", () => {
-      const task = aTask({ id: "t_added", workflow: "ship", step: "build" });
+      // A task as a route answers it, labelled with its run.
+      const labels = { workflow: "ship", step: "build" };
+      const task = { ...aTask({ id: "t_added" }), ...labels };
       const expectNeither = () => {
         expect(tasks.get("t_added")).not.toHaveProperty("workflow");
         expect(tasks.get("t_added")).not.toHaveProperty("step");

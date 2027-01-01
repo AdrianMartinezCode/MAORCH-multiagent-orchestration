@@ -4,6 +4,7 @@ import type { ReplyTaskPort } from "../../../../core/task/ports/in/reply-task.po
 import type { AnnotateTasksPort } from "../../../../core/workflow/ports/in/annotate-tasks.port.ts";
 import { AnnotateTasksQuery } from "../../../../core/workflow/queries/annotate-tasks/annotate-tasks.query.ts";
 import { ReplyTaskRequest } from "./reply-task.request.ts";
+import { taskResponse } from "./task.response.ts";
 
 export function replyTaskRoute(
   app: Hono,
@@ -17,7 +18,7 @@ export function replyTaskRoute(
       c.req.param("id"),
     );
     const task = await replyTask.execute(command);
-    const [annotated] = annotateTasks.execute(new AnnotateTasksQuery([task]));
-    return c.json(annotated);
+    const labels = annotateTasks.execute(new AnnotateTasksQuery([task]));
+    return c.json(taskResponse(task, labels));
   });
 }
