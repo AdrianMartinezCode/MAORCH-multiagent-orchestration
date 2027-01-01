@@ -184,3 +184,23 @@ From the audit at `312488a2`. Slices 5 to 7 are merged first (7b changes the age
 4. `server-lock.ts`: only a missing lock counts as free, and only a dead pid as stale; a lock that cannot be read stops the start with its reason. A failing test first.
 5. `notices-command.ts`: the waiter logs the error's code where it now logs nothing or `retry error`. `remove-external-caller` deletes the token file after the caller is removed.
 6. `restart` of `self-update.ts` is made in `main` and passed in. `alive` of `notices-pids.ts` goes if `isWaiter` covers it, and a pid of another user is alive.
+
+## Slice 10: what the last audit found in the domain models
+
+From the audit at `aff9c7de`. Behaviour stays the same except where it says **Changed on purpose**.
+
+**10a. Evals** (`src/features/evals`, `src/contract/evals.ts`)
+1. `domain/model/since.ts`: a span so large that its date is out of range is the existing `ScorecardsError` (400), not a `RangeError`. **Changed on purpose.** A failing test first.
+2. `domain/model/run-view.ts`: a case of a `running` or `interrupted` run with fewer results than its run's trials has `passHatK: null`, as `CaseSummary` says; the planned number is the run's. **Changed on purpose.** A failing test first; finished runs answer the same.
+3. `grade.ts` and `task-sample.ts` ask `Task.isFinal`.
+4. The `team:` prefix comes from `TEAM_PREFIX` and `namesTeam` of `core/agent/domain/model/team-address.ts` (`proposal.ts`, `scorecard.ts`, `run-trial.use-case.ts`, `cases-at.ts`, `sqlite-judged-item.reader.ts` as a parameter). `hearsByMessage` of `report.ts` is `hasInbox` of `core/task/domain/model/task-notice.ts` plus its own `system` check.
+5. `confusion`, `cohenKappa` and `pairedDiff` of `stats.ts` go, with the tests that cover only them. `calibrate` stays as it is.
+6. `ReportView` is a response: `adapters/in/http/report.response.ts` makes it, for the route, the tools and the CLI that show it; the contract declares its own type, and a test ties both as for the other responses. Same fields in the same order.
+7. Written once each: the start of the UTC day (`label-job.ts`, `signal.ts`), "judge and labeller tasks are never judged" (`judge-sample.ts`, `labelling-item.ts`, `eval-item.ts`), `"runner:skipped"` (`run-plan.ts`, `run-view.ts`, `run-trial.use-case.ts`), `ItemJudgeRow` with `JudgedItem`, and `ItemJob.state` with `LabelJobState`.
+
+**10b. Shared, feedback and memory** (`src/core/shared`, `src/core/task`, `src/core/agent`, `src/features/{feedback,memory}`, `src/adapters/out/definitions`, `scorecard-targets.ts` of evals, `fs-plugin-source.reader.ts` of plugins)
+1. `AgentConfigError` has a readonly `problem`, the text without the file and field. `problemOf` in `scorecard-targets.ts`, and its copies in `plugin-snapshot.ts` and `fs-plugin-source.reader.ts`, go.
+2. Whether a caller is `external:` is asked in one place, beside `externalName` of `core/shared/external-name.ts`: `task-notice.ts`, `agent-entry.ts`, `task-waits-on-human.error.ts`. Not evals' `report.ts`: 10a has it.
+3. `SOURCES` of feedback's `feedback-values.ts` goes if only tests use it.
+4. Memory's topic name limit of 48 is one constant (`topic-name.ts`, `worktree-move.ts`).
+5. `reaction-candidates.ts` no longer cuts a summary before `reaction-prompt.ts` does, so that the model reads the `...` of a cut text. **Changed on purpose.** A failing test first.
