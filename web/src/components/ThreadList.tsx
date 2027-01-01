@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { elapsed, money } from "../format.ts";
 import { LOG_LIMIT, type UiState } from "../model.ts";
 import { pluginOfAgent } from "../plugins.ts";
@@ -42,6 +42,28 @@ const SORTS: { id: ListSort; label: string }[] = [
   { id: "cost", label: "Cost" },
   { id: "started", label: "Started" },
 ];
+
+/** Renders again every second while `on` and the page is visible. */
+function useTick(on: boolean) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const tick = () => setTick((n) => n + 1);
+    const sync = () => {
+      clearInterval(timer);
+      if (document.visibilityState === "hidden") return;
+      tick();
+      timer = setInterval(tick, 1000);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [on]);
+}
 
 /** Who works on the thread now and for how long, or who answered last and when. */
 function activity(
@@ -166,12 +188,15 @@ export function ThreadList({
   threads,
   selected,
   onSelect,
-  now = Date.now(),
+  now: fixed,
 }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ListFilter>("all");
   const [sort, setSort] = useState<ListSort>("latest");
   const entries = useMemo(() => listEntries(state, threads), [state, threads]);
+  // A running turn may send no events: its elapsed time still has to count.
+  useTick(entries.some((e) => e.running));
+  const now = fixed ?? Date.now();
   const counts = filterCounts(entries);
   const shown = sortEntries(
     searchEntries(filterEntries(entries, filter), query),
