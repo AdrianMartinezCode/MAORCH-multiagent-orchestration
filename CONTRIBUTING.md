@@ -1,6 +1,6 @@
 # Contributing
 
-Issues and pull requests are welcome. This is a small, opinionated project, so for anything larger than a fix, open an issue first to talk about the approach.
+Issues and pull requests are welcome. MAORCH is a small, opinionated project, so for anything larger than a fix, open an issue first to talk about the approach.
 
 ## Setup
 

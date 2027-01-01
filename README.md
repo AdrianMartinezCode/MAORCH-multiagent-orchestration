@@ -8,7 +8,7 @@ It is an experimental project, built in small iterations with every design choic
 
 ## Why
 
-Most agent frameworks hide the loop. This project writes its own, so every part stays visible and editable:
+Most agent frameworks hide the loop. MAORCH writes its own, so every part stays visible and editable:
 
 - **Agents are files.** An agent is `agents/<name>/agent.md` (frontmatter plus a system prompt) and a `SOUL.md` for its voice. It can also bring skills, knowledge, subagents, Prolog rules and its own tools (`agent.ts`). Edit a file and the change applies on the agent's next turn. What an agent learns goes to its notes in `data/memory/<agent>/`, by role and by project, git-ignored.
 - **Agents never call each other.** They send messages and tasks through a queue that survives crashes, so every exchange is stored, replayable and visible.
@@ -35,7 +35,7 @@ flowchart LR
 
 One turn: the loop claims a message, builds the context (the agent's prompt, soul, its notes for the project, team and the thread so far), calls the model, asks the gate about each tool call, runs the allowed ones, and commits the turn and any new messages in one transaction. See [docs/architecture.md](docs/architecture.md).
 
-## The agents in this repo
+## The agents in MAORCH
 
 Twenty-nine agents, all Claude-backed, most of them grouped in six teams. Most have skills adapted from [skills.sh](https://skills.sh) (MIT, Apache-2.0 or ISC, with attribution), and a finish step that saves a note when they learned something worth keeping. A message to `team:<id>` goes to that team's lead.
 
@@ -108,6 +108,8 @@ Pending approvals and questions collect under **Needs you** at the bottom left; 
 Needs Node 24, pnpm (`corepack enable pnpm` if you don't have it), and Claude Code logged in (`claude` on the PATH): the agents in `agents/` are Claude agents. Native agents you add use an [OpenRouter](https://openrouter.ai) key or a local [Ollama](https://ollama.com).
 
 ```sh
+git clone https://github.com/AdrianMartinezCode/MAORCH-multiagent-orchestration.git
+cd MAORCH-multiagent-orchestration
 pnpm install
 cp .env.example .env        # optional: OPENROUTER_API_KEY for native agents
 cp user/README.md user/USER.md   # optional: your preferences, read by every agent
@@ -135,7 +137,7 @@ pnpm build:web
 pnpm cli serve              # open the printed http://127.0.0.1:7777/?token=... URL
 ```
 
-To hand tasks to the agents from your own Claude Code session, run `pnpm cli external add <name>` and follow the `claude mcp add` command it prints ([guide](docs/guides/tasks-and-orchestrators.md)).
+To hand tasks to the agents from your own Claude Code session through `agentbus` (MAORCH's MCP server), run `pnpm cli external add <name>` and follow the `claude mcp add` command it prints ([guide](docs/guides/tasks-and-orchestrators.md)).
 
 More in [Getting started](docs/guides/getting-started.md).
 
@@ -186,7 +188,7 @@ Iterations 1 to 12 are built: the durable queue and gate, the page, Claude Code 
 
 ## Security
 
-This is a local tool. Read this before running it:
+MAORCH is a local tool. Read this before running it:
 
 - The server binds to `127.0.0.1` only, and the page and API need a token that changes on every start.
 - Claude Code agents run real commands and edits on your machine, limited by the gate and by their git worktree. A `bash:` prefix that runs code (such as `node`) can still reach outside the worktree, so keep those lists short.
