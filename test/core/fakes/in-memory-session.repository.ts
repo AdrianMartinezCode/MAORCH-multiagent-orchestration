@@ -39,7 +39,7 @@ export class InMemorySessionRepository implements SessionRepository {
 
   saveTotals(agent: string, thread: string, totals: SessionTotals): void {
     const row = this.rows.get(key(agent, thread));
-    if (row) row.session.totals = structuredClone(totals);
+    if (row) row.session = { ...row.session, totals: structuredClone(totals) };
   }
 
   clear(agent: string, thread: string): void {

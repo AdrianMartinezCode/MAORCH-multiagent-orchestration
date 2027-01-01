@@ -3,33 +3,33 @@ import type { StoredMessage } from "../../../message/domain/model/message.ts";
 import type { TurnMetrics } from "./turn-metrics.ts";
 
 export type SessionInfo = {
-  thread: string;
-  sessionId: string;
-  promptHash: string | null;
-  updatedAt: string;
+  readonly thread: string;
+  readonly sessionId: string;
+  readonly promptHash: string | null;
+  readonly updatedAt: string;
 };
 
 /** A committed turn with what started it and what it did. */
 export type TurnDetail = {
-  messageId: string;
-  thread: string;
+  readonly messageId: string;
+  readonly thread: string;
   /** Who sent the message the turn delivered. */
-  from: string;
-  trigger: string;
-  output: string;
-  at: string;
+  readonly from: string;
+  readonly trigger: string;
+  readonly output: string;
+  readonly at: string;
   /** How many steps the turn stored; the page loads them on demand. */
-  stepCount: number;
-  audit: AuditEntry[];
+  readonly stepCount: number;
+  readonly audit: AuditEntry[];
   /** What the turn used (ADR 0053); absent for turns from before metrics were kept. */
-  metrics?: TurnMetrics;
+  readonly metrics?: TurnMetrics;
 };
 
 /** What the store knows about one agent (ADR 0045). */
 export type AgentActivity = {
-  sessions: SessionInfo[];
+  readonly sessions: SessionInfo[];
   /** Messages to the agent still queued or being worked on, oldest first. */
-  pending: StoredMessage[];
+  readonly pending: StoredMessage[];
   /** The agent's last turns, newest first. */
-  turns: TurnDetail[];
+  readonly turns: TurnDetail[];
 };

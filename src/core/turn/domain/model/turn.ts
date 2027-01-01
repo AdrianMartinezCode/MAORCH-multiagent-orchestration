@@ -10,27 +10,27 @@ export type TurnStatus = "done" | "released" | "failed" | "cancelled";
 
 /** What a runner reports for one delivered message. */
 export type TurnResult = {
-  status: TurnStatus;
+  readonly status: TurnStatus;
   /** The turn's final text, when it committed. */
-  output?: string;
-  error?: string;
+  readonly output?: string;
+  readonly error?: string;
   /** The runner's turn timer stopped the turn (ADR 0116); only on `released`. */
-  timedOut?: true;
+  readonly timedOut?: true;
 };
 
 /** What the dispatcher reports for one claimed message. */
 export type TurnOutcome = {
-  message: Message;
-  status: TurnStatus;
-  error?: string;
-  timedOut?: true;
+  readonly message: Message;
+  readonly status: TurnStatus;
+  readonly error?: string;
+  readonly timedOut?: true;
 };
 
 export type TurnRecord = {
-  messageId: string;
-  agent: AgentId;
-  outputText: string;
-  toolCalls: ToolCall[];
+  readonly messageId: string;
+  readonly agent: AgentId;
+  readonly outputText: string;
+  readonly toolCalls: ToolCall[];
   /** What the turn used (ADR 0053). */
-  metrics?: TurnMetrics;
+  readonly metrics?: TurnMetrics;
 };

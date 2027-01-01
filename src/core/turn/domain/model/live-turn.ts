@@ -18,7 +18,10 @@ export function shownState(state: AgentState, pending: number): AgentState {
 }
 
 /** One agent's live state: how its last turn ended, and how many run now. */
-export type AgentRun = { last: "idle" | "error"; running: number };
+export type AgentRun = {
+  readonly last: "idle" | "error";
+  readonly running: number;
+};
 
 /**
  * An agent's run state after an event, from the one before (ADR 0050): a
@@ -48,10 +51,10 @@ export function stateAfter(
 
 /** A running turn as the server sees it from events, with its latest metrics (ADR 0053). */
 export type LiveTurn = {
-  messageId: string;
-  agent: AgentId;
-  thread: string;
-  metrics?: TurnMetrics;
+  readonly messageId: string;
+  readonly agent: AgentId;
+  readonly thread: string;
+  readonly metrics?: TurnMetrics;
 };
 
 /** Keeps the running turns and their latest metrics; a finished turn is dropped. */
@@ -67,7 +70,7 @@ export function trackLiveTurns(
     });
   } else if (e.type === "turn_metrics") {
     const t = turns.get(e.messageId);
-    if (t) t.metrics = e.metrics;
+    if (t) turns.set(e.messageId, { ...t, metrics: e.metrics });
   } else if (e.type === "turn_finished") {
     turns.delete(e.messageId);
   }
