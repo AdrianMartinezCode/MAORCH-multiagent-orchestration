@@ -142,3 +142,25 @@ From the audit at `6c25dfb5`. Slices 5 and 6 are merged first. Behaviour stays t
 3. An unreadable file of an agent's folder is an `AgentConfigError` from the loader, as a broken one is. `fs-agent.repository.ts` and `loadable` catch that class alone, so one bad folder still hides only its agent and a bug is no longer hidden. `after-turn.ts` prints what it catches, since the turn has ended.
 
 Left as it is, and said in the final report: `when-free.ts` knows the code `SQLITE_BUSY`.
+
+## Slice 8: what the audit found in the features
+
+From the audit at `6c25dfb5`. Slices 5 and 6 are merged first. Answers and texts stay the same; what changes is that writes which belong together are one commit. For each such point, a failing test first: a later write fails and nothing of the earlier ones is left, and no event was published.
+
+**8a. Evals** (`src/features/evals`)
+1. `open-report`: all its writes are one unit of work, `start-investigation` among them. That one becomes a command that runs inside the caller's transaction (it says so, publishes nothing and returns the queued messages), and `open-report` publishes after the commit. A refusal such as "no investigator" still leaves the report open with its `startError`.
+2. `close-report`: the verdict and every reply are one unit; publish after it.
+3. `conclude-eval-run` and `propose-changes`: the writes of each are one unit.
+4. `cancel-eval-run`: a `DomainError` of a trial's cancel is ignored as now; anything else is logged, since nothing waits for that promise.
+5. The check for an outdated answer in `submit-label` is a function of the domain. The final states in the SQL of `sqlite-report.repository.ts` come from `Task`, as parameters.
+
+**8b. Feedback, memory, plans, model health** (`src/features/{feedback,memory,plans}`, `src/core/model`, `src/adapters/out/models`, readonly types in `core/{gate,turn,worktree}`)
+1. `give-feedback` reads the row again in one unit after the `await`, before `setTriage`. If another submission won meanwhile (the row has a running triage, or no longer asks for one), the triage task just made is stopped and the stored row is answered. Two failing tests first, with the task's promise held.
+2. `read-reactions` rethrows what is not a `DomainError` to its outer catch; `find-task-plan` catches `AgentConfigError` alone. A test for each.
+3. `Health` of `core/model/domain`: the cooldown and limit rules are pure functions over a readonly `ModelHealth`, and the adapter that uses it (`catalog-model-gateway.factory.ts`) holds the map.
+4. What `setApproval` changes in a plan is a function of `plan.ts`; the repository stores it.
+5. Written once: the text and length check of a memory note (`remember-note`, `note-change`; the stricter one wins only if the other never let such a text through, else keep both and say so); load a task and its children and make the `planView` (five places), as one query; the scope folder of a turn (three places).
+6. `underReview` of `review-note` is a registry, `NoteReviewRegistry`, beside the command that fills it, built in the feature's module. `claude_memory` of `memory/index.ts` goes to its `domain/model/`, as the other features have it.
+7. Values changed in place become `readonly`, with a function that returns the new one: `worktree-move.ts`, `instance-metrics.ts`, `gate-trace.ts`, `tip-outcome.ts`, `trackLiveTurns`. Only where no output changes.
+
+Left as it is, and said in the final report: `get-label-item` answers with text that is JSON.
