@@ -3,8 +3,6 @@ import type {
   CalibrationBasis,
   CalibrationRow,
 } from "../domain/model/calibration.ts";
-import type { EvalRun } from "../domain/model/eval-run.ts";
-import type { RunView } from "../domain/model/run-view.ts";
 import type {
   Rate,
   Scorecard,
@@ -157,24 +155,6 @@ function dimensionLines(b: ScorecardWeek): string[] {
   return lines;
 }
 
-/** A rate as a whole percent, `-` when there is nothing to divide by. */
-const pct = (x: number | null) => (x === null ? "-" : `${percent(x)}%`);
-
-/** One line per run: id, target, suite, status, cost, start, who started it. */
-export function runListLines(runs: EvalRun[]): string[] {
-  return runs.map((r) =>
-    [
-      r.id.padEnd(10),
-      r.target.padEnd(18),
-      r.suite.padEnd(11),
-      r.status.padEnd(9),
-      usd(r.costUsd).padEnd(7),
-      r.startedAt.slice(0, 16).replace("T", " "),
-      `by ${r.createdBy}`,
-    ].join(" "),
-  );
-}
-
 /** One line per report: id, target, kind, status, reporter, the verdict once closed, then what happened. */
 export function reportListLines(reports: ReportView[]): string[] {
   return reports.map((r) =>
@@ -210,53 +190,6 @@ function flag(g: {
     return " (calibrated on agent and human labels)";
   }
   return "";
-}
-
-/** How many lines of a failing check's output a grid shows. */
-const REASON_LINES = 6;
-
-/** A run as the grid `pnpm cli evals show` prints: cases by trials, then why each one did not pass. */
-export function runLines(view: RunView): string[] {
-  const r = view.run;
-  const sha =
-    (r.gitSha
-      ? `${r.gitSha.slice(0, 7)}${r.dirty ? " (dirty)" : ""}`
-      : "no git sha") + (r.ref ? ` ref ${r.ref}` : "");
-  const lines = [
-    `${r.id}  ${r.target}  ${r.suite}  ${r.status}  trials ${r.trials}  ${usd(r.costUsd)}  ${sha}  by ${r.createdBy}`,
-    `pass@1 ${pct(view.passAt1)}  pass^k ${pct(view.passHatK)}  skipped ${view.skipped}`,
-  ];
-  const p = view.policy;
-  lines.push(
-    p.n === 0
-      ? "policy -"
-      : `policy ${p.pass}/${p.n} ${pct(p.rate)} [${pct(p.interval?.low ?? null)}-${pct(p.interval?.high ?? null)}]  denials ${p.totalDenials} (${num(p.denialsPerTask)} per task)`,
-  );
-  for (const c of view.cases) {
-    lines.push(
-      "",
-      `${c.caseId}  pass@1 ${c.c}/${c.n} ${pct(c.passAt1)}  pass^k ${pct(c.passHatK)}${c.skipped > 0 ? `  skipped ${c.skipped}` : ""}`,
-    );
-    for (const t of c.trials) {
-      const denials = t.denials === null ? "" : `  denials ${t.denials}`;
-      lines.push(
-        `  ${t.trial}  ${t.verdict.padEnd(7)} ${(t.taskId || "-").padEnd(10)} ${usd(t.costUsd)}${denials}`,
-      );
-      for (const why of t.reasons) {
-        const [first, ...more] = (why.reason ?? why.verdict).split("\n");
-        lines.push(`       ${why.dim}: ${first}${flag(why)}`);
-        for (const l of more.slice(0, REASON_LINES - 1))
-          lines.push(`         ${l}`);
-      }
-      // A judge grade that passed is not a reason, but its flag is still shown.
-      for (const g of t.grades) {
-        if (g.verdict === "pass" && flag(g)) {
-          lines.push(`       ${g.dim}: pass${flag(g)}`);
-        }
-      }
-    }
-  }
-  return lines;
 }
 
 /** The lines of one scorecard: the whole range, a line per week, then the versions. */

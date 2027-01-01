@@ -2,8 +2,8 @@
 // stdio bridge (ADR 0162 §6), each with a twin under `pnpm cli evals`. The tools
 // of runs and judging are a file each; those of reports are still here.
 
-import { SubscribeCommand } from "../../../../../core/subscription/commands/subscribe/subscribe.command.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
+import { SubscribeCommand } from "../../../../../core/subscription/commands/subscribe/subscribe.command.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
 import { REPORT_KINDS, type ReportStatus } from "../../../ports/store.ts";

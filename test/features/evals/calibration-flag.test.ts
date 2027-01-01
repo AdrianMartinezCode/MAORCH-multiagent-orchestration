@@ -2,10 +2,8 @@
 // scorecard tiles of the weekly sample and the grades of a run view. An
 // uncalibrated judge is shown with a flag, never hidden.
 import { describe, expect, it } from "vitest";
-import {
-  runLines,
-  scorecardLines,
-} from "../../../src/features/evals/app/render.ts";
+import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
+import { scorecardLines } from "../../../src/features/evals/app/render.ts";
 import {
   buildScorecard,
   scorecardFor,

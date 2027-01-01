@@ -45,9 +45,7 @@ export const JUDGE_SAMPLE: ExternalTool = {
     }
     // A sample is many judge tasks one after the other: it goes on after the answer.
     void deps.features.evals.judging.judgeSample
-      .execute(
-        new JudgeSampleCommand(target as string | undefined, sinceIso),
-      )
+      .execute(new JudgeSampleCommand(target as string | undefined, sinceIso))
       .catch(() => undefined);
     return {
       status: "running",
