@@ -2,7 +2,7 @@
 // plan is stored, approved when the policy says so, run and revised (ADR 0122,
 // 0120). The keys and the library are read in ../adaptive-settings.ts; the
 // plan tools, checks, CLI, route, page view and run step are the plans feature
-// (ADR 0136; features/plans/app/adaptive-kind.ts).
+// (ADR 0136; features/plans/index.ts).
 import { FILE_KEYS, ROOT_KEYS, readAdaptive } from "../adaptive-settings.ts";
 import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
