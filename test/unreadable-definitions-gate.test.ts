@@ -156,6 +156,15 @@ describe("an agent.md that breaks while its agent's turn runs", () => {
   });
 });
 
+describe("an agents/ folder that cannot be listed", () => {
+  it("is rules_error for every decision, the human's too", async () => {
+    const spec = load("other");
+    regularFile(agentsDir());
+    expect(await decide("other", spec)).toBe(BROKEN);
+    expect(await decide("human", spec)).toBe(BROKEN);
+  });
+});
+
 describe("addAgentSources over an agents folder", () => {
   const none = (): Sources => ({
     webhooks: new Map(),
