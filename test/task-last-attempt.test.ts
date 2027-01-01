@@ -3,8 +3,8 @@
 
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { Harness, text } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";

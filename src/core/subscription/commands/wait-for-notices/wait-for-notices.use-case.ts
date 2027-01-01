@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import {
   MAX_NOTICE_WAIT_SECONDS,
   type WaitResult,

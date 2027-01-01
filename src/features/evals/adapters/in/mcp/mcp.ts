@@ -8,7 +8,7 @@
 // Reading a run needs no grant.
 
 import { CheckApprovalGrantQuery } from "../../../../../core/approval/queries/check-approval-grant/check-approval-grant.query.ts";
-import type { Caller } from "../../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../../core/shared/caller.ts";
 import { externalName } from "../../../../../core/shared/external-name.ts";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import { SubscribeCommand } from "../../../../../core/subscription/commands/subscribe/subscribe.command.ts";

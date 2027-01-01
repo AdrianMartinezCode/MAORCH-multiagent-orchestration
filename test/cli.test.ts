@@ -79,12 +79,15 @@ describe("cli", () => {
       rule: "can_message/2",
       messageId,
     });
-    store.saveTurn({
-      messageId,
-      agent: "planner",
-      outputText: "Final: queues wait",
-      toolCalls: [],
-    });
+    store.turns.save(
+      {
+        messageId,
+        agent: "planner",
+        outputText: "Final: queues wait",
+        toolCalls: [],
+      },
+      [],
+    );
     store.close();
 
     const { out } = await cli("log");

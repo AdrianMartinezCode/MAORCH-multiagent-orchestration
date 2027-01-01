@@ -3,7 +3,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { AuthenticateExternalCallerCommand } from "../../../core/external-caller/commands/authenticate-external-caller/authenticate-external-caller.command.ts";
 import type { ExternalCaller } from "../../../core/external-caller/domain/model/external-caller.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
-import type { Ids } from "../../../ports/ids.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 
 export const TOKEN_COOKIE = "token";
 
@@ -39,7 +39,7 @@ export function externalCaller(
  */
 export function localAccess(opts: {
   token: string;
-  ids: Pick<Ids, "sameToken">;
+  ids: Pick<IdGenerator, "sameToken">;
   port: number;
   turnPaths?: readonly string[];
   ownAuthPrefixes?: readonly string[];

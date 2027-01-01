@@ -1,6 +1,6 @@
 # Getting started
 
-Install the project, connect a model, send the agents a message from the CLI and read what they did. Then pick the next guide from [the docs index](../README.md).
+Install MAORCH, connect a model, send the agents a message from the CLI and read what they did. Then pick the next guide from [the docs index](../README.md).
 
 ## Requirements
 
@@ -69,7 +69,7 @@ Agents for everyday development, all Claude agents that take tasks in any git re
 | `scout` | a question about a codebase | a map: `file:line` entry points, the flow, files to read, risks |
 | `architect` | a feature or change request | a spec: goal, design, files, tests to write, done-when checks |
 | `builder` | a spec or a clear change | a branch with tests written first, and the checks it ran |
-| `reviewer` | a branch (and base, spec) | validated correctness findings with `file:line`, or "no findings" |
+| `reviewer` | a branch (and base, spec) | `Verdict: pass` or `fail`, then validated correctness findings with `file:line` |
 | `verifier` | an artifact (branch, files, output) and criteria | `Verdict: pass`, `fail` or `unknown`, then findings by severity; read-only, used by verification loops ([ADR 0119](../decisions/0119-verification-loop-workflows.md)) |
 | `debugger` | a failing test, stack trace, CI log or bug report | the root cause and a fix branch with a reproduction test |
 | `lead` | a feature request | the whole flow: spec, your approval, build, review, one fix round; a reviewed branch |

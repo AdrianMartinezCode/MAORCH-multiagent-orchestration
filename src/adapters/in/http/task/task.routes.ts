@@ -12,7 +12,7 @@ import { replyTaskRoute } from "./reply-task.route.ts";
 import { streamTaskRoute } from "./stream-task.route.ts";
 
 export function taskRoutes(app: Hono, deps: FeatureDeps): void {
-  const { store, tasks, events, cancels } = deps;
+  const { store, tasks } = deps;
   // `workflow` and `step` are derived on the way out, never stored (ADR 0115).
   const reader = () => new RunReader(store, deps.workflows);
 
@@ -20,16 +20,6 @@ export function taskRoutes(app: Hono, deps: FeatureDeps): void {
   getTaskRoute(app, tasks.getTaskPage, reader);
   createTaskRoute(app, tasks.createTask, reader);
   replyTaskRoute(app, tasks.replyTask, reader);
-  cancelTaskRoute(
-    app,
-    store.tasks,
-    {
-      store,
-      tasks,
-      ...(events && { events }),
-      ...(cancels && { cancels }),
-    },
-    reader,
-  );
+  cancelTaskRoute(app, tasks.stopTask, reader);
   streamTaskRoute(app, tasks.readTaskEvents, deps.pollMs ?? TASK_POLL_MS);
 }

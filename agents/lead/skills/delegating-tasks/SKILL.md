@@ -41,7 +41,7 @@ Before the next step, check the result against the step's acceptance and the spe
 
 - Pass the reviewer the branch and the spec or request, and nothing that argues a verdict ("the builder chose this on purpose"). Do not tell it what to ignore.
 - The builder's fix task gets the findings as the reviewer wrote them: `path:line`, the failing input, the suggested fix. Do not paraphrase, add your own, or soften a finding. Keep the builder's scope: "fix only these".
-- One fix round, then one review of the fixed branch. Findings that remain after it go into your result as open, each with its `path:line`, and whether the reviewer said it blocks merging. Do not start a third round on your own.
+- One fix round, then one review of the fixed branch. Findings that remain after it go into your result as open, each with its `path:line`, with the reviewer's last verdict (`pass`: nothing has to be fixed before merging). Do not start a third round on your own.
 - A finding you think is wrong is not yours to drop. Pass it on, or put it to your caller with the reason.
 
 Adapted from obra/superpowers skills/subagent-driven-development, dispatching-parallel-agents, requesting-code-review and receiving-code-review (MIT).

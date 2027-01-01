@@ -1,7 +1,7 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { promptFileSections } from "../../../core/agent/domain/model/prompt-files.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
-import { incoming, systemMessage } from "../../../core/app/context.ts";
+import { incoming, systemMessage } from "../../../core/engine/turn-context.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import { isMemoryless, isToolless } from "../../../features/context.ts";
 import {

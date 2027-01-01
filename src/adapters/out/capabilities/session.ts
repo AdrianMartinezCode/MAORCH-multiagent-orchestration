@@ -8,7 +8,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { StdioServer } from "../../../core/agent/domain/model/capability.ts";
 import type { CapabilityGateway } from "../../../core/agent/ports/out/capability.gateway.ts";
-import type { ToolSpec } from "../../../core/domain/tool.ts";
+import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
 import { capabilityPrompt, capabilityServers } from "./registry.ts";
 
 /** Longest tool result handed to a native model; the rest is cut. */

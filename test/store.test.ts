@@ -325,12 +325,15 @@ describe("SqliteStore", () => {
         rule: "can_message/2",
         messageId: m1.id,
       });
-      store.saveTurn({
-        messageId: m1.id,
-        agent: "planner",
-        outputText: "could not delegate",
-        toolCalls: [],
-      });
+      store.turns.save(
+        {
+          messageId: m1.id,
+          agent: "planner",
+          outputText: "could not delegate",
+          toolCalls: [],
+        },
+        [],
+      );
       store.complete(m1.id);
     });
     enqueue(store, tell("planner", "elsewhere", { thread: "t2" }));
@@ -454,13 +457,18 @@ describe("schema upgrade", () => {
 
     const store = new SqliteStore(path);
     const msg = enqueue(store, tell("planner", "old"));
-    store.saveTurn({
-      messageId: msg.id,
-      agent: "planner",
-      outputText: "ok",
-      toolCalls: [],
-    });
-    expect(store.activity("planner").turns[0]).not.toHaveProperty("metrics");
+    store.turns.save(
+      {
+        messageId: msg.id,
+        agent: "planner",
+        outputText: "ok",
+        toolCalls: [],
+      },
+      [],
+    );
+    expect(store.turnReader.activity("planner").turns[0]).not.toHaveProperty(
+      "metrics",
+    );
     const next = enqueue(store, tell("planner", "new"));
     const metrics = {
       inputTokens: 1,
@@ -468,16 +476,20 @@ describe("schema upgrade", () => {
       outputTokens: 2,
       durationMs: 3,
     };
-    store.saveTurn({
-      messageId: next.id,
-      agent: "planner",
-      outputText: "ok",
-      toolCalls: [],
-      metrics,
-    });
+    store.turns.save(
+      {
+        messageId: next.id,
+        agent: "planner",
+        outputText: "ok",
+        toolCalls: [],
+        metrics,
+      },
+      [],
+    );
     expect(
-      store.activity("planner").turns.find((t) => t.messageId === next.id)
-        ?.metrics,
+      store.turnReader
+        .activity("planner")
+        .turns.find((t) => t.messageId === next.id)?.metrics,
     ).toEqual(metrics);
     store.close();
   });
@@ -494,12 +506,12 @@ describe("schema upgrade", () => {
     old.close();
 
     const store = new SqliteStore(path);
-    expect(store.getSession("coder", "t1")).toEqual({
+    expect(store.sessions.find("coder", "t1")).toEqual({
       id: "s1",
       promptHash: null,
     });
-    store.saveSession("coder", "t1", { id: "s1", promptHash: "h" });
-    expect(store.getSession("coder", "t1")?.promptHash).toBe("h");
+    store.sessions.save("coder", "t1", { id: "s1", promptHash: "h" });
+    expect(store.sessions.find("coder", "t1")?.promptHash).toBe("h");
     store.close();
   });
 });

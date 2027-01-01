@@ -5,16 +5,16 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   CANCELLED,
-  CancelRegistry,
-  cancelThread,
-} from "../src/core/app/cancel.ts";
-import { type LiveEvent, stateAfter } from "../src/core/domain/events.ts";
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import { stateAfter } from "../src/core/turn/domain/model/live-turn.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, send, text } from "./harness.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { cancelThread, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -70,7 +70,7 @@ describe("store.cancelThread (ADR 0058)", () => {
 
 describe("cancelling a native turn", () => {
   it("stops before the next round and commits nothing", async () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
@@ -84,7 +84,6 @@ describe("cancelling a native turn", () => {
                 store: h.store,
                 tasks: taskPorts(h.store, events),
                 cancels,
-                events,
               },
               "t1",
             );
@@ -106,7 +105,7 @@ describe("cancelling a native turn", () => {
       lastError: CANCELLED,
     });
     expect(toWriter()).toEqual([]);
-    expect(h.store.activity("planner").turns).toEqual([]);
+    expect(h.store.turnReader.activity("planner").turns).toEqual([]);
     expect(seen.find((e) => e.type === "thread_cancelled")).toMatchObject({
       thread: "t1",
       messageIds: [msg.id],

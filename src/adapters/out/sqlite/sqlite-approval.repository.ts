@@ -5,7 +5,7 @@ import type {
   ApprovalStatus,
 } from "../../../core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 
 type Row = {
   id: string;

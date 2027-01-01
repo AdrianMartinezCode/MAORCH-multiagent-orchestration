@@ -13,7 +13,7 @@ import { ListTeamsUseCase } from "../core/agent/queries/list-teams/list-teams.us
 import { LoadTeamsUseCase } from "../core/agent/queries/load-teams/load-teams.use-case.ts";
 import { ResolveAddressUseCase } from "../core/agent/queries/resolve-address/resolve-address.use-case.ts";
 import { ResolveTaskTargetUseCase } from "../core/agent/queries/resolve-task-target/resolve-task-target.use-case.ts";
-import type { AgentUseCases } from "../core/app/act.ts";
+import type { AgentUseCases } from "../core/engine/entity-use-cases.ts";
 
 /** What the entry points get, and `resolveTaskTarget` for the task module. */
 export type AgentModule = AgentUseCases & {

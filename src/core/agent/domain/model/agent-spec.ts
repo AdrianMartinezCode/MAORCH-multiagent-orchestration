@@ -1,4 +1,4 @@
-import type { ToolSpec } from "../../../domain/tool.ts";
+import type { ToolSpec } from "../../../turn/domain/model/tool-call.ts";
 import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
 
 /** The family a runner kind belongs to (ADR 0020, 0081); a gate fact. */

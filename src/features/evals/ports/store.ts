@@ -39,9 +39,9 @@ export type ScorecardFact = {
    */
   autoRating: FactRating | null;
   /**
-   * The verifier or reviewer task that judged this one on the first try: its
-   * state and result. Null when this is a rework, a checker, has no parent, or
-   * no final checker came after it.
+   * The verifier or reviewer task that judged this task's own work on the first
+   * try: its state and result. Null when this is a rework, a checker, has no
+   * parent, no checker was about it, or that checker has not completed.
    */
   check: { state: string; result: string | null } | null;
   /** Unit: audit denials, `run.timeout` and `run.stalled` events, retried messages. */

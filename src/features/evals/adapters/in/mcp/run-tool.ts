@@ -2,7 +2,7 @@
 // answers with the run id at once, as `pnpm cli evals run` does. A turn's
 // context has no task service, which the evals service needs; so the feature's
 // `onStart` stores a starter built from the server's deps in the holder below.
-import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { SendMessageCommand } from "../../../../../core/message/commands/send-message/send-message.command.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
@@ -58,7 +58,7 @@ export function tellThread(
     ),
   );
   for (const m of queued)
-    deps.events?.emit({ type: "message_queued", message: m });
+    deps.events?.publish({ type: "message_queued", message: m });
 }
 
 /**
@@ -98,7 +98,7 @@ export function tellStarter(
     ];
   });
   for (const m of queued)
-    deps.events?.emit({ type: "message_queued", message: m });
+    deps.events?.publish({ type: "message_queued", message: m });
 }
 
 /**
@@ -277,7 +277,7 @@ export const CANCEL_EVAL_RUN: FeatureTool = {
   ],
   execute(action, ctx: ChainContext) {
     const { runId } = action as unknown as CancelEvalRun;
-    const run = ctx.approvals.store.evals.getRun(runId);
+    const run = ctx.store.evals.getRun(runId);
     if (!run) return `error: no run ${runId}`;
     // The gate lets the evals leads in; whose run it is stays here.
     if (run.createdBy !== ctx.spec.id) {

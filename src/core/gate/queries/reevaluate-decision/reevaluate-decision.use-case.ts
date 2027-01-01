@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { DecisionNotFoundError } from "../../domain/errors/decision-not-found.error.ts";
 import { DecisionWithoutActionError } from "../../domain/errors/decision-without-action.error.ts";
 import type { Explanation } from "../../domain/model/explanation.ts";

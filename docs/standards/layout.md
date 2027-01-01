@@ -13,6 +13,9 @@ src/
       commands/<use-case>/   changes something
       queries/<use-case>/    only reads
     engine/                  long-running processes: dispatcher, runners, turn commit, watchdog, tool-call chain
+      <use-case>/            one folder per use case: its command or query, port and use case
+      runners/, tool-call/   the turns run here, and the chain every tool call passes
+      <entity>-tools/        the tools an agent calls inside a turn
     shared/                  UseCase, DomainError, Caller, UnitOfWork, EventPublisher, Clock, IdGenerator
   features/<feature>/        optional modules, same shape: memory, feedback, evals, plans, plugins, workflows
     adapters/{in,out}/<tech>/  the feature's own entry points and implementations

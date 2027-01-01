@@ -12,13 +12,15 @@ import {
 } from "../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
-import type { CancelRegistry } from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../src/core/app/loop.ts";
-import type { ChatMessage } from "../src/core/domain/turn.ts";
+import type { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
-import type { EventPublisher } from "../src/ports/events.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
+import type { ChatMessage } from "../src/core/model/domain/model/model-call.ts";
+import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../src/main/engine.module.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
@@ -26,6 +28,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 export const { text, toolCall } = FakeModel;
 export const send = (to: string, body: string) =>
@@ -67,7 +70,7 @@ export class Harness {
       /** Rules other than rules/ (one folder per test file, see prolog.ts). */
       rulesDir?: string;
       /** Running turns a test can cancel (ADR 0058). */
-      cancels?: CancelRegistry;
+      cancels?: RunningTurnRegistry;
       /** Starts capability servers (ADR 0100); a fake in tests. */
       connect?: CapabilityConnector;
     } = {},
@@ -100,32 +103,36 @@ export class Harness {
     }).gate;
     const gate = opts.gate ? opts.gate(real) : real;
     const project = fsProject(join(this.root, "agents"));
-    const native = new NativeRunner({
-      clock: systemClock,
-      store,
-      gate,
-      models: (alias) => {
-        const fake = fakes.get(alias);
-        if (!fake) throw new Error(`no fake model for ${alias}`);
-        return fake;
-      },
-      ...(opts.events && { events: opts.events }),
-      ...hostPorts,
-      ...projectDeps(project),
-      approvals: approvalApi({ store, events: opts.events }),
-      ...(opts.connect && {
-        capabilities: new McpCapabilityGateway(opts.connect),
-      }),
-      tasks: taskApi({
+    const { native } = nativeRunnerModule(
+      withToolCalls({
+        clock: systemClock,
         store,
         gate,
-        project,
-        clock: systemClock,
-        events: opts.events,
+        models: {
+          get: (alias: string) => {
+            const fake = fakes.get(alias);
+            if (!fake) throw new Error(`no fake model for ${alias}`);
+            return fake;
+          },
+        },
+        ...(opts.events && { events: opts.events }),
         ...hostPorts,
+        ...projectDeps(project),
+        approvals: approvalApi({ store, events: opts.events }),
+        ...(opts.connect && {
+          capabilities: new McpCapabilityGateway(opts.connect),
+        }),
+        tasks: taskApi({
+          store,
+          gate,
+          project,
+          clock: systemClock,
+          events: opts.events,
+          ...hostPorts,
+        }),
       }),
-    });
-    const runner = new Dispatcher({
+    );
+    const runner = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store, opts.events),
@@ -166,16 +173,25 @@ export class Harness {
   }
 }
 
-/** Makes the next `saveTurn` throw, simulating a crash before the turn commits. */
+/** Makes the next saved turn throw, simulating a crash before the turn commits. */
 export function crashOnNextCommit(s: SqliteStore): Store {
   let armed = true;
   return new Proxy(s, {
     get(target, prop, receiver) {
-      if (prop === "saveTurn" && armed) {
-        return () => {
-          armed = false;
-          throw new Error("crash before commit");
+      if (prop === "turns" && armed) {
+        const turns: Store["turns"] = {
+          steps: (id) => target.turns.steps(id),
+          subagentSteps: (id) => target.turns.subagentSteps(id),
+          // Written, then lost with the transaction. A use case keeps this
+          // object, so only its first save crashes.
+          save: (turn, steps) => {
+            target.turns.save(turn, steps);
+            if (!armed) return;
+            armed = false;
+            throw new Error("crash before commit");
+          },
         };
+        return turns;
       }
       const value = Reflect.get(target, prop, receiver);
       return typeof value === "function" ? value.bind(target) : value;

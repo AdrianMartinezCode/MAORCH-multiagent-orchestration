@@ -9,14 +9,17 @@ import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
-import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
+import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
+import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
+import {
+  dispatcherProcess,
+  type WatchdogModuleDeps,
+  watchdogProcess,
+} from "../src/main/engine.module.ts";
 import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness, text } from "./harness.ts";
@@ -24,7 +27,11 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import {
+  cancelThread,
+  releaseOrCancelled,
+  taskPorts,
+} from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -44,12 +51,16 @@ const TIMEOUT = "claude timed out after 900000 ms";
 const later = (minutes: number) => Date.now() + minutes * MIN;
 const PAST = N + 1;
 
-function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
+const checkStalled = (d: WatchdogModuleDeps, nowMs: number) =>
+  watchdogProcess(d).check(nowMs);
+const startWatchdog = (d: WatchdogModuleDeps) => watchdogProcess(d).start();
+
+function deps(over: Partial<WatchdogModuleDeps> = {}) {
   return {
     store: h.store,
     tasks: taskPorts(h.store, over.events),
     clock: systemClock,
-    cancels: new CancelRegistry(systemClock),
+    cancels: new RunningTurnRegistry(systemClock),
     stallMs: STALL,
     parallel: 4,
     ...over,
@@ -100,7 +111,7 @@ describe("a task that stalls after a timeout and a resume", () => {
       deliver: async (message): Promise<TurnResult> =>
         releaseOrCancelled(h.store, message, TIMEOUT, { timedOut: true }),
     };
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store: h.store,
       tasks: taskPorts(h.store),
@@ -228,7 +239,7 @@ describe("the heartbeat of a running turn", () => {
   function running() {
     const base = Date.now();
     let t = base;
-    const registry = new CancelRegistry(testClock(() => t));
+    const registry = new RunningTurnRegistry(testClock(() => t));
     const events = new EventBus();
     registry.follow(events);
     const { task, message } = startTask("lead");
@@ -248,7 +259,7 @@ describe("the heartbeat of a running turn", () => {
   it("a tool_result within the limit keeps a turn with an old claim alive", () => {
     const r = running();
     r.at(15);
-    r.events.emit(toolResult(r.message.id));
+    r.events.publish(toolResult(r.message.id));
 
     const found = checkStalled(deps({ cancels: r.registry }), later(PAST));
 
@@ -260,7 +271,7 @@ describe("the heartbeat of a running turn", () => {
   it("a model_call also counts as progress", () => {
     const r = running();
     r.at(15);
-    r.events.emit({
+    r.events.publish({
       type: "model_call",
       agent: "writer",
       messageId: r.message.id,
@@ -275,7 +286,7 @@ describe("the heartbeat of a running turn", () => {
   it("turn_metrics alone is not progress: the turn counts as silent", () => {
     const r = running();
     r.at(15);
-    r.events.emit({
+    r.events.publish({
       type: "turn_metrics",
       agent: "writer",
       messageId: r.message.id,
@@ -410,7 +421,7 @@ describe("work that is not stuck is left alone", () => {
   });
 
   it("no free slot: as many running turns as the parallel limit", () => {
-    const registry = new CancelRegistry(systemClock);
+    const registry = new RunningTurnRegistry(systemClock);
     registry.start("some-other-turn");
     const { task, message } = startTask();
     const busy = deps({ cancels: registry, parallel: 1 });
@@ -649,8 +660,7 @@ describe("work that is not stuck is left alone", () => {
       {
         store: h.store,
         tasks: taskPorts(h.store),
-        cancels: new CancelRegistry(systemClock),
-        events: new EventBus(),
+        cancels: new RunningTurnRegistry(systemClock),
       },
       task.thread,
     );
@@ -663,7 +673,7 @@ describe("work that is not stuck is left alone", () => {
     const agents = new Map([
       ["writer", new Agent({ dir: h.writeAgent("writer", []) })],
     ]);
-    const runner = new Dispatcher({
+    const runner = dispatcherProcess({
       clock: systemClock,
       store: h.store,
       tasks: taskPorts(h.store),
@@ -703,6 +713,34 @@ describe("work that is not stuck is left alone", () => {
     expect(checkStalled(deps(), later(PAST))).toEqual([]);
     untouched(queued.id, "queued");
     untouched(claimed.id, "claimed");
+  });
+});
+
+describe("a stall that ended meanwhile", () => {
+  it("is found twice for one task but acted on once", () => {
+    const { task, message } = startTask("lead");
+    enqueue(h.store, {
+      thread: task.thread,
+      from: "writer",
+      to: "lead",
+      kind: "tell",
+      body: "and this",
+      hops: 0,
+    });
+    // Two agents: one agent has one claimed message at a time.
+    claim();
+    claim();
+    // The resume is spent, so the first stall fails the task.
+    h.store.tasks.append(task.id, "run.timeout", {
+      messageId: message.id,
+      resumed: true,
+    });
+
+    const found = checkStalled(deps(), later(PAST));
+
+    expect(found).toHaveLength(2);
+    expect(stalls(task.id)).toHaveLength(1);
+    expect(h.store.tasks.get(task.id)?.state).toBe("failed");
   });
 });
 

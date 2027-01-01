@@ -1,8 +1,8 @@
 // An outside session relays its human's answer; it counts only once the human
 // confirms it on the page (ADR 0144).
 
-import type { Clock } from "../../../../ports/clock.ts";
-import type { EventPublisher } from "../../../../ports/events.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { CheckThreadVisiblePort } from "../../../task/ports/in/check-thread-visible.port.ts";
@@ -19,7 +19,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
     private readonly questions: Pick<QuestionRepository, "get" | "save">,
     private readonly checkThreadVisible: CheckThreadVisiblePort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute({ caller, id, answer }: ProposeAnswerCommand): {
@@ -56,7 +56,7 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
       this.questions.save(question);
       return { question, taskId };
     });
-    this.events.emit({ type: "question_proposed", question: out.question });
+    this.events.publish({ type: "question_proposed", question: out.question });
     return out;
   }
 }

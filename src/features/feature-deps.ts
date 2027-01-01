@@ -2,8 +2,13 @@
 // cases (ADR 0206), the stores and the ports they call.
 
 import type { ListAgentsPort } from "../core/agent/ports/in/list-agents.port.ts";
-import type { ApprovalUseCases, EntityDeps } from "../core/app/act.ts";
-import type { CancelRegistry } from "../core/app/cancel.ts";
+import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+} from "../core/engine/entity-use-cases.ts";
+import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
+import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
 import type { AuthenticateExternalCallerPort } from "../core/external-caller/ports/in/authenticate-external-caller.port.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
@@ -17,6 +22,9 @@ import type { AnswerQuestionPort } from "../core/question/ports/in/answer-questi
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { CreateFollowedTaskPort } from "../core/subscription/ports/in/create-followed-task.port.ts";
 import type { SubscribePort } from "../core/subscription/ports/in/subscribe.port.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
@@ -36,9 +44,6 @@ import type { ReadTaskFeedPort } from "../core/task/ports/in/read-task-feed.port
 import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -58,6 +63,9 @@ export type FeatureTasks = {
   createTask: CreateTaskPort;
   replyTask: ReplyTaskPort;
   cancelTask: CancelTaskPort;
+  /** A thread's end by the human (ADR 0058), and a task's. */
+  cancelThread: CancelThreadPort;
+  stopTask: StopTaskPort;
   getTask: GetTaskPort;
   listTasks: ListTasksPort;
   listSubtasks: ListSubtasksPort;
@@ -112,10 +120,10 @@ export type FeatureDeps = {
   workspace: Workspace;
   clock: Clock;
   /** Makes the ids of what is created here. */
-  ids: Ids;
+  ids: IdGenerator;
   events?: EventPublisher;
   /** Running turns, so a cancel stops them (ADR 0058). */
-  cancels?: CancelRegistry;
+  cancels?: RunningTurnRegistry;
   /** How often a task's event stream looks at the store; tests make it short. */
   pollMs?: number;
   /** The plugin registry file the plugin tools read and write (ADR 0154); none means this server has no registry. */

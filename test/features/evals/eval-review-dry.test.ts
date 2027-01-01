@@ -13,13 +13,15 @@ import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definiti
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
 import {
   liveRuns,
   type RunStarter,
   setRunStarter,
 } from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -32,6 +34,7 @@ import {
   taskApi,
   taskPorts,
 } from "../../support/tasks.ts";
+import { withToolCalls } from "../../support/tool-calls.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -147,30 +150,32 @@ function setup(script = SCRIPT) {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
   const project = fsProject(AGENTS);
-  const native = new NativeRunner({
-    clock: systemClock,
-    store,
-    gate,
-    models: () => fake,
-    ...hostPorts,
-    approvals: approvalApi({ store }),
-    tasks: taskApi({
+  const { native } = nativeRunnerModule(
+    withToolCalls({
+      clock: systemClock,
       store,
       gate,
-      project,
-      clock: systemClock,
+      models: { get: () => fake },
       ...hostPorts,
+      approvals: approvalApi({ store }),
+      tasks: taskApi({
+        store,
+        gate,
+        project,
+        clock: systemClock,
+        ...hostPorts,
+      }),
+      ...projectDeps({
+        ...project,
+        root: { ...project.root, definitionsDir: repo.dir },
+      }),
     }),
-    ...projectDeps({
-      ...project,
-      root: { ...project.root, definitionsDir: repo.dir },
-    }),
-  });
+  );
   const agent = new Agent({
     dir: join(AGENTS, "eval-lead"),
     memoryRoot: join(dir, "memory"),
   });
-  const runner = new Dispatcher({
+  const runner = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),

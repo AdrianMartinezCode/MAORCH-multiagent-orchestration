@@ -7,7 +7,7 @@ import type { FindAgentPort } from "../../../../../core/agent/ports/in/find-agen
 import type { LoadTeamsPort } from "../../../../../core/agent/ports/in/load-teams.port.ts";
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import { LoadTeamsQuery } from "../../../../../core/agent/queries/load-teams/load-teams.query.ts";
-import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
@@ -82,7 +82,7 @@ export function reportHubFor(
         ),
       );
       for (const m of queued) {
-        deps.events?.emit({ type: "message_queued", message: m });
+        deps.events?.publish({ type: "message_queued", message: m });
       }
       return { taskId: id };
     },
@@ -190,7 +190,7 @@ export const REPORT_BEHAVIOUR: FeatureTool = {
     if (!fromTask) {
       return "error: report_behaviour works from a task, and this turn is not in one";
     }
-    const store = ctx.approvals.store.evals;
+    const store = ctx.store.evals;
     if (store.reportsFromTask(fromTask).length >= REPORTS_PER_TASK) {
       return `error: one task may file at most ${REPORTS_PER_TASK} reports (${REPORTS_PER_TASK} reports are filed from ${fromTask})`;
     }

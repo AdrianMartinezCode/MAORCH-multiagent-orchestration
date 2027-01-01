@@ -9,9 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveSince } from "../src/adapters/in/http/metrics-route.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { TurnMetrics } from "../src/core/domain/metrics.ts";
-import type { Attempt } from "../src/core/domain/turn.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
 import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
@@ -49,29 +49,31 @@ const turn = (
   attempts?: Attempt[] | null,
 ) => {
   store.claimNext(msg.to);
-  store.saveTurn({
-    messageId: msg.id,
-    agent: msg.to,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 0,
-      cachedTokens: 0,
-      outputTokens: 0,
-      durationMs: 1000,
-      ...metrics,
-    },
-  });
-  store.complete(msg.id);
-  if (attempts !== null) {
-    store.steps.save(msg.id, [
-      {
-        kind: "model_call",
-        round: 1,
-        ...(attempts !== undefined && { attempts }),
+  store.turns.save(
+    {
+      messageId: msg.id,
+      agent: msg.to,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        durationMs: 1000,
+        ...metrics,
       },
-    ]);
-  }
+    },
+    attempts === null
+      ? []
+      : [
+          {
+            kind: "model_call",
+            round: 1,
+            ...(attempts !== undefined && { attempts }),
+          },
+        ],
+  );
+  store.complete(msg.id);
 };
 
 /** A delivery that ran once and then died. */

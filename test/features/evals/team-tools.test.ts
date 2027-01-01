@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // feature module must be the first to load or its tools are read as undefined.
 import "../../../src/features/evals/index.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
-import type { ChainContext } from "../../../src/core/app/chain/types.ts";
+import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import {
   CANCEL_EVAL_RUN,
   liveRuns,
@@ -332,10 +332,8 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
         find: { execute: () => null },
       },
       projectRoot: { definitionsDir: repo.dir },
-      approvals: {
-        store: { evals: { getRun: () => null } },
-        listRejected: { execute: () => [] },
-      },
+      store: { evals: { getRun: () => null } },
+      approvals: { listRejected: { execute: () => [] } },
     } as unknown as ChainContext);
     repo.remove();
     if (!made || "error" in made) throw new Error("not prepared");
@@ -351,7 +349,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       spec: { id: "eval-lead" },
       trigger: { thread: "task:t_9", id: "m_1" },
       // No proposal is recorded; the commit has no landing task yet.
-      approvals: { store: { evals: {}, tasks: { get: () => undefined } } },
+      store: { evals: {}, tasks: { get: () => undefined } },
       ids: { uuid: () => "u_1", taskId: () => "t_1" },
       clock: { now: () => 0 },
       taskOps,
@@ -383,9 +381,7 @@ describe("cancel_eval_run (ADR 0168 §3)", () => {
   const ctxOf = (id: string) =>
     ({
       spec: { id },
-      approvals: {
-        store: { evals: { getRun: (r: string) => runs.get(r) ?? null } },
-      },
+      store: { evals: { getRun: (r: string) => runs.get(r) ?? null } },
     }) as unknown as ChainContext;
   const cancel = (id: string, runId: string) =>
     CANCEL_EVAL_RUN.execute(

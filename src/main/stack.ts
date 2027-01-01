@@ -1,63 +1,63 @@
 import { join } from "node:path";
 import { createApp } from "../adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../adapters/in/http/start.ts";
-import {
-  AntigravityRunner,
-  type AntigravityRunnerDeps,
-} from "../adapters/out/antigravity/runner.ts";
+import type { AntigravitySettings } from "../adapters/out/antigravity/antigravity.runner.ts";
 import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
+import type { ClaudeCliSettings } from "../adapters/out/claude/claude-cli.runner.ts";
+import type { QueryFn } from "../adapters/out/claude/claude-sdk.runner.ts";
 import { defaultWorktreesDir } from "../adapters/out/claude/instances.ts";
-import {
-  ClaudeCodeRunner,
-  type ClaudeRunnerDeps,
-} from "../adapters/out/claude/runner.ts";
-import {
-  ClaudeSdkRunner,
-  type QueryFn,
-} from "../adapters/out/claude/sdk-runner.ts";
 import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
-import { loadModelsConfig } from "../adapters/out/definitions/models.ts";
 import {
   addAgentSources,
   addPluginSources,
   loadSources,
 } from "../adapters/out/definitions/sources.ts";
+import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import { openaiModelFactory } from "../adapters/out/openai/factory.ts";
+import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
+import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import { CancelRegistry } from "../core/app/cancel.ts";
-import { Dispatcher } from "../core/app/dispatcher.ts";
-import { NativeRunner } from "../core/app/loop.ts";
-import { ModelCatalog } from "../core/app/models/catalog.ts";
-import { CodeRunner } from "../core/app/runners/code.ts";
-import { TurnRegistry } from "../core/app/turns.ts";
-import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
+import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
+import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
+import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
+import { STALL_MINUTES_DEFAULT } from "../core/engine/watchdog.process.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
+import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.factory.ts";
 import {
   corePluginRoot,
   type PluginRoot,
 } from "../core/plugin/domain/model/plugin-root.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
+import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
+import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
 import { pluginsDeps } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../features/plugins/app/roots.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { Ids } from "../ports/ids.ts";
-import type { ModelAdapter } from "../ports/model.ts";
-import type { AgentRunner, TurnOutcome } from "../ports/runner.ts";
 import type { Store } from "../ports/store/store.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
+import {
+  cancellingModule,
+  codeRunnerModule,
+  decideToolUseModule,
+  dispatcherProcess,
+  engineModule,
+  nativeRunnerModule,
+  toolCallModule,
+  watchdogProcess,
+} from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import {
@@ -65,7 +65,9 @@ import {
   gateModule,
   gateQueriesModule,
 } from "./gate.module.ts";
+import { headlessRunnersModule } from "./headless-runners.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
+import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -74,6 +76,7 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "./task-lifecycle.module.ts";
+import { turnModule } from "./turn.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -99,18 +102,18 @@ export type StackOptions = {
   noAuth?: boolean;
   onTurn?: (outcome: TurnOutcome) => void;
   /** Model lookup for native agents; defaults to the catalog. */
-  models?: (alias: string) => ModelAdapter;
+  models?: ModelGatewayFactory;
   /** Models, chains and routers (ADR 0062); defaults to `modelsConfig` unless `models` is given. */
-  catalog?: ModelCatalog;
+  catalog?: CatalogModelGatewayFactory;
   /** Defaults to `config/models.json`. */
   modelsConfig?: string;
   /** Overrides for the Claude Code runner (tests pass a fake `bin` and `env`). */
   claude?: Partial<
-    Pick<ClaudeRunnerDeps, "bin" | "env" | "timeoutMs" | "worktreesDir">
+    Pick<ClaudeCliSettings, "bin" | "env" | "timeoutMs" | "worktreesDir">
   >;
   /** Overrides for the Antigravity runner; a test must pass a fake `bin`. */
   antigravity?: Partial<
-    Pick<AntigravityRunnerDeps, "bin" | "env" | "home" | "timeoutMs">
+    Pick<AntigravitySettings, "bin" | "env" | "home" | "timeoutMs">
   >;
   /** The Agent SDK's query(); tests pass a fake (ADR 0068). */
   query?: QueryFn;
@@ -128,11 +131,11 @@ export type StackOptions = {
   /** Time and timers for the engine; defaults to the system clock. */
   clock?: Clock;
   /** Ids and tokens for the engine; defaults to the system ones. */
-  ids?: Ids;
+  ids?: IdGenerator;
 };
 
 export type Stack = {
-  dispatcher: Dispatcher;
+  dispatcher: DispatcherProcess;
   /** Fires due schedules (ADR 0038); the poll loop calls it each tick. */
   fireSchedules: (now?: Date) => number;
   port: number;
@@ -156,7 +159,16 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const events = new EventBus();
   const message = messageModule({ store, events, clock, ids });
   const externalCallers = externalCallerModule({ store, clock, ids });
-  const lifecycle = taskLifecycleModule({ store, events, clock, message });
+  const lifecycle = taskLifecycleModule({
+    store,
+    events,
+    clock,
+    message,
+    // `entities` is built below, and read only when a turn times out.
+    taskBranches: new GitTaskBranchReader((id) =>
+      entities.agents.find.execute(new FindAgentQuery(id)),
+    ),
+  });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({
@@ -184,8 +196,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ),
     );
   });
-  const turns = new TurnRegistry(ids);
-  const cancels = new CancelRegistry(clock);
+  const turns = new OpenTurnRegistry(ids);
+  const cancels = new RunningTurnRegistry(clock);
   cancels.follow(events);
   const token = ids.token();
   const { serverRoot } = entities.projectRoot;
@@ -213,16 +225,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       `dismissed ${stale.approvals.length} stale approval(s), ${stale.questions.length} question(s)`,
     );
   }
-  const catalog =
-    opts.catalog ??
-    (opts.models
-      ? undefined
-      : new ModelCatalog(
-          loadModelsConfig(opts.modelsConfig),
-          clock,
-          opts.env ?? process.env,
-          openaiModelFactory,
-        ));
+  let { catalog, models } = opts;
+  if (!models) {
+    catalog ??= modelCatalogOf(opts.modelsConfig, clock, opts.env);
+    models = catalog;
+  }
   const rulesDir = opts.rulesDir ?? join(serverRoot, "rules");
   const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
@@ -249,6 +256,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       events,
     }),
     ...questionModule({ store, events, clock, message, externalCallers }),
+    ...cancellingModule({ ...lifecycle, store, cancels, events }),
   };
   const approvals = approvalModule({
     store,
@@ -257,6 +265,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     message,
     externalCallers,
+  });
+  const toolUse = decideToolUseModule({
+    store,
+    gate,
+    approvals,
+    tasks,
+    events,
   });
   const subscriptions = subscriptionModule({
     store,
@@ -289,6 +304,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...(opts.noAuth && { noAuth: true }),
     events,
     turns,
+    ...toolUse,
     cancels,
     clock,
     ids,
@@ -299,13 +315,14 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
+    ...turnModule(store.turnReader),
     gateQueries: gateQueriesModule({
       store,
       clock,
       engine: { explained: explainedPolicy, rules: ruleReader },
     }),
     webhooks: sources.webhooks,
-    ...(catalog && { models: catalog }),
+    ...(catalog && { models: modelModule({ catalog }) }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
@@ -315,68 +332,60 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     : () => {};
   const server = await listenLocal(app, port);
 
-  const native = new NativeRunner({
+  const runnerTasks = {
+    ...tasks,
+    ...engineModule({ ...tasks, store, events }),
+  };
+  const toolCalls = toolCallModule({
     store,
-    tasks,
+    tasks: runnerTasks,
     gate,
     approvals,
     ...entities,
     ids,
-    capabilities,
-    // Adapters are built on first use and reused, so chains share health.
-    models: opts.models ?? ((name) => (catalog as ModelCatalog).get(name)),
     clock,
     events,
-    cancels,
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
-  const claudeDeps = {
+  const { native } = nativeRunnerModule({
     store,
-    tasks,
-    turns,
-    port,
+    tasks: runnerTasks,
+    ...toolCalls,
+    capabilities,
+    // Adapters are built on first use and reused, so chains share health.
+    models,
+    clock,
     events,
-    ...opts.claude,
-    worktreesDir,
-  };
+  });
+  const claudeSettings = { port, ...opts.claude, worktreesDir };
   // One runner per runner kind (ADR 0081).
   const runners: Record<RunnerName, AgentRunner> = {
     native,
-    "claude-cli": new ClaudeCodeRunner(claudeDeps),
-    "antigravity-cli": new AntigravityRunner({
+    ...headlessRunnersModule(
+      { store, tasks: runnerTasks, turns, ...toolUse, clock, events },
+      {
+        claudeCli: claudeSettings,
+        claudeSdk: {
+          ...claudeSettings,
+          ...(opts.query && { query: opts.query }),
+        },
+        antigravity: { port, ...opts.antigravity, worktreesDir },
+      },
+    ),
+    ...codeRunnerModule({
       store,
-      tasks,
-      turns,
-      port,
-      events,
-      ...opts.antigravity,
-      worktreesDir,
-    }),
-    code: new CodeRunner({
-      store,
-      tasks,
-      gate,
-      approvals,
+      tasks: runnerTasks,
+      ...toolCalls,
       ids,
       clock,
-      ...entities,
-      events,
-      cancels,
-      ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
-    }),
-    "claude-sdk": new ClaudeSdkRunner({
-      ...claudeDeps,
-      gate,
-      approvals,
-      ...(opts.query && { query: opts.query }),
     }),
   };
   // Read on every call, so an edited agent.md applies at the next one.
   const specs = () =>
     entities.agents.listSpecs.execute(new ListAgentSpecsQuery());
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     store,
-    tasks,
+    tasks: runnerTasks,
     agents: (id) =>
       loadAllAgents(agentsDir, pluginRoots, opts.memoryDir).find(
         (a) => a.id === id,
@@ -416,7 +425,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     });
   }
   // Tasks whose work stopped moving are resumed once or failed (ADR 0117).
-  const stopWatchdog = startWatchdog({
+  const watchdog = watchdogProcess({
     store,
     tasks,
     cancels,
@@ -426,6 +435,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     parallel: opts.parallel ?? Number.POSITIVE_INFINITY,
     holding: () => dispatcher.holding,
   });
+  const stopWatchdog = watchdog.start();
   const { sweep } = opts;
   const stopSweeps = sweep
     ? startSweeps({

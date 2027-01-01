@@ -1,4 +1,4 @@
-import type { EventPublisher } from "../../../../../ports/events.ts";
+import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { PluginEntry } from "../../../domain/plugin.ts";
 import type { PluginRegistry } from "../../../ports/registry.ts";
 
@@ -15,6 +15,6 @@ export class EmittingRegistry implements PluginRegistry {
 
   write(entries: PluginEntry[]): void {
     this.inner.write(entries);
-    this.events.emit({ type: "plugins_changed" });
+    this.events.publish({ type: "plugins_changed" });
   }
 }

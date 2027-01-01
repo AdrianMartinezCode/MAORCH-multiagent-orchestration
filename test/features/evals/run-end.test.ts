@@ -8,8 +8,7 @@ import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
-import { CancelRegistry } from "../../../src/core/app/cancel.ts";
-import { findStalled } from "../../../src/core/app/watchdog.ts";
+import { RunningTurnRegistry } from "../../../src/core/engine/running-turn.registry.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import {
@@ -22,6 +21,7 @@ import type { RunReport } from "../../../src/features/evals/app/runner.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";
 import { summarizeRun } from "../../../src/features/evals/domain/summary.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
+import { watchdogProcess } from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 
 const report = (o: Partial<RunReport> = {}): RunReport => ({
@@ -104,7 +104,7 @@ describe("the run starter's end message", () => {
     const deps = {
       store,
       tasks: taskPorts(store),
-      events: { emit: (e: unknown) => void events.push(e) },
+      events: { publish: (e: unknown) => void events.push(e) },
     } as unknown as FeatureDeps;
     const fake =
       (done: Promise<RunReport>): ((d: FeatureDeps) => EvalsService) =>
@@ -189,17 +189,14 @@ describe("the run starter's end message", () => {
       expect(state(w)).toBe("working");
       // Nothing is queued or claimed, so the watchdog has nothing to fail.
       expect(
-        findStalled(
-          {
-            store: w.store,
-            tasks: taskPorts(w.store),
-            cancels: new CancelRegistry(systemClock),
-            stallMs: 1,
-            parallel: 1,
-            clock: systemClock,
-          },
-          Date.now() + 3_600_000,
-        ),
+        watchdogProcess({
+          store: w.store,
+          tasks: taskPorts(w.store),
+          cancels: new RunningTurnRegistry(systemClock),
+          stallMs: 1,
+          parallel: 1,
+          clock: systemClock,
+        }).check(Date.now() + 3_600_000),
       ).toEqual([]);
       finish(report({ status }));
       await settle();

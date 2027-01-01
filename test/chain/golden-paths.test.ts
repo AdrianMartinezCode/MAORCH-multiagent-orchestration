@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
-import { runTool } from "../../src/core/app/act.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";

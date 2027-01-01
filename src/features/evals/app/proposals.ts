@@ -5,10 +5,10 @@
 // only after its allow does `executeProposals` record the rows and make the
 // tasks.
 import { createHash } from "node:crypto";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import type { TaskChange } from "../../../core/task/domain/model/task-change.ts";
-import type { Clock } from "../../../ports/clock.ts";
-import type { Ids } from "../../../ports/ids.ts";
 import { LANDING_TESTS } from "../domain/landing-tests.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
@@ -415,7 +415,7 @@ export function landingInput(
 export function executeProposals(
   deps: {
     store: Pick<EvalsStore, "addProposal">;
-    ids: Pick<Ids, "uuid" | "taskId">;
+    ids: Pick<IdGenerator, "uuid" | "taskId">;
     clock: Pick<Clock, "now">;
     /** A task's state, or undefined when there is none. */
     taskState: (id: string) => string | undefined;

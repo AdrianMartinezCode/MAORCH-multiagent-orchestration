@@ -1,6 +1,7 @@
 // agy's stream-json output, one line at a time
 // (docs/plan/antigravity-cli/spec.md, "Probe facts").
-import { isRecord, keyArgument } from "./tool-map.ts";
+import { isRecord } from "../../../core/shared/is-record.ts";
+import { keyArgument } from "./tool-map.ts";
 
 /** Token counts as agy reports them; only the ones it gave, none derived. */
 export type AgyUsage = {

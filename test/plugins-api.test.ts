@@ -17,8 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { agentToolSpecs } from "../src/core/app/tools.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { watchRegistryFile } from "../src/features/plugins/adapters/in/timer/watch.ts";
 import { EmittingRegistry } from "../src/features/plugins/adapters/out/fs/emitting-registry.ts";
 import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
@@ -272,7 +272,7 @@ describe("plugins_changed", () => {
     const app = appWith(dataFile("plugins.json"), bus);
     const res = await app.request(`${BASE}/api/events`, { headers: auth });
     const reader = res.body?.getReader();
-    bus.emit({ type: "plugins_changed" });
+    bus.publish({ type: "plugins_changed" });
     let text = "";
     while (reader && !text.includes("event: plugins_changed")) {
       const chunk = await reader.read();

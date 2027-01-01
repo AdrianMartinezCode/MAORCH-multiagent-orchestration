@@ -4,7 +4,6 @@
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SwiplActionKeyFactory } from "../adapters/out/swipl/swipl-action-key.factory.ts";
-import type { ApprovalUseCases } from "../core/app/act.ts";
 import { DecideApprovalUseCase } from "../core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { GrantApprovalUseCase } from "../core/approval/commands/grant-approval/grant-approval.use-case.ts";
 import { RequestApprovalUseCase } from "../core/approval/commands/request-approval/request-approval.use-case.ts";
@@ -13,9 +12,10 @@ import { CheckApprovalGrantUseCase } from "../core/approval/queries/check-approv
 import { ListApprovalsUseCase } from "../core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { ListRejectedApprovalsUseCase } from "../core/approval/queries/list-rejected-approvals/list-rejected-approvals.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
+import type { ApprovalUseCases } from "../core/engine/entity-use-cases.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
@@ -33,7 +33,7 @@ export function approvalModule({
   externalCallers: Pick<ExternalCallerModule, "find">;
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
 }): ApprovalUseCases {

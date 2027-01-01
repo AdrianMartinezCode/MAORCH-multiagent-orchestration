@@ -6,7 +6,7 @@
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ListAgentSpecsPort } from "../../../core/agent/ports/in/list-agent-specs.port.ts";
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import { CreateTaskCommand } from "../../../core/task/commands/create-task/create-task.command.ts";

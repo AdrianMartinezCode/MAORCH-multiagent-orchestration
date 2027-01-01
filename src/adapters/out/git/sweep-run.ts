@@ -3,7 +3,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { Clock } from "../../../ports/clock.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import {
   applySweep,
   reportEntries,

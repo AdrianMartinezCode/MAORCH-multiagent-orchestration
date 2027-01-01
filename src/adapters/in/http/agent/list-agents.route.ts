@@ -2,22 +2,23 @@ import type { Hono } from "hono";
 import type { AgentListing } from "../../../../core/agent/domain/model/agent-listing.ts";
 import type { ListAgentListingsPort } from "../../../../core/agent/ports/in/list-agent-listings.port.ts";
 import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
-import type { EntityDeps } from "../../../../core/app/act.ts";
-import type { ModelCatalog } from "../../../../core/app/models/catalog.ts";
 import type { ListPendingApprovalsPort } from "../../../../core/approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import {
-  type AgentRun,
-  runState,
-  shownState,
-} from "../../../../core/domain/events.ts";
 import { agentSteps } from "../../../../core/domain/workflows/listing.ts";
+import type { EntityDeps } from "../../../../core/engine/entity-use-cases.ts";
 import type { ListReachableAgentsPort } from "../../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import { ListReachableAgentsQuery } from "../../../../core/gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import type { CountQueuedMessagesPort } from "../../../../core/message/ports/in/count-queued-messages.port.ts";
 import { CountQueuedMessagesQuery } from "../../../../core/message/queries/count-queued-messages/count-queued-messages.query.ts";
+import type { FindModelKindPort } from "../../../../core/model/ports/in/find-model-kind.port.ts";
+import { FindModelKindQuery } from "../../../../core/model/queries/find-model-kind/find-model-kind.query.ts";
 import type { ListPendingQuestionsPort } from "../../../../core/question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
+import {
+  type AgentRun,
+  runState,
+  shownState,
+} from "../../../../core/turn/domain/model/live-turn.ts";
 import {
   type AgentResponse,
   agentResponse,
@@ -31,7 +32,7 @@ export type ListAgentsRouteDeps = {
   listPendingApprovals: ListPendingApprovalsPort;
   listPendingQuestions: ListPendingQuestionsPort;
   listReachableAgents: ListReachableAgentsPort;
-  models?: Pick<ModelCatalog, "kind">;
+  findModelKind?: FindModelKindPort;
   /** The agent's runs, kept from live events. */
   run: (agent: string) => AgentRun | undefined;
 };
@@ -76,7 +77,9 @@ export function listAgentsRoute(app: Hono, deps: ListAgentsRouteDeps): void {
       return agentResponse(agent.spec, {
         plugin,
         modelKind:
-          route === "provider" && model ? deps.models?.kind(model) : undefined,
+          route === "provider" && model
+            ? deps.findModelKind?.execute(new FindModelKindQuery(model))
+            : undefined,
         workflows: agentSteps(
           listing,
           (dir) => deps.workflows.workflow(dir),

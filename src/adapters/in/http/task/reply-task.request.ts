@@ -1,6 +1,6 @@
 // The body of `POST /api/tasks/:id/reply`.
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { ReplyTaskCommand } from "../../../../core/task/commands/reply-task/reply-task.command.ts";
 import { wrongShape } from "../error.mapper.ts";
 

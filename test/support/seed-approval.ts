@@ -13,7 +13,7 @@ import {
 } from "../../src/core/approval/domain/model/approval.ts";
 import type { RequestedApproval } from "../../src/core/approval/ports/in/request-approval.port.ts";
 import type { ApprovalRepository } from "../../src/core/approval/ports/out/approval.repository.ts";
-import type { Caller } from "../../src/core/domain/caller.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
 
 const clock = { now: () => Date.now() };
 const ids = { approvalId: () => randomBytes(4).toString("hex") };

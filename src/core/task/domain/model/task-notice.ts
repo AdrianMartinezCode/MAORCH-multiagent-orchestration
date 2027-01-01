@@ -1,5 +1,5 @@
 // The texts a task's messages carry, and who gets a notice.
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "./task.ts";
 
 /** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */
@@ -21,9 +21,34 @@ export const taskBody = (task: Task) =>
 export const resumedBody = (task: Task, error: string): string =>
   `Task ${task.id} (${task.agent}) timed out (${error}) and was resumed once. Nothing to do; it fails if it times out again.`;
 
-/** The error a task fails with after its second timeout. */
-export const timedOutTwice = (error: string): string =>
-  `timed out twice: ${error}`;
+/** The commits of a task's branch that its base does not have. */
+export type TaskBranch = {
+  branch: string;
+  /** `<short sha> <subject>`, newest first: the ones listed. */
+  commits: string[];
+  /** All of them, listed or not. */
+  total: number;
+};
+
+/**
+ * The error a task fails with after its second timeout. It starts with
+ * `timed out twice: <error>`; the branch, if any, follows it.
+ */
+export const timedOutTwice = (
+  error: string,
+  work: TaskBranch | null = null,
+): string => {
+  const head = `timed out twice: ${error}`;
+  if (!work) return head;
+  const { branch, commits, total } = work;
+  const more = total - commits.length;
+  return [
+    head,
+    `Branch ${branch} has ${total} commit${total === 1 ? "" : "s"} its base does not have:`,
+    ...commits.map((commit) => `- ${commit}`),
+    ...(more > 0 ? [`and ${more} more`] : []),
+  ].join("\n");
+};
 
 /** What the caller reads when the task asks or ends. */
 export function callerBody(task: Task, question?: string): string {
