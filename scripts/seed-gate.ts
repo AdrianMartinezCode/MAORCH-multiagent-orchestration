@@ -4,7 +4,10 @@
 // filter has a tree, and one ask ran with recording off, so the page shows
 // "Trace not recorded" and Re-evaluate.
 import { join } from "node:path";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
+import {
+  loadAgents,
+  loadable,
+} from "../src/adapters/out/definitions/agents.ts";
 import type { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
@@ -23,7 +26,7 @@ export async function seedGate(store: SqliteDatabase): Promise<void> {
     agentsDir,
     teamsDirFor(agentsDir),
   );
-  const specs = loadSpecs(agentsDir);
+  const specs = loadable(loadAgents(agentsDir));
   const traced = new PrologActionPolicy({
     rules,
     agents: () => specs,

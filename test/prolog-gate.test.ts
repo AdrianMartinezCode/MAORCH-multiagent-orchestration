@@ -8,7 +8,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
@@ -18,6 +17,7 @@ import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { GATE_CASES, mem } from "./gate.cases.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 const spec = (
   id: string,

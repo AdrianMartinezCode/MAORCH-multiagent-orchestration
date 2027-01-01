@@ -49,3 +49,5 @@ The migration moves code; it does not change what the system does. These are the
 - Opening or closing an eval report, concluding a run and recording a batch of proposals are one transaction each; a crash between the writes no longer leaves half of them.
 - An eval run's cancel that fails for another reason than a refusal is logged.
 - A workflow file that cannot be read is that workflow's error, as a broken one is; any other failure while its steps are read is no longer hidden.
+- What cannot be read is never taken as missing ([ADR 0219](../../decisions/0219-unreadable-definitions-hold-their-agents.md)): an unreadable teams, rules or agent file denies its agents. Before, they acted without those rules.
+- A missing or broken `config/models.json` is reported with its path; an unreadable skill or subagent file gives the real reason instead of "no file".

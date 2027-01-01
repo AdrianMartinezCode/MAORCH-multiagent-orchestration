@@ -12,6 +12,7 @@ import {
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { isFileError, isNoEntry } from "./file-errors.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
 /**
@@ -57,11 +58,15 @@ export function loadSkills(
     let text: string;
     try {
       text = readFileSync(file, "utf8");
-    } catch {
+    } catch (err) {
+      if (!isFileError(err)) throw err;
+      const path = `${shared ? "shared/" : ""}skills/${name}/SKILL.md`;
       throw new AgentConfigError(
         join(dir, "agent.md"),
         "skills",
-        `no file ${shared ? "shared/" : ""}skills/${name}/SKILL.md`,
+        isNoEntry(err)
+          ? `no file ${path}`
+          : `cannot read ${path}: ${err.message}`,
       );
     }
     const { data } = splitFrontmatter(text, file);

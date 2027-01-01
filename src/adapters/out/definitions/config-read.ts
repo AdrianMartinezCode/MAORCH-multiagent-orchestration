@@ -1,8 +1,5 @@
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
-
-/** An error of the file system: it has a code, such as `ENOENT` or `EACCES`. */
-const isFileError = (err: unknown): err is NodeJS.ErrnoException =>
-  err instanceof Error && "code" in err && "syscall" in err;
+import { isFileError } from "./file-errors.ts";
 
 /**
  * What `read` gives. A file of `dir` that cannot be read is that folder's own

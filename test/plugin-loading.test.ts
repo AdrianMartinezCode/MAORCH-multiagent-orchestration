@@ -5,11 +5,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");

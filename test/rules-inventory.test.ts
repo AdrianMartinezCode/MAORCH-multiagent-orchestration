@@ -6,7 +6,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import {
   loadRuleAssignments,
   readCatalogue,
@@ -17,6 +16,7 @@ import { clauseRefOf } from "../src/adapters/out/swipl/trace.ts";
 import { teamsDirFor } from "../src/core/agent/domain/model/team.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const AGENTS = join(ROOT, "agents");

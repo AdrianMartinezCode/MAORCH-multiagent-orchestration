@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../src/core/agent/domain/model/team.ts";
@@ -18,6 +17,7 @@ import {
   parseProfile,
 } from "../../../src/features/evals/domain/model/profile.ts";
 import { profileErrors } from "../../../src/features/evals/domain/model/scorecard-targets.ts";
+import { loadSpecs } from "../../support/definitions.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");

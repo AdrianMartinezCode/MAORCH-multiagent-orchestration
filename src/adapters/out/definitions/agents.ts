@@ -55,7 +55,7 @@ export function loadAgents(
     );
 }
 
-/** The agents of core, then of each plugin root in the list (E2 fills it from the registry). */
+/** The agents of core, then of each plugin root (a server's: the registry's loadable ones). */
 export function loadAllAgents(
   agentsDir: string,
   pluginRoots: PluginRoots,
@@ -91,12 +91,7 @@ export function loadable(agents: FsAgentFolderReader[]): AgentSpec[] {
   });
 }
 
-/** Every agent spec that loads; a broken agent.md is left out, not fatal. */
-export function loadSpecs(root: string, memoryRoot?: string): AgentSpec[] {
-  return loadable(loadAgents(root, memoryRoot));
-}
-
-/** `loadSpecs` over core and every plugin root. */
+/** Every spec of core and the plugin roots that loads; a broken agent.md is left out. */
 export function loadAllSpecs(
   agentsDir: string,
   pluginRoots: PluginRoots,

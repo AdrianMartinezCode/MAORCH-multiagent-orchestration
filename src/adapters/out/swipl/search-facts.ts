@@ -5,6 +5,7 @@
 // a list opens is a data folder under another name. The rules decide.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import type { Fact } from "./engine.ts";
 import { onDisk, toolPath } from "./tool-path.ts";
 
@@ -42,11 +43,6 @@ const DISK: Disk = {
       );
     }),
 };
-
-/** Whether `path` is `folder` or below it. */
-const within = (path: string, folder: string): boolean =>
-  path === folder ||
-  path.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`);
 
 /** The token folder below `dir`, as seen from it: a project's, or the server's own. */
 function tokensBelow(dir: string, disk: Disk): string | undefined {
@@ -168,8 +164,8 @@ export function searchFacts(
   // A mount below may show any folder under any name, so then the way to the
   // tokens is not told (''), unless the search stays in the agent's worktree.
   const mounted =
-    !(work && within(dir, work)) &&
-    disk.mounts().some((m) => m !== dir && within(m, dir));
+    !(work && within(work, dir)) &&
+    disk.mounts().some((m) => m !== dir && within(dir, m));
   const tokens = mounted ? undefined : tokensBelow(dir, disk);
   if (!mounted && !tokens) return facts;
   const globs = tool === "Grep" ? grepGlobs(glob) : [rest];

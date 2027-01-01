@@ -8,6 +8,7 @@ import type {
   SubagentDef,
 } from "../../../core/agent/domain/model/agent-spec.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { isFileError, isNoEntry } from "./file-errors.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
 /** One subagent file → its definition; throws `AgentConfigError` on a bad file. */
@@ -121,11 +122,14 @@ export function loadSubagents(dir: string, names: string[]): SubagentDef[] {
     let text: string;
     try {
       text = readFileSync(file, "utf8");
-    } catch {
+    } catch (err) {
+      if (!isFileError(err)) throw err;
       throw new AgentConfigError(
         join(dir, "agent.md"),
         "subagents",
-        `no file subagents/${name}.md`,
+        isNoEntry(err)
+          ? `no file subagents/${name}.md`
+          : `cannot read subagents/${name}.md: ${err.message}`,
       );
     }
     return parseSubagent(text, file, name);

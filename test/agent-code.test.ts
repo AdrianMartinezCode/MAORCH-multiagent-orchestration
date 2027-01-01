@@ -1,13 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  loadAgentCode,
-  loadAgentTools,
-} from "../src/adapters/out/definitions/agent-code.ts";
+import { loadAgentCode } from "../src/adapters/out/definitions/agent-code.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
+import { loadAgentTools } from "./support/definitions.ts";
 
 let h: Harness;
 beforeEach(() => {
