@@ -13,6 +13,7 @@ import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explai
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
 import { decideToolUseModule } from "../../src/main/engine.module.ts";
+import { featureUseCases } from "../../src/main/features.ts";
 import {
   agentGateModule,
   gateQueriesModule,
@@ -30,6 +31,7 @@ import {
 
 /** The fields filled in from the project when a test gives none. */
 type Filled =
+  | "features"
   | "listReachableAgents"
   | "getAgentRules"
   | "getAgentActivity"
@@ -89,6 +91,7 @@ export function createApp({
       ids: deps.ids,
     });
   return app({
+    features: featureUseCases({ ...entities, events }),
     ...entities,
     events,
     ...agentGateModule({

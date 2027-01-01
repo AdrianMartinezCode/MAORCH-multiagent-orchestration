@@ -38,6 +38,7 @@ import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
+import type { FeatureUseCases } from "../../src/features/types.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
 import {
@@ -47,6 +48,7 @@ import {
   engineModule,
 } from "../../src/main/engine.module.ts";
 import { externalCallerModule } from "../../src/main/external-caller.module.ts";
+import { featureUseCases } from "../../src/main/features.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import {
   type MessageEntries,
@@ -331,6 +333,24 @@ export const decideApproval = (
   ).execute(new DecideApprovalCommand(by, id, approve, reason));
 };
 
+/** The use cases of every feature over `store`, as `main` builds them. */
+export const featuresApi = ({
+  store,
+  project,
+  memoryRoot,
+}: {
+  store: FeatureDeps["store"];
+  project: TestProject;
+  memoryRoot?: string;
+}): FeatureUseCases =>
+  featureUseCases({
+    store,
+    ...projectDeps(project),
+    clock: systemClock,
+    ids: systemIds,
+    ...(memoryRoot !== undefined && { memoryRoot }),
+  });
+
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
@@ -340,10 +360,13 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     approvals: ApprovalUseCases;
     subscriptions: SubscriptionModule;
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
+    features: FeatureUseCases;
   } => {
   const tasks = taskApi(deps);
+  const entities = projectDeps(deps.project);
   return {
-    ...projectDeps(deps.project),
+    ...entities,
+    features: featureUseCases({ ...entities, ...deps }),
     ...deps,
     tasks,
     approvals: approvalApi(deps),

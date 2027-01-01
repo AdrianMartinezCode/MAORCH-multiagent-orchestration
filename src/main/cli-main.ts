@@ -43,6 +43,7 @@ import {
   type ExternalCallerModule,
   externalCallerModule,
 } from "./external-caller.module.ts";
+import { featureUseCases } from "./features.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
@@ -572,6 +573,13 @@ async function taskDeps(
   });
   return {
     store,
+    features: featureUseCases({
+      store,
+      ...entities,
+      clock: systemClock,
+      ids: systemIds,
+      pluginsFile: registryFileFor(db),
+    }),
     approvals,
     subscriptions: subscriptionModule({
       store,

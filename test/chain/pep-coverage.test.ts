@@ -28,7 +28,7 @@ import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
-import { approvalApi, taskApi } from "../support/tasks.ts";
+import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
 const world = new World();
@@ -143,6 +143,7 @@ async function viaAgentbus(
     events: new EventBus(),
     approvals: approvalApi({ store: world.store }),
     workspace: hostPorts.workspace,
+    features: featuresApi({ store: world.store, project }),
     ...projectDeps(project),
     ids: hostPorts.ids,
     clock: systemClock,

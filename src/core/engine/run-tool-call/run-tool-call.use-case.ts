@@ -19,7 +19,7 @@ import type { Effects } from "./turn-effects.ts";
 
 export type RunToolCallDeps = Pick<
   ToolCallContext,
-  "store" | "gate" | "approvals" | "events" | "ids" | "clock"
+  "store" | "features" | "gate" | "approvals" | "events" | "ids" | "clock"
 > &
   EntityDeps & {
     tasks: PluginsEnvSource["tasks"] & TaskReads;
@@ -87,6 +87,7 @@ export class RunToolCallUseCase implements RunToolCallPort {
       tasks: deps.tasks,
       approvals: deps.approvals,
       store: deps.store,
+      features: deps.features,
       ...(deps.events && { events: deps.events }),
       audit,
       outgoing: effects.outgoing,

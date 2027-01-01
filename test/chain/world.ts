@@ -31,6 +31,7 @@ import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
+  featuresApi,
   taskApi,
   taskPorts,
   withTasks,
@@ -200,6 +201,7 @@ export class World {
       agent,
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
+      features: featuresApi({ store: this.store, project }),
       ...projectDeps(project),
       tasks: taskApi({
         store: this.store,

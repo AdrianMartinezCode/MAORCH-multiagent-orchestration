@@ -57,7 +57,7 @@ import {
   watchdogProcess,
 } from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
-import { wireFeatures } from "./features.ts";
+import { featureUseCases, wireFeatures } from "./features.ts";
 import {
   agentGateModule,
   gateModule,
@@ -274,8 +274,18 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
+  const features = featureUseCases({
+    store,
+    ...entities,
+    clock,
+    ids,
+    events,
+    ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
+    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
+  });
   const app = createApp({
     store,
+    features,
     messages: messageEntries({
       message,
       store,
@@ -327,6 +337,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   };
   const toolCalls = toolCallModule({
     store,
+    features,
     tasks: runnerTasks,
     gate,
     approvals,
@@ -398,6 +409,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   for (const { run } of adapterRegistry.starts) {
     run({
       store,
+      features,
       tasks,
       approvals,
       subscriptions,

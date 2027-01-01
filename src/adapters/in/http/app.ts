@@ -38,6 +38,7 @@ import type {
   FeatureStore,
   FeatureSubscriptions,
 } from "../../../features/feature-deps.ts";
+import type { FeatureUseCases } from "../../../features/types.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
@@ -82,6 +83,8 @@ export type AppStore = FeatureStore &
 
 export type AppDeps = {
   store: AppStore;
+  /** The use cases of the features. */
+  features: FeatureUseCases;
   /** What the entry points ask about messages and threads, built in `main/`. */
   messages: ThreadPorts & {
     postHumanMessage: PostHumanMessagePort;
@@ -270,6 +273,7 @@ export function createApp(deps: AppDeps): Hono {
       app,
       {
         store,
+        features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
         subscriptions: deps.subscriptions,
@@ -317,6 +321,7 @@ export function createApp(deps: AppDeps): Hono {
     }
     return handleAgentbus(c.req.raw, turn, {
       store,
+      features: deps.features,
       tasks: deps.tasks,
       gate,
       approvals: deps.approvals,
@@ -344,6 +349,7 @@ export function createApp(deps: AppDeps): Hono {
       `external:${external.name}`,
       {
         store,
+        features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
         subscriptions: deps.subscriptions,

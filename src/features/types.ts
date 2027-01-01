@@ -24,6 +24,13 @@ import type { FeatureDeps } from "./feature-deps.ts";
 
 export type { FieldSpec };
 
+/**
+ * The use cases of each feature, by its id. A feature adds its own by
+ * declaration merging; `main` builds them (`featureUseCases`).
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: open for features to merge into
+export interface FeatureUseCases {}
+
 /** One Prolog fact, `{ name, args }`, as the gate asserts it. */
 export type Fact = PrologFact;
 

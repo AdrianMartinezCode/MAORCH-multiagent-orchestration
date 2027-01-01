@@ -51,6 +51,7 @@ import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
   commitTurn,
+  featuresApi,
   taskApi,
   taskPorts,
   withTasks,
@@ -313,6 +314,7 @@ export class TasksWorld {
       thread: new GetThreadContextUseCase(this.store).execute(
         new GetThreadContextQuery(trigger),
       ),
+      features: featuresApi({ store: this.store, project }),
       ...projectDeps(project),
       tasks: taskApi({
         store: this.store,

@@ -24,7 +24,7 @@ import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { addExternal } from "../support/externals.ts";
 import { enqueue } from "../support/messages.ts";
-import { approvalApi, taskApi } from "../support/tasks.ts";
+import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
@@ -143,6 +143,7 @@ function propose(fb: string, triage: string) {
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
+    features: featuresApi({ store: h.store, project }),
     ...projectDeps(project),
     tasks: taskApi({
       store: h.store,

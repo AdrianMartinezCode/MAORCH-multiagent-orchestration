@@ -33,9 +33,11 @@ import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureStore } from "../../../../features/feature-deps.ts";
+import type { FeatureUseCases } from "../../../../features/types.ts";
 
 export type AgentbusDeps = {
   store: FeatureStore;
+  features: FeatureUseCases;
   tasks: TaskReads &
     ThreadContextReads & {
       applyTaskChanges: ApplyTaskChangesPort;
@@ -118,6 +120,7 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
       ),
       approvals: deps.approvals,
       store: deps.store,
+      features: deps.features,
       events: deps.events,
       tasks: deps.tasks,
       // The call already happened; write its decision now, like the hook does.

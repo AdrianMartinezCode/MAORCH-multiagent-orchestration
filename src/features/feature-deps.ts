@@ -50,6 +50,7 @@ import type {
   Transactional,
 } from "../ports/store/store.ts";
 import type { Workspace } from "../ports/workspace.ts";
+import type { FeatureUseCases } from "./types.ts";
 
 /** The use cases of tasks and of a thread's end that features and entry points call (ADR 0206). */
 export type FeatureTasks = {
@@ -107,6 +108,8 @@ export type FeatureStore = Pick<
 
 export type FeatureDeps = {
   store: FeatureStore;
+  /** What the features offer, each its own use cases. */
+  features: FeatureUseCases;
   /** The task's use cases (ADR 0206). */
   tasks: FeatureTasks;
   /** The approval's use cases (ADR 0206). */

@@ -30,6 +30,7 @@ import { seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
   decideApproval,
+  featuresApi,
   taskApi,
   taskPorts,
 } from "../support/tasks.ts";
@@ -181,6 +182,7 @@ function propose(
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
+    features: featuresApi({ store: h.store, project }),
     ...projectDeps(project),
     tasks: taskApi({
       store: h.store,

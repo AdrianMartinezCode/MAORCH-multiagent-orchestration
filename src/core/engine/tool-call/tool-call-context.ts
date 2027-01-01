@@ -1,3 +1,4 @@
+import type { FeatureUseCases } from "../../../features/types.ts";
 import type {
   FeatureRepositories,
   Repositories,
@@ -78,6 +79,8 @@ export type ToolCallContext = {
   thread: ThreadContext;
   /** Where an `ask` is recorded and a grant used (ADR 0037). */
   approvals: ApprovalUseCases;
+  /** The use cases of the features, for their tools. */
+  features: FeatureUseCases;
   /** For the tools of features whose entity is not migrated yet (E8, E9); `plugins-env.ts` passes it on too. */
   store: FeatureToolRepositories;
   events?: EventPublisher;

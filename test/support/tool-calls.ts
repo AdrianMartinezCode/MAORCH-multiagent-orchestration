@@ -10,6 +10,7 @@ import {
   type DecideToolUseModuleDeps,
   decideToolUseModule,
 } from "../../src/main/engine.module.ts";
+import { featureUseCases } from "../../src/main/features.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
   deps: D,
@@ -18,9 +19,12 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
   ...decideToolUseModule(deps),
 });
 
-export const withToolCalls = <D extends RunToolCallDeps>(
+export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
   deps: D,
 ): D & { runToolCall: RunToolCallPort } => ({
   ...deps,
-  runToolCall: new RunToolCallUseCase(deps),
+  runToolCall: new RunToolCallUseCase({
+    features: featureUseCases(deps),
+    ...deps,
+  }),
 });
