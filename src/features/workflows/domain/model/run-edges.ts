@@ -123,13 +123,14 @@ export function withMarks(
   run: WorkflowRun,
   added: readonly Mark[],
 ): WorkflowRun {
-  const fresh = added.filter(
-    (a) =>
-      !run.marks.some(
-        (m) => m.at === a.at && m.from === a.from && m.via === a.via,
-      ),
-  );
-  return { ...run, marks: [...run.marks, ...fresh] };
+  const marks = [...run.marks];
+  for (const a of added) {
+    const known = marks.some(
+      (m) => m.at === a.at && m.from === a.from && m.via === a.via,
+    );
+    if (!known) marks.push(a);
+  }
+  return { ...run, marks };
 }
 
 /**

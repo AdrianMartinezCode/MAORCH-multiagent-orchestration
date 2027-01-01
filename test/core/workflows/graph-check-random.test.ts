@@ -23,6 +23,7 @@ const parts: KnownParts = {
       outputs: [{ name: "x", type: "list" }],
       depth: 3,
       nests: ["me"],
+      agentParameters: [],
     },
   },
 };

@@ -4,12 +4,8 @@ import {
   GRAPH_CAPS,
   type Graph,
   type GraphParameter,
-  type GraphValue,
-  type ItemRef,
-  type OutputRef,
-  type ParameterRef,
   type ValueType,
-  type WithValue,
+  WithValue,
   type WorkflowNode,
 } from "./graph.ts";
 import {
@@ -26,29 +22,33 @@ import {
   parameterOf,
 } from "./graph-check-values.ts";
 
-type Filling =
-  | { readonly parameter: ParameterRef }
-  | { readonly output: OutputRef }
-  | { readonly item: ItemRef }
-  | { readonly fixed: GraphValue };
-
-/** What a value of `with` is: an object with just these keys is a reference. */
-function filling(value: WithValue): Filling {
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-    const object = value as Readonly<Record<string, unknown>>;
-    const { parameter, node, output, item } = object;
-    const keys = Object.keys(object).length;
-    if (keys === 1 && typeof parameter === "string") {
-      return { parameter: { parameter } };
+/**
+ * The parameters of `graph` that choose the agent of a node, there or in a shape
+ * it passes them on to: the `agentParameters` of the shape made from it.
+ */
+export function agentParameters(
+  graph: Graph,
+  shapes: KnownParts["shapes"],
+): readonly string[] {
+  const names = graph.nodes.flatMap((node) => {
+    if (node.kind === "agent") {
+      const { agent } = node;
+      return typeof agent === "object" && "parameter" in agent
+        ? [agent.parameter]
+        : [];
     }
-    if (keys === 2 && typeof node === "string" && typeof output === "string") {
-      return { output: { node, output } };
-    }
-    if (keys === 1 && (item === true || typeof item === "string")) {
-      return { item: { item } };
-    }
-  }
-  return { fixed: value };
+    if (node.kind !== "workflow") return [];
+    const chosen = Object.hasOwn(shapes, node.shape)
+      ? shapes[node.shape]?.agentParameters
+      : undefined;
+    return Object.entries(node.with ?? {}).flatMap(([name, value]) => {
+      const given = WithValue.filling(value);
+      return chosen?.includes(name) && "parameter" in given
+        ? [given.parameter.parameter]
+        : [];
+    });
+  });
+  return [...new Set(names)];
 }
 
 function wrongType(
@@ -61,18 +61,29 @@ function wrongType(
     : `\`with.${name}\` needs ${to} and is given ${from}.`;
 }
 
+/** A result may not choose any agent it likes: only one the shape lists. */
+function anyAgentProblem(
+  shape: KnownShape,
+  { name, allowed }: GraphParameter,
+): string | undefined {
+  return shape.agentParameters.includes(name) && !allowed
+    ? `\`with.${name}\` chooses an agent and is filled with a result; the shape must list its \`allowed\` values.`
+    : undefined;
+}
+
 function valueProblem(
   graph: Graph,
   node: WorkflowNode,
+  shape: KnownShape,
   wanted: GraphParameter,
   value: WithValue,
   notReturned: MayNotHaveReturned,
 ): string | undefined {
   const { name, type, allowed } = wanted;
-  const given = filling(value);
+  const given = WithValue.filling(value);
   if ("item" in given) {
     return node.forEach
-      ? undefined
+      ? anyAgentProblem(shape, wanted)
       : `\`with.${name}\` takes an item, and this node has no \`for_each\`.`;
   }
   if ("parameter" in given) {
@@ -88,7 +99,7 @@ function valueProblem(
     if (needed && notReturned(node.id, given.output.node)) {
       return `\`with.${name}\` is required, and \`${given.output.node}\` may not have returned by then.`;
     }
-    return wrongType(name, output.type, type);
+    return wrongType(name, output.type, type) ?? anyAgentProblem(shape, wanted);
   }
   if (!fits(given.fixed, type)) return `\`with.${name}\` needs ${type}.`;
   return allowed && !isOneOf(given.fixed, allowed)
@@ -113,7 +124,7 @@ function withProblems(
   const values = given.map(([name, value]) => {
     const wanted = shape.parameters.find((p) => p.name === name);
     return wanted
-      ? valueProblem(graph, node, wanted, value, notReturned)
+      ? valueProblem(graph, node, shape, wanted, value, notReturned)
       : `The shape has no parameter \`${name}\`; remove it from \`with\`.`;
   });
   return [...missing, ...values];

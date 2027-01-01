@@ -267,6 +267,7 @@ describe("reviseRun", () => {
       ends: ["done"],
       outputs: [],
       depth: 0,
+      agentParameters: [],
     };
     const parts: KnownParts = {
       ...known,

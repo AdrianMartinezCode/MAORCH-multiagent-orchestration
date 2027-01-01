@@ -16,7 +16,10 @@ import {
   failNode,
   finishNode,
 } from "../../../src/features/workflows/domain/model/run-finish.ts";
-import { decideNode } from "../../../src/features/workflows/domain/model/run-hold.ts";
+import {
+  decideNode,
+  holdNode,
+} from "../../../src/features/workflows/domain/model/run-hold.ts";
 import {
   startDue,
   startRun,
@@ -172,5 +175,33 @@ describe("decideNode outputs", () => {
   it("refuses an output of the owner over 16 KB", () => {
     const step = take({ title: "x".repeat(cap + 1), count: 1 });
     expect(refusal(step)).toContain("a path or a branch");
+  });
+
+  /** `a` with an `error` edge, held for its owner without having returned. */
+  const takeError = (outputs?: RunValues) => () => {
+    const graph: Graph = {
+      start: "a",
+      nodes: [two, { id: "b", kind: "end", name: "b", result: "success" }],
+      edges: [
+        { from: "a", to: "b", on: "done" },
+        { from: "a", to: "b", on: "error" },
+      ],
+    };
+    const held = holdNode(go(startRun(graph, {})), "a", "owner");
+    return decideNode(held, "a", {
+      kind: "take",
+      on: "error",
+      ...(outputs ? { outputs } : {}),
+    });
+  };
+
+  it("lets the owner take error without the outputs of the node", () => {
+    expect(takeError()).not.toThrow();
+  });
+
+  it("checks the outputs that the owner does give with error", () => {
+    const message = refusal(takeError({ count: "many", extra: 1 }));
+    expect(message).toContain("count");
+    expect(message).toContain("extra");
   });
 });

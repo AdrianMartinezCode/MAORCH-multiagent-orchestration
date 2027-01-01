@@ -2,8 +2,15 @@
 // (docs/plan/workflow-graphs/semantics.md, "Outcomes and outputs" and "Nested
 // workflows"). `run-items.ts` adds the item of a `for_each`.
 
-import type { GraphInput, GraphNode, GraphValue } from "./graph.ts";
+import {
+  type GraphInput,
+  type GraphNode,
+  type GraphParameter,
+  type GraphValue,
+  WithValue,
+} from "./graph.ts";
 import { outputValue, returnedExecutions, type WorkflowRun } from "./run.ts";
+import { nestedParameters } from "./run-parameters.ts";
 import { fillTemplate, templateReferences } from "./template.ts";
 
 export type InputEntry = {
@@ -77,6 +84,41 @@ export function inputsOf(
       : { name, parameter: name, value };
   });
   return [...declared, ...parameters];
+}
+
+/**
+ * What `node` needs and has no value for: the engine holds it for its owner.
+ * Inputs that are not optional, named as `inputsOf` names them, and for a
+ * `workflow` node the parameters of `with` that `shape` requires. An item is
+ * judged per item, so not here.
+ */
+export function missingInputs(
+  run: WorkflowRun,
+  node: GraphNode,
+  shape: readonly GraphParameter[],
+): readonly string[] {
+  if (node.kind === "end") return [];
+  const inputs = (node.inputs ?? [])
+    .filter((i) => !i.optional)
+    .map((i) => fromNode(run, `${i.node}.${i.output}`, i))
+    .filter(
+      (i) => "entries" in i && i.entries.every((e) => e.value === undefined),
+    )
+    .map((i) => i.name);
+  if (node.kind !== "workflow") return inputs;
+  const { values } = nestedParameters(run, node);
+  const parameters = Object.entries(node.with ?? {})
+    .filter(([name, value]) => {
+      const wanted = shape.find((p) => p.name === name);
+      return (
+        wanted?.required &&
+        wanted.default === undefined &&
+        !("item" in WithValue.filling(value)) &&
+        !Object.hasOwn(values, name)
+      );
+    })
+    .map(([name]) => name);
+  return [...inputs, ...parameters];
 }
 
 /** The instructions with the parameters in, except those that are data. */

@@ -1,6 +1,6 @@
 // The parameters a `workflow` node gives the shape it runs, from its `with`.
 
-import type { GraphValue, WithValue, WorkflowNode } from "./graph.ts";
+import { type GraphValue, WithValue, type WorkflowNode } from "./graph.ts";
 import {
   outputValue,
   type RunValues,
@@ -25,38 +25,30 @@ function field(value: GraphValue | undefined, name: string) {
   return Object.hasOwn(object, name) ? object[name] : undefined;
 }
 
-/** What one value of `with` gives: an object with just these keys refers. */
+/** What one value of `with` gives. */
 function filled(
   run: WorkflowRun,
   given: WithValue,
   item: GraphValue | undefined,
 ): Filled {
-  const fixed = { value: given as GraphValue, data: false };
-  if (typeof given !== "object" || given === null || Array.isArray(given)) {
-    return fixed;
-  }
-  const {
-    parameter,
-    node,
-    output,
-    item: part,
-  } = given as Readonly<Record<string, unknown>>;
-  const keys = Object.keys(given).length;
-  if (keys === 1 && typeof parameter === "string") {
+  const found = WithValue.filling(given);
+  if ("parameter" in found) {
+    const name = found.parameter.parameter;
     return {
-      value: field(run.parameters, parameter),
-      data: run.dataParameters.includes(parameter),
+      value: field(run.parameters, name),
+      data: run.dataParameters.includes(name),
     };
   }
-  if (keys === 2 && typeof node === "string" && typeof output === "string") {
+  if ("output" in found) {
+    const { node, output } = found.output;
     const last = returnedExecutions(run).findLast((e) => e.node === node);
     return { value: outputValue(last, output), data: true };
   }
-  if (keys === 1 && part === true) return { value: item, data: true };
-  if (keys === 1 && typeof part === "string") {
-    return { value: field(item, part), data: true };
+  if ("item" in found) {
+    const part = found.item.item;
+    return { value: part === true ? item : field(item, part), data: true };
   }
-  return fixed;
+  return { value: found.fixed, data: false };
 }
 
 /** A reference that has no value is left out, so the shape's default holds. */
