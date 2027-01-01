@@ -12,7 +12,6 @@ import {
 } from "../../../core/engine/task-tools/task.response.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import type { ListSubtasksPort } from "../../../core/task/ports/in/list-subtasks.port.ts";
 import { ListSubtasksQuery } from "../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
@@ -23,18 +22,22 @@ import type {
 import { ForgetNoteCommand } from "../../memory/commands/forget-note/forget-note.command.ts";
 import { RememberNoteCommand } from "../../memory/commands/remember-note/remember-note.command.ts";
 import type { MemoryTurn } from "../../memory/domain/model/memory-turn.ts";
-import { type MemoryScope, noteText } from "../../memory/domain/model/topic.ts";
+import type { MemoryScope } from "../../memory/domain/model/topic.ts";
 import { memoryDir } from "../../memory/domain/model/topic-name.ts";
 import type { FeatureUseCases } from "../../types.ts";
 import type { Feedback } from "../domain/model/feedback.ts";
-import type {
-  FeedbackStatus,
-  Resolution,
-} from "../domain/model/feedback-values.ts";
+import { resolutionOf, statusOf } from "../domain/model/feedback-draft.ts";
 import {
-  FEEDBACK_STATUSES,
-  RESOLUTIONS,
-} from "../domain/model/feedback-values.ts";
+  curatorLimit,
+  DETAIL_EVENTS,
+  shownTopic,
+} from "../domain/model/feedback-view.ts";
+import {
+  newLinks,
+  resolutionSummary,
+  resolvedEvent,
+  triagedFeedback,
+} from "../domain/model/triage-request.ts";
 import type { FeedbackRepos } from "../ports/out/feedback.repository.ts";
 import type { FeedbackAction } from "./tools.ts";
 import { feedbackView } from "./view.ts";
@@ -58,25 +61,14 @@ export type CurateContext = {
   clock: Pick<Clock, "now">;
 };
 
-const LIST_MAX = 50;
-
-/** The feedback this turn's task triages, or an error. */
-function triaged(
-  store: FeedbackRepos,
-  id: string,
-  thread: string,
-): { feedback: Feedback } | { error: string } {
-  const feedback = store.feedback.get(id);
-  if (!feedback) return { error: `no feedback ${id}` };
-  const task = Task.idOf(thread);
-  if (!task || feedback.triageTaskId !== task) {
-    return {
-      error: `feedback ${id} is not the one your task triages${
-        feedback.triageTaskId ? ` (task ${feedback.triageTaskId} does)` : ""
-      }`,
-    };
+/** What `run` returns, or the tool's `error:` text for a refusal. */
+function orError(run: () => string): string {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof DomainError) return `error: ${e.message}`;
+    throw e;
   }
-  return { feedback };
 }
 
 /**
@@ -93,12 +85,16 @@ export function prepareFeedbackAction(
     action.kind === "amend_memory"
       ? action.feedbackId
       : String(action.args.feedback_id ?? "").trim();
-  const found = triaged(store, id, thread);
-  if ("error" in found) return found;
-  if (action.kind === "amend_memory") {
-    return { action: { ...action, agent: found.feedback.agent } };
+  try {
+    const feedback = triagedFeedback(store.feedback.get(id), id, thread);
+    if (action.kind === "amend_memory") {
+      return { action: { ...action, agent: feedback.agent } };
+    }
+    return { action };
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    throw e;
   }
-  return { action };
 }
 
 /** Runs an allowed feedback action; the text starts with `error:` on failure. */
@@ -106,40 +102,39 @@ export function runFeedbackTool(
   action: FeedbackAction,
   ctx: CurateContext,
 ): string {
-  if (action.kind === "amend_memory") return amend(action, ctx);
-  const { store } = ctx;
-  if (action.op === "list") {
-    const { agent, status, limit } = action.args;
-    if (
-      status !== undefined &&
-      !FEEDBACK_STATUSES.includes(status as FeedbackStatus)
-    ) {
-      return `error: 'status' must be one of ${FEEDBACK_STATUSES.join(", ")}`;
+  return orError(() => {
+    if (action.kind === "amend_memory") return amend(action, ctx);
+    const { store } = ctx;
+    if (action.op === "list") {
+      const { agent, status, limit } = action.args;
+      const wanted = status === undefined ? undefined : statusOf(status);
+      const list = store.feedback.list({
+        ...(typeof agent === "string" &&
+          agent.trim() && { agent: agent.trim() }),
+        ...(wanted && { status: wanted }),
+        limit: curatorLimit(limit),
+      });
+      return JSON.stringify({
+        feedback: list.map((f) => feedbackView(store, f)),
+      });
     }
-    const n = typeof limit === "number" && limit > 0 ? limit : 20;
-    const list = store.feedback.list({
-      ...(typeof agent === "string" && agent.trim() && { agent: agent.trim() }),
-      ...(status !== undefined && { status: status as FeedbackStatus }),
-      limit: Math.min(n, LIST_MAX),
-    });
-    return JSON.stringify({
-      feedback: list.map((f) => feedbackView(store, f)),
-    });
-  }
-  const id = String(action.args.feedback_id).trim();
-  if (action.op === "get") {
-    const f = store.feedback.get(id);
-    if (!f) return `error: no feedback ${id}`;
-    return JSON.stringify(details(f, ctx));
-  }
-  return resolve(id, action.args, ctx);
+    const id = String(action.args.feedback_id).trim();
+    if (action.op === "get") {
+      const f = store.feedback.get(id);
+      if (!f) return `error: no feedback ${id}`;
+      return JSON.stringify(details(f, ctx));
+    }
+    return resolve(id, action.args, ctx);
+  });
 }
 
 /** The feedback with its task and the rated agent's memory for that task. */
 function details(f: Feedback, ctx: CurateContext) {
   const { store } = ctx;
   const task = store.tasks.get(f.taskId);
-  const events = task ? store.tasks.events(task.id, 0, 100_000).slice(-15) : [];
+  const events = task
+    ? store.tasks.events(task.id, 0, 100_000).slice(-DETAIL_EVENTS)
+    : [];
   const spec = ctx.agents.find.execute(new FindAgentQuery(f.agent));
   const mem = memoryDir(ctx.memoryRoot, f.agent);
   const repo = spec
@@ -147,11 +142,7 @@ function details(f: Feedback, ctx: CurateContext) {
     : null;
   const notes = ctx.memory.topics;
   const topics = (scope: MemoryScope) =>
-    notes.listTopics(notes.scopeDir(mem, repo, scope)).map((t) => ({
-      topic: t.name,
-      description: t.description,
-      notes: t.notes.map(noteText),
-    }));
+    notes.listTopics(notes.scopeDir(mem, repo, scope)).map(shownTopic);
   return {
     feedback: feedbackView(store, f),
     task: task
@@ -199,7 +190,7 @@ function amend(
     f.id,
     ctx.memory,
   );
-  if (text.startsWith("error:") || text === "already saved") return text;
+  if (text === "already saved") return text;
   store.feedback.addAction(f.id, {
     kind: "memory",
     op: action.op,
@@ -221,26 +212,21 @@ function writeNote(
   memory: CurateContext["memory"],
 ): string {
   const { scope, topic, note, description } = action;
-  try {
-    if (action.op === "forget") {
-      const { notes } = memory.forgetNote.execute(
-        new ForgetNoteCommand(turn, scope, topic, note),
-      );
-      return `removed from ${scope} memory, topic ${topic} (${notes} notes left)`;
-    }
-    const { added, notes } = memory.rememberNote.execute(
-      new RememberNoteCommand(turn, scope, topic, note, {
-        ...(description && { description }),
-        tag,
-      }),
+  if (action.op === "forget") {
+    const { notes } = memory.forgetNote.execute(
+      new ForgetNoteCommand(turn, scope, topic, note),
     );
-    return added
-      ? `saved to ${scope} memory, topic ${topic} (${notes} notes)`
-      : "already saved";
-  } catch (e) {
-    if (e instanceof DomainError) return `error: ${e.message}`;
-    throw e;
+    return `removed from ${scope} memory, topic ${topic} (${notes} notes left)`;
   }
+  const { added, notes } = memory.rememberNote.execute(
+    new RememberNoteCommand(turn, scope, topic, note, {
+      ...(description && { description }),
+      tag,
+    }),
+  );
+  return added
+    ? `saved to ${scope} memory, topic ${topic} (${notes} notes)`
+    : "already saved";
 }
 
 /** The repo of the rated task's project notes, or null when it has none. */
@@ -257,30 +243,14 @@ function resolve(
   ctx: CurateContext,
 ): string {
   const { store } = ctx;
-  const found = triaged(store, id, ctx.thread);
-  if ("error" in found) return `error: ${found.error}`;
-  const { status, summary, tasks } = args;
-  if (!RESOLUTIONS.includes(status as Resolution)) {
-    return `error: 'status' must be one of ${RESOLUTIONS.join(", ")}`;
-  }
-  if (typeof summary !== "string" || summary.trim() === "") {
-    return "error: resolve_feedback needs a non-empty 'summary'";
-  }
-  const linked = Array.isArray(tasks)
-    ? tasks.filter((t) => typeof t === "string")
-    : [];
+  const feedback = triagedFeedback(store.feedback.get(id), id, ctx.thread);
+  const status = resolutionOf(args.status);
+  const summary = resolutionSummary(args.summary);
   const at = new Date(ctx.clock.now()).toISOString();
   return store.transaction(() => {
-    for (const taskId of linked) {
+    for (const taskId of newLinks(feedback, args.tasks)) {
       const t = store.tasks.get(taskId);
       if (!t) continue;
-      if (
-        found.feedback.actions.some(
-          (a) => a.kind === "task" && a.taskId === taskId,
-        )
-      ) {
-        continue;
-      }
       store.feedback.addAction(id, {
         kind: "task",
         taskId,
@@ -289,13 +259,12 @@ function resolve(
         at,
       });
     }
-    const f = store.feedback.resolve(id, status as Resolution, summary.trim());
-    store.tasks.append(f.taskId, "feedback.resolved", {
-      feedback: f.id,
-      status: f.status,
-      resolution: f.resolution,
-      by: ctx.agent,
-    });
+    const f = store.feedback.resolve(id, status, summary);
+    store.tasks.append(
+      f.taskId,
+      "feedback.resolved",
+      resolvedEvent(f, ctx.agent),
+    );
     return `feedback ${id} is ${f.status}`;
   });
 }

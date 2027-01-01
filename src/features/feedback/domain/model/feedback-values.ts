@@ -1,6 +1,7 @@
 // The values feedback may take (ADR 0126), as types and as runtime lists the
 // tools, routes and store check against.
 import { allOf } from "../../../../core/shared/all-of.ts";
+import { InvalidReactionSettingsError } from "../errors/invalid-reaction-settings.error.ts";
 
 export type Rating = "good" | "mixed" | "bad";
 
@@ -104,12 +105,14 @@ export const DAILY_CAP_MAX = 10_000;
 /** The settings in `value`, with the default for a key it leaves out; throws on a value out of range. */
 export function parseReactionSettings(value: unknown): ReactionSettings {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error("reaction settings must be an object");
+    throw new InvalidReactionSettingsError(
+      "reaction settings must be an object",
+    );
   }
   const { enabled, dailyCap, model } = value as Record<string, unknown>;
   const d = DEFAULT_REACTION_SETTINGS;
   if (enabled !== undefined && typeof enabled !== "boolean") {
-    throw new Error("'enabled' must be true or false");
+    throw new InvalidReactionSettingsError("'enabled' must be true or false");
   }
   if (
     dailyCap !== undefined &&
@@ -118,7 +121,7 @@ export function parseReactionSettings(value: unknown): ReactionSettings {
       dailyCap < 1 ||
       dailyCap > DAILY_CAP_MAX)
   ) {
-    throw new Error(
+    throw new InvalidReactionSettingsError(
       `'dailyCap' must be a whole number from 1 to ${DAILY_CAP_MAX}`,
     );
   }
@@ -126,7 +129,9 @@ export function parseReactionSettings(value: unknown): ReactionSettings {
     model !== undefined &&
     !REACTION_MODELS.includes(model as ReactionModel)
   ) {
-    throw new Error(`'model' must be one of ${REACTION_MODELS.join(", ")}`);
+    throw new InvalidReactionSettingsError(
+      `'model' must be one of ${REACTION_MODELS.join(", ")}`,
+    );
   }
   return {
     enabled: enabled ?? d.enabled,

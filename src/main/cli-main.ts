@@ -32,6 +32,7 @@ import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
+import { ClaudeReactionReaderGateway } from "../features/feedback/adapters/out/claude/claude-reaction-reader.gateway.ts";
 import {
   registeredRoots,
   registryFileFor,
@@ -215,6 +216,7 @@ export async function main(
         db: values.db,
         model: values.model,
         out: io.out,
+        reader: new ClaudeReactionReaderGateway(),
       });
       return 0;
     } catch (e) {

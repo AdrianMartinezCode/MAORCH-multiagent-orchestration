@@ -23,7 +23,7 @@ export type ReaderInput = {
   model: string;
 };
 
-/** An answer that passed the checks in ../app/reader.ts. */
+/** An answer that passed the checks in ./reaction-prompt.ts. */
 export type Reading = {
   /** One of the candidates, or null when unclear. */
   task: string | null;

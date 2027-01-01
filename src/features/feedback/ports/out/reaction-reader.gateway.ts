@@ -1,7 +1,7 @@
 import type {
   ReaderInput,
   ReaderOutput,
-} from "../domain/model/reaction-reading.ts";
+} from "../../domain/model/reaction-reading.ts";
 
 export interface ReactionReaderGateway {
   /** Never throws. */

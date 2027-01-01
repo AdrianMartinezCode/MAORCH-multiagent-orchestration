@@ -11,9 +11,13 @@ import type {
   Transactional,
 } from "../../../ports/store/store.ts";
 import type { Feedback } from "../domain/model/feedback.ts";
+import {
+  givenEvent,
+  mayRecordReaction,
+  reactionText,
+} from "../domain/model/feedback-draft.ts";
 import type { Rating } from "../domain/model/feedback-values.ts";
 import type { FeedbackRepos } from "../ports/out/feedback.repository.ts";
-import { TEXT_MAX } from "./service.ts";
 
 export type Reaction = {
   taskId: string;
@@ -22,11 +26,6 @@ export type Reaction = {
   lesson?: string;
   /** The human's own words the rating was read from. */
   quote?: string;
-};
-
-const clip = (s: string | undefined) => {
-  const t = s?.trim();
-  return t ? t.slice(0, TEXT_MAX) : undefined;
 };
 
 /**
@@ -47,9 +46,9 @@ export function recordReaction(
   if (!Task.isFinal(task.state)) return null;
   return store.transaction(() => {
     const given = store.feedback.list({ taskId: task.id, limit: 1000 });
-    if (given.some((f) => f.source !== "reaction")) return null;
-    const lesson = clip(reaction.lesson);
-    const quote = clip(reaction.quote);
+    if (!mayRecordReaction(given)) return null;
+    const lesson = reactionText(reaction.lesson);
+    const quote = reactionText(reaction.quote);
     const f = store.feedback.upsert({
       taskId: task.id,
       agent: task.agent,
@@ -62,11 +61,10 @@ export function recordReaction(
       status: "noted",
     });
     store.tasks.append(task.id, "feedback.given", {
-      feedback: f.id,
-      by: caller,
-      rating: f.rating,
-      categories: f.categories,
-      updated: given.some((g) => g.givenBy === caller),
+      ...givenEvent(
+        f,
+        given.some((g) => g.givenBy === caller),
+      ),
       source: "reaction",
     });
     return f;

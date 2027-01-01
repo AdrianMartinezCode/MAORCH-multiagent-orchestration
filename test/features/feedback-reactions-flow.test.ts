@@ -17,7 +17,7 @@ import type {
   ReaderInput,
   ReaderOutput,
 } from "../../src/features/feedback/domain/model/reaction-reading.ts";
-import type { ReactionReaderGateway } from "../../src/features/feedback/ports/reader.ts";
+import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
 import { systemClock, testClock } from "../clock.ts";
 import { Harness } from "../harness.ts";
 import { prolog } from "../prolog.ts";

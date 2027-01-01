@@ -1,12 +1,13 @@
 // What the reaction reader is told and how its answer is checked (ADR 0172).
-// Pure: the call itself is in ../adapters/out/claude/claude-reader.ts.
+// Pure: the call itself is in
+// ../../adapters/out/claude/claude-reaction-reader.gateway.ts.
 
 import {
   READ_RATINGS,
   type ReaderInput,
   type Reading,
   type ReadRating,
-} from "../domain/model/reaction-reading.ts";
+} from "./reaction-reading.ts";
 
 /** Longest request or result summary sent to the reader. */
 export const SUMMARY_MAX = 400;

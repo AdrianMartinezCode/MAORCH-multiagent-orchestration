@@ -11,11 +11,11 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
+import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
 import type {
   NoteReview,
   NoteReviewInput,
-} from "../../src/features/feedback/app/note-review.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
+} from "../../src/features/feedback/domain/model/note-review.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { Harness, text, toolCall } from "../harness.ts";

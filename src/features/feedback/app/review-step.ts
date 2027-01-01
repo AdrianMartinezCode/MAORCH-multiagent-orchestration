@@ -15,41 +15,36 @@ import type {
 } from "../../../core/engine/tool-call/interceptor.ts";
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import {
-  matchingNotes,
-  noteText,
-  type Topic,
-} from "../../memory/domain/model/topic.ts";
+import type { Topic } from "../../memory/domain/model/topic.ts";
 import { memoryDir } from "../../memory/domain/model/topic-name.ts";
-import type {
-  Feedback,
-  FeedbackAction as Recorded,
-} from "../domain/model/feedback.ts";
+import type { Feedback } from "../domain/model/feedback.ts";
+import { type NoteReview, reviewInput } from "../domain/model/note-review.ts";
+import {
+  type AmendMemory,
+  earlierReview,
+  matchedTexts,
+  REVIEW_RULE,
+  refusalText,
+  rejectedIn,
+} from "../domain/model/proposed-note.ts";
+import type { NoteReviewerGateway } from "../ports/out/note-reviewer.gateway.ts";
 import { repoOf } from "./curate.ts";
-import type {
-  NoteReview,
-  NoteReviewer,
-  NoteReviewInput,
-} from "./note-review.ts";
-import type { AmendMemory, FeedbackAction } from "./tools.ts";
+import type { FeedbackAction } from "./tools.ts";
 
-/** After this many rejected notes in one triage task, no more are reviewed. */
-export const REJECTIONS_MAX = 3;
-
-const ASK_RULE = "amend_memory/4";
+export { REJECTIONS_MAX } from "../domain/model/proposed-note.ts";
 
 /** Unset until the server or a test chooses; a chosen null is kept. */
-let reviewer: NoteReviewer | null | undefined;
+let reviewer: NoteReviewerGateway | null | undefined;
 /** The feedback with a review running: one at a time for each. */
 const underReview = new Set<string>();
 
 /** The reviewer the step calls; null sends every note to the human. */
-export function setNoteReviewer(next: NoteReviewer | null): void {
+export function setNoteReviewer(next: NoteReviewerGateway | null): void {
   reviewer = next;
 }
 
 /** The server's reviewer, unless one was already chosen (a test's). */
-export function defaultNoteReviewer(next: NoteReviewer): void {
+export function defaultNoteReviewer(next: NoteReviewerGateway): void {
   if (reviewer === undefined) reviewer = next;
 }
 
@@ -61,7 +56,7 @@ export const noteReviewStep: Interceptor<BaseContext> = {
     const action = state.action as unknown as FeedbackAction | undefined;
     if (
       asked?.decision !== "ask" ||
-      asked.rule !== ASK_RULE ||
+      asked.rule !== REVIEW_RULE ||
       action?.kind !== "amend_memory"
     ) {
       return next();
@@ -71,27 +66,16 @@ export const noteReviewStep: Interceptor<BaseContext> = {
   },
 };
 
-type Note = Pick<AmendMemory, "op" | "scope" | "topic" | "note">;
-
-const sameNote = (a: Note, b: Note) =>
-  a.op === b.op &&
-  a.scope === b.scope &&
-  a.topic === b.topic &&
-  a.note === b.note;
-
 /** Denies the call, lets it be audited, then says why in place of the rule. */
 async function refuse(
   state: ChainState,
   next: () => Promise<void>,
   content: string,
 ) {
-  state.gateResult = { decision: "deny", rule: ASK_RULE };
+  state.gateResult = { decision: "deny", rule: REVIEW_RULE };
   await next();
   state.outcome = { ...state.outcome, content };
 }
-
-const rejection = (agent: string, reason: string, rejected: number) =>
-  `error: ${agent} rejected this note: ${reason} (tries left: ${Math.max(0, REJECTIONS_MAX - rejected)})`;
 
 async function review(
   state: ChainState,
@@ -112,11 +96,7 @@ async function review(
     .filter((a) => a.agent === input.agent);
   if (cards.some((a) => a.key === key)) return next();
 
-  const reviews = feedback.actions.filter(
-    (a): a is Extract<Recorded, { kind: "review" }> =>
-      a.kind === "review" && a.task === task,
-  );
-  const rejected = reviews.filter((r) => r.verdict === "reject").length;
+  const rejected = rejectedIn(feedback, task);
   const spec = ctx.agents.find.execute(new FindAgentQuery(feedback.agent));
   const topic = spec ? topicOf(ctx, spec, feedback, action) : undefined;
   // A forget may quote any fragment, so it is compared, reviewed and recorded
@@ -126,8 +106,11 @@ async function review(
     const hits = matchedTexts(topic, action.note);
     const [hit] = hits;
     if (hits.length !== 1 || hit === undefined) {
-      const error = `error: a forget must match one note; '${action.note}' matches ${hits.length} in topic '${action.topic}'`;
-      return refuse(state, next, error);
+      return refuse(
+        state,
+        next,
+        refusalText.notOneNote(action.note, hits.length, action.topic),
+      );
     }
     text = hit;
     // Another fragment of the same note has another key: one card is enough.
@@ -150,40 +133,26 @@ async function review(
       );
     });
     if (card) {
-      const error = `error: a forget of this note already waits for the human (request ${card.id}, quoting '${card.args.note}'); nothing new was asked`;
-      return refuse(state, next, error);
+      return refuse(
+        state,
+        next,
+        refusalText.alreadyAsked(card.id, card.args.note),
+      );
     }
   }
   const proposed = { ...action, note: text };
-  const earlier = reviews.filter((r) => sameNote(r, proposed));
-  const refused = earlier.find((r) => r.verdict === "reject");
-  if (refused) {
-    const text = rejection(feedback.agent, refused.reason, rejected);
-    return refuse(state, next, text);
-  }
-  const written = feedback.actions.some(
-    (a) => a.kind === "memory" && sameNote(a, action),
-  );
-  if (written && earlier.some((r) => r.verdict === "accept")) {
-    return refuse(state, next, "already saved");
-  }
-  // Reviewed once already: never ask again, so a human's no stands.
-  if (earlier.length > 0) return next();
+  const earlier = earlierReview(feedback, task, action, proposed);
+  if (typeof earlier === "object") return refuse(state, next, earlier.refused);
+  if (earlier === "asked") return next();
 
-  if (rejected >= REJECTIONS_MAX) {
-    const text = `error: ${rejected} notes were already rejected in this task; resolve the feedback instead`;
-    return refuse(state, next, text);
-  }
   if (!reviewer || !spec) return next();
   if (underReview.has(feedback.id)) {
-    const text = "error: a note is under review; call again after it";
-    return refuse(state, next, text);
+    return refuse(state, next, refusalText.underReview);
   }
 
   // The write would refuse this too, but only after an accept was used up.
   if (action.op === "remember" && !topic && !action.description) {
-    const text = `error: topic '${action.topic}' is new; give it a description`;
-    return refuse(state, next, text);
+    return refuse(state, next, refusalText.newTopic(action.topic));
   }
 
   underReview.add(feedback.id);
@@ -191,7 +160,13 @@ async function review(
   // A throw while the input is built must release the id too.
   try {
     answer = await reviewer.review(
-      reviewInput(ctx, feedback, spec, proposed, topic),
+      reviewInput(
+        spec.systemPrompt,
+        proposed,
+        feedback,
+        ctx.store.tasks.get(feedback.taskId) ?? undefined,
+        topic,
+      ),
     );
   } finally {
     underReview.delete(feedback.id);
@@ -222,12 +197,11 @@ async function review(
   const now = store.tasks.get(task);
   if (!now || Task.isFinal(now.state)) {
     store.transaction(record);
-    const text = `error: task ${task} has ended; the note was not saved`;
-    return refuse(state, next, text);
+    return refuse(state, next, refusalText.taskEnded(task));
   }
   if (verdict === "reject") {
     store.transaction(record);
-    const text = rejection(feedback.agent, reason, rejected + 1);
+    const text = refusalText.rejected(feedback.agent, reason, rejected + 1);
     return refuse(state, next, text);
   }
   // The review takes a while: the fragment must still match the note it saw.
@@ -238,8 +212,7 @@ async function review(
     );
     if (hits.length !== 1 || hits[0] !== proposed.note) {
       store.transaction(record);
-      const text = `error: the note '${action.note}' matches changed during the review; nothing was removed`;
-      return refuse(state, next, text);
+      return refuse(state, next, refusalText.changed(action.note));
     }
   }
 
@@ -257,7 +230,7 @@ async function review(
             action: kind,
             args,
             key,
-            rule: ASK_RULE,
+            rule: REVIEW_RULE,
           },
           reason,
         ),
@@ -276,10 +249,6 @@ async function review(
   };
   await next();
 }
-
-/** The text of each note of the topic that a forget's `part` matches. */
-const matchedTexts = (topic: Topic | undefined, part: string) =>
-  topic ? matchingNotes(topic, part).map(noteText) : [];
 
 /** The rated agent's folder for the scope, in the rated task's project. */
 function dirOf(
@@ -308,39 +277,3 @@ const topicOf = (
   ctx.features.memory.topics
     .listTopics(dirOf(ctx, spec, feedback, action.scope))
     .find((t) => t.name === action.topic);
-
-/** What the rated agent sees: the note, the feedback, the task and its notes. */
-function reviewInput(
-  ctx: ChainContext,
-  feedback: Feedback,
-  spec: AgentSpec,
-  action: AmendMemory,
-  topic: Topic | undefined,
-): NoteReviewInput {
-  const rated = ctx.store.tasks.get(feedback.taskId);
-  const { rating, categories, comment, expected, givenBy, source } = feedback;
-  return {
-    systemPrompt: spec.systemPrompt,
-    note: {
-      op: action.op,
-      scope: action.scope,
-      topic: action.topic,
-      text: action.note,
-      ...(action.description && { description: action.description }),
-    },
-    feedback: {
-      rating,
-      categories,
-      ...(comment && { comment }),
-      ...(expected && { expected }),
-      givenBy,
-      source,
-    },
-    task: {
-      state: rated?.state ?? "unknown",
-      input: rated?.input ?? "",
-      result: rated?.result ?? rated?.error ?? "",
-    },
-    memory: (topic?.notes.map(noteText) ?? []).join("\n"),
-  };
-}

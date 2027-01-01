@@ -9,12 +9,16 @@ import { join } from "node:path";
 import {
   buildReviewPrompt,
   type NoteReview,
-  type NoteReviewer,
   type NoteReviewInput,
   parseReview,
   REVIEW_RUBRIC,
-} from "../../../app/note-review.ts";
-import { execRunner, type Runner, readerEnv } from "./claude-reader.ts";
+} from "../../../domain/model/note-review.ts";
+import type { NoteReviewerGateway } from "../../../ports/out/note-reviewer.gateway.ts";
+import {
+  execRunner,
+  type Runner,
+  readerEnv,
+} from "./claude-reaction-reader.gateway.ts";
 
 export const REVIEW_TIMEOUT_MS = 45_000;
 export const REVIEW_MODEL = "sonnet";
@@ -68,32 +72,31 @@ function reviewOf(stdout: string): NoteReview {
   return { ...parseReview(result), model: REVIEW_MODEL, costUsd };
 }
 
-export function createClaudeReviewer(
-  run: Runner = execRunner,
-  env: NodeJS.ProcessEnv = process.env,
-): NoteReviewer {
-  return {
-    async review(input) {
-      let cwd: string | undefined;
-      try {
-        cwd = await mkdtemp(join(tmpdir(), "agentbus-reviewer-"));
-        const { stdout } = await run("claude", reviewerArgs(input), {
-          cwd,
-          env: readerEnv(env),
-          timeout: REVIEW_TIMEOUT_MS,
-        });
-        return reviewOf(stdout);
-      } catch (e) {
-        // Never the error's message: it holds the command line, prompt and all.
-        return failed(
-          (e as { killed?: boolean }).killed
-            ? "the review timed out"
-            : "the review call failed",
-        );
-      } finally {
-        if (cwd)
-          await rm(cwd, { recursive: true, force: true }).catch(() => {});
-      }
-    },
-  };
+export class ClaudeNoteReviewerGateway implements NoteReviewerGateway {
+  constructor(
+    private readonly run: Runner = execRunner,
+    private readonly env: NodeJS.ProcessEnv = process.env,
+  ) {}
+
+  async review(input: NoteReviewInput): Promise<NoteReview> {
+    let cwd: string | undefined;
+    try {
+      cwd = await mkdtemp(join(tmpdir(), "agentbus-reviewer-"));
+      const { stdout } = await this.run("claude", reviewerArgs(input), {
+        cwd,
+        env: readerEnv(this.env),
+        timeout: REVIEW_TIMEOUT_MS,
+      });
+      return reviewOf(stdout);
+    } catch (e) {
+      // Never the error's message: it holds the command line, prompt and all.
+      return failed(
+        (e as { killed?: boolean }).killed
+          ? "the review timed out"
+          : "the review call failed",
+      );
+    } finally {
+      if (cwd) await rm(cwd, { recursive: true, force: true }).catch(() => {});
+    }
+  }
 }

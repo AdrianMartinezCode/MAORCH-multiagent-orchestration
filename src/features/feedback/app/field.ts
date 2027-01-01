@@ -1,5 +1,11 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
+import { handlesFeedback } from "../domain/model/handles-feedback.ts";
+
+export {
+  type FeedbackSpec,
+  handlesFeedback,
+} from "../domain/model/handles-feedback.ts";
 
 /** Gets the feedback tools and may propose memory notes for other agents (ADR 0126). */
 export const HANDLES_FEEDBACK: FieldSpec = {
@@ -7,13 +13,6 @@ export const HANDLES_FEEDBACK: FieldSpec = {
   type: "boolean",
   specKey: "handlesFeedback",
 };
-
-/** A spec with the key this feature sets. */
-export type FeedbackSpec = AgentSpec & { handlesFeedback?: boolean };
-
-/** Whether the agent has `handles_feedback: true`. */
-export const handlesFeedback = (spec: AgentSpec): boolean =>
-  (spec as FeedbackSpec).handlesFeedback === true;
 
 /** `handles_feedback(Agent)` for an agent with the key set to true. */
 export const feedbackFacts = (spec: AgentSpec): Fact[] =>

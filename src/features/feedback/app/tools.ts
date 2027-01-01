@@ -2,14 +2,13 @@
 // feedback on task results, propose memory notes for the agent it rated, and
 // record the outcome. Gated as `feedback(Op)` and `amend_memory(...)`.
 
-import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
-import { type MemoryScope, noteText } from "../../memory/domain/model/topic.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 import {
   FEEDBACK_STATUSES,
   RESOLUTIONS,
 } from "../domain/model/feedback-values.ts";
+import { type AmendMemory, storedText } from "../domain/model/proposed-note.ts";
 import { prepareFeedbackAction, runFeedbackTool } from "./curate.ts";
 import { handlesFeedback } from "./field.ts";
 
@@ -20,20 +19,7 @@ export type FeedbackRead = {
   args: Record<string, unknown>;
 };
 
-/**
- * A note for the memory of the agent whose result a feedback rated (ADR 0126);
- * `agent` is filled in from the feedback before the gate.
- */
-export type AmendMemory = {
-  kind: "amend_memory";
-  feedbackId: string;
-  op: "remember" | "forget";
-  scope: MemoryScope;
-  topic: string;
-  note: string;
-  description?: string;
-  agent?: AgentId;
-};
+export type { AmendMemory } from "../domain/model/proposed-note.ts";
 
 export type FeedbackAction = FeedbackRead | AmendMemory;
 
@@ -180,17 +166,6 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
 
 const nonEmpty = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
-
-/**
- * A note as memory will hold it: one line, without the msg tags the write
- * strips. So the approval, the review and the write see the same text.
- */
-function storedText(note: string): string {
-  let text = note.replace(/\s+/g, " ").trim();
-  // noteText drops the last tag only, and tags can be stacked.
-  while (noteText(text) !== text) text = noteText(text);
-  return text;
-}
 
 /** Parses a feedback tool call into its action. */
 export function toFeedbackAction(

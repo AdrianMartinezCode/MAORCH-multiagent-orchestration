@@ -1,15 +1,18 @@
 // What the rated agent is told when it reviews a note proposed for it, and how
 // its answer is checked (ADR 0184). Pure: the call itself is in
-// ../adapters/out/claude/claude-reviewer.ts.
+// ../../adapters/out/claude/claude-note-reviewer.gateway.ts.
 
-import type { Caller } from "../../../core/shared/caller.ts";
-import type { ReviewVerdict } from "../domain/model/feedback.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
+import type { Task } from "../../../../core/task/domain/model/task.ts";
+import { noteText, type Topic } from "../../../memory/domain/model/topic.ts";
+import type { Feedback, ReviewVerdict } from "./feedback.ts";
 import type {
   FeedbackCategory,
   FeedbackSource,
   Rating,
-} from "../domain/model/feedback-values.ts";
-import { closeSafe, jsonOf } from "./reader.ts";
+} from "./feedback-values.ts";
+import type { AmendMemory } from "./proposed-note.ts";
+import { closeSafe, jsonOf } from "./reaction-prompt.ts";
 
 export type NoteReviewInput = {
   /** The reviewing agent's own system prompt. */
@@ -43,9 +46,39 @@ export type NoteReview = {
   costUsd: number | null;
 };
 
-export interface NoteReviewer {
-  /** Never throws: a call that did not work is the verdict `failed`. */
-  review(input: NoteReviewInput): Promise<NoteReview>;
+/** What the rated agent sees: the note, the feedback, the task and its notes. */
+export function reviewInput(
+  systemPrompt: string,
+  action: AmendMemory,
+  feedback: Feedback,
+  rated: Task | undefined,
+  topic: Topic | undefined,
+): NoteReviewInput {
+  const { rating, categories, comment, expected, givenBy, source } = feedback;
+  return {
+    systemPrompt,
+    note: {
+      op: action.op,
+      scope: action.scope,
+      topic: action.topic,
+      text: action.note,
+      ...(action.description && { description: action.description }),
+    },
+    feedback: {
+      rating,
+      categories,
+      ...(comment && { comment }),
+      ...(expected && { expected }),
+      givenBy,
+      source,
+    },
+    task: {
+      state: rated?.state ?? "unknown",
+      input: rated?.input ?? "",
+      result: rated?.result ?? rated?.error ?? "",
+    },
+    memory: (topic?.notes.map(noteText) ?? []).join("\n"),
+  };
 }
 
 /** Longest task input, and longest result, sent to the reviewer. */
