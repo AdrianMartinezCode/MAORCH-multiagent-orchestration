@@ -208,6 +208,17 @@ Check first that `src/features/evals/commands/dispatch-labelling/` and `src/feat
 
 Leave `app/{runner,run-end,judge,sample,service}.ts`, `ports/runner.ts` and the system adapters, and everything of scorecards, signals and self measures.
 
+### 5b: wiring scorecards, self measures and signals
+
+After 4b. Check first that `src/features/evals/commands/check-signals/` and `src/features/evals/eval-labels.module.ts` exist; if not, you are on a wrong base: stop and say so. "For both" of "Wiring slices 2 and 3" holds here too.
+
+1. **Module**: `eval-scorecards.module.ts`, joined by `evalsModule` as `features.evals.scorecards`. `findTarget` and `openReport` are handed over from the reports part, not built again. The cases come from the one `FsCaseRepository`.
+2. **Turn tools**: `adapters/in/turn/scorecard.tools.ts` with `get_scorecard`, `sample_tasks` and `get_self_measures`. `EVALS_TEAM_TOOLS` and its slices go; the order of the tools in the list does not change.
+3. **Route and commands**: the scorecards route reads the histories first and hands them to `get-scorecards`; `scorecard` and `self` are one file each, with their printing. Statuses, bodies, texts and exit codes unchanged. What the profile errors of `pnpm cli evals` print stays too.
+4. **Timer**: `adapters/in/timer/signal-check.ts` keeps the clock, the day it saw last and the line it logs, and asks `check-signals`.
+5. **The specs of the frontmatter and the facts** (`app/field.ts`) go to `domain/model/`, as `src/features/feedback/domain/model/handles-feedback.ts` has its own, with the types from where that file takes them.
+6. **Delete** `app/{scorecard,signals,task-sample,view,profiles,self-measures,render,field}.ts`, `ports/versions.ts`, `adapters/out/git/git-versions.ts`, `adapters/out/fs/scorecards.ts` and what nothing calls any more; `app/` should be empty. The tests that spy on `store.evals` (`scorecard.test.ts`, `signals.test.ts`) spy on the repository or reader the new code asks. `scripts/storage-bench.ts` imports `SCORECARD_FACTS_SQL` from `sqlite.ts`: take it from the reader that runs it.
+
 ### Old runner code (after wiring A)
 
 Nothing reaches it any more but tests and two reads. Delete `app/{runner,run-end,judge,sample,service}.ts`, `ports/runner.ts` and `adapters/out/system/{runner-ports,service}.ts`. Before that: `team-tools.ts` and `cli.ts` take the cases for the self measures from `FsCaseRepository` instead of `loadAllCases`; `adapters/out/git/{cases-at,eval-git,workspaces}.ts` take their types from `ports/out` or `domain/model`. The tests `runner`, `runner-judge`, `runner-service`, `sample`, `service`, `service-wiring` and what `external.test.ts` still takes from the old code move to the use cases: every case stays covered, no expectation weakened; a file whose every case already exists in `test/core/evals/` may go, with a table of old case to new case in your report. Labels and scorecards are other tasks' work: leave `app/{item,trace,labels,labelling,field,view,scorecard,signals,self-measures,task-sample,profiles,render}.ts`.
