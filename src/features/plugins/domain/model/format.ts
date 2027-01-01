@@ -1,7 +1,7 @@
 // What a person (or a Claude session) needs to know to write a plugin by hand:
 // the folder layout, the manifest, what the loader refuses and the limits on an
 // outside agent's frontmatter (ADR 0154, decisions 1, 3, 7, 8, 9). The rule
-// catalogue is data in `rules/lib/catalogue.json`, so `app/format.ts` adds it.
+// catalogue is data in `rules/lib/catalogue.json`, so the reader gives it to `formatWith`.
 // Keep this beside the loaders' checks: `plugin-checks.ts` and
 // `core/plugin/domain/model/plugin-manifest.ts`.
 
@@ -16,6 +16,18 @@ export type FormatSection = {
   loadErrors: string[];
   frontmatterLimits: string[];
 };
+
+/** What `plugin_format` and `plugins format --json` return. */
+export type PluginFormat = FormatSection & {
+  /** The rule catalogue: each rule a `rules:` entry may name, with its parameters and strengths. */
+  rules: Record<string, unknown>;
+};
+
+/** How to write a plugin by hand: layout, manifest, load errors, limits and the rule catalogue. */
+export const formatWith = (rules: Record<string, unknown>): PluginFormat => ({
+  ...PLUGIN_FORMAT,
+  rules,
+});
 
 /** `plugin_format` without the rule catalogue. */
 export const PLUGIN_FORMAT: FormatSection = {

@@ -22,18 +22,20 @@ import { listWorkflows } from "../../../../../adapters/out/definitions/workflow-
 import { within } from "../../../../../core/plugin/domain/model/plugin-code.ts";
 import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
-import {
-  definitionsDirOf,
-  PluginError,
-  type PluginIssue,
-} from "../../../domain/plugin.ts";
-import type { TemplateFile } from "../../../domain/scaffold.ts";
+import { PluginError } from "../../../domain/errors/plugin.error.ts";
 import type {
   Inspection,
   ManifestInfo,
-  PluginSourceReader,
+  PluginIssue,
   RuleName,
-} from "../../../ports/out/plugin-source.reader.ts";
+} from "../../../domain/model/inspection.ts";
+import {
+  definitionsDirOf,
+  manifestPathOf,
+  type RepoPresence,
+} from "../../../domain/model/plugin.ts";
+import type { TemplateFile } from "../../../domain/model/scaffold.ts";
+import type { PluginSourceReader } from "../../../ports/out/plugin-source.reader.ts";
 
 /** The error as file, field and the problem alone (the message repeats the first two). */
 function issueOf(err: unknown, fallbackFile: string): PluginIssue {
@@ -89,6 +91,13 @@ export class FsPluginSourceReader implements PluginSourceReader {
 
   exists(path: string): boolean {
     return existsSync(path);
+  }
+
+  presence(repo: string): RepoPresence {
+    return {
+      repo: existsSync(repo),
+      manifest: existsSync(manifestPathOf(repo)),
+    };
   }
 
   isGitRepo(repo: string): boolean {

@@ -6,7 +6,11 @@ import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import { type PluginEntry, PluginError } from "../domain/plugin.ts";
+import {
+  entryOf as findEntry,
+  type PluginEntry,
+  withEntry,
+} from "../domain/model/plugin.ts";
 import type { PluginEntryRepository } from "../ports/out/plugin-entry.repository.ts";
 import type { PluginSourceReader } from "../ports/out/plugin-source.reader.ts";
 
@@ -29,19 +33,14 @@ export type PluginsDeps = {
 };
 
 /** The entry with `id`, or a refusal. */
-export function entryOf(deps: PluginsDeps, id: string): PluginEntry {
-  const entry = deps.registry.read().find((e) => e.id === id);
-  if (!entry) throw new PluginError("unknown_plugin", `no plugin '${id}'`);
-  return entry;
-}
+export const entryOf = (deps: PluginsDeps, id: string): PluginEntry =>
+  findEntry(deps.registry.read(), id);
 
 /** Replaces the entry with `entry.id`, keeping the others; returns it. */
 export function replaceEntry(
   deps: PluginsDeps,
   entry: PluginEntry,
 ): PluginEntry {
-  deps.registry.write(
-    deps.registry.read().map((e) => (e.id === entry.id ? entry : e)),
-  );
+  deps.registry.write(withEntry(deps.registry.read(), entry));
   return entry;
 }

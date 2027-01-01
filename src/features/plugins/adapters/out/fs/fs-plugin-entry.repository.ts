@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
-import type { PluginEntry } from "../../../domain/plugin.ts";
+import type { PluginEntry } from "../../../domain/model/plugin.ts";
 import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
 
 /** The file's own names for the fields (snake_case, as the plan writes them). */

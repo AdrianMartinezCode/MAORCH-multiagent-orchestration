@@ -1,6 +1,8 @@
 // A plugin agent that a core agent could do the work of (ADR 0165). Pure: the
 // core agent ids come in as an argument. It only warns; it never refuses.
 
+import type { PluginIssue } from "./inspection.ts";
+
 /** Usual names for the work of a core agent, so `dev` is read as `builder`. */
 const ALIASES: Record<string, string> = {
   dev: "builder",
@@ -34,4 +36,24 @@ export function overlapsCore(
 /** The warning a person reads, one sentence per plugin agent. */
 export function overlapSentence(pluginAgent: string, coreId: string): string {
   return `agent ${pluginAgent} could maybe do the same work as default agent ${coreId}`;
+}
+
+/** One `overlaps_core` warning for each plugin agent a core agent could do the work of. */
+export function overlapWarnings(
+  agents: string[],
+  coreIds: string[],
+): PluginIssue[] {
+  return agents.flatMap((agent) => {
+    const bare = agent.slice(agent.indexOf(".") + 1);
+    const coreId = overlapsCore(bare, coreIds);
+    if (coreId === null) return [];
+    return [
+      {
+        file: `agents/${bare}/agent.md`,
+        field: null,
+        problem: overlapSentence(agent, coreId),
+        code: "overlaps_core" as const,
+      },
+    ];
+  });
 }

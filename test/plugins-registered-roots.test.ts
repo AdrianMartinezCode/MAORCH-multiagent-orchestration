@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { registeredRoots } from "../src/features/plugins/adapters/out/fs/wiring.ts";
-import type { PluginEntry } from "../src/features/plugins/domain/plugin.ts";
+import type { PluginEntry } from "../src/features/plugins/domain/model/plugin.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 
 const entry = (over: Partial<PluginEntry>): PluginEntry => ({

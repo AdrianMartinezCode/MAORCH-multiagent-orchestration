@@ -4,7 +4,7 @@
 
 import { isAbsolute } from "node:path";
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
-import { PluginError } from "../../../domain/plugin.ts";
+import { PluginError } from "../../../domain/errors/plugin.error.ts";
 
 export const bad = (message: string): never => {
   throw new RefusedError(message, "invalid");

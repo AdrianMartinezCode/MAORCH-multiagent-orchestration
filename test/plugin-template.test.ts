@@ -11,7 +11,7 @@ import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs
 import {
   scaffoldFiles,
   TEMPLATE_PLUGIN,
-} from "../src/features/plugins/domain/scaffold.ts";
+} from "../src/features/plugins/domain/model/scaffold.ts";
 import { tempHome } from "./plugins-repo.ts";
 
 const repo = join(import.meta.dirname, "..");

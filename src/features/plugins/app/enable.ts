@@ -1,4 +1,4 @@
-import type { PluginEntry } from "../domain/plugin.ts";
+import type { PluginEntry } from "../domain/model/plugin.ts";
 import { entryOf, type PluginsDeps, replaceEntry } from "./deps.ts";
 
 const setEnabled = (
