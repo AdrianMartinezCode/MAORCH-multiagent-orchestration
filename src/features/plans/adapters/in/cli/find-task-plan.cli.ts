@@ -29,7 +29,11 @@ export const PLANS_CLI: CliCommand[] = [
  * Prints the stored plan of an adaptive workflow run (ADR 0120), as
  * `GET /api/tasks/:id/plan` returns it. False when the task has no plan.
  */
-function plan(ctx: CommandContext, taskId: string, json: boolean) {
+function plan(
+  ctx: Pick<CommandContext, "features" | "out">,
+  taskId: string,
+  json: boolean,
+) {
   const view = ctx.features.plans.findTaskPlan.execute(
     new FindTaskPlanQuery(taskId),
   );
