@@ -83,11 +83,13 @@ export function moveWorktreeNotesCli(
       }),
     );
   const planned = run(true);
-  const live = !options.dryRun && planned.moves.length > 0;
   // Printed first, so it is on screen whatever happens next.
-  if (live) ctx.out(`backup of the affected folders: ${backupDir}`);
+  if (!options.dryRun && planned.moves.length > 0) {
+    ctx.out(`backup of the affected folders: ${backupDir}`);
+  }
   const pending = waiting(ctx, planned);
-  const done = live ? run(false) : planned;
+  // Run with no moves too: it renames what a run cut short left behind.
+  const done = options.dryRun ? planned : run(false);
   if (done.moves.length === 0) ctx.out("no worktree notes to move");
   for (const move of done.moves) {
     for (const line of moveLines(move)) ctx.out(line);

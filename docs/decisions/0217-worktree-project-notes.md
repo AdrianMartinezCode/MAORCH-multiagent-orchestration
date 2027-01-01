@@ -15,7 +15,7 @@ Project notes are kept by the path of a turn's workspace ([ADR 0125](0125-scoped
 - **A worktree that is gone** is known by its path alone, `<repo>/.claude/worktrees/<name>` or `<repo>/data/worktrees/<name>`, and moves only when `<repo>` is a git repo.
 - **Nothing is lost.** The affected folders, sources and targets, are copied to `<memory dir>.backup-<timestamp>` before the first write. A source folder is removed only after its notes read back from the repo's folder. A folder holding something a rewrite would drop (a line that is not a note, unknown frontmatter, a file that is not a topic) is skipped.
 - **Merging.** Topics of the same name merge. The same line is written once; one text with two different `msg:` tags is kept twice. The repo's description wins and the others are printed. A topic holds 30 notes: the rest go to `<name>-2`, `<name>-3`, and the repo's own lines stay where they are. An agent over 40 topics is only reported.
-- **Keys.** A repo folder that had a hash suffix only because a worktree folder held the plain name gets the plain name once that folder is gone.
+- **Keys.** A repo folder that had a hash suffix only because a worktree folder held the plain name gets the plain name once that folder is gone. The rename comes right after each repo's notes are moved, before another repo can take the freed name, and again at the start of every run that is not a dry run, so a run cut short between a removal and its rename is repaired. The folders of removed worktrees are not renamed.
 
 ## Consequences
 

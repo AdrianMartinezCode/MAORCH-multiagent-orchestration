@@ -29,6 +29,7 @@ type Group = {
   sources: Source[];
   writes: Topic[];
 };
+type Rename = { key: string; dir: string; to: string; repo: string };
 type Found = ProjectFolder & {
   agent: string;
   path: string;
@@ -47,12 +48,22 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
 
   execute({ memoryRoot, options }: MoveWorktreeNotesCommand): MovePlan {
     const { groups, skipped } = this.plan(memoryRoot, options);
-    if (!options.dryRun && groups.length > 0) {
+    if (!options.dryRun) {
+      // First what a run cut short between a removal and its rename left.
+      const agents =
+        options.agent === undefined
+          ? this.folders.agents(memoryRoot)
+          : [options.agent];
+      for (const agent of agents) this.rekey(memoryDir(memoryRoot, agent));
       // Every folder is copied before the first one is written.
       for (const g of groups) this.backup(g, options.backupDir);
-      for (const g of groups) this.apply(g);
-      for (const agentDir of new Set(groups.map((g) => g.agentDir))) {
-        this.rekey(agentDir);
+      for (const g of groups) {
+        this.apply(g);
+        // Before the next group looks its folder up: a removal frees a name.
+        this.rekey(g.agentDir);
+      }
+      for (const { agentDir, move } of groups) {
+        move.targetKey = this.topics.projectKey(agentDir, move.repo);
       }
     }
     return { moves: groups.map((g) => g.move), skipped };
@@ -130,7 +141,9 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
     for (const [id, { repo, sources }] of byTarget) {
       const owner = id.slice(0, id.indexOf("\0"));
       const agentDir = memoryDir(memoryRoot, owner);
-      const current = this.topics.projectKey(agentDir, repo);
+      // A run cut short can leave the repo's notes under a name it does not read.
+      const held = this.renames(agentDir).find((r) => r.repo === repo);
+      const current = held?.key ?? this.topics.projectKey(agentDir, repo);
       const targetDir = join(agentDir, "projects", current);
       const target = this.topics.listTopics(targetDir);
       const merged = mergeTopics(target, sources);
@@ -163,7 +176,7 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         move: {
           agent: owner,
           repo,
-          targetKey: sources.some((s) => s.key === base) ? base : current,
+          targetKey: held || sources.some((s) => s.key === base) ? base : current,
           index: this.topics.listTopics(join(agentDir, "role")).length + index,
           sources: sources.map((s) => ({
             key: s.key,
@@ -245,18 +258,37 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
 
   /**
    * A repo that shared its name with a removed folder had the `<name>-<hex>`
-   * key; it is renamed to the key its notes are now looked up by.
+   * key, and is looked up by the plain name as soon as that is free. These are
+   * the folders to rename once `freed` are gone.
    */
-  private rekey(agentDir: string): void {
-    for (const { key, dir, path } of this.topics.projects(agentDir)) {
-      if (path === null || !/-[0-9a-f]{6}$/.test(key)) continue;
-      // Not a held-back worktree: its key reads as its repo's.
-      if (this.repos.projectRepo(resolve(path)) !== resolve(path)) continue;
-      const now = this.topics.projectKey(agentDir, path);
-      const next = join(agentDir, "projects", now);
-      if (now !== key && !this.folders.exists(next)) {
-        this.folders.rename(dir, next);
+  private renames(
+    agentDir: string,
+    freed: ReadonlySet<string> = new Set(),
+  ): Rename[] {
+    const folders = this.topics.projects(agentDir);
+    const taken = new Set(
+      folders.map((f) => f.key).filter((k) => !freed.has(k)),
+    );
+    return folders.flatMap(({ key, dir, path }): Rename[] => {
+      if (path === null || !/-[0-9a-f]{6}$/.test(key) || freed.has(key)) {
+        return [];
       }
+      const repo = resolve(path);
+      // Not a worktree's folder, held back or gone: only a repo is renamed.
+      if (this.repos.projectRepo(repo) !== repo) return [];
+      if (repoFromWorktreePath(path) !== null && !this.repos.isRepo(repo)) {
+        return [];
+      }
+      const to = sanitizeKey(repo);
+      if (taken.has(to)) return [];
+      taken.add(to);
+      return [{ key, dir, to, repo }];
+    });
+  }
+
+  private rekey(agentDir: string): void {
+    for (const { dir, to } of this.renames(agentDir)) {
+      this.folders.rename(dir, join(agentDir, "projects", to));
     }
   }
 }

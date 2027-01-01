@@ -377,6 +377,55 @@ describe("memory move-worktrees", () => {
     expect(readdirSync(join(agentDir(), "projects"))).toEqual([targetKey()]);
   });
 
+  it("gives the repo the plain key when another repo's worktree held it", async () => {
+    const other = initRepo(join(dir, "x/main"));
+    const namesake = addWorktree(other, join(dir, "wt/app"), "b1");
+    project("app", namesake, { other: ["from the other repo"] });
+    const old = targetKey();
+    expect(old).toMatch(/^app-[0-9a-f]{6}$/);
+    target({ style: ["own"], build: ["built"] });
+    project("feature-tree", worktree, { style: ["from feature"] });
+
+    const result = await move();
+
+    expect(targetKey()).toBe("app");
+    const resolved = projectDir(targetKey());
+    expect([...(read(resolved, "style")?.notes ?? [])].sort()).toEqual([
+      "from feature",
+      "own",
+    ]);
+    expect(read(resolved, "build")?.notes).toEqual(["built"]);
+    expect(existsSync(projectDir(old))).toBe(false);
+    expect(read(projectDir(targetKey(other)), "other")?.notes).toEqual([
+      "from the other repo",
+    ]);
+    expect(result.moves.find((m) => m.repo === repo)?.targetKey).toBe("app");
+  });
+
+  it("renames a hex key left by a cut short run with nothing to move", async () => {
+    project("app-abc123", repo, { style: ["kept"] });
+
+    await move();
+
+    expect(read(projectDir("app"), "style")?.notes).toEqual(["kept"]);
+    expect(existsSync(projectDir("app-abc123"))).toBe(false);
+  });
+
+  it("renames a hex key left by a cut short run while moving into it", async () => {
+    project("app-abc123", repo, { style: ["kept"], build: ["built"] });
+    project("feature-tree", worktree, { style: ["moved"] });
+
+    await move();
+
+    const resolved = projectDir("app");
+    expect([...(read(resolved, "style")?.notes ?? [])].sort()).toEqual([
+      "kept",
+      "moved",
+    ]);
+    expect(read(resolved, "build")?.notes).toEqual(["built"]);
+    expect(existsSync(projectDir("app-abc123"))).toBe(false);
+  });
+
   it("counts role and project topics in the index", async () => {
     const topics = (prefix: string, count: number) =>
       Object.fromEntries(
