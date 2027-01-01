@@ -8,15 +8,13 @@ import {
   parseListFindings,
   parseRecordFinding,
 } from "../../../src/features/evals/adapters/in/turn/finding.tools.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { ConcludeEvalRunCommand } from "../../../src/features/evals/commands/conclude-eval-run/conclude-eval-run.command.ts";
 import { ConcludeEvalRunUseCase } from "../../../src/features/evals/commands/conclude-eval-run/conclude-eval-run.use-case.ts";
 import { RecordFindingCommand } from "../../../src/features/evals/commands/record-finding/record-finding.command.ts";
 import { RecordFindingUseCase } from "../../../src/features/evals/commands/record-finding/record-finding.use-case.ts";
 import { DEFAULT_FINDINGS_LIMIT } from "../../../src/features/evals/domain/model/finding.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { ListFindingsQuery } from "../../../src/features/evals/queries/list-findings/list-findings.query.ts";
 import { ListFindingsUseCase } from "../../../src/features/evals/queries/list-findings/list-findings.use-case.ts";
 
@@ -97,16 +95,16 @@ const concludeRun = (
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 let repos: ReturnType<typeof sqliteEvalsRepository>;
 const NOW = "2026-12-19T10:00:00.000Z";
 const clock = { now: () => Date.parse("2026-12-20T10:00:00.000Z") };
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
-  store.createRun({
+  store.evalRuns.create({
     id: "e_2",
     target: "builder",
     suite: "regression",
@@ -122,7 +120,7 @@ beforeEach(() => {
     pid: null,
     host: null,
   });
-  store.addProposal({
+  store.evalProposals.add({
     id: "p_1",
     target: "builder",
     findings: ["f_1"],
@@ -163,8 +161,8 @@ describe("conclude_run", () => {
       proposalId: "p_1",
       status: "refuted",
     });
-    expect(store.getRun("e_2")?.conclusions).toBe("no change in pass^3");
-    expect(store.getProposal("p_1")).toMatchObject({
+    expect(store.evalRuns.get("e_2")?.conclusions).toBe("no change in pass^3");
+    expect(store.evalProposals.get("p_1")).toMatchObject({
       status: "refuted",
       afterRun: "e_2",
       outcome: "no change in pass^3",
@@ -177,8 +175,8 @@ describe("conclude_run", () => {
       parseConcludeRun({ run_id: "e_2", conclusions: "judge too lenient" }),
     );
     expect("error" in concludeRun({ ...repos, clock }, action)).toBe(false);
-    expect(store.getRun("e_2")?.conclusions).toBe("judge too lenient");
-    expect(store.getProposal("p_1")?.status).toBe("approved");
+    expect(store.evalRuns.get("e_2")?.conclusions).toBe("judge too lenient");
+    expect(store.evalProposals.get("p_1")?.status).toBe("approved");
   });
 
   it("is an error for a run or a proposal that does not exist, and writes nothing", () => {
@@ -197,7 +195,7 @@ describe("conclude_run", () => {
     expect(concludeRun({ ...repos, clock }, noProposal)).toEqual({
       error: expect.stringContaining("p_x"),
     });
-    expect(store.getRun("e_2")?.conclusions).toBeUndefined();
+    expect(store.evalRuns.get("e_2")?.conclusions).toBeUndefined();
   });
 
   it.each([
@@ -239,7 +237,7 @@ describe("record_finding and list_findings", () => {
     expect(recordFinding(deps(), "eval-designer", action)).toEqual({
       id: "f_new",
     });
-    expect(store.findings({})).toEqual([
+    expect(store.evalFindings.list({})).toEqual([
       {
         id: "f_new",
         taskId: "t_1",
@@ -259,7 +257,7 @@ describe("record_finding and list_findings", () => {
     expect(recordFinding(deps(), "eval-designer", action)).toEqual({
       error: expect.stringContaining("t_x"),
     });
-    expect(store.findings({})).toEqual([]);
+    expect(store.evalFindings.list({})).toEqual([]);
   });
 
   it("refuses a finding without a label", () => {
@@ -269,7 +267,7 @@ describe("record_finding and list_findings", () => {
   });
 
   it("lists with the filters, a default limit and a bad limit refused", () => {
-    store.addFinding({
+    store.evalFindings.add({
       id: "f_a",
       taskId: "t_1",
       target: "builder",

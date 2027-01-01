@@ -70,7 +70,7 @@ function task(id: string, requestedBy = "human") {
 }
 function judged(id: string, hour = 10, rubric = "overall") {
   task(id);
-  judge(store.evals, id, "fail", {
+  judge(store, id, "fail", {
     rubric,
     at: `2026-12-19T${hour}:00:00.000Z`,
   });

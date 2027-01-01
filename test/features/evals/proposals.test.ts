@@ -9,15 +9,13 @@ import {
   type ProposeChange,
   parseProposeChange,
 } from "../../../src/features/evals/adapters/in/turn/proposal.tools.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { ProposeChangesCommand } from "../../../src/features/evals/commands/propose-changes/propose-changes.command.ts";
 import { ProposeChangesUseCase } from "../../../src/features/evals/commands/propose-changes/propose-changes.use-case.ts";
 import type { BranchRead } from "../../../src/features/evals/domain/model/case-changes.ts";
 import { landingInput } from "../../../src/features/evals/domain/model/landing-task.ts";
 import { owningLead } from "../../../src/features/evals/domain/model/proposal.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { FindTargetUseCase } from "../../../src/features/evals/queries/find-target/find-target.use-case.ts";
 import { PrepareProposalsQuery } from "../../../src/features/evals/queries/prepare-proposals/prepare-proposals.query.ts";
 import { PrepareProposalsUseCase } from "../../../src/features/evals/queries/prepare-proposals/prepare-proposals.use-case.ts";
@@ -574,10 +572,10 @@ describe("prepareProposeChange", () => {
 
 describe("executeProposals", () => {
   let db: ReturnType<typeof openDatabase>;
-  let store: SqliteEvals;
+  let store: EvalsRepository;
   beforeEach(() => {
     db = openDatabase(":memory:");
-    store = new SqliteEvals(db, new SqliteDecisionReader(db));
+    store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   });
   afterEach(() => db.close());
 
@@ -652,7 +650,7 @@ describe("executeProposals", () => {
     expect(first?.op === "create" && first.input).toContain(
       "Run the tests before the commit",
     );
-    const rows = store.listProposals();
+    const rows = store.evalProposals.list();
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.status === "approved")).toBe(true);
     const builder = rows.find((r) => r.target === "builder");
@@ -703,7 +701,7 @@ describe("executeProposals", () => {
     expect(() =>
       executeProposals(deps(), parsed(), { requestedBy: "x" }),
     ).toThrow();
-    expect(store.listProposals()).toEqual([]);
+    expect(store.evalProposals.list()).toEqual([]);
   });
 
   it("given a case-only batch, then no row and one task for ops that lands the approved commit", () => {
@@ -726,7 +724,7 @@ describe("executeProposals", () => {
     const input = op?.op === "create" ? op.input : "";
     expect(input).toContain(COMMIT);
     for (const file of files) expect(input).toContain(file);
-    expect(store.listProposals()).toEqual([]);
+    expect(store.evalProposals.list()).toEqual([]);
   });
 
   it("writes nothing for a case-only batch that was not prepared", () => {

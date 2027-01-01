@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { loadRubrics } from "../src/features/evals/adapters/out/fs/rubrics.ts";
 import { splitOf } from "../src/features/evals/domain/model/judge.ts";
-import type { LabelJob } from "../src/features/evals/ports/store.ts";
+import type { LabelJob } from "../src/features/evals/domain/model/label-job.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 import { JUDGE_MODEL, SHA_OVERALL } from "./seed-evals.ts";
 
@@ -18,7 +18,7 @@ const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
 export function seedLabelling(store: SqliteStore): void {
-  const evals = store.evals;
+  const evals = store;
   const tasks = store.tasks;
   // The labeller's label counts only against the rubric as it is now.
   const sha = loadRubrics(REPO).rubrics.get("overall")?.sha;
@@ -115,8 +115,8 @@ export function seedLabelling(store: SqliteStore): void {
 
   // Judged tasks nobody has labelled yet; the rest of them stay queued.
   const taken = new Set(
-    evals
-      .labels("overall")
+    evals.evalLabels
+      .list("overall")
       .filter((l) => !l.by.startsWith("feedback:"))
       .map((l) => l.taskId),
   );

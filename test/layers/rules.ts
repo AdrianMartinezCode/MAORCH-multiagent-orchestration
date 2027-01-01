@@ -111,7 +111,6 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/core/domain",
   "src/core/app",
   "src/ports",
-  "src/features/evals/ports",
 ];
 
 export type AppPair = readonly [from: string, to: string];

@@ -259,7 +259,7 @@ describe("labellingTick", () => {
       ["t_l", "eval-labeller"],
     ] as const) {
       seed(id, { agent });
-      judge(store.evals, id, "fail");
+      judge(store, id, "fail");
     }
     settings({ maxRunning: 5 });
     await tick();
@@ -273,7 +273,7 @@ describe("labellingTick", () => {
   ])("sets the workspace to %s", async (_name, own, fallback, expected) => {
     specs.builder = { route: "claude-code", workspace: fallback };
     seed("t_a", own === undefined ? {} : { workspace: own });
-    judge(store.evals, "t_a", "fail");
+    judge(store, "t_a", "fail");
     settings();
     await tick();
     expect(made()[0]?.workspace).toBe(expected);

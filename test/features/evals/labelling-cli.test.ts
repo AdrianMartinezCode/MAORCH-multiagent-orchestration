@@ -35,7 +35,7 @@ beforeEach(() => {
         requestedBy: "human",
         input: "Add slugify",
       });
-      judge(store.evals, id, "fail");
+      judge(store, id, "fail");
     }
     store.evalLabels.add({
       id: "l_1",
@@ -188,7 +188,7 @@ describe("cli evals labelling run", () => {
         requestedBy: "evals:e_h",
         input: "Add slugify",
       });
-      judge(store.evals, "t_h", "fail");
+      judge(store, "t_h", "fail");
     });
     const { code, err } = await cli("evals", "labelling", "run", "t_h:overall");
     expect(code).not.toBe(0);

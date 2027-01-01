@@ -92,11 +92,11 @@ describe("judge tiles", () => {
       const db = openDatabase(join(root, "agents.db"));
       try {
         seedTask(db, "t_a");
-        judge(store.evals, "t_a", "fail", {
+        judge(store, "t_a", "fail", {
           ...older,
           at: "2026-12-19T10:00:00.000Z",
         });
-        judge(store.evals, "t_a", "pass", {
+        judge(store, "t_a", "pass", {
           ...newer,
           at: "2026-12-19T11:00:00.000Z",
         });
@@ -489,10 +489,10 @@ describe("scorecardsView over a real store", () => {
     seedTask(db, "t_3", { agent: "writer", created: "2026-12-11T08:00:00Z" });
     seedTask(db, "t_4", { agent: "builder", created: "2026-12-12T08:00:00Z" });
     db.prepare("UPDATE tasks SET team = 'dev' WHERE id = 't_4'").run();
-    judge(store.evals, "t_1", "pass");
-    judge(store.evals, "t_2", "fail");
-    judge(store.evals, "t_3", "pass");
-    judge(store.evals, "t_4", "pass");
+    judge(store, "t_1", "pass");
+    judge(store, "t_2", "fail");
+    judge(store, "t_3", "pass");
+    judge(store, "t_4", "pass");
     rate(db, "t_2", "human", "bad");
     for (const [i, id] of ["t_1", "t_2", "t_3"].entries()) {
       store.evalLabels.add({

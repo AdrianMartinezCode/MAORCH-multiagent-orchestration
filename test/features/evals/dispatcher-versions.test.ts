@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { SUBMIT_LABEL } from "../../../src/features/evals/adapters/in/turn/label.tools.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
 import { itemState } from "../../../src/features/evals/domain/model/labelling-item.ts";
-import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
   builtUseCases,

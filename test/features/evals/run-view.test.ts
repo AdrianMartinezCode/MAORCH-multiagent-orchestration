@@ -3,12 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalResult as ResultRecord } from "../../../src/features/evals/domain/model/eval-result.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
 import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
-import type {
-  ResultRecord,
-  RunRecord,
-} from "../../../src/features/evals/ports/store.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
 
@@ -202,32 +201,39 @@ describe("runView", () => {
 
 describe("listRuns", () => {
   let db: ReturnType<typeof openDatabase>;
-  let store: SqliteEvals;
+  let store: EvalsRepository;
   beforeEach(() => {
     db = openDatabase(":memory:");
-    store = new SqliteEvals(db, new SqliteDecisionReader(db));
+    store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   });
   afterEach(() => db.close());
 
   it("lists runs newest first, of one target or of all", () => {
-    store.createRun({
+    store.evalRuns.create({
       ...run,
       id: "e_1",
       startedAt: "2026-12-19T09:00:00.000Z",
     });
-    store.createRun({
+    store.evalRuns.create({
       ...run,
       id: "e_2",
       target: "reviewer",
       startedAt: "2026-12-19T10:00:00.000Z",
     });
-    store.createRun({
+    store.evalRuns.create({
       ...run,
       id: "e_3",
       startedAt: "2026-12-19T11:00:00.000Z",
     });
-    expect(store.listRuns().map((r) => r.id)).toEqual(["e_3", "e_2", "e_1"]);
-    expect(store.listRuns("builder").map((r) => r.id)).toEqual(["e_3", "e_1"]);
-    expect(store.listRuns("nobody")).toEqual([]);
+    expect(store.evalRuns.list().map((r) => r.id)).toEqual([
+      "e_3",
+      "e_2",
+      "e_1",
+    ]);
+    expect(store.evalRuns.list("builder").map((r) => r.id)).toEqual([
+      "e_3",
+      "e_1",
+    ]);
+    expect(store.evalRuns.list("nobody")).toEqual([]);
   });
 });

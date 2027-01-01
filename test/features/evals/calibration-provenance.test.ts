@@ -4,15 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { calibrationLines } from "../../../src/features/evals/adapters/in/cli/get-calibration.cli.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import {
   type CalibrationPair,
   calibrate,
 } from "../../../src/features/evals/domain/model/calibration.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetCalibrationQuery } from "../../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
 import { GetCalibrationUseCase } from "../../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
 import { idsIn, judge, rate, SHA, seedTask } from "./label-seed.ts";
@@ -20,11 +18,11 @@ import { idsIn, judge, rate, SHA, seedTask } from "./label-seed.ts";
 const OTHER_SHA = "b".repeat(40);
 
 let db: ReturnType<typeof openDatabase>;
-let store: SqliteEvals;
+let store: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
@@ -45,7 +43,7 @@ const label = (
   by: string,
   o: { sha?: string; model?: string } = {},
 ) =>
-  store.addLabel({
+  store.evalLabels.add({
     id: `l_${taskId}_${by}`,
     taskId,
     rubric: "overall",

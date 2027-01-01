@@ -8,7 +8,7 @@ import type { LoadTeamsPort } from "../../../src/core/agent/ports/in/load-teams.
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { SAMPLE_TASKS } from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
-import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { FindTargetUseCase } from "../../../src/features/evals/queries/find-target/find-target.use-case.ts";
 import { SampleSignalTasksUseCase } from "../../../src/features/evals/queries/sample-signal-tasks/sample-signal-tasks.use-case.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";

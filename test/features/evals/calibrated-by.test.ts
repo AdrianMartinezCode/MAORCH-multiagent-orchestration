@@ -14,10 +14,7 @@ import type {
 } from "../../../src/contract/evals.ts";
 import { scorecardLines } from "../../../src/features/evals/adapters/in/cli/get-scorecards.cli.ts";
 import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import {
   type CalibrationRow,
   calibrationBasisLookup,
@@ -28,7 +25,7 @@ import type { Profile } from "../../../src/features/evals/domain/model/profile.t
 import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
 import { buildScorecard } from "../../../src/features/evals/domain/model/scorecard.ts";
 import type { SampledGrade } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
-import type { EvalsStore } from "../../../src/features/evals/ports/store.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
 import { createApp } from "../../support/app.ts";
@@ -70,14 +67,14 @@ const run: RunRecord = {
 /** 20 dev tasks of `agent`, judged and labelled alike by the labelling agent: a calibrated judge. */
 function agentCalibrated(
   db: ReturnType<typeof openDatabase>,
-  store: EvalsStore,
+  store: EvalsRepository,
   agent: string,
 ) {
   for (const [i, id] of idsIn("dev", 20).entries()) {
     const real = i % 2 === 0 ? "pass" : "fail";
     seedTask(db, id, { agent });
     judge(store, id, real, { rubric: "covers-request" });
-    store.addLabel({
+    store.evalLabels.add({
       id: `l_${i}`,
       taskId: id,
       rubric: "covers-request",
@@ -139,7 +136,7 @@ describe("calibratedBy", () => {
   it("marks a tile calibrated on agent labels only, and the scorecard says so", () => {
     const db = openDatabase(":memory:");
     const decisions = new SqliteDecisionReader(db);
-    agentCalibrated(db, new SqliteEvals(db, decisions), "writer");
+    agentCalibrated(db, sqliteEvalsRepository(db, decisions), "writer");
     const repos = sqliteEvalsRepository(db, decisions);
     const card = scorecardOf(repos, "writer", profile);
     db.close();
@@ -237,7 +234,7 @@ describe("calibratedBy over HTTP", () => {
     // A second connection to the same file seeds tasks.
     db = openDatabase(join(root, "agents.db"));
     // `researcher` is scored by the writer profile, which has judge dimensions.
-    agentCalibrated(db, store.evals, "researcher");
+    agentCalibrated(db, store, "researcher");
   });
   afterEach(() => {
     db.close();

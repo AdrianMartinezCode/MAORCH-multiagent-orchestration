@@ -6,11 +6,9 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { LIST_LABEL_QUEUE } from "../../../src/features/evals/adapters/in/turn/label.tools.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetLabelQueueSummaryUseCase } from "../../../src/features/evals/queries/get-label-queue-summary/get-label-queue-summary.use-case.ts";
 import type {
   FeatureAction,
@@ -20,11 +18,11 @@ import { judge, rate, seedTask } from "./label-seed.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let evals: SqliteEvals;
+let evals: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
+  evals = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
@@ -189,7 +187,7 @@ describe("list_label_queue: what it returns", () => {
     judge(evals, "t_1", "pass");
     judge(evals, "t_2", "pass");
     rate(db, "t_2", "human", "bad");
-    evals.addLabel({
+    evals.evalLabels.add({
       id: "l_1",
       taskId: "t_1",
       rubric: "overall",
@@ -228,7 +226,7 @@ describe("list_label_queue: what it returns", () => {
 describe("list_label_queue: held-out trials", () => {
   function seedHoldoutTrial() {
     seedTask(db, "t_trial", { by: "evals:e_1" });
-    evals.createRun(run("holdout"));
+    evals.evalRuns.create(run("holdout"));
     judge(evals, "t_trial", "fail", { reason: "secret-pattern missing" });
     // A task below the trial is a trial's task too.
     seedTask(db, "t_sub");
@@ -255,7 +253,7 @@ describe("list_label_queue: held-out trials", () => {
 
   it("still lists a trial of a regression run", () => {
     seedTask(db, "t_trial", { by: "evals:e_1" });
-    evals.createRun(run("regression"));
+    evals.evalRuns.create(run("regression"));
     judge(evals, "t_trial", "fail");
     expect(queue().total).toBe(1);
   });

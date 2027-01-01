@@ -7,25 +7,23 @@ import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-de
 import { liveRunsHold } from "../../../src/features/evals/adapters/in/server/recover.ts";
 import { NodeRunProcessGateway } from "../../../src/features/evals/adapters/out/process/node-run-process.gateway.ts";
 import { pidStartedAt } from "../../../src/features/evals/adapters/out/process/pid-started-at.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { RecoverEvalRunsCommand } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.command.ts";
 import { RecoverEvalRunsUseCase } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.use-case.ts";
 import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
-import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { CountLiveRunsUseCase } from "../../../src/features/evals/queries/count-live-runs/count-live-runs.use-case.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 let repos: ReturnType<typeof sqliteEvalsRepository>;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
@@ -79,17 +77,17 @@ const RUN_START = Date.parse("2026-12-19T10:00:00.000Z");
 
 describe("marking dead runs", () => {
   it("marks only a running run of this host whose pid is dead", () => {
-    store.createRun(run({ id: "e_dead", pid: DEAD, host: "here" }));
-    store.createRun(run({ id: "e_live", pid: LIVE, host: "here" }));
-    store.createRun(run({ id: "e_other", pid: DEAD, host: "elsewhere" }));
-    store.createRun(run({ id: "e_old" }));
+    store.evalRuns.create(run({ id: "e_dead", pid: DEAD, host: "here" }));
+    store.evalRuns.create(run({ id: "e_live", pid: LIVE, host: "here" }));
+    store.evalRuns.create(run({ id: "e_other", pid: DEAD, host: "elsewhere" }));
+    store.evalRuns.create(run({ id: "e_old" }));
     expect(recover()).toEqual(["e_dead"]);
-    expect(store.getRun("e_dead")).toMatchObject({
+    expect(store.evalRuns.get("e_dead")).toMatchObject({
       status: "interrupted",
       endedAt: new Date(NOW).toISOString(),
     });
     for (const id of ["e_live", "e_other", "e_old"]) {
-      expect(store.getRun(id)).toMatchObject({
+      expect(store.evalRuns.get(id)).toMatchObject({
         status: "running",
         endedAt: null,
       });
@@ -97,7 +95,7 @@ describe("marking dead runs", () => {
   });
 
   it("leaves a finished run alone, even with a dead pid", () => {
-    store.createRun(
+    store.evalRuns.create(
       run({
         id: "e_done",
         pid: DEAD,
@@ -107,16 +105,16 @@ describe("marking dead runs", () => {
       }),
     );
     expect(recover()).toEqual([]);
-    expect(store.getRun("e_done")?.status).toBe("completed");
+    expect(store.evalRuns.get("e_done")?.status).toBe("completed");
   });
 
   it("marks a run with this process's own pid, though it is alive", () => {
-    store.createRun(run({ id: "e_self", pid: proc.pid, host: "here" }));
+    store.evalRuns.create(run({ id: "e_self", pid: proc.pid, host: "here" }));
     expect(recover({ alive: () => true })).toEqual(["e_self"]);
   });
 
   it("marks a run whose live pid started over a minute after it (pid reused)", () => {
-    store.createRun(run({ id: "e_reused", pid: LIVE, host: "here" }));
+    store.evalRuns.create(run({ id: "e_reused", pid: LIVE, host: "here" }));
     expect(recover({ startedAt: () => RUN_START + 61_000 })).toEqual([
       "e_reused",
     ]);
@@ -127,13 +125,13 @@ describe("marking dead runs", () => {
     ["less than a minute after the run", RUN_START + 59_000],
     ["at an unknown time", null],
   ])("leaves a run whose live pid started %s", (_, started) => {
-    store.createRun(run({ id: "e_live", pid: LIVE, host: "here" }));
+    store.evalRuns.create(run({ id: "e_live", pid: LIVE, host: "here" }));
     expect(recover({ startedAt: () => started })).toEqual([]);
-    expect(store.getRun("e_live")?.status).toBe("running");
+    expect(store.evalRuns.get("e_live")?.status).toBe("running");
   });
 
   it("is a no-op the second time", () => {
-    store.createRun(run({ id: "e_dead", pid: DEAD, host: "here" }));
+    store.evalRuns.create(run({ id: "e_dead", pid: DEAD, host: "here" }));
     expect(recover()).toEqual(["e_dead"]);
     expect(recover()).toEqual([]);
   });
@@ -162,12 +160,12 @@ describe("liveRunsHold", () => {
     );
 
   it("counts only the running runs of this process on this host", () => {
-    store.createRun(run({ id: "e_mine", ...here }));
-    store.createRun(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
-    store.createRun(
+    store.evalRuns.create(run({ id: "e_mine", ...here }));
+    store.evalRuns.create(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
+    store.evalRuns.create(
       run({ id: "e_host", ...here, host: `${hostname()}-elsewhere` }),
     );
-    store.createRun(
+    store.evalRuns.create(
       run({
         id: "e_done",
         ...here,
@@ -179,8 +177,8 @@ describe("liveRunsHold", () => {
   });
 
   it("is null when this process has no running run", () => {
-    store.createRun(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
-    store.createRun(run({ id: "e_old" }));
+    store.evalRuns.create(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
+    store.evalRuns.create(run({ id: "e_old" }));
     expect(hold()).toBeNull();
   });
 });

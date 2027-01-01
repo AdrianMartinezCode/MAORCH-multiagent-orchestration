@@ -13,14 +13,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { RecordLabelCommand } from "../../../src/features/evals/commands/record-label/record-label.command.ts";
 import { RecordLabelUseCase } from "../../../src/features/evals/commands/record-label/record-label.use-case.ts";
 import { LabelError } from "../../../src/features/evals/domain/errors/label.error.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import type { RubricRepository } from "../../../src/features/evals/ports/out/rubric.repository.ts";
 import { GetCalibrationQuery } from "../../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
 import { GetCalibrationUseCase } from "../../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
@@ -32,7 +30,7 @@ import { idsIn, judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 type LabelDeps = {
-  store: SqliteEvals;
+  store: EvalsRepository;
   ids: typeof systemIds;
   clock: typeof systemClock;
   hasRubric: (name: string) => boolean;
@@ -72,12 +70,12 @@ const calibrationRows = (rubric?: string) =>
   );
 
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 let deps: LabelDeps;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   deps = {
     store,
     ids: systemIds,
@@ -94,7 +92,7 @@ const label = (
   at: string,
   rubric = "overall",
 ) =>
-  store.addLabel({
+  store.evalLabels.add({
     id: `l_${taskId}_${rubric}_${by}`,
     taskId,
     rubric,
@@ -108,7 +106,7 @@ describe("labels from feedback", () => {
   it("given a task rated good and no label, then overall has one pass by the rater", () => {
     seedTask(db, "t_a");
     rate(db, "t_a", "alice", "good");
-    expect(store.labels("overall")).toEqual([
+    expect(store.evalLabels.list("overall")).toEqual([
       {
         taskId: "t_a",
         rubric: "overall",
@@ -123,25 +121,27 @@ describe("labels from feedback", () => {
   it("given a task rated bad, then the label is a fail", () => {
     seedTask(db, "t_a");
     rate(db, "t_a", "alice", "bad");
-    expect(store.labels("overall").map((l) => l.verdict)).toEqual(["fail"]);
+    expect(store.evalLabels.list("overall").map((l) => l.verdict)).toEqual([
+      "fail",
+    ]);
   });
 
   it("given a task rated mixed, then it has no label", () => {
     seedTask(db, "t_a");
     rate(db, "t_a", "alice", "mixed");
-    expect(store.labels("overall")).toEqual([]);
+    expect(store.evalLabels.list("overall")).toEqual([]);
   });
 
   it("reads the rating the scorecard reads: the requester's, else the latest", () => {
     seedTask(db, "t_a", { by: "alice" });
     rate(db, "t_a", "alice", "bad", "2026-12-19T09:00:00.000Z");
     rate(db, "t_a", "bob", "good", "2026-12-19T09:30:00.000Z");
-    expect(store.taskRating("t_a")).toBe("bad");
-    expect(store.labels("overall")[0]).toMatchObject({
+    expect(store.evalTasks.rating("t_a")).toBe("bad");
+    expect(store.evalLabels.list("overall")[0]).toMatchObject({
       verdict: "fail",
       by: "feedback:alice",
     });
-    expect(store.taskRating("t_none")).toBeNull();
+    expect(store.evalTasks.rating("t_none")).toBeNull();
   });
 
   it("makes a label of a user rating only, not of a model or reaction one (ADR 0172)", () => {
@@ -150,7 +150,9 @@ describe("labels from feedback", () => {
     rate(db, "t_u", "alice", "good", at, "user");
     rate(db, "t_m", "alice", "bad", at, "model");
     rate(db, "t_r", "external:cc", "good", at, "reaction");
-    expect(store.labels("overall").map((l) => l.taskId)).toEqual(["t_u"]);
+    expect(store.evalLabels.list("overall").map((l) => l.taskId)).toEqual([
+      "t_u",
+    ]);
   });
 
   it("takes the user rating for the label when a task has a reaction too", () => {
@@ -164,7 +166,7 @@ describe("labels from feedback", () => {
       "reaction",
     );
     rate(db, "t_a", "alice", "bad", "2026-12-19T08:30:00.000Z", "user");
-    expect(store.labels("overall")[0]).toMatchObject({
+    expect(store.evalLabels.list("overall")[0]).toMatchObject({
       verdict: "fail",
       by: "feedback:alice",
     });
@@ -182,25 +184,25 @@ describe("labels from feedback", () => {
       "reaction",
     );
     rate(db, "t_b", "alice", "bad", "2026-12-19T09:00:00.000Z", "model");
-    expect(store.taskRating("t_a")).toBeNull();
-    expect(store.taskRating("t_b")).toBe("bad");
+    expect(store.evalTasks.rating("t_a")).toBeNull();
+    expect(store.evalTasks.rating("t_b")).toBe("bad");
   });
 
   it("is a label for overall only, never for another rubric", () => {
     seedTask(db, "t_a");
     rate(db, "t_a", "alice", "good");
-    expect(store.labels("covers-request")).toEqual([]);
+    expect(store.evalLabels.list("covers-request")).toEqual([]);
   });
 
   it("is read at query time: a changed rating changes the label", () => {
     seedTask(db, "t_a");
     rate(db, "t_a", "alice", "good", "2026-12-19T09:00:00.000Z");
-    expect(store.labels("overall")[0]?.verdict).toBe("pass");
+    expect(store.evalLabels.list("overall")[0]?.verdict).toBe("pass");
     db.prepare(
       "UPDATE feedback SET rating = 'bad' WHERE task_id = 't_a'",
     ).run();
-    expect(store.labels("overall")[0]?.verdict).toBe("fail");
-    expect(store.labels().length).toBe(1);
+    expect(store.evalLabels.list("overall")[0]?.verdict).toBe("fail");
+    expect(store.evalLabels.list().length).toBe(1);
   });
 });
 
@@ -209,7 +211,7 @@ describe("resolving a label", () => {
     seedTask(db, "t_a");
     rate(db, "t_a", "alice", "bad");
     label("t_a", "pass", "human", "2026-12-19T11:00:00.000Z");
-    const found = store.labels("overall");
+    const found = store.evalLabels.list("overall");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ verdict: "pass", by: "human" });
   });
@@ -218,7 +220,7 @@ describe("resolving a label", () => {
     seedTask(db, "t_a");
     label("t_a", "pass", "human", "2026-12-19T10:00:00.000Z");
     label("t_a", "fail", "eval-auditor", "2026-12-19T12:00:00.000Z");
-    expect(store.labels("overall")[0]).toMatchObject({
+    expect(store.evalLabels.list("overall")[0]).toMatchObject({
       verdict: "pass",
       by: "human",
     });
@@ -229,7 +231,7 @@ describe("resolving a label", () => {
     rate(db, "t_a", "alice", "good");
     label("t_a", "pass", "x", "2026-12-19T10:00:00.000Z");
     label("t_a", "fail", "y", "2026-12-19T12:00:00.000Z");
-    expect(store.labels("overall")[0]).toMatchObject({
+    expect(store.evalLabels.list("overall")[0]).toMatchObject({
       verdict: "fail",
       by: "y",
     });
@@ -239,7 +241,7 @@ describe("resolving a label", () => {
     seedTask(db, "t_a");
     label("t_a", "pass", "human", "2026-12-19T10:00:00.000Z");
     label("t_a", "fail", "human", "2026-12-19T11:00:00.000Z");
-    const found = store.labels("overall");
+    const found = store.evalLabels.list("overall");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({
       verdict: "fail",
@@ -254,7 +256,7 @@ describe("resolving a label", () => {
       `INSERT INTO eval_labels (id, task_id, rubric, verdict, by, split, at)
        VALUES ('l_x', ?, 'overall', 'pass', 'human', 'train', '2026-12-19T10:00:00.000Z')`,
     ).run(id);
-    expect(store.labels("overall")[0]?.split).toBe("dev");
+    expect(store.evalLabels.list("overall")[0]?.split).toBe("dev");
   });
 
   it("without a rubric returns the labels of every rubric", () => {
@@ -262,12 +264,12 @@ describe("resolving a label", () => {
     label("t_a", "pass", "human", "2026-12-19T10:00:00.000Z", "overall");
     label("t_a", "fail", "human", "2026-12-19T10:00:00.000Z", "covers-request");
     expect(
-      store
-        .labels()
+      store.evalLabels
+        .list()
         .map((l) => l.rubric)
         .sort(),
     ).toEqual(["covers-request", "overall"]);
-    expect(store.labels("covers-request")).toHaveLength(1);
+    expect(store.evalLabels.list("covers-request")).toHaveLength(1);
   });
 });
 
@@ -281,7 +283,7 @@ describe("judged items", () => {
     });
     judge(store, "t_a", "pass", { sha: "b".repeat(40) });
     judge(store, "t_a", "pass", { model: "other" });
-    const items = store.judgedItems({});
+    const items = store.judgedItems.items({});
     expect(items).toHaveLength(3);
     const same = items.find(
       (i) => i.rubricSha === SHA && i.judgeModel === MODEL,
@@ -302,7 +304,7 @@ describe("judged items", () => {
     judge(store, "t_a", "pass");
     judge(store, "t_a", "pass", { rubric: "covers-request" });
     judge(store, "t_b", "fail");
-    store.addResult({
+    store.evalRuns.addResult({
       id: "er_code",
       runId: null,
       caseId: "c",
@@ -317,11 +319,11 @@ describe("judged items", () => {
       judgeModel: null,
       resultHash: null,
     });
-    expect(store.judgedItems({})).toHaveLength(3);
-    expect(store.judgedItems({ rubric: "overall" })).toHaveLength(2);
-    expect(store.judgedItems({ taskId: "t_b" })).toHaveLength(1);
+    expect(store.judgedItems.items({})).toHaveLength(3);
+    expect(store.judgedItems.items({ rubric: "overall" })).toHaveLength(2);
+    expect(store.judgedItems.items({ taskId: "t_b" })).toHaveLength(1);
     expect(
-      store.judgedItems({ rubric: "covers-request", taskId: "t_a" }),
+      store.judgedItems.items({ rubric: "covers-request", taskId: "t_a" }),
     ).toHaveLength(1);
   });
 });
@@ -338,7 +340,7 @@ describe("recordLabel", () => {
         by: "human",
       }),
     ).toEqual({ split: "dev" });
-    expect(store.labels("overall")[0]).toMatchObject({
+    expect(store.evalLabels.list("overall")[0]).toMatchObject({
       taskId: id,
       verdict: "fail",
       by: "human",
@@ -361,7 +363,7 @@ describe("recordLabel", () => {
     } catch (e) {
       expect((e as LabelError).field).toBe("task_id");
     }
-    expect(store.labels()).toEqual([]);
+    expect(store.evalLabels.list()).toEqual([]);
   });
 });
 
@@ -576,12 +578,12 @@ describe("cli evals label and calibration", () => {
 
   it("calibration prints a table with rubric, sha, model, n, TPR, TNR, kappa and the flag", async () => {
     const d = openDatabase(dbFile());
-    const s = new SqliteEvals(d, new SqliteDecisionReader(d));
+    const s = sqliteEvalsRepository(d, new SqliteDecisionReader(d));
     const dev = idsIn("dev", 20);
     for (const [i, id] of dev.entries()) {
       seedTask(d, id);
       const real = i < 10 ? "pass" : "fail";
-      s.addLabel({
+      s.evalLabels.add({
         id: `l_${i}`,
         taskId: id,
         rubric: "overall",

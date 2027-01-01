@@ -12,17 +12,15 @@ import type { ChainContext } from "../../../src/core/engine/tool-call/intercepto
 import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
 import type { ListSubtasksQuery } from "../../../src/core/task/queries/list-subtasks/list-subtasks.query.ts";
 import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import type { SqliteLabelJobRepository } from "../../../src/features/evals/adapters/out/sqlite/sqlite-label-job.repository.ts";
 import {
   blobSha,
   splitOf,
 } from "../../../src/features/evals/domain/model/judge.ts";
+import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
 import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
-import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
@@ -36,7 +34,7 @@ const tools = () =>
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let evals: SqliteEvals;
+let evals: EvalsRepository;
 /** The jobs' repository when a test replaces it. */
 let labelJobs: SqliteLabelJobRepository | undefined;
 
@@ -81,7 +79,7 @@ const STEP = "tool('Read',read('/a',none))";
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
+  evals = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   task("t_parent", "lead", {
     input: "PARENTINPUT",
     result: "PARENTRESULT",
@@ -215,7 +213,7 @@ const PASS = {
 };
 
 function job(state: LabelJob["state"] = "working"): void {
-  evals.insertLabelJob({
+  evals.labelJobs.insert({
     id: "lj_1",
     taskId: "t_item",
     rubric: "overall",
@@ -358,7 +356,7 @@ describe("get_label_item", () => {
   });
 
   it("refuses a held-out item", async () => {
-    evals.createRun({
+    evals.evalRuns.create({
       id: "e_h",
       target: "builder",
       suite: "holdout",
@@ -427,7 +425,7 @@ describe("submit_label", () => {
     job();
     expect(await run("SUBMIT_LABEL", { ...PASS, ...over })).toMatch(/^error: /);
     expect(labelRows()).toEqual([]);
-    expect(evals.labelJobByTask("t_label")?.state).toBe("working");
+    expect(evals.labelJobs.byTask("t_label")?.state).toBe("working");
   });
 
   it("writes the label and ends the job of a live item", async () => {
@@ -447,7 +445,7 @@ describe("submit_label", () => {
         model: "opus",
       }),
     ]);
-    expect(evals.labelJobByTask("t_label")).toMatchObject({
+    expect(evals.labelJobs.byTask("t_label")).toMatchObject({
       state: "labelled",
       verdict: "pass",
       rationale: "it works",
@@ -464,7 +462,7 @@ describe("submit_label", () => {
       recorded: true,
       verdict: "unsure",
     });
-    expect(evals.labelJobByTask("t_label")?.state).toBe("unsure");
+    expect(evals.labelJobs.byTask("t_label")?.state).toBe("unsure");
     expect(labelRows()).toEqual([]);
   });
 
@@ -490,7 +488,7 @@ describe("submit_label", () => {
 
   it("does not override a human label", async () => {
     judge(evals, "t_item", "pass");
-    evals.addLabel({
+    evals.evalLabels.add({
       id: "l_h",
       taskId: "t_item",
       rubric: "overall",
@@ -502,7 +500,7 @@ describe("submit_label", () => {
     job();
     await run("SUBMIT_LABEL", PASS);
     expect(labelRows()).toHaveLength(2);
-    expect(evals.labels("overall")).toEqual([
+    expect(evals.evalLabels.list("overall")).toEqual([
       expect.objectContaining({ by: "human", verdict: "fail" }),
     ]);
     const view = builtUseCases().labelling.listLabellingItems.execute(

@@ -114,9 +114,9 @@ describe("POST /api/evals/labels", () => {
 describe("GET /api/evals/labels/queue", () => {
   it("lists judged items without a human label, disagreements first", async () => {
     for (const id of ["t_a", "t_b", "t_c"]) seedTask(db, id);
-    judge(store.evals, "t_a", "pass", { at: "2026-12-19T10:00:00.000Z" });
-    judge(store.evals, "t_b", "fail", { at: "2026-12-19T09:00:00.000Z" });
-    judge(store.evals, "t_c", "pass", { at: "2026-12-19T11:00:00.000Z" });
+    judge(store, "t_a", "pass", { at: "2026-12-19T10:00:00.000Z" });
+    judge(store, "t_b", "fail", { at: "2026-12-19T09:00:00.000Z" });
+    judge(store, "t_c", "pass", { at: "2026-12-19T11:00:00.000Z" });
     rate(db, "t_b", "alice", "good");
     await post({ task_id: "t_c", rubric: "overall", verdict: "pass" });
     const res = await get("/api/evals/labels/queue");
@@ -135,7 +135,7 @@ describe("GET /api/evals/labels/queue", () => {
   it("honours limit and refuses one that is not a whole number above 0", async () => {
     for (const id of ["t_a", "t_b", "t_c"]) {
       seedTask(db, id);
-      judge(store.evals, id, "pass");
+      judge(store, id, "pass");
     }
     const two = (await (
       await get("/api/evals/labels/queue?limit=2")
@@ -176,7 +176,7 @@ describe("GET /api/evals/labels/count", () => {
     const ids = ["t_a", "t_b", "t_c", "t_d", "t_e", "t_f"];
     for (const id of ids) {
       seedTask(db, id);
-      judge(store.evals, id, "pass");
+      judge(store, id, "pass");
     }
     label("l_1", "t_a", "human");
     label("l_2", "t_b", "human");
@@ -215,7 +215,7 @@ describe("GET /api/evals/labels/count", () => {
     db.transaction(() => {
       for (let i = 0; i < WAITING; i++) seedTask(db, `t_many_${i}`);
     })();
-    for (let i = 0; i < WAITING; i++) judge(store.evals, `t_many_${i}`, "pass");
+    for (let i = 0; i < WAITING; i++) judge(store, `t_many_${i}`, "pass");
     expect(await count()).toBe(WAITING);
   });
 });
@@ -224,7 +224,7 @@ describe("GET /api/evals/calibration", () => {
   function twenty() {
     for (const [i, id] of idsIn("dev", 20).entries()) {
       seedTask(db, id);
-      judge(store.evals, id, i < 10 ? "pass" : "fail");
+      judge(store, id, i < 10 ? "pass" : "fail");
       // The human disagrees with the judge on two of them.
       const real =
         i === 0 ? "fail" : i === 10 ? "pass" : i < 10 ? "pass" : "fail";

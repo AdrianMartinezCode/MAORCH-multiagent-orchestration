@@ -14,11 +14,12 @@ import type { ChainContext } from "../../../src/core/engine/tool-call/intercepto
 import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-task-chain.port.ts";
 import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/in/turn/item.tools.ts";
 import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { parseItemRef } from "../../../src/features/evals/domain/model/eval-item.ts";
 import { judgesEvals } from "../../../src/features/evals/domain/model/eval-role.ts";
 import type { EvalItem } from "../../../src/features/evals/domain/model/judge.ts";
 import { blobSha } from "../../../src/features/evals/domain/model/judge.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
 
@@ -27,11 +28,11 @@ const NOW = "2026-12-19T10:00:00.000Z";
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let evals: SqliteEvals;
+let evals: EvalsRepository;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
+  evals = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
@@ -98,7 +99,7 @@ function ctx(): ChainContext {
         >;
       },
     },
-    evals,
+    evals.evalTasks,
     new FsRubricRepository(repo),
     findAgent,
   );
@@ -125,7 +126,7 @@ describe("trajectory of a task (the gate traces' read)", () => {
     );
     call("t_1", "send_message", "send(lead)", "allow", "r3");
     call("t_2", "tool:Read", null, "allow", "other-task");
-    expect(evals.trajectory("task:t_1")).toEqual([
+    expect(evals.evalTasks.trajectory("task:t_1")).toEqual([
       {
         tool: "tool:Read",
         args: "tool('Read',read('/a',none))",
@@ -150,7 +151,7 @@ describe("trajectory of a task (the gate traces' read)", () => {
   it("leaves the turn checks out: they are not tool calls", () => {
     task("t_1");
     call("t_1", "turn", "turn", "allow", "turn_limit/1");
-    expect(evals.trajectory("task:t_1")).toEqual([]);
+    expect(evals.evalTasks.trajectory("task:t_1")).toEqual([]);
   });
 
   it("shows the arguments of an old row with no action_term", () => {
@@ -159,7 +160,7 @@ describe("trajectory of a task (the gate traces' read)", () => {
     const bash = '{"command":"git diff"}';
     call("t_1", "tool:Read", null, "allow", "r1", read);
     call("t_1", "tool:Bash", null, "allow", "r2", bash);
-    expect(evals.trajectory("task:t_1").map((s) => s.args)).toEqual([
+    expect(evals.evalTasks.trajectory("task:t_1").map((s) => s.args)).toEqual([
       read,
       bash,
     ]);
@@ -176,7 +177,7 @@ describe("trajectory of a task (the gate traces' read)", () => {
       "r1",
       JSON.stringify({ file_path: "a.ts", content }),
     );
-    const [step] = evals.trajectory("task:t_1");
+    const [step] = evals.evalTasks.trajectory("task:t_1");
     expect(step?.args).toBe('{"file_path":"a.ts","content":"1840 chars"}');
     expect(step?.args).not.toContain("secretSauce");
   });

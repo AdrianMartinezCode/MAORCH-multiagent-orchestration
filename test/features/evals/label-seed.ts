@@ -2,7 +2,7 @@
 // straight into the tables, and task ids picked by their split.
 import type Database from "better-sqlite3";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
-import type { EvalsStore } from "../../../src/features/evals/ports/store.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 export const SHA = "abcdef1234567890abcdef1234567890abcdef12";
 export const MODEL = "groq-oss";
@@ -54,7 +54,7 @@ export function rate(
 let resultSeq = 0;
 
 export function judge(
-  store: EvalsStore,
+  store: EvalsRepository,
   taskId: string,
   verdict: "pass" | "fail" | "unknown",
   o: {
@@ -66,7 +66,7 @@ export function judge(
   } = {},
 ): void {
   const rubric = o.rubric ?? "overall";
-  store.addResult({
+  store.evalRuns.addResult({
     id: `er_${resultSeq++}`,
     runId: null,
     caseId: "real",

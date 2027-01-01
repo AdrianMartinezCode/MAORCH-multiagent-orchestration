@@ -39,6 +39,7 @@ import {
   GET_SELF_MEASURES,
   SAMPLE_TASKS,
 } from "./adapters/in/turn/scorecard.tools.ts";
+import { sqliteEvalsRepository } from "./adapters/out/sqlite/evals-repositories.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
@@ -47,10 +48,6 @@ import {
   EVALS_MIGRATION_V27,
   EVALS_MIGRATION_V28,
 } from "./adapters/out/sqlite/migration.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "./adapters/out/sqlite/sqlite.ts";
 import {
   EVAL_PROFILE,
   EVAL_PROFILE_TEAM,
@@ -160,13 +157,7 @@ export const evals = defineFeature({
     EVALS_MIGRATION_V27,
     EVALS_MIGRATION_V28,
   ],
-  stores: (db) => {
-    const decisions = new SqliteDecisionReader(db);
-    return {
-      ...sqliteEvalsRepository(db, decisions),
-      evals: new SqliteEvals(db, decisions),
-    };
-  },
+  stores: (db) => sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
   external: EVALS_EXTERNAL,
   routes: evalsRoutes,
   cli: [EVALS_CLI],

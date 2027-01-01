@@ -5,19 +5,19 @@ import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-de
 import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import { parseReport } from "../../../src/features/evals/adapters/in/turn/report.args.ts";
 import { parseCloseReport } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { EVALS_MIGRATION_V24 } from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { CloseReportCommand } from "../../../src/features/evals/commands/close-report/close-report.command.ts";
 import { CloseReportUseCase } from "../../../src/features/evals/commands/close-report/close-report.use-case.ts";
 import { OpenReportCommand } from "../../../src/features/evals/commands/open-report/open-report.command.ts";
 import { OpenReportUseCase } from "../../../src/features/evals/commands/open-report/open-report.use-case.ts";
 import { NoInvestigatorError } from "../../../src/features/evals/domain/errors/no-investigator.error.ts";
-import type { ReportInput } from "../../../src/features/evals/domain/model/report.ts";
+import type {
+  ReportInput,
+  Report as ReportRecord,
+} from "../../../src/features/evals/domain/model/report.ts";
 import { reportView } from "../../../src/features/evals/domain/model/report-view.ts";
-import type { ReportRecord } from "../../../src/features/evals/ports/store.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 type ReportDeps = ReturnType<typeof sqliteEvalsRepository> & {
   ids: { uuid: () => string };
@@ -92,7 +92,7 @@ const closeReport = (
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 let now = Date.parse("2026-12-19T10:00:00.000Z");
 let n = 0;
 const starts: ReportRecord[] = [];
@@ -144,7 +144,7 @@ const task = (
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   now = Date.parse("2026-12-19T10:00:00.000Z");
   n = 0;
   starts.length = 0;
@@ -223,7 +223,7 @@ describe("openReport", () => {
     expect(r.report.status).toBe("open");
     expect(r.report.id).toMatch(/^rp_/);
     expect(starts).toEqual([]);
-    expect(store.getReport(r.report.id)).toMatchObject({
+    expect(store.evalReports.get(r.report.id)).toMatchObject({
       target: "builder",
       kind: "suspicious",
       reporter: "human",
@@ -238,7 +238,7 @@ describe("openReport", () => {
     expect(r.outcome).toBe("investigating");
     expect(starts).toHaveLength(1);
     expect(starts[0]?.id).toBe(r.report.id);
-    expect(store.getReport(r.report.id)).toMatchObject({
+    expect(store.evalReports.get(r.report.id)).toMatchObject({
       status: "investigating",
       investigationTask: "t_inv1",
     });
@@ -258,7 +258,7 @@ describe("openReport", () => {
     if ("error" in first || "error" in second) throw new Error("refused");
     expect(second.outcome).toBe("joined");
     expect(starts).toHaveLength(1);
-    expect(store.getReport(second.report.id)).toMatchObject({
+    expect(store.evalReports.get(second.report.id)).toMatchObject({
       status: "investigating",
       investigationTask: "t_inv1",
     });
@@ -282,10 +282,10 @@ describe("openReport", () => {
       if ("error" in first || "error" in second) throw new Error("refused");
       expect(second.outcome).toBe("investigating");
       expect(starts).toHaveLength(2);
-      expect(store.getReport(second.report.id)?.investigationTask).toBe(
+      expect(store.evalReports.get(second.report.id)?.investigationTask).toBe(
         "t_inv2",
       );
-      expect(store.getReport(first.report.id)).toMatchObject({
+      expect(store.evalReports.get(first.report.id)).toMatchObject({
         status: "investigating",
         investigationTask: "t_inv2",
       });
@@ -307,7 +307,7 @@ describe("openReport", () => {
     if ("error" in first || "error" in second) throw new Error("refused");
     expect(second.outcome).toBe("investigating");
     expect(starts).toHaveLength(1);
-    expect(store.getReport(first.report.id)).toMatchObject({
+    expect(store.evalReports.get(first.report.id)).toMatchObject({
       status: "investigating",
       investigationTask: "t_inv1",
     });
@@ -330,7 +330,7 @@ describe("openReport", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.outcome).toBe("opened");
     expect(r.startError).toBe("no budget");
-    expect(store.getReport(r.report.id)?.status).toBe("open");
+    expect(store.evalReports.get(r.report.id)?.status).toBe("open");
   });
 
   it("refuses a task requested by an eval run, also higher up its tree", () => {
@@ -340,7 +340,7 @@ describe("openReport", () => {
       const r = openReport(deps(), input({ tasks: [id] }));
       expect(r).toHaveProperty("error");
     }
-    expect(store.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("refuses a report from a task of an eval trial", () => {
@@ -376,7 +376,7 @@ describe("openReport", () => {
       }),
     );
     if ("error" in r) throw new Error(r.error);
-    expect(store.getReport(r.report.id)).toMatchObject({
+    expect(store.evalReports.get(r.report.id)).toMatchObject({
       tasks: ["t_1", "t_2"],
       reporter: "reviewer",
       expected: "it asks first",
@@ -384,10 +384,10 @@ describe("openReport", () => {
       fromTask: "t_1",
       replyThread: "task:t_1",
     });
-    expect(store.reportsFromTask("t_1").map((x) => x.id)).toEqual([
+    expect(store.evalReports.fromTask("t_1").map((x) => x.id)).toEqual([
       r.report.id,
     ]);
-    expect(store.reportsFromTask("t_2")).toEqual([]);
+    expect(store.evalReports.fromTask("t_2")).toEqual([]);
   });
 });
 
@@ -414,7 +414,7 @@ describe("closeReport", () => {
     const closed = closeReport(deps(), { ...verdict, reportId: b.report.id });
     expect(closed).toEqual({ closed: [a.report.id, b.report.id].sort() });
     for (const id of [a.report.id, b.report.id]) {
-      expect(store.getReport(id)).toMatchObject({
+      expect(store.evalReports.get(id)).toMatchObject({
         status: "closed",
         verdict: "one-off",
         summary: "a flaky tool",
@@ -435,7 +435,7 @@ describe("closeReport", () => {
         deps(),
         input({ kind: "bug", reporter, replyThread: "task:x" }),
       );
-      const open = store.reports({ status: "investigating" })[0];
+      const open = store.evalReports.list({ status: "investigating" })[0];
       closeReport(deps(), { ...verdict, reportId: open?.id ?? "" });
     }
     expect(delivered).toEqual([]);
@@ -451,11 +451,11 @@ describe("closeReport", () => {
     expect(
       closeReport(deps(), { ...base, verdict: "one-off", severity: "high" }),
     ).toHaveProperty("error");
-    expect(store.getReport(r.report.id)?.status).toBe("investigating");
+    expect(store.evalReports.get(r.report.id)?.status).toBe("investigating");
     expect(
       closeReport(deps(), { ...base, verdict: "confirmed", severity: "high" }),
     ).toEqual({ closed: [r.report.id] });
-    expect(store.getReport(r.report.id)).toMatchObject({
+    expect(store.evalReports.get(r.report.id)).toMatchObject({
       verdict: "confirmed",
       severity: "high",
     });
@@ -483,7 +483,7 @@ describe("closeReport", () => {
     expect(closeReport(deps(), { ...verdict, reportId: a.report.id })).toEqual({
       closed: [a.report.id],
     });
-    expect(store.getReport(b.report.id)?.status).toBe("open");
+    expect(store.evalReports.get(b.report.id)?.status).toBe("open");
   });
 });
 
@@ -525,30 +525,30 @@ describe("store reads", () => {
       input({ target: "reviewer", reporter: "external:t" }),
     );
     if ("error" in a || "error" in b) throw new Error("refused");
-    expect(store.reports({}).map((r) => r.id)).toEqual([
+    expect(store.evalReports.list({}).map((r) => r.id)).toEqual([
       b.report.id,
       a.report.id,
     ]);
-    expect(store.reports({ target: "reviewer" }).map((r) => r.id)).toEqual([
-      b.report.id,
-    ]);
-    expect(store.reports({ reporter: "system" }).map((r) => r.id)).toEqual([
-      a.report.id,
-    ]);
-    expect(store.reports({ status: "closed" })).toEqual([]);
-    expect(store.reports({ limit: 1 })).toHaveLength(1);
-    expect(store.signalSeen("bad:2026-W50", "2026-12-12T00:00:00.000Z")).toBe(
-      true,
-    );
-    expect(store.signalSeen("bad:2026-W50", "2026-12-20T00:00:00.000Z")).toBe(
-      false,
-    );
-    expect(store.signalSeen("bad:other", "2026-12-12T00:00:00.000Z")).toBe(
-      false,
-    );
     expect(
-      store
-        .reportsSince("builder", "2026-12-12T00:00:00.000Z")
+      store.evalReports.list({ target: "reviewer" }).map((r) => r.id),
+    ).toEqual([b.report.id]);
+    expect(
+      store.evalReports.list({ reporter: "system" }).map((r) => r.id),
+    ).toEqual([a.report.id]);
+    expect(store.evalReports.list({ status: "closed" })).toEqual([]);
+    expect(store.evalReports.list({ limit: 1 })).toHaveLength(1);
+    expect(
+      store.evalReports.signalSeen("bad:2026-W50", "2026-12-12T00:00:00.000Z"),
+    ).toBe(true);
+    expect(
+      store.evalReports.signalSeen("bad:2026-W50", "2026-12-20T00:00:00.000Z"),
+    ).toBe(false);
+    expect(
+      store.evalReports.signalSeen("bad:other", "2026-12-12T00:00:00.000Z"),
+    ).toBe(false);
+    expect(
+      store.evalReports
+        .since("builder", "2026-12-12T00:00:00.000Z")
         .map((r) => r.id),
     ).toEqual([a.report.id]);
   });
@@ -558,7 +558,9 @@ describe("reportView", () => {
   it("shapes a record for the API", () => {
     const r = openReport(deps(), input({ kind: "bug", expected: "stop" }));
     if ("error" in r) throw new Error("refused");
-    expect(reportView(store.getReport(r.report.id) as ReportRecord)).toEqual({
+    expect(
+      reportView(store.evalReports.get(r.report.id) as ReportRecord),
+    ).toEqual({
       id: r.report.id,
       target: "builder",
       tasks: [],
@@ -578,7 +580,7 @@ describe("reportView", () => {
       summary: "fix it",
     });
     expect(
-      reportView(store.getReport(r.report.id) as ReportRecord).verdict,
+      reportView(store.evalReports.get(r.report.id) as ReportRecord).verdict,
     ).toEqual({
       verdict: "confirmed",
       severity: "medium",

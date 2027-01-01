@@ -167,7 +167,7 @@ export function seed(
 export function queue(...ids: string[]) {
   ids.forEach((id, i) => {
     seed(id);
-    judge(store.evals, id, "fail", { at: `2026-12-19T1${i}:00:00.000Z` });
+    judge(store, id, "fail", { at: `2026-12-19T1${i}:00:00.000Z` });
   });
 }
 export const settings = (patch: object = {}) =>
@@ -213,5 +213,5 @@ export function holdOut(taskId: string) {
     host: null,
   });
   seed(taskId, { by: "evals:e_h" });
-  judge(store.evals, taskId, "fail");
+  judge(store, taskId, "fail");
 }
