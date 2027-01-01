@@ -1,5 +1,6 @@
 // `memory [<agent>]`: one count line per agent, or one agent's topics in every
 // scope (ADR 0125).
+import { AgentNotFoundError } from "../../../../../core/agent/domain/errors/agent-not-found.error.ts";
 import { ListAgentListingsQuery } from "../../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import type { MemoryTopicView } from "../../../domain/model/agent-memory.ts";
@@ -32,7 +33,7 @@ export function getAgentMemoryCli(
     return;
   }
   const found = agents.find((a) => a.id === agent);
-  if (!found) throw new Error(`no agent '${agent}'`);
+  if (!found) throw new AgentNotFoundError(`no agent '${agent}'`);
   const v = viewOf(found.id, found.dir);
   if (ctx.json) {
     ctx.out(JSON.stringify(v, null, 2));

@@ -8,7 +8,8 @@ export class UntrustPluginUseCase implements UntrustPluginPort {
   constructor(private readonly registry: PluginEntryRepository) {}
 
   execute({ id }: UntrustPluginCommand): void {
-    const entry = { ...entryOf(this.registry.read(), id), trustedHash: "" };
-    this.registry.write(withEntry(this.registry.read(), entry));
+    const entries = this.registry.read();
+    const entry = { ...entryOf(entries, id), trustedHash: "" };
+    this.registry.write(withEntry(entries, entry));
   }
 }

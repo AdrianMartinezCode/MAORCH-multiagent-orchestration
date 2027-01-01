@@ -6,7 +6,7 @@ import {
   PLUGIN_ID,
   RESERVED_PLUGIN_IDS,
 } from "../../../../core/plugin/domain/model/plugin-manifest.ts";
-import { PluginError } from "../errors/plugin.error.ts";
+import { BadManifestError } from "../errors/bad-manifest.error.ts";
 
 /** A file as a path below `.agentbus/` (`/`-separated) and its text. */
 export type TemplateFile = { path: string; content: string };
@@ -21,10 +21,7 @@ export type Scaffold = {
 
 export function requireAbsoluteRepo(repo: string): void {
   if (isAbsolute(repo)) return;
-  throw new PluginError(
-    "bad_manifest",
-    `repo must be an absolute path, got '${repo}'`,
-  );
+  throw new BadManifestError(`repo must be an absolute path, got '${repo}'`);
 }
 
 /** The template's files for `repo`, by absolute path. */
@@ -50,24 +47,22 @@ const AGENT_NAME = /^[a-z0-9-]{1,32}$/;
 /** The id and agent names a request may use, or a refusal naming the problem. */
 export function checkScaffoldRequest(req: { id: string; agents: string[] }) {
   if (!PLUGIN_ID.test(req.id)) {
-    throw new PluginError(
-      "bad_manifest",
+    throw new BadManifestError(
       `id '${req.id}' must be 1 to 32 characters of a-z, 0-9 and -`,
     );
   }
   if ((RESERVED_PLUGIN_IDS as readonly string[]).includes(req.id)) {
-    throw new PluginError("bad_manifest", `id '${req.id}' is reserved`);
+    throw new BadManifestError(`id '${req.id}' is reserved`);
   }
   for (const a of req.agents) {
     if (!AGENT_NAME.test(a)) {
-      throw new PluginError(
-        "bad_manifest",
+      throw new BadManifestError(
         `agent name '${a}' must be 1 to 32 characters of a-z, 0-9 and -`,
       );
     }
   }
   if (new Set(req.agents).size !== req.agents.length) {
-    throw new PluginError("bad_manifest", "agent names must be different");
+    throw new BadManifestError("agent names must be different");
   }
 }
 

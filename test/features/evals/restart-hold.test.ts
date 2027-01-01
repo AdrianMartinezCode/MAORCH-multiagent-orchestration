@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { restart } from "../../../src/adapters/out/system/self-update.ts";
+import { ListSubtasksUseCase } from "../../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { run } from "../../../src/main/run.ts";
 import { workflowModule } from "../../../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
@@ -42,6 +43,7 @@ describe("server start", () => {
           ...projectDeps(fsProject(agents)),
           features: featuresApi({ store, project: fsProject(agents) }),
           workflowViews: workflowModule({
+            listSubtasks: new ListSubtasksUseCase(store.tasks),
             store,
             ...projectDeps(fsProject(agents)),
           }),

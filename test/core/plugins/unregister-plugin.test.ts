@@ -4,7 +4,8 @@ import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-t
 import { ListTasksQuery } from "../../../src/core/task/queries/list-tasks/list-tasks.query.ts";
 import { UnregisterPluginCommand } from "../../../src/features/plugins/commands/unregister-plugin/unregister-plugin.command.ts";
 import { UnregisterPluginUseCase } from "../../../src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts";
-import { PluginError } from "../../../src/features/plugins/domain/errors/plugin.error.ts";
+import { OpenPluginTasksError } from "../../../src/features/plugins/domain/errors/open-plugin-tasks.error.ts";
+import { UnknownPluginError } from "../../../src/features/plugins/domain/errors/unknown-plugin.error.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
@@ -47,30 +48,19 @@ function setup() {
   return { log, entries, list, apply, announce, events, useCase };
 }
 
-function refusal(run: () => void): PluginError {
-  try {
-    run();
-  } catch (e) {
-    if (e instanceof PluginError) return e;
-    throw e;
-  }
-  throw new Error("expected a refusal");
-}
-
 describe("UnregisterPluginUseCase", () => {
   it("refuses an unknown id", () => {
     const s = setup();
     const run = () => s.useCase.execute(new UnregisterPluginCommand("nope"));
-    expect(refusal(run).code).toBe("unknown_plugin");
+    expect(run).toThrow(UnknownPluginError);
     expect(s.log).toEqual([]);
   });
 
   it("refuses while the plugin has open tasks, naming them", () => {
     const s = setup();
     const run = () => s.useCase.execute(new UnregisterPluginCommand("audio"));
-    const err = refusal(run);
-    expect(err.code).toBe("open_tasks");
-    expect(err.tasks).toEqual(["t_open"]);
+    expect(run).toThrow(OpenPluginTasksError);
+    expect(run).toThrow("plugin 'audio' has open tasks: t_open.");
     expect(s.log).toEqual([]);
     expect(s.entries.entries).toHaveLength(1);
   });

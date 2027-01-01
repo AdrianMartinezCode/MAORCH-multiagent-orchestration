@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { RefusedError } from "../../../src/core/shared/refused.error.ts";
+import { LandingGitError } from "../../../src/features/plugins/domain/errors/landing-git.error.ts";
+import { MissingLandingBranchError } from "../../../src/features/plugins/domain/errors/missing-landing-branch.error.ts";
+import { NoLandingWorkspaceError } from "../../../src/features/plugins/domain/errors/no-landing-workspace.error.ts";
 import { FindLandingQuery } from "../../../src/features/plugins/queries/find-landing/find-landing.query.ts";
 import { FindLandingUseCase } from "../../../src/features/plugins/queries/find-landing/find-landing.use-case.ts";
 import { FakeLandingGateway } from "./fakes.ts";
@@ -23,7 +25,7 @@ describe("FindLandingUseCase", () => {
 
   it("refuses a task with no workspace", () => {
     const s = setup();
-    expect(() => s.find(undefined)).toThrow(RefusedError);
+    expect(() => s.find(undefined)).toThrow(NoLandingWorkspaceError);
     expect(() => s.find(undefined)).toThrow(
       "land_plugin needs this task's workspace, and this task has none",
     );
@@ -32,14 +34,14 @@ describe("FindLandingUseCase", () => {
   it("refuses when there is no task branch to name", () => {
     const s = setup();
     s.gateway.noBranch = "no name";
-    expect(() => s.find("/repo")).toThrow(RefusedError);
+    expect(() => s.find("/repo")).toThrow(LandingGitError);
     expect(() => s.find("/repo")).toThrow("land_plugin: no name");
   });
 
   it("refuses a task branch that is missing in the checkout", () => {
     const s = setup();
     s.gateway.sourceHead = undefined;
-    expect(() => s.find("/repo")).toThrow(RefusedError);
+    expect(() => s.find("/repo")).toThrow(MissingLandingBranchError);
     expect(() => s.find("/repo")).toThrow(
       "land_plugin: the caller's task branch 'task/dev/th' is missing in /repo",
     );

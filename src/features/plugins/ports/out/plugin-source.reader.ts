@@ -14,7 +14,7 @@ export interface PluginSourceReader {
   isGitRepo(repo: string): boolean;
   /** Whether `path` lies inside the human's home folder (symlinks resolved). */
   insideHome(path: string): boolean;
-  /** The manifest of the plugin in `<repo>/.agentbus`; throws a `PluginError` when it is missing or does not parse. */
+  /** The manifest of the plugin in `<repo>/.agentbus`; throws `NoManifestError` when it is missing and `BadManifestError` when it does not parse. */
   manifest(repo: string): ManifestInfo;
   /** The code the trust hash pins and its hash. */
   pinned(repo: string): { files: string[]; hash: string };

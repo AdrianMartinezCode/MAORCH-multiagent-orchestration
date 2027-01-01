@@ -1,14 +1,7 @@
 import { expect, it } from "vitest";
 import { GetMemorySectionQuery } from "../../../src/features/memory/queries/get-memory-section/get-memory-section.query.ts";
 import { GetMemorySectionUseCase } from "../../../src/features/memory/queries/get-memory-section/get-memory-section.use-case.ts";
-import {
-  FakePersonalNotes,
-  FakeTopics,
-  noTask,
-  ROLE,
-  spec,
-  topic,
-} from "./fakes.ts";
+import { FakePersonalNotes, FakeTopics, ROLE, spec, topic } from "./fakes.ts";
 
 class SectionTopics extends FakeTopics {
   projectKey(): string {
@@ -21,8 +14,8 @@ const run = (extra: { workspace?: string; claudeMemory?: string }) => {
   topics.put(ROLE, topic("style", ["be short"]));
   const personal = new FakePersonalNotes();
   const agent = { ...spec("a1"), ...extra };
-  const out = new GetMemorySectionUseCase(topics, personal, noTask).execute(
-    new GetMemorySectionQuery(agent, "th", "/mem"),
+  const out = new GetMemorySectionUseCase(topics, personal).execute(
+    new GetMemorySectionQuery(agent, { task: null }, "/mem"),
   );
   return { out, asked: personal.asked };
 };
@@ -43,4 +36,15 @@ it("hides claude notes without claude_memory read", () => {
 
 it("hides claude notes without a repo", () => {
   expect(run({ claudeMemory: "read" }).asked).toEqual([]);
+});
+
+it("has no project outside a turn, even for an agent with a workspace", () => {
+  const personal = new FakePersonalNotes();
+  const topics = new SectionTopics();
+  topics.put(ROLE, topic("style", ["be short"]));
+  const agent = { ...spec("a1"), workspace: "/repo", claudeMemory: "read" };
+  new GetMemorySectionUseCase(topics, personal).execute(
+    new GetMemorySectionQuery(agent, null, "/mem"),
+  );
+  expect(personal.asked).toEqual([]);
 });

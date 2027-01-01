@@ -8,6 +8,7 @@ import type { ListSubtasksQuery } from "../../../src/core/task/queries/list-subt
 import { FeedbackNotFoundError } from "../../../src/features/feedback/domain/errors/feedback-not-found.error.ts";
 import { GetFeedbackDetailsQuery } from "../../../src/features/feedback/queries/get-feedback-details/get-feedback-details.query.ts";
 import { GetFeedbackDetailsUseCase } from "../../../src/features/feedback/queries/get-feedback-details/get-feedback-details.use-case.ts";
+import { ViewFeedbackUseCase } from "../../../src/features/feedback/queries/view-feedback/view-feedback.use-case.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import {
   aTopic,
@@ -34,6 +35,7 @@ const setup = (spec: AgentSpec | null = anAgentSpec()) => {
     new FakePort((_q: FindAgentQuery) => spec),
     tasks.findThreadTask,
     new FakeRatedTopics([aTopic("ci", ["run lint <!-- msg:m_1 -->"])]),
+    new ViewFeedbackUseCase(tasks.findTaskChain),
   );
   const details = (id = "fb_00000001") =>
     useCase.execute(new GetFeedbackDetailsQuery(id, "/mem"));

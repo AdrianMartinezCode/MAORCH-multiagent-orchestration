@@ -16,10 +16,10 @@ import type { FindTaskPlanQuery } from "./find-task-plan.query.ts";
 
 export class FindTaskPlanUseCase implements FindTaskPlanPort {
   constructor(
-    private readonly plans: PlanRepository,
+    private readonly plans: Pick<PlanRepository, "get">,
     private readonly findTaskChain: FindTaskChainPort,
     private readonly listSubtasks: ListSubtasksPort,
-    private readonly workflows: PlanWorkflowReader,
+    private readonly workflows: Pick<PlanWorkflowReader, "find">,
   ) {}
 
   execute({ taskId }: FindTaskPlanQuery): PlanView | null {

@@ -18,7 +18,7 @@ import { stepAgent } from "./plan-progress.ts";
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** The ids of a cycle among `steps`, or undefined when they form a DAG (Kahn's algorithm). */
-export function findCycle(steps: PlanStep[]): string[] | undefined {
+export function findCycle(steps: readonly PlanStep[]): string[] | undefined {
   const ids = new Set(steps.map((s) => s.id));
   const indegree = new Map(steps.map((s) => [s.id, 0]));
   for (const s of steps) {
@@ -43,7 +43,7 @@ export function findCycle(steps: PlanStep[]): string[] | undefined {
 }
 
 /** Every step that depends on `id`, directly or not. */
-function after(steps: PlanStep[], id: string): PlanStep[] {
+function after(steps: readonly PlanStep[], id: string): PlanStep[] {
   const out = new Set<string>();
   const queue = [id];
   while (queue.length > 0) {

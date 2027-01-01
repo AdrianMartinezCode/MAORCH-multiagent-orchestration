@@ -27,14 +27,15 @@ import {
   sourceOf,
   text,
 } from "../../domain/model/feedback-draft.ts";
-import { feedbackView } from "../../domain/model/feedback-view.ts";
 import { handlesFeedback } from "../../domain/model/handles-feedback.ts";
 import { nextStep, triageInput } from "../../domain/model/triage-request.ts";
 import type {
   GiveFeedbackPort,
   GivenFeedback,
 } from "../../ports/in/give-feedback.port.ts";
+import type { ViewFeedbackPort } from "../../ports/in/view-feedback.port.ts";
 import type { FeedbackRepository } from "../../ports/out/feedback.repository.ts";
+import { ViewFeedbackQuery } from "../../queries/view-feedback/view-feedback.query.ts";
 import type { GiveFeedbackCommand } from "./give-feedback.command.ts";
 
 export class GiveFeedbackUseCase implements GiveFeedbackPort {
@@ -49,6 +50,7 @@ export class GiveFeedbackUseCase implements GiveFeedbackPort {
     private readonly createTask: CreateTaskPort,
     private readonly recordTaskEvent: RecordTaskEventPort,
     private readonly unitOfWork: UnitOfWork,
+    private readonly viewFeedback: ViewFeedbackPort,
   ) {}
 
   async execute({
@@ -130,6 +132,7 @@ export class GiveFeedbackUseCase implements GiveFeedbackPort {
   }
 
   private answer(f: Feedback, next: string): GivenFeedback {
-    return { feedback: feedbackView(f, this.triageOf(f)), next };
+    const view = this.viewFeedback.execute(new ViewFeedbackQuery(f));
+    return { feedback: view, next };
   }
 }

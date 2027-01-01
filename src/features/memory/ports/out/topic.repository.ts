@@ -9,8 +9,8 @@ export interface TopicRepository {
   readTopic(dir: string, name: string): Topic | null;
   /** Every topic in a scope folder, sorted by name; a broken file is left out. */
   listTopics(dir: string | null): Topic[];
-  /** Writes a topic and sets `modified`; with no notes left the file is deleted. */
-  writeTopic(dir: string, topic: Topic, now?: Date): void;
+  /** Writes a topic with `modified` set to `now`; with no notes left the file is deleted. */
+  writeTopic(dir: string, topic: Topic, now: Date): void;
   /** `agents/<id>/memory/MEMORY.md` as the read-only, always-loaded `legacy` topic. */
   readLegacy(agentDir: string): Topic | null;
   /** The text of a legacy MEMORY.md, or null when the file does not exist. */

@@ -10,6 +10,7 @@ import { knownRepos } from "../../domain/model/memory-import.ts";
 import {
   groupOverview,
   type MemoryOverview,
+  overviewRepos,
 } from "../../domain/model/memory-overview.ts";
 import type { GetAgentMemoryPort } from "../../ports/in/get-agent-memory.port.ts";
 import type { GetMemoryOverviewPort } from "../../ports/in/get-memory-overview.port.ts";
@@ -38,17 +39,24 @@ export class GetMemoryOverviewUseCase implements GetMemoryOverviewPort {
     const tasks = this.listRecentTasks.execute(
       new ListRecentTasksQuery(MANY_TASKS),
     );
+    const views = agents.map((a) => ({
+      id: a.id,
+      view: this.getAgentMemory.execute(
+        new GetAgentMemoryQuery(root, a.id, a.dir),
+      ),
+    }));
+    const repos = knownRepos(tasks, agents);
     return groupOverview({
       root,
       claudeDir: this.personalNotes.projectsDir,
-      agents: agents.map((a) => ({
-        id: a.id,
-        view: this.getAgentMemory.execute(
-          new GetAgentMemoryQuery(root, a.id, a.dir),
-        ),
-      })),
-      repos: knownRepos(tasks, agents),
-      notesFor: (repo) => this.personalNotes.notesFor(repo),
+      agents: views,
+      repos,
+      claude: new Map(
+        overviewRepos(views, repos).map((repo) => [
+          repo,
+          this.personalNotes.notesFor(repo),
+        ]),
+      ),
     });
   }
 }

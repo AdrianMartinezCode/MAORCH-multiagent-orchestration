@@ -12,8 +12,9 @@ export class DisablePluginUseCase implements DisablePluginPort {
   constructor(private readonly registry: PluginEntryRepository) {}
 
   execute({ id }: DisablePluginCommand): PluginEntry {
-    const entry = { ...entryOf(this.registry.read(), id), enabled: false };
-    this.registry.write(withEntry(this.registry.read(), entry));
+    const entries = this.registry.read();
+    const entry = { ...entryOf(entries, id), enabled: false };
+    this.registry.write(withEntry(entries, entry));
     return entry;
   }
 }

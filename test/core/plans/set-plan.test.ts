@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CheckAgentExistsPort } from "../../../src/core/agent/ports/in/check-agent-exists.port.ts";
+import { readDraft } from "../../../src/features/plans/adapters/in/turn/plan.args.ts";
 import { SetPlanCommand } from "../../../src/features/plans/commands/set-plan/set-plan.command.ts";
 import { SetPlanUseCase } from "../../../src/features/plans/commands/set-plan/set-plan.use-case.ts";
 import { InvalidPlanError } from "../../../src/features/plans/domain/errors/invalid-plan.error.ts";
+import { systemClock } from "../../clock.ts";
 import { settings, world } from "./fakes.ts";
 
 const draft = {
@@ -22,11 +24,17 @@ function setup() {
     w.listSubtasks,
     w.recordTaskEvent,
     agentExists,
+    { run: (work) => work() },
+    systemClock,
   );
-  const set = (args: Record<string, unknown>) =>
-    useCase.execute(
-      new SetPlanCommand("t_root", "ship", settings, "lead", args),
+  // As the tool does: read the arguments, then ask the use case.
+  const set = (args: Record<string, unknown>) => {
+    const read = readDraft(args);
+    if ("errors" in read) throw new InvalidPlanError(read.errors);
+    return useCase.execute(
+      new SetPlanCommand("t_root", "ship", settings, "lead", read.draft),
     );
+  };
   return { ...w, set };
 }
 

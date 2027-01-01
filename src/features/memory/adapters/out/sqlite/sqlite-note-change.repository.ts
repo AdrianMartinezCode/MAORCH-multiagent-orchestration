@@ -1,8 +1,6 @@
 // Changes outside sessions proposed to agents' notes (ADR 0169): one row each,
 // decided once by the human.
-import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
-import { now } from "../../../../../adapters/out/sqlite/rows.ts";
 import type {
   ChangeOp,
   ChangeStatus,
@@ -47,14 +45,11 @@ const toChange = (r: ChangeRow): MemoryChange => ({
   reason: r.reason,
 });
 
-export const newChangeId = () => `mc_${randomBytes(4).toString("hex")}`;
-
 export class SqliteNoteChangeRepository implements NoteChangeRepository {
   constructor(private readonly db: Database.Database) {}
 
   propose(c: NewMemoryChange): MemoryChange {
-    const id = newChangeId();
-    const at = now();
+    const { id, proposedAt: at } = c;
     this.db.transaction(() => {
       this.db
         .prepare(
@@ -108,13 +103,14 @@ export class SqliteNoteChangeRepository implements NoteChangeRepository {
     id: string,
     status: Exclude<ChangeStatus, "pending">,
     by: string,
+    at: string,
     reason?: string,
   ): MemoryChange {
     this.db
       .prepare(
         "UPDATE memory_changes SET status = ?, decided_by = ?, decided_at = ?, reason = ? WHERE id = ?",
       )
-      .run(status, by, now(), reason ?? null, id);
+      .run(status, by, at, reason ?? null, id);
     return this.must(id);
   }
 

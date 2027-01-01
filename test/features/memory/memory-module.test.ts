@@ -76,7 +76,7 @@ describe("featureUseCases().memory", () => {
       new ListNotesQuery(memoryRoot, "builder"),
     );
     expect(found?.note).toMatchObject({
-      origin_task: "t_1",
+      originTask: "t_1",
       created: "2027-01-01T00:00:00.000Z",
     });
   });

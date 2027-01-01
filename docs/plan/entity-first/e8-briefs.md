@@ -126,3 +126,55 @@ After slice 2. Check first that `src/features/memory/adapters/in/turn/memory.too
 Leave `src/features/{plans,plugins,evals}` alone, except an evals import of a file you moved.
 
 Tests to run: `test/feedback*.test.ts`, `test/features/feedback*`, `test/core/feedback`, `test/core/memory`, `test/memory-external.test.ts`, `test/chain/{golden,pep-coverage}.test.ts`, `test/gate.cases.ts`'s suite, `test/features/evals/feedback-hints.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`.
+
+## E8 fixes, part A: plans, workflows, plugins
+
+From the standards review. Check first that `src/features/plugins/adapters/in/turn/plugin.tools.ts` exists; if not, you are on a wrong base: stop and say so. Every text, status and order of checks stays.
+
+1. **Plans.**
+   - `set-plan`, `answer-plan` and `mark-plan-step` write the plan and its event in one `UnitOfWork.run`.
+   - The commands carry typed data. Reading the raw arguments (`readDraft` and its helpers, `depends_on`, a step's `status`) goes to `adapters/in/turn/plan.args.ts`. Where today's answer lists the problems of the draft's shape and of its rules together, it still does.
+   - The new version is decided in the domain from the last one (`Plan.revise` or the like: version number, time, whether an approval carries over); `SqlitePlanRepository` only stores it. The time comes from `Clock`.
+   - `plan.tools.ts` catches a `DomainError` only, and does not load the workflow: that is behind `get-plan`. An unreadable workflow folder keeps today's text.
+   - The types of `plan.ts` are `readonly`. Each use case takes `Pick<PlanRepository, ...>` of what it calls. `AdaptiveWorkflowKindReader` becomes `SqliteAdaptiveWorkflowKindReader`.
+2. **Workflows.**
+   - `read-workflow` throws a `DomainError` per refusal and the tool writes `error: ...`; no `catch` that turns a bug into text.
+   - In `workflow-listing.ts` no function takes a `load`: the caller reads the folders, or why one is broken, and passes that. Its types are `readonly`.
+   - `ListSubtasksUseCase` is built once, in `task-lifecycle.module.ts`, and passed to `workflow.module.ts`. Look for any other use case built twice in `src/main` and do the same.
+3. **Plugins.**
+   - One `DomainError` per file in `domain/errors/`, one class per reason, in place of the nine in `PluginError`; each with today's text and kind. A common base class stays only if a caller catches it. The landing refusals get their own instead of `RefusedError`.
+   - `scaffold-plugin.cli.ts` throws a `DomainError` for files that exist.
+   - `specs.ts` has no kind in its name: its content goes to `plugin.args.ts`, or to a file named by the standard if that gets long.
+   - `register_plugin`'s `facts` read a repository: a query `list-landed-checkouts` with the rule that is there now.
+   - `plugin.ts` is `readonly`; `land-plugin` takes `Pick<PluginLandingGateway, ...>`. Enable, disable, trust and untrust read the registry once.
+
+Leave `src/features/{memory,feedback,evals}` alone: others are in them.
+
+Tests to run: `test/core/{plans,plugins,workflow}`, `test/features/{plans,plugins,workflows,land}*`, `test/plan*.test.ts`, `test/plugin*.test.ts`, `test/adaptive*.test.ts`, `test/workflow*.test.ts`, `test/verification-loop.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`, `test/chain/golden.test.ts`.
+
+## E8 fixes, part B: memory
+
+After slice 5. Every text, status and order of checks stays.
+
+1. **No function that reads is given to the domain**: `memory-overview.ts` (`notesFor`) and `note-view.ts` (`originOf`) get the notes and the origins already read.
+2. **Entities.** `topic.ts` and `note-change.ts` are `readonly`. `NoteView` has camelCase fields; what the tools show in snake_case is a `...Response` in `adapters/in/mcp`. `SqliteNoteChangeRepository` makes no id and no time, `FsTopicRepository` has no default of `new Date()`: the use case passes them, from `IdGenerator` and `Clock`.
+3. **Rules written once, in `domain/model/`**: whether a change is still pending (confirm and reject both have it), and what a proposed text may be (`propose-note-change`).
+4. **Use cases built once**: `GetAgentMemoryUseCase` and `GetMemorySectionUseCase` in `index.ts`; the unused `getMemorySection` entry goes.
+5. **Errors and edges**: `NoteNotFoundError` in place of `RefusedError` in `read-memory.tool.ts`; a `DomainError` for the unknown agent in `get-agent-memory.cli.ts`; `RejectNoteChangeRequest` with zod for the route, answering today's texts.
+
+6. **Feedback, small**: `adapters/in/mcp/arguments.ts` refuses with a `DomainError` of feedback's own instead of `RefusedError`, with today's text and kind.
+
+Tests to run: `test/core/memory`, `test/memory*.test.ts`, `test/cli-memory*.test.ts`, `test/agent-route-memory.test.ts`, `test/features/memory*`, `test/core/feedback`, `test/contract`, `test/contract-golden.test.ts`.
+
+## E8 fixes, part C: feedback
+
+Every text, status and order of checks stays.
+
+1. **Entity.** `Feedback`, `FeedbackAction` and `NewFeedback` in `domain/model/feedback.ts` are `readonly`, their arrays too.
+2. **Requests.** `GiveFeedbackRequest`, `ListFeedbackRequest` and `ReactionsRequest` in `adapters/in/http/`: a class with a private constructor, a static `parse` that throws `wrongShape(text)` and a `toCommand` or `toQuery`, as `src/adapters/in/http/task/list-tasks.request.ts` does. Every wrong body keeps its exact text, and the first thing wrong is the one named. The ratings and categories of a body are still checked by the use case, after the checks on the task.
+3. **One repository per file**, in `ports/out/` and in `adapters/out/sqlite/`: feedback, reaction settings, reaction reads. Old comments and unused imports go.
+4. **The view is made in one place.** Five use cases find the triage task and pass it to `feedbackView`. Give them one thing that does it, in the feature, named by the standards; if it is a use case, it has a port in `ports/in/` and is built once.
+
+Leave `adapters/in/mcp/arguments.ts` and `src/features/{memory,plans,plugins,evals}` alone: others are in them.
+
+Tests to run: `test/core/feedback`, `test/features/feedback*`, `test/feedback.test.ts`, `test/features/evals/feedback-hints.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`, `test/layers.test.ts`.

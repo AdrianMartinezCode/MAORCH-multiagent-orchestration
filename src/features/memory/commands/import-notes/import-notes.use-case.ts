@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { AgentNotFoundError } from "../../../../core/agent/domain/errors/agent-not-found.error.ts";
 import type { ListAgentListingsPort } from "../../../../core/agent/ports/in/list-agent-listings.port.ts";
 import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
+import type { Clock } from "../../../../core/shared/clock.ts";
 import type { ListRecentTasksPort } from "../../../../core/task/ports/in/list-recent-tasks.port.ts";
 import { ListRecentTasksQuery } from "../../../../core/task/queries/list-recent-tasks/list-recent-tasks.query.ts";
 import { ImportShortfallError } from "../../domain/errors/import-shortfall.error.ts";
@@ -38,6 +39,7 @@ export class ImportNotesUseCase implements ImportNotesPort {
     >,
     private readonly listAgentListings: ListAgentListingsPort,
     private readonly listRecentTasks: ListRecentTasksPort,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({
@@ -91,7 +93,11 @@ export class ImportNotesUseCase implements ImportNotesPort {
   private addImported(dir: string, notes: string[]): number {
     if (notes.length === 0) return 0;
     const existing = this.topics.readTopic(dir, IMPORTED_TOPIC);
-    this.topics.writeTopic(dir, withImported(existing, notes));
+    this.topics.writeTopic(
+      dir,
+      withImported(existing, notes),
+      new Date(this.clock.now()),
+    );
     const after = this.topics.readTopic(dir, IMPORTED_TOPIC)?.notes.length ?? 0;
     return after - (existing?.notes.length ?? 0);
   }

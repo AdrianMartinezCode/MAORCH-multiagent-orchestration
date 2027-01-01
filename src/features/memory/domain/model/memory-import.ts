@@ -60,7 +60,7 @@ const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Which legacy lines of `file` go to which scope. */
 export function planImport(
   file: string,
-  notes: string[],
+  notes: readonly string[],
   keys: Map<string, string>,
 ): ImportPlan {
   const matchers = [...keys].map(([key, path]) => ({

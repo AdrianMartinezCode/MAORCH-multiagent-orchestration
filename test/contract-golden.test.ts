@@ -438,7 +438,12 @@ const reads: Case[] = [
   get("/api/memory/changes", "all", "/api/memory/changes?status=all", {
     setup: async (o) => {
       const made = await propose(o);
-      o.store.memoryChanges.decide(made.id, "rejected", "human");
+      o.store.memoryChanges.decide(
+        made.id,
+        "rejected",
+        "human",
+        new Date().toISOString(),
+      );
     },
   }),
   get("/api/evals/scorecards", "every target", "/api/evals/scorecards", {
@@ -729,7 +734,12 @@ const writes: Case[] = [
   post(apply, "already rejected", onChange("confirm"), {
     setup: async (o) => {
       const made = await propose(o);
-      o.store.memoryChanges.decide(made.id, "rejected", "human");
+      o.store.memoryChanges.decide(
+        made.id,
+        "rejected",
+        "human",
+        new Date().toISOString(),
+      );
     },
   }),
   post(apply, "body ignored [wrong-shape]", onChange("confirm"), {
@@ -746,7 +756,12 @@ const writes: Case[] = [
   post(reject, "already rejected", onChange("reject"), {
     setup: async (o) => {
       const made = await propose(o);
-      o.store.memoryChanges.decide(made.id, "rejected", "human");
+      o.store.memoryChanges.decide(
+        made.id,
+        "rejected",
+        "human",
+        new Date().toISOString(),
+      );
     },
   }),
   post(reject, "[wrong-shape]", onChange("reject"), {

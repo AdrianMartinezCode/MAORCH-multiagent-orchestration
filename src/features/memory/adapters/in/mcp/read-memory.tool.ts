@@ -1,8 +1,9 @@
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
-import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import type { ExternalTool } from "../../../../types.ts";
+import { NoteNotFoundError } from "../../../domain/errors/note-not-found.error.ts";
 import { FindNoteQuery } from "../../../queries/find-note/find-note.query.ts";
 import { AGENT, DATA, NOTE_ID, str } from "./memory.args.ts";
+import { noteResponse } from "./note.response.ts";
 
 export const readMemoryTool: ExternalTool = {
   name: "read_memory",
@@ -22,11 +23,12 @@ export const readMemoryTool: ExternalTool = {
       ),
     );
     if (!found) {
-      throw new RefusedError(
-        `note ${args.note_id} not found in the memory of ${agent}`,
-        "not_found",
-      );
+      // The id as it was sent, not trimmed.
+      throw new NoteNotFoundError(String(args.note_id), agent);
     }
-    return { ...found.note, description: found.topic.description };
+    return {
+      ...noteResponse(found.note),
+      description: found.topic.description,
+    };
   },
 };

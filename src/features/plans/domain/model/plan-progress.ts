@@ -76,7 +76,10 @@ function fromTask(t: Task): StepStatus {
 }
 
 /** The step a subtask's first line names: `step: <id>`, or `file: <template>.md` when one step uses it. */
-function stepOfInput(input: string, steps: PlanStep[]): string | undefined {
+function stepOfInput(
+  input: string,
+  steps: readonly PlanStep[],
+): string | undefined {
   const head = input.split("\n")[0] ?? "";
   const byId = HEAD_STEP.exec(head)?.[1];
   if (byId && steps.some((s) => s.id === byId)) return byId;
@@ -86,7 +89,7 @@ function stepOfInput(input: string, steps: PlanStep[]): string | undefined {
   return named.length === 1 ? named[0]?.id : undefined;
 }
 
-function levels(steps: PlanStep[]): Map<string, number> {
+function levels(steps: readonly PlanStep[]): Map<string, number> {
   const out = new Map<string, number>();
   const visit = (s: PlanStep, depth: number): number => {
     const known = out.get(s.id);
@@ -174,7 +177,7 @@ export function planView(
     version: plan.version,
     size: last?.size ?? "",
     rationale: last?.rationale ?? "",
-    risks: last?.risks ?? [],
+    risks: [...(last?.risks ?? [])],
     approval: plan.approval,
     ...(plan.approvedVersion !== undefined && {
       approvedVersion: plan.approvedVersion,

@@ -7,8 +7,6 @@
 import { resolve } from "node:path";
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
-import { RefusedError } from "../../../../../core/shared/refused.error.ts";
-import { pluginMarks } from "../../../../../core/task/domain/model/task-event.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { LandPluginCommand } from "../../../commands/land-plugin/land-plugin.command.ts";
 import { RegisterPluginCommand } from "../../../commands/register-plugin/register-plugin.command.ts";
@@ -16,21 +14,20 @@ import type { LandArgs } from "../../../domain/model/landing.ts";
 import { managesPlugins } from "../../../domain/model/manages-plugins.ts";
 import { FindLandingQuery } from "../../../queries/find-landing/find-landing.query.ts";
 import { GetPluginFormatQuery } from "../../../queries/get-plugin-format/get-plugin-format.query.ts";
+import { ListLandedCheckoutsQuery } from "../../../queries/list-landed-checkouts/list-landed-checkouts.query.ts";
 import { ListRegisteredPluginsQuery } from "../../../queries/list-registered-plugins/list-registered-plugins.query.ts";
 import { ValidatePluginQuery } from "../../../queries/validate-plugin/validate-plugin.query.ts";
 import {
   absolute,
-  requireRegistry,
-  scaffoldQuery,
-  text,
-  validateTarget,
-} from "../mcp/plugin.args.ts";
-import {
   LIST_PLUGINS_SPEC,
   PLUGIN_FORMAT_SPEC,
+  requireRegistry,
   SCAFFOLD_PLUGIN_SPEC,
+  scaffoldQuery,
+  text,
   VALIDATE_PLUGIN_SPEC,
-} from "../mcp/specs.ts";
+  validateTarget,
+} from "../mcp/plugin.args.ts";
 
 /** One call of a plugin tool. */
 export type PluginAction = {
@@ -120,7 +117,7 @@ function findLanding(
       ),
     );
   } catch (e) {
-    if (e instanceof RefusedError) return { error: e.message };
+    if (e instanceof DomainError) return { error: e.message };
     throw e;
   }
 }
@@ -235,10 +232,8 @@ export const PLUGINS_TOOLS: FeatureTool[] = specs.map((t) => ({
   // landed (ADR 0161): the gate reads the landings the task recorded.
   facts(action, ctx) {
     if (asPlugin(action).op !== "register_plugin" || !ctx.task) return {};
-    const { tasks } = ctx.store;
-    const { landedCheckouts } = pluginMarks(
-      tasks.eventsOfType(ctx.task.id, "plugin.landed"),
-      tasks.eventsOfType(ctx.task.id, "plugin.registered"),
+    const landedCheckouts = ctx.features.plugins.listLandedCheckouts.execute(
+      new ListLandedCheckoutsQuery(ctx.task.id),
     );
     return landedCheckouts ? { landedCheckouts } : {};
   },

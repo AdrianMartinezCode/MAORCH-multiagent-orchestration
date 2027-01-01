@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { FindTaskFeedbackQuery } from "../../../src/features/feedback/queries/find-task-feedback/find-task-feedback.query.ts";
 import { FindTaskFeedbackUseCase } from "../../../src/features/feedback/queries/find-task-feedback/find-task-feedback.use-case.ts";
+import { ViewFeedbackUseCase } from "../../../src/features/feedback/queries/view-feedback/view-feedback.use-case.ts";
 import { doneTask, FakeFeedbackRepository, taskPorts } from "./fakes.ts";
 
 const setup = (task: Task = doneTask()) => {
   const repo = new FakeFeedbackRepository();
   const tasks = taskPorts(task);
-  const useCase = new FindTaskFeedbackUseCase(repo, tasks.findTaskChain);
+  const useCase = new FindTaskFeedbackUseCase(
+    repo,
+    tasks.findTaskChain,
+    new ViewFeedbackUseCase(tasks.findTaskChain),
+  );
   const find = () => useCase.execute(new FindTaskFeedbackQuery("t_1", "human"));
   return { repo, find };
 };

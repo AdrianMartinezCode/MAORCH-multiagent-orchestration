@@ -13,20 +13,19 @@ import {
   readAdaptive,
 } from "../src/core/workflow/domain/model/adaptive-settings.ts";
 import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
+import { readDraft } from "../src/features/plans/adapters/in/turn/plan.args.ts";
 import type { PlanStep } from "../src/features/plans/domain/model/plan.ts";
 import {
   approvalFor,
   checkPlan,
   findCycle,
 } from "../src/features/plans/domain/model/plan-check.ts";
-import {
-  type PlanDraft,
-  readDraft,
-} from "../src/features/plans/domain/model/plan-draft.ts";
+import type { PlanDraft } from "../src/features/plans/domain/model/plan-draft.ts";
 import {
   planView,
   stepStatuses,
 } from "../src/features/plans/domain/model/plan-progress.ts";
+import { addRevision } from "./support/plans.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
@@ -96,7 +95,7 @@ const step = (id: string, template: string, deps: string[] = []): PlanStep => ({
 
 const draft = (
   size: string,
-  steps: PlanStep[],
+  steps: readonly PlanStep[],
   reason?: string,
 ): PlanDraft => ({
   size,
@@ -311,7 +310,8 @@ describe("plan store, revisions and approval", () => {
     expect(approvalFor(draft("small", v1.steps), st)).toEqual({
       approval: "not-required",
     });
-    let plan = store.plans.revise(
+    let plan = addRevision(
+      store.plans,
       t.id,
       "x",
       { ...v1, by: "planner" },
@@ -351,7 +351,7 @@ describe("plan store, revisions and approval", () => {
     expect(checkPlan(v2, ctx({ previous: plan, statuses }))).toEqual([]);
     const carried = approvalFor(v2, st, plan);
     expect(carried).toMatchObject({ approval: "approved", version: 2 });
-    plan = store.plans.revise(t.id, "x", { ...v2, by: "lead" }, carried);
+    plan = addRevision(store.plans, t.id, "x", { ...v2, by: "lead" }, carried);
     expect(plan).toMatchObject({
       version: 2,
       approval: "approved",
@@ -378,7 +378,8 @@ describe("plan store, revisions and approval", () => {
       step("build", "build", ["scout"]),
       step("review", "review", ["build"]),
     ]);
-    store.plans.revise(
+    addRevision(
+      store.plans,
       t.id,
       "x",
       { ...d, by: "lead" },

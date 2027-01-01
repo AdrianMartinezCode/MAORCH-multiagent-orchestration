@@ -13,6 +13,7 @@ import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explai
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
+import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
 import { decideToolUseModule } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
 import {
@@ -26,6 +27,7 @@ import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
   cancellingPorts,
+  chargeTaskApi,
   externalCallerApi,
   messageApi,
   subscriptionsApi,
@@ -70,6 +72,7 @@ export function createApp({
     rulesDir?: string;
     explainedPolicy?: ExplainedActionPolicy;
     ruleReader?: RuleReader;
+    reactionReader?: ReactionReaderGateway;
   }): ReturnType<typeof app> {
   // One bus for both, or what the use cases announce is lost.
   const events = deps.events ?? new EventBus();
@@ -104,13 +107,23 @@ export function createApp({
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       listSubtasks: tasks.listSubtasks,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
       listTasks: tasks.listTasks,
       ...cancellingPorts(deps.store, events),
+      getTask: tasks.getTask,
+      createTask: tasks.createTask,
+      chargeTask: chargeTaskApi(deps.store),
+      listLatestTaskEvents: tasks.listLatestTaskEvents,
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
+      reactionReader: deps.reactionReader,
     }),
     ...entities,
     events,
-    workflowViews: deps.workflowViews ?? workflowModule(entities),
+    workflowViews:
+      deps.workflowViews ??
+      workflowModule({ ...entities, listSubtasks: tasks.listSubtasks }),
     ...agentGateModule({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),

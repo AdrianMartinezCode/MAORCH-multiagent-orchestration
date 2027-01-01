@@ -1,5 +1,5 @@
 // What loading a plugin would say, without registering it.
-import { PluginError } from "../errors/plugin.error.ts";
+import { UnknownPluginError } from "../errors/unknown-plugin.error.ts";
 import type { Inspection, PluginIssue } from "./inspection.ts";
 import { overlapWarnings } from "./overlap.ts";
 import type { Trust } from "./plugin.ts";
@@ -18,8 +18,7 @@ export type Validation = {
 /** A target is a registered id or a folder that is there. */
 export function requireTarget(target: string, known: boolean): void {
   if (known) return;
-  throw new PluginError(
-    "unknown_plugin",
+  throw new UnknownPluginError(
     `'${target}' is neither a registered plugin nor a folder`,
   );
 }

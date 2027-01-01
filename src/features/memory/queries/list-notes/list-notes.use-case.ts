@@ -48,7 +48,7 @@ export class ListNotesUseCase implements ListNotesPort {
         noteViews(at, {
           agent,
           digest: (text) => this.topics.digest(text),
-          originOf: (line) => this.origin(line),
+          origins: this.origins(at.topic.notes),
           pending,
         }).map((v) => ({
           note: v.view,
@@ -83,16 +83,23 @@ export class ListNotesUseCase implements ListNotesPort {
     ];
   }
 
-  /** Where a note of the tag came from: its task and when. */
-  private origin(line: string): NoteOrigin {
-    const none = { task: null, created: null };
-    const tag = noteTag(line);
-    if (!tag) return none;
+  /** Where the notes' tags say they came from: each one's task and when. */
+  private origins(notes: readonly string[]): Map<string, NoteOrigin> {
+    const out = new Map<string, NoteOrigin>();
+    for (const line of notes) {
+      const tag = noteTag(line);
+      const origin = tag === null ? null : this.origin(tag);
+      if (tag !== null && origin) out.set(tag, origin);
+    }
+    return out;
+  }
+
+  private origin(tag: string): NoteOrigin | null {
     if (tag.startsWith("fb_")) {
       const fb = this.feedback?.get(tag);
-      return fb ? { task: fb.taskId, created: fb.createdAt } : none;
+      return fb ? { task: fb.taskId, created: fb.createdAt } : null;
     }
     const msg = this.findMessage.execute(new FindMessageQuery(tag));
-    return msg ? { task: Task.idOf(msg.thread), created: msg.createdAt } : none;
+    return msg ? { task: Task.idOf(msg.thread), created: msg.createdAt } : null;
   }
 }

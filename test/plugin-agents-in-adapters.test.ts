@@ -23,6 +23,7 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
+import { addRevision } from "./support/plans.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 const FIXTURE = join(
@@ -370,7 +371,8 @@ describe("pnpm cli with a registered plugin", () => {
       requestedBy: "human",
       input: "Workflow: audio.flow\n\nAdd a filter",
     });
-    db.plans.revise(
+    addRevision(
+      db.plans,
       task.id,
       "audio.flow",
       {

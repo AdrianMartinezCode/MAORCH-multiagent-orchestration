@@ -24,7 +24,7 @@ import { seedTask } from "./support/seed-task.ts";
 
 /** A disk that keeps only the first note of each topic it writes. */
 class LossyTopicRepository extends FsTopicRepository {
-  override writeTopic(dir: string, topic: Topic, at?: Date) {
+  override writeTopic(dir: string, topic: Topic, at: Date) {
     super.writeTopic(dir, { ...topic, notes: topic.notes.slice(0, 1) }, at);
   }
 }

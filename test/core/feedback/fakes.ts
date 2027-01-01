@@ -17,13 +17,15 @@ import {
   type ReactionSettings,
   type Resolution,
 } from "../../../src/features/feedback/domain/model/feedback-values.ts";
-import type {
-  FeedbackRepository,
-  ReactionReadRepository,
-  ReactionSettingsRepository,
-} from "../../../src/features/feedback/ports/out/feedback.repository.ts";
-import type { RatedTopicsReader } from "../../../src/features/feedback/ports/out/rated-topics.reader.ts";
+import type { FeedbackRepository } from "../../../src/features/feedback/ports/out/feedback.repository.ts";
+import type { ReactionReadRepository } from "../../../src/features/feedback/ports/out/reaction-read.repository.ts";
+import type { ReactionSettingsRepository } from "../../../src/features/feedback/ports/out/reaction-settings.repository.ts";
 import type { Topic } from "../../../src/features/memory/domain/model/topic.ts";
+import type {
+  ListScopeTopicsPort,
+  ScopeTopics,
+} from "../../../src/features/memory/ports/in/list-scope-topics.port.ts";
+import type { ListScopeTopicsQuery } from "../../../src/features/memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import { aTask } from "../fakes/a-task.ts";
 
 export const NOW = Date.parse("2026-01-02T10:00:00.000Z");
@@ -166,17 +168,11 @@ export class FakePort<I, O> {
   }
 }
 
-export class FakeRatedTopics implements RatedTopicsReader {
+export class FakeRatedTopics implements ListScopeTopicsPort {
   constructor(public role: Topic[] = []) {}
-  scopeDir(
-    _agentMem: string,
-    repo: string | null,
-    scope: "role" | "project",
-  ): string | null {
-    return scope === "project" && !repo ? null : scope;
-  }
-  listTopics(dir: string | null): Topic[] {
-    return dir === "role" ? this.role : [];
+  execute({ repo, scope }: ListScopeTopicsQuery): ScopeTopics {
+    const folder = scope === "project" && !repo ? null : scope;
+    return { folder, topics: folder === "role" ? this.role : [] };
   }
 }
 
