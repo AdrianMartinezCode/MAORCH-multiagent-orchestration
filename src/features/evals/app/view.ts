@@ -5,17 +5,26 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../core/agent/domain/model/team.ts";
 import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
-import { ScorecardsError } from "../domain/errors/scorecards.error.ts";
 import type { Profile } from "../domain/model/profile.ts";
 import type { Scorecard, ScorecardsView } from "../domain/model/scorecard.ts";
+import {
+  type ScorecardsRequest,
+  scorecardTargets,
+  viewErrors,
+} from "../domain/model/scorecard-targets.ts";
 import type { VersionSource } from "../ports/versions.ts";
-import { profileOf, teamProfileOf } from "./field.ts";
-import { profileErrors } from "./profiles.ts";
 import {
   calibrationOf,
   type ScorecardReads,
   scorecardFor,
 } from "./scorecard.ts";
+
+export {
+  type ScorecardsRequest as ScorecardsQuery,
+  type ScorecardTarget,
+  scorecardTargets,
+} from "../domain/model/scorecard-targets.ts";
+export { parseSince } from "../domain/model/since.ts";
 
 /** What the scorecards are built from: the agents and teams, the profiles, the facts and the versions. */
 export type ScorecardsInput = {
@@ -28,75 +37,10 @@ export type ScorecardsInput = {
   versions: VersionSource;
 };
 
-export type ScorecardsQuery = {
-  target?: string;
-  /** Already normalised by `parseSince`. */
-  since?: string | null;
-  bucket?: string;
-};
-
-export { parseSince } from "../domain/model/since.ts";
-
-/** The `problem` an `AgentConfigError` was built with: its message without the file and field. */
-function problemOf(e: AgentConfigError): string {
-  const prefix = `${e.file}: ${e.field ? `"${e.field}" ` : ""}`;
-  return e.message.startsWith(prefix)
-    ? e.message.slice(prefix.length)
-    : e.message;
-}
-
-/** A target a scorecard is built for, with the folder its versions come from. */
-export type ScorecardTarget = { target: string; profile: string; dir: string };
-
-/**
- * The targets of a request: `query.target`, or every agent then every team.
- * Throws for a bad bucket or an unknown target. The route reads their folders'
- * git history before the view runs (ADR 0171).
- */
-export function scorecardTargets(
-  input: Pick<ScorecardsInput, "specs" | "teams">,
-  query: ScorecardsQuery = {},
-): ScorecardTarget[] {
-  const { specs, teams } = input;
-  if (query.bucket !== undefined && query.bucket !== "week") {
-    throw new ScorecardsError(
-      "bad_request",
-      `bucket must be week, got '${query.bucket}'`,
-    );
-  }
-  const targets = [
-    ...[...specs]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map((s) => ({
-        target: s.id,
-        profile: profileOf(s),
-        dir: s.dir,
-      })),
-    ...[...teams]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map((t) => ({
-        target: `team:${t.id}`,
-        profile: teamProfileOf(t),
-        dir: t.dir,
-      })),
-  ];
-  const wanted =
-    query.target === undefined
-      ? targets
-      : targets.filter((t) => t.target === query.target);
-  if (query.target !== undefined && wanted.length === 0) {
-    throw new ScorecardsError(
-      "not_found",
-      `no agent or team '${query.target}'`,
-    );
-  }
-  return wanted;
-}
-
 /** The scorecards of `query.target`, or of every agent and team; a target whose profile is missing is left out and named in `errors`. */
 export function scorecardsView(
   input: ScorecardsInput,
-  query: ScorecardsQuery = {},
+  query: ScorecardsRequest = {},
 ): ScorecardsView {
   const { specs, teams, profiles, store, versions } = input;
   const wanted = scorecardTargets(input, query);
@@ -119,9 +63,6 @@ export function scorecardsView(
       }),
     );
   }
-  const errors = [
-    ...input.profileLoadErrors,
-    ...profileErrors(specs, teams, profiles),
-  ].map((e) => ({ file: e.file, field: e.field, problem: problemOf(e) }));
+  const errors = viewErrors(input.profileLoadErrors, specs, teams, profiles);
   return { since, bucket: "week", scorecards, errors };
 }

@@ -1,8 +1,19 @@
-// The keys of an agent's spec that give it a part in evals (ADR 0162 §3, §5).
+// The keys of an agent's or a team's spec that give it a part in evals
+// (ADR 0162 §3, §5).
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
+import type { Team } from "../../../../core/agent/domain/model/team.ts";
 
 /** The profile an agent without `eval_profile:` gets (ADR 0162 §3). */
 export const DEFAULT_PROFILE = "default";
+
+/** The profile a team without `eval_profile:` gets. */
+export const DEFAULT_TEAM_PROFILE = "team";
+
+/** The team's profile name: its `eval_profile:`, else `team`. */
+export const teamProfileOf = (team: Pick<Team, "fields">): string => {
+  const name = team.fields?.evalProfile;
+  return typeof name === "string" ? name : DEFAULT_TEAM_PROFILE;
+};
 
 /** A spec with the keys this feature sets. */
 export type EvalSpec = AgentSpec & {
