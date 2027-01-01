@@ -8,9 +8,9 @@ import { edgesKept } from "./run-edges.ts";
 /**
  * The marks that the round starting at `target` leaves, read from the run before
  * the round removes the earlier marks. A node N ahead of `target` had turned
- * away from a join T: what started its last execution is followed back. Each
- * node P outside the round that this reaches had started a node E inside it, and
- * now counts as turned away from T, unless another edge it took leads there. The
+ * away from a join T: what started its executions is followed back. Each node P
+ * outside the round that this reaches had started a node E inside it, and now
+ * counts as turned away from T, unless another edge it took leads there. The
  * mark goes when E runs again.
  */
 export function marksLeftByRound(
@@ -35,21 +35,25 @@ function lostWork(
   node: string,
 ): readonly Mark[] {
   const { graph, executions } = run;
+  // What came before the join last began had reached it by then.
+  const since = executions.findLastIndex((e) => e.node === at);
   const marks: Mark[] = [];
-  const last = executions.findLastIndex((e) => e.node === node);
-  const followed = new Set(last < 0 ? [] : [last]);
+  const followed = new Set<number>();
+  const follow = (name: string, end: number) => {
+    for (let i = since + 1; i < end; i++) {
+      if (executions[i]?.node === name) followed.add(i);
+    }
+  };
+  follow(node, executions.length);
   // A set is walked in insertion order, additions included.
   for (const index of followed) {
     const started = executions[index];
     if (!started) continue;
     for (const from of started.arrivedFrom) {
-      // The round does the target's work again, and at `at` it had arrived.
-      if (from === target || from === at) continue;
+      // The round does the target's work again.
+      if (from === target) continue;
       if (leadsTo(graph, target, from)) {
-        const earlier = executions
-          .slice(0, index)
-          .findLastIndex((e) => e.node === from);
-        if (earlier >= 0) followed.add(earlier);
+        follow(from, index);
         continue;
       }
       const another = edgesKept(run, from).some(

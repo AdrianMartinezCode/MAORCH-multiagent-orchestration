@@ -228,6 +228,103 @@ describe("work lost further back than the rejected node", () => {
     expect(runResult(run)).toBe("stopped");
   });
 
+  /** As `twoSteps`, but `e` forks into `n1` and `n2`, which both may reject. */
+  const twoRejects = graph(
+    "s p r a e n1 n2 c d t ok",
+    [
+      edge("s", "p"),
+      edge("s", "r"),
+      edge("p", "e"),
+      edge("r", "a"),
+      edge("a", "e", "pass"),
+      edge("a", "t", "fail"),
+      edge("e", "n1"),
+      edge("e", "n2"),
+      edge("e", "t", "pass"),
+      edge("n1", "t", "pass"),
+      edge("n2", "t", "pass"),
+      edge("n1", "c", "fail"),
+      edge("n2", "d", "fail"),
+      loop("c", "a"),
+      edge("d", "ok"),
+      edge("t", "ok"),
+    ],
+    { t: { join: "all" }, e: { join: "some" } },
+  );
+
+  it("marks once the work that two rejected nodes trace back to", () => {
+    let run = done(done(done(begin(twoRejects), "s"), "p"), "r");
+    run = done(done(run, "a", "pass"), "e");
+    run = done(done(run, "n2", "fail"), "n1", "fail");
+    run = done(done(run, "d", "pass"), "c", "fail");
+    expect(ran(run, "a")).toBe(2);
+    expect(
+      run.marks.filter((m) => m.at === "t" && m.from === "p" && m.via === "e"),
+    ).toEqual([{ at: "t", from: "p", via: "e" }]);
+  });
+
+  /** `p` and `l` go into `e`; `c` sends what `e` rejects back to `l`. */
+  const forgottenByTheRerun = graph(
+    "s p l e c t ok",
+    [
+      edge("s", "p"),
+      edge("s", "l"),
+      edge("p", "e"),
+      edge("l", "e", "a"),
+      edge("l", "t", "b"),
+      edge("e", "t", "pass"),
+      edge("e", "c", "fail"),
+      bounded("c", "l", 2),
+      edge("c", "ok", "exhausted"),
+      edge("t", "ok"),
+    ],
+    { l: { outcomes: ["a", "b"] }, e: { join: "some" }, t: { join: "all" } },
+  );
+
+  it("does not start the join of forgottenByTheRerun without p's work", () => {
+    let run = done(done(begin(forgottenByTheRerun), "s"), "p");
+    for (let i = 0; i < 2; i++) {
+      run = done(done(done(run, "l", "a"), "e", "fail"), "c", "fail");
+    }
+    run = done(run, "l", "b");
+    expect(ran(run, "t")).toBe(0);
+    expect(run.dropped.map((d) => d.at)).toContain("t");
+  });
+
+  /** As above, but `t` may also send the work back, through `c`. */
+  const reachedTheJoinBefore = graph(
+    "s p l e c t ok",
+    [
+      edge("s", "p"),
+      edge("s", "l"),
+      edge("p", "e"),
+      edge("l", "e", "a"),
+      edge("l", "t", "b"),
+      edge("e", "t", "pass"),
+      edge("e", "c", "fail"),
+      edge("t", "ok", "ok"),
+      edge("t", "c", "redo"),
+      bounded("c", "l", 3),
+      edge("c", "ok", "exhausted"),
+    ],
+    {
+      l: { outcomes: ["a", "b"] },
+      e: { join: "some" },
+      t: { join: "all", outcomes: ["ok", "redo"] },
+      c: { join: "some" },
+    },
+  );
+
+  it("forgets work that reached the join the last time it ran", () => {
+    let run = done(done(begin(reachedTheJoinBefore), "s"), "p");
+    run = done(done(done(run, "l", "a"), "e", "pass"), "t", "redo");
+    run = done(run, "c", "fail");
+    run = done(done(done(run, "l", "a"), "e", "fail"), "c", "fail");
+    run = done(run, "l", "b");
+    expect(ran(run, "t")).toBe(2);
+    expect(senders(run, "t")).toEqual(["l"]);
+  });
+
   it("forgets work from before the loop's target, which the round redoes", () => {
     const g = graph(
       "s p a n c t ok",
