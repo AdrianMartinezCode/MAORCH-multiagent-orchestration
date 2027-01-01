@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ListFeedbackQuery } from "../../../src/features/feedback/queries/list-feedback/list-feedback.query.ts";
 import { ListFeedbackUseCase } from "../../../src/features/feedback/queries/list-feedback/list-feedback.use-case.ts";
+import { ViewFeedbackUseCase } from "../../../src/features/feedback/queries/view-feedback/view-feedback.use-case.ts";
 import { FakeFeedbackRepository, taskPorts, triageTask } from "./fakes.ts";
 
 const setup = () => {
   const repo = new FakeFeedbackRepository();
   const tasks = taskPorts(triageTask());
-  return { repo, useCase: new ListFeedbackUseCase(repo, tasks.findTaskChain) };
+  const view = new ViewFeedbackUseCase(tasks.findTaskChain);
+  return { repo, useCase: new ListFeedbackUseCase(repo, view) };
 };
 
 describe("ListFeedbackUseCase", () => {

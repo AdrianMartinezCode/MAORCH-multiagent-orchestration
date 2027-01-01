@@ -14,6 +14,7 @@ import {
   nextStep,
   triageInput,
 } from "../../../src/features/feedback/domain/model/triage-request.ts";
+import { ViewFeedbackUseCase } from "../../../src/features/feedback/queries/view-feedback/view-feedback.use-case.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import {
   doneTask,
@@ -59,6 +60,7 @@ const setup = (task: Task = doneTask(), specs: AgentSpec[] = [curator]) => {
     createTask,
     tasks.recordTaskEvent,
     unitOfWork,
+    new ViewFeedbackUseCase(tasks.findTaskChain),
   );
   return { repo, tasks, createTask, depths, useCase };
 };

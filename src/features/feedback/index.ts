@@ -71,6 +71,7 @@ import { GetFeedbackUseCase } from "./queries/get-feedback/get-feedback.use-case
 import { GetFeedbackDetailsUseCase } from "./queries/get-feedback-details/get-feedback-details.use-case.ts";
 import { GetReactionSettingsUseCase } from "./queries/get-reaction-settings/get-reaction-settings.use-case.ts";
 import { ListFeedbackUseCase } from "./queries/list-feedback/list-feedback.use-case.ts";
+import { ViewFeedbackUseCase } from "./queries/view-feedback/view-feedback.use-case.ts";
 
 /** What feedback offers its entry points. */
 export type FeedbackUseCases = {
@@ -128,6 +129,7 @@ export type FeedbackModuleDeps = {
 export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
   const { feedback, findTaskChain, recordTaskEvent, unitOfWork, clock } = deps;
   const { reactionSettings, reactionReads, getTask, findAgent } = deps;
+  const viewFeedback = new ViewFeedbackUseCase(findTaskChain);
   const giveFeedback = new GiveFeedbackUseCase(
     feedback,
     getTask,
@@ -136,6 +138,7 @@ export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
     deps.createTask,
     recordTaskEvent,
     unitOfWork,
+    viewFeedback,
   );
   const recordReaction = new RecordReactionUseCase(
     feedback,
@@ -193,8 +196,8 @@ export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
       clock,
     ),
     changeReactionSettings: new ChangeReactionSettingsUseCase(reactionSettings),
-    listFeedback: new ListFeedbackUseCase(feedback, findTaskChain),
-    getFeedback: new GetFeedbackUseCase(feedback, findTaskChain),
+    listFeedback: new ListFeedbackUseCase(feedback, viewFeedback),
+    getFeedback: new GetFeedbackUseCase(feedback, viewFeedback),
     getFeedbackDetails: new GetFeedbackDetailsUseCase(
       feedback,
       findTaskChain,
@@ -203,9 +206,14 @@ export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
       findAgent,
       deps.findThreadTask,
       deps.listScopeTopics,
+      viewFeedback,
     ),
     findTriagedFeedback: new FindTriagedFeedbackUseCase(feedback),
-    findTaskFeedback: new FindTaskFeedbackUseCase(feedback, findTaskChain),
+    findTaskFeedback: new FindTaskFeedbackUseCase(
+      feedback,
+      findTaskChain,
+      viewFeedback,
+    ),
     getReactionSettings: new GetReactionSettingsUseCase(
       reactionSettings,
       reactionReads,
