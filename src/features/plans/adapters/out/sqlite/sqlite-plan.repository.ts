@@ -4,14 +4,15 @@
 // does it (domain/model/plan-check.ts, ADR 0136).
 import type Database from "better-sqlite3";
 import { allOf, now } from "../../../../../adapters/out/sqlite/rows.ts";
-import type {
-  ApprovalChange,
-  PlanApproval,
-  PlanRevision,
-  PlanStep,
-  StepMark,
-  StepStatus,
-  StoredPlan,
+import {
+  type ApprovalChange,
+  type PlanApproval,
+  type PlanRevision,
+  type PlanStep,
+  type StepMark,
+  type StepStatus,
+  type StoredPlan,
+  withApproval,
 } from "../../../domain/model/plan.ts";
 import type { PlanRepository } from "../../../ports/out/plan.repository.ts";
 
@@ -125,12 +126,7 @@ export class SqlitePlanRepository implements PlanRepository {
   setApproval(taskId: string, change: ApprovalChange): StoredPlan {
     const known = this.get(taskId);
     if (!known) throw new Error(`no plan for task ${taskId}`);
-    const approvedVersion =
-      change.approval === "approved"
-        ? (change.version ?? known.version)
-        : change.approval === "not-required"
-          ? known.version
-          : null;
+    const next = withApproval(known, change, now());
     this.db
       .prepare(
         `UPDATE plans SET approval = ?, approved_version = ?, approval_by = ?,
@@ -138,11 +134,11 @@ export class SqlitePlanRepository implements PlanRepository {
          WHERE task_id = ?`,
       )
       .run(
-        change.approval,
-        approvedVersion,
-        change.by ?? null,
-        change.note ?? null,
-        now(),
+        next.approval,
+        next.approvedVersion ?? null,
+        next.approvalBy ?? null,
+        next.approvalNote ?? null,
+        next.updatedAt,
         taskId,
       );
     return this.get(taskId) as StoredPlan;
