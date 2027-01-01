@@ -717,6 +717,44 @@ export async function notOnDefault(
 }
 
 /**
+ * For each of `tips`, the commits a push of it would publish, the nearest
+ * first: those no live remote ref reaches. Read for all tips at once.
+ */
+export async function unpublishedCommits(
+  dir: string,
+  remote: RemoteFacts,
+  tips: readonly string[],
+): Promise<(tip: string) => Set<string>> {
+  const live = remote.refs.map((r) => r.sha);
+  const present = await presentCommits(dir, [...tips, ...live]);
+  const revs = [
+    ...tips.filter((sha) => present.has(sha)),
+    ...live.filter((sha) => present.has(sha)).map((sha) => `^${sha}`),
+  ];
+  const out = await git(
+    dir,
+    ["rev-list", "--parents", "--stdin"],
+    `${revs.join("\n")}\n`,
+  );
+  const parents = new Map(
+    out.split("\n").map((entry) => {
+      const [sha = "", ...rest] = entry.split(" ");
+      return [sha, rest] as const;
+    }),
+  );
+  return (tip) => {
+    const found = new Set(parents.has(tip) ? [tip] : []);
+    // A Set's iteration also visits what is added while it runs.
+    for (const sha of found) {
+      for (const parent of parents.get(sha) ?? []) {
+        if (parents.has(parent)) found.add(parent);
+      }
+    }
+    return found;
+  };
+}
+
+/**
  * The commits a push of `tip` would publish, for `scanOutgoing`. A merge shows
  * what it adds beyond the automatic merge of its parents.
  */

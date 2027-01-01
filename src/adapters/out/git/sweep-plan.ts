@@ -45,6 +45,7 @@ import {
   readWorktree,
   repoOf,
   type TipRead,
+  unpublishedCommits,
   unpublishedNames,
   type WorktreeState,
 } from "./sweep-facts.ts";
@@ -749,10 +750,48 @@ async function planRepo(
   if (remote) {
     const triedAt = (folder: string, sha: string) =>
       deps.noPr?.get(attemptKey(commonDir, folder, sha)) ?? "";
-    oneRequestPerCommit(items, instances, remote, triedAt);
+    const heldInside = await heldCommits(commonDir, remote, items);
+    oneRequestPerCommit(items, instances, remote, triedAt, heldInside);
     sayWhyHolderStays(items, instances);
   }
   return { repo: summary, items: [...items, ...statics] };
+}
+
+/**
+ * Says why a push of a commit must wait because it would publish a held item's
+ * commit too; undefined when it would not. Only held items are waited for, so
+ * no two items wait for each other.
+ */
+async function heldCommits(
+  dir: string,
+  remote: RemoteFacts,
+  items: readonly SweepItem[],
+): Promise<(sha: string) => string | undefined> {
+  const held = items.filter((item) => item.held !== null);
+  const pushes = items.some((item) =>
+    item.tips.some((t) => t.outcome.action === "push-pr"),
+  );
+  if (held.length === 0 || !pushes) return () => undefined;
+  const publishedBy = await unpublishedCommits(
+    dir,
+    remote,
+    items.flatMap((item) => item.tips.map((t) => t.sha)),
+  );
+  const holders = new Map<string, SweepItem>();
+  for (const item of held) {
+    for (const { sha } of item.tips) {
+      for (const commit of publishedBy(sha)) holders.set(commit, item);
+    }
+  }
+  return (sha) => {
+    for (const commit of publishedBy(sha)) {
+      const item = holders.get(commit);
+      if (item) {
+        return `holds commit ${commit.slice(0, 7)} of ${item.folder}, which is held: ${item.held}`;
+      }
+    }
+    return undefined;
+  };
 }
 
 /**
@@ -766,6 +805,7 @@ function oneRequestPerCommit(
   instances: readonly Found[],
   remote: RemoteFacts,
   triedAt: (folder: string, sha: string) => string,
+  heldInside: (sha: string) => string | undefined,
 ): void {
   const held = new Map(
     items.flatMap((item) =>
@@ -795,9 +835,12 @@ function oneRequestPerCommit(
   const waiting = new Map<SweepTip, SweepTip>();
   for (const { item, tip } of asking) {
     const other = held.get(tip.sha) ?? taken.get(tip.sha);
+    const inside = heldInside(tip.sha);
     let reason: string;
     if (other !== undefined) {
       reason = `the same commit as ${other}, which goes first`;
+    } else if (inside !== undefined) {
+      reason = inside;
     } else if (open >= MAX_OPEN_SWEEP_PRS) {
       reason = `waits: ${MAX_OPEN_SWEEP_PRS} sweep pull requests are already open or planned in this repository`;
     } else {
