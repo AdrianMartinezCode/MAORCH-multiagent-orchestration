@@ -59,6 +59,7 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import {
   cancellingModule,
+  decideToolUseModule,
   engineModule,
   toolCallModule,
 } from "./engine.module.ts";
@@ -260,6 +261,13 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     message,
     externalCallers,
   });
+  const toolUse = decideToolUseModule({
+    store,
+    gate,
+    approvals,
+    tasks,
+    events,
+  });
   const subscriptions = subscriptionModule({
     store,
     clock,
@@ -291,6 +299,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...(opts.noAuth && { noAuth: true }),
     events,
     turns,
+    ...toolUse,
     cancels,
     clock,
     ids,
@@ -375,8 +384,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     }),
     "claude-sdk": new ClaudeSdkRunner({
       ...claudeDeps,
-      gate,
-      approvals,
+      ...toolUse,
       ...(opts.query && { query: opts.query }),
     }),
   };

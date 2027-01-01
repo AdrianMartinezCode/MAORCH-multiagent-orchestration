@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
@@ -97,6 +98,8 @@ export type AppDeps = {
   events?: EventPublisher & EventSubscriber;
   /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
   turns?: OpenTurnRegistry;
+  /** What `POST /gate` and `/gate/antigravity` ask. */
+  decideToolUse: DecideToolUsePort;
   gate: ActionPolicy;
   /** The use cases about approvals, built in `main/`. */
   approvals: ApprovalUseCases;
@@ -296,24 +299,13 @@ export function createApp(deps: AppDeps): Hono {
     webhooks: deps.webhooks ?? new Map(),
   });
 
-  app.post("/gate", (c) =>
-    gateHook(c, {
-      store,
-      tasks: deps.tasks,
-      gate,
-      approvals: deps.approvals,
-      turns,
-      events,
-    }),
-  );
+  const { decideToolUse } = deps;
+  app.post("/gate", (c) => gateHook(c, { turns, decideToolUse }));
   app.post("/gate/antigravity", (c) =>
     antigravityGateHook(c, {
-      store,
-      tasks: deps.tasks,
-      gate,
-      approvals: deps.approvals,
       turns,
-      events,
+      decideToolUse,
+      audit: (entry) => store.audit(entry),
     }),
   );
 

@@ -28,6 +28,7 @@ import { prolog } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { withToolUse } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
@@ -127,17 +128,19 @@ const useTool = (
 function setup(script: Script, opts: { timeoutMs?: number } = {}) {
   const { fn, calls } = fakeQuery(script);
   const { gate } = prolog(agentsDir);
-  const runner = new ClaudeSdkRunner({
-    store,
-    turns: new OpenTurnRegistry(systemIds),
-    gate,
-    approvals: approvalApi({ store }),
-    port: 7777,
-    worktreesDir: join(root, "worktrees"),
-    query: fn,
-    tasks: taskPorts(store),
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-  });
+  const runner = new ClaudeSdkRunner(
+    withToolUse({
+      store,
+      turns: new OpenTurnRegistry(systemIds),
+      gate,
+      approvals: approvalApi({ store }),
+      port: 7777,
+      worktreesDir: join(root, "worktrees"),
+      query: fn,
+      tasks: taskPorts(store),
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+    }),
+  );
   const outcomes: TurnOutcome[] = [];
   const dispatcher = new Dispatcher({
     clock: systemClock,

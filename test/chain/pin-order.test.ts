@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import { decideToolUse } from "../../src/adapters/in/http/gate-route.ts";
 import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
 import { HOOK_STEPS } from "../../src/core/engine/tool-call/hook-steps.ts";
@@ -20,6 +20,7 @@ import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { approvalApi, taskApi, taskPorts } from "../support/tasks.ts";
+import { withToolUse } from "../support/tool-calls.ts";
 import { ALLOW, DENY, World } from "./world.ts";
 
 const world = new World();
@@ -189,12 +190,20 @@ it("an allowed hook call writes its audit row, then publishes tool_result", asyn
   const turn = openTurn();
   const effects = newEffectSink();
   const approvals = approvalApi({ store: world.store, events });
-  await decideToolUse(
-    { store, tasks: taskPorts(world.store), gate, approvals, events },
-    turn,
-    { tool: "Bash", input: { command: "ls" }, id: "tu1" },
-    "hook",
-    effects,
+  const { decideToolUse } = withToolUse({
+    store,
+    tasks: taskPorts(world.store),
+    gate,
+    approvals,
+    events,
+  });
+  await decideToolUse.execute(
+    new DecideToolUseCommand(
+      turn,
+      { tool: "Bash", input: { command: "ls" }, id: "tu1" },
+      "hook",
+      effects,
+    ),
   );
   const label = { action: "tool:Bash", args: { command: "ls" } };
   const decision = { decision: "allow", rule: ALLOW.rule };

@@ -1,147 +1,23 @@
 import type { Context } from "hono";
-import type {
-  ApprovalUseCases,
-  ThreadContextReads,
-} from "../../../core/engine/entity-use-cases.ts";
+import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
+import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
-import { type OpenTurn, TASK_PREFIX } from "../../../core/engine/open-turn.ts";
-import { HOOK_STEPS } from "../../../core/engine/tool-call/hook-steps.ts";
-import type {
-  ChainState,
-  EffectSink,
-  HookContext,
-  ToolPath,
-} from "../../../core/engine/tool-call/interceptor.ts";
-import {
-  newEffectSink,
-  runChain,
-} from "../../../core/engine/tool-call/tool-call-chain.ts";
-import type { GateResult } from "../../../core/gate/domain/model/gate-result.ts";
-import {
-  describeDecision,
-  stepDecision,
-} from "../../../core/gate/domain/model/gate-result.ts";
-import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
-import type { AuditLog } from "../../../core/gate/ports/out/audit.log.ts";
-import { GetThreadContextQuery } from "../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
-import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import { registry } from "../../../features/registry.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
+import { toPreToolUseReply } from "../../out/claude/pre-tool-use.mapper.ts";
 import { bearer } from "./auth.ts";
 
 export type HookDeps = {
-  store: AuditLog & Pick<Repositories, "tasks">;
-  tasks: ThreadContextReads;
-  gate: ActionPolicy;
-  approvals: Pick<ApprovalUseCases, "settle">;
-  events?: EventPublisher;
+  turns: OpenTurnRegistry;
+  decideToolUse: DecideToolUsePort;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * The PreToolUse reply: allow or deny, with the reason Claude sees. An `ask`
- * is a deny whose reason says to end the turn and wait (ADR 0037).
- */
-function hookReply(result: GateResult, reason = describeDecision(result)) {
-  return {
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: result.decision === "allow" ? "allow" : "deny",
-      permissionDecisionReason: reason,
-    },
-  };
-}
-
-/** A PreToolUse call, from the HTTP hook's body or the SDK's hook input. */
-export type ToolUse = {
-  tool: string;
-  input: Record<string, unknown>;
-  /** The tool call's id; empty when unknown. */
-  id: string;
-  /** Set when a subagent made the call: its task id (ADR 0048). */
-  subagent?: string;
-};
-
-/**
- * Decides one Claude Code tool call for an open turn and returns the
- * PreToolUse reply. Shared by `POST /gate` and the SDK runner's in-process
- * hook (ADR 0068), on the tool-call chain (ADR 0128). Every decision is
- * audited at once: it already happened, whether or not the turn later commits.
- */
-export async function decideToolUse(
-  deps: HookDeps,
-  turn: OpenTurn,
-  use: ToolUse,
-  path: ToolPath = "hook",
-  /** Records the permissions granted; tests pass one (ADR 0128). */
-  effects: EffectSink = newEffectSink(),
-) {
-  const { tool, input, id, subagent } = use;
-  // A subagent's call carries its task id (ADR 0048); it acts as this agent.
-  const parent =
-    subagent === undefined
-      ? undefined
-      : (turn.tasks.get(subagent) ?? `${TASK_PREFIX}${subagent}`);
-  const tag = parent ? { parent } : {};
-  const spec = turn.agent.load();
-  const state: ChainState<HookContext> = {
-    call: { id, name: tool, args: input },
-    ctx: {
-      path,
-      effects,
-      gate: deps.gate,
-      audit: (entry) => deps.store.audit(entry),
-      agentId: spec.id,
-      messageId: turn.message.id,
-      approvals: { settle: deps.approvals.settle },
-      trigger: turn.message,
-      gateBase: {
-        agent: spec.id,
-        spec,
-        workdir: turn.workdir,
-        thread: deps.tasks.getThreadContext.execute(
-          new GetThreadContextQuery(turn.message),
-        ),
-      },
-    },
-  };
-  await runChain<HookContext>([...HOOK_STEPS, ...registry.interceptors], state);
-  const { result, text } = state;
-  // The agentbus tool's pass-through stopped after the gate (hook-steps.ts).
-  if (!result || text === undefined) {
-    return hookReply(state.gateResult as GateResult);
-  }
-  turn.steps.push({
-    kind: "tool_call",
-    ...(id && { id }),
-    ...tag,
-    name: tool,
-    args: input,
-    result: text,
-    decision: stepDecision(result),
-  });
-  deps.events?.publish({
-    type: "tool_result",
-    agent: spec.id,
-    messageId: turn.message.id,
-    call: { id, name: tool, args: input },
-    result: text,
-    decision: stepDecision(result),
-    ...tag,
-  });
-  return hookReply(result, text);
-}
-
-/**
  * `POST /gate`: Claude Code's PreToolUse HTTP hook (ADR 0021). The per-turn token,
  * never the body, says which agent is acting.
  */
-export async function gateHook(
-  c: Context,
-  deps: HookDeps & { turns: OpenTurnRegistry },
-) {
+export async function gateHook(c: Context, deps: HookDeps) {
   const turn = deps.turns.get(bearer(c));
   if (!turn) return c.json({ error: "missing or bad turn token" }, 401);
 
@@ -156,12 +32,14 @@ export async function gateHook(
       400,
     );
   }
-  return c.json(
-    await decideToolUse(deps, turn, {
-      tool: body.tool_name,
-      input: body.tool_input,
-      id: typeof body.tool_use_id === "string" ? body.tool_use_id : "",
-      ...(typeof body.agent_id === "string" && { subagent: body.agent_id }),
-    }),
+  const use = {
+    tool: body.tool_name,
+    input: body.tool_input,
+    id: typeof body.tool_use_id === "string" ? body.tool_use_id : "",
+    ...(typeof body.agent_id === "string" && { subagent: body.agent_id }),
+  };
+  const decided = await deps.decideToolUse.execute(
+    new DecideToolUseCommand(turn, use),
   );
+  return c.json(toPreToolUseReply(decided));
 }
