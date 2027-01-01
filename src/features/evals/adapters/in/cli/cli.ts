@@ -24,9 +24,9 @@ import {
   isRunningLimit,
   LABELLING_STATES,
 } from "../../../domain/model/labelling.ts";
+import { loadAllCases } from "../../out/fs/all-cases.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
-import { loadAllCases } from "../../out/system/service.ts";
 import { labelItem, labellingDepsFor } from "../timer/labelling.ts";
 import { type Ctx, numberFlag, one } from "./flags.cli.ts";
 import { judgeCommand } from "./judge-sample.cli.ts";

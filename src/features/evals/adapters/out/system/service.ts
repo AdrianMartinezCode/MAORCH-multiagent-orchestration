@@ -15,7 +15,7 @@ import { createEvalsService, type EvalsService } from "../../../app/service.ts";
 import type { Profile } from "../../../domain/model/profile.ts";
 import type { EvalJudge } from "../../../ports/runner.ts";
 import { itemSource } from "../../in/mcp/item-tool.ts";
-import { loadAllCases } from "../fs/fs-case.repository.ts";
+import { loadAllCases } from "../fs/all-cases.ts";
 import { loadProfiles } from "../fs/profiles.ts";
 import { loadRubrics } from "../fs/rubrics.ts";
 import { casesAtOf } from "../git/cases-at.ts";
@@ -23,7 +23,7 @@ import { GitEvalGit } from "../git/eval-git.ts";
 import { GitWorkspaces } from "../git/workspaces.ts";
 import { evalCommands, evalTasks } from "./runner-ports.ts";
 
-export { caseSources, loadAllCases } from "../fs/fs-case.repository.ts";
+export { caseSources, loadAllCases } from "../fs/all-cases.ts";
 
 /** Judge tasks at once when neither the deps nor a server say; the default of `serve --parallel`. */
 const DEFAULT_JUDGE_PARALLEL = 4;

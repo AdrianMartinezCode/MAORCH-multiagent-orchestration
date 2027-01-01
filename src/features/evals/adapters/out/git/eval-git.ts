@@ -3,7 +3,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import type { BranchChange } from "../../../domain/model/case-changes.ts";
-import type { EvalGit } from "../../../ports/runner.ts";
+import type { EvalVersionGateway } from "../../../ports/out/eval-version.gateway.ts";
 
 const run = promisify(execFile);
 
@@ -93,7 +93,9 @@ export function branchChanges(
   }
 }
 
-export class GitEvalGit implements EvalGit {
+export class GitEvalGit
+  implements Pick<EvalVersionGateway, "version" | "changedFiles">
+{
   version(dir: string): {
     sha: string | null;
     tree: string | null;

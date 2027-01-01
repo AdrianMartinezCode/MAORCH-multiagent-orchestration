@@ -26,8 +26,8 @@ import {
 import { heldOut } from "../../../app/trace.ts";
 import { parseSince, scorecardsView } from "../../../app/view.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
+import { loadAllCases } from "../../out/fs/all-cases.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
-import { loadAllCases } from "../../out/system/service.ts";
 import { traceSource } from "./item-tool.ts";
 
 /** A read of the evals data; `op` names it for the gate (`eval_read(Op)`). */
