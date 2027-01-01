@@ -7,7 +7,7 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
 import { isToolless } from "../../../features/context.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import { ensureWorktree, git } from "../git/worktree.ts";
+import { ensureWorktree, git, worktreeThread } from "../git/worktree.ts";
 
 /** The folder an agent with no worktree runs in when it has no repo. */
 const NO_REPO = ".no-repo";
@@ -54,11 +54,10 @@ export function turnWorkdir(
       `agent '${spec.id}' has no default workspace; hand it a task that names one`,
     );
   }
-  const perThread = ws.ownWorktree || spec.kind === "instantiated";
   return ensureWorktree(
     spec.id,
     ws.repo,
     worktreesDir,
-    perThread ? thread : undefined,
+    worktreeThread(spec, ws, thread),
   );
 }

@@ -5,9 +5,11 @@ import type { Repositories } from "../../ports/store/store.ts";
 import type { Message } from "../message/domain/model/message.ts";
 import { Task } from "../task/domain/model/task.ts";
 
+/** The runners' turn timer. */
+export const TURN_TIMEOUT_MS = 15 * 60 * 1000;
+
 /** Told to the agent on the one resumed turn after a timeout. */
-export const RESUME_NOTE =
-  "[runtime] Your last turn was stopped because it ran too long. Finish in short turns: commit your work first, then continue in small steps.";
+export const RESUME_NOTE = `[runtime] Your last turn was stopped after ${TURN_TIMEOUT_MS / 60_000} minutes, the limit of one turn, and a second stop fails the task. Finish in short turns and do not start a full test run. If your work is committed, or you are done and changed no files, report now and say what you did not run. Otherwise commit your work first, if you changed files, then continue in small steps.`;
 
 /**
  * The note for a turn that resumes after a timeout: the task has exactly one
