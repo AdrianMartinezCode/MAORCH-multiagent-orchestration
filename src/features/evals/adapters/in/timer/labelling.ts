@@ -22,7 +22,7 @@ import {
   type LabellingDeps,
 } from "../../../app/labelling.ts";
 import { heldOut } from "../../../app/trace.ts";
-import type { LabelJob } from "../../../ports/store.ts";
+import type { LabelJob } from "../../../domain/model/label-job.ts";
 import { loadRubrics } from "../../out/fs/rubrics.ts";
 import { itemSource, traceSourceOf } from "../mcp/item-tool.ts";
 
@@ -115,12 +115,12 @@ export function labellingHubFor(deps: LabellingHubDeps) {
         if (job) {
           const at = new Date(deps.clock.now()).toISOString();
           if (job.retries !== undefined) {
-            store.evals.updateLabelJob(job.retries, {
+            store.labelJobs.update(job.retries, {
               state: "retried",
               endedAt: at,
             });
           }
-          store.evals.insertLabelJob({
+          store.labelJobs.insert({
             id: deps.ids.uuid(),
             taskId: start.taskId,
             rubric: start.rubric,
@@ -169,8 +169,8 @@ function committedUsd(
   taskUsd: number,
 ): number {
   const midnight = `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`;
-  let usd = deps.store.evals.labellingSpend(midnight);
-  for (const job of deps.store.evals.labelJobs()) {
+  let usd = deps.store.labelJobs.spend(midnight);
+  for (const job of deps.store.labelJobs.list()) {
     const task = deps.store.tasks.get(job.labelTaskId);
     if (!task || Task.isFinal(task.state)) continue;
     if (task.createdAt >= midnight) usd -= task.costUsd;
@@ -229,8 +229,8 @@ function cancelAsking(deps: LabellingHubDeps, taskId: string): void {
 
 /** One round of the dispatcher at `now`. */
 export function labellingTick(deps: LabellingHubDeps, now: number): void {
-  const store = deps.store.evals;
-  const { enabled, maxRunning, dailyUsd, taskUsd } = store.labellingSettings();
+  const { labelJobs, evalLabels } = deps.store;
+  const { enabled, maxRunning, dailyUsd, taskUsd } = labelJobs.settings();
   const hub = labellingHubFor(deps);
   const view = labellingDepsFor(deps);
   const affordable = (agent: string): boolean =>
@@ -240,28 +240,30 @@ export function labellingTick(deps: LabellingHubDeps, now: number): void {
     dailyUsd + 1e-9;
 
   // Retries go on with the switch off: they finish what was started.
-  for (const job of working(store.labelJobs())) {
+  for (const job of working(labelJobs.list())) {
     if (deps.store.tasks.get(job.labelTaskId)?.state === "input-required") {
       cancelAsking(deps, job.labelTaskId);
     }
     const task = deps.store.tasks.get(job.labelTaskId);
     if (task && !Task.isFinal(task.state)) continue;
     const fail = (error: string): void => {
-      store.updateLabelJob(job.id, {
+      labelJobs.update(job.id, {
         state: "failed",
         error,
         endedAt: new Date(now).toISOString(),
       });
     };
     // A retry costs money, and a human's label wins whatever it would say.
-    const label = store.labels(job.rubric).find((l) => l.taskId === job.taskId);
+    const label = evalLabels
+      .list(job.rubric)
+      .find((l) => l.taskId === job.taskId);
     if (label?.by === "human") {
       fail("a human labelled the item meanwhile");
       continue;
     }
     // A new version of the rubric is a new item's worth of work, not a retry.
     if (
-      isRetry(store.labelJobs(), job) ||
+      isRetry(labelJobs.list(), job) ||
       view.rubricSha(job.rubric) !== job.rubricSha
     ) {
       fail(task?.error ?? "the labelling task ended without a label");
@@ -285,10 +287,10 @@ export function labellingTick(deps: LabellingHubDeps, now: number): void {
   }
   if (!enabled) return;
 
-  let running = working(store.labelJobs()).length;
+  let running = working(labelJobs.list()).length;
   for (const item of dispatchable(allLabellingItems(view))) {
     if (running >= maxRunning || !affordable(LABELLER_AGENT)) return;
-    const jobs = jobsOf(store.labelJobs(), item);
+    const jobs = jobsOf(labelJobs.list(), item);
     // A job at an older version may still run: one task per item at a time.
     if (working(jobs).length > 0) continue;
     const made = hub.start({
@@ -328,7 +330,7 @@ export function labelItem(
   if (view.heldOut(taskId)) {
     return { error: `task ${taskId} belongs to a held-out run: not labelled` };
   }
-  const { taskUsd } = deps.store.evals.labellingSettings();
+  const { taskUsd } = deps.store.labelJobs.settings();
   const start = { taskId, rubric, agent, taskUsd };
   const hub = labellingHubFor(deps);
   if (options.trial) {
@@ -340,7 +342,7 @@ export function labelItem(
   if (item.label?.by === "human") {
     return { error: `${ref} has a human label` };
   }
-  const jobs = jobsOf(deps.store.evals.labelJobs(), { taskId, rubric });
+  const jobs = jobsOf(deps.store.labelJobs.list(), { taskId, rubric });
   // A current label keeps the item `labelled` during a relabel: ask the jobs.
   if (working(jobs).length > 0) {
     return { error: `${ref} is already being labelled` };
