@@ -25,6 +25,7 @@ import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-e
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
+import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
 import { evalsModule } from "../features/evals/index.ts";
 import { feedbackModule } from "../features/feedback/index.ts";
@@ -62,6 +63,7 @@ export function wireFeatures(): void {
 
 /** What the features' use cases are built from. */
 export type FeatureUseCasesDeps = EntityDeps & {
+  workflows: WorkflowRepository;
   /** The features' repositories and what their units of work open on. */
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
     FeatureRepositories;

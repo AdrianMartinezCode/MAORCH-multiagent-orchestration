@@ -10,6 +10,7 @@ import type {
   ClauseRef,
   Origin,
 } from "../../../core/gate/domain/model/gate-trace.ts";
+import { pluginOf } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { absent, isNoEntry } from "../definitions/file-errors.ts";
 import type { PrologEngine } from "./engine.ts";
 
@@ -204,9 +205,9 @@ export class PrologRules {
 
   /** A plugin's agents and teams are `<plugin>.<name>`; core's have no dot. */
   #checkPlugin(id: string): void {
-    const dot = id.indexOf(".");
+    const plugin = pluginOf(id);
     const error =
-      dot > 0 ? this.#pluginErrors.get(id.slice(0, dot)) : undefined;
+      plugin !== undefined ? this.#pluginErrors.get(plugin) : undefined;
     if (error) throw error;
   }
 
