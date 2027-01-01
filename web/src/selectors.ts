@@ -52,10 +52,12 @@ export type NeedsYou = {
   count: number;
 };
 
+/** The human answers only the tasks they asked for. */
+export const asksHuman = (t: Task): boolean =>
+  t.state === "input-required" && t.requestedBy === "human";
+
 export function needsYou(state: UiState): NeedsYou {
-  const tasks = state.tasks.filter(
-    (t) => t.state === "input-required" && t.requestedBy === "human",
-  );
+  const tasks = state.tasks.filter(asksHuman);
   return {
     questions: state.questions,
     approvals: state.approvals,
@@ -72,9 +74,19 @@ export function shownState(
 ): AgentCard["state"] {
   if (agent.state === "thinking") {
     if (thread === undefined) return "thinking";
-    // Which thread runs is known from live events only; without them, say thinking.
+    // Which thread runs comes from live events and claimed rows. With neither,
+    // say thinking, unless the thread's rows are all here and show no turn.
     const live = Object.values(state.thinking).filter((m) => m.to === agent.id);
-    if (live.length === 0 || live.some((m) => m.thread === thread)) {
+    const whole =
+      state.loaded &&
+      (!state.cut ||
+        (state.selected === thread &&
+          state.whole?.thread === thread &&
+          state.whole.status === "ready"));
+    if (
+      live.some((m) => m.thread === thread) ||
+      (live.length === 0 && !whole)
+    ) {
       return "thinking";
     }
   }

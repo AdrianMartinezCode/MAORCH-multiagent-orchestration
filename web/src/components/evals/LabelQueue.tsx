@@ -46,6 +46,8 @@ type Props = {
   onWaiting?: (n: number) => void;
   /** Called when a label has reached the server, or failed to. */
   onSent?: () => void;
+  /** The page's Team, Source and Range, when any of them narrows the list. */
+  scope?: { key: string; keep: (i: EvalLabellingItem) => boolean } | undefined;
 };
 
 /** The first `count` items of one state, `size` to a request. */
@@ -67,6 +69,20 @@ async function read(
   );
   const [first] = pages as [(typeof pages)[number]];
   return { ...first, items: pages.flatMap((p) => p.items) };
+}
+
+const sum = (counts: Record<EvalLabellingState, number>) =>
+  Object.values(counts).reduce((a, b) => a + b, 0);
+
+/** The whole queue: the API filters by rubric only, the page's filters run here. */
+async function readAll(rubric: string | undefined) {
+  const first = await api.evalLabelling({ rubric, limit: MOST });
+  const rest = await Promise.all(
+    Array.from({ length: Math.ceil(sum(first.counts) / MOST) - 1 }, (_, i) =>
+      api.evalLabelling({ rubric, limit: MOST, offset: (i + 1) * MOST }),
+    ),
+  );
+  return { ...first, items: [first, ...rest].flatMap((p) => p.items) };
 }
 
 /**
@@ -107,11 +123,12 @@ export function LabelQueue({
   onRoute,
   onWaiting,
   onSent,
+  scope,
 }: Props) {
   const open = useContext(OpenRouteContext);
   const state = readState(query?.state);
   const rubric = query?.rubric;
-  const view = `${state ?? "all"}:${rubric ?? "all"}`;
+  const view = `${state ?? "all"}:${rubric ?? "all"}:${scope?.key ?? ""}`;
   const [shown, setShown] = useState({ view, cards: CARDS, pages: 1 });
   const { cards, pages } =
     shown.view === view ? shown : { cards: CARDS, pages: 1 };
@@ -132,19 +149,22 @@ export function LabelQueue({
     const cardsOf = (s: EvalLabellingState) => read(s, rubric, cards, MOST);
     const rowsOf = (s: EvalLabellingState) =>
       read(s, rubric, all ? FEW : pages * ROWS, all ? FEW : ROWS);
-    const lists = all
-      ? [
-          cardsOf("needs_human"),
-          cardsOf("failed"),
-          read("working", rubric, MOST, MOST),
-          rowsOf("queued"),
-          rowsOf("labelled"),
-        ]
-      : [
-          state === "needs_human" || state === "failed"
-            ? cardsOf(state)
-            : rowsOf(state),
-        ];
+    const whole = scope !== undefined;
+    const lists = whole
+      ? [readAll(rubric)]
+      : all
+        ? [
+            cardsOf("needs_human"),
+            cardsOf("failed"),
+            read("working", rubric, MOST, MOST),
+            rowsOf("queued"),
+            rowsOf("labelled"),
+          ]
+        : [
+            state === "needs_human" || state === "failed"
+              ? cardsOf(state)
+              : rowsOf(state),
+          ];
     const [answers, rows, total] = await Promise.all([
       Promise.all(lists),
       api.evalCalibration(),
@@ -161,6 +181,7 @@ export function LabelQueue({
       first,
       total: total?.counts ?? first.counts,
       items: answers.flatMap((a) => a.items),
+      whole,
       rows,
     };
   }, `evals-labels:${view}:${cards}:${pages}:${tries}:${reload}`);
@@ -324,7 +345,24 @@ export function LabelQueue({
     );
   }
 
-  const { counts } = data.first;
+  // Under the page's filters, the counts and each list come from what they keep.
+  const matched = scope && data.whole ? data.items.filter(scope.keep) : null;
+  const counts = matched
+    ? { queued: 0, working: 0, labelled: 0, needs_human: 0, failed: 0 }
+    : data.first.counts;
+  for (const i of matched ?? []) counts[i.state] += 1;
+  const most = (s: EvalLabellingState) => {
+    if (data.state !== undefined && s !== data.state) return 0;
+    if (s === "needs_human" || s === "failed") return cards;
+    if (data.state !== undefined) return pages * ROWS;
+    return s === "working" ? MOST : FEW;
+  };
+  const listed = matched
+    ? (Object.keys(counts) as EvalLabellingState[]).flatMap((s) =>
+        matched.filter((i) => i.state === s).slice(0, most(s)),
+      )
+    : data.items;
+  const outside = matched ? data.items.length - matched.length : 0;
   const settings =
     saved && saved.seq > data.seq ? saved.settings : data.first.settings;
   const { spentUsd } = data.first.today;
@@ -336,7 +374,7 @@ export function LabelQueue({
     if (markOf(key)?.kind === "label") pinned.add(key);
   }
   const held = hold(
-    data.items,
+    listed,
     before.current.view === data.view ? before.current.items : [],
     pinned,
   );
@@ -440,7 +478,7 @@ export function LabelQueue({
     );
   };
 
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const total = sum(counts);
   const all = data.state === undefined;
   const queuedNote = !settings.enabled
     ? "waiting: automatic labelling is off. Turn it on, or label them yourself."
@@ -456,18 +494,30 @@ export function LabelQueue({
       ? `Labelled · latest ${Math.min(FEW, counts.labelled)} of ${counts.labelled}`
       : `Labelled ${counts.labelled}`,
   };
-  const nothing = (
-    <p className="ev-empty ev-card">
-      <strong>Nothing needs you.</strong> {LABELLER} labels new judged tasks as
-      they arrive; anything it can't decide shows up here.
-    </p>
-  );
+  const nothing =
+    data.first.counts.needs_human + data.first.counts.failed > 0 &&
+    outside > 0 ? (
+      <p className="ev-empty ev-card">Nothing in these filters needs you.</p>
+    ) : (
+      <p className="ev-empty ev-card">
+        <strong>Nothing needs you.</strong> {LABELLER} labels new judged tasks
+        as they arrive; anything it can't decide shows up here.
+      </p>
+    );
 
   const section = (s: EvalLabellingState) => {
     const items = sections[s];
     const count = counts[s];
     if (count === 0 && items.length === 0) {
-      if (s === "needs_human") return nothing;
+      if (s === "needs_human") {
+        // Failed labels wait on you too, so the list above them never says nothing does.
+        if (counts.failed === 0) return nothing;
+        return all ? null : (
+          <p className="ev-empty ev-card">
+            No label waits for your decision, but {counts.failed} failed.
+          </p>
+        );
+      }
       return all ? null : <p className="ev-empty ev-card">No {s} items.</p>;
     }
     const isCard = s === "needs_human" || s === "failed";
@@ -546,7 +596,7 @@ export function LabelQueue({
       <LabellerBar
         settings={settings}
         spentUsd={spentUsd}
-        queued={counts.queued}
+        queued={data.first.counts.queued}
         onSaved={(s) => {
           seq.current += 1;
           setSaved({ seq: seq.current, settings: s });
@@ -573,7 +623,15 @@ export function LabelQueue({
       <CalibrationStrip
         rows={data.rows.filter((r) => !rubric || r.rubric === rubric)}
       />
-      {total === 0 ? (
+      {outside > 0 && total > 0 && (
+        <p className="ev-tile-sub">{outside} more outside these filters.</p>
+      )}
+      {total === 0 && outside > 0 ? (
+        <p className="ev-empty ev-card">
+          <strong>No labels match these filters.</strong> {outside} outside
+          them.
+        </p>
+      ) : total === 0 ? (
         <p className="ev-empty ev-card">
           <strong>Nothing to label yet.</strong> Items appear here after the
           judge reviews a finished task.

@@ -810,6 +810,7 @@
           "task": "t_lead0001",
           "title": "Add a health endpoint",
           "state": "working",
+          "requestedBy": "human",
           "costUsd": 0,
           "steps": 2,
           "thread": "task:t_lead0001",

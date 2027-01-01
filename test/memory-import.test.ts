@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +12,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { readTopic } from "../src/features/memory/app/files.ts";
+import { readTopic, writeTopic } from "../src/features/memory/app/files.ts";
 import {
   applyImport,
   knownKeys,
@@ -86,6 +87,51 @@ describe("planImport and applyImport", () => {
     plan.role = ["one"];
     expect(() => applyImport(mem, plan)).toThrow(/wrote 1 of its 2 lines/);
     expect(existsSync(join(agentDir, "memory", "MEMORY.md"))).toBe(true);
+  });
+
+  it("keeps a heading that is only a project key in that project's topic", () => {
+    task("/r/my-app");
+    legacy("my-app:\n- other\n");
+    const plan = planImport(agentDir, knownKeys(store, []));
+    if (!plan) throw new Error("no plan");
+    applyImport(mem, plan);
+    expect(notes(join(mem, "projects", "my-app"))).toEqual(["my-app:"]);
+    expect(notes(join(mem, "role"))).toEqual(["other"]);
+  });
+
+  it("leaves the imported topics as they were when it fails, so a retry duplicates nothing", () => {
+    writeTopic(join(mem, "role"), {
+      name: "imported",
+      description: "Earlier notes",
+      always: false,
+      modified: null,
+      notes: ["old"],
+    });
+    legacy("- dup\n- dup\n- other\n");
+    const plan = planImport(agentDir, new Map());
+    if (!plan) throw new Error("no plan");
+    expect(() => applyImport(mem, { ...plan, role: ["dup"] })).toThrow(
+      /wrote 1 of its 3 lines/,
+    );
+    expect(notes(join(mem, "role"))).toEqual(["old"]);
+    applyImport(mem, plan);
+    expect(notes(join(mem, "role"))).toEqual(["old", "dup", "dup", "other"]);
+  });
+
+  it("keeps the imported notes when the legacy folder cannot be removed", () => {
+    // A symlinked folder: MEMORY.md can be deleted, rmdir on the link throws.
+    const elsewhere = join(root, "elsewhere");
+    mkdirSync(elsewhere);
+    rmSync(join(agentDir, "memory"), { recursive: true });
+    symlinkSync(elsewhere, join(agentDir, "memory"));
+    task("/r/my-app");
+    legacy("- my-app: X\n- Y\n");
+    const plan = planImport(agentDir, knownKeys(store, []));
+    if (!plan) throw new Error("no plan");
+    expect(() => applyImport(mem, plan)).not.toThrow();
+    expect(notes(join(mem, "role"))).toEqual(["Y"]);
+    expect(notes(join(mem, "projects", "my-app"))).toEqual(["X"]);
+    expect(existsSync(join(elsewhere, "MEMORY.md"))).toBe(false);
   });
 
   it("is null without a legacy file", () => {

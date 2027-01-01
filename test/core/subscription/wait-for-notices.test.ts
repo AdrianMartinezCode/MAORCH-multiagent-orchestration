@@ -62,6 +62,24 @@ describe("WaitForNotices", () => {
     expect(w.subscriptions.state(who)?.taskCursor).toBeGreaterThan(0);
   });
 
+  it("moves nothing when aborted while it sleeps, leaving the notice for the next waiter", async () => {
+    const w = following();
+    const controller = new AbortController();
+    w.clock.onSleep = () => {
+      w.clock.onSleep = () => {};
+      w.event("t_1", "failed", { error: "boom" });
+      controller.abort();
+    };
+    const before = w.subscriptions.state(who);
+    const command = new WaitForNoticesCommand(who, 10, 1000, controller.signal);
+    expect(await w.waitForNotices.execute(command)).toEqual({
+      subscribed: true,
+      notices: [],
+    });
+    expect(w.subscriptions.state(who)).toEqual(before);
+    expect(await wait(w, 10)).toEqual({ subscribed: true, notices: [FAILED] });
+  });
+
   it("ends the wait with no notices once the signal is aborted", async () => {
     const w = following();
     const command = new WaitForNoticesCommand(

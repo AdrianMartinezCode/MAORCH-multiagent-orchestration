@@ -1,3 +1,4 @@
+import { asksHuman } from "./selectors.ts";
 import type { Task } from "./wire.ts";
 
 export const FILTERS = [
@@ -14,7 +15,7 @@ const DONE = ["completed", "failed", "canceled"];
 
 const MATCH: Record<Filter, (t: Task) => boolean> = {
   open: (t) => OPEN.includes(t.state),
-  "needs-you": (t) => t.state === "input-required",
+  "needs-you": asksHuman,
   working: (t) => t.state === "working" || t.state === "submitted",
   done: (t) => DONE.includes(t.state),
   all: () => true,

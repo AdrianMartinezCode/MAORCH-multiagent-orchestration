@@ -67,7 +67,7 @@ function RunsTable({
                   )}
                 </td>
                 <td>
-                  <TaskState state={r.state} />
+                  <TaskState state={r.state} requestedBy={r.requestedBy} />
                 </td>
                 <td>
                   <BudgetMeter spent={r.costUsd} max={r.budgetUsd} />
