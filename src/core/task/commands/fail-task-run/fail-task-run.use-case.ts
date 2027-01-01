@@ -1,9 +1,12 @@
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { FailMessageCommand } from "../../../message/commands/fail-message/fail-message.command.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { CheckThreadBusyPort } from "../../../message/ports/in/check-thread-busy.port.ts";
-import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import type { FailMessagePort } from "../../../message/ports/in/fail-message.port.ts";
+import type { FindMessagePort } from "../../../message/ports/in/find-message.port.ts";
 import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy/check-thread-busy.query.ts";
+import { FindMessageQuery } from "../../../message/queries/find-message/find-message.query.ts";
 import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
@@ -27,7 +30,10 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       TaskRepository,
       "ofThread" | "eventsOfType" | "append" | "get"
     >,
-    private readonly queue: Pick<MessageQueue, "maxAttempts" | "get" | "fail">,
+    private readonly findMessage: FindMessagePort,
+    private readonly failMessage: FailMessagePort,
+    /** Deliveries a message gets before it is failed. */
+    private readonly maxAttempts: number,
     private readonly checkThreadBusy: CheckThreadBusyPort,
     private readonly unitOfWork: UnitOfWork,
     private readonly events: EventPublisher,
@@ -53,8 +59,8 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
         status,
         timedOut,
         earlierTimeouts: this.tasks.eventsOfType(task.id, "run.timeout").length,
-        stored: this.queue.get(message.id),
-        maxAttempts: this.queue.maxAttempts,
+        stored: this.findMessage.execute(new FindMessageQuery(message.id)),
+        maxAttempts: this.maxAttempts,
       });
       // Written resumed or not: a failed task with one keeps its worktree.
       if (run.timeouts > 0) {
@@ -66,7 +72,9 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
           resumed: run.resumed,
         });
       }
-      if (run.failMessage) this.queue.fail(message.id, error);
+      if (run.failMessage) {
+        this.failMessage.execute(new FailMessageCommand(message.id, error));
+      }
       this.tasks.append(task.id, "run.done", {
         messageId: message.id,
         agent: message.to,

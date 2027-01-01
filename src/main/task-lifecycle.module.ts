@@ -142,7 +142,7 @@ export function taskLifecycleModule({
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
-      store,
+      message.cancelThreadMessages,
       sendMessage,
       endThread,
       cancelSubtasks,
@@ -161,7 +161,9 @@ export function taskLifecycleModule({
     failTask,
     failTaskRun: new FailTaskRunUseCase(
       tasks,
-      store,
+      message.findMessage,
+      message.failMessage,
+      store.maxAttempts,
       checkThreadBusy,
       unitOfWork,
       events,

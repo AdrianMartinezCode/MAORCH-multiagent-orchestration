@@ -5,12 +5,6 @@
   ],
   "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
   "src/adapters/out/system/clock.ts": ["naming: Clock"],
-  "src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
-  "src/core/task/commands/fail-task-run/fail-task-run.use-case.ts": [
-    "import: src/core/message/ports/out/message.queue.ts"
-  ],
   "src/core/turn/ports/out/agent.runner.ts": [
     "import: src/core/agent/ports/out/agent-folder.reader.ts"
   ]
