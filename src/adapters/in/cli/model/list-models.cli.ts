@@ -1,9 +1,5 @@
-import { ListAgentSpecsQuery } from "../../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import type { EntityDeps } from "../../../../core/engine/entity-use-cases.ts";
-import type { FindModelKindPort } from "../../../../core/model/ports/in/find-model-kind.port.ts";
-import type { GetModelCatalogPort } from "../../../../core/model/ports/in/get-model-catalog.port.ts";
-import { FindModelKindQuery } from "../../../../core/model/queries/find-model-kind/find-model-kind.query.ts";
-import { GetModelCatalogQuery } from "../../../../core/model/queries/get-model-catalog/get-model-catalog.query.ts";
+import type { GetModelUsagePort } from "../../../../core/model/ports/in/get-model-usage.port.ts";
+import { GetModelUsageQuery } from "../../../../core/model/queries/get-model-usage/get-model-usage.query.ts";
 
 /**
  * `pnpm cli models`: prints the catalog (ADR 0062): providers and whether their
@@ -11,17 +7,15 @@ import { GetModelCatalogQuery } from "../../../../core/model/queries/get-model-c
  * Never a key.
  */
 export function listModelsCli({
-  getModelCatalog,
-  findModelKind,
-  agents,
+  getModelUsage,
   out,
 }: {
-  getModelCatalog: GetModelCatalogPort;
-  findModelKind: FindModelKindPort;
-  agents: Pick<EntityDeps["agents"], "listSpecs">;
+  getModelUsage: GetModelUsagePort;
   out: (line: string) => void;
 }): void {
-  const view = getModelCatalog.execute(new GetModelCatalogQuery());
+  const { catalog: view, users } = getModelUsage.execute(
+    new GetModelUsageQuery(),
+  );
   out("providers:");
   for (const p of view.providers) {
     const key = p.keyEnv
@@ -53,20 +47,8 @@ export function listModelsCli({
     }
     out(`    default → ${r.default}`);
   }
-  const users = agents.listSpecs
-    .execute(new ListAgentSpecsQuery())
-    .filter(
-      (s) => (s.route === "provider" || s.route === "antigravity") && s.model,
-    );
   out(users.length > 0 ? "agents:" : "agents: none use a provider route");
-  for (const spec of users) {
-    if (!spec.model) continue;
-    // An agy agent's model is one of agy's slugs, not a catalog name.
-    const kind =
-      spec.route === "antigravity"
-        ? "antigravity-cli"
-        : (findModelKind.execute(new FindModelKindQuery(spec.model)) ??
-          "unknown");
-    out(`  ${spec.id}  ${spec.model}  (${kind === "model" ? "fixed" : kind})`);
+  for (const { id, model, kind = "unknown" } of users) {
+    out(`  ${id}  ${model}  (${kind === "model" ? "fixed" : kind})`);
   }
 }

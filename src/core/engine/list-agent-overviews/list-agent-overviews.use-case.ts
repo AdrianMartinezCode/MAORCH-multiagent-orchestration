@@ -1,3 +1,4 @@
+import { namedModel } from "../../agent/domain/model/agent-spec.ts";
 import type { ListAgentListingsPort } from "../../agent/ports/in/list-agent-listings.port.ts";
 import { ListAgentListingsQuery } from "../../agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { ListPendingApprovalsPort } from "../../approval/ports/in/list-pending-approvals.port.ts";
@@ -64,12 +65,13 @@ export class ListAgentOverviewsUseCase implements ListAgentOverviewsPort {
         if (!agent.spec) {
           return { ...seen, workflows: [], reaches: [], handsTasksTo: [] };
         }
-        const { id, route, model, team } = agent.spec;
+        const { id, team } = agent.spec;
+        const named = namedModel(agent.spec);
         return {
           ...seen,
           modelKind:
-            route === "provider" && model
-              ? this.findModelKind?.execute(new FindModelKindQuery(model))
+            named?.of === "catalog"
+              ? this.findModelKind?.execute(new FindModelKindQuery(named.name))
               : undefined,
           workflows: agentSteps(listing, folders, id, team),
           reaches: reaches[id] ?? [],
