@@ -164,6 +164,7 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
         tellRunEnd,
         clock,
         ids,
+        deps.unitOfWork,
       ),
       cancelEvalRun: new CancelEvalRunUseCase(evalRuns, registry, cancelTask),
       recoverEvalRuns: new RecoverEvalRunsUseCase(

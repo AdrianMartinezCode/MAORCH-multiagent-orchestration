@@ -3,6 +3,7 @@
 // store. The use cases are the real ones, waiting for a task included.
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import { Task } from "../../src/core/task/domain/model/task.ts";
+import { ImmediateUnitOfWork } from "../core/fakes/immediate-unit-of-work.ts";
 import { AwaitEvalTaskUseCase } from "../../src/features/evals/commands/await-eval-task/await-eval-task.use-case.ts";
 import { CancelEvalRunCommand } from "../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.command.ts";
 import { CancelEvalRunUseCase } from "../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
@@ -368,6 +369,7 @@ export function startRun(
     { execute: () => {} },
     clock,
     deps.ids,
+    new ImmediateUnitOfWork(),
   );
   const cancel = new CancelEvalRunUseCase(evalRuns, registry, cancelTask);
   try {

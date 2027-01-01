@@ -58,6 +58,7 @@ export function evalRunStarter(
     tellRunEnd,
     systemClock,
     { shortId: () => "1" },
+    new SqliteUnitOfWork(store),
   );
   /** Starts run `e_1` of `builder` as `createdBy`, telling `replyThread`. */
   const start = (createdBy: string, replyThread?: string) =>
