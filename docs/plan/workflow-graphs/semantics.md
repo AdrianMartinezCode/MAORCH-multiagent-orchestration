@@ -78,6 +78,8 @@ A branch that was never started is waited for by neither. `end` nodes are always
 
 **When a new round starts.** When a node that was reached by a loop edge starts, everything left from earlier rounds is removed: forward arrivals, and the marks of turned-away branches, that came from nodes its forward edges lead to. A `pass` from round 1 therefore never counts in round 2.
 
+One thing outlives the round. Say a node N ahead of the loop's target had turned away from a join T, and N had been started by a node P that is outside the new round. N's mark at T goes, but P's work went into N and nobody will do it again. So P counts as turned away from T, unless another edge that P took leads there, until N runs again. Without this, T could start with P's work missing.
+
 **When a node ends**, its edges are chosen as above, counts go up, and new arrivals are stored with the result in one transaction.
 
 **When the run ends.** When nothing is running and nothing waits. The result is the worst `end` reached: `failed`, then `stopped`, then `success`. A run that reached no `end`, because every join dropped its arrivals, is `stopped`, and the owner is told which joins dropped what.
