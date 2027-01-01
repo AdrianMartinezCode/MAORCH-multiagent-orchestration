@@ -16,8 +16,8 @@ import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../src/core/engine/turn-context.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
+import { ReadWorkflowQuery } from "../src/core/workflow/queries/read-workflow/read-workflow.query.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import { readWorkflow } from "../src/features/workflows/app/tool.ts";
 import { main } from "../src/main/cli-main.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
@@ -417,10 +417,9 @@ describe("gate", () => {
           })
         ).decision;
       const tool = (workflow: string) =>
-        readWorkflow(projectDeps(fsProject(agents)), spec, {
-          kind: "read_workflow",
-          workflow,
-        });
+        projectDeps(fsProject(agents)).readWorkflow.execute(
+          new ReadWorkflowQuery(spec.workflows, workflow),
+        );
       return { read, tool };
     };
 
@@ -464,10 +463,9 @@ describe("an agents folder not named agents (--agents ./crew)", () => {
     // Added after the load, as in the sub-workflow tests above.
     md("workflows/flow/a.md", "name: a\ndescription: d\nagent: lead");
     expect(
-      readWorkflow(projectDeps(defs), spec as AgentSpec, {
-        kind: "read_workflow",
-        workflow: "flow",
-      }),
+      projectDeps(defs).readWorkflow.execute(
+        new ReadWorkflowQuery((spec as AgentSpec).workflows, "flow"),
+      ),
     ).toContain("Agent: lead");
   });
 });

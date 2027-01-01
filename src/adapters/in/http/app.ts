@@ -175,6 +175,7 @@ export function createApp(deps: AppDeps): Hono {
     agents: deps.agents,
     listPlugins: deps.listPlugins,
     workflows: deps.workflows,
+    readWorkflow: deps.readWorkflow,
     projectRoot: deps.projectRoot,
     agentsDir,
   };

@@ -79,6 +79,7 @@ export class RunToolCallUseCase implements RunToolCallPort {
       agents: deps.agents,
       listPlugins: deps.listPlugins,
       workflows: deps.workflows,
+      readWorkflow: deps.readWorkflow,
       projectRoot: deps.projectRoot,
       agentsDir: deps.agentsDir,
       ids: deps.ids,
