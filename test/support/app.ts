@@ -6,6 +6,7 @@ import {
   createApp as app,
 } from "../../src/adapters/in/http/app.ts";
 import { gitWorkspace } from "../../src/adapters/out/git/git-workspace.gateway.ts";
+import { defaultWorktreesDir } from "../../src/adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
 import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
@@ -20,8 +21,10 @@ import {
   agentGateModule,
   gateQueriesModule,
 } from "../../src/main/gate.module.ts";
+import { threadReadsModule } from "../../src/main/message.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
+import { worktreeListModule } from "../../src/main/worktree.module.ts";
 import type { Repositories } from "../../src/ports/store/store.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
@@ -50,6 +53,7 @@ type Filled =
   | "subscriptions"
   | "authenticateExternalCaller"
   | "workspace"
+  | "listWorktrees"
   | Exclude<keyof EntityDeps, "agentsDir">;
 
 export function createApp({
@@ -102,6 +106,14 @@ export function createApp({
     });
   return app({
     workspace: gitWorkspace,
+    ...worktreeListModule({
+      worktreesDir:
+        deps.worktreesDir ?? defaultWorktreesDir(entities.agentsDir),
+      listSpecs: entities.agents.listSpecs,
+      findThreadTask: tasks.findThreadTask,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      ...threadReadsModule(deps.store),
+    }),
     features: featureUseCases({
       ...entities,
       events,

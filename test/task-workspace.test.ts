@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { taskWorkspace } from "../src/adapters/out/git/git-workspace.gateway.ts";
 import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
@@ -23,6 +22,7 @@ import type { Caller } from "../src/core/shared/caller.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TaskModule } from "../src/main/task.module.ts";
 import { fsProject } from "./support/agents.ts";
+import { listInstances } from "./support/worktrees.ts";
 
 type Deps = { tasks: TaskModule };
 const createTask = (

@@ -32,6 +32,7 @@ import {
 } from "../../../core/turn/domain/model/live-turn.ts";
 import type { GetAgentActivityPort } from "../../../core/turn/ports/in/get-agent-activity.port.ts";
 import type { ListTurnStepsPort } from "../../../core/turn/ports/in/list-turn-steps.port.ts";
+import type { ListWorktreesPort } from "../../../core/worktree/ports/in/list-worktrees.port.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
@@ -127,8 +128,10 @@ export type AppDeps = {
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
   webDir?: string;
-  /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
+  /** Where Claude worktrees live; the MCP tools of a turn read it. */
   worktreesDir?: string;
+  /** The instances listed in agent details. */
+  listWorktrees: ListWorktreesPort;
   /** Running turns, so cancelling a thread stops them (ADR 0058). */
   cancels?: RunningTurnRegistry;
   /** Models, chains and routers with their health (ADR 0062). */
@@ -212,7 +215,6 @@ export function createApp(deps: AppDeps): Hono {
   webRoutes(app, deps.webDir);
 
   agentRoutes(app, {
-    store,
     countQueuedMessages: deps.messages.countQueuedMessages,
     agents: deps.agents,
     workflows: deps.workflows,
@@ -220,13 +222,10 @@ export function createApp(deps: AppDeps): Hono {
     listPendingQuestions: deps.tasks.listPendingQuestions,
     getAgentActivity: deps.getAgentActivity,
     listTurnSteps: deps.listTurnSteps,
-    agentsDir,
     listReachableAgents: deps.listReachableAgents,
     getAgentRules: deps.getAgentRules,
     ...(deps.models && { findModelKind: deps.models.findModelKind }),
-    ...(deps.worktreesDir !== undefined && {
-      worktreesDir: deps.worktreesDir,
-    }),
+    listWorktrees: deps.listWorktrees,
     run: (agent) => runs.get(agent),
     live: (agent) => [...liveTurns.values()].filter((t) => t.agent === agent),
   });

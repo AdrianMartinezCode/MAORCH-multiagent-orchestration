@@ -8,7 +8,6 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -25,6 +24,7 @@ import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
 import { addRevision } from "./support/plans.ts";
 import { seedTask } from "./support/seed-task.ts";
+import { listInstances } from "./support/worktrees.ts";
 
 const FIXTURE = join(
   import.meta.dirname,

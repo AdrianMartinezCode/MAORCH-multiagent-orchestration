@@ -10,18 +10,15 @@ import {
 import { listTeamsRoute } from "./list-teams.route.ts";
 
 export type AgentRoutesDeps = Omit<ListAgentsRouteDeps, "listListings"> &
-  Omit<FindAgentRouteDeps, "findListing" | "listSpecs" | "loadTeams"> & {
-    agents: Pick<
-      AgentUseCases,
-      "listListings" | "findListing" | "listSpecs" | "loadTeams"
-    >;
+  Omit<FindAgentRouteDeps, "findListing" | "loadTeams"> & {
+    agents: Pick<AgentUseCases, "listListings" | "findListing" | "loadTeams">;
     listTurnSteps: Parameters<typeof listTurnStepsRoute>[1];
   };
 
 export function agentRoutes(app: Hono, deps: AgentRoutesDeps): void {
-  const { listListings, findListing, listSpecs, loadTeams } = deps.agents;
+  const { listListings, findListing, loadTeams } = deps.agents;
   listAgentsRoute(app, { ...deps, listListings });
-  findAgentRoute(app, { ...deps, findListing, listSpecs, loadTeams });
+  findAgentRoute(app, { ...deps, findListing, loadTeams });
   listTurnStepsRoute(app, deps.listTurnSteps);
   listTeamsRoute(app, { loadTeams, workflows: deps.workflows });
 }
