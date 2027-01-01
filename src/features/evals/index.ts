@@ -57,6 +57,12 @@ import {
   RUNS_EVALS,
 } from "./app/field.ts";
 import {
+  type EvalLabelsModuleDeps,
+  evalLabelsModule,
+  type LabellingUseCases,
+  type LabelUseCases,
+} from "./eval-labels.module.ts";
+import {
   type EvalReportsModuleDeps,
   evalReportsModule,
   type FindingUseCases,
@@ -75,6 +81,8 @@ export type EvalsUseCases = {
   judging: EvalJudgingUseCases;
   reports: ReportUseCases;
   findings: FindingUseCases;
+  labels: LabelUseCases;
+  labelling: LabellingUseCases;
 };
 
 declare module "../types.ts" {
@@ -83,13 +91,19 @@ declare module "../types.ts" {
   }
 }
 
-export type EvalsModuleDeps = EvalRunsModuleDeps & EvalReportsModuleDeps;
+export type EvalsModuleDeps = EvalRunsModuleDeps &
+  EvalReportsModuleDeps &
+  EvalLabelsModuleDeps;
 
 /** Evals' use cases, built once per process. */
-export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => ({
-  ...evalRunsModule(deps),
-  ...evalReportsModule(deps),
-});
+export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => {
+  const runs = evalRunsModule(deps);
+  return {
+    ...runs,
+    ...evalReportsModule(deps),
+    ...evalLabelsModule(deps, runs.judging.getEvalItem),
+  };
+};
 
 export const evals = defineFeature({
   id: "evals",
