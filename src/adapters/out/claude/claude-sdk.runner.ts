@@ -1,6 +1,7 @@
 // A claude-code agent's turn through the Agent SDK's query() (ADR 0068):
 // the same worktree, session, prompt, agentbus and gate as the CLI runner,
 // with the gate as an in-process PreToolUse callback and a budget per run.
+
 import { type HookCallback, query } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
@@ -15,6 +16,7 @@ import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import { isRecord } from "../../../core/shared/is-record.ts";
 import type { UnitOfWork } from "../../../core/shared/unit-of-work.ts";
 import { ownBudgetLeft } from "../../../core/task/domain/model/task-budget.ts";
 import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
@@ -25,7 +27,6 @@ import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.t
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { isToolless } from "../../../features/context.ts";
-import { isRecord } from "../antigravity/tool-map.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
 import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";

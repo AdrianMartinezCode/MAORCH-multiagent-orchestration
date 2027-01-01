@@ -1,8 +1,9 @@
 // The body of `POST /gate`: Claude Code's PreToolUse hook input.
+
 import { z } from "zod";
 import { DecideToolUseCommand } from "../../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
-import { isRecord } from "../../../out/antigravity/tool-map.ts";
+import { isRecord } from "../../../../core/shared/is-record.ts";
 import { wrongShape } from "../error.mapper.ts";
 
 const EXPECTED = "expected a PreToolUse body with tool_name and tool_input";

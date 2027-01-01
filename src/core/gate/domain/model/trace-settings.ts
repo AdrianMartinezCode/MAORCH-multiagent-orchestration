@@ -1,5 +1,6 @@
 // Which gate decisions keep a trace (ADR 0153): a mode per agent over a default.
 
+import { isRecord } from "../../../shared/is-record.ts";
 import { InvalidTraceSettingsError } from "../errors/invalid-trace-settings.error.ts";
 import type { GateDecision } from "./gate-result.ts";
 
@@ -27,9 +28,6 @@ export type TraceSettingsReport = {
 const MODES: readonly Mode[] = ["off", "non_allow", "all"];
 
 const isMode = (v: unknown): v is Mode => MODES.some((mode) => mode === v);
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const DEFAULT: TraceSettings = { default: "non_allow", agents: {} };
 

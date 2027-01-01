@@ -1,7 +1,8 @@
 // The body of `POST /gate/antigravity`: agy's PreToolUse hook input. Nothing is
 // refused here: a field of the wrong type reads as empty, and the call is denied.
+
 import { z } from "zod";
-import { isRecord } from "../../../out/antigravity/tool-map.ts";
+import { isRecord } from "../../../../core/shared/is-record.ts";
 
 const toolCall = z.object({
   name: z.string().catch(""),

@@ -1,5 +1,5 @@
+import { isRecord } from "../../../core/shared/is-record.ts";
 import type { ReplyUsage } from "../../../core/turn/domain/model/metrics-tracker.ts";
-import { isRecord } from "../antigravity/tool-map.ts";
 
 /** The `reason` of a run whose model refused to answer (ADR 0178). */
 export const REFUSED = "refusal";
