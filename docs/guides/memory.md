@@ -150,7 +150,9 @@ pnpm cli memory move-worktrees --only my-worktree          # move only this one
 
 **Backup.** Before writing, the source folders and the repo's folders are copied to `<memory dir>.backup-<timestamp>` (for example `data/memory.backup-…`), and the command prints the path. A source folder is removed only after its notes read back; otherwise it is marked `kept`.
 
-**Waiting changes.** A moved note has a new id, so a proposed change that waits on it becomes `stale` when you confirm it. Propose it again.
+**Renamed folders.** A repo folder that had a hash suffix (`my-app-3f9a1c`) because a worktree folder held the plain name is renamed to the plain name once that folder is gone, and the output lists the rename. A run that is not a dry run also repairs one left by a run that was cut short, even with nothing to move.
+
+**Waiting changes.** A moved note, and every note of a renamed folder, has a new id, so a proposed change that waits on it becomes `stale` when you confirm it. Propose it again.
 
 ## Moving the old MEMORY.md
 

@@ -13,6 +13,7 @@ import {
   type Move,
   type MovePlan,
   mergeTopics,
+  type Rename,
   repoFromWorktreePath,
   type SkippedFolder,
 } from "../../domain/model/worktree-move.ts";
@@ -29,7 +30,7 @@ type Group = {
   sources: Source[];
   writes: Topic[];
 };
-type Rename = { key: string; dir: string; to: string; repo: string };
+type Renaming = { key: string; dir: string; to: string; repo: string };
 type Found = ProjectFolder & {
   agent: string;
   path: string;
@@ -48,25 +49,46 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
 
   execute({ memoryRoot, options }: MoveWorktreeNotesCommand): MovePlan {
     const { groups, skipped } = this.plan(memoryRoot, options);
-    if (!options.dryRun) {
-      // First what a run cut short between a removal and its rename left.
-      const agents =
-        options.agent === undefined
-          ? this.folders.agents(memoryRoot)
-          : [options.agent];
-      for (const agent of agents) this.rekey(memoryDir(memoryRoot, agent));
-      // Every folder is copied before the first one is written.
-      for (const g of groups) this.backup(g, options.backupDir);
-      for (const g of groups) {
-        this.apply(g);
-        // Before the next group looks its folder up: a removal frees a name.
-        this.rekey(g.agentDir);
+    const moves = groups.map((g) => g.move);
+    const agents =
+      options.agent === undefined
+        ? this.folders.agents(memoryRoot)
+        : [options.agent];
+    const named = (agent: string, found: Renaming[]): Rename[] =>
+      found.map((r) => ({ agent, from: r.key, to: r.to, path: r.repo }));
+    if (options.dryRun) {
+      // What the run would rename, once the moved folders are gone.
+      const renames = agents.flatMap((agent) => {
+        const freed = moves
+          .filter((m) => m.agent === agent)
+          .flatMap((m) => m.sources.map((s) => s.key));
+        const agentDir = memoryDir(memoryRoot, agent);
+        return named(agent, this.renames(agentDir, new Set(freed)));
+      });
+      for (const m of moves) {
+        const own = renames.find(
+          (r) => r.agent === m.agent && r.from === m.targetKey,
+        );
+        if (own) m.targetKey = own.to;
       }
-      for (const { agentDir, move } of groups) {
-        move.targetKey = this.topics.projectKey(agentDir, move.repo);
-      }
+      return { moves, skipped, renames };
     }
-    return { moves: groups.map((g) => g.move), skipped };
+    const renames: Rename[] = [];
+    const rekey = (agent: string) =>
+      renames.push(...named(agent, this.rekey(memoryDir(memoryRoot, agent))));
+    // First what a run cut short between a removal and its rename left.
+    agents.forEach(rekey);
+    // Every folder is copied before the first one is written.
+    for (const g of groups) this.backup(g, options.backupDir);
+    for (const g of groups) {
+      this.apply(g);
+      // Before the next group looks its folder up: a removal frees a name.
+      rekey(g.move.agent);
+    }
+    for (const { agentDir, move } of groups) {
+      move.targetKey = this.topics.projectKey(agentDir, move.repo);
+    }
+    return { moves, skipped, renames };
   }
 
   /** Every project folder that is, or was, a worktree's. */
@@ -82,9 +104,15 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
             const repo = this.repos.projectRepo(resolve(path));
             if (repo !== resolve(path)) return [{ ...at, repo }];
             // A removed worktree whose folder, or part of it, is still there.
-            return repoFromWorktreePath(repo) === null || this.repos.isRepo(repo)
+            return repoFromWorktreePath(repo) === null ||
+              this.repos.isRepo(repo)
               ? []
-              : [{ ...at, reason: "at a worktrees path, but not a git worktree" }];
+              : [
+                  {
+                    ...at,
+                    reason: "at a worktrees path, but not a git worktree",
+                  },
+                ];
           }
           const named = repoFromWorktreePath(path);
           if (named === null) {
@@ -180,7 +208,8 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         move: {
           agent: owner,
           repo,
-          targetKey: held || sources.some((s) => s.key === base) ? base : current,
+          targetKey:
+            held || sources.some((s) => s.key === base) ? base : current,
           index: this.topics.listTopics(join(agentDir, "role")).length + index,
           sources: sources.map((s) => ({
             key: s.key,
@@ -269,12 +298,12 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
   private renames(
     agentDir: string,
     freed: ReadonlySet<string> = new Set(),
-  ): Rename[] {
+  ): Renaming[] {
     const folders = this.topics.projects(agentDir);
     const taken = new Set(
       folders.map((f) => f.key).filter((k) => !freed.has(k)),
     );
-    return folders.flatMap(({ key, dir, path }): Rename[] => {
+    return folders.flatMap(({ key, dir, path }): Renaming[] => {
       if (path === null || !/-[0-9a-f]{6}$/.test(key) || freed.has(key)) {
         return [];
       }
@@ -291,9 +320,11 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
     });
   }
 
-  private rekey(agentDir: string): void {
-    for (const { dir, to } of this.renames(agentDir)) {
+  private rekey(agentDir: string): Renaming[] {
+    const found = this.renames(agentDir);
+    for (const { dir, to } of found) {
       this.folders.rename(dir, join(agentDir, "projects", to));
     }
+    return found;
   }
 }

@@ -22,7 +22,7 @@ Project notes are kept by the path of a turn's workspace ([ADR 0125](0125-scoped
 - Notes saved in a worktree are the repo's, and outlive the worktree.
 - Until the command moves them, the notes in worktree folders are in no prompt. That includes folders held back with `--skip` or skipped by the command.
 - `forget` refuses a text kept under two tags, since two notes contain it. Edit the topic file to drop one.
-- A moved note has a new id, so a change that waits on it ([ADR 0169](0169-outside-memory-changes-human-confirms.md)) is marked `stale` at Confirm.
+- A moved note, and every note of a renamed folder, has a new id, so a change that waits on it ([ADR 0169](0169-outside-memory-changes-human-confirms.md)) is marked `stale` at Confirm. The command lists the renames and counts these changes.
 - The command takes no lock, so the server must be stopped while it runs.
 - Looking up a project folder now runs `git`.
 - `memory --claude <path>` and `GET /api/memory/claude?path=` still read the path they are given.

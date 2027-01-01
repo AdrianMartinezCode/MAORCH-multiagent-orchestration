@@ -645,6 +645,33 @@ describe("memory move-worktrees", () => {
     await expect(move({ only: ["x"] })).resolves.toBeDefined();
   });
 
+  describe("a hex key freed by the move", () => {
+    beforeEach(() => {
+      const other = initRepo(join(dir, "x/main"));
+      const namesake = addWorktree(other, join(dir, "wt/app"), "b1");
+      project("app", namesake, { style: ["from the other repo"] });
+      project("app-abc123", repo, { style: ["own"] });
+    });
+
+    it("counts the waiting changes on notes the rename moves", () => {
+      const output = runCli(true, [
+        { agent: "alice", projectKey: "app-abc123" },
+      ]);
+
+      expect(output).toContain("1 waiting change");
+    });
+
+    it("reports the rename on a dry run", async () => {
+      const result = await move({ dryRun: true });
+
+      expect(result).toMatchObject({
+        renames: expect.arrayContaining([
+          { agent: "alice", from: "app-abc123", to: "app", path: repo },
+        ]),
+      });
+    });
+  });
+
   it("renames a hex key from the command line with nothing to move", () => {
     project("app-abc123", repo, { style: ["kept"] });
 

@@ -46,18 +46,19 @@ function moveLines(move: Move): string[] {
   return lines;
 }
 
-/** Waiting changes on moved notes: a note's id names its folder. */
+/** Waiting changes on moved or renamed notes: a note's id names its folder. */
 function waiting(
   ctx: Parameters<CliCommand["run"]>[0],
-  { moves }: MovePlan,
+  { moves, renames }: MovePlan,
 ): number {
-  const moved = new Set(
-    moves.flatMap((m) =>
+  const moved = new Set([
+    ...moves.flatMap((m) =>
       m.sources
         .filter((s) => s.outcome !== "kept")
         .map((s) => `${m.agent}/${s.key}`),
     ),
-  );
+    ...renames.map((r) => `${r.agent}/${r.from}`),
+  ]);
   return ctx.features.memory.listNoteChanges
     .execute(new ListNoteChangesQuery(false))
     .filter((c) => moved.has(`${c.agent}/${c.projectKey}`)).length;
@@ -95,6 +96,11 @@ export function moveWorktreeNotesCli(
   for (const move of done.moves) {
     for (const line of moveLines(move)) ctx.out(line);
   }
+  for (const r of done.renames) {
+    ctx.out(
+      `${r.agent}: rename projects/${r.from} to projects/${r.to} (${r.path})`,
+    );
+  }
   for (const s of done.skipped) {
     ctx.out(`skipped ${s.agent}/${s.key} (${s.path}): ${s.reason}`);
   }
@@ -103,7 +109,7 @@ export function moveWorktreeNotesCli(
       `${count(pending, "waiting change")} on these notes: a moved note has a new id, so confirm will mark the change stale; propose it again`,
     );
   }
-  if (options.dryRun && done.moves.length > 0) {
+  if (options.dryRun && done.moves.length + done.renames.length > 0) {
     ctx.out("dry run: nothing was written");
   }
 }
