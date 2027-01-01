@@ -1,4 +1,8 @@
-import type { ProjectFolder, Topic } from "../../domain/model/topic.ts";
+import type {
+  MemoryScope,
+  ProjectFolder,
+  Topic,
+} from "../../domain/model/topic.ts";
 
 export interface TopicRepository {
   /** One topic file, or null when it does not exist. */
@@ -23,6 +27,16 @@ export interface TopicRepository {
     repo: string,
     opts?: { create?: boolean },
   ): string;
+  /**
+   * The folder of one scope's topics, or null for a project scope with no
+   * project. `create` is as in `projectKey`.
+   */
+  scopeDir(
+    agentMemDir: string,
+    repo: string | null,
+    scope: MemoryScope,
+    create?: boolean,
+  ): string | null;
   /** The project folders under `<agentMemDir>/projects`, sorted by key. */
   projects(agentMemDir: string): ProjectFolder[];
   /** The sha256 of `text` as hex (the feature code holds no `node:crypto`). */

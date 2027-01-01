@@ -1,6 +1,7 @@
 // Project keys and scope folders of agent memory (ADR 0125), which ask the
-// disk; the name rules are in `domain/model/topic-name.ts`.
-import { join } from "node:path";
+// disk through `TopicRepository`; the name rules are in
+// `domain/model/topic-name.ts`.
+import type { MemoryScope } from "../domain/model/topic.ts";
 import { memoryFiles } from "./files.ts";
 
 export {
@@ -28,14 +29,8 @@ export function projectKey(
 export function scopeDir(
   agentMemDir: string,
   repo: string | null,
-  scope: "role" | "project",
+  scope: MemoryScope,
   create = false,
 ): string | null {
-  if (scope === "role") return join(agentMemDir, "role");
-  if (repo === null) return null;
-  return join(
-    agentMemDir,
-    "projects",
-    projectKey(agentMemDir, repo, { create }),
-  );
+  return memoryFiles().scopeDir(agentMemDir, repo, scope, create);
 }

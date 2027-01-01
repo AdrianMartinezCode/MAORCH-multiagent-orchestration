@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
+import { ClaudePersonalNotesReader } from "../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
 import { bindClaudeNotes } from "../src/features/memory/app/claude.ts";
 import { writeTopic } from "../src/features/memory/app/files.ts";
 import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
@@ -65,7 +65,7 @@ beforeEach(() => {
       "---\nname: N\ndescription: d\nmetadata:\n  type: user\n---\nbody\n",
     );
   }
-  bindClaudeNotes(fsClaudeNotes(cfg));
+  bindClaudeNotes(new ClaudePersonalNotesReader(cfg));
 });
 afterEach(() => {
   vi.restoreAllMocks();

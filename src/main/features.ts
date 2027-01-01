@@ -4,11 +4,8 @@ import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
-import {
-  defaultClaudeConfigDir,
-  fsClaudeNotes,
-} from "../features/memory/adapters/out/fs/claude-fs.ts";
-import { fsMemoryFiles } from "../features/memory/adapters/out/fs/fs.ts";
+import { ClaudePersonalNotesReader } from "../features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import { FsTopicRepository } from "../features/memory/adapters/out/fs/fs-topic.repository.ts";
 import { bindClaudeNotes } from "../features/memory/app/claude.ts";
 import { bindMemoryFiles } from "../features/memory/app/files.ts";
 import type { FeatureUseCases } from "../features/types.ts";
@@ -21,9 +18,9 @@ import { FEATURES } from "./feature-list.ts";
  */
 export function wireFeatures(): void {
   installFeatures(FEATURES);
-  bindMemoryFiles(fsMemoryFiles());
-  // Read lazily from the environment, so a test can point it elsewhere.
-  bindClaudeNotes(fsClaudeNotes(defaultClaudeConfigDir()));
+  bindMemoryFiles(new FsTopicRepository());
+  // Reads the environment lazily, so a test can point it elsewhere.
+  bindClaudeNotes(new ClaudePersonalNotesReader());
 }
 
 /** What the features' use cases are built from. */
