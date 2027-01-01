@@ -18,12 +18,17 @@ import type { SweepPlan } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
+import { wireFeatures } from "../src/main/features.ts";
 import { exited } from "./db-lock.ts";
 import { gitRepo } from "./git.ts";
 import { enqueue } from "./support/messages.ts";
 
 // `pnpm cli worktrees [--prune|--report]` and `serve --sweep-worktrees`
 // (docs/plan/worktree-sweep/spec.md).
+
+// The setup file has loaded the sweep already, without this file's mocks.
+vi.hoisted(() => vi.resetModules());
+wireFeatures();
 
 /** Processes of other users the mocked scan could not inspect. */
 const scan = vi.hoisted(() => ({ unread: 0 }));

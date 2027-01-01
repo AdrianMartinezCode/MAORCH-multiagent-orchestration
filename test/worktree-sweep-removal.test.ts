@@ -24,12 +24,17 @@ import {
   repairRemovals,
 } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { wireFeatures } from "../src/main/features.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // A `git worktree remove` that is cut short or fails half way
 // (docs/plan/worktree-sweep/gaps.md, fix 7).
+
+// The setup file has loaded the sweep already, without this file's mocks.
+vi.hoisted(() => vi.resetModules());
+wireFeatures();
 
 // Renames that fail on purpose; all of them work while the fields are empty.
 const broken = vi.hoisted(() => ({
