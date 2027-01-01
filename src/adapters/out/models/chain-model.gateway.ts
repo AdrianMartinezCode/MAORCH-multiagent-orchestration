@@ -13,10 +13,10 @@ import {
   skipReason,
 } from "../../../core/model/domain/model/model-chain.ts";
 import { classify } from "../../../core/model/domain/model/model-error.ts";
-import type { Health } from "../../../core/model/domain/model/model-health.ts";
 import type { Strategy } from "../../../core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../../../core/model/ports/out/model.gateway.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
+import type { Health } from "./catalog-model-gateway.factory.ts";
 
 // A fallback chain (ADR 0062): walk the candidates in order, skip the ones that
 // cannot take the call, classify each failure, record every attempt.

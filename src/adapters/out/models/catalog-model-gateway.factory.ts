@@ -1,11 +1,17 @@
 import type { CatalogView } from "../../../core/model/domain/model/model-catalog.ts";
-import { Health } from "../../../core/model/domain/model/model-health.ts";
+import type { Classified } from "../../../core/model/domain/model/model-error.ts";
+import {
+  type HealthView,
+  ModelHealth,
+  type Unavailable,
+} from "../../../core/model/domain/model/model-health.ts";
 import {
   type NameKind,
   nameKind,
 } from "../../../core/model/domain/model/model-name.ts";
 import {
   type ChainEntry,
+  type Limits,
   type ModelEntry,
   type ModelsConfig,
   type RouterEntry,
@@ -25,6 +31,49 @@ import { RouterModelGateway } from "./router-model.gateway.ts";
 // round-robin position and every chain shares one health tracker.
 
 const DEFAULT_TIMEOUT_MS = 120_000;
+
+/** Every model's health, in memory and shared by every chain of the process. */
+export class Health {
+  private readonly state = new Map<string, ModelHealth>();
+
+  constructor(
+    private readonly now: () => number,
+    private readonly limits: (model: string) => Limits | undefined = () =>
+      undefined,
+  ) {}
+
+  private of(model: string): ModelHealth {
+    return this.state.get(model) ?? ModelHealth.fresh();
+  }
+
+  unavailable(model: string): Unavailable | undefined {
+    return ModelHealth.unavailable(
+      this.of(model),
+      this.now(),
+      this.limits(model),
+    );
+  }
+
+  started(model: string): void {
+    this.state.set(model, ModelHealth.started(this.of(model), this.now()));
+  }
+
+  succeeded(model: string): void {
+    this.state.set(model, ModelHealth.succeeded(this.of(model)));
+  }
+
+  failed(model: string, c: Classified): void {
+    this.state.set(model, ModelHealth.failed(this.of(model), c, this.now()));
+  }
+
+  /** A copy of every model's state, for the API. */
+  snapshot(): Record<string, HealthView> {
+    const now = this.now();
+    return Object.fromEntries(
+      [...this.state].map(([model, h]) => [model, ModelHealth.view(h, now)]),
+    );
+  }
+}
 
 export class CatalogModelGatewayFactory
   implements ModelGatewayFactory, ModelCatalogReader
