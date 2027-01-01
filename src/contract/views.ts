@@ -1,7 +1,6 @@
 // Response shapes the HTTP adapters build for the page and the page reads
 // (ADR 0142): defined here so the page never imports an adapter.
 
-import type { AgentId } from "../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { Approval } from "../core/approval/domain/model/approval.ts";
 import type { AgentActivity } from "../core/turn/domain/model/agent-activity.ts";

@@ -29,7 +29,6 @@ import { pluginRootModule } from "../../src/main/plugin-root.module.ts";
 import { Masker } from "../features/golden.ts";
 import { fsProject } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
-import { taskPorts } from "../support/tasks.ts";
 
 export const TOKEN = "test-token";
 export const PORT = 7777;

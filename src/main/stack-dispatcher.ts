@@ -10,7 +10,6 @@ import {
   dispatcherProcess,
   engineModule,
   nativeRunnerModule,
-  toolCallModule,
 } from "./engine.module.ts";
 import { headlessRunnersModule } from "./headless-runners.module.ts";
 import type { StackOptions } from "./stack.ts";
@@ -34,22 +33,11 @@ export function stackDispatcher(
     turns,
     cancels,
   } = core;
-  const { models, gate, tasks, approvals, toolUse, worktreesDir, features } =
-    services;
+  const { models, gate, tasks, toolUse, toolCalls, worktreesDir } = services;
   const runnerTasks = {
     ...tasks,
     ...engineModule({ ...tasks, store, events }),
   };
-  const toolCalls = toolCallModule({
-    features,
-    tasks: runnerTasks,
-    gate,
-    approvals,
-    ...entities,
-    ids,
-    clock,
-    events,
-  });
   const { native } = nativeRunnerModule({
     store,
     tasks: runnerTasks,

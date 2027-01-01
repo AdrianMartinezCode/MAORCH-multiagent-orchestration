@@ -8,7 +8,7 @@ import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
-import { cancellingModule, decideToolUseModule } from "./engine.module.ts";
+import { cancellingModule } from "./engine.module.ts";
 import { featureUseCases } from "./features.ts";
 import { gateModule } from "./gate.module.ts";
 import { threadReadsModule } from "./message.module.ts";
@@ -18,6 +18,7 @@ import type { StackOptions } from "./stack.ts";
 import type { StackCore } from "./stack-core.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
+import { decideToolUseModule, toolCallModule } from "./tool-call.module.ts";
 import { workflowModule } from "./workflow.module.ts";
 import { keptAfterTimeoutModule } from "./worktree.module.ts";
 
@@ -144,6 +145,18 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     worktreesDir,
     parallel: opts.parallel,
   });
+  // One for the runners' turns and the server's `/mcp`.
+  const toolCalls = toolCallModule({
+    features,
+    tasks,
+    gate,
+    auditLog: store,
+    approvals,
+    ...entities,
+    ids,
+    clock,
+    events,
+  });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,
     store,
@@ -163,6 +176,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     tasks,
     approvals,
     toolUse,
+    toolCalls,
     subscriptions,
     worktreesDir,
     features,

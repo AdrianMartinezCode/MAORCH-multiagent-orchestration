@@ -5,7 +5,6 @@ import type { CommandContext } from "../adapters/in/cli/command-context.ts";
 import { formatOutcome } from "../adapters/in/cli/turn/turn-line.ts";
 import { stopAllProcesses } from "../adapters/out/headless/process.ts";
 import { systemClock } from "../adapters/out/system/clock.ts";
-import { systemIds } from "../adapters/out/system/ids.ts";
 import {
   closeWithin,
   DRAIN_MS,

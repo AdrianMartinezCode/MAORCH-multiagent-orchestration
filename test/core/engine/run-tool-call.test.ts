@@ -11,6 +11,9 @@ import {
 } from "../../../src/core/engine/run-tool-call/run-tool-call.command.ts";
 import { RunToolCallUseCase } from "../../../src/core/engine/run-tool-call/run-tool-call.use-case.ts";
 import { newEffects } from "../../../src/core/engine/run-tool-call/turn-effects.ts";
+import type { ToolPath } from "../../../src/core/engine/tool-call/interceptor.ts";
+import type { AuditEntry } from "../../../src/core/gate/domain/model/audit-entry.ts";
+import type { AuditLog } from "../../../src/core/gate/ports/out/audit.log.ts";
 import type { ToolCall } from "../../../src/core/turn/domain/model/tool-call.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
@@ -44,7 +47,18 @@ const chain = () => {
     published.push(e);
   });
   const project = fsProject(agentsDir);
+  const effects = newEffects();
+  const written: AuditEntry[] = [];
+  // How many messages were held when each row was written: none, before execute.
+  const sentWhenWritten: number[] = [];
+  const auditLog: Pick<AuditLog, "audit"> = {
+    audit: (entry) => {
+      written.push(entry);
+      sentWhenWritten.push(effects.outgoing.length);
+    },
+  };
   const useCase = new RunToolCallUseCase({
+    auditLog,
     gate,
     events,
     clock: systemClock,
@@ -80,10 +94,17 @@ const chain = () => {
     tools: new Map(),
     thread: { id: "t1", hops: 0, turns: 0 },
   };
-  const effects = newEffects();
-  const run = (call: ToolCall) =>
-    useCase.execute(new RunToolCallCommand(call, effects, scope));
-  return { run, effects, decide, published, trigger };
+  const run = (call: ToolCall, path?: ToolPath) =>
+    useCase.execute(new RunToolCallCommand(call, effects, scope, path));
+  return {
+    run,
+    effects,
+    decide,
+    published,
+    trigger,
+    written,
+    sentWhenWritten,
+  };
 };
 
 const send = (to: string): ToolCall => ({
@@ -149,4 +170,53 @@ it("sends nothing for a denied call and audits it", async () => {
 
   expect(effects.outgoing).toEqual([]);
   expect(effects.audit).toHaveLength(1);
+});
+
+it("writes an allowed agentbus call's audit at once, not with the commit", async () => {
+  const { run, effects, published, trigger, written, sentWhenWritten } =
+    chain();
+
+  await run(send("writer"), "agentbus");
+
+  expect(written).toEqual([
+    expect.objectContaining({
+      agent: "planner",
+      decision: "allow",
+      messageId: trigger.id,
+    }),
+  ]);
+  expect(sentWhenWritten).toEqual([0]);
+  expect(effects.outgoing).toHaveLength(1);
+  expect(effects.audit).toEqual([]);
+  const [entry] = written;
+  expect(published.filter((e) => e.type === "tool_result")).toEqual([
+    expect.objectContaining({
+      audit: { action: entry?.action, args: entry?.args },
+    }),
+  ]);
+});
+
+it("writes a denied agentbus call's audit at once, not with the commit", async () => {
+  const { run, effects, published, written } = chain();
+
+  await run(send("editor"), "agentbus");
+
+  expect(written).toEqual([expect.objectContaining({ decision: "deny" })]);
+  expect(effects.outgoing).toEqual([]);
+  expect(effects.audit).toEqual([]);
+  const [entry] = written;
+  expect(published.filter((e) => e.type === "tool_result")).toEqual([
+    expect.objectContaining({
+      audit: { action: entry?.action, args: entry?.args },
+    }),
+  ]);
+});
+
+it("leaves the audit log alone on the default native path", async () => {
+  const { run, effects, written } = chain();
+
+  await run(send("writer"));
+
+  expect(effects.audit).toHaveLength(1);
+  expect(written).toEqual([]);
 });

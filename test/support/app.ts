@@ -9,8 +9,12 @@ import { gitWorkspace } from "../../src/adapters/out/git/git-workspace.gateway.t
 import { defaultWorktreesDir } from "../../src/adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
-import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
+import type {
+  EntityDeps,
+  TaskReads,
+} from "../../src/core/engine/entity-use-cases.ts";
 import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
@@ -18,7 +22,6 @@ import { FindMessageUseCase } from "../../src/core/message/queries/find-message/
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import type { TaskWorkspaceGateway } from "../../src/core/task/ports/out/task-workspace.gateway.ts";
 import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
-import { decideToolUseModule } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
 import {
   agentGateModule,
@@ -27,6 +30,10 @@ import {
 import { threadReadsModule } from "../../src/main/message.module.ts";
 import { metricsModule } from "../../src/main/metrics.module.ts";
 import type { Store } from "../../src/main/store.ts";
+import {
+  decideToolUseModule,
+  toolCallModule,
+} from "../../src/main/tool-call.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
 import {
@@ -55,6 +62,9 @@ type Filled =
   | "metrics"
   | "messages"
   | "decideToolUse"
+  | "refuseToolUse"
+  | "runToolCall"
+  | "tables"
   | "tasks"
   | "workflowViews"
   | "approvals"
@@ -73,6 +83,9 @@ export function createApp({
 }: Omit<AppDeps, Filled> &
   Partial<Pick<AppDeps, Filled>> & {
     store: Store;
+    gate: ActionPolicy;
+    /** Also what the turn's tool calls and the features read of tasks. */
+    tasks?: AppDeps["tasks"] & TaskReads;
     /** What the task use cases are built over; git on this machine by default. */
     workspace?: TaskWorkspaceGateway;
     /** Where the instances of the agent details live. */
@@ -114,7 +127,39 @@ export function createApp({
       clock: deps.clock,
       ids: deps.ids,
     });
+  const features = featureUseCases({
+    ...entities,
+    events,
+    findTaskChain: tasks.findTaskChain,
+    findThreadTask: tasks.findThreadTask,
+    listRecentTasks: tasks.listRecentTasks,
+    listSubtasks: tasks.listSubtasks,
+    listTaskEventsOfType: tasks.listTaskEventsOfType,
+    recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+    listTasks: tasks.listTasks,
+    ...cancellingPorts(deps.store, events),
+    getTask: tasks.getTask,
+    createTask: tasks.createTask,
+    cancelTask: tasks.cancelTask,
+    waitForTask: tasks.waitForTask,
+    sendMessage: tasks.sendMessage,
+    findMessage: new FindMessageUseCase(deps.store),
+    chargeTask: chargeTaskApi(deps.store),
+    listLatestTaskEvents: tasks.listLatestTaskEvents,
+    listPendingApprovals: approvals.listPending,
+    grantApproval: approvals.grant,
+    listRejectedApprovals: approvals.listRejected,
+    reactionReader: deps.reactionReader,
+  });
+  const toolUse = decideToolUseModule({
+    store: deps.store,
+    gate: deps.gate,
+    approvals,
+    tasks,
+    events,
+  });
   return app({
+    tables: deps.store.dbTables,
     ...worktreeListModule({
       worktreesDir:
         deps.worktreesDir ?? defaultWorktreesDir(entities.agentsDir),
@@ -123,30 +168,7 @@ export function createApp({
       ...keptAfterTimeoutModule(tasks),
       ...threadReadsModule(deps.store),
     }),
-    features: featureUseCases({
-      ...entities,
-      events,
-      findTaskChain: tasks.findTaskChain,
-      findThreadTask: tasks.findThreadTask,
-      listRecentTasks: tasks.listRecentTasks,
-      listSubtasks: tasks.listSubtasks,
-      listTaskEventsOfType: tasks.listTaskEventsOfType,
-      recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
-      listTasks: tasks.listTasks,
-      ...cancellingPorts(deps.store, events),
-      getTask: tasks.getTask,
-      createTask: tasks.createTask,
-      cancelTask: tasks.cancelTask,
-      waitForTask: tasks.waitForTask,
-      sendMessage: tasks.sendMessage,
-      findMessage: new FindMessageUseCase(deps.store),
-      chargeTask: chargeTaskApi(deps.store),
-      listLatestTaskEvents: tasks.listLatestTaskEvents,
-      listPendingApprovals: approvals.listPending,
-      grantApproval: approvals.grant,
-      listRejectedApprovals: approvals.listRejected,
-      reactionReader: deps.reactionReader,
-    }),
+    features,
     ...entities,
     events,
     workflowViews:
@@ -194,15 +216,21 @@ export function createApp({
       deps.authenticateExternalCaller ??
       externalCallerApi(deps.store, deps.clock, deps.ids).authenticate,
     approvals,
-    ...(deps.decideToolUse
-      ? { decideToolUse: deps.decideToolUse }
-      : decideToolUseModule({
-          store: deps.store,
-          gate: deps.gate,
-          approvals,
-          tasks,
-          events,
-        })),
+    decideToolUse: deps.decideToolUse ?? toolUse.decideToolUse,
+    refuseToolUse: deps.refuseToolUse ?? toolUse.refuseToolUse,
+    runToolCall:
+      deps.runToolCall ??
+      toolCallModule({
+        ...entities,
+        features: deps.features ?? features,
+        tasks,
+        gate: deps.gate,
+        auditLog: deps.store,
+        approvals,
+        ids: deps.ids,
+        clock: deps.clock,
+        events,
+      }).runToolCall,
     tasks,
   });
 }
