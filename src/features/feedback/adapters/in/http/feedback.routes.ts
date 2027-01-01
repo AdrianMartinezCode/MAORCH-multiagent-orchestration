@@ -8,7 +8,10 @@ import { giveFeedbackRoute } from "./give-feedback.route.ts";
 import { listFeedbackRoute } from "./list-feedback.route.ts";
 import { readReactionsRoute } from "./read-reactions.route.ts";
 
-export function feedbackRoutes(app: Hono, deps: FeatureDeps): void {
+export function feedbackRoutes(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features" | "authenticateExternalCaller">,
+): void {
   listFeedbackRoute(app, deps);
   getFeedbackRoute(app, deps);
   readReactionsRoute(app, deps);

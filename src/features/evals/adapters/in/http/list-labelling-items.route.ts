@@ -17,7 +17,10 @@ function wholeQuery(
   return raw.trim() !== "" && Number.isInteger(n) && n >= min ? n : null;
 }
 
-export function listLabellingItemsRoute(app: Hono, deps: FeatureDeps): void {
+export function listLabellingItemsRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features">,
+): void {
   app.get("/api/evals/labelling", (c) => {
     const state = c.req.query("state");
     if (state && !isLabellingState(state)) {

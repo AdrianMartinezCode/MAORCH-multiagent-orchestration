@@ -3,7 +3,10 @@ import type { Hono } from "hono";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { ListLabelQueueQuery } from "../../../queries/list-label-queue/list-label-queue.query.ts";
 
-export function listLabelQueueRoute(app: Hono, deps: FeatureDeps): void {
+export function listLabelQueueRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features">,
+): void {
   app.get("/api/evals/labels/queue", (c) => {
     const raw = c.req.query("limit");
     const limit = raw === undefined ? undefined : Number(raw);

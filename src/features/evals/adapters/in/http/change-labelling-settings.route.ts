@@ -21,7 +21,7 @@ const SETTINGS: Record<
 
 export function changeLabellingSettingsRoute(
   app: Hono,
-  deps: FeatureDeps,
+  deps: Pick<FeatureDeps, "features">,
 ): void {
   app.put("/api/evals/labelling/settings", async (c) => {
     let body: unknown;

@@ -11,7 +11,7 @@ import { rejectNoteChangeRoute } from "./reject-note-change.route.ts";
 
 export function memoryRoutes(
   app: Hono,
-  deps: FeatureDeps,
+  deps: Pick<FeatureDeps, "features">,
   env: RouteEnv,
 ): void {
   getMemoryOverviewRoute(app, deps, env);

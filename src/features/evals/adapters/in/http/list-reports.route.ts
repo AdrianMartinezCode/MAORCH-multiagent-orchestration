@@ -17,7 +17,10 @@ const isStatus = (v: string): v is ReportStatus =>
 /** How many reports the inbox lists unless asked for fewer or more. */
 const REPORTS_LIMIT = 50;
 
-export function listReportsRoute(app: Hono, deps: FeatureDeps): void {
+export function listReportsRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features">,
+): void {
   app.get("/api/evals/reports", (c) => {
     const target = c.req.query("target");
     const status = c.req.query("status");

@@ -13,7 +13,7 @@ import { type Ctx, one } from "./flags.cli.ts";
 export function reportCommand(
   ctx: Ctx,
   args: string[],
-  deps: FeatureDeps,
+  deps: Pick<FeatureDeps, "features">,
 ): number {
   if (args.length !== 2) {
     throw new UsageError("evals report needs <target> and <what>");

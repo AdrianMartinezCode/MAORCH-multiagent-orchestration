@@ -3,7 +3,10 @@ import { externalCaller } from "../../../../../adapters/in/http/auth.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { ReactionsRequest } from "./reactions.request.ts";
 
-export function readReactionsRoute(app: Hono, deps: FeatureDeps): void {
+export function readReactionsRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features" | "authenticateExternalCaller">,
+): void {
   /**
    * `POST /external/reactions` `{ session, tasks, messages: [{ uuid, at, prevAt?,
    * text }] }`: the Stop hook hands over what the human wrote after a task

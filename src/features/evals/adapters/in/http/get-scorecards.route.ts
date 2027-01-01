@@ -8,7 +8,10 @@ import { ReadTargetHistoriesQuery } from "../../../queries/read-target-histories
 
 const STATUS = { not_found: 404, bad_request: 400 } as const;
 
-export function getScorecardsRoute(app: Hono, deps: FeatureDeps): void {
+export function getScorecardsRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features" | "clock">,
+): void {
   // The git history of each target's folder is read first, with async `git log`
   // calls, so the server answers other requests meanwhile (ADR 0171).
   app.get("/api/evals/scorecards", async (c) => {
