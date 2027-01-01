@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import type { AuthorizeActionCommand } from "../../../src/core/gate/commands/authorize-action/authorize-action.command.ts";
+import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ReplyTaskCommand } from "../../../src/core/task/commands/reply-task/reply-task.command.ts";
 import { ReplyTaskUseCase } from "../../../src/core/task/commands/reply-task/reply-task.use-case.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
 import { TaskQuestionClosedError } from "../../../src/core/task/domain/errors/task-question-closed.error.ts";
+import { TaskStateError } from "../../../src/core/task/domain/errors/task-state.error.ts";
 import type { TaskChange } from "../../../src/core/task/domain/model/task-change.ts";
+import { CheckTaskActionUseCase } from "../../../src/core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { aTaskEvent } from "../fakes/a-task-event.ts";
+import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
+import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
+import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
 
 function setup(
   over: { reason?: string; deny?: boolean; moves?: boolean } = {},
@@ -88,5 +95,34 @@ describe("ReplyTaskUseCase", () => {
     const s = setup({ deny: true });
     await expect(s.run()).rejects.toThrow("denied");
     expect(s.changes).toEqual([]);
+  });
+
+  it("refuses a task that ended while it was authorized", async () => {
+    const tasks = new InMemoryTaskRepository();
+    tasks.seed(aTask({ id: "t_1", state: "input-required" }));
+    const changes: TaskChange[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const useCase = new ReplyTaskUseCase(
+      new CheckTaskActionUseCase(
+        tasks,
+        new ListPendingApprovalsUseCase(new InMemoryApprovalRepository()),
+        new ListPendingQuestionsUseCase(new InMemoryQuestionRepository()),
+      ),
+      { execute: () => gate },
+      {
+        execute: (c) => {
+          changes.push(...c.changes);
+        },
+      },
+      tasks,
+    );
+    const reply = useCase.execute(new ReplyTaskCommand("boss", "t_1", "yes"));
+    tasks.seed(aTask({ id: "t_1", state: "completed" }));
+    release();
+    await expect(reply).rejects.toThrow(TaskStateError);
+    expect(changes).toEqual([]);
   });
 });
