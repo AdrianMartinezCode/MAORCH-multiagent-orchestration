@@ -42,13 +42,20 @@ Check first that `src/features/memory/ports/out/topic.repository.ts` and `src/ma
 1. **Rules go to `src/features/memory/domain/model/`, pure.** `topic.ts` gets what `app/files.ts` has of notes (`noteText`, `addNote`, `matchingNotes`, `removeNote`, `legacyLines`), returning a new topic instead of changing one; `topic-name.ts` gets `LEGACY_TOPIC`, `checkTopic`, `sanitizeKey`, `memoryDir`; `memory-section.ts` the limits, guidance and rendering of `render.ts`, given topics already read; `agent-memory.ts` the view of `view.ts`; `note-view.ts` and `memory-import.ts` the types and pure parts of `notes.ts` and `import.ts`; `memory-overview.ts` the grouping of `overview.ts`. `noteId` needs the repository's `digest`: pass the function or the digest in.
    `scopeDir` and `projectKey` ask the disk, so `scopeDir(agentMemDir, repo, scope, create?)` becomes a method of `TopicRepository`.
 2. **The adapters are classes.** `fs.ts` is `FsTopicRepository` in `fs-topic.repository.ts`; `claude-fs.ts` is `ClaudePersonalNotesReader` in `claude-personal-notes.reader.ts` (`projectsDir` read lazily from the environment, as now).
-3. **Use cases**, each with its port, command or query and a unit test in `test/features/memory/`:
+3. **Use cases**, each with its port, command or query and a unit test in `test/core/memory/` (the layer test accepts a use case's test only there):
    - commands: `remember-note`, `forget-note`, `propose-note-change`, `confirm-note-change`, `reject-note-change`, `import-notes` (with a dry run that only plans);
    - queries: `recall-topic`, `recall-personal-note`, `list-notes`, `find-note`, `list-note-changes`, `get-memory-overview`, `get-agent-memory`, `get-memory-section`, `get-personal-notes`.
    A refusal is a `DomainError` whose message is today's text; the tool puts `error: ` in front where the text has it now. `ChangeConflictError` is kind `conflict`. `remember` and `forget` stay synchronous between read and write. The project of a turn comes from `FindThreadTaskPort` and the agent's workspace, as `projectOf` does.
    Confirm and reject use the `UnitOfWork`, not `store.transaction`; a stale change is stored as `stale` and then refused, as now: the refusal must not roll the mark back.
 4. **No state set from outside.** `bindMemoryFiles`, `bindClaudeNotes` and `loadOverview` go. `src/features/memory/index.ts` exports `memoryFeature({ topics, personalNotes })`, which `src/main/feature-list.ts` calls with the two adapters (the `context` and `agentView` slots need nothing else), and `memoryModule(deps)`, which `featureUseCases` in `src/main/features.ts` calls by hand. `FeatureUseCases` gets `memory` by declaration merging. Tools read `ctx.features.memory`; routes, external tools and commands `deps.features.memory` or `ctx.features.memory`.
 5. **Entry points.** `app/tools.ts` goes to `adapters/in/turn/memory.tools.ts` with its schemas, texts and order; the route, external tools and CLI are one file per operation under `adapters/in/{http,mcp,cli}`, with no `try`/`catch` and no repository. `app/` is empty and gone at the end.
+
+6. **What points 4 and 5 must take care of**, now that the use cases exist:
+   - `ListNotesUseCase` takes the message queue as an inline type. Add a query `find-message` to `src/core/message` (`FindMessagePort`, the message or `null`), build it where the other message queries are built, and ask that port. Its inline `feedback` reader stays until feedback has moved.
+   - `memory import` prints one line per agent as it goes, so a later failure leaves the earlier lines on screen. Keep that: plan every agent with `dryRun`, then import one agent at a time. Write a test where the second agent fails.
+   - The route answers 409 for `ChangeConflictError` with the same body as now, through the shared error mapper.
+   - Several commands throw a plain `Error` for an unknown agent today. Text and exit code stay.
+   - `remember` and `forget` answer with today's exact texts, built in the tool: `already saved`, `saved to ... (n notes)`, `removed from ... (n notes left)`, and every refusal with `error: ` in front.
 
 `scripts/seed-memory.ts` imports from `app/` too: give it the domain rules and the repository.
 
