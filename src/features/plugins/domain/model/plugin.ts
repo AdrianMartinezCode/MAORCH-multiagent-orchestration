@@ -1,6 +1,7 @@
 // What the plugin registry holds and its rules (ADR 0154, decisions 5 and 6).
 // Pure: the registry file and the repos on disk are the adapters'.
-import { isAbsolute, relative, resolve } from "node:path";
+import { resolve } from "node:path";
+import { within } from "../../../../core/plugin/domain/model/plugin-code.ts";
 import type { PluginRoot } from "../../../../core/plugin/domain/model/plugin-root.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { TaskChange } from "../../../../core/task/domain/model/task-change.ts";
@@ -91,10 +92,7 @@ export function requireInsideHome(path: string, insideHome: boolean): void {
 export function workspacesIn(repo: string, requested?: string[]): string[] {
   return (requested?.length ? requested : ["."]).map((w) => {
     const abs = resolve(repo, w);
-    const rel = relative(repo, abs);
-    if (rel.startsWith("..") || isAbsolute(rel)) {
-      throw new BadWorkspaceError(w, repo);
-    }
+    if (!within(repo, abs)) throw new BadWorkspaceError(w, repo);
     return abs;
   });
 }
