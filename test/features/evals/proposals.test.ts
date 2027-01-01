@@ -3,7 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   executeProposals,
   landingInput,
@@ -503,7 +506,7 @@ describe("executeProposals", () => {
 
   let n = 0;
   const deps = () => ({
-    store,
+    ...sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
     ids: { uuid: () => `u_${++n}`, taskId: () => `t_${++n}` },
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
     taskState: () => undefined,
@@ -603,7 +606,7 @@ describe("executeProposals", () => {
       return executeProposals(
         {
           ...deps(),
-          store: { addProposal: () => {} },
+          evalProposals: { add: () => {} },
           ids: { uuid: () => `u_${++id}`, taskId: () => `t_${++id}` },
         },
         action,

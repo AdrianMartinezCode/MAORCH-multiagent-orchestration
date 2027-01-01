@@ -131,7 +131,8 @@ export function reportDepsFor(
   >,
 ): ReportDeps {
   return {
-    store: deps.store.evals,
+    evalReports: deps.store.evalReports,
+    evalTasks: deps.store.evalTasks,
     ids: deps.ids,
     clock: deps.clock,
     knownTarget: (t) => knownTarget(deps, t),
@@ -190,15 +191,16 @@ export const REPORT_BEHAVIOUR: FeatureTool = {
     if (!fromTask) {
       return "error: report_behaviour works from a task, and this turn is not in one";
     }
-    const store = ctx.store.evals;
-    if (store.reportsFromTask(fromTask).length >= REPORTS_PER_TASK) {
+    const { evalReports, evalTasks } = ctx.store;
+    if (evalReports.fromTask(fromTask).length >= REPORTS_PER_TASK) {
       return `error: one task may file at most ${REPORTS_PER_TASK} reports (${REPORTS_PER_TASK} reports are filed from ${fromTask})`;
     }
     const { kind: _kind, reportKind, ...rest } = asReport(action);
     const call: ReportCall = { ...rest, kind: reportKind };
     const made = openReport(
       {
-        store,
+        evalReports,
+        evalTasks,
         ids: ctx.ids,
         clock: ctx.clock,
         knownTarget: (t) => knownTarget(ctx, t),

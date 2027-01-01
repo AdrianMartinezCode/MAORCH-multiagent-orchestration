@@ -332,7 +332,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
         find: { execute: () => null },
       },
       projectRoot: { definitionsDir: repo.dir },
-      store: { evals: { getRun: () => null } },
+      store: { evalRuns: { get: () => null } },
       approvals: { listRejected: { execute: () => [] } },
     } as unknown as ChainContext);
     repo.remove();
@@ -349,7 +349,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       spec: { id: "eval-lead" },
       trigger: { thread: "task:t_9", id: "m_1" },
       // No proposal is recorded; the commit has no landing task yet.
-      store: { evals: {}, tasks: { get: () => undefined } },
+      store: { evalProposals: {}, tasks: { get: () => undefined } },
       ids: { uuid: () => "u_1", taskId: () => "t_1" },
       clock: { now: () => 0 },
       taskOps,
@@ -381,7 +381,7 @@ describe("cancel_eval_run (ADR 0168 §3)", () => {
   const ctxOf = (id: string) =>
     ({
       spec: { id },
-      store: { evals: { getRun: (r: string) => runs.get(r) ?? null } },
+      store: { evalRuns: { get: (r: string) => runs.get(r) ?? null } },
     }) as unknown as ChainContext;
   const cancel = (id: string, runId: string) =>
     CANCEL_EVAL_RUN.execute(

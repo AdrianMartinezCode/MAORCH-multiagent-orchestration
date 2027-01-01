@@ -10,7 +10,7 @@ import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import type { TaskChange } from "../../../core/task/domain/model/task-change.ts";
 import { LANDING_TESTS } from "../domain/model/landing-tests.ts";
-import type { EvalsStore } from "../ports/store.ts";
+import type { ProposalRepository } from "../ports/out/proposal.repository.ts";
 
 /** Who owns a target nobody leads: the ops agent. */
 export const FALLBACK_LEAD = "ops";
@@ -414,7 +414,7 @@ export function landingInput(
  */
 export function executeProposals(
   deps: {
-    store: Pick<EvalsStore, "addProposal">;
+    evalProposals: Pick<ProposalRepository, "add">;
     ids: Pick<IdGenerator, "uuid" | "taskId">;
     clock: Pick<Clock, "now">;
     /** A task's state, or undefined when there is none. */
@@ -452,7 +452,7 @@ export function executeProposals(
     const lead = p.lead as string;
     const id = deps.ids.uuid();
     const taskId = deps.ids.taskId();
-    deps.store.addProposal({
+    deps.evalProposals.add({
       id,
       target: p.target,
       findings: p.findings,

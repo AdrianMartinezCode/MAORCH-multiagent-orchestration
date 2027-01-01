@@ -612,7 +612,6 @@ function execute(
   approved: boolean,
 ): string {
   const a = asTeam(action);
-  const evals = ctx.store.evals;
   switch (a.kind) {
     case "eval_read":
       return read(a, ctx);
@@ -639,7 +638,7 @@ function execute(
       const { kind: _kind, ...close } = a;
       const made = closeReport(
         {
-          store: evals,
+          evalReports: ctx.store.evalReports,
           clock: ctx.clock,
           // Without a hub (a test, a CLI) the verdict is stored and nothing is delivered.
           deliver: currentReportHub()?.deliver ?? (() => {}),
@@ -652,7 +651,7 @@ function execute(
       const parent = Task.idOf(ctx.trigger.thread);
       const { proposalIds, ops, landingTask, landingState } = executeProposals(
         {
-          store: evals,
+          evalProposals: ctx.store.evalProposals,
           ids: ctx.ids,
           clock: ctx.clock,
           // A task made earlier in this turn is queued, not yet stored.

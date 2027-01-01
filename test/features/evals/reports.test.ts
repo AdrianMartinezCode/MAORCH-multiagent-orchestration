@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { EVALS_MIGRATION_V24 } from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   closeReport,
   openReport,
@@ -24,7 +27,7 @@ const starts: ReportRecord[] = [];
 const delivered: { thread: string; message: string }[] = [];
 
 const deps = (over: Partial<ReportDeps> = {}): ReportDeps => ({
-  store,
+  ...sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
   ids: { uuid: () => `id${++n}` },
   clock: { now: () => now },
   knownTarget: (t) => ["builder", "reviewer", "team:dev"].includes(t),

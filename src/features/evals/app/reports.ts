@@ -5,8 +5,9 @@
 // and telling a reporter are done by the caller.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
+import type { EvalTaskReader } from "../ports/out/eval-task.reader.ts";
+import type { ReportRepository } from "../ports/out/report.repository.ts";
 import {
-  type EvalsStore,
   REPORT_KINDS,
   REPORT_SEVERITIES,
   REPORT_VERDICTS,
@@ -134,18 +135,17 @@ export function parseCloseReport(
 }
 
 export type ReportDeps = {
-  store: Pick<
-    EvalsStore,
-    | "addReport"
-    | "getReport"
-    | "reportsSince"
+  evalReports: Pick<
+    ReportRepository,
+    | "add"
+    | "get"
+    | "since"
     | "openInvestigation"
     | "relinkStale"
     | "setInvestigation"
-    | "closeReports"
-    | "taskExists"
-    | "rootRequester"
+    | "close"
   >;
+  evalTasks: Pick<EvalTaskReader, "exists" | "rootRequester">;
   ids: Pick<IdGenerator, "uuid">;
   clock: Pick<Clock, "now">;
   /** An agent id or `team:<id>` this server has. */
@@ -163,8 +163,8 @@ export type OpenOutcome = "opened" | "joined" | "investigating";
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /** A task of an eval trial: it, or the tree above it, was requested by an eval run. */
-function isTrial(deps: Pick<ReportDeps, "store">, taskId: string): boolean {
-  return deps.store.rootRequester(taskId)?.startsWith(EVAL_TRIAL) === true;
+function isTrial(deps: Pick<ReportDeps, "evalTasks">, taskId: string): boolean {
+  return deps.evalTasks.rootRequester(taskId)?.startsWith(EVAL_TRIAL) === true;
 }
 
 /**
@@ -182,13 +182,13 @@ export function openReport(
 ):
   | { report: ReportRecord; outcome: OpenOutcome; startError?: string }
   | { error: string } {
-  const { store } = deps;
+  const { evalReports, evalTasks } = deps;
   const { target } = input;
   if (!deps.knownTarget(target)) {
     return { error: `no agent or team ${target}` };
   }
   for (const id of input.tasks) {
-    if (!store.taskExists(id)) return { error: `no task ${id}` };
+    if (!evalTasks.exists(id)) return { error: `no task ${id}` };
     if (isTrial(deps, id)) {
       return {
         error: `task ${id} belongs to an eval run, which reports refuse`,
@@ -220,9 +220,9 @@ export function openReport(
     closedAt: null,
   };
 
-  const open = store.openInvestigation(target);
+  const open = evalReports.openInvestigation(target);
   if (open !== null) {
-    store.addReport({
+    evalReports.add({
       ...report,
       status: "investigating",
       investigationTask: open,
@@ -230,8 +230,8 @@ export function openReport(
     return { report: read(deps, report.id), outcome: "joined" };
   }
 
-  const week = store.reportsSince(target, iso(now - REPEAT_WINDOW_MS));
-  store.addReport(report);
+  const week = evalReports.since(target, iso(now - REPEAT_WINDOW_MS));
+  evalReports.add(report);
   if (!COSTLY_KINDS.includes(report.kind) && week.length === 0) {
     return { report, outcome: "opened" };
   }
@@ -241,14 +241,17 @@ export function openReport(
     return { report, outcome: "opened", startError: started.error };
   }
   // Reports left under an investigation that ended without a verdict follow the new one.
-  store.relinkStale(target, started.taskId);
+  evalReports.relinkStale(target, started.taskId);
   const waiting = week.filter((r) => r.status === "open").map((r) => r.id);
-  store.setInvestigation([...waiting, report.id], started.taskId);
+  evalReports.setInvestigation([...waiting, report.id], started.taskId);
   return { report: read(deps, report.id), outcome: "investigating" };
 }
 
-const read = (deps: Pick<ReportDeps, "store">, id: string): ReportRecord => {
-  const report = deps.store.getReport(id);
+const read = (
+  deps: Pick<ReportDeps, "evalReports">,
+  id: string,
+): ReportRecord => {
+  const report = deps.evalReports.get(id);
   if (!report) throw new Error(`report ${id} was just written`);
   return report;
 };
@@ -272,11 +275,11 @@ const hearsByMessage = (r: ReportRecord) =>
  * confirmed verdict needs a severity and only it takes one.
  */
 export function closeReport(
-  deps: Pick<ReportDeps, "store" | "clock" | "deliver">,
+  deps: Pick<ReportDeps, "evalReports" | "clock" | "deliver">,
   action: CloseReport,
 ): { closed: string[] } | { error: string } {
-  const { store } = deps;
-  const own = store.getReport(action.reportId);
+  const { evalReports } = deps;
+  const own = evalReports.get(action.reportId);
   if (!own) return { error: `no report ${action.reportId}` };
   if (own.status === "closed") {
     return { error: `report ${action.reportId} is already closed` };
@@ -289,14 +292,14 @@ export function closeReport(
   if (action.verdict !== "confirmed" && action.severity !== undefined) {
     return { error: "only a confirmed verdict takes a severity" };
   }
-  const closed = store.closeReports(action.reportId, {
+  const closed = evalReports.close(action.reportId, {
     verdict: action.verdict,
     severity: action.severity ?? null,
     summary: action.summary,
     closedAt: iso(deps.clock.now()),
   });
   for (const id of closed) {
-    const report = store.getReport(id);
+    const report = evalReports.get(id);
     if (report && hearsByMessage(report) && report.replyThread !== null) {
       deps.deliver(report.replyThread, reportClosedMessage(report));
     }
