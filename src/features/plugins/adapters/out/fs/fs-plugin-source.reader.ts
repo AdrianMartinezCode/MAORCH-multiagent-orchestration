@@ -23,7 +23,10 @@ import { loadTeams } from "../../../../../adapters/out/definitions/teams.ts";
 import { listWorkflows } from "../../../../../adapters/out/definitions/workflow-listing.ts";
 import { CodeOffError } from "../../../../../core/plugin/domain/errors/code-off.error.ts";
 import { within } from "../../../../../core/plugin/domain/model/plugin-code.ts";
-import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
+import {
+  PLUGIN_DIR,
+  type PluginRoot,
+} from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import { BadManifestError } from "../../../domain/errors/bad-manifest.error.ts";
 import { NoManifestError } from "../../../domain/errors/no-manifest.error.ts";
@@ -201,7 +204,7 @@ export class FsPluginSourceReader implements PluginSourceReader {
 
 // The template and the catalogue ship with this code, not with a server's data.
 const CODE_ROOT = join(import.meta.dirname, "../../../../../..");
-const TEMPLATE_DIR = join(CODE_ROOT, "templates", "plugin", ".agentbus");
+const TEMPLATE_DIR = join(CODE_ROOT, "templates", "plugin", PLUGIN_DIR);
 const CATALOGUE_FILE = join(CODE_ROOT, "rules", "lib", "catalogue.json");
 
 function rootOf(

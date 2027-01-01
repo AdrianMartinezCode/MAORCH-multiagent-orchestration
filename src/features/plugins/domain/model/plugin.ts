@@ -2,7 +2,11 @@
 // Pure: the registry file and the repos on disk are the adapters'.
 import { resolve } from "node:path";
 import { within } from "../../../../core/plugin/domain/model/plugin-code.ts";
-import type { PluginRoot } from "../../../../core/plugin/domain/model/plugin-root.ts";
+import { localName } from "../../../../core/plugin/domain/model/plugin-id.ts";
+import {
+  PLUGIN_DIR,
+  type PluginRoot,
+} from "../../../../core/plugin/domain/model/plugin-root.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { TaskChange } from "../../../../core/task/domain/model/task-change.ts";
 import { BadWorkspaceError } from "../errors/bad-workspace.error.ts";
@@ -38,7 +42,7 @@ export type RepoPresence = {
 
 /** The folder a repo's plugin lives in. */
 export const definitionsDirOf = (repo: string): string =>
-  `${repo.replace(/\/+$/, "")}/.agentbus`;
+  `${repo.replace(/\/+$/, "")}/${PLUGIN_DIR}`;
 
 export const manifestPathOf = (repo: string): string =>
   `${definitionsDirOf(repo)}/plugin.md`;
@@ -135,7 +139,9 @@ export const openPluginTasks = (
   plugin: string,
 ): string[] =>
   tasks
-    .filter((t) => t.agent.startsWith(`${plugin}.`) && !Task.isFinal(t.state))
+    .filter(
+      (t) => localName(plugin, t.agent) !== undefined && !Task.isFinal(t.state),
+    )
     .map((t) => t.id);
 
 /** A plugin with open tasks is removed only by force. */

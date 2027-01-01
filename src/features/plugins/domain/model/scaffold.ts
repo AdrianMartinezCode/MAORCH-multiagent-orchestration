@@ -4,6 +4,7 @@
 import { isAbsolute, join } from "node:path";
 import { AGENT_NAME } from "../../../../core/agent/domain/model/agent-id.ts";
 import { pluginIdProblem } from "../../../../core/plugin/domain/model/plugin-manifest.ts";
+import { PLUGIN_DIR } from "../../../../core/plugin/domain/model/plugin-root.ts";
 import { BadManifestError } from "../errors/bad-manifest.error.ts";
 
 /** A file as a path below `.agentbus/` (`/`-separated) and its text. */
@@ -27,7 +28,7 @@ export function scaffoldIn(
   template: TemplateFile[],
   req: { repo: string; id: string; agents?: string[] },
 ): Scaffold["files"] {
-  const base = join(req.repo, ".agentbus");
+  const base = join(req.repo, PLUGIN_DIR);
   return scaffoldFiles(template, {
     id: req.id,
     agents: req.agents ?? [],
