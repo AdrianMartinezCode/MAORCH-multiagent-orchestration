@@ -25,6 +25,7 @@ const plan: SweepPlan = {
   totals: { "push-pr": 0, "open-pr": 0, keep: 1, wait: 0, remove: 0 },
   knownRepos: [],
   agents: [],
+  unreadProcesses: 0,
 };
 
 it("applySweep rejects and writes nothing when the report cannot be opened", async () => {
@@ -38,6 +39,7 @@ it("applySweep rejects and writes nothing when the report cannot be opened", asy
     filesDir: join(tmpdir(), "sweep-report-first-files"),
     report: {
       open: () => Promise.reject(new Error("the report cannot be written")),
+      entries: async () => [],
       append: async (entry: SweepEntry) => {
         appended.push(entry);
       },

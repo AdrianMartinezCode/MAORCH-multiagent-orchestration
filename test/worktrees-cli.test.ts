@@ -18,12 +18,28 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { SweepPlan } from "../src/core/worktree/domain/model/sweep-plan.ts";
 import { main } from "../src/main/cli-main.ts";
+import { wireFeatures } from "../src/main/features.ts";
 import { exited } from "./db-lock.ts";
 import { gitRepo } from "./git.ts";
 import { enqueue } from "./support/messages.ts";
 
 // `pnpm cli worktrees [--prune|--report]` and `serve --sweep-worktrees`
 // (docs/plan/worktree-sweep/spec.md).
+
+// The setup file has loaded the sweep already, without this file's mocks.
+vi.hoisted(() => vi.resetModules());
+wireFeatures();
+
+/** Processes of other users the mocked scan could not inspect. */
+const scan = vi.hoisted(() => ({ unread: 0 }));
+
+// `main` runs in this process: its sweeps must not read the real `/proc`.
+vi.mock("../src/adapters/out/git/sweep-in-use.ts", async (importActual) => ({
+  ...(await importActual<
+    typeof import("../src/adapters/out/git/sweep-in-use.ts")
+  >()),
+  readProcesses: async () => ({ processes: [], blind: [], ...scan }),
+}));
 
 let root: string;
 let repo: string;
@@ -83,6 +99,7 @@ beforeEach(() => {
   process.env.PATH = `${bin}:${path}`;
 });
 afterEach(() => {
+  scan.unread = 0;
   vi.useRealTimers();
   process.env.PATH = path;
   rmSync(root, { recursive: true, force: true });
@@ -107,6 +124,25 @@ describe("worktrees", () => {
     const { code, out } = await cli("worktrees");
     expect(code).toBe(0);
     for (const folder of FOLDERS) expect(out).toContainEqual(line(folder));
+  });
+
+  const UNREAD = "processes of other users could not be inspected";
+
+  it.each<[string, string[]]>([
+    ["the plan", []],
+    ["--prune", ["--prune"]],
+  ])(
+    "says with %s how many processes could not be inspected",
+    async (_name, flags) => {
+      scan.unread = 3;
+      const { out } = await cli("worktrees", ...flags);
+      expect(out).toContainEqual(expect.stringContaining(`3 ${UNREAD}`));
+    },
+  );
+
+  it("says nothing of uninspected processes when there is none", async () => {
+    const { out } = await cli("worktrees");
+    expect(out.join("\n")).not.toContain(UNREAD);
   });
 
   it("counts each action in a totals line", async () => {
@@ -312,6 +348,37 @@ describe("worktrees", () => {
     expect(existsSync(join(dir(), "res@idle"))).toBe(true);
     expect(existsSync(report())).toBe(false);
   });
+
+  it("brings a pruned branch back with --restore", async () => {
+    sweepable();
+    await cli("worktrees", "--prune");
+    expect(inRepo("branch", "--list", "agent/res@idle")).toBe("");
+    const { code, out } = await cli("worktrees", "--restore", "agent/res@idle");
+    expect(code).toBe(0);
+    expect(out.join("\n")).toContain("worktree add");
+    expect(inRepo("branch", "--list", "agent/res@idle")).toContain(
+      "agent/res@idle",
+    );
+  });
+
+  it("fails --restore of a name nothing was saved by", async () => {
+    const { code } = await cli("worktrees", "--restore", "agent/never");
+    expect(code).toBe(1);
+  });
+
+  it.each(["--prune", "--report"])(
+    "rejects --restore with %s",
+    async (flag) => {
+      sweepable();
+      const args = ["worktrees", "--restore", "agent/res@idle", flag];
+      const { code, err } = await cli(...args);
+      expect(code).toBe(2);
+      expect(err.join("\n")).toContain("--restore");
+      expect(err.join("\n")).not.toContain("Unknown option");
+      expect(existsSync(join(dir(), "res@idle"))).toBe(true);
+      expect(existsSync(report())).toBe(false);
+    },
+  );
 
   // A commit the agent/ branch does not hold, so only HEAD shows the work.
   function commitOffBranch(thread: string, ...leave: string[]) {

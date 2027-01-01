@@ -12,6 +12,8 @@ export interface SweepReportRepository {
   open(): Promise<void>;
   /** Writes one entry, as it happens. */
   append(entry: SweepEntry): Promise<void>;
+  /** Every entry recorded, oldest first; empty when none. */
+  entries(): Promise<SweepEntry[]>;
   /** The entries of the last sweep recorded; empty when none. */
   lastSweep(): Promise<SweepEntry[]>;
   /** When each commit was last tried and got no PR, by `attemptKey`. */

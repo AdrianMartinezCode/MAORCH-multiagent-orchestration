@@ -1,6 +1,7 @@
 // The worktree module as `main` builds it, over a test's database.
 
 import type { Gh } from "../../src/adapters/out/git/sweep-exec.ts";
+import type { ProcessScan } from "../../src/adapters/out/git/sweep-in-use.ts";
 import type { SweepPorts } from "../../src/adapters/out/git/sweep-ports.ts";
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import type { ThreadReader } from "../../src/core/message/ports/out/thread.reader.ts";
@@ -54,6 +55,7 @@ export const runSweep = ({
   gh: Gh;
   now?: () => number;
   signal?: AbortSignal;
+  readProcesses?: () => Promise<ProcessScan>;
 }) =>
   worktreeSweepModule({
     ...taskReads(store.tasks),

@@ -23,6 +23,7 @@ import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { sweepPorts } from "./support/worktrees.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
 
@@ -154,6 +155,7 @@ const plan = (days = 30, gh: Gh = fakeGh()) =>
     gh,
     fetch: false,
     now: () => Date.now() + days * DAY,
+    readProcesses: noProcesses,
   });
 
 function find(result: SweepPlan, folder: string): SweepItem {

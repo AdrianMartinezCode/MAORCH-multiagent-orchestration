@@ -11,6 +11,7 @@ const plan: SweepPlan = {
   totals: { "push-pr": 0, "open-pr": 0, keep: 0, wait: 0, remove: 0 },
   knownRepos: [],
   agents: [],
+  unreadProcesses: 0,
 };
 
 function setup() {

@@ -94,6 +94,7 @@
       "  worktrees [--json]                      what the worktree and branch sweep would do now",
       "  worktrees --prune                       run one sweep now (refuses while the server runs)",
       "  worktrees --report                      print what the last sweep did",
+      "  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)",
       "",
       "options:",
       "  --db <path>       SQLite file (default data/agents.db)",

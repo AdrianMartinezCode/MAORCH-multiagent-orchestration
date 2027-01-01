@@ -24,10 +24,14 @@ export type SweepEntry = {
   };
   /** Where `runs/` or `data/browser/` were moved. */
   movedTo?: string;
+  /** The refs that keep the deleted commits for 30 days. */
+  saved?: string[];
 };
 
 export type SweepReport = {
   sweep: string;
   entries: SweepEntry[];
   totals: Record<SweepAction, number>;
+  /** As the plan's: the processes of other users that could not be inspected. */
+  unreadProcesses: number;
 };

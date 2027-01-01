@@ -15,6 +15,7 @@ import { listModelsCli } from "../adapters/in/cli/model/list-models.cli.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
 import { worktreesReport } from "../adapters/in/cli/worktree/get-last-sweep.cli.ts";
 import { worktreesPlan } from "../adapters/in/cli/worktree/plan-worktree-sweep.cli.ts";
+import { worktreesRestore } from "../adapters/in/cli/worktree/restore-swept-branch.cli.ts";
 import { worktreesPrune } from "../adapters/in/cli/worktree/sweep-worktrees.cli.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
@@ -122,6 +123,7 @@ commands:
   worktrees [--json]                      what the worktree and branch sweep would do now
   worktrees --prune                       run one sweep now (refuses while the server runs)
   worktrees --report                      print what the last sweep did
+  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)
 
 options:
   --db <path>       SQLite file (default data/agents.db)
@@ -531,16 +533,18 @@ export async function main(
 }
 
 /**
- * `worktrees`: the dry run, `--prune` (one sweep) or `--report` (the last one).
- * The database is read only.
+ * `worktrees`: the dry run, `--prune` (one sweep), `--report` (the last one) or
+ * `--restore` (a branch a sweep removed). The database is read only.
  */
 async function worktreesCommand(
   values: ReturnType<typeof parse>["values"],
   io: MainIO,
 ): Promise<number> {
-  if (values.prune && values.report) {
+  const { restore } = values;
+  const asked = [values.prune, values.report, restore !== undefined];
+  if (asked.filter(Boolean).length > 1) {
     io.err(
-      `error: worktrees takes --prune or --report, not both\n\n${usage()}`,
+      `error: worktrees takes only one of --prune, --report and --restore\n\n${usage()}`,
     );
     return 2;
   }
@@ -571,6 +575,9 @@ async function worktreesCommand(
       }),
       out: io.out,
     };
+    if (restore !== undefined) {
+      return (await worktreesRestore(ctx, restore)) ? 0 : 1;
+    }
     if (values.prune) await worktreesPrune(ctx);
     else await worktreesPlan(ctx, { json: values.json });
     return 0;
@@ -719,6 +726,7 @@ export function parse(argv: string[]) {
       worktrees: { type: "string" },
       "sweep-worktrees": { type: "boolean", default: false },
       report: { type: "boolean", default: false },
+      restore: { type: "string" },
       memory: { type: "string" },
       since: { type: "string" },
       stale: { type: "boolean", default: false },

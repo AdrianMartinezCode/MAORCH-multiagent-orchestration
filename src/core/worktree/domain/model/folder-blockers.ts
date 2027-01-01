@@ -58,6 +58,10 @@ const some = (list: readonly string[]) =>
 /** A task that timed out or stalled keeps its folder and branch. */
 export const KEPT_TASK = "its task timed out or stalled";
 
+/** Its HEAD reflog, own refs and unfinished work cannot be read then. */
+export const MISSING_FOLDER =
+  "the folder is missing (moved, or its drive is not mounted): git's record and the branch are kept";
+
 /** What in the worktree keeps the folder, even when its commits are safe. */
 export function folderBlockers(
   status: WorktreeState,
@@ -69,6 +73,7 @@ export function folderBlockers(
   );
   return [
     ...(locked ? ["the worktree is locked"] : []),
+    ...status.own,
     ...(status.changed.length > 0
       ? [`uncommitted changes in ${some(status.changed)}`]
       : []),

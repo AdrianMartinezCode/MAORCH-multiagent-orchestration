@@ -7,6 +7,7 @@ import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import {
   folderBlockers,
   KEPT_TASK,
+  MISSING_FOLDER,
 } from "../../../core/worktree/domain/model/folder-blockers.ts";
 import {
   agentbusBranch,
@@ -26,17 +27,20 @@ import type {
 } from "../../../core/worktree/domain/model/sweep-plan.ts";
 import { CheckKeptAfterTimeoutQuery } from "../../../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.query.ts";
 import { message } from "./sweep-exec.ts";
+import { type ProcessScan, whyInUse } from "./sweep-in-use.ts";
 import { readWorktree } from "./sweep-local-facts.ts";
 import type { SweepPorts } from "./sweep-ports.ts";
 import { unpublishedCommits } from "./sweep-push-facts.ts";
+import { recentIn } from "./sweep-recent.ts";
 
 /** The instance and static worktrees and `agent/` branches of one repo. */
 export async function findItems(
-  deps: Pick<SweepPorts, "checkKeptAfterTimeout">,
+  deps: Pick<SweepPorts, "checkKeptAfterTimeout"> & { now?: () => number },
   repo: LocalRepo,
   root: string,
   folderRepo: ReadonlyMap<string, string>,
   agents: readonly AgentId[],
+  processes: ProcessScan,
 ): Promise<{ instances: Found[]; statics: SweepItem[] }> {
   const registered = new Map(
     repo.worktrees.flatMap((w, index) =>
@@ -99,9 +103,17 @@ export async function findItems(
         } catch (error) {
           refusal = `the worktree cannot be read: ${message(error)}`;
         }
-      } else if (w.locked) {
-        blockers.push("the worktree is locked");
+      } else {
+        if (w.locked) blockers.push("the worktree is locked");
+        blockers.push(MISSING_FOLDER);
       }
+    }
+    if (path !== null) {
+      const live = [
+        await whyInUse(processes, path),
+        await recentIn(path, deps.now?.() ?? Date.now()),
+      ];
+      blockers.push(...live.filter((why) => why !== null));
     }
     const elsewhere = repo.worktrees.find(
       (other) => other.branch === name.branch && other.path !== path,
@@ -136,6 +148,8 @@ export function diskTime(
   const paths = [
     ...(path ? [path] : []),
     join(commonDir, "logs", "refs", "heads", branch),
+    // Written with the branch also where git keeps no reflog.
+    join(commonDir, "refs", "heads", branch),
   ];
   return Math.max(
     0,

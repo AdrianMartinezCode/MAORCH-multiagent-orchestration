@@ -24,6 +24,7 @@ import { RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { runSweep } from "./support/worktrees.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The automatic worktree and branch sweep: one run, the hourly timer and the
 // server wiring (docs/plan/worktree-sweep/spec.md, piece 6).
@@ -188,6 +189,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
     dataDir,
     gh,
     now: () => Date.now() + 30 * DAY,
+    readProcesses: noProcesses,
     ...(signal && { signal }),
   });
 }
@@ -357,6 +359,7 @@ describe("startSweeps", () => {
             sweep: "",
             entries: [],
             totals: { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 },
+            unreadProcesses: 0,
           })),
       },
       clock: time.clock,

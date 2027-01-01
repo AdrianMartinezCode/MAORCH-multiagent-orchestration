@@ -4,7 +4,10 @@
 import { join } from "node:path";
 import { FsSweepReportRepository } from "../adapters/out/fs/fs-sweep-report.repository.ts";
 import { GitWorktreeReader } from "../adapters/out/git/git-worktree.reader.ts";
-import { GitWorktreeSweepGateway } from "../adapters/out/git/git-worktree-sweep.gateway.ts";
+import {
+  type GitWorktreeSweepDeps,
+  GitWorktreeSweepGateway,
+} from "../adapters/out/git/git-worktree-sweep.gateway.ts";
 import { type Gh, ghCli } from "../adapters/out/git/sweep-exec.ts";
 import type { ListAgentSpecsPort } from "../core/agent/ports/in/list-agent-specs.port.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
@@ -15,6 +18,7 @@ import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
+import { RestoreSweptBranchUseCase } from "../core/worktree/commands/restore-swept-branch/restore-swept-branch.use-case.ts";
 import { SweepWorktreesUseCase } from "../core/worktree/commands/sweep-worktrees/sweep-worktrees.use-case.ts";
 import type { CheckKeptAfterTimeoutPort } from "../core/worktree/ports/in/check-kept-after-timeout.port.ts";
 import type { FindHuntOriginPort } from "../core/worktree/ports/in/find-hunt-origin.port.ts";
@@ -22,6 +26,7 @@ import type { FindWorktreeHoldPort } from "../core/worktree/ports/in/find-worktr
 import type { GetLastSweepPort } from "../core/worktree/ports/in/get-last-sweep.port.ts";
 import type { ListWorktreesPort } from "../core/worktree/ports/in/list-worktrees.port.ts";
 import type { PlanWorktreeSweepPort } from "../core/worktree/ports/in/plan-worktree-sweep.port.ts";
+import type { RestoreSweptBranchPort } from "../core/worktree/ports/in/restore-swept-branch.port.ts";
 import type { SweepWorktreesPort } from "../core/worktree/ports/in/sweep-worktrees.port.ts";
 import { CheckKeptAfterTimeoutUseCase } from "../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.use-case.ts";
 import { FindHuntOriginUseCase } from "../core/worktree/queries/find-hunt-origin/find-hunt-origin.use-case.ts";
@@ -52,6 +57,7 @@ export function worktreeSweepModule({
   worktreesDir,
   dataDir,
   gh = ghCli(),
+  readProcesses,
   clock,
   ...reads
 }: Parameters<typeof worktreeModule>[0] & {
@@ -61,11 +67,14 @@ export function worktreeSweepModule({
   dataDir: string;
   /** Defaults to the real `gh`. */
   gh?: Gh;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: GitWorktreeSweepDeps["readProcesses"];
   /** The clock of the grace periods. */
   clock: Pick<Clock, "now">;
 }): {
   planWorktreeSweep: PlanWorktreeSweepPort;
   sweepWorktrees: SweepWorktreesPort;
+  restoreSweptBranch: RestoreSweptBranchPort;
 } {
   const sweep = new GitWorktreeSweepGateway({
     ...worktreeModule(reads),
@@ -73,11 +82,13 @@ export function worktreeSweepModule({
     worktreesDir,
     filesDir: join(dataDir, "worktree-files"),
     gh,
+    ...(readProcesses && { readProcesses }),
   });
   const reports = new FsSweepReportRepository(dataDir);
   return {
     planWorktreeSweep: new PlanWorktreeSweepUseCase(sweep, reports, clock),
     sweepWorktrees: new SweepWorktreesUseCase(sweep, reports, clock),
+    restoreSweptBranch: new RestoreSweptBranchUseCase(sweep, reports),
   };
 }
 

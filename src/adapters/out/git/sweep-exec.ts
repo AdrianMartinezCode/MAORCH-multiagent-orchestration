@@ -16,7 +16,7 @@ export const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** The server's environment, with no prompt and no inherited repository. */
-function environment(): NodeJS.ProcessEnv {
+export function environment(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   for (const name of ["DIR", "WORK_TREE", "COMMON_DIR", "INDEX_FILE"]) {
     delete env[`GIT_${name}`];

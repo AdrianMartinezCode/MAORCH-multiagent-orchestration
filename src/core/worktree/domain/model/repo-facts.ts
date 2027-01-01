@@ -29,6 +29,8 @@ export type WorktreeState = {
   untracked: string[];
   /** Ignored files; a wholly ignored folder is one entry ending in `/`. */
   ignored: string[];
+  /** What only this worktree holds and would go with it, as reasons to keep. */
+  own: string[];
 };
 
 export type Pr = {

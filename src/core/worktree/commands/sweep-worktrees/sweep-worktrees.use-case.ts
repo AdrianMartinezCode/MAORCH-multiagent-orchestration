@@ -18,6 +18,8 @@ export class SweepWorktreesUseCase implements SweepWorktreesPort {
       now: () => this.clock.now(),
       ...(signal && { signal }),
     };
+    // Before the plan reads them: what a killed sweep left half removed.
+    this.sweep.repairRemovals();
     const noPr = await this.reports.noPrAttempts();
     const plan = await this.sweep.plan({ ...shared, fetch: true, noPr });
     const report = await this.sweep.apply(plan, {

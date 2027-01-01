@@ -20,6 +20,7 @@ import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { runSweep, sweepPorts } from "./support/worktrees.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The five pull request slots of the worktree and branch sweep
 // (docs/plan/worktree-sweep/gaps.md, fix 4).
@@ -171,6 +172,7 @@ describe("the pull request slots of a sweep", () => {
       gh: fakeGh().gh,
       fetch: true,
       now,
+      readProcesses: noProcesses,
     });
 
     expect(
@@ -199,6 +201,7 @@ describe("the pull request slots of a sweep", () => {
         dataDir: join(root, "data"),
         gh,
         now,
+        readProcesses: noProcesses,
       });
     return { failed, last, heads, tried, sweep };
   }

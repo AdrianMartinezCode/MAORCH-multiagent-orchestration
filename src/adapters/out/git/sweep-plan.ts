@@ -33,6 +33,7 @@ import { outcomeOf } from "../../../core/worktree/domain/model/tip-outcome.ts";
 import type { HoldOf } from "../../../core/worktree/domain/model/worktree-hold.ts";
 import { FindWorktreeHoldQuery } from "../../../core/worktree/queries/find-worktree-hold/find-worktree-hold.query.ts";
 import { type Gh, message } from "./sweep-exec.ts";
+import { type ProcessScan, readProcesses } from "./sweep-in-use.ts";
 import { diskTime, findItems, heldCommits } from "./sweep-items.ts";
 import {
   commitTimes,
@@ -58,6 +59,8 @@ export type SweepDeps = SweepPorts & {
   signal?: AbortSignal;
   /** When a commit was last tried and got no PR, ISO, by `attemptKey`. */
   noPr?: ReadonlyMap<string, string>;
+  /** The processes that may use a folder; the machine's when not given. */
+  readProcesses?: () => Promise<ProcessScan>;
 };
 
 const ALL = 1_000_000_000;
@@ -71,6 +74,7 @@ async function planRepo(
   knownRepos: readonly string[],
   holdOf: HoldOf,
   agents: readonly AgentId[],
+  processes: ProcessScan,
 ): Promise<{ repo: SweepRepo; items: SweepItem[] }> {
   const { commonDir } = repo;
   const { instances, statics } = await findItems(
@@ -79,6 +83,7 @@ async function planRepo(
     root,
     folderRepo,
     agents,
+    processes,
   );
   const summary: SweepRepo = {
     commonDir,
@@ -225,14 +230,16 @@ async function foldersIn(dir: string): Promise<string[]> {
   }
 }
 
-/** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
-export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
-  const now = deps.now?.() ?? Date.now();
+/** The repos of every worktree folder, of stored tasks and of agents. */
+export async function findRepos(
+  deps: Pick<
+    SweepDeps,
+    "listRecentTasks" | "specs" | "worktreesDir" | "signal"
+  >,
+) {
   const root = await realpath(deps.worktreesDir).catch(() =>
     resolve(deps.worktreesDir),
   );
-
-  // The repos of every worktree, of stored tasks and of agents.
   const folders = await foldersIn(root);
   const folderRepo = new Map<string, string>();
   const unreadable = new Map<string, string>();
@@ -267,7 +274,14 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     }
   }
   const knownRepos = [...repos].sort();
+  return { root, folders, folderRepo, unreadable, knownRepos };
+}
 
+/** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
+export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
+  const now = deps.now?.() ?? Date.now();
+  const found = await findRepos(deps);
+  const { root, folders, folderRepo, unreadable, knownRepos } = found;
   const holdOf = deps.findWorktreeHold.execute(new FindWorktreeHoldQuery(now));
   const agents = deps.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
@@ -276,7 +290,11 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
     totals: { remove: 0, "open-pr": 0, "push-pr": 0, wait: 0, keep: 0 },
     knownRepos,
     agents,
+    unreadProcesses: 0,
   };
+  // One reading for the whole plan; every removal reads again.
+  const processes = await (deps.readProcesses ?? readProcesses)();
+  if (!("unknown" in processes)) plan.unreadProcesses = processes.unread ?? 0;
   for (const commonDir of knownRepos) {
     deps.signal?.throwIfAborted();
     try {
@@ -288,6 +306,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
         knownRepos,
         holdOf,
         agents,
+        processes,
       );
       plan.items.push(...planned.items);
       if (planned.items.length > 0 || planned.repo.evalTrials > 0) {

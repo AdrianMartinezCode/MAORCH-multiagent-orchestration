@@ -67,6 +67,8 @@ export type SweepPlan = {
   knownRepos: string[];
   /** Every agent's id; they tell which loose branches are agentbus's. */
   agents: AgentId[];
+  /** Processes of other users the check of folders in use could not inspect. */
+  unreadProcesses: number;
 };
 
 export const attemptKey = (repo: string, folder: string, sha: string) =>

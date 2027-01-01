@@ -20,3 +20,11 @@ export function printSweep(
   const counts = Object.entries(totals).map(([a, n]) => `${a} ${n}`);
   out(`totals: ${counts.join(", ")}`);
 }
+
+/** Says how much the check of folders in use could not see. */
+export function printUnread(out: (line: string) => void, unread: number): void {
+  if (unread === 0) return;
+  out(
+    `${unread} processes of other users could not be inspected: only their mounts and command lines were checked`,
+  );
+}

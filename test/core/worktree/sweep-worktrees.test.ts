@@ -20,6 +20,7 @@ const plan: SweepPlan = {
   totals: { "push-pr": 0, "open-pr": 0, keep: 0, wait: 0, remove: 0 },
   knownRepos: [],
   agents: [],
+  unreadProcesses: 0,
 };
 const entry: SweepEntry = {
   sweep: "2027-01-01T00:00:00.000Z",
@@ -33,6 +34,7 @@ const report: SweepReport = {
   sweep: entry.sweep,
   entries: [entry],
   totals: { removed: 0, "pr-opened": 0, kept: 1, waiting: 0 },
+  unreadProcesses: 0,
 };
 
 function setup(fail?: "plan" | "apply") {
@@ -45,6 +47,10 @@ function setup(fail?: "plan" | "apply") {
   }[] = [];
   const time = { value: 1000 };
   const gateway: WorktreeSweepGateway = {
+    repairRemovals: () => {
+      calls.push("repairRemovals");
+    },
+    restore: async () => ({ ok: false, lines: [] }),
     plan: async (request) => {
       calls.push("plan");
       plans.push(request);
@@ -61,6 +67,7 @@ function setup(fail?: "plan" | "apply") {
   const reports: SweepReportRepository = {
     open: async () => {},
     append: async () => {},
+    entries: async () => [],
     lastSweep: async () => [],
     noPrAttempts: async () => {
       calls.push("noPrAttempts");
@@ -77,12 +84,13 @@ function setup(fail?: "plan" | "apply") {
   return { useCase, reports, calls, plans, applies, remembered, time };
 }
 
-it("reads the failed tries, plans, applies, remembers and returns the report", async () => {
+it("repairs what a killed sweep left, reads the failed tries, plans, applies, remembers and returns the report", async () => {
   const sweep = setup();
   await expect(
     sweep.useCase.execute(new SweepWorktreesCommand()),
   ).resolves.toBe(report);
   expect(sweep.calls).toEqual([
+    "repairRemovals",
     "noPrAttempts",
     "plan",
     "apply",
@@ -145,7 +153,7 @@ it("neither applies nor remembers when the plan rejects", async () => {
   await expect(
     sweep.useCase.execute(new SweepWorktreesCommand()),
   ).rejects.toThrow("plan failed");
-  expect(sweep.calls).toEqual(["noPrAttempts", "plan"]);
+  expect(sweep.calls).toEqual(["repairRemovals", "noPrAttempts", "plan"]);
 });
 
 it("remembers nothing when the apply rejects", async () => {
@@ -153,5 +161,10 @@ it("remembers nothing when the apply rejects", async () => {
   await expect(
     sweep.useCase.execute(new SweepWorktreesCommand()),
   ).rejects.toThrow("apply failed");
-  expect(sweep.calls).toEqual(["noPrAttempts", "plan", "apply"]);
+  expect(sweep.calls).toEqual([
+    "repairRemovals",
+    "noPrAttempts",
+    "plan",
+    "apply",
+  ]);
 });

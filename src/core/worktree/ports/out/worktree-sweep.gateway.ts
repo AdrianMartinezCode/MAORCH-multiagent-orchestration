@@ -1,3 +1,4 @@
+import type { RestoredBranch } from "../../domain/model/restored-branch.ts";
 import type { SweepPlan } from "../../domain/model/sweep-plan.ts";
 import type { SweepReport } from "../../domain/model/sweep-report.ts";
 import type { SweepReportRepository } from "./sweep-report.repository.ts";
@@ -17,8 +18,8 @@ export type SweepApplyRequest = {
   now: () => number;
   /** Aborted: the item at hand is finished at most, and nothing further changes. */
   signal?: AbortSignal;
-  /** Where each entry is written, as it happens. */
-  report: Pick<SweepReportRepository, "open" | "append">;
+  /** Where each entry is written, as it happens, beside those of earlier sweeps. */
+  report: Pick<SweepReportRepository, "open" | "append" | "entries">;
 };
 
 /**
@@ -28,8 +29,15 @@ export type SweepApplyRequest = {
  * so the steps stay together and call the rules of the domain themselves.
  */
 export interface WorktreeSweepGateway {
+  /** Makes whole again what a killed sweep left half removed. */
+  repairRemovals(): void;
   /** What the sweep would do now. Changes nothing but, with `fetch`, adds objects. */
   plan(request: SweepPlanRequest): Promise<SweepPlan>;
   /** Does what the plan says, checking everything again first. */
   apply(plan: SweepPlan, request: SweepApplyRequest): Promise<SweepReport>;
+  /**
+   * Puts back the branch a sweep saved under `name`, in the repos of `saved` and
+   * in every repo known here. It never overwrites a branch.
+   */
+  restore(saved: readonly string[], name: string): Promise<RestoredBranch>;
 }

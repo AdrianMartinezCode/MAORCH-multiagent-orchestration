@@ -59,14 +59,21 @@ export class FindWorktreeHoldUseCase implements FindWorktreeHoldPort {
         named.test(`${t.input}\n${t.workspace ?? ""}`),
       );
       if (naming) return `open task ${naming.id} names ${name.folder}`;
-      const changed = task
-        ? Math.max(...tree.map((t) => Date.parse(t.updatedAt)))
-        : Math.max(lastWrite, ...messages.map((m) => Date.parse(m.createdAt)));
+      // The last write counts for a known task too: a restored branch is new.
+      const changed = Math.max(
+        lastWrite,
+        ...(task
+          ? tree.map((t) => Date.parse(t.updatedAt))
+          : messages.map((m) => Date.parse(m.createdAt))),
+      );
       const days = task ? KNOWN_GRACE_DAYS : UNKNOWN_GRACE_DAYS;
       if (now - changed >= days * DAY_MS) return null;
-      return task
+      if (!task) {
+        return `its task is unknown to this database and it changed less than ${days} days ago`;
+      }
+      return changed > lastWrite
         ? `its task tree changed less than ${days} days ago`
-        : `its task is unknown to this database and it changed less than ${days} days ago`;
+        : `its branch or folder was written less than ${days} days ago`;
     };
   }
 }

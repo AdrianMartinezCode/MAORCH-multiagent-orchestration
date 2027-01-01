@@ -41,10 +41,10 @@ export class FsSweepReportRepository implements SweepReportRepository {
     await appendFile(path, `${JSON.stringify(entry)}\n`);
   }
 
-  /** The report lines of the last sweep recorded in `dataDir`; empty when none. */
-  async lastSweep(): Promise<SweepEntry[]> {
+  /** Every line of the report; none when there is no report. */
+  async entries(): Promise<SweepEntry[]> {
     const text = await textOf(sweepReportPath(this.dataDir));
-    const entries = text.split("\n").flatMap((line) => {
+    return text.split("\n").flatMap((line) => {
       try {
         return [JSON.parse(line) as SweepEntry];
       } catch {
@@ -52,6 +52,11 @@ export class FsSweepReportRepository implements SweepReportRepository {
         return [];
       }
     });
+  }
+
+  /** The report lines of the last sweep recorded in `dataDir`; empty when none. */
+  async lastSweep(): Promise<SweepEntry[]> {
+    const entries = await this.entries();
     const last = entries.at(-1)?.sweep;
     return entries.filter((entry) => entry.sweep === last);
   }

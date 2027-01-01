@@ -1,5 +1,6 @@
 import type { PlanWorktreeSweepPort } from "../../../../core/worktree/ports/in/plan-worktree-sweep.port.ts";
 import { PlanWorktreeSweepQuery } from "../../../../core/worktree/queries/plan-worktree-sweep/plan-worktree-sweep.query.ts";
+import { printUnread } from "./print-sweep.ts";
 
 /**
  * Shows what the worktree and branch sweep would do with each item
@@ -35,4 +36,5 @@ export async function worktreesPlan(
   list(null);
   const totals = Object.entries(plan.totals).map(([a, n]) => `${a} ${n}`);
   ctx.out(`totals: ${totals.join(", ")}`);
+  printUnread(ctx.out, plan.unreadProcesses);
 }

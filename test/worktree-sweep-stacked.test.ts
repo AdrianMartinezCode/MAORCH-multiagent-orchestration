@@ -22,6 +22,7 @@ import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { sweepPorts } from "./support/worktrees.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // An item built on the commits of a held one: a push of it would publish them
 // too (docs/plan/worktree-sweep/spec.md, "Holds").
@@ -170,6 +171,7 @@ const plan = (gh: Gh) =>
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 const apply = (planned: SweepPlan, gh: Gh) =>
@@ -180,6 +182,7 @@ const apply = (planned: SweepPlan, gh: Gh) =>
       filesDir: join(root, "files"),
       report: new FsSweepReportRepository(root),
       now,
+      readProcesses: noProcesses,
     },
     planned,
   );
