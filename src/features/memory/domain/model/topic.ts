@@ -1,4 +1,5 @@
 // An agent's notes on one topic (ADR 0125).
+import { NoProjectError } from "../errors/no-project.error.ts";
 
 export type Topic = {
   name: string;
@@ -23,6 +24,12 @@ export type ProjectFolder = {
 };
 
 const TAG = /\s*<!-- msg:[^>]*-->\s*$/;
+
+/** The scope folder; a project scope with no project has none. */
+export function requiredDir(dir: string | null): string {
+  if (dir === null) throw new NoProjectError();
+  return dir;
+}
 
 /** A note without its msg tag. */
 export const noteText = (note: string) => note.replace(TAG, "").trim();
