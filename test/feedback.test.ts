@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import type { FeatureDeps } from "../src/features/feature-deps.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
@@ -550,6 +551,7 @@ describe("feedback confirm (ADR 0172)", () => {
         ...projectDeps(project),
         features: featuresApi({ store: h.store, project }),
         workflowViews: workflowModule({
+          listSubtasks: new ListSubtasksUseCase(h.store.tasks),
           store: h.store,
           ...projectDeps(project),
         }),

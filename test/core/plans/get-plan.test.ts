@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
+import { UnreadableWorkflowError } from "../../../src/core/workflow/domain/errors/unreadable-workflow.error.ts";
 import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
 import { InvalidPlanCallError } from "../../../src/features/plans/domain/errors/invalid-plan-call.error.ts";
 import { PlanConflictError } from "../../../src/features/plans/domain/errors/plan-conflict.error.ts";
 import { TaskNotAboveError } from "../../../src/features/plans/domain/errors/task-not-above.error.ts";
-import { UnreadableWorkflowError } from "../../../src/features/plans/domain/errors/unreadable-workflow.error.ts";
 import { GetPlanQuery } from "../../../src/features/plans/queries/get-plan/get-plan.query.ts";
 import { GetPlanUseCase } from "../../../src/features/plans/queries/get-plan/get-plan.use-case.ts";
 import { settings, workflow, world } from "./fakes.ts";

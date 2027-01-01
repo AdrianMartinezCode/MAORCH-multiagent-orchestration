@@ -7,10 +7,10 @@ import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task
 import type { ListSubtasksPort } from "../../../../core/task/ports/in/list-subtasks.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
+import { UnreadableWorkflowError } from "../../../../core/workflow/domain/errors/unreadable-workflow.error.ts";
 import { readAdaptive } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
 import { InvalidPlanCallError } from "../../domain/errors/invalid-plan-call.error.ts";
 import { PlanConflictError } from "../../domain/errors/plan-conflict.error.ts";
-import { UnreadableWorkflowError } from "../../domain/errors/unreadable-workflow.error.ts";
 import { planView } from "../../domain/model/plan-progress.ts";
 import { runTask } from "../../domain/model/plan-run.ts";
 import type { AgentPlan, GetPlanPort } from "../../ports/in/get-plan.port.ts";

@@ -16,6 +16,7 @@ import {
   lockPath,
   processAlive,
 } from "../src/adapters/out/system/server-lock.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
 import { workflowModule } from "../src/main/workflow.module.ts";
@@ -174,6 +175,7 @@ describe("a second server on the same database", () => {
         ...projectDeps(fsProject(agents)),
         features: featuresApi({ store, project: fsProject(agents) }),
         workflowViews: workflowModule({
+          listSubtasks: new ListSubtasksUseCase(store.tasks),
           store,
           ...projectDeps(fsProject(agents)),
         }),

@@ -300,6 +300,7 @@ export async function main(
       store,
       workflows: entities.workflows,
       agentsDir: entities.agentsDir,
+      listSubtasks: tasks.listSubtasks,
     }),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
@@ -611,8 +612,10 @@ async function taskDeps(
       store,
       workflows: entities.workflows,
       agentsDir: entities.agentsDir,
+      listSubtasks: tasks.listSubtasks,
     }),
     subscriptions: subscriptionModule({
+      findTaskChain: tasks.findTaskChain,
       store,
       clock: systemClock,
       checkAgentExists: entities.agents.exists,

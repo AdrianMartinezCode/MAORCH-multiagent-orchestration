@@ -110,7 +110,9 @@ export function createApp({
     }),
     ...entities,
     events,
-    workflowViews: deps.workflowViews ?? workflowModule(entities),
+    workflowViews:
+      deps.workflowViews ??
+      workflowModule({ ...entities, listSubtasks: tasks.listSubtasks }),
     ...agentGateModule({
       reachReader,
       agentRuleReader: new PrologAgentRuleReader(rulesDir),

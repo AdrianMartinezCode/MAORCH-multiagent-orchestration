@@ -243,6 +243,7 @@ export const subscriptionsApi = (
   },
 ) =>
   subscriptionModule({
+    findTaskChain: new FindTaskChainUseCase(whole(store).tasks),
     store: whole(store),
     clock,
     checkAgentExists,
@@ -409,7 +410,11 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     ...deps,
     tasks,
     approvals: approvalApi(deps),
-    workflowViews: workflowModule({ ...entities, ...deps }),
+    workflowViews: workflowModule({
+      ...entities,
+      ...deps,
+      listSubtasks: tasks.listSubtasks,
+    }),
     subscriptions: subscriptionsApi(
       deps.store,
       projectDeps(deps.project).agents.exists,

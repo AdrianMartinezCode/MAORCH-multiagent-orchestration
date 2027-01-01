@@ -20,7 +20,7 @@ export function listWorkflowsRoute(
         running: w.running,
       })),
       errors: listing.errors.map(({ file, message }) => ({ file, message })),
-      unresolved: listing.unresolved,
+      unresolved: [...listing.unresolved],
     };
     return c.json(view);
   });
