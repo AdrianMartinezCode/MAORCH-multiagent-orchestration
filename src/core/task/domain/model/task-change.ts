@@ -1,4 +1,5 @@
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
+import type { Effort } from "../../../agent/domain/model/agent-spec.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
 import type { Caller } from "../../../shared/caller.ts";
@@ -24,6 +25,10 @@ export type TaskChange =
       workspace?: string;
       /** The `team:<id>` it was addressed to; `agent` is its lead (ADR 0096). */
       team?: TeamId;
+      /** The effort of the task's turns, in place of the agent's own. */
+      effort?: Effort;
+      /** False when the creator follows the task itself: no notices. */
+      notifiesCaller?: boolean;
       /** Absent for the human and outside callers: they read tasks instead. */
       replyThread?: string;
       cause?: string;

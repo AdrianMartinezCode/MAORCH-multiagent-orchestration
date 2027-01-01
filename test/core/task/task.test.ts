@@ -32,6 +32,8 @@ describe("Task.create", () => {
       budgetUsd: 3,
       workspace: "/repo",
       team: "team:dev" as const,
+      effort: "high" as const,
+      notifiesCaller: false,
     };
     expect(Task.create({ ...fields, ...optional }, AT)).toMatchObject(optional);
   });

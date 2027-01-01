@@ -70,6 +70,7 @@ export class CreateTaskUseCase implements CreateTaskPort {
           ...(budgetUsd !== undefined && { budgetUsd }),
           ...(action.workspace && { workspace: action.workspace }),
           ...(team && { team }),
+          ...(command.effort && { effort: command.effort }),
         },
       ]),
     );

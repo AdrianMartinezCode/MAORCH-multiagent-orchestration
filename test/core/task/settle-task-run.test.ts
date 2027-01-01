@@ -43,6 +43,13 @@ it("leaves a task with an open subtask working", () => {
   expect(state).toBe("working");
 });
 
+it("leaves a task with an open silent subtask working", () => {
+  const { state } = run((s) =>
+    s.task("b", "working", { parentTaskId: "a", notifiesCaller: false }),
+  );
+  expect(state).toBe("working");
+});
+
 it("fails a thread another agent's turn ended, dismissing waits only", () => {
   const { s, out, state } = run(
     (s) =>

@@ -67,6 +67,46 @@ it("cancels only its own agent's queued messages on completion and says so", () 
   );
 });
 
+it("creates a task with the change's effort and notifiesCaller", () => {
+  const s = setup();
+  s.apply.execute(
+    new ApplyTaskChangesCommand([
+      {
+        op: "create",
+        id: "b",
+        agent: "helper",
+        requestedBy: "worker",
+        input: "sub",
+        effort: "high",
+        notifiesCaller: false,
+      },
+    ]),
+  );
+  expect(s.tasks.get("b")).toMatchObject({
+    effort: "high",
+    notifiesCaller: false,
+  });
+});
+
+it.each(["completed", "input-required", "failed"] as const)(
+  "moves a task that does not notify its caller to %s, queueing nothing",
+  (state) => {
+    const s = setup();
+    s.task("a", "working", { notifiesCaller: false });
+    const out = s.apply.execute(
+      new ApplyTaskChangesCommand([
+        { op: "update", taskId: "a", state, message: "news" },
+      ]),
+    );
+    expect(s.tasks.get("a")?.state).toBe(state);
+    expect(s.tasks.events("a")).toMatchObject([
+      { type: "task.state", data: { state } },
+    ]);
+    expect(out.queued).toEqual([]);
+    expect(s.queue.messages).toEqual([]);
+  },
+);
+
 it("does not tell a caller who cancels from the reply thread", () => {
   const s = setup();
   s.task("a");

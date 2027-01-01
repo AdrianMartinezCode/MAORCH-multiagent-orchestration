@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Effort } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import { CreateTaskUseCase } from "../../../src/core/task/commands/create-task/create-task.use-case.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
@@ -51,9 +52,9 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
     },
     { get: (id) => aTask({ id }) },
   );
-  const run = async (input = "do it", budget?: number) =>
+  const run = async (input = "do it", budget?: number, effort?: Effort) =>
     useCase.execute(
-      new CreateTaskCommand("boss", "worker", input, undefined, budget),
+      new CreateTaskCommand("boss", "worker", input, undefined, budget, effort),
     );
   return { run, calls, changes };
 }
@@ -97,6 +98,12 @@ describe("CreateTaskUseCase", () => {
     const s = setup();
     await s.run("do it", 1);
     expect(s.changes[0]).toMatchObject({ budgetUsd: 1 });
+  });
+
+  it("creates the task with the command's effort", async () => {
+    const s = setup();
+    await s.run("do it", undefined, "high");
+    expect(s.changes[0]).toMatchObject({ effort: "high" });
   });
 
   it("refuses blank input before anything else", async () => {

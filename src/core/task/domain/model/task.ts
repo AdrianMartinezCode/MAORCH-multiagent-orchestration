@@ -2,6 +2,7 @@
 // thread its messages run in.
 
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
+import type { Effort } from "../../../agent/domain/model/agent-spec.ts";
 import type { Caller } from "../../../shared/caller.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";
 import { InvalidTaskError } from "../errors/invalid-task.error.ts";
@@ -31,6 +32,13 @@ export type Task = {
   readonly workspace?: string;
   /** The `team:<id>` it was addressed to; `agent` is that team's lead (ADR 0096). */
   readonly team?: TeamId;
+  /** The effort of its turns, in place of the agent's own. */
+  readonly effort?: Effort;
+  /**
+   * False when the one who created it follows it itself: its caller gets no
+   * notice of it. Absent means true.
+   */
+  readonly notifiesCaller?: boolean;
   readonly costUsd: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -112,6 +120,8 @@ export type NewTask = Pick<Task, "agent" | "requestedBy" | "input"> &
       | "budgetUsd"
       | "workspace"
       | "team"
+      | "effort"
+      | "notifiesCaller"
     >
   >;
 
