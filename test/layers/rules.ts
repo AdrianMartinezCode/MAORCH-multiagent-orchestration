@@ -1,35 +1,20 @@
 // The layer and naming rules, as pure functions over file paths and sources.
 // Used by test/layers.test.ts and scripts/layers-legacy-prune.ts.
 //
-// Two layouts exist while src/ migrates (ADR 0206, docs/plan/entity-first):
+// There is one layout, entity-first (ADR 0206, docs/standards):
+// core/<entity>/{domain/{model,errors},ports/{in,out},commands/<use-case>,
+// queries/<use-case>}, core/engine, core/shared, features/<id>/ with the same
+// shape plus adapters/{in,out}/<tech>, and adapters/{in,out}/<tech>. The import
+// table of layout.md and the names of components.md apply. A file in any other
+// place, a folder of the layout before it included (core/domain, core/app,
+// ports, adapters/<tech>, a feature's app/), is unplaced.
 //
-// - Entity-first (docs/standards): core/<entity>/{domain/{model,errors},
-//   ports/{in,out},commands/<use-case>,queries/<use-case>}, core/engine,
-//   core/shared, features/<id>/ with the same shape plus
-//   adapters/{in,out}/<tech>, and adapters/{in,out}/<tech>. The import table of
-//   layout.md and the names of components.md apply.
-// - Legacy (ADR 0142): core/domain, core/app, ports, adapters/<tech> and
-//   features/<id>/{domain,app,ports,adapters}. Today's rules apply. The files
-//   are listed in test/layers-legacy.json and the folders in LEGACY_ROOTS; both
-//   only shrink.
-//
-// Between the two, while the migration runs:
-//
-// - Legacy core (domain, app, ports, a feature's legacy domain/app/ports) and
-//   the two feature bridges may import a migrated entity's public files
-//   (domain/, ports/in/, *.command.ts, *.query.ts), its ports/out and shared.
-//   All but legacy domain and ports may import engine too.
-// - Legacy adapters may import any new file, as adapters may, except that an
-//   entry point (adapters/in) never imports a migrated ports/out.
+// - The two feature bridges may import an entity's public files (domain/,
+//   ports/in/, *.command.ts, *.query.ts), its ports/out, engine and shared.
 // - contract and sdk may import public files and shared, never ports/out.
-// - Migrated core may import legacy core/domain and ports (and its own or a
-//   dependsOn feature's legacy domain and ports). It may import legacy app only
-//   and another entity's ports/out for the pairs in LEGACY_APP_IMPORTS, which
-//   only shrinks.
-// - Migrated commands, queries and engine may import the feature bridge.
-// - A migrated domain/ imports no port: nothing from src/ports/ or from a
-//   ports/ folder. A domain rule takes data the caller has read
-//   (patterns.md).
+// - Commands, queries and engine may import the feature bridge.
+// - A domain/ imports no port: nothing from a ports/ folder. A domain rule takes
+//   data the caller has read (patterns.md).
 // - No file but main imports a *.use-case.ts, except a feature's index.ts, its
 //   module, which may import its own.
 // - An entry point in adapters/in/<tech>/<entity>/ imports no store, and sits
@@ -44,7 +29,7 @@
 // - A *.use-case.ts class implements a …Port, a port in ports/in extends
 //   UseCase of a command or a query, and every use case has a test
 //   (test/core/<entity>/<use-case>.test.ts).
-// - A moved adapter keeps its old names until its entity's epic renames them:
+// - A moved adapter keeps its old names until they are renamed:
 //   test/layers-old-names.json lists them per file, with any other violation
 //   waiting for a later epic, and only shrinks.
 import { posix } from "node:path";
@@ -53,7 +38,6 @@ import { findSpecifiers, maskComments } from "../../scripts/lib/specifiers.ts";
 export type Layer =
   | "domain"
   | "ports"
-  | "app"
   | "commands"
   | "queries"
   | "engine"
@@ -73,7 +57,7 @@ export interface Place {
   feature?: string;
   /** The adapter technology, for files under an `adapters/` folder. */
   tech?: string;
-  /** Set for a file in the entity-first layout. */
+  /** Set for a file of an entity, of engine or shared, or of an adapter. */
   entityFirst?: true;
   /** The entity, for files under `src/core/<entity>/`. */
   entity?: string;
@@ -102,22 +86,6 @@ export const PORT_KINDS: readonly string[] = [
 
 /** Entities whose singular name ends in one `s`. */
 const PLURAL_ENTITIES = ["metrics"];
-
-/**
- * The folders that still hold legacy files. Remove one when its last file
- * moves (the test fails on an empty one); never add one.
- */
-export const LEGACY_ROOTS: readonly string[] = [];
-
-export type AppPair = readonly [from: string, to: string];
-
-/**
- * What migrated core still imports and should not, one `[from, to]` per import:
- * legacy app files, and a repository of another entity (a use case asks that
- * entity's in port instead). Add one only while a slice needs it; the test fails on a pair no
- * import uses.
- */
-export const LEGACY_APP_IMPORTS: readonly AppPair[] = [];
 
 /** The feature bridge: core may import these (ADR 0128, 0130, 0132). */
 const BRIDGE = new Set([
@@ -158,10 +126,8 @@ function entityShape(rest: string): Place | undefined {
 export function classify(file: string): Place {
   if (BRIDGE.has(file)) return { layer: "bridge" };
   if (ADAPTER_BRIDGE.has(file)) return { layer: "adapter-bridge" };
-  if (file.startsWith("src/core/domain/")) return { layer: "domain" };
-  if (file.startsWith("src/core/app/")) return { layer: "app" };
-  if (file.startsWith("src/ports/")) return { layer: "ports" };
-  const inCore = /^src\/core\/([^/]+)\/(.+)$/.exec(file);
+  // `domain` and `app` name no entity: they were the folders before entity-first.
+  const inCore = /^src\/core\/(?!(?:domain|app)\/)([^/]+)\/(.+)$/.exec(file);
   if (inCore?.[1] && inCore[2]) {
     const [, entity, rest] = inCore;
     if (entity === "engine") {
@@ -190,8 +156,6 @@ export function classify(file: string): Place {
     }
     const place = entityShape(rest);
     if (place) return { ...place, feature };
-    const legacy = /^(domain|ports|app|adapters)\//.exec(rest)?.[1];
-    if (legacy) return { layer: legacy as Layer, feature };
     if (rest === "index.ts" || /^[a-z-]+\.module\.ts$/.test(rest)) {
       return { layer: "feature-index", feature };
     }
@@ -205,8 +169,6 @@ export function classify(file: string): Place {
       ? { layer: "adapters", side, tech, entityFirst: true }
       : { layer: "unplaced" };
   }
-  const tech = /^src\/adapters\/([^/]+)\//.exec(file);
-  if (tech?.[1]) return { layer: "adapters", tech: tech[1] };
   // The one-line entry `tsx src/cli.ts` runs (package.json, the systemd unit).
   if (file === "src/cli.ts") return { layer: "main" };
   const top = /^src\/(contract|sdk|main)\//.exec(file);
@@ -251,14 +213,12 @@ function isPublic(file: string, place: Place): boolean {
 const isOutPort = (place: Place) =>
   place.layer === "ports" && place.side === "out";
 
-/** Migrated core (not an adapter): the import table of layout.md. */
+/** Core (not an adapter): the import table of layout.md. */
 function coreMayImport(
-  file: string,
   from: Place,
   target: string,
   to: Place,
   deps: string[],
-  pairs: readonly AppPair[],
 ): boolean {
   const process = ["commands", "queries", "engine"].includes(from.layer);
   if (to.layer === "bridge") return process;
@@ -272,11 +232,7 @@ function coreMayImport(
   }
   // The domain takes data, never something to read it with (patterns.md).
   if (from.layer === "domain" && to.layer === "ports") return false;
-  const listed = () => pairs.some(([f, t]) => f === file && t === target);
-  if (!to.entityFirst) {
-    if (to.layer === "domain" || to.layer === "ports") return true;
-    return to.layer === "app" && listed();
-  }
+  if (!to.entityFirst) return false;
   if (to.layer === "shared") return true;
   const own = to.entity === from.entity && to.feature === from.feature;
   switch (from.layer) {
@@ -299,8 +255,7 @@ function coreMayImport(
           (to.layer === "ports" ||
             (to.layer === from.layer && to.useCase === from.useCase))) ||
         // The use cases of the feature share the one registry kept beside them.
-        (own && REGISTRIES_OUTSIDE_ENGINE.includes(target)) ||
-        (isOutPort(to) && listed())
+        (own && REGISTRIES_OUTSIDE_ENGINE.includes(target))
       );
     case "engine":
       return to.layer === "engine" || isPublic(target, to) || isOutPort(to);
@@ -309,7 +264,7 @@ function coreMayImport(
   }
 }
 
-/** A legacy or outer file importing a migrated one. */
+/** An outer file importing an entity's or an adapter's. */
 function outsideMayImport(
   from: Place,
   target: string,
@@ -317,8 +272,8 @@ function outsideMayImport(
   deps: string[],
 ): boolean {
   if (from.layer === "main") return true;
-  // As in the legacy rules: outside features, only contract, adapters' own
-  // feature and the feature entries reach a feature's files.
+  // Outside features, only contract and the feature entries reach a feature's
+  // files.
   if (
     to.feature !== undefined &&
     from.feature === undefined &&
@@ -326,7 +281,7 @@ function outsideMayImport(
   ) {
     return false;
   }
-  if (from.layer === "adapters" || from.layer === "feature-index") return true;
+  if (from.layer === "feature-index") return true;
   // The adapter side of the feature contract names adapter types, as today.
   if (to.layer === "adapters") return from.layer === "adapter-bridge";
   if (
@@ -345,18 +300,8 @@ function outsideMayImport(
   return to.layer === "ports" && to.side === "out";
 }
 
-/** A legacy or outer file importing another: the table of ADR 0142. */
-function legacyMayImport(from: Place, to: Place, deps: string[]): boolean {
-  const coreDomain = to.layer === "domain" && !to.feature;
-  const corePorts = to.layer === "ports" && !to.feature;
-  const own = (...layers: Layer[]) =>
-    from.feature !== undefined &&
-    to.feature === from.feature &&
-    layers.includes(to.layer);
-  const dep = (...layers: Layer[]) =>
-    to.feature !== undefined &&
-    deps.includes(to.feature) &&
-    layers.includes(to.layer);
+/** An outer file importing another outer one: bridges, contract, sdk, main. */
+function outerMayImport(from: Place, to: Place): boolean {
   // Outside src/features/, only main (it wires the features) and contract (it
   // re-exports their page types) reach a feature's own files; everything else
   // goes through the bridge (ADR 0139, folded in from core-imports.test.ts).
@@ -368,63 +313,26 @@ function legacyMayImport(from: Place, to: Place, deps: string[]): boolean {
     return false;
   }
   if (to.layer === "adapter-bridge") {
-    return ["adapters", "main", "feature-index", "adapter-bridge"].includes(
-      from.layer,
-    );
+    return ["main", "feature-index", "adapter-bridge"].includes(from.layer);
   }
   switch (from.layer) {
-    case "domain":
-      return coreDomain || own("domain");
-    case "ports":
-      return coreDomain || corePorts || own("domain", "ports");
-    case "app":
-      return (
-        coreDomain ||
-        corePorts ||
-        (to.layer === "app" && !to.feature) ||
-        to.layer === "bridge" ||
-        own("domain", "ports", "app") ||
-        // A feature's app may use the app of a feature it names in dependsOn,
-        // as core/app files use each other (feedback uses memory's notes).
-        dep("domain", "ports", "app")
-      );
     case "contract":
-      // The page's types, re-exported from where the server defines them;
-      // never from an adapter or main (the shapes adapters build live here).
-      return ["domain", "ports", "app", "contract"].includes(to.layer);
+      // Never an adapter or main (the shapes adapters build live here).
+      return to.layer === "contract";
     case "sdk":
-      return (
-        coreDomain || corePorts || to.layer === "contract" || to.layer === "sdk"
-      );
-    case "adapters":
-      // Adapters may use each other (the HTTP app reads definitions, a feature's
-      // CLI command extends the CLI's): that coupling stays outside the core.
-      // Only main, the composition root, is out of reach (ADR 0142).
-      return to.layer !== "main";
+      return to.layer === "contract" || to.layer === "sdk";
     case "bridge":
       // Core imports these, so they may reach only what core may, plus the
       // feature list: never hono, SQLite or a feature's own files (ADR 0142
       // Decision 4; adapter slots live in adapter-types.ts).
-      return (
-        coreDomain ||
-        corePorts ||
-        (to.layer === "app" && !to.feature) ||
-        to.layer === "bridge" ||
-        to.layer === "feature-index"
-      );
+      return to.layer === "bridge" || to.layer === "feature-index";
     default:
-      return true; // main, feature index, unplaced
+      return true; // main, feature index, adapter bridge
   }
 }
 
 /** Whether `file` may import `target`, both under src/. */
-function mayImport(
-  file: string,
-  from: Place,
-  target: string,
-  deps: string[],
-  pairs: readonly AppPair[],
-): boolean {
+function mayImport(from: Place, target: string, deps: string[]): boolean {
   const to = classify(target);
   // Only main builds a use case (patterns.md, "Dependency injection"), and a
   // feature's module (its index.ts and the parts beside it) its own.
@@ -446,7 +354,7 @@ function mayImport(
   ) {
     return false;
   }
-  // An entry point goes through an in port, never to a migrated out port.
+  // An entry point goes through an in port, never to an out port.
   if (
     from.layer === "adapters" &&
     from.side === "in" &&
@@ -458,20 +366,18 @@ function mayImport(
   }
   if (from.entityFirst) {
     if (from.layer === "adapters") return to.layer !== "main";
-    return coreMayImport(file, from, target, to, deps, pairs);
+    return coreMayImport(from, target, to, deps);
   }
   if (to.entityFirst) return outsideMayImport(from, target, to, deps);
-  return legacyMayImport(from, to, deps);
+  return outerMayImport(from, to);
 }
 
-/** Migrated core, as opposed to a migrated adapter. */
-const isNewCore = (p: Place) => p.entityFirst && p.layer !== "adapters";
-const isLegacyPure = (p: Place) =>
-  !p.entityFirst && (p.layer === "domain" || p.layer === "app");
+/** Core, as opposed to an adapter. */
+const isCore = (p: Place) => p.entityFirst && p.layer !== "adapters";
 
 /** Whether a file at `from` may import the package or `node:` module `spec`. */
 function externalAllowed(from: Place, spec: string): boolean {
-  if (isNewCore(from) || isLegacyPure(from)) return PURE_EXTERNALS.has(spec);
+  if (isCore(from)) return PURE_EXTERNALS.has(spec);
   return [
     "adapters",
     "main",
@@ -856,7 +762,6 @@ function srcViolations(
   file: string,
   source: string,
   deps: Map<string, string[]>,
-  pairs: readonly AppPair[],
   techs: readonly string[],
 ): string[] {
   const from = classify(file);
@@ -865,7 +770,7 @@ function srcViolations(
   const mine = (from.feature && deps.get(from.feature)) || [];
   for (const { target, external } of imports(file, source)) {
     if (target !== undefined) {
-      if (!mayImport(file, from, target, mine, pairs)) {
+      if (!mayImport(from, target, mine)) {
         out.push(`import: ${file} -> ${target}`);
       }
       if (target === STORE_PORT && ENTITY_FOLDER.test(file)) {
@@ -890,7 +795,7 @@ function srcViolations(
       out.push(`external: ${file} -> ${external}`);
     }
   }
-  if (isNewCore(from) || isLegacyPure(from)) {
+  if (isCore(from)) {
     const code = maskComments(source);
     for (const [name, pattern] of BANNED_CALLS) {
       if (pattern.test(code)) out.push(`call: ${file} -> ${name}`);
@@ -915,10 +820,7 @@ function webViolations(file: string, source: string): string[] {
 }
 
 /** Every violation in `files` (repo-relative path to source), sorted, one line each. */
-export function findViolations(
-  files: Record<string, string>,
-  pairs: readonly AppPair[] = LEGACY_APP_IMPORTS,
-): string[] {
+export function findViolations(files: Record<string, string>): string[] {
   const deps = featureDeps(files);
   const techs = technologies(files);
   const entities = entitiesOf(files);
@@ -927,7 +829,7 @@ export function findViolations(
     const found = file.startsWith("web/src/")
       ? webViolations(file, source)
       : [
-          ...srcViolations(file, source, deps, pairs, techs),
+          ...srcViolations(file, source, deps, techs),
           ...entityViolations(file, entities),
         ];
     for (const v of found) out.add(v);
@@ -1022,72 +924,4 @@ export function pruneOldNames(
       return kept.length > 0 ? [[file, kept]] : [];
     }),
   );
-}
-
-/** The files of `files` that are in the legacy layout. */
-function legacyFiles(files: Record<string, string>): Set<string> {
-  const layers: Layer[] = ["domain", "app", "ports", "adapters"];
-  return new Set(
-    Object.keys(files).filter((file) => {
-      if (!file.startsWith("src/")) return false;
-      const place = classify(file);
-      return !place.entityFirst && layers.includes(place.layer);
-    }),
-  );
-}
-
-/** How the legacy files differ from their list and their roots. */
-export function legacyViolations(
-  files: Record<string, string>,
-  listed: readonly string[],
-  roots: readonly string[] = LEGACY_ROOTS,
-): string[] {
-  const legacy = legacyFiles(files);
-  const known = new Set(listed);
-  const out: string[] = [];
-  for (const file of legacy) {
-    if (!known.has(file)) out.push(`legacy-new: ${file}`);
-    if (!roots.some((root) => file.startsWith(`${root}/`))) {
-      out.push(`legacy-root-missing: ${file}`);
-    }
-  }
-  for (const file of known) {
-    if (!legacy.has(file)) out.push(`legacy-gone: ${file}`);
-  }
-  for (const root of roots) {
-    if (![...legacy].some((file) => file.startsWith(`${root}/`))) {
-      out.push(`legacy-root-empty: ${root}`);
-    }
-  }
-  return out.sort();
-}
-
-/** The pairs that no import of a migrated core file uses. */
-export function stalePairs(
-  files: Record<string, string>,
-  pairs: readonly AppPair[] = LEGACY_APP_IMPORTS,
-): string[] {
-  const used = ([from, to]: AppPair) => {
-    const place = classify(from);
-    const app = classify(to);
-    return (
-      isNewCore(place) &&
-      (app.layer === "app" ||
-        (isOutPort(app) && app.entity !== place.entity)) &&
-      imports(from, files[from] ?? "").some(({ target }) => target === to)
-    );
-  };
-  return pairs
-    .filter((pair) => !used(pair))
-    .map(([from, to]) => `stale-pair: ${from} -> ${to}`)
-    .sort();
-}
-
-/** `listed` without the entries that are no longer legacy files. */
-export function pruneLegacy(
-  files: Record<string, string>,
-  listed: readonly string[],
-): string[] {
-  const legacy = legacyFiles(files);
-  return listed.filter((file) => legacy.has(file));
 }
