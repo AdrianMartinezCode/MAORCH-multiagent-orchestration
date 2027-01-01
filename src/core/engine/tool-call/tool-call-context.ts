@@ -1,7 +1,6 @@
 import type {
   FeatureRepositories,
   Repositories,
-  Store,
   Transactional,
 } from "../../../ports/store/store.ts";
 import type { AgentTool } from "../../agent/domain/model/agent-code.ts";
@@ -11,7 +10,6 @@ import type { CapabilitySession } from "../../agent/ports/out/capability.gateway
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
-import type { AuditLog } from "../../gate/ports/out/audit.log.ts";
 import type {
   Message,
   NewMessage,
@@ -45,11 +43,6 @@ export type FeatureToolRepositories = Pick<
   Pick<Repositories, "approvals" | "questions" | "tasks"> &
   Pick<ThreadReader, "threadMessages"> &
   FeatureRepositories;
-
-/** What a turn's end writes to, until the runners move to `engine` (E7). */
-export type CommitRepositories = Pick<MessageQueue, "complete"> &
-  AuditLog &
-  Store;
 
 /**
  * What the plugin tools of an agent with `manages_plugins` need to reach the

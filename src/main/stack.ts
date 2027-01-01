@@ -1,20 +1,11 @@
 import { join } from "node:path";
 import { createApp } from "../adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../adapters/in/http/start.ts";
-import {
-  AntigravityRunner,
-  type AntigravityRunnerDeps,
-} from "../adapters/out/antigravity/runner.ts";
+import type { AntigravitySettings } from "../adapters/out/antigravity/antigravity.runner.ts";
 import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
+import type { ClaudeCliSettings } from "../adapters/out/claude/claude-cli.runner.ts";
+import type { QueryFn } from "../adapters/out/claude/claude-sdk.runner.ts";
 import { defaultWorktreesDir } from "../adapters/out/claude/instances.ts";
-import {
-  ClaudeCodeRunner,
-  type ClaudeRunnerDeps,
-} from "../adapters/out/claude/runner.ts";
-import {
-  ClaudeSdkRunner,
-  type QueryFn,
-} from "../adapters/out/claude/sdk-runner.ts";
 import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
 import {
   addAgentSources,
@@ -72,6 +63,11 @@ import {
   gateModule,
   gateQueriesModule,
 } from "./gate.module.ts";
+import {
+  antigravityRunnerModule,
+  claudeCliRunnerModule,
+  claudeSdkRunnerModule,
+} from "./headless-runners.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
@@ -115,11 +111,11 @@ export type StackOptions = {
   modelsConfig?: string;
   /** Overrides for the Claude Code runner (tests pass a fake `bin` and `env`). */
   claude?: Partial<
-    Pick<ClaudeRunnerDeps, "bin" | "env" | "timeoutMs" | "worktreesDir">
+    Pick<ClaudeCliSettings, "bin" | "env" | "timeoutMs" | "worktreesDir">
   >;
   /** Overrides for the Antigravity runner; a test must pass a fake `bin`. */
   antigravity?: Partial<
-    Pick<AntigravityRunnerDeps, "bin" | "env" | "home" | "timeoutMs">
+    Pick<AntigravitySettings, "bin" | "env" | "home" | "timeoutMs">
   >;
   /** The Agent SDK's query(); tests pass a fake (ADR 0068). */
   query?: QueryFn;
@@ -354,25 +350,14 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     events,
   });
-  const claudeDeps = {
-    store,
-    tasks: runnerTasks,
-    turns,
-    port,
-    events,
-    ...opts.claude,
-    worktreesDir,
-  };
+  const headless = { store, tasks: runnerTasks, turns, clock, events };
+  const claudeSettings = { port, ...opts.claude, worktreesDir };
   // One runner per runner kind (ADR 0081).
   const runners: Record<RunnerName, AgentRunner> = {
     native,
-    "claude-cli": new ClaudeCodeRunner(claudeDeps),
-    "antigravity-cli": new AntigravityRunner({
-      store,
-      tasks: runnerTasks,
-      turns,
+    ...claudeCliRunnerModule(headless, claudeSettings),
+    ...antigravityRunnerModule(headless, {
       port,
-      events,
       ...opts.antigravity,
       worktreesDir,
     }),
@@ -383,11 +368,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       clock,
     }),
-    "claude-sdk": new ClaudeSdkRunner({
-      ...claudeDeps,
-      ...toolUse,
-      ...(opts.query && { query: opts.query }),
-    }),
+    ...claudeSdkRunnerModule(
+      { ...headless, ...toolUse },
+      { ...claudeSettings, ...(opts.query && { query: opts.query }) },
+    ),
   };
   // Read on every call, so an edited agent.md applies at the next one.
   const specs = () =>

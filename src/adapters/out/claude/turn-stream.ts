@@ -3,18 +3,16 @@
 
 import { type OpenTurn, TASK_PREFIX } from "../../../core/engine/open-turn.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import type { UnitOfWork } from "../../../core/shared/unit-of-work.ts";
 import { ChargeTaskCommand } from "../../../core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type { SessionTotals } from "../../../core/turn/domain/model/claude-session.ts";
 import { MetricsTracker } from "../../../core/turn/domain/model/metrics-tracker.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { TurnStep } from "../../../core/turn/domain/model/turn-step.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
-import type {
-  Repositories,
-  Transactional,
-} from "../../../ports/store/store.ts";
 import { throttle } from "../headless/throttle.ts";
 import { type ClaudeEvent, REFUSED } from "./stream.ts";
 
@@ -25,6 +23,15 @@ const SYNTHETIC = "<synthetic>";
 
 /** Context windows learned from results, by model, for the next turns' live view. */
 const knownWindows = new Map<string, number>();
+
+/** What a turn's stream writes to, and what a failed run charges. */
+export type TurnStreamPorts = {
+  sessions: Pick<SessionRepository, "find" | "save" | "saveTotals">;
+  tasks: Pick<TaskRepository, "append">;
+  unitOfWork: UnitOfWork;
+  chargeTask: ChargeTaskPort;
+  events: EventPublisher | undefined;
+};
 
 /**
  * Follows one turn's events: saves the session on init, records model calls
@@ -55,24 +62,14 @@ export class TurnStream {
 
   constructor(
     private readonly turn: OpenTurn,
-    private readonly deps: {
-      store: {
-        sessions: Pick<SessionRepository, "find" | "save" | "saveTotals">;
-      } & Pick<Repositories, "tasks"> &
-        Transactional;
-      tasks: { chargeTask: ChargeTaskPort };
-      events?: EventPublisher;
-    },
+    private readonly deps: TurnStreamPorts,
     private readonly promptHash: string,
     /** False for a run given no MCP servers (a toolless agent, ADR 0185). */
     private readonly needsAgentbus = true,
   ) {
     const { message } = turn;
     this.taskId = Task.idOf(message.thread);
-    this.before = deps.store.sessions.find(
-      turn.agent.id,
-      message.thread,
-    )?.totals;
+    this.before = deps.sessions.find(turn.agent.id, message.thread)?.totals;
     this.live = throttle(
       () =>
         deps.events?.publish({
@@ -93,12 +90,12 @@ export class TurnStream {
 
   /** Handles one event; `stop` ends the run with a reason. */
   handle(event: ClaudeEvent, stop: (reason: string) => void): void {
-    const { store, events } = this.deps;
+    const { sessions, events } = this.deps;
     const { turn } = this;
     const agentId = turn.agent.id;
     if (event.kind === "init") {
       // The session now knows the current prompt (from the flag or the message).
-      store.sessions.save(agentId, turn.message.thread, {
+      sessions.save(agentId, turn.message.thread, {
         id: event.sessionId,
         promptHash: this.promptHash,
       });
@@ -159,7 +156,7 @@ export class TurnStream {
   saveTotals(): void {
     this.settled = true;
     if (this.latest) {
-      this.deps.store.sessions.saveTotals(
+      this.deps.sessions.saveTotals(
         this.turn.agent.id,
         this.turn.message.thread,
         this.latest,
@@ -175,16 +172,16 @@ export class TurnStream {
   chargeFailed(): void {
     const spent = this.tracker.snapshot().costUsd;
     if (this.settled || !this.taskId || spent === undefined) return;
-    const { store } = this.deps;
+    const { sessions, unitOfWork, chargeTask } = this.deps;
     const { agent, message } = this.turn;
-    store.transaction(() => {
+    unitOfWork.run(() => {
       if (spent <= this.chargedUsd) return;
-      this.deps.tasks.chargeTask.execute(
+      chargeTask.execute(
         new ChargeTaskCommand(message.thread, spent - this.chargedUsd),
       );
       if (this.latest) {
         const { sessionId } = this.latest;
-        store.sessions.saveTotals(agent.id, message.thread, {
+        sessions.saveTotals(agent.id, message.thread, {
           ...(this.base ?? {
             sessionId,
             costUsd: 0,
@@ -255,7 +252,7 @@ export class TurnStream {
     data: Record<string, unknown>,
   ): void {
     if (!this.taskId) return;
-    this.deps.store.tasks.append(this.taskId, type, {
+    this.deps.tasks.append(this.taskId, type, {
       agent: this.turn.agent.id,
       ...data,
     });

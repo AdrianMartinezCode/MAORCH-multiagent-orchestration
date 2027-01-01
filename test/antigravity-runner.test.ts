@@ -13,7 +13,6 @@ import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
-import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -27,6 +26,7 @@ import {
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { antigravityRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
@@ -114,22 +114,27 @@ function setup(
     bin?: string;
   } = {},
 ) {
-  const runner = new AntigravityRunner({
-    store,
-    turns,
-    port: opts.port ?? port,
-    worktreesDir: join(root, "worktrees"),
-    events: bus,
-    tasks: taskPorts(store, bus),
-    bin: opts.bin ?? FAKE,
-    home,
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-    ...(opts.toolWaitMs !== undefined && { toolWaitMs: opts.toolWaitMs }),
-    env: {
-      ...process.env,
-      FAKE_AGY: JSON.stringify({ record: recordFile, ...script }),
+  const { "antigravity-cli": runner } = antigravityRunnerModule(
+    {
+      store,
+      turns,
+      clock: systemClock,
+      events: bus,
+      tasks: taskPorts(store, bus),
     },
-  });
+    {
+      port: opts.port ?? port,
+      worktreesDir: join(root, "worktrees"),
+      bin: opts.bin ?? FAKE,
+      home,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+      ...(opts.toolWaitMs !== undefined && { toolWaitMs: opts.toolWaitMs }),
+      env: {
+        ...process.env,
+        FAKE_AGY: JSON.stringify({ record: recordFile, ...script }),
+      },
+    },
+  );
   const outcomes: TurnOutcome[] = [];
   const dispatcher = dispatcherProcess({
     clock: systemClock,

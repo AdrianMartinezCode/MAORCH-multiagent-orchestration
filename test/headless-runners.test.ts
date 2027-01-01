@@ -12,12 +12,7 @@ import { join } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
-import { AntigravityRunner } from "../src/adapters/out/antigravity/runner.ts";
-import { ClaudeCodeRunner } from "../src/adapters/out/claude/runner.ts";
-import {
-  ClaudeSdkRunner,
-  type QueryFn,
-} from "../src/adapters/out/claude/sdk-runner.ts";
+import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -30,6 +25,11 @@ import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
+import {
+  antigravityRunnerModule,
+  claudeCliRunnerModule,
+  claudeSdkRunnerModule,
+} from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
@@ -190,19 +190,24 @@ describe("ClaudeCodeRunner, a turn that does not end well", () => {
     over: Ports = {},
     cancels?: RunningTurnRegistry,
   ) {
-    const runner = new ClaudeCodeRunner({
-      store,
-      turns,
-      port,
-      worktreesDir: join(root, "worktrees"),
-      events: bus,
-      tasks: ports(over),
-      bin: FAKE_CLAUDE,
-      env: {
-        ...process.env,
-        FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+    const { "claude-cli": runner } = claudeCliRunnerModule(
+      {
+        store,
+        turns,
+        clock: systemClock,
+        events: bus,
+        tasks: ports(over),
       },
-    });
+      {
+        port,
+        worktreesDir: join(root, "worktrees"),
+        bin: FAKE_CLAUDE,
+        env: {
+          ...process.env,
+          FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+        },
+      },
+    );
     return dispatch({ "claude-cli": runner }, cancels);
   }
 
@@ -294,17 +299,16 @@ describe("ClaudeSdkRunner, a turn that does not end well", () => {
       calls.push(params.options);
       return script(params.options);
     }) as unknown as QueryFn;
-    const runner = new ClaudeSdkRunner(
+    const { "claude-sdk": runner } = claudeSdkRunnerModule(
       withToolUse({
         store,
         turns,
+        clock: systemClock,
         gate: prolog(agentsDir).gate,
         approvals: approvalApi({ store }),
-        port,
-        worktreesDir: join(root, "worktrees"),
-        query,
         tasks: ports(over),
       }),
+      { port, worktreesDir: join(root, "worktrees"), query },
     );
     return { ...dispatch({ "claude-sdk": runner }, cancels), calls };
   }
@@ -399,20 +403,25 @@ describe("AntigravityRunner, a turn that does not end well", () => {
   });
 
   function runner(script: Record<string, unknown>, over: Ports = {}) {
-    return new AntigravityRunner({
-      store,
-      turns,
-      port,
-      worktreesDir: join(root, "worktrees"),
-      events: bus,
-      tasks: ports(over),
-      bin: FAKE_AGY,
-      home: join(root, "home"),
-      env: {
-        ...process.env,
-        FAKE_AGY: JSON.stringify({ record: recordFile, ...script }),
+    return antigravityRunnerModule(
+      {
+        store,
+        turns,
+        clock: systemClock,
+        events: bus,
+        tasks: ports(over),
       },
-    });
+      {
+        port,
+        worktreesDir: join(root, "worktrees"),
+        bin: FAKE_AGY,
+        home: join(root, "home"),
+        env: {
+          ...process.env,
+          FAKE_AGY: JSON.stringify({ record: recordFile, ...script }),
+        },
+      },
+    )["antigravity-cli"];
   }
 
   const setup = (

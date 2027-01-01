@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
-import { ClaudeCodeRunner } from "../src/adapters/out/claude/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -23,6 +22,7 @@ import {
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { claudeCliRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
@@ -98,22 +98,27 @@ function setup(
     memoryRoot?: string;
   } = {},
 ) {
-  const runner = new ClaudeCodeRunner({
-    store,
-    turns,
-    port,
-    worktreesDir: join(root, "worktrees"),
-    events: bus,
-    tasks: taskPorts(store, bus),
-    bin: FAKE,
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-    ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
-    env: {
-      ...process.env,
-      CLAUDECODE: "1",
-      FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+  const { "claude-cli": runner } = claudeCliRunnerModule(
+    {
+      store,
+      turns,
+      clock: systemClock,
+      events: bus,
+      tasks: taskPorts(store, bus),
     },
-  });
+    {
+      port,
+      worktreesDir: join(root, "worktrees"),
+      bin: FAKE,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+      ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
+      env: {
+        ...process.env,
+        CLAUDECODE: "1",
+        FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+      },
+    },
+  );
   const outcomes: TurnOutcome[] = [];
   const dispatcher = dispatcherProcess({
     clock: systemClock,
@@ -162,7 +167,7 @@ const toPlanner = () =>
       r.type === "message" && r.message.to === "planner" ? [r.message] : [],
     );
 
-describe("ClaudeCodeRunner with a fake claude", () => {
+describe("ClaudeCliRunner with a fake claude", () => {
   it("puts this project's memory index in the system prompt, from an injected memory root", async () => {
     // As serve --memory <dir> passes it: the default data/memory is never read.
     const memoryRoot = join(root, "sandbox-memory");

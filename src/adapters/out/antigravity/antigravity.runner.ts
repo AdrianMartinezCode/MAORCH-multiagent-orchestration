@@ -2,18 +2,23 @@ import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
+import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { withTurnContext } from "../../../features/context.ts";
-import type { ClaudeStore } from "../claude/runner.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
@@ -27,7 +32,6 @@ import {
   releaseOpenTurn,
 } from "../headless/turn-end.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
-import { systemClock } from "../system/clock.ts";
 import {
   antigravityArgs,
   antigravityEnv,
@@ -46,16 +50,11 @@ const PREFLIGHT_TIMEOUT_MS = 30_000;
 /** A tool name the gate does not know, so it must deny it. */
 const PREFLIGHT_TOOL = "agentbus_preflight";
 
-export type AntigravityRunnerDeps = {
-  store: ClaudeStore;
-  /** What ends a turn. */
-  tasks: { commitTurn: CommitTurnPort; releaseTurn: ReleaseTurnPort };
-  turns: OpenTurnRegistry;
+export type AntigravitySettings = {
   /** Port of the server that serves `/gate/antigravity` and `/mcp`. */
   port: number;
   /** Where agent worktrees live. */
   worktreesDir: string;
-  events?: EventPublisher;
   /** Path of the `agy` binary; tests pass a fake. */
   bin?: string;
   timeoutMs?: number;
@@ -65,6 +64,22 @@ export type AntigravityRunnerDeps = {
   /** The home folder whose `.gemini` agy reads. */
   home?: string;
   toolWaitMs?: number;
+};
+
+/** What a turn is run with, read when it starts. */
+type Prepared = {
+  spec: AgentSpec;
+  context: Awaited<ReturnType<typeof contextText>>;
+  workdir: string;
+};
+
+/** What one run was given and how it ended. */
+type AgyRun = {
+  bin: string;
+  session: ReturnType<SessionRepository["find"]>;
+  exit: ProcessExit;
+  metrics: TurnMetrics;
+  stream: AgyTurnStream;
 };
 
 /**
@@ -82,12 +97,26 @@ function foreignConfig(workdir: string, home: string): string | undefined {
 
 /**
  * Runs a `runner: antigravity-cli` agent's turn as one headless `agy --print=`
- * in the agent's worktree, with the same contract as `ClaudeCodeRunner`. It
+ * in the agent's worktree, with the same contract as `ClaudeCliRunner`. It
  * fails closed: a turn whose tool calls the gate did not all allow is stopped,
  * commits nothing and is not retried.
  */
 export class AntigravityRunner implements AgentRunner {
-  constructor(private readonly deps: AntigravityRunnerDeps) {}
+  constructor(
+    private readonly settings: AntigravitySettings,
+    private readonly messages: Pick<MessageQueue, "fail" | "get">,
+    /** Whole, since the features' context of a turn reads it (ADR 0132). */
+    private readonly tasks: TaskRepository,
+    private readonly sessions: Pick<
+      SessionRepository,
+      "find" | "save" | "clear"
+    >,
+    private readonly turns: OpenTurnRegistry,
+    private readonly commitTurn: CommitTurnPort,
+    private readonly releaseTurn: ReleaseTurnPort,
+    private readonly clock: Clock,
+    private readonly events?: EventPublisher,
+  ) {}
 
   async deliver(
     message: Message,
@@ -97,21 +126,12 @@ export class AntigravityRunner implements AgentRunner {
     let turn: OpenTurn | undefined;
     let runDir: string | undefined;
     try {
-      const { store, worktreesDir, port } = this.deps;
-      const env = this.deps.env ?? process.env;
-      const loaded = await agent.loadWithCode();
-      const spec = withTurnContext(
-        loaded.spec,
-        store,
-        message.thread,
-        agent.memoryRoot,
-        agent.pluginAgentsOf,
-      );
-      const context = await contextText(loaded.code, spec, message);
-      const workdir = turnWorkdir(store, spec, message.thread, worktreesDir);
+      const prepared = await this.prepare(message, agent);
+      const { spec, workdir } = prepared;
+      const env = this.settings.env ?? process.env;
       const foreign = foreignConfig(
         workdir,
-        this.deps.home ?? env.HOME ?? homedir(),
+        this.settings.home ?? env.HOME ?? homedir(),
       );
       if (foreign) {
         return await this.fail(
@@ -120,100 +140,152 @@ export class AntigravityRunner implements AgentRunner {
         );
       }
 
-      turn = this.deps.turns.open({ agent, message, workdir });
-      const files = writeRunFiles({ port, token: turn.token });
+      turn = this.turns.open({ agent, message, workdir });
+      const files = writeRunFiles({
+        port: this.settings.port,
+        token: turn.token,
+      });
       runDir = files.dir;
       await this.preflight(turn, files, signal);
 
-      const system = antigravitySystemPrompt(spec, workdir);
-      const promptHash = promptHashOf(system);
-      const session = store.sessions.find(spec.id, message.thread);
-      const changed = session !== null && session.promptHash !== promptHash;
-      const stream = new AgyTurnStream(turn, this.deps, {
-        files,
-        promptHash,
-        model: spec.model,
-        toolWaitMs: this.deps.toolWaitMs ?? DEFAULT_TOOL_WAIT_MS,
-      });
-      let stopSampling = () => {};
-      const bin = this.deps.bin ?? "agy";
-      const exit = await runProcess({
-        bin,
-        args: antigravityArgs({
-          spec,
-          dir: files.dir,
-          session: session?.id ?? null,
-        }),
-        cwd: workdir,
-        env: antigravityEnv(env, turn.token),
-        input: antigravityInput(
-          withNote(
-            resumeNoteFor(store.tasks, message),
-            antigravityPrompt(
-              message,
-              !session || changed ? { system, changed } : undefined,
-              context,
-            ),
-          ),
-        ),
-        timeoutMs: this.deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        ...(signal && { signal }),
-        onSpawn: (pid) => {
-          stopSampling = sampleProcess(pid, this.deps.sampleMs ?? 2000, (s) =>
-            stream.sample(s.rssBytes, s.cpuSeconds),
-          );
-        },
-        onLine: (line, stop) => {
-          const event = parseLine(line);
-          if (event) stream.handle(event, stop);
-        },
-      });
-      stopSampling();
-      const metrics = stream.finish();
-
-      if (stream.violation) return await this.fail(message, stream.violation);
-      const { result } = stream;
-      let error = failure(exit, result);
-      if (error === undefined && result) {
-        const held =
-          turn.outgoing.length + turn.questions.length + turn.taskOps.length;
-        // agy reports a refused tool turn as an empty success.
-        if (result.response.trim() || (held && !exit.stderr)) {
-          await commitOpenTurn(this.deps.tasks.commitTurn, systemClock, turn, {
-            agent: spec.id,
-            output: result.response,
-            metrics,
-          });
-          return { status: "done", output: result.response };
-        }
-        error = `agy returned an empty response${tail(exit)}`;
+      const run = await this.run(turn, prepared, files, signal);
+      if (run.stream.violation) {
+        return await this.fail(message, run.stream.violation);
       }
-      error ??= "agy failed";
-      const permanent = await diagnose({
-        bin,
-        cwd: workdir,
-        env,
-        exit,
-        result,
-        sawInit: stream.sawInit,
-        error,
-        ...(signal && { signal }),
-      });
-      if (permanent) return await this.fail(message, permanent);
-      if (session && !stream.sawInit && !signal?.aborted) {
-        // The conversation may be gone; the retry starts a new one.
-        const { sessions } = store;
-        await clearSession(sessions, systemClock, spec.id, message.thread);
-      }
-      return await this.release(message, error, exit.timedOut);
+      return await this.settle(turn, spec, run, signal);
     } catch (err) {
       return await this.release(message, errorMessage(err));
     } finally {
       // Drops held sends of a turn that did not commit; the token stops working.
-      if (turn) this.deps.turns.close(turn.token);
+      if (turn) this.turns.close(turn.token);
       // It holds the token.
       if (runDir) removeRunFiles(runDir);
     }
+  }
+
+  private async prepare(
+    message: Message,
+    agent: AgentFolderReader,
+  ): Promise<Prepared> {
+    const loaded = await agent.loadWithCode();
+    const spec = withTurnContext(
+      loaded.spec,
+      { tasks: this.tasks },
+      message.thread,
+      agent.memoryRoot,
+      agent.pluginAgentsOf,
+    );
+    const context = await contextText(loaded.code, spec, message);
+    const workdir = turnWorkdir(
+      this.tasks,
+      spec,
+      message.thread,
+      this.settings.worktreesDir,
+    );
+    return { spec, context, workdir };
+  }
+
+  private async run(
+    turn: OpenTurn,
+    { spec, context, workdir }: Prepared,
+    files: RunFiles,
+    signal: AbortSignal | undefined,
+  ): Promise<AgyRun> {
+    const { message } = turn;
+    const { timeoutMs, sampleMs, toolWaitMs } = this.settings;
+    const system = antigravitySystemPrompt(spec, workdir);
+    const promptHash = promptHashOf(system);
+    const session = this.sessions.find(spec.id, message.thread);
+    const changed = session !== null && session.promptHash !== promptHash;
+    const stream = new AgyTurnStream(
+      turn,
+      { sessions: this.sessions, events: this.events },
+      {
+        files,
+        promptHash,
+        model: spec.model,
+        toolWaitMs: toolWaitMs ?? DEFAULT_TOOL_WAIT_MS,
+      },
+    );
+    let stopSampling = () => {};
+    const bin = this.settings.bin ?? "agy";
+    const exit = await runProcess({
+      bin,
+      args: antigravityArgs({
+        spec,
+        dir: files.dir,
+        session: session?.id ?? null,
+      }),
+      cwd: workdir,
+      env: antigravityEnv(this.settings.env ?? process.env, turn.token),
+      input: antigravityInput(
+        withNote(
+          resumeNoteFor(this.tasks, message),
+          antigravityPrompt(
+            message,
+            !session || changed ? { system, changed } : undefined,
+            context,
+          ),
+        ),
+      ),
+      timeoutMs: timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      ...(signal && { signal }),
+      onSpawn: (pid) => {
+        stopSampling = sampleProcess(pid, sampleMs ?? 2000, (s) =>
+          stream.sample(s.rssBytes, s.cpuSeconds),
+        );
+      },
+      onLine: (line, stop) => {
+        const event = parseLine(line);
+        if (event) stream.handle(event, stop);
+      },
+    });
+    stopSampling();
+    return { bin, session, exit, metrics: stream.finish(), stream };
+  }
+
+  /** Commits a successful run; else fails it for good or releases it. */
+  private async settle(
+    turn: OpenTurn,
+    spec: AgentSpec,
+    { bin, session, exit, metrics, stream }: AgyRun,
+    signal: AbortSignal | undefined,
+  ): Promise<TurnResult> {
+    const { message, workdir } = turn;
+    const { result } = stream;
+    let error = failure(exit, result);
+    if (error === undefined && result) {
+      const held =
+        turn.outgoing.length + turn.questions.length + turn.taskOps.length;
+      // agy reports a refused tool turn as an empty success.
+      if (result.response.trim() || (held && !exit.stderr)) {
+        await commitOpenTurn(this.commitTurn, this.clock, turn, {
+          agent: spec.id,
+          output: result.response,
+          metrics,
+        });
+        return { status: "done", output: result.response };
+      }
+      error = `agy returned an empty response${tail(exit)}`;
+    }
+    error ??= "agy failed";
+    const permanent = await diagnose({
+      bin,
+      cwd: workdir,
+      env: this.settings.env ?? process.env,
+      exit,
+      result,
+      sawInit: stream.sawInit,
+      error,
+      ...(signal && { signal }),
+    });
+    if (permanent) return this.fail(message, permanent);
+    if (session && !stream.sawInit && !signal?.aborted) {
+      // The conversation may be gone; the retry starts a new one.
+      const { sessions, clock } = this;
+      await clearSession(sessions, clock, spec.id, message.thread);
+    }
+    return this.release(message, error, exit.timedOut);
   }
 
   /**
@@ -231,7 +303,7 @@ export class AntigravityRunner implements AgentRunner {
       bin: "sh",
       args: ["-c", files.command],
       cwd: turn.workdir,
-      env: antigravityEnv(this.deps.env ?? process.env, turn.token),
+      env: antigravityEnv(this.settings.env ?? process.env, turn.token),
       input: JSON.stringify({
         toolCall: { id: "preflight", name: PREFLIGHT_TOOL, args: {} },
         cwd: turn.workdir,
@@ -262,10 +334,10 @@ export class AntigravityRunner implements AgentRunner {
   /** For good: a retry would meet the same, or repeat what was not allowed. */
   private async fail(message: Message, error: string): Promise<TurnResult> {
     // Cancelled while running (ADR 0058) stays cancelled.
-    if (this.deps.store.get(message.id)?.status !== "claimed") {
+    if (this.messages.get(message.id)?.status !== "claimed") {
       return this.release(message, error);
     }
-    return failTurn(this.deps.store, systemClock, message.id, error);
+    return failTurn(this.messages, this.clock, message.id, error);
   }
 
   private release(
@@ -273,8 +345,8 @@ export class AntigravityRunner implements AgentRunner {
     error: string,
     timedOut?: boolean,
   ): Promise<TurnResult> {
-    const { releaseTurn } = this.deps.tasks;
-    return releaseOpenTurn(releaseTurn, systemClock, message, error, timedOut);
+    const { releaseTurn, clock } = this;
+    return releaseOpenTurn(releaseTurn, clock, message, error, timedOut);
   }
 }
 
