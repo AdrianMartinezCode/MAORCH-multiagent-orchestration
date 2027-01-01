@@ -11,7 +11,8 @@ import {
 } from "./graph-check-problem.ts";
 import { fits, isOneOf, parameterOf } from "./graph-check-values.ts";
 import { forwardReach } from "./graph-paths.ts";
-import type { Mark, RunValues, WorkflowRun } from "./run.ts";
+import { leadsTo, type Mark, type RunValues, type WorkflowRun } from "./run.ts";
+import { edgesKept } from "./run-edges.ts";
 import { isOver } from "./run-result.ts";
 import { keptProblems, raisedProblems } from "./run-revision-graph.ts";
 
@@ -117,15 +118,17 @@ function joinsAll(graph: Graph, id: string): boolean {
 
 /**
  * A mark stays while its first node still leads to the second, but not at a join
- * that did not exist when the branch turned away. The mark a drop made at its own
- * join never counts against it and records the lost edge, so it stays.
+ * that did not exist when the branch turned away, nor when an edge that the first
+ * node took now leads there. The mark a drop made at its own join never counts
+ * against it and records the lost edge, so it stays.
  */
 function keptMarks(run: WorkflowRun, graph: Graph): readonly Mark[] {
-  return run.marks.filter(
-    ({ at, from, via }) =>
-      forwardReach(graph, from).has(at) &&
-      (via === at || !joinsAll(graph, at) || joinsAll(run.graph, at)),
-  );
+  return run.marks.filter(({ at, from, via }) => {
+    if (!forwardReach(graph, from).has(at)) return false;
+    if (via === at) return true;
+    if (joinsAll(graph, at) && !joinsAll(run.graph, at)) return false;
+    return !edgesKept(run, from).some((e) => leadsTo(graph, e.to, at));
+  });
 }
 
 /**

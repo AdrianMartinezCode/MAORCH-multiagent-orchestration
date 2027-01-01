@@ -29,6 +29,24 @@ export type TakenEdge = { readonly to: string; readonly on: string };
 /** What a held execution waits for. */
 export type HoldReason = "owner" | "answer" | "approval";
 
+/** One item of a `for_each`. */
+export type RunItem = {
+  readonly item: GraphValue;
+  readonly state: "waiting" | "running" | "held" | "ended";
+  /** Only while `held`. */
+  readonly heldFor?: HoldReason;
+  readonly outcome?: string;
+  readonly outputs?: RunValues;
+  readonly error?: string;
+  /** How often it ran; 0 while it never started. */
+  readonly runs: number;
+  /**
+   * Waits only for a free place, its run already counted: released, or to run
+   * again by its owner's choice.
+   */
+  readonly queued?: "resume" | "again";
+};
+
 export type Execution = {
   readonly node: string;
   /** 1 for the node's first execution. */
@@ -46,6 +64,10 @@ export type Execution = {
    * `unchanged` or the owner's choice. Empty when it took none.
    */
   readonly took?: readonly TakenEdge[];
+  /** Of a `for_each` node that was given its list, in the order of the list. */
+  readonly items?: readonly RunItem[];
+  /** The items past `max` or the cap on executions, which never run. */
+  readonly leftOut?: readonly GraphValue[];
 };
 
 export type EdgeCount = {
@@ -115,6 +137,18 @@ export function leadsTo(graph: Graph, from: string, to: string): boolean {
 export function maxExecutionsOf(graph: Graph): number {
   const own = graph.limits?.maxExecutions ?? GRAPH_CAPS.executions;
   return Math.min(own, GRAPH_CAPS.executions);
+}
+
+/** Items of its `for_each` ran, and all of them failed. */
+export function everyItemFailed({ items = [] }: Execution): boolean {
+  return items.length > 0 && items.every((i) => i.error !== undefined);
+}
+
+/** What counts toward the cap: every execution and every run of an item. */
+export function executionsUsed(run: WorkflowRun): number {
+  return run.executions
+    .flatMap((e) => e.items ?? [])
+    .reduce((sum, item) => sum + item.runs, run.executions.length);
 }
 
 export function maxRunsOf(graph: Graph, node: string): number {

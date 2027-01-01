@@ -1,7 +1,8 @@
-// What a new graph must keep of the one a run used: the nodes the run reached,
-// what an active node was told, and, for an agent, the limits.
+// What a new graph must keep of the one a run used: its start, the nodes the run
+// reached, what an active node was told, and, for an agent, the limits.
 
 import {
+  ForEach,
   GRAPH_CAPS,
   type Graph,
   type GraphEdge,
@@ -35,11 +36,32 @@ function identityProblem(
       : `The run has used this node, so its \`shape\` stays \`${old.shape}\`; add a node with another id for another shape.`;
   }
   if (old.kind === "end" && next.kind === "end" && reached) {
-    return old.result === next.result
+    if (old.result !== next.result) {
+      return `The run reached this end, so its result stays \`${old.result}\`; add another end for another result.`;
+    }
+    return old.name === next.name
       ? undefined
-      : `The run reached this end, so its result stays \`${old.result}\`; add another end for another result.`;
+      : `The run reached this end, so its name stays \`${old.name}\`; add another end for another name.`;
   }
   return undefined;
+}
+
+/** A `for_each` with its defaults written out, to compare two of them. */
+function written(forEach: ForEach | undefined): string | undefined {
+  if (!forEach) return undefined;
+  const { over, allowFailedItems } = forEach;
+  return JSON.stringify([
+    "parameter" in over ? [over.parameter] : [over.node, over.output],
+    ForEach.maxOf(forEach),
+    ForEach.atOnceOf(forEach),
+    allowFailedItems ?? false,
+  ]);
+}
+
+function forEachOf(node: GraphNode): ForEach | undefined {
+  return node.kind === "agent" || node.kind === "workflow"
+    ? node.forEach
+    : undefined;
 }
 
 /** What the agent of an active node was told that it may return. */
@@ -58,10 +80,17 @@ function toldProblems(old: GraphNode, next: GraphNode): readonly string[] {
       (o) =>
         `This node is active and was told to return the output \`${o.name}\` of type ${o.type}; keep it.`,
     );
-  return [...outcomes, ...outputs];
+  const items =
+    written(forEachOf(old)) === written(forEachOf(next))
+      ? []
+      : ["This node is active, so its `for_each` stays as it was."];
+  return [...outcomes, ...outputs, ...items];
 }
 
-/** The nodes that ran, run, are held, have an arrival or are a reached end. */
+/**
+ * The start, and the nodes that ran, run, are held, have an arrival or are a
+ * reached end.
+ */
 export function keptProblems(
   run: WorkflowRun,
   graph: Graph,
@@ -72,7 +101,19 @@ export function keptProblems(
     ...run.ends,
   ]);
   const active = new Set(activeExecutions(run).map((e) => e.node));
-  return run.graph.nodes
+  // A removed start is reported as a removed node below.
+  const moved =
+    graph.start !== run.graph.start &&
+    graph.nodes.some((n) => n.id === run.graph.start);
+  const start = moved
+    ? [
+        {
+          at: "graph",
+          problem: `The run began at \`${run.graph.start}\`, so that stays the start.`,
+        },
+      ]
+    : [];
+  const nodes = run.graph.nodes
     .filter((old) => used.has(old.id))
     .flatMap((old) => {
       const at = atNode(old.id);
@@ -87,6 +128,7 @@ export function keptProblems(
       if (!active.has(old.id)) return [];
       return toldProblems(old, next).map((problem) => ({ at, problem }));
     });
+  return [...start, ...nodes];
 }
 
 function raised(limit: string, from: number, to: number): string {

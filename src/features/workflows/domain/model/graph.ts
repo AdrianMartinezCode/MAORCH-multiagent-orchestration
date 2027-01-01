@@ -79,6 +79,20 @@ export type ForEach = {
   readonly allowFailedItems?: boolean;
 };
 
+export const ForEach = {
+  /** The most items that run: `max`, within the cap. */
+  maxOf(forEach: ForEach): number {
+    return Math.min(
+      forEach.max ?? GRAPH_CAPS.forEachItems,
+      GRAPH_CAPS.forEachItems,
+    );
+  },
+  /** How many items run side by side: one unless `at_once` says more. */
+  atOnceOf(forEach: ForEach): number {
+    return Math.min(forEach.atOnce ?? 1, GRAPH_CAPS.forEachItems);
+  },
+};
+
 export type GraphNodeBase = {
   readonly id: string;
   readonly join?: "all" | "some";

@@ -5,6 +5,7 @@ import { OWNER } from "./graph.ts";
 import {
   activeExecutions,
   type Execution,
+  executionsUsed,
   type HoldReason,
   maxExecutionsOf,
   maxRunsOf,
@@ -128,7 +129,7 @@ function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
   const runs = runsOf(run, node);
   if (
     runs >= maxRunsOf(run.graph, node) ||
-    run.executions.length >= maxExecutionsOf(run.graph)
+    executionsUsed(run) >= maxExecutionsOf(run.graph)
   ) {
     throw new InvalidRunStepError(`node ${node} cannot run again: a cap`);
   }
