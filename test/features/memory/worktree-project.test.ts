@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -209,6 +210,60 @@ describe("GitProjectRepoReader", () => {
     const broken = folder(join(dir, "broken"));
     writeFileSync(join(broken, ".git"), `gitdir: ${join(dir, "no-gitdir")}\n`);
     expect(projectRepo(broken)).toBe(broken);
+  });
+
+  it("finds the main repo with one git process and no worktree list", () => {
+    const trace = join(dir, "git-trace.log");
+    const previousTrace = process.env.GIT_TRACE;
+    process.env.GIT_TRACE = trace;
+    try {
+      expect(projectRepo(worktree)).toBe(repo);
+    } finally {
+      if (previousTrace === undefined) delete process.env.GIT_TRACE;
+      else process.env.GIT_TRACE = previousTrace;
+    }
+    const traced = readFileSync(trace, "utf8");
+    // One line per git process.
+    const commands = traced.match(/built-in: git .*/g);
+    expect(commands).toEqual([expect.stringContaining("rev-parse")]);
+  });
+
+  it("keeps a worktree of a repo that an included config makes bare", () => {
+    const bare = join(dir, "included", ".git");
+    git(dir, "clone", "-q", "--bare", repo, bare);
+    git(bare, "config", "core.bare", "false");
+    git(bare, "config", "include.path", "extra");
+    writeFileSync(join(bare, "extra"), "[core]\n\tbare = true\n");
+    const tree = addWorktree(bare, join(dir, "included-tree"), "included");
+    expect(projectRepo(tree)).toBe(tree);
+  });
+
+  it("keeps a worktree of a bare repo whose folder is named .git", () => {
+    const bare = join(dir, "holder", ".git");
+    git(dir, "clone", "-q", "--bare", repo, bare);
+    const tree = addWorktree(bare, join(dir, "bare-tree"), "bare-branch");
+    expect(projectRepo(tree)).toBe(tree);
+  });
+
+  it("keeps a worktree of a repo with a separate git dir", () => {
+    const split = folder(join(dir, "split"));
+    const store = join(folder(join(dir, "store")), "repo.git");
+    git(split, "init", "-q", `--separate-git-dir=${store}`);
+    git(split, "commit", "-q", "--allow-empty", "-m", "init");
+    const tree = addWorktree(split, join(dir, "split-tree"), "split-branch");
+    expect(projectRepo(tree)).toBe(tree);
+  });
+
+  it("keeps a worktree of a submodule", () => {
+    const other = initRepo(join(dir, "library"));
+    const allowFile = ["-c", "protocol.file.allow=always"];
+    git(repo, ...allowFile, "submodule", "add", "-q", other, "sub");
+    const tree = addWorktree(
+      join(repo, "sub"),
+      join(dir, "sub-tree"),
+      "sub-branch",
+    );
+    expect(projectRepo(tree)).toBe(tree);
   });
 });
 
