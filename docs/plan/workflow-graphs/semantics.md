@@ -13,7 +13,7 @@ An edge has `from`, `to` and what takes it:
 | `exhausted` | a loop edge of this node was due and has been taken `max_times` already, or its target has reached `max_runs` |
 | `unchanged` | a loop edge was due, and the `list` output it names holds the same findings as in this node's previous execution, compared with the normalised key that verification loops use today (`findingKey`) |
 
-- A **loop edge** is an edge with `max_times` (1 to 10). It leads back: its target leads to its node by forward edges, or is that node. Every other edge is a **forward edge**.
+- A **loop edge** is an edge with `max_times` (1 to 10). It leads back: its target leads to its node by forward edges, or is that node. A loop edge into a `join: all` also needs that join on every path from the start to the node the edge leaves, or to leave the join itself: otherwise a loop could start a join whose branches never arrived. Every other edge is a **forward edge**.
 - `to` may be `$owner`: the run stops there and wakes the owner to decide.
 - An `error` without an edge goes to `$owner`. `exhausted` needs an edge wherever a loop edge leaves.
 - An edge is counted by `from`, `to` and `on`, so drawing it again does not reset its count.
@@ -39,7 +39,7 @@ All problems are returned at once, each naming its node or edge.
 **When a node has always returned before another.** Node X has always returned before node T when one of these holds:
 
 - without the edges of X other than `error`, no path leads from the start to T;
-- T is a `join: all`, and a fork without which T cannot be reached starts a branch on which X lies on every forward path to T. The fork's edges have one outcome and no `when`. Since the join starts only when no branch turned away, each of its branches arrived;
+- T is a `join: all`, and a fork without which T cannot be reached starts a branch on which X lies on every forward path to T. The fork's edges have one outcome and no `when`, and no other branch of the fork leads to X. Since the join starts only when no branch turned away, each of its branches arrived;
 - X has always returned before some node that has always returned before T.
 
 ## Caps
@@ -71,6 +71,8 @@ It then takes all its arrivals at once. That is the join, and the node says whic
 
 - **`join: some`**: start with whatever came. For a `fix` that collects the findings of two reviews.
 - **`join: all`**: start only if no branch turned away. A branch turned away when a node that could have led here ended and took edges that no longer can. The arrivals are then dropped. For a `merge` that needs both reviews to pass. A node whose arrival was dropped then counts as turned away from everything after the join that its other edges do not lead to.
+
+A drop leaves the marks at the join in place, so a loop that comes back through one branch does not start the join without the other. The marks that a drop made elsewhere go when that join does run.
 
 A branch that was never started is waited for by neither. `end` nodes are always `some`.
 
@@ -129,7 +131,7 @@ The server sends the owner a message when:
 
 The usual "task completed" message is not sent for node tasks: the run has already taken note of it.
 
-It answers with `decide` (take this edge, run the node again, skip it, end the run) or `revise`. If its turn ends with no answer it is reminded once, then the run ends as `stopped`. Cancelling or ending the owner's task cancels the run.
+It answers with `decide` (take an outcome, run the node again, skip it, end the run) or `revise`. Taking an outcome takes all its edges that do not lead to `$owner`, with their `when` and `else`, so a fork stays whole. When the node returned no outputs, the owner gives them with the decision. If its turn ends with no answer it is reminded once, then the run ends as `stopped`. Cancelling or ending the owner's task cancels the run.
 
 ### Nodes of the owner
 
