@@ -45,7 +45,7 @@ Tests to run: as 2a, plus `test/cli*.test.ts`.
 
 ## E10 slice 3: `main`, and the last of the old ports
 
-Two tasks, one after the other, because both change `src/main`: **3a** is points 1 and 2, **3b** is points 3, 4 and 5, started once 3a is merged.
+Three tasks: **3a** is points 1 and 2. Once it is merged, two run side by side and share no file: **3b** is the `stack.ts` half of point 3, and point 5; it does not touch `cli-main.ts`, `cli.ts`, `run.ts` or `adapters/in/cli`. **3c** is the `cli-main.ts` half of point 3, and point 4; it does not touch `stack.ts`, any `*.module.ts` or `src/core`. If one needs a file of the other, it says so in its report and leaves the file as it is.
 
 After 1 and 2b. Check first that `src/core/metrics` and `src/core/worktree/commands` exist; if not, you are on a wrong base: stop and say so.
 
@@ -54,5 +54,7 @@ After 1 and 2b. Check first that `src/core/metrics` and `src/core/worktree/comma
 3. **`stack.ts` and `cli-main.ts`** are split by what they start, each file under 300 lines. The parsing of arguments and the usage text are the CLI's (`adapters/in/cli/`), not `main`'s. The order in which the server starts and stops its parts does not change: write that order down in a comment in `stack.ts`.
 4. `commands.ts` and `format.ts` of the CLI: what is left in them goes to the entity it prints, or keeps a name that says what it is.
 5. **One rule still reads**: `taskTrees` in `core/worktree/domain/model/task-tree.ts` is handed two functions that read tasks. Walking a tree by reading is a use case's step: it becomes a query of `core/worktree` that gives the tree of a task, which `find-worktree-hold` and `find-hunt-origin` ask. Each still reads a tree once per call, however many items ask for it.
+
+For 3c: `main` keeps what it is for, joining modules and choosing the command; a command's own code goes to `adapters/in/cli/<entity>/`. `test/cli*.test.ts` and the contract goldens show that the usage text, every option, every message and every exit code stay the same.
 
 Tests to run: `test/stack*.test.ts`, `test/server*.test.ts`, `test/cli*.test.ts`, `test/serve*.test.ts`, `test/main*`, `test/contract*.test.ts`, `test/features/registry.test.ts`, `test/layers.test.ts`, and the files whose support code you edited.
