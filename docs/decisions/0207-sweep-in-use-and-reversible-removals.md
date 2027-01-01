@@ -43,7 +43,7 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **Saved refs** after 30 days, as above.
 
-**Moved files.** `runs/` and `data/browser/` are renamed into `data/worktree-files/`, never over an entry already there. The planned moves are written to the removal marker before the first one. They are moved back, never over what is there (into a folder that is there again goes only what it lacks), when the removal fails and the folder is still whole, or when the repair of a killed removal finds it still registered. What cannot go back stays in `data/worktree-files/`. While a `git worktree remove` of the folder still runs (a server killed alone), nothing is repaired.
+**Moved files.** `runs/` and `data/browser/` are renamed into `data/worktree-files/`, never over an entry already there. The planned moves are written to the removal marker before the first one. They are moved back, never over what is there (into a folder that is there again goes only what it lacks), when moving them out fails part way, when the removal fails and the folder is still whole, or when the repair of a killed removal finds it still registered. What cannot go back stays in `data/worktree-files/`. When the sweep itself cannot move all of them back, the item is kept, its report line says in `movedTo` where they are, and the marker stays, naming no writer, so that the next sweep or turn tries again. While a folder has a marker, no sweep removes it. While a `git worktree remove` of the folder still runs (a server killed alone), nothing is repaired.
 
 ## Consequences: what can still be lost or missed
 
@@ -81,6 +81,7 @@ Removals cut short:
 
 - A server stopped during a removal (systemd signals git too) can leave the folder half deleted. What is missing is tracked, rebuildable or moved aside, and the branch is not yet deleted. Rebuildable files are not restored and the item gets no report line. When git had already deleted the folder or dropped its record, moved files stay in `data/worktree-files/`; with the record left, the sweep keeps the missing folder.
 - A tracked file deleted on purpose and not committed is recreated if a marker is left over.
+- A repair that meets an error while moving back (no permission, a full disk) keeps the marker, and turns of that folder are refused until the move works. One that only finds something already there drops the marker: the files stay in `data/worktree-files/`, which the report line of a sweep that failed to move them names, and a killed removal has no line.
 - Where `/proc` does not give a start time, a marker whose process id was reused keeps the folder refused.
 - The running git is found by its command line in Linux `/proc` only; elsewhere a repair can run while it still deletes.
 

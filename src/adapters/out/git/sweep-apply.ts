@@ -55,7 +55,12 @@ import {
   workspaceBranches,
 } from "./sweep-plan.ts";
 import { expireSaved, type SavedCommit, saveCommit } from "./sweep-saved.ts";
-import { type Move, markRemoving, moveBack } from "./worktree.ts";
+import {
+  type Move,
+  markRemoving,
+  moveBack,
+  removalRecord,
+} from "./worktree.ts";
 
 export type ApplyDeps = {
   store: SweepStore;
@@ -316,10 +321,17 @@ async function recheckLocal(
   };
 }
 
+type Aside = {
+  to: string;
+  /** Moves everything back; false when something had to stay in `to`. */
+  undo: () => boolean;
+  /** A move out failed; `undo` is still to be asked. */
+  failed?: { error: unknown };
+};
+
 /**
  * Moves `entries` to a folder of their own under `filesDir`, never over what an
  * earlier sweep moved there. `record` gets the moves before the first one.
- * Returns the folder and a way back, false when something had to stay there.
  */
 async function moveAside(
   filesDir: string,
@@ -327,7 +339,7 @@ async function moveAside(
   path: string,
   entries: readonly string[],
   record: (moves: Move[]) => void,
-): Promise<{ to: string; undo: () => boolean }> {
+): Promise<Aside> {
   let to = join(filesDir, folder);
   const taken = () => entries.some((entry) => existsSync(join(to, entry)));
   for (let n = 2; taken(); n++) to = join(filesDir, `${folder}-${n}`);
@@ -337,17 +349,23 @@ async function moveAside(
   );
   // Written down first: a kill between two moves leaves each one findable.
   record(moves);
-  // An entry not moved has nothing at its new place, and stays as it is.
-  const undo = () =>
-    moves.map(([from, at]) => moveBack(from, at)).every(Boolean);
+  // An entry not moved has nothing at its new place, and stays as it is. One
+  // that cannot go back does not stop the others.
+  const back = ([from, at]: Move) => {
+    try {
+      return moveBack(from, at);
+    } catch {
+      return false;
+    }
+  };
+  const undo = () => moves.map(back).every(Boolean);
   try {
     for (const [from, at] of moves) {
       await mkdir(dirname(at), { recursive: true });
       await rename(from, at);
     }
   } catch (error) {
-    undo();
-    throw error;
+    return { to, undo, failed: { error } };
   }
   return { to, undo };
 }
@@ -478,6 +496,12 @@ async function removeItem(
 ): Promise<Result> {
   const name = nameOf(item, agents);
   if (!name) return kept("not a name the sweep removes");
+  // A new removal would write over its list of the files still to move back.
+  const record =
+    item.path === null ? null : removalRecord(item.folder, item.path);
+  if (record !== null) {
+    return kept(`an earlier removal is not undone yet, see ${record}`);
+  }
   const remote = await recheckRemote(deps, item, dir, agents);
   if ("keep" in remote) return kept(remote.keep);
   // Before the last reads, so that nothing slow comes between them and a change.
@@ -502,6 +526,14 @@ async function removeItem(
               release.moving,
             )
           : null;
+      /** When not all can go back, the marker stays and the report says where. */
+      const putBack = (result: Result): Result => {
+        if (!aside || aside.undo()) return result;
+        release.keep();
+        const reason = `${result.reason}; not all files could be moved back, the rest are in ${aside.to}`;
+        return { ...result, reason, movedTo: aside.to };
+      };
+      if (aside?.failed) return putBack(kept(message(aside.failed.error)));
       try {
         // Refuses changes, untracked files, locks and submodules.
         const limit = deps.removeTimeoutMs ?? REMOVE_TIMEOUT_MS;
@@ -512,8 +544,7 @@ async function removeItem(
           const where = aside && { movedTo: aside.to };
           return { ...kept(left.reason), ...where, saved };
         }
-        const stayed = aside && !aside.undo() && { movedTo: aside.to };
-        return { ...kept(left.reason), ...stayed };
+        return putBack(kept(left.reason));
       }
       if (aside) result.movedTo = aside.to;
       deleted.worktree = { path: item.path, head: item.head?.sha ?? null };

@@ -84,31 +84,52 @@ const MARKER = /^\.removing-.*\.json$/;
 const markerPath = (worktreesDir: string, folder: string) =>
   join(worktreesDir, `.removing-${folder}.json`);
 
+/** The marker a removal of the folder at `path` left, or null. */
+export function removalRecord(folder: string, path: string): string | null {
+  const marker = markerPath(dirname(path), folder);
+  return existsSync(marker) ? marker : null;
+}
+
 /**
  * Refuses `folder` in `ensureWorktree` until the returned function is called;
  * with `at`, in other processes too. Its `moving` notes in the marker what is
- * about to be moved out of the folder.
+ * about to be moved out of the folder. After `keep`, the marker stays and names
+ * no writer, so that any later sweep or turn tries the moves back again.
  */
 export function markRemoving(
   folder: string,
   at?: { repo: string; path: string },
-): (() => void) & { moving: (moves: Move[]) => void } {
+): (() => void) & { moving: (moves: Move[]) => void; keep: () => void } {
   const marker = at && markerPath(dirname(at.path), folder);
-  const moving = (moves: Move[]) => {
+  let planned: Move[] = [];
+  let kept = false;
+  const write = (pid: number) => {
     if (!at || !marker) return;
-    const pid = process.pid;
-    const removal: Removal = { pid, started: startOf(pid), ...at, moves };
+    const started = startOf(pid);
+    const removal: Removal = { pid, started, ...at, moves: planned };
     // Renamed into place, so that no one reads half of it.
     writeFileSync(`${marker}.tmp`, JSON.stringify(removal));
     renameSync(`${marker}.tmp`, marker);
+  };
+  const moving = (moves: Move[]) => {
+    planned = moves;
+    write(process.pid);
   };
   moving([]);
   removing.add(folder);
   const release = () => {
     removing.delete(folder);
-    if (marker) rmSync(marker, { force: true });
+    if (marker && !kept) rmSync(marker, { force: true });
   };
-  return Object.assign(release, { moving });
+  const keep = () => {
+    kept = true;
+    try {
+      write(0);
+    } catch {
+      // The marker as `moving` wrote it still lists the moves.
+    }
+  };
+  return Object.assign(release, { moving, keep });
 }
 
 /**
