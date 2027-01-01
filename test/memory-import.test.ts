@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -115,6 +116,22 @@ describe("planImport and applyImport", () => {
     expect(notes(join(mem, "role"))).toEqual(["old"]);
     applyImport(mem, plan);
     expect(notes(join(mem, "role"))).toEqual(["old", "dup", "dup", "other"]);
+  });
+
+  it("keeps the imported notes when the legacy folder cannot be removed", () => {
+    // A symlinked folder: MEMORY.md can be deleted, rmdir on the link throws.
+    const elsewhere = join(root, "elsewhere");
+    mkdirSync(elsewhere);
+    rmSync(join(agentDir, "memory"), { recursive: true });
+    symlinkSync(elsewhere, join(agentDir, "memory"));
+    task("/r/my-app");
+    legacy("- my-app: X\n- Y\n");
+    const plan = planImport(agentDir, knownKeys(store, []));
+    if (!plan) throw new Error("no plan");
+    expect(() => applyImport(mem, plan)).not.toThrow();
+    expect(notes(join(mem, "role"))).toEqual(["Y"]);
+    expect(notes(join(mem, "projects", "my-app"))).toEqual(["X"]);
+    expect(existsSync(join(elsewhere, "MEMORY.md"))).toBe(false);
   });
 
   it("is null without a legacy file", () => {
