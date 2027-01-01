@@ -109,8 +109,8 @@ export function HeatLegend() {
       </span>
       <span>0% → 100% · hatched: n &lt; 5</span>
       <p className="ev-empty">
-        Every cell shows its number; colour only repeats it. — = no tasks or not
-        in the agent's profile. Dashed = judge not calibrated yet.
+        Every cell shows its number; colour only repeats it. — = nothing to
+        count, or not in the agent's profile. Dashed = judge not calibrated yet.
       </p>
     </div>
   );

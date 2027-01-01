@@ -23,6 +23,7 @@ import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
+import { FakeTaskBranchReader } from "../fakes/fake-task-branch.reader.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
@@ -39,6 +40,7 @@ export function setup() {
   const questions = new InMemoryQuestionRepository();
   const events = new RecordingEvents();
   const holds = new FakeTaskHoldReader();
+  const branches = new FakeTaskBranchReader();
   const unitOfWork = new ImmediateUnitOfWork();
 
   const clock = new FakeClock();
@@ -93,6 +95,7 @@ export function setup() {
     questions,
     events,
     holds,
+    branches,
     clock,
     task,
     message,
@@ -132,6 +135,7 @@ export function setup() {
       fail,
       notify,
       announce,
+      branches,
     ),
     cancelThread: new CancelThreadTaskUseCase(moveTask, cancelSubtasks, notify),
     record: new RecordTaskToolCallUseCase(tasks, queue),

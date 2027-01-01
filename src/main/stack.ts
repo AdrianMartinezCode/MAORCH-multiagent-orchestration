@@ -12,6 +12,7 @@ import {
   addPluginSources,
   loadSources,
 } from "../adapters/out/definitions/sources.ts";
+import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { gitWorkspace } from "../adapters/out/git/workspace.ts";
@@ -22,6 +23,7 @@ import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.r
 import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
+import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
@@ -157,7 +159,16 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const events = new EventBus();
   const message = messageModule({ store, events, clock, ids });
   const externalCallers = externalCallerModule({ store, clock, ids });
-  const lifecycle = taskLifecycleModule({ store, events, clock, message });
+  const lifecycle = taskLifecycleModule({
+    store,
+    events,
+    clock,
+    message,
+    // `entities` is built below, and read only when a turn times out.
+    taskBranches: new GitTaskBranchReader((id) =>
+      entities.agents.find.execute(new FindAgentQuery(id)),
+    ),
+  });
   // The given roots, then the registry's loadable ones with their trusted hash;
   // read on every load, so add, remove, enable and trust apply without a restart.
   const pluginRoots = registryRoots({

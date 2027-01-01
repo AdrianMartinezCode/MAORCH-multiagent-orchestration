@@ -30,6 +30,7 @@ import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-cal
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
@@ -54,12 +55,15 @@ export function taskLifecycleModule({
   events,
   clock,
   message,
+  taskBranches = { unmerged: () => null },
 }: {
   store: Store;
   events: EventPublisher;
   clock: Clock;
   /** From `messageModule`, over the same store and bus. */
   message: MessageModule;
+  /** Where a task's work is; none for a caller that runs no turns. */
+  taskBranches?: TaskBranchReader;
 }): TaskLifecycleModule {
   const { tasks, approvals, questions } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
@@ -106,6 +110,7 @@ export function taskLifecycleModule({
       failTask,
       notifyTaskCaller,
       announceEndedThreads,
+      taskBranches,
     ),
     findThreadTask: new FindThreadTaskUseCase(tasks),
     notifyTaskCaller,

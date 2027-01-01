@@ -12,6 +12,7 @@ import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../../ports/in/fail-task-run.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
+import type { TaskBranchReader } from "../../ports/out/task-branch.reader.ts";
 import { FailTaskCommand } from "../fail-task/fail-task.command.ts";
 import { NotifyTaskCallerCommand } from "../notify-task-caller/notify-task-caller.command.ts";
 import type { FailTaskRunCommand } from "./fail-task-run.command.ts";
@@ -33,6 +34,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
     private readonly failTask: FailTaskPort,
     private readonly notifyTaskCaller: NotifyTaskCallerPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
+    private readonly taskBranches: TaskBranchReader,
   ) {}
 
   execute({
@@ -44,6 +46,8 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
     const task = this.tasks.ofThread(message.thread);
     if (!task) return;
     const ended: EndedThread[] = [];
+    // Read before the transaction, so git never holds it open.
+    const work = timedOut ? this.taskBranches.unmerged(task) : null;
     const notice = this.unitOfWork.run(() => {
       const run = stoppedRun({
         status,
@@ -71,7 +75,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
       });
       if (run.failTask) {
         const out = this.failTask.execute(
-          new FailTaskCommand(task, timedOutTwice(error)),
+          new FailTaskCommand(task, timedOutTwice(error, work)),
         );
         ended.push(...out.ended);
         return out.notice;

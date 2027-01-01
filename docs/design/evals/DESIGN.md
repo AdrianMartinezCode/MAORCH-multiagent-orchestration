@@ -194,7 +194,7 @@ New, in `tokens.css`. The page has no data scales, and the meaning colours (`--o
   - "needs 8 more dev labels (12 of 20)";
   - "calibrated · TPR 0.86 · TNR 0.83 · κ 0.69 · n 31";
   - empty: "**Nothing to label.** New judged tasks show up here after the next review."
-- Heat legend: "Every cell shows its number; colour only repeats it. — = no tasks or not in the agent's profile. Dashed = judge not calibrated yet."
+- Heat legend: "Every cell shows its number; colour only repeats it. — = nothing to count, or not in the agent's profile. Dashed = judge not calibrated yet."
 
 ## Mockup
 

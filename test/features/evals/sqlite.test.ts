@@ -31,16 +31,20 @@ type TaskSeed = {
   created?: string;
   updated?: string;
   by?: string;
+  input?: string;
+  result?: string;
 };
 
 function task(o: TaskSeed) {
   db.prepare(
     `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, input,
-                        state, team, cost_usd, created_at, updated_at)
-     VALUES (@id, @agent, @by, @parent, @thread, 'do it', @state, @team, @cost,
-             @created, @updated)`,
+                        result, state, team, cost_usd, created_at, updated_at)
+     VALUES (@id, @agent, @by, @parent, @thread, @input, @result, @state, @team,
+             @cost, @created, @updated)`,
   ).run({
     id: o.id,
+    input: o.input ?? "do it",
+    result: o.result ?? null,
     agent: o.agent ?? "builder",
     by: o.by ?? "human",
     parent: o.parent ?? null,
@@ -505,6 +509,218 @@ describe("scorecardFacts: the verifier's word on the first try", () => {
     expect(solo?.check).toBeNull();
     for (const r of store.scorecardFacts(agent("verifier"))) {
       expect(r.check).toBeNull();
+    }
+  });
+
+  it("gives no check to rework whose agent was first checked before since", () => {
+    task({ id: P, agent: "lead", created: at(0) });
+    task({ id: "t_x", parent: P, created: at(1) });
+    task({ id: "t_r1", agent: "reviewer", parent: P, created: at(2) });
+    task({ id: "t_aaaa1111", parent: P, created: at(11) });
+    task({ id: "t_r2", agent: "reviewer", parent: P, created: at(12) });
+    const rows = store.scorecardFacts(agent("builder"), at(10));
+    expect(rows.map((r) => [r.id, r.check])).toEqual([["t_aaaa1111", null]]);
+  });
+});
+
+describe("scorecardFacts: which task a verdict is about", () => {
+  const maker = (id: string, name = "builder"): TaskSeed => ({
+    id,
+    agent: name,
+  });
+  // Each checker's result names it, so a verdict can be traced to its task.
+  const checker = (id: string, over: Partial<TaskSeed> = {}): TaskSeed => ({
+    id,
+    agent: "reviewer",
+    result: `Verdict: pass (${id})`,
+    ...over,
+  });
+  const branch = (id: string, name = "builder") => `agent/${name}@task@${id}`;
+  const review = (...branches: string[]) =>
+    `Review branch ${branches.join(" and ")} please`;
+
+  type Row = {
+    name: string;
+    /** In the order they are created, under parent P unless one says another. */
+    tasks: TaskSeed[];
+    /** Maker task -> the checker whose verdict it holds; the others have none. */
+    holds: Record<string, string>;
+  };
+
+  const rows: Row[] = [
+    {
+      name: "credits the builder, not the architect before it",
+      tasks: [maker("t_arch", "architect"), maker("t_x"), checker("t_r1")],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "credits only the first builder with the first verdict through a rework loop",
+      tasks: [
+        maker("t_arch", "architect"),
+        maker("t_x"),
+        checker("t_r1"),
+        maker("t_aaaa1111"),
+        checker("t_r2"),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "gives the one verdict to the last builder when no branch is named",
+      tasks: [maker("t_x"), maker("t_y"), maker("t_z"), checker("t_r1")],
+      holds: { t_z: "t_r1" },
+    },
+    {
+      name: "gives the one verdict to the last builder when all branches are named",
+      tasks: [
+        maker("t_x"),
+        maker("t_y"),
+        maker("t_z"),
+        checker("t_r1", {
+          input: review(branch("t_z"), branch("t_x"), branch("t_y")),
+        }),
+      ],
+      holds: { t_z: "t_r1" },
+    },
+    {
+      name: "counts two builders each reviewed by its branch",
+      tasks: [
+        maker("t_x"),
+        maker("t_y"),
+        checker("t_r1", { input: review(branch("t_x")) }),
+        checker("t_r2", { input: review(branch("t_y")) }),
+      ],
+      holds: { t_x: "t_r1", t_y: "t_r2" },
+    },
+    {
+      name: "credits nobody for the branch of a task under another parent",
+      tasks: [
+        { ...maker("t_other"), parent: "Q" },
+        maker("t_x"),
+        checker("t_r1", { input: review(branch("t_other")) }),
+      ],
+      holds: {},
+    },
+    {
+      name: "credits nobody for the branch of an unknown task",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { input: review(branch("t_gone")) }),
+      ],
+      holds: {},
+    },
+    {
+      name: "takes the later task when the base and head branches are named",
+      tasks: [
+        maker("t_x"),
+        maker("t_y"),
+        checker("t_r1", { input: review(branch("t_y"), branch("t_x")) }),
+      ],
+      holds: { t_y: "t_r1" },
+    },
+    {
+      name: "ignores a second checker on the same work",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1"),
+        checker("t_v1", { agent: "verifier" }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "has no verdict while the earliest checker runs, even if a later one completed",
+      tasks: [
+        maker("t_x"),
+        { id: "t_r1", agent: "reviewer", state: "working" },
+        checker("t_v1", { agent: "verifier" }),
+      ],
+      holds: {},
+    },
+    {
+      name: "skips a failed and a canceled checker",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { state: "failed" }),
+        checker("t_v1", { agent: "verifier", state: "canceled" }),
+        checker("t_r2"),
+      ],
+      holds: { t_x: "t_r2" },
+    },
+    {
+      name: "does not let a failed checker end the first try",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { state: "failed" }),
+        maker("t_y"),
+        checker("t_r2"),
+      ],
+      holds: { t_y: "t_r2" },
+    },
+    {
+      name: "keeps an unknown first verdict and leaves the rework without a check",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { result: "Verdict: unknown" }),
+        maker("t_y"),
+        checker("t_r2"),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "counts a suffixed branch for nobody when its task was already checked",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1"),
+        maker("t_aaaa1111", "architect"),
+        checker("t_r2", { input: review(`${branch("t_x")}-fix`) }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "gives a suffixed branch to its task when that was never checked",
+      tasks: [
+        maker("t_x"),
+        maker("t_aaaa1111", "architect"),
+        checker("t_r1", { input: review(`${branch("t_x")}-fix`) }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "counts the review of a fix builder's own branch for nobody",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1"),
+        maker("t_aaaa1111"),
+        checker("t_r2", { input: review(branch("t_aaaa1111")) }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+  ];
+
+  it.each(rows)("$name", ({ tasks, holds }) => {
+    task({ id: "P", agent: "lead" });
+    task({ id: "Q", agent: "lead" });
+    for (const t of tasks) task({ parent: "P", ...t });
+    const checkers = tasks.filter(
+      (t) => t.agent === "reviewer" || t.agent === "verifier",
+    );
+    const makers = tasks.filter((t) => !checkers.includes(t));
+    const facts = [...new Set(makers.map((t) => t.agent as string))].flatMap(
+      (name) => store.scorecardFacts(agent(name)),
+    );
+    const checkOf = new Map(facts.map((f) => [f.id, f.check]));
+    const expected = makers.map((m) => {
+      const by = checkers.find((c) => c.id === holds[m.id]);
+      return [
+        m.id,
+        by ? { state: "completed", result: by.result } : null,
+      ] as const;
+    });
+    expect(makers.map((m) => [m.id, checkOf.get(m.id)])).toEqual(expected);
+    for (const c of checkers) {
+      if (c.result === undefined) continue;
+      expect(
+        facts.filter((f) => f.check?.result === c.result).length,
+      ).toBeLessThanOrEqual(1);
     }
   });
 });
