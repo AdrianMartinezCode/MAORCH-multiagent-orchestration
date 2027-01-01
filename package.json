@@ -7,7 +7,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "build:web": "vite build --config web/vite.config.ts --logLevel warn",
-    "test": "vitest run",
+    "test": "node scripts/test.ts",
     "golden:record": "tsx scripts/golden-record.ts",
     "inventory:record": "tsx scripts/inventory-record.ts",
     "move-files": "tsx scripts/move-files.ts",
