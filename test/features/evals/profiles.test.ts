@@ -12,12 +12,12 @@ import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profil
 import {
   profileOf,
   teamProfileOf,
-} from "../../../src/features/evals/app/field.ts";
-import { profileErrors } from "../../../src/features/evals/app/profiles.ts";
+} from "../../../src/features/evals/domain/model/eval-role.ts";
 import {
   type Profile,
   parseProfile,
 } from "../../../src/features/evals/domain/model/profile.ts";
+import { profileErrors } from "../../../src/features/evals/domain/model/scorecard-targets.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");

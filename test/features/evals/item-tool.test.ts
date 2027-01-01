@@ -15,8 +15,8 @@ import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-tas
 import { GET_EVAL_ITEM } from "../../../src/features/evals/adapters/in/turn/item.tools.ts";
 import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { judgesEvals } from "../../../src/features/evals/app/field.ts";
 import { parseItemRef } from "../../../src/features/evals/domain/model/eval-item.ts";
+import { judgesEvals } from "../../../src/features/evals/domain/model/eval-role.ts";
 import type { EvalItem } from "../../../src/features/evals/domain/model/judge.ts";
 import { blobSha } from "../../../src/features/evals/domain/model/judge.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";

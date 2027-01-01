@@ -60,7 +60,7 @@ import {
   LABELS_EVALS,
   labelsEvals,
   RUNS_EVALS,
-} from "./app/field.ts";
+} from "./domain/model/eval-role.ts";
 import {
   type EvalLabelsModuleDeps,
   evalLabelsModule,

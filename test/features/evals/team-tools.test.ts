@@ -32,15 +32,15 @@ import {
   GET_SELF_MEASURES,
   SAMPLE_TASKS,
 } from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
-import {
-  evalsFacts,
-  RUNS_EVALS,
-  runsEvals,
-} from "../../../src/features/evals/app/field.ts";
 import { CancelEvalRunUseCase } from "../../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
 import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/eval-run-refused.error.ts";
+import {
+  evalsFacts,
+  RUNS_EVALS,
+  runsEvals,
+} from "../../../src/features/evals/domain/model/eval-role.ts";
 import type { EvalRun } from "../../../src/features/evals/domain/model/eval-run.ts";
 import { evalReportsModule } from "../../../src/features/evals/eval-reports.module.ts";
 import type { EvalRunsUseCases } from "../../../src/features/evals/eval-runs.module.ts";

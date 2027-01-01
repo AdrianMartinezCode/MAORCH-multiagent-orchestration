@@ -6,9 +6,9 @@
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
-import { runsEvals } from "../../../app/field.ts";
 import { CancelEvalRunCommand } from "../../../commands/cancel-eval-run/cancel-eval-run.command.ts";
 import { StartEvalRunCommand } from "../../../commands/start-eval-run/start-eval-run.command.ts";
+import { runsEvals } from "../../../domain/model/eval-role.ts";
 import { MAX_TRIALS, type RunSuite } from "../../../domain/model/run-plan.ts";
 import { GetEvalRunQuery } from "../../../queries/get-eval-run/get-eval-run.query.ts";
 import { GetTaskTraceQuery } from "../../../queries/get-task-trace/get-task-trace.query.ts";
