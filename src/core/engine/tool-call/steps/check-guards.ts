@@ -3,6 +3,7 @@ import type { FeatureAction } from "../../../../features/types.ts";
 import { actingWorkspace } from "../../../task/domain/model/task-workspace.ts";
 import { FindThreadTaskQuery } from "../../../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ChainState, Interceptor } from "../interceptor.ts";
+import { required } from "../required.ts";
 import { stop } from "./stop.ts";
 
 /** A feature tool's checks, then the facts the gate sees (ADR 0128). */
@@ -11,7 +12,7 @@ export const checkGuards: Interceptor = {
   id: "core:guards",
   core: true,
   async run(state, next) {
-    const action = state.action as NonNullable<ChainState["action"]>;
+    const action = required(state.action, "action");
     // Code and capability tools get no guards and no facts.
     if (action.kind === "custom_tool" || action.kind === "tool") return next();
     if (isFeatureAction(action)) return featureGuards(state, action, next);

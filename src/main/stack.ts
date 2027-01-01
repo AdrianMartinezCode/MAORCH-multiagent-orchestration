@@ -245,7 +245,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       events,
     }),
     ...questionModule({ store, events, clock, message, externalCallers }),
-    ...cancellingModule({ ...lifecycle, store, cancels }),
+    ...cancellingModule({ ...lifecycle, store, cancels, events }),
   };
   const approvals = approvalModule({
     store,

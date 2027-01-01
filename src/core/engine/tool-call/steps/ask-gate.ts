@@ -1,5 +1,6 @@
 import type { GateInput } from "../../../gate/domain/model/gate-input.ts";
-import type { BaseContext, ChainState, Interceptor } from "../interceptor.ts";
+import type { BaseContext, Interceptor } from "../interceptor.ts";
+import { required } from "../required.ts";
 
 /**
  * Build the gate input now, so facts any `guards` step added reach the gate,
@@ -10,13 +11,11 @@ export const askGate: Interceptor<BaseContext> = {
   id: "core:gate",
   core: true,
   async run(state, next) {
-    const { agent, ...rest } = state.gateBase as NonNullable<
-      ChainState["gateBase"]
-    >;
+    const { agent, ...rest } = required(state.gateBase, "gateBase");
     const { action, facts, team } = state;
     const input: GateInput = {
       agent,
-      action: action as NonNullable<ChainState["action"]>,
+      action: required(action, "action"),
       ...rest,
       ...(facts && { task: facts }),
       ...(team && { team }),

@@ -25,10 +25,12 @@ import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-t
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
 
@@ -40,6 +42,7 @@ export type TaskLifecycleModule = MessageModule & {
   chargeTask: ChargeTaskPort;
   failTask: FailTaskPort;
   failTaskRun: FailTaskRunPort;
+  findThreadTask: FindThreadTaskPort;
   notifyTaskCaller: NotifyTaskCallerPort;
   recordTaskToolCall: RecordTaskToolCallPort;
   settleTaskRun: SettleTaskRunPort;
@@ -89,8 +92,6 @@ export function taskLifecycleModule({
     cancelSubtasks,
     cancelThreadTask: new CancelThreadTaskUseCase(
       moveTask,
-      unitOfWork,
-      events,
       cancelSubtasks,
       notifyTaskCaller,
     ),
@@ -106,6 +107,7 @@ export function taskLifecycleModule({
       notifyTaskCaller,
       announceEndedThreads,
     ),
+    findThreadTask: new FindThreadTaskUseCase(tasks),
     notifyTaskCaller,
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
     settleTaskRun: new SettleTaskRunUseCase(

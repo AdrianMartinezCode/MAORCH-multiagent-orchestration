@@ -42,7 +42,6 @@ import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
 import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { FindDelegationFactsUseCase } from "../core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
-import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import { GetTaskPageUseCase } from "../core/task/queries/get-task-page/get-task-page.use-case.ts";
@@ -179,7 +178,6 @@ export function taskModule({
     listTasks: new ListTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),
     findTaskChain: new FindTaskChainUseCase(tasks),
-    findThreadTask: new FindThreadTaskUseCase(tasks),
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
     listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
     listRecentTasks: new ListRecentTasksUseCase(tasks),

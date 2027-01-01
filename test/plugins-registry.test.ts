@@ -501,7 +501,7 @@ describe("unregister", () => {
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
-    const tasks = { store: h.store, events, ...taskPorts(h.store, events) };
+    const tasks = { store: h.store, ...taskPorts(h.store, events) };
     unregister({ ...deps, tasks }, "audio", {
       force: true,
     });

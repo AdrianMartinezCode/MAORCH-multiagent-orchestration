@@ -17,7 +17,7 @@ import type { RunningTurnRegistry } from "../../../../core/engine/running-turn.r
 import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
 import {
   pluginsEnv,
-  taskOfThread,
+  taskContextOf,
 } from "../../../../core/engine/tool-call/plugins-env.ts";
 import { runTool } from "../../../../core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../../../core/engine/tool-call/tool-call-context.ts";
@@ -30,6 +30,7 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
 import type { ApplyTaskChangesPort } from "../../../../core/task/ports/in/apply-task-changes.port.ts";
+import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureStore } from "../../../../features/feature-deps.ts";
 
@@ -94,7 +95,11 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
     };
     const { spec, tools } = await loaded(turn);
     const plugins = pluginsEnv(deps);
-    const task = taskOfThread(deps.store, turn.message.thread);
+    const task = taskContextOf(
+      deps.tasks.findThreadTask.execute(
+        new FindThreadTaskQuery(turn.message.thread),
+      ),
+    );
     let audited: AuditEntry | undefined;
     const { content, decision } = await runTool(call, {
       trigger: turn.message,

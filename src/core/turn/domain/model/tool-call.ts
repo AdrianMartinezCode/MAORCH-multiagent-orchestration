@@ -1,14 +1,14 @@
 export type ToolCall = {
-  id: string;
-  name: string;
-  args: Record<string, unknown>;
+  readonly id: string;
+  readonly name: string;
+  readonly args: Record<string, unknown>;
   /** Why the model's arguments could not be read; the call fails with it and never runs. */
-  invalid?: string;
+  readonly invalid?: string;
 };
 
 /** `parameters` is a JSON Schema object. */
 export type ToolSpec = {
-  name: string;
-  description: string;
-  parameters: object;
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: object;
 };

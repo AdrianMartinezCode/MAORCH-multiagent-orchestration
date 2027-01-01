@@ -50,6 +50,7 @@ import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-t
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
@@ -81,6 +82,7 @@ export type CancellingModuleDeps = {
   endThread: EndThreadPort;
   cancelThreadTask: CancelThreadTaskPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
+  events: EventPublisher;
   /** The turns this process runs; none in the CLI. */
   cancels?: RunningTurnRegistry | undefined;
 };
@@ -123,7 +125,7 @@ export function decideToolUseModule(d: DecideToolUseModuleDeps): {
 export type DispatcherModuleDeps = Omit<
   DispatcherDeps,
   | "queue"
-  | "tasks"
+  | "findThreadTask"
   | "getThreadContext"
   | "startTurn"
   | "unclaimTurn"
@@ -134,10 +136,10 @@ export type DispatcherModuleDeps = Omit<
   store: Transactional &
     DispatcherDeps["queue"] &
     Pick<MessageQueue, "get" | "unclaim"> &
-    Pick<Repositories, "tasks"> &
     AuditLog;
   /** The task use cases a turn calls when it starts and when it does not commit. */
   tasks: {
+    findThreadTask: FindThreadTaskPort;
     startTaskRun: StartTaskRunPort;
     failTaskRun: FailTaskRunPort;
     releaseTurn: ReleaseTurnPort;
@@ -154,7 +156,7 @@ export function dispatcherProcess({
   return new DispatcherProcess({
     ...d,
     queue: store,
-    tasks: store.tasks,
+    findThreadTask: tasks.findThreadTask,
     getThreadContext: tasks.getThreadContext,
     startTurn: new StartTurnUseCase(unitOfWork, store, tasks.startTaskRun),
     unclaimTurn: new UnclaimTurnUseCase(unitOfWork, store),
@@ -166,13 +168,14 @@ export function dispatcherProcess({
 
 export type WatchdogModuleDeps = Omit<
   WatchdogDeps,
-  "queue" | "tasks" | "settleStalledTurn" | "announceEndedThreads"
+  "queue" | "findThreadTask" | "settleStalledTurn" | "announceEndedThreads"
 > & {
   store: Transactional &
     WatchdogDeps["queue"] &
     Pick<MessageQueue, "fail" | "get" | "maxAttempts" | "release"> &
     Pick<Repositories, "tasks">;
   tasks: {
+    findThreadTask: FindThreadTaskPort;
     failTask: FailTaskPort;
     notifyTaskCaller: NotifyTaskCallerPort;
     announceEndedThreads: AnnounceEndedThreadsPort;
@@ -187,7 +190,7 @@ export function watchdogProcess({
   return new WatchdogProcess({
     ...d,
     queue: store,
-    tasks: store.tasks,
+    findThreadTask: tasks.findThreadTask,
     settleStalledTurn: new SettleStalledTurnUseCase(
       new SqliteUnitOfWork(store),
       store,
@@ -207,6 +210,7 @@ export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
     d.endThread,
     d.cancelThreadTask,
     d.announceEndedThreads,
+    d.events,
     d.cancels,
   );
   return {
