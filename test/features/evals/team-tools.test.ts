@@ -386,6 +386,7 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       // No proposal is recorded; the commit has no landing task yet.
       features: featuresOf({
         evalProposals: {},
+        unitOfWork: { run: (work: () => unknown) => work() },
         projectRoot: { definitionsDir: "/no-repo" },
         findAgent: { execute: () => null },
         findTaskChain: { execute: () => [] },

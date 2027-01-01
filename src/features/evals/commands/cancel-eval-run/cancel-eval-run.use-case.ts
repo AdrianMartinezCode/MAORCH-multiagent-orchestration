@@ -1,6 +1,7 @@
 // The agent that started a run stops it (ADR 0168 §3): the trial in flight is
 // canceled and the rest are skipped. The gate lets the evals leads in; whose run
 // it is stays here.
+import { DomainError } from "../../../../core/shared/domain.error.ts";
 import { CancelTaskCommand } from "../../../../core/task/commands/cancel-task/cancel-task.command.ts";
 import type { CancelTaskPort } from "../../../../core/task/ports/in/cancel-task.port.ts";
 import { EvalRunNotFoundError } from "../../domain/errors/eval-run-not-found.error.ts";
@@ -39,6 +40,13 @@ export class CancelEvalRunUseCase implements CancelEvalRunPort {
     void (async () =>
       this.cancelTask.execute(
         new CancelTaskCommand(`evals:${runId}`, taskId),
-      ))().catch(() => {});
+      ))().catch((e) => {
+      // A refusal means there is nothing left to cancel. Nobody else sees the rest.
+      if (e instanceof DomainError) return;
+      console.error(
+        `evals: cancel of task ${taskId} of run ${runId} failed:`,
+        e,
+      );
+    });
   }
 }

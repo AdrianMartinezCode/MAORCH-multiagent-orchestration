@@ -46,3 +46,5 @@ The migration moves code; it does not change what the system does. These are the
 - The labelling reads change only in how often they read: the step counts of every named task are read before the first answer is checked; an agent, a rubric or a held-out check is read once per list; the trace of a task and a label item read the chain twice.
 - `pnpm layers:prune` is gone, with the lists it kept.
 - A reply to a task, or a cancel, is refused when the task ended while the gate decided; before, it was dropped and answered as if it had landed.
+- Opening or closing an eval report, concluding a run and recording a batch of proposals are one transaction each; a crash between the writes no longer leaves half of them.
+- An eval run's cancel that fails for another reason than a refusal is logged.

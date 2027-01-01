@@ -1,4 +1,19 @@
-import type { LabelEvidence } from "./label.ts";
+import type { Label, LabelEvidence } from "./label.ts";
+
+/**
+ * Whether a job's answer was made at an older rubric version than a label the
+ * task already has at the current one. Such an answer never replaces that label.
+ */
+export function isOutdatedAnswer(
+  job: { readonly taskId: string; readonly rubricSha: string },
+  currentSha: string,
+  labels: readonly Pick<Label, "taskId" | "rubricSha">[],
+): boolean {
+  return (
+    job.rubricSha !== currentSha &&
+    labels.some((l) => l.taskId === job.taskId && l.rubricSha === currentSha)
+  );
+}
 
 export type LabelJobState =
   | "working"

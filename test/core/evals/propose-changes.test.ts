@@ -16,7 +16,7 @@ import type { ProposalRepository } from "../../../src/features/evals/ports/out/p
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
-import { FakeAgents, SeqIds } from "./report-fakes.ts";
+import { FakeAgents, SeqIds, TrackedUnitOfWork } from "./report-fakes.ts";
 
 const proposal = {
   target: "worker",
@@ -60,6 +60,7 @@ function setup(given: { cap?: number | null; stored?: Task[] } = {}) {
     chains,
     new SeqIds(),
     new FakeClock(),
+    new TrackedUnitOfWork(),
   );
   const propose = (
     prepared: ProposeChangesCommand["batch"] = batch,

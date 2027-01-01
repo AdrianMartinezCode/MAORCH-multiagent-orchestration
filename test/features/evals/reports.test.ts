@@ -52,7 +52,7 @@ const openReport = (d: ReportDeps, report: ReportInput) =>
       {
         execute: (command) => {
           const started = d.startInvestigation(command.report);
-          if ("taskId" in started) return started;
+          if ("taskId" in started) return { ...started, queued: [] };
           const refused = new NoInvestigatorError();
           refused.message = started.error;
           throw refused;
@@ -60,6 +60,8 @@ const openReport = (d: ReportDeps, report: ReportInput) =>
       },
       d.ids,
       d.clock,
+      { run: (work) => work() },
+      { publish: () => {} },
     ).execute(new OpenReportCommand(report)),
   );
 

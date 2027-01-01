@@ -5,7 +5,6 @@ import { NoInvestigatorError } from "../../../src/features/evals/domain/errors/n
 import { investigationInput } from "../../../src/features/evals/domain/model/investigation.ts";
 import { aMessage } from "../fakes/a-message.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
-import { RecordingEvents } from "../fakes/recording-events.ts";
 import {
   aReport,
   FakeAgents,
@@ -18,8 +17,6 @@ function setup(maxBudgetUsd?: number, hasLead = true) {
   const unitOfWork = new TrackedUnitOfWork();
   const message = aMessage();
   const changes = new FakeTaskChanges(unitOfWork, [message]);
-  const published: boolean[] = [];
-  const events = new RecordingEvents(() => published.push(unitOfWork.inside));
   const useCase = new StartInvestigationUseCase(
     new FakeAgents(
       hasLead
@@ -33,17 +30,18 @@ function setup(maxBudgetUsd?: number, hasLead = true) {
     ),
     changes,
     new SeqIds(),
-    unitOfWork,
-    events,
   );
-  const start = () => useCase.execute(new StartInvestigationCommand(aReport()));
-  return { start, changes, events, published, message };
+  const start = () =>
+    unitOfWork.run(() =>
+      useCase.execute(new StartInvestigationCommand(aReport())),
+    );
+  return { start, changes, message };
 }
 
 describe("StartInvestigationUseCase", () => {
-  it("makes the eval-lead task inside the unit of work and announces after it", () => {
-    const { start, changes, events, published, message } = setup();
-    expect(start()).toEqual({ taskId: "t_1" });
+  it("makes the eval-lead task in the caller's transaction and returns what to announce", () => {
+    const { start, changes, message } = setup();
+    expect(start()).toEqual({ taskId: "t_1", queued: [message] });
     expect(changes.applied).toEqual([
       {
         inside: true,
@@ -59,8 +57,6 @@ describe("StartInvestigationUseCase", () => {
         ],
       },
     ]);
-    expect(events.emitted).toEqual([{ type: "message_queued", message }]);
-    expect(published).toEqual([false]);
   });
 
   it("keeps the budget under the investigator's lower cap", () => {
