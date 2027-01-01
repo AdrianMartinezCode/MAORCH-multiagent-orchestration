@@ -69,6 +69,8 @@ export type MemoryUseCases = {
   getAgentMemory: GetAgentMemoryPort;
   getMemorySection: GetMemorySectionPort;
   getPersonalNotes: GetPersonalNotesPort;
+  /** The topic files, for feedback, which reads them until its own slice. */
+  topics: Pick<TopicRepository, "listTopics" | "scopeDir">;
 };
 
 declare module "../types.ts" {
@@ -156,6 +158,7 @@ export function memoryModule({
       findThreadTask,
     ),
     getPersonalNotes: new GetPersonalNotesUseCase(personalNotes),
+    topics,
   };
 }
 

@@ -4,8 +4,10 @@
 // MEMORY.md state comes from the real agents' tracked files; nothing is ever
 // written under agents/. Only the given root is touched, never data/memory.
 import { dirname, join } from "node:path";
-import { writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, scopeDir } from "../src/features/memory/app/names.ts";
+import { FsTopicRepository } from "../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
+import { memoryDir } from "../src/features/memory/domain/model/topic-name.ts";
+
+const topics = new FsTopicRepository();
 
 /** The demo's memory root: `memory` next to its database, as the sandbox scripts pass with `--memory`. */
 export const demoMemoryRoot = (db: string) => join(dirname(db), "memory");
@@ -19,7 +21,11 @@ function topic(
   notes: string[],
   always = false,
 ) {
-  writeTopic(dir, { name, description, always, modified: null, notes }, at);
+  topics.writeTopic(
+    dir,
+    { name, description, always, modified: null, notes },
+    at,
+  );
 }
 
 export function seedMemory(root: string): void {
@@ -45,10 +51,10 @@ export function seedMemory(root: string): void {
     ],
     ["/home/demo/forks/my-app", ["This fork pins Node 20."]],
   ] as const) {
-    const dir = scopeDir(builder, repo, "project", true);
+    const dir = topics.scopeDir(builder, repo, "project", true);
     if (dir) topic(dir, "setup", "installing and running locally", [...notes]);
   }
-  const shop = scopeDir(
+  const shop = topics.scopeDir(
     memoryDir(root, "architect"),
     "/home/demo/work/shop-api",
     "project",
