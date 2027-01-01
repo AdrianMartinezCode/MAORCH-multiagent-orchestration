@@ -29,6 +29,7 @@ bash:
   - pnpm test
   - pnpm vitest
   - pnpm check
+  - pnpm check:docs
   - npm ci
   - npm test
   - npm run lint

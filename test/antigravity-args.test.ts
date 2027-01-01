@@ -98,9 +98,24 @@ describe("antigravityEnv", () => {
       PATH: "/bin",
       HOME: "/home/x",
       AGENT_TURN_TOKEN: "tok",
+      TEST_LOCK_WAIT_SECONDS: "60",
     });
     expect(base).toEqual({ PATH: "/bin", HOME: "/home/x" });
   });
+
+  it("sets TEST_LOCK_WAIT_SECONDS to 60 when the base env leaves it unset", () => {
+    expect(antigravityEnv({}, "tok").TEST_LOCK_WAIT_SECONDS).toBe("60");
+  });
+
+  it.each(["900", ""])(
+    "keeps the base env's own TEST_LOCK_WAIT_SECONDS %j",
+    (own) => {
+      expect(
+        antigravityEnv({ TEST_LOCK_WAIT_SECONDS: own }, "tok")
+          .TEST_LOCK_WAIT_SECONDS,
+      ).toBe(own);
+    },
+  );
 });
 
 describe("antigravitySystemPrompt", () => {

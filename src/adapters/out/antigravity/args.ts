@@ -5,7 +5,7 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../../../core/engine/turn-context.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
-import { claudePrompt, TOKEN_ENV } from "../claude/args.ts";
+import { claudePrompt, TOKEN_ENV, testLockEnv } from "../claude/args.ts";
 
 /**
  * `--settings`. `agentMode` must be set, and empty (the default mode): unset,
@@ -50,12 +50,15 @@ export function antigravityInput(prompt: string): string {
   return `${JSON.stringify({ event: "user", message: { content: prompt } })}\n`;
 }
 
-/** Ours plus the turn token, which the hook and agy's commands inherit. */
+/**
+ * Ours plus the turn token, which the hook and agy's commands inherit, and the
+ * short wait for the full-suite lock.
+ */
 export function antigravityEnv(
   base: NodeJS.ProcessEnv,
   token: string,
 ): NodeJS.ProcessEnv {
-  return { ...base, [TOKEN_ENV]: token };
+  return { ...base, ...testLockEnv(base), [TOKEN_ENV]: token };
 }
 
 /** The agent's prompt and memory (as native agents get them), plus the workspace rules. */
