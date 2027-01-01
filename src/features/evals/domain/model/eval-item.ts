@@ -1,6 +1,5 @@
 // The item the judge reads (ADR 0162 §5): a task, what it did and the rubric to
-// apply, and whose tasks are never judged. What is read comes in through
-// `ItemSource`, so this holds no store.
+// apply, and whose tasks are never judged.
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
 import { labelsEvals } from "./eval-role.ts";
 import { type EvalItem, JUDGE_TARGET, type TrajectoryStep } from "./judge.ts";
@@ -41,16 +40,6 @@ export type ItemTask = {
   result?: string;
 };
 
-/** Where an item's parts come from. */
-export type ItemSource = {
-  task(id: string): ItemTask | null;
-  /** The task's tool calls with the gate's decisions, oldest first. */
-  trajectory(thread: string): TrajectoryStep[];
-  rubric(name: string): EvalItem["rubric"] | null;
-  /** Whether the agent is a labeller (`isLabeller`). */
-  labeller(agent: string): boolean;
-};
-
 /** `"<task_id>:<rubric>"` split at the last colon, or what is wrong with it. */
 export function parseItemRef(
   ref: string,
@@ -64,31 +53,37 @@ export function parseItemRef(
   return { taskId, rubric };
 }
 
-/** The item a judge task names, or why it cannot be read. */
-export function buildItem(
-  src: ItemSource,
-  ref: string,
-): { item: EvalItem } | { error: string } {
-  const parsed = parseItemRef(ref);
-  if ("error" in parsed) return parsed;
-  const task = src.task(parsed.taskId);
-  if (!task) return { error: `no task ${parsed.taskId}` };
+/**
+ * The task a judge task names, if it may be judged. `task` is what was read of
+ * `taskId`; `labeller` is whether its agent is one (`isLabeller`).
+ */
+export function judgedTask(
+  task: ItemTask | null,
+  taskId: string,
+  labeller: boolean,
+): { task: ItemTask } | { error: string } {
+  if (!task) return { error: `no task ${taskId}` };
   if (task.agent === JUDGE_AGENT) {
     return { error: `task ${task.id} belongs to ${JUDGE_AGENT}: not judged` };
   }
-  if (src.labeller(task.agent)) {
+  if (labeller) {
     return { error: `task ${task.id} belongs to a labeller: not judged` };
   }
-  const rubric = src.rubric(parsed.rubric);
-  if (!rubric) return { error: `no rubric ${parsed.rubric}` };
+  return { task };
+}
+
+/** The item, from the task's parts; `trajectory` is its tool calls with the gate's decisions, oldest first. */
+export function buildItem(
+  task: ItemTask,
+  rubric: EvalItem["rubric"],
+  trajectory: TrajectoryStep[],
+): EvalItem {
   return {
-    item: {
-      taskId: task.id,
-      agent: task.agent,
-      input: task.input,
-      result: task.result ?? "",
-      trajectory: src.trajectory(task.thread),
-      rubric,
-    },
+    taskId: task.id,
+    agent: task.agent,
+    input: task.input,
+    result: task.result ?? "",
+    trajectory,
+    rubric,
   };
 }

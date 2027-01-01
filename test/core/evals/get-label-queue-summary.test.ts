@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GetLabelQueueSummaryQuery } from "../../../src/features/evals/queries/get-label-queue-summary/get-label-queue-summary.query.ts";
 import { GetLabelQueueSummaryUseCase } from "../../../src/features/evals/queries/get-label-queue-summary/get-label-queue-summary.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import {
   aHeldOutTask,
@@ -22,12 +23,14 @@ function summary(limit?: number) {
       aJudged({ taskId: "t_old", at: "2026-01-01T00:00:00.000Z" }),
     ]),
     { rating: () => null },
-    new FakeChains(
-      aHeldOutTask("t_held"),
-      aTask({ id: "t_new" }),
-      aTask({ id: "t_old" }),
+    new IsHeldOutUseCase(
+      new FakeChains(
+        aHeldOutTask("t_held"),
+        aTask({ id: "t_new" }),
+        aTask({ id: "t_old" }),
+      ),
+      holdoutRuns(),
     ),
-    holdoutRuns(),
   );
   return useCase.execute(new GetLabelQueueSummaryQuery(limit));
 }

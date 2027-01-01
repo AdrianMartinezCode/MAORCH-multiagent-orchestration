@@ -170,7 +170,6 @@ function limit(
   );
 }
 
-/** A trial passes only when every grade passes; one failure fails it; otherwise it is unknown. */
 /** The grade of a `run:` check whose task left nowhere to run it. */
 export const noWorkdirGrade = (dim: string): Grade => ({
   dim,

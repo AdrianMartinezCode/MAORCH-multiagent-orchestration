@@ -8,7 +8,6 @@ import { ConcludeEvalRunCommand } from "../../../commands/conclude-eval-run/conc
 import { RecordFindingCommand } from "../../../commands/record-finding/record-finding.command.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import { runsEvals } from "../../../domain/model/eval-role.ts";
-import { DEFAULT_FINDINGS_LIMIT } from "../../../domain/model/finding.ts";
 import { parseSince } from "../../../domain/model/since.ts";
 import { ListFindingsQuery } from "../../../queries/list-findings/list-findings.query.ts";
 import { isText } from "./report.args.ts";
@@ -220,7 +219,7 @@ export const LIST_FINDINGS: FeatureTool = {
         ...(target !== undefined && { target }),
         ...(label !== undefined && { label }),
         ...(since !== null && { since }),
-        limit: limit ?? DEFAULT_FINDINGS_LIMIT,
+        ...(limit !== undefined && { limit }),
       }),
     );
     return JSON.stringify({ findings });

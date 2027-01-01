@@ -35,12 +35,14 @@ export type EvalRun = {
 /** How long after a run a process must have started to count as another one: the clock may be adjusted. */
 const REUSE_MARGIN_MS = 60_000;
 
-/** This process, and what the system tells of the others of its host. */
-type HostProcesses = {
+/** This process, and what was read of the run's. */
+type ProcessesSeen = {
   host: string;
   pid: number;
-  alive(pid: number): boolean;
-  startedAt(pid: number): number | null;
+  /** Whether the run's pid is a live process. */
+  alive: boolean;
+  /** When that process started; null when it is not live or this is unknown. */
+  startedAt: number | null;
 };
 
 /**
@@ -51,12 +53,14 @@ type HostProcesses = {
  */
 export function isDeadRun(
   { pid, host, startedAt }: EvalRun,
-  here: HostProcesses,
+  seen: ProcessesSeen,
 ): boolean {
-  if (pid === null || host !== here.host) return false;
-  if (pid === here.pid || !here.alive(pid)) return true;
-  const started = here.startedAt(pid);
-  return started !== null && started > Date.parse(startedAt) + REUSE_MARGIN_MS;
+  if (pid === null || host !== seen.host) return false;
+  if (pid === seen.pid || !seen.alive) return true;
+  return (
+    seen.startedAt !== null &&
+    seen.startedAt > Date.parse(startedAt) + REUSE_MARGIN_MS
+  );
 }
 
 /** Who is still to hear how a run ended (`eval_run_waits`, ADR 0198). */

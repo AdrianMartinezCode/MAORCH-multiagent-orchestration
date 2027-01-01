@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ListPluginsPort } from "../../../src/core/plugin/ports/in/list-plugins.port.ts";
+import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { StartEvalRunUseCase } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.use-case.ts";
@@ -15,6 +16,26 @@ import {
   FakeUseCase,
   ShortIds,
 } from "./fakes.ts";
+
+/** Puts the fake's runs and waits back as they were when `work` throws. */
+class RollbackUnitOfWork implements UnitOfWork {
+  constructor(private readonly evalRuns: FakeEvalRuns) {}
+
+  run<T>(work: () => T): T {
+    const { runs, waiting } = this.evalRuns;
+    const keptRuns = [...runs];
+    const keptWaiting = [...waiting];
+    try {
+      return work();
+    } catch (err) {
+      runs.clear();
+      for (const [id, run] of keptRuns) runs.set(id, run);
+      waiting.clear();
+      for (const [id, wait] of keptWaiting) waiting.set(id, wait);
+      throw err;
+    }
+  }
+}
 
 function setup(cases: EvalCase[] = [aCase()]) {
   const evalRuns = new FakeEvalRuns();
@@ -44,6 +65,7 @@ function setup(cases: EvalCase[] = [aCase()]) {
     tell,
     new FakeClock(),
     new ShortIds(),
+    new RollbackUnitOfWork(evalRuns),
   );
   return { useCase, evalRuns, registry, runTrial, tell };
 }
@@ -77,6 +99,27 @@ describe("StartEvalRunUseCase", () => {
     ]);
     expect(registry.get(runId)).not.toBeNull();
     await done;
+  });
+
+  it("a wait that cannot be stored leaves no run row, no live run, and the error reaches the caller", () => {
+    const { useCase, evalRuns, registry, runTrial } = setup();
+    const failure = new Error("wait not stored");
+    evalRuns.addWait = () => {
+      throw failure;
+    };
+    const command = new StartEvalRunCommand(
+      "worker",
+      "lead",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "task:t_9",
+    );
+    expect(() => useCase.execute(command)).toThrow(failure);
+    expect(evalRuns.runs.size).toBe(0);
+    expect(registry.get("e_1")).toBeNull();
+    expect(runTrial.asked).toEqual([]);
   });
 
   it("runs the trials, finishes the run and tells the starter", async () => {

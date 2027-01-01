@@ -212,6 +212,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0214](0214-agents-check-docs-and-a-short-lock-wait.md) | The agents that may run `pnpm check` may run `pnpm check:docs`, agent runners wait 60 s for the full-suite lock unless the server sets `TEST_LOCK_WAIT_SECONDS`, and exit 75 is neither a pass nor a failure; extends 0211 |
 | [0215](0215-builder-tests-fit-the-turn.md) | `builder` runs the full test command at most once, after committing, and not when it does not fit a turn; `lead` briefs test files, not a long suite; the Claude runners say the turn limit on a task's first turn; extends 0213 |
 | [0216](0216-sign-each-folder-once.md) | The gate's spec signature walks each distinct folder once (`agents/` and a shared `user/` were walked twice on every decision); the rules golden test reads the specs and `rules:` lists once per gate; amends 0176 |
+| [0217](0217-worktree-project-notes.md) | Memory treats a linked git worktree as its repo (project notes, Claude notes, overview; runners still work in the worktree), and `pnpm cli memory move-worktrees` moves notes already kept under worktree paths, after a backup; amends 0125, corrects 0151 |
 
 ## Template
 

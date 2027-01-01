@@ -5,14 +5,12 @@ import type { CalibrationBasis } from "../../../domain/model/calibration.ts";
 import type { RunView } from "../../../domain/model/run-view.ts";
 import { GetEvalRunQuery } from "../../../queries/get-eval-run/get-eval-run.query.ts";
 import type { Ctx } from "./flags.cli.ts";
+import { num, percent, usd } from "./format.cli.ts";
 
 /** How many lines of a failing check's output a grid shows. */
 const REASON_LINES = 6;
 
-const percent = (x: number) => `${Math.round(x * 100)}`;
 const pct = (x: number | null) => (x === null ? "-" : `${percent(x)}%`);
-const num = (x: number | null) => (x === null ? "-" : x.toFixed(1));
-const usd = (x: number | null) => (x === null ? "-" : `$${x.toFixed(2)}`);
 
 /**
  * What follows a judge's grade: ` (uncalibrated)`, or whose labels calibrated

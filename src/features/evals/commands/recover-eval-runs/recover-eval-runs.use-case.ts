@@ -3,7 +3,7 @@
 // server that is gone, because one process works a database, so its run is over
 // whatever its pid says now.
 import type { Clock } from "../../../../core/shared/clock.ts";
-import { isDeadRun } from "../../domain/model/eval-run.ts";
+import { type EvalRun, isDeadRun } from "../../domain/model/eval-run.ts";
 import { lostRunMessage } from "../../domain/model/run-end.ts";
 import type { RecoverEvalRunsPort } from "../../ports/in/recover-eval-runs.port.ts";
 import type { TellRunEndPort } from "../../ports/in/tell-run-end.port.ts";
@@ -28,7 +28,7 @@ export class RecoverEvalRunsUseCase implements RecoverEvalRunsPort {
   execute(_command: RecoverEvalRunsCommand): void {
     const endedAt = this.now();
     for (const run of this.evalRuns.running()) {
-      if (this.registry.get(run.id) || !isDeadRun(run, this.process)) continue;
+      if (this.registry.get(run.id) || !this.isDead(run)) continue;
       this.evalRuns.interrupt(run.id, endedAt);
     }
     for (const { runId } of this.evalRuns.waits()) {
@@ -41,6 +41,17 @@ export class RecoverEvalRunsUseCase implements RecoverEvalRunsPort {
         ),
       );
     }
+  }
+
+  private isDead(run: EvalRun): boolean {
+    const { pid } = run;
+    const alive = pid !== null && this.process.alive(pid);
+    return isDeadRun(run, {
+      host: this.process.host,
+      pid: this.process.pid,
+      alive,
+      startedAt: alive ? this.process.startedAt(pid) : null,
+    });
   }
 
   private now(): string {

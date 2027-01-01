@@ -15,6 +15,7 @@ import { LabelItemCommand } from "../../../src/features/evals/commands/label-ite
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskPorts } from "../../support/tasks.ts";
 import { judge } from "./label-seed.ts";
@@ -49,7 +50,6 @@ export function builtUseCases(d: Deps = deps()) {
       labelJobs: store.labelJobs,
       judgedItems: store.judgedItems,
       evalTasks: store.evalTasks,
-      evalRuns: store.evalRuns,
       findAgent: d.agents.find,
       listSubtasks: new ListSubtasksUseCase(store.tasks),
       findTaskChain,
@@ -62,6 +62,7 @@ export function builtUseCases(d: Deps = deps()) {
       projectRoot: d.projectRoot,
     },
     getEvalItem,
+    new IsHeldOutUseCase(findTaskChain, store.evalRuns),
   );
 }
 

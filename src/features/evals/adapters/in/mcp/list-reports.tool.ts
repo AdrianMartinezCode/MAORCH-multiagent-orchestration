@@ -2,18 +2,12 @@
 
 import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import type { ExternalTool } from "../../../../types.ts";
-import type { ReportStatus } from "../../../domain/model/report.ts";
+import {
+  isReportStatus,
+  REPORT_STATUSES,
+} from "../../../domain/model/report.ts";
 import { reportView } from "../../../domain/model/report-view.ts";
 import { ListReportsQuery } from "../../../queries/list-reports/list-reports.query.ts";
-
-const REPORT_STATUSES: readonly ReportStatus[] = [
-  "open",
-  "investigating",
-  "closed",
-];
-
-const isStatus = (v: unknown): v is ReportStatus =>
-  (REPORT_STATUSES as readonly unknown[]).includes(v);
 
 export const LIST_REPORTS_EXTERNAL: ExternalTool = {
   name: "list_reports",
@@ -27,7 +21,7 @@ export const LIST_REPORTS_EXTERNAL: ExternalTool = {
   },
   async call(deps, caller, args) {
     const { status } = args;
-    if (status !== undefined && !isStatus(status)) {
+    if (status !== undefined && !isReportStatus(status)) {
       throw new RefusedError(
         `status must be one of ${REPORT_STATUSES.join(", ")}`,
         "invalid",

@@ -1,5 +1,3 @@
-// `pnpm cli evals labelling on|off`: the labelling switch and its limits.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { ChangeLabellingSettingsCommand } from "../../../commands/change-labelling-settings/change-labelling-settings.command.ts";
 import type { LabellingSettings } from "../../../domain/model/label-job.ts";
 import {

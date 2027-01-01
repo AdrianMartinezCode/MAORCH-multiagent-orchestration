@@ -5,7 +5,12 @@ import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-a
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { EvalItemRefusedError } from "../../domain/errors/eval-item-refused.error.ts";
-import { buildItem, isLabeller } from "../../domain/model/eval-item.ts";
+import {
+  buildItem,
+  isLabeller,
+  judgedTask,
+  parseItemRef,
+} from "../../domain/model/eval-item.ts";
 import type { EvalItem } from "../../domain/model/judge.ts";
 import type { GetEvalItemPort } from "../../ports/in/get-eval-item.port.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
@@ -21,22 +26,29 @@ export class GetEvalItemUseCase implements GetEvalItemPort {
   ) {}
 
   execute({ ref }: GetEvalItemQuery): EvalItem {
-    const built = buildItem(
-      {
-        // The chain starts with the task itself.
-        task: (id) =>
-          this.findTaskChain.execute(new FindTaskChainQuery(id))[0] ?? null,
-        trajectory: (thread) => this.evalTasks.trajectory(thread),
-        rubric: (name) => {
-          const r = this.rubrics.find(name);
-          return r ? { name: r.name, sha: r.sha, text: r.text } : null;
-        },
-        labeller: (agent) =>
-          isLabeller(agent, this.findAgent.execute(new FindAgentQuery(agent))),
-      },
-      ref,
+    const parsed = parseItemRef(ref);
+    if ("error" in parsed) throw new EvalItemRefusedError(parsed.error);
+    // The chain starts with the task itself.
+    const [task = null] = this.findTaskChain.execute(
+      new FindTaskChainQuery(parsed.taskId),
     );
-    if ("error" in built) throw new EvalItemRefusedError(built.error);
-    return built.item;
+    const labeller =
+      task !== null &&
+      isLabeller(
+        task.agent,
+        this.findAgent.execute(new FindAgentQuery(task.agent)),
+      );
+    const judged = judgedTask(task, parsed.taskId, labeller);
+    if ("error" in judged) throw new EvalItemRefusedError(judged.error);
+    const rubric = this.rubrics.find(parsed.rubric);
+    if (!rubric) {
+      throw new EvalItemRefusedError(`no rubric ${parsed.rubric}`);
+    }
+    const { name, sha, text } = rubric;
+    return buildItem(
+      judged.task,
+      { name, sha, text },
+      this.evalTasks.trajectory(judged.task.thread),
+    );
   }
 }

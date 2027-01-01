@@ -5,6 +5,7 @@ import { HeldOutTaskError } from "../../../src/features/evals/domain/errors/held
 import { TraceOffsetError } from "../../../src/features/evals/domain/errors/trace-offset.error.ts";
 import { GetTaskTraceQuery } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.query.ts";
 import { GetTaskTraceUseCase } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { aRun, FakeEvalRuns, FakeUseCase } from "./fakes.ts";
 
@@ -22,7 +23,10 @@ function setup(...chain: Task[]) {
         return [{ tool: "bash", args: "ls -la", decision: "allow" }];
       },
     },
-    new FakeEvalRuns(aRun({ suite: "holdout" })),
+    new IsHeldOutUseCase(
+      findChain,
+      new FakeEvalRuns(aRun({ suite: "holdout" })),
+    ),
   );
   const get = (offset?: number) =>
     useCase.execute(new GetTaskTraceQuery("t_1", offset));

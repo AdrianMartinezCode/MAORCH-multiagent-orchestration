@@ -728,6 +728,8 @@ export function parse(argv: string[]) {
       "daily-usd": { type: "string" },
       "task-usd": { type: "string" },
       "dry-run": { type: "boolean", default: false },
+      only: { type: "string", multiple: true },
+      skip: { type: "string", multiple: true },
       projects: { type: "boolean", default: false },
       all: { type: "boolean", default: false },
       claude: { type: "boolean", default: false },
