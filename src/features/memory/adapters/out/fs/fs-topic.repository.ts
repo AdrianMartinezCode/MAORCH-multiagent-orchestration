@@ -21,7 +21,9 @@ import {
   type Topic,
 } from "../../../domain/model/topic.ts";
 import { LEGACY_TOPIC, sanitizeKey } from "../../../domain/model/topic-name.ts";
+import type { ProjectRepoReader } from "../../../ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "../../../ports/out/topic.repository.ts";
+import { GitProjectRepoReader } from "../git/git-project-repo.reader.ts";
 
 const noteLines = (body: string) =>
   body
@@ -32,6 +34,10 @@ const noteLines = (body: string) =>
 const pathFile = (dir: string) => join(dir, ".path");
 
 export class FsTopicRepository implements TopicRepository {
+  constructor(
+    private readonly repos: ProjectRepoReader = new GitProjectRepoReader(),
+  ) {}
+
   readTopic(dir: string, name: string): Topic | null {
     const file = join(dir, `${name}.md`);
     if (!existsSync(file)) return null;
@@ -109,7 +115,8 @@ export class FsTopicRepository implements TopicRepository {
     repo: string,
     opts: { create?: boolean } = {},
   ): string {
-    const path = resolve(repo);
+    // A linked worktree has no project of its own: its notes are the repo's.
+    const path = resolve(this.repos.projectRepo(resolve(repo)));
     const base = sanitizeKey(path);
     const own = join(agentMemDir, "projects", base);
     const holder = existsSync(pathFile(own))

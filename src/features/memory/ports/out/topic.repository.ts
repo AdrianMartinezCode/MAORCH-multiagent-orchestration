@@ -21,6 +21,7 @@ export interface TopicRepository {
    * The key of `repo` under `<agentMemDir>/projects`: the sanitised basename,
    * or `<base>-<6 hex>` when another repo already holds that folder. A read
    * creates nothing; with `create` the folder and its `.path` are written.
+   * A linked git worktree has its main worktree's key and `.path`.
    */
   projectKey(
     agentMemDir: string,
