@@ -1,29 +1,16 @@
 // What a use case asks of a repo on disk (ADR 0154): its git state, its folder
 // of the human's home, its manifest and the code the trust hash pins.
-import type { PluginIssue, Trust } from "../../domain/plugin.ts";
-import type { TemplateFile } from "../../domain/scaffold.ts";
-
-/** What the plugin's manifest says, as the registry needs it. */
-export type ManifestInfo = { id: string; name: string; version: string };
-
-/** A `rules:` entry of plugin.md as the page shows it. */
-export type RuleName = { rule: string; strength: string };
-
-/** What a plugin's folder loads as: what it brings, and every load error. */
-export type Inspection = {
-  manifest: ManifestInfo | null;
-  agents: string[];
-  /** The full ids of its teams, workflows and shared skills (`audio.dev`, `audio.change`, `shared:audio.eq`). */
-  teams: string[];
-  workflows: string[];
-  skills: string[];
-  /** The rules plugin.md assigns to every agent of the plugin. */
-  rules: RuleName[];
-  errors: PluginIssue[];
-};
+import type {
+  Inspection,
+  ManifestInfo,
+} from "../../domain/model/inspection.ts";
+import type { RepoPresence, Trust } from "../../domain/model/plugin.ts";
+import type { TemplateFile } from "../../domain/model/scaffold.ts";
 
 export interface PluginSourceReader {
   exists(path: string): boolean;
+  /** Whether the repo's folder and its plugin.md are there. */
+  presence(repo: string): RepoPresence;
   isGitRepo(repo: string): boolean;
   /** Whether `path` lies inside the human's home folder (symlinks resolved). */
   insideHome(path: string): boolean;

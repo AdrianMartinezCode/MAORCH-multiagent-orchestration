@@ -1,14 +1,43 @@
 // The files `scaffold_plugin` and `plugins scaffold` produce (ADR 0154, decision
 // 12). Pure: they are the template under `templates/plugin/.agentbus/` with its
 // two placeholder names replaced, so the template is itself a valid plugin.
+import { isAbsolute, join } from "node:path";
 import {
   PLUGIN_ID,
   RESERVED_PLUGIN_IDS,
-} from "../../../core/plugin/domain/model/plugin-manifest.ts";
-import { PluginError } from "./plugin.ts";
+} from "../../../../core/plugin/domain/model/plugin-manifest.ts";
+import { PluginError } from "../errors/plugin.error.ts";
 
 /** A file as a path below `.agentbus/` (`/`-separated) and its text. */
 export type TemplateFile = { path: string; content: string };
+
+export type Scaffold = {
+  repo: string;
+  /** Absolute paths below `<repo>/.agentbus/`, with the text to write. */
+  files: { path: string; content: string }[];
+  /** The paths among `files` that already exist: writing them would overwrite. */
+  existing: string[];
+};
+
+export function requireAbsoluteRepo(repo: string): void {
+  if (isAbsolute(repo)) return;
+  throw new PluginError(
+    "bad_manifest",
+    `repo must be an absolute path, got '${repo}'`,
+  );
+}
+
+/** The template's files for `repo`, by absolute path. */
+export function scaffoldIn(
+  template: TemplateFile[],
+  req: { repo: string; id: string; agents?: string[] },
+): Scaffold["files"] {
+  const base = join(req.repo, ".agentbus");
+  return scaffoldFiles(template, {
+    id: req.id,
+    agents: req.agents ?? [],
+  }).map((f) => ({ path: join(base, f.path), content: f.content }));
+}
 
 /** The plugin id the template carries; replaced by the requested id. */
 export const TEMPLATE_PLUGIN = "my-project";

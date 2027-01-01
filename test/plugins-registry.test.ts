@@ -30,7 +30,7 @@ import { loadableRoots } from "../src/features/plugins/app/roots.ts";
 import { trust, untrust } from "../src/features/plugins/app/trust.ts";
 import { unregister } from "../src/features/plugins/app/unregister.ts";
 import { validate } from "../src/features/plugins/app/validate.ts";
-import { PluginError } from "../src/features/plugins/domain/plugin.ts";
+import { PluginError } from "../src/features/plugins/domain/errors/plugin.error.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";

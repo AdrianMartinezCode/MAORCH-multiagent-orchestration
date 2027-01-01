@@ -1,5 +1,5 @@
 import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
-import type { PluginEntry } from "../../../domain/plugin.ts";
+import type { PluginEntry } from "../../../domain/model/plugin.ts";
 import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
 
 /** A registry that says `plugins_changed` on the live events after each write (ADR 0154). */
