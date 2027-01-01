@@ -8,7 +8,11 @@ import {
   commitTurn,
 } from "../../../core/app/commit.ts";
 import { releaseOrCancelled } from "../../../core/app/runners/release.ts";
-import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
+import {
+  resumeNote,
+  TURN_TIMEOUT_MS,
+  withNote,
+} from "../../../core/app/task-timeout.ts";
 import type { OpenTurn, TurnRegistry } from "../../../core/app/turns.ts";
 import { whenFree } from "../../../core/app/when-free.ts";
 import type { TurnMetrics } from "../../../core/domain/metrics.ts";
@@ -33,7 +37,7 @@ import {
 import { parseLine, REFUSED } from "./stream.ts";
 import { type ClaudeResult, TurnStream } from "./turn-stream.ts";
 
-export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
+export const DEFAULT_TIMEOUT_MS = TURN_TIMEOUT_MS;
 
 const MISSING_SESSION = "No conversation found with session ID";
 
