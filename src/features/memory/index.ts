@@ -9,12 +9,12 @@ import type { ListRecentTasksPort } from "../../core/task/ports/in/list-recent-t
 import type { FindThreadTaskQuery } from "../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import { defineFeature, type FullFeature } from "../adapter-types.ts";
 import type { Fact, FieldSpec } from "../types.ts";
-import { MEMORY_CLI } from "./adapters/in/cli/cli.ts";
-import { memoryRoutes } from "./adapters/in/http/route.ts";
-import { MEMORY_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { MEMORY_CLI } from "./adapters/in/cli/memory.commands.ts";
+import { memoryRoutes } from "./adapters/in/http/memory.routes.ts";
+import { MEMORY_EXTERNAL } from "./adapters/in/mcp/memory.tools.ts";
+import { MEMORY_TOOLS } from "./adapters/in/turn/memory.tools.ts";
 import { MEMORY_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { SqliteNoteChangeRepository } from "./adapters/out/sqlite/sqlite-note-change.repository.ts";
-import { MEMORY_TOOLS } from "./adapters/in/turn/memory.tools.ts";
 import { ConfirmNoteChangeUseCase } from "./commands/confirm-note-change/confirm-note-change.use-case.ts";
 import { ForgetNoteUseCase } from "./commands/forget-note/forget-note.use-case.ts";
 import { ImportNotesUseCase } from "./commands/import-notes/import-notes.use-case.ts";

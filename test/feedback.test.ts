@@ -27,7 +27,12 @@ import { Harness, text, toolCall } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { approvalApi, taskPorts, withTasks } from "./support/tasks.ts";
+import {
+  approvalApi,
+  featuresApi,
+  taskPorts,
+  withTasks,
+} from "./support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 
@@ -546,6 +551,7 @@ describe("feedback confirm (ADR 0172)", () => {
         err: (l) => out.push(l),
         json: false,
         flags: {},
+        features: featuresApi({ store: h.store, project }),
         taskDeps: async () =>
           withTasks({
             clock: systemClock,

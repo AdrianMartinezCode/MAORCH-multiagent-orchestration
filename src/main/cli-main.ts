@@ -430,6 +430,12 @@ export async function main(
             // --fact is the gate command's, a list; features read single flags.
             flags: { ...values, fact: undefined },
             err: io.err,
+            features: featureUseCases({
+              store,
+              ...entities,
+              clock: systemClock,
+              ids: systemIds,
+            }),
             taskDeps: () =>
               taskDeps(
                 { store, tasks, approvals, externalCallers, entities },
