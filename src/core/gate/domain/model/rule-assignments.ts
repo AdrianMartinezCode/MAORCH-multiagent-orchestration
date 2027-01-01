@@ -5,6 +5,7 @@
 // the text is consulted, so a pasted value could append a loosening `rule/4` or
 // a `:-` directive. Pure: the adapter reads the files.
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
+import { isRecord } from "../../../shared/is-record.ts";
 
 export type ParamType = "name" | "agents" | "paths";
 export type Strength = "default" | "firm" | "invariant";
@@ -57,9 +58,6 @@ export function usesClause(a: RuleAssignment): string {
     : `uses(${rule}, ${a.strength}).`;
 }
 
-const isMapping = (v: unknown): v is Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v);
-
 /**
  * Checks each entry of a `rules:` list. Problems are collected, not thrown: an
  * entry with any problem gives no assignment, the others are still checked.
@@ -91,11 +89,11 @@ export function parseRuleAssignments(
     if (typeof item === "string") {
       rule = item;
       given = {};
-    } else if (isMapping(item) && Object.keys(item).length === 1) {
+    } else if (isRecord(item) && Object.keys(item).length === 1) {
       rule = Object.keys(item)[0] as string;
       const value = item[rule];
       if (value === null || value === undefined) given = {};
-      else if (isMapping(value)) given = value;
+      else if (isRecord(value)) given = value;
       else {
         bad(`${at}.${rule}`, "must be a mapping of the rule's parameters");
         continue;

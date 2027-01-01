@@ -16,7 +16,7 @@ export class SubscribeUseCase implements SubscribePort {
   constructor(
     private readonly subscriptions: Pick<
       SubscriptionRepository,
-      "state" | "list" | "subscribe" | "advance"
+      "state" | "list" | "start" | "save"
     >,
     private readonly checkTarget: CheckTargetPort,
     private readonly getLatestCursor: GetLatestCursorPort,
@@ -34,13 +34,15 @@ export class SubscribeUseCase implements SubscribePort {
         at: new Date(this.clock.now()).toISOString(),
       });
       const cursor = this.getLatestCursor.execute(new GetLatestCursorQuery());
-      const restarted = Subscription.restarted(
-        this.subscriptions.state(who),
-        this.subscriptions.list(who),
-        cursor,
-      );
-      if (restarted) this.subscriptions.advance(who, restarted);
-      return this.subscriptions.subscribe(who, subscription, cursor);
+      const state = this.subscriptions.state(who);
+      const followed = this.subscriptions.list(who);
+      const start = Subscription.startAt(state, followed, cursor);
+      if (start) {
+        this.subscriptions.start(who, start, subscription.createdAt);
+      }
+      const kept = Subscription.repeated(followed, subscription);
+      this.subscriptions.save(who, kept);
+      return kept;
     });
   }
 }

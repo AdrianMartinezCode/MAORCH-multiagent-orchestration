@@ -74,7 +74,9 @@ describe("auditing a decision with detail", () => {
       "tainted",
     ]);
     expect(row?.trace_id).toEqual(expect.any(Number));
-    expect(store.gateTraces.read(row?.trace_id as number)).toBe(TRACE);
+    expect(store.gateTraces.read(row?.trace_id as number)).toEqual(
+      JSON.parse(TRACE),
+    );
   });
 
   it("keeps the columns when there is no trace, with a null trace_id", () => {
@@ -121,7 +123,9 @@ describe("auditing a decision with detail", () => {
     );
     const [row] = rows();
     expect(row?.layer).toBe("team");
-    expect(store.gateTraces.read(row?.trace_id as number)).toBe(TRACE);
+    expect(store.gateTraces.read(row?.trace_id as number)).toEqual(
+      JSON.parse(TRACE),
+    );
   });
 
   it("keeps the audit row when the trace cannot be stored", () => {

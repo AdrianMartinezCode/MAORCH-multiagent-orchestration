@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
-import { Approval } from "../src/core/approval/domain/model/approval.ts";
+import type { Approval } from "../src/core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../src/core/approval/ports/out/approval.repository.ts";
 import { anApproval } from "./core/fakes/an-approval.ts";
 import { InMemoryApprovalRepository } from "./core/fakes/in-memory-approval.repository.ts";
@@ -227,7 +227,7 @@ describe.each(implementations)(
       });
     });
 
-    it("lists what a person rejected, in insertion order, as the entity says", () => {
+    it("lists every rejected one, dismissals included, in insertion order", () => {
       const rejected = (
         id: string,
         createdAt: string,
@@ -248,12 +248,15 @@ describe.each(implementations)(
       ];
       for (const a of all) approvals.add(a);
 
-      const listed = ids(approvals.rejectedByPerson());
-
-      expect(listed).toEqual(["by-human", "by-external", "by-me", "no-reason"]);
-      expect(listed).toEqual(
-        ids(all.filter((a) => Approval.rejectedByPerson(a))),
-      );
+      expect(ids(approvals.rejected())).toEqual([
+        "by-human",
+        "by-external",
+        "by-cancel",
+        "after",
+        "after-caps",
+        "by-me",
+        "no-reason",
+      ]);
     });
 
     describe("pendingFor", () => {

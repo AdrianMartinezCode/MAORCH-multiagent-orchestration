@@ -15,7 +15,7 @@ export const NOTICE_PREFIX = "[agentbus]";
 /** Longest the notices route waits, below an MCP or hook client's patience. */
 export const MAX_NOTICE_WAIT_SECONDS = 25;
 
-export type Notice = { line: string; wakes: boolean };
+export type Notice = { readonly line: string; readonly wakes: boolean };
 
 /** What a session has not been told yet, and where telling it leaves it. */
 export type PendingNotices = {

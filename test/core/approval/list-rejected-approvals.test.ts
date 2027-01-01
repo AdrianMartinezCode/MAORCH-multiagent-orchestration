@@ -15,6 +15,14 @@ describe("ListRejectedApprovalsUseCase", () => {
         decidedBy: "cancel",
       }),
     );
+    approvals.add(
+      anApproval({
+        id: "after",
+        status: "rejected",
+        reason: "dismissed after approval: x",
+      }),
+    );
+    approvals.add(anApproval({ id: "also-no", status: "rejected" }));
     approvals.add(anApproval({ id: "waiting" }));
     approvals.add(anApproval({ id: "yes", status: "approved" }));
 
@@ -22,6 +30,6 @@ describe("ListRejectedApprovalsUseCase", () => {
       new ListRejectedApprovalsQuery(),
     );
 
-    expect(listed.map((a) => a.id)).toEqual(["no"]);
+    expect(listed.map((a) => a.id)).toEqual(["no", "also-no"]);
   });
 });

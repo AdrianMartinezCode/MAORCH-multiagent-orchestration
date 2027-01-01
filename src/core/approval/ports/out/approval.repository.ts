@@ -15,8 +15,8 @@ export interface ApprovalRepository {
   open(): Approval[];
   /** The thread's `open` ones. */
   openOfThread(thread: string): Approval[];
-  /** The requests a person rejected: `Approval.rejectedByPerson`. */
-  rejectedByPerson(): Approval[];
+  /** Every rejected request, dismissals included. */
+  rejected(): Approval[];
   /** The thread's pending request for the agent and key. */
   pendingFor(agent: AgentId, thread: string, key: string): Approval | null;
   /** An approved, unused grant for the agent and key. */

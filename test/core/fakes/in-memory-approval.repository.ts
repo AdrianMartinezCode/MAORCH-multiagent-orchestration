@@ -1,4 +1,4 @@
-import { Approval } from "../../../src/core/approval/domain/model/approval.ts";
+import type { Approval } from "../../../src/core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../../../src/core/approval/ports/out/approval.repository.ts";
 
 const isOpen = (a: Approval) =>
@@ -46,8 +46,8 @@ export class InMemoryApprovalRepository implements ApprovalRepository {
     return this.oldestFirst((a) => a.thread === thread && isOpen(a));
   }
 
-  rejectedByPerson(): Approval[] {
-    return this.where(Approval.rejectedByPerson);
+  rejected(): Approval[] {
+    return this.where((a) => a.status === "rejected");
   }
 
   pendingFor(agent: string, thread: string, key: string): Approval | null {

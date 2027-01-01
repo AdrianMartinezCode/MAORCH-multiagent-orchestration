@@ -140,7 +140,7 @@ describe("gate trace", () => {
     const stored = traceId === null ? null : store.gateTraces.read(traceId);
     store.close();
     expect(stored).not.toBeNull();
-    expect(out).toBe(JSON.stringify(JSON.parse(String(stored)), null, 2));
+    expect(out).toBe(JSON.stringify(stored, null, 2));
   });
 
   it("words a missing decision and a trace that was not kept", async () => {

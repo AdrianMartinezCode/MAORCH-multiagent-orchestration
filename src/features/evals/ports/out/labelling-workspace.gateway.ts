@@ -1,16 +1,13 @@
 // The folder a labelling task works in. Evals asks through a port of its own:
-// it makes its task itself, with a root and a spec that it already holds.
-import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
+// it makes its task itself, with a root that it already holds.
 
 export interface LabellingWorkspaceGateway {
   /**
-   * The workspace the labeller's task gets: the repo top of `requested`, or
-   * none for the agent's default; an error when it cannot work there. A
-   * relative path is read from `root`.
+   * The top of the repo `path` is in, symlinks followed; an error when the
+   * folder is missing or not in a repo. A relative path is read from `root`.
    */
-  taskWorkspace(
+  repoTop(
     root: string,
-    target: AgentSpec,
-    requested: string | undefined,
-  ): { workspace?: string } | { error: string };
+    path: string,
+  ): { workspace: string } | { error: string };
 }

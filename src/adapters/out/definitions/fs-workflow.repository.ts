@@ -5,6 +5,7 @@ import type {
   WorkflowStep,
 } from "../../../core/workflow/domain/model/workflow-listing.ts";
 import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
+import { configRead } from "./config-read.ts";
 import { definitionFolders } from "./definition-folders.ts";
 import { listWorkflows } from "./workflow-listing.ts";
 import {
@@ -35,12 +36,12 @@ export class FsWorkflowRepository implements WorkflowRepository {
 
   workflow(dir: string): Workflow {
     const o = this.where.ownerOf(dir);
-    return loadWorkflow(dir, 1, o.agentsDir, o.scope);
+    return configRead(dir, () => loadWorkflow(dir, 1, o.agentsDir, o.scope));
   }
 
   workflowSteps(dir: string): WorkflowStep[] {
     const o = this.where.ownerOf(dir);
-    return workflowSteps(dir, o.agentsDir, o.scope);
+    return configRead(dir, () => workflowSteps(dir, o.agentsDir, o.scope));
   }
 
   workflowAt(dir: string, path: string, root: string): Workflow | undefined {

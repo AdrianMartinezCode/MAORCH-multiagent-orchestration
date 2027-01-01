@@ -139,7 +139,7 @@ From the audit at `6c25dfb5`. Slices 5 and 6 are merged first. Behaviour stays t
 **7b. Threads and loading** (`src/adapters/out/sqlite/queries/`, `src/core/message/domain`, `src/adapters/out/definitions`, `src/core/engine/after-turn.ts`)
 1. The title of a thread, whether it failed and whether it was stopped are functions of `core/message/domain/model/`. The reader gives them facts, read with as many queries as today and no message bodies beyond the first: the thread list of the live database (thousands of messages) must not get slower. Each rule gets a table test, and the existing ones stay.
 2. The header of a task's message and the pattern that recognises it sit together in `task-notice.ts`; the `Workflow: ` prefix is written once.
-3. An unreadable file of an agent's folder is an `AgentConfigError` from the loader, as a broken one is. `fs-agent.repository.ts` and `loadable` catch that class alone, so one bad folder still hides only its agent and a bug is no longer hidden. `after-turn.ts` prints what it catches, since the turn has ended.
+3. An unreadable file of an agent's folder is an `AgentConfigError` from the loader, as a broken one is. `configRead` of `definitions/config-read.ts` does this for workflows already: use it. `fs-agent.repository.ts` and `loadable` catch that class alone, so one bad folder still hides only its agent and a bug is no longer hidden. `after-turn.ts` prints what it catches, since the turn has ended.
 
 Left as it is, and said in the final report: `when-free.ts` knows the code `SQLITE_BUSY`.
 

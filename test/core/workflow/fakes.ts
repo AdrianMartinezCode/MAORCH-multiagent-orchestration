@@ -1,6 +1,7 @@
 // Small typed fakes for the workflow use cases: tasks and workflow folders in memory.
 
 import { vi } from "vitest";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { ListSubtasksPort } from "../../../src/core/task/ports/in/list-subtasks.port.ts";
 import type { ListWorkflowTasksPort } from "../../../src/core/task/ports/in/list-workflow-tasks.port.ts";
@@ -124,7 +125,7 @@ export const fakeWorkflows = (
 ) => {
   const load = (dir: string): Workflow => {
     const wf = loaded.find((w) => w.dir === dir);
-    if (!wf) throw new Error(`cannot load ${dir}`);
+    if (!wf) throw new AgentConfigError(dir, null, "cannot load");
     return wf;
   };
   return {

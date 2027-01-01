@@ -6,7 +6,6 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import { worksInFolder } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { TaskWorkspaceGateway } from "../../../core/task/ports/out/task-workspace.gateway.ts";
 
 /** `~/x` from the home folder, an absolute path as is, anything else from `root`. */
@@ -31,27 +30,13 @@ export const workspaceRoots = (spec: AgentSpec): string[] => [
 ];
 
 /**
- * The workspace a new task for `target` gets: the named folder's repo top,
- * or none for the agent's default. An error when the folder is missing or
- * not in a repo, the agent does not work in folders, or it has no default
- * and none is named.
+ * The top of the repo `requested` is in, symlinks followed. An error when the
+ * folder is missing or not in a repo.
  */
-export function taskWorkspace(
+export function repoTop(
   root: string,
-  target: AgentSpec,
-  requested: string | undefined,
-): { workspace?: string } | { error: string } {
-  if (requested === undefined) {
-    if (worksInFolder(target.route) && !target.workspace) {
-      return {
-        error: `agent '${target.id}' has no default workspace; name one of its workspaces`,
-      };
-    }
-    return {};
-  }
-  if (!worksInFolder(target.route)) {
-    return { error: `agent '${target.id}' does not work in a folder` };
-  }
+  requested: string,
+): { workspace: string } | { error: string } {
   const path = projectPath(root, requested);
   if (!existsSync(path)) return { error: `workspace ${path} does not exist` };
   try {
@@ -69,7 +54,7 @@ export function taskWorkspace(
 /** The `TaskWorkspaceGateway` port over the git on this machine. */
 export class GitWorkspaceGateway implements TaskWorkspaceGateway {
   // A property of its own, so that a spread of the gateway keeps it.
-  readonly taskWorkspace = taskWorkspace;
+  readonly repoTop = repoTop;
 }
 
 export const gitWorkspace = new GitWorkspaceGateway();

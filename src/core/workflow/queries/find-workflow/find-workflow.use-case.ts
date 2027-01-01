@@ -1,3 +1,4 @@
+import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
 import { ListSubtasksQuery } from "../../../task/queries/list-subtasks/list-subtasks.query.ts";
@@ -73,7 +74,8 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
     let count = 0;
     try {
       count = this.workflows.workflowSteps(dir).length;
-    } catch {
+    } catch (err) {
+      if (!(err instanceof AgentConfigError)) throw err;
       // A broken folder has no steps; the page shows its errors.
     }
     return runs.map(({ task: t }) => {

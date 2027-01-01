@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { taskWorkspace } from "../src/adapters/out/git/git-workspace.gateway.ts";
 import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -41,6 +40,7 @@ import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { taskWorkspace } from "./support/task-workspace.ts";
 import { withTasks } from "./support/tasks.ts";
 
 let root: string;

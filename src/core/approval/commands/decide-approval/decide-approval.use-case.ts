@@ -13,9 +13,9 @@ import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ApprovalNotFoundError } from "../../domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../domain/errors/approval-stale.error.ts";
-import { ApprovalsNotGrantedError } from "../../domain/errors/approvals-not-granted.error.ts";
 import { PendingApprovalNotFoundError } from "../../domain/errors/pending-approval-not-found.error.ts";
 import { Approval } from "../../domain/model/approval.ts";
+import { requireApprovalGrant } from "../../domain/model/approval-grant.ts";
 import type { CheckApprovalGrantPort } from "../../ports/in/check-approval-grant.port.ts";
 import type {
   DecideApprovalPort,
@@ -59,9 +59,10 @@ export class DecideApprovalUseCase implements DecideApprovalPort {
   /** An outside caller decides only with a grant, and only what it is shown (ADR 0093). */
   private checkOutside(caller: Caller, id: string): void {
     if (caller === "human") return;
-    if (!this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller))) {
-      throw new ApprovalsNotGrantedError(caller);
-    }
+    requireApprovalGrant(
+      caller,
+      this.checkApprovalGrant.execute(new CheckApprovalGrantQuery(caller)),
+    );
     const shown = this.listApprovals.execute(new ListApprovalsQuery(caller));
     if (!shown.some((a) => a.id === id)) {
       throw new PendingApprovalNotFoundError(id);
