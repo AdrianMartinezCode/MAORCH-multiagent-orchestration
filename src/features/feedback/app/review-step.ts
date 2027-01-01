@@ -16,7 +16,7 @@ import type {
 import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Topic } from "../../memory/domain/model/topic.ts";
-import { memoryDir } from "../../memory/domain/model/topic-name.ts";
+import { ListScopeTopicsQuery } from "../../memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import type { Feedback } from "../domain/model/feedback.ts";
 import { type NoteReview, reviewInput } from "../domain/model/note-review.ts";
 import {
@@ -114,7 +114,7 @@ async function review(
     }
     text = hit;
     // Another fragment of the same note has another key: one card is enough.
-    const dir = dirOf(ctx, spec, feedback, action.scope);
+    const dir = notesOf(ctx, spec, feedback, action.scope).folder;
     const card = cards.find((a) => {
       if (a.action !== "amend_memory") return false;
       const asked = a.args as Omit<AmendMemory, "kind">;
@@ -127,7 +127,7 @@ async function review(
         asked.topic === action.topic &&
         // Project notes are per project: the same text elsewhere is another note.
         other !== null &&
-        dirOf(ctx, spec, other, asked.scope) === dir &&
+        notesOf(ctx, spec, other, asked.scope).folder === dir &&
         theirs.length === 1 &&
         theirs[0] === hit
       );
@@ -250,8 +250,8 @@ async function review(
   await next();
 }
 
-/** The rated agent's folder for the scope, in the rated task's project. */
-function dirOf(
+/** The rated agent's notes of the scope, in the rated task's project. */
+function notesOf(
   ctx: ChainContext,
   spec: AgentSpec,
   feedback: Feedback,
@@ -260,10 +260,13 @@ function dirOf(
   const { store } = ctx;
   const thread =
     store.tasks.get(feedback.taskId)?.thread ?? `task:${feedback.taskId}`;
-  return ctx.features.memory.topics.scopeDir(
-    memoryDir(ctx.agent.memoryRoot, feedback.agent),
-    repoOf(store, spec, thread),
-    scope,
+  return ctx.features.memory.listScopeTopics.execute(
+    new ListScopeTopicsQuery(
+      feedback.agent,
+      ctx.agent.memoryRoot,
+      repoOf(store, spec, thread),
+      scope,
+    ),
   );
 }
 
@@ -274,6 +277,6 @@ const topicOf = (
   feedback: Feedback,
   action: AmendMemory,
 ): Topic | undefined =>
-  ctx.features.memory.topics
-    .listTopics(dirOf(ctx, spec, feedback, action.scope))
-    .find((t) => t.name === action.topic);
+  notesOf(ctx, spec, feedback, action.scope).topics.find(
+    (t) => t.name === action.topic,
+  );

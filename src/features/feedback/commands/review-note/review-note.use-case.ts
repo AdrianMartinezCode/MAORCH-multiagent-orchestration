@@ -21,7 +21,11 @@ import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thr
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import type { Topic } from "../../../memory/domain/model/topic.ts";
-import { memoryDir } from "../../../memory/domain/model/topic-name.ts";
+import type {
+  ListScopeTopicsPort,
+  ScopeTopics,
+} from "../../../memory/ports/in/list-scope-topics.port.ts";
+import { ListScopeTopicsQuery } from "../../../memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import type { Feedback } from "../../domain/model/feedback.ts";
 import {
   type NoteReview,
@@ -41,7 +45,6 @@ import type {
 } from "../../ports/in/review-note.port.ts";
 import type { FeedbackRepository } from "../../ports/out/feedback.repository.ts";
 import type { NoteReviewerGateway } from "../../ports/out/note-reviewer.gateway.ts";
-import type { RatedTopicsReader } from "../../ports/out/rated-topics.reader.ts";
 import type { ReviewNoteCommand } from "./review-note.command.ts";
 
 /** The rated agent, and where its notes for the rated task are. */
@@ -64,7 +67,7 @@ export class ReviewNoteUseCase implements ReviewNotePort {
     private readonly findThreadTask: FindThreadTaskPort,
     private readonly findTaskChain: FindTaskChainPort,
     private readonly chargeTask: ChargeTaskPort,
-    private readonly topics: RatedTopicsReader,
+    private readonly listScopeTopics: ListScopeTopicsPort,
     /** With none, every note goes to the human. */
     private readonly reviewer: NoteReviewerGateway | undefined,
     private readonly unitOfWork: UnitOfWork,
@@ -212,8 +215,8 @@ export class ReviewNoteUseCase implements ReviewNotePort {
     action: AmendMemory,
     hit: string,
   ): Approval | undefined {
-    const topic = this.topicOf(rated, feedback, action);
-    const dir = this.dirOf(rated, feedback, action.scope);
+    const { folder, topics } = this.notesOf(rated, feedback, action.scope);
+    const topic = topics.find((t) => t.name === action.topic);
     return cards.find((card) => {
       const { op, agent, scope, feedbackId, note } = card.args;
       if (
@@ -232,7 +235,7 @@ export class ReviewNoteUseCase implements ReviewNotePort {
       // Project notes are per project: the same text elsewhere is another note.
       return (
         other !== null &&
-        this.dirOf(rated, other, action.scope) === dir &&
+        this.notesOf(rated, other, action.scope).folder === folder &&
         theirs.length === 1 &&
         theirs[0] === hit
       );
@@ -243,19 +246,22 @@ export class ReviewNoteUseCase implements ReviewNotePort {
     return this.findTaskChain.execute(new FindTaskChainQuery(id))[0];
   }
 
-  /** The rated agent's folder for the scope, in the rated task's project. */
-  private dirOf(
+  /** The rated agent's notes of the scope, in the rated task's project. */
+  private notesOf(
     { spec, memoryRoot }: Rated,
     feedback: Feedback,
     scope: AmendMemory["scope"],
-  ): string | null {
+  ): ScopeTopics {
     const thread =
       this.taskOf(feedback.taskId)?.thread ?? `task:${feedback.taskId}`;
     const task = this.findThreadTask.execute(new FindThreadTaskQuery(thread));
-    return this.topics.scopeDir(
-      memoryDir(memoryRoot, feedback.agent),
-      workspaceOf(task, spec)?.repo ?? null,
-      scope,
+    return this.listScopeTopics.execute(
+      new ListScopeTopicsQuery(
+        feedback.agent,
+        memoryRoot,
+        workspaceOf(task, spec)?.repo ?? null,
+        scope,
+      ),
     );
   }
 
@@ -265,8 +271,8 @@ export class ReviewNoteUseCase implements ReviewNotePort {
     feedback: Feedback,
     action: AmendMemory,
   ): Topic | undefined {
-    return this.topics
-      .listTopics(this.dirOf(rated, feedback, action.scope))
-      .find((t) => t.name === action.topic);
+    return this.notesOf(rated, feedback, action.scope).topics.find(
+      (t) => t.name === action.topic,
+    );
   }
 }

@@ -23,7 +23,7 @@ import { ForgetNoteCommand } from "../../memory/commands/forget-note/forget-note
 import { RememberNoteCommand } from "../../memory/commands/remember-note/remember-note.command.ts";
 import type { MemoryTurn } from "../../memory/domain/model/memory-turn.ts";
 import type { MemoryScope } from "../../memory/domain/model/topic.ts";
-import { memoryDir } from "../../memory/domain/model/topic-name.ts";
+import { ListScopeTopicsQuery } from "../../memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import type { FeatureUseCases } from "../../types.ts";
 import type { Feedback } from "../domain/model/feedback.ts";
 import { resolutionOf, statusOf } from "../domain/model/feedback-draft.ts";
@@ -55,7 +55,7 @@ export type CurateContext = {
   /** Reads and writes the rated agent's notes. */
   memory: Pick<
     FeatureUseCases["memory"],
-    "rememberNote" | "forgetNote" | "topics"
+    "rememberNote" | "forgetNote" | "listScopeTopics"
   >;
   /** The time each recorded action carries. */
   clock: Pick<Clock, "now">;
@@ -136,13 +136,15 @@ function details(f: Feedback, ctx: CurateContext) {
     ? store.tasks.events(task.id, 0, 100_000).slice(-DETAIL_EVENTS)
     : [];
   const spec = ctx.agents.find.execute(new FindAgentQuery(f.agent));
-  const mem = memoryDir(ctx.memoryRoot, f.agent);
   const repo = spec
     ? repoOf(store, spec, task?.thread ?? `task:${f.taskId}`)
     : null;
-  const notes = ctx.memory.topics;
   const topics = (scope: MemoryScope) =>
-    notes.listTopics(notes.scopeDir(mem, repo, scope)).map(shownTopic);
+    ctx.memory.listScopeTopics
+      .execute(
+        new ListScopeTopicsQuery(f.agent, ctx.memoryRoot, repo, scope),
+      )
+      .topics.map(shownTopic);
   return {
     feedback: feedbackView(store, f),
     task: task
