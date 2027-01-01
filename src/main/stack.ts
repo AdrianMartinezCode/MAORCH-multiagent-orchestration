@@ -63,11 +63,7 @@ import {
   gateModule,
   gateQueriesModule,
 } from "./gate.module.ts";
-import {
-  antigravityRunnerModule,
-  claudeCliRunnerModule,
-  claudeSdkRunnerModule,
-} from "./headless-runners.module.ts";
+import { headlessRunnersModule } from "./headless-runners.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
@@ -350,17 +346,21 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     clock,
     events,
   });
-  const headless = { store, tasks: runnerTasks, turns, clock, events };
   const claudeSettings = { port, ...opts.claude, worktreesDir };
   // One runner per runner kind (ADR 0081).
   const runners: Record<RunnerName, AgentRunner> = {
     native,
-    ...claudeCliRunnerModule(headless, claudeSettings),
-    ...antigravityRunnerModule(headless, {
-      port,
-      ...opts.antigravity,
-      worktreesDir,
-    }),
+    ...headlessRunnersModule(
+      { store, tasks: runnerTasks, turns, ...toolUse, clock, events },
+      {
+        claudeCli: claudeSettings,
+        claudeSdk: {
+          ...claudeSettings,
+          ...(opts.query && { query: opts.query }),
+        },
+        antigravity: { port, ...opts.antigravity, worktreesDir },
+      },
+    ),
     ...codeRunnerModule({
       store,
       tasks: runnerTasks,
@@ -368,10 +368,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ids,
       clock,
     }),
-    ...claudeSdkRunnerModule(
-      { ...headless, ...toolUse },
-      { ...claudeSettings, ...(opts.query && { query: opts.query }) },
-    ),
   };
   // Read on every call, so an edited agent.md applies at the next one.
   const specs = () =>

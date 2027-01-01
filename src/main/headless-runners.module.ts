@@ -39,6 +39,22 @@ export type ClaudeRunnerModuleDeps = HeadlessRunnerModuleDeps & {
   tasks: { chargeTask: ChargeTaskPort };
 };
 
+/** The three runners, for the server; a test builds the one it needs. */
+export function headlessRunnersModule(
+  d: ClaudeRunnerModuleDeps & { decideToolUse: DecideToolUsePort },
+  settings: {
+    claudeCli: ClaudeCliSettings;
+    claudeSdk: ClaudeSdkSettings;
+    antigravity: AntigravitySettings;
+  },
+): Record<"claude-cli" | "claude-sdk" | "antigravity-cli", AgentRunner> {
+  return {
+    ...claudeCliRunnerModule(d, settings.claudeCli),
+    ...claudeSdkRunnerModule(d, settings.claudeSdk),
+    ...antigravityRunnerModule(d, settings.antigravity),
+  };
+}
+
 /** The runner of `runner: claude-cli` agents. */
 export function claudeCliRunnerModule(
   d: ClaudeRunnerModuleDeps,
