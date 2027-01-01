@@ -16,6 +16,7 @@ import type {
   CommitRepositories,
   FeatureToolRepositories,
 } from "../../engine/tool-call/tool-call-context.ts";
+import { buildContext, HISTORY_LIMIT } from "../../engine/turn-context.ts";
 import { whenFree } from "../../engine/when-free.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
@@ -35,7 +36,6 @@ import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.c
 import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
 import { MetricsTracker } from "../../turn/domain/model/metrics-tracker.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
-import { buildContext, HISTORY_LIMIT } from "../context.ts";
 
 /** Model rounds per turn before the loop stops calling tools. */
 export const MAX_TOOL_ROUNDS = 5;

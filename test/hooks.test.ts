@@ -9,7 +9,7 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { buildContext } from "../src/core/app/context.ts";
+import { buildContext } from "../src/core/engine/turn-context.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";

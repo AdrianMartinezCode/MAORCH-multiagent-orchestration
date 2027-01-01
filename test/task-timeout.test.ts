@@ -22,6 +22,7 @@ const feedSince = (store: Store, caller: Caller, cursor: number) =>
   );
 
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import { Task } from "../src/core/task/domain/model/task.ts";
 import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
 import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
@@ -39,10 +40,14 @@ afterEach(() => h.cleanup());
 
 const TIMEOUT = "claude timed out after 900000 ms";
 
-/** The runner's resume note, read from the module the feature adds. */
+/** The resume note a runner would give, from the task's events. */
 async function noteFor(message: Message) {
-  const { resumeNote } = await import("../src/core/app/task-timeout.ts");
-  return resumeNote(h.store, message);
+  const { resumeNote } = await import(
+    "../src/core/task/domain/model/task-timeout.ts"
+  );
+  const id = Task.idOf(message.thread);
+  const timeouts = id ? h.store.tasks.eventsOfType(id, "run.timeout") : [];
+  return resumeNote(timeouts, message.id);
 }
 
 type Step = (message: Message) => TurnResult;

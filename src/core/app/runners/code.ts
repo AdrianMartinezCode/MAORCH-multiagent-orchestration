@@ -19,6 +19,7 @@ import type {
   CommitRepositories,
   FeatureToolRepositories,
 } from "../../engine/tool-call/tool-call-context.ts";
+import { HISTORY_LIMIT } from "../../engine/turn-context.ts";
 import { whenFree } from "../../engine/when-free.ts";
 import type { Message } from "../../message/domain/model/message.ts";
 import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
@@ -29,7 +30,6 @@ import type { EventPublisher } from "../../shared/event.publisher.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../turn/ports/out/agent.runner.ts";
-import { HISTORY_LIMIT } from "../context.ts";
 
 export type CodeRunnerDeps = {
   store: CommitRepositories &

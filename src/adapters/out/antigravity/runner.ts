@@ -4,7 +4,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
@@ -14,6 +13,11 @@ import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-
 import { whenFree } from "../../../core/engine/when-free.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import {
+  resumeNote,
+  withNote,
+} from "../../../core/task/domain/model/task-timeout.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import { withTurnContext } from "../../../features/context.ts";
@@ -137,6 +141,10 @@ export class AntigravityRunner implements AgentRunner {
       });
       let stopSampling = () => {};
       const bin = this.deps.bin ?? "agy";
+      const taskId = Task.idOf(message.thread);
+      const timeouts = taskId
+        ? store.tasks.eventsOfType(taskId, "run.timeout")
+        : [];
       const exit = await runProcess({
         bin,
         args: antigravityArgs({
@@ -148,7 +156,7 @@ export class AntigravityRunner implements AgentRunner {
         env: antigravityEnv(env, turn.token),
         input: antigravityInput(
           withNote(
-            resumeNote(store, message),
+            resumeNote(timeouts, message.id),
             antigravityPrompt(
               message,
               !session || changed ? { system, changed } : undefined,
