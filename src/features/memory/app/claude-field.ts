@@ -1,5 +1,11 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
+import { claudeMemory } from "../domain/model/claude-memory.ts";
+
+export {
+  type ClaudeMemorySpec,
+  claudeMemory,
+} from "../domain/model/claude-memory.ts";
 
 /** `claude_memory: read` shows the human's Claude Code notes for the turn's project (ADR 0151). */
 export const CLAUDE_MEMORY: FieldSpec = {
@@ -7,13 +13,6 @@ export const CLAUDE_MEMORY: FieldSpec = {
   type: "string",
   specKey: "claudeMemory",
 };
-
-/** A spec with the key this feature sets. */
-export type ClaudeMemorySpec = AgentSpec & { claudeMemory?: string };
-
-/** Whether the agent has `claude_memory: read`; any other value is off. */
-export const claudeMemory = (spec: AgentSpec): boolean =>
-  (spec as ClaudeMemorySpec).claudeMemory === "read";
 
 /** `claude_memory(Agent, read)` for an agent with the key set to `read`. */
 export const claudeMemoryFacts = (spec: AgentSpec): Fact[] =>

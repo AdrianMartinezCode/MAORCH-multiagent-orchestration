@@ -1,6 +1,7 @@
 // What moving the old MEMORY.md into scoped topics does (ADR 0125): the repos a
 // line may name, where each line goes, and whether any was lost.
 import { resolve } from "node:path";
+import type { AgentListing } from "../../../../core/agent/domain/model/agent-listing.ts";
 import { legacyLines, type Topic } from "./topic.ts";
 import { sanitizeKey } from "./topic-name.ts";
 
@@ -21,6 +22,21 @@ export function repoPaths(workspaces: (string | null | undefined)[]): string[] {
   for (const w of workspaces) if (w) paths.add(resolve(w));
   return [...paths];
 }
+
+/**
+ * Every task workspace and agent workspace. A plugin agent's workspace names no
+ * repo here.
+ */
+export const knownRepos = (
+  tasks: readonly { workspace?: string | null | undefined }[],
+  agents: readonly AgentListing[],
+): string[] =>
+  repoPaths([
+    ...tasks.map((t) => t.workspace),
+    ...agents.flatMap((a) =>
+      a.pluginId === undefined && a.spec ? [a.spec.workspace] : [],
+    ),
+  ]);
 
 /**
  * Key → repo path. A key that stands for two paths is left out, so its notes

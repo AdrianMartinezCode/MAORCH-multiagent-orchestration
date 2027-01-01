@@ -1,0 +1,54 @@
+// Every agent's memory and the human's Claude Code notes, grouped by project
+// (ADR 0151). Reads only.
+
+import { resolve } from "node:path";
+import type { ListAgentListingsPort } from "../../../../core/agent/ports/in/list-agent-listings.port.ts";
+import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
+import type { ListRecentTasksPort } from "../../../../core/task/ports/in/list-recent-tasks.port.ts";
+import { ListRecentTasksQuery } from "../../../../core/task/queries/list-recent-tasks/list-recent-tasks.query.ts";
+import { knownRepos } from "../../domain/model/memory-import.ts";
+import {
+  groupOverview,
+  type MemoryOverview,
+} from "../../domain/model/memory-overview.ts";
+import type { GetAgentMemoryPort } from "../../ports/in/get-agent-memory.port.ts";
+import type { GetMemoryOverviewPort } from "../../ports/in/get-memory-overview.port.ts";
+import type { PersonalNotesReader } from "../../ports/out/personal-notes.reader.ts";
+import { GetAgentMemoryQuery } from "../get-agent-memory/get-agent-memory.query.ts";
+import type { GetMemoryOverviewQuery } from "./get-memory-overview.query.ts";
+
+/** More than any server has: every task's workspace names a repo. */
+const MANY_TASKS = 1_000_000;
+
+export class GetMemoryOverviewUseCase implements GetMemoryOverviewPort {
+  constructor(
+    private readonly getAgentMemory: GetAgentMemoryPort,
+    private readonly personalNotes: Pick<
+      PersonalNotesReader,
+      "projectsDir" | "notesFor"
+    >,
+    private readonly listAgentListings: ListAgentListingsPort,
+    private readonly listRecentTasks: ListRecentTasksPort,
+  ) {}
+
+  execute({ memoryRoot }: GetMemoryOverviewQuery): MemoryOverview {
+    const root = resolve(memoryRoot);
+    // Core and plugin agents: a plugin agent's notes show under its qualified id (ADR 0158).
+    const agents = this.listAgentListings.execute(new ListAgentListingsQuery());
+    const tasks = this.listRecentTasks.execute(
+      new ListRecentTasksQuery(MANY_TASKS),
+    );
+    return groupOverview({
+      root,
+      claudeDir: this.personalNotes.projectsDir,
+      agents: agents.map((a) => ({
+        id: a.id,
+        view: this.getAgentMemory.execute(
+          new GetAgentMemoryQuery(root, a.id, a.dir),
+        ),
+      })),
+      repos: knownRepos(tasks, agents),
+      notesFor: (repo) => this.personalNotes.notesFor(repo),
+    });
+  }
+}

@@ -1,4 +1,5 @@
 // An agent's notes on one topic (ADR 0125).
+import { NoProjectError } from "../errors/no-project.error.ts";
 
 export type Topic = {
   name: string;
@@ -23,6 +24,12 @@ export type ProjectFolder = {
 };
 
 const TAG = /\s*<!-- msg:[^>]*-->\s*$/;
+
+/** The scope folder; a project scope with no project has none. */
+export function requiredDir(dir: string | null): string {
+  if (dir === null) throw new NoProjectError();
+  return dir;
+}
 
 /** A note without its msg tag. */
 export const noteText = (note: string) => note.replace(TAG, "").trim();
@@ -66,4 +73,23 @@ export function removeNote(
         : topic,
     hits: hits.map(noteText),
   };
+}
+
+/**
+ * The topic with that stored line given a new text, its msg tag kept, or
+ * without it when `text` is null. Null when another note already says `text`.
+ */
+export function rewriteNote(
+  topic: Topic,
+  line: string,
+  text: string | null,
+): Topic | null {
+  const at = topic.notes.indexOf(line);
+  if (text === null) {
+    return { ...topic, notes: topic.notes.toSpliced(at, 1) };
+  }
+  if (topic.notes.some((n) => noteText(n) === text)) return null;
+  const tag = TAG.exec(line)?.[0].trim();
+  const next = tag ? `${text} ${tag}` : text;
+  return { ...topic, notes: topic.notes.with(at, next) };
 }
