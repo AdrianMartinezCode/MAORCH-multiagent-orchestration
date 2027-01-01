@@ -278,7 +278,7 @@ A third route, `antigravity` (`runner: antigravity-cli`, [ADR 0181](decisions/01
 ```ts
 interface ModelGateway {
   id: string;
-  complete(req: TurnRequest): AsyncIterable<TurnEvent>;
+  complete(req: ModelRequest): AsyncIterable<ModelEvent>;
   cost(usage: Usage): number;
 }
 ```
