@@ -1,7 +1,6 @@
 // A claude-code agent's turn through the Agent SDK's query() (ADR 0068):
 // the same worktree, session, prompt, agentbus and gate as the CLI runner,
 // with the gate as an in-process PreToolUse callback and a budget per run.
-import { createHash } from "node:crypto";
 import {
   type HookCallback,
   type HookJSONOutput,
@@ -12,7 +11,6 @@ import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
@@ -22,23 +20,29 @@ import type {
 } from "../../../core/engine/entity-use-cases.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
-import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import { whenFree } from "../../../core/engine/when-free.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
-import {
-  resumeNote,
-  withNote,
-} from "../../../core/task/domain/model/task-timeout.ts";
+import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { claudeCapabilityServers } from "../capabilities/registry.ts";
+import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
+import { errorMessage } from "../headless/error-message.ts";
+import { promptHashOf } from "../headless/prompt-hash.ts";
+import { resumeNoteFor } from "../headless/resume-note.ts";
+import {
+  clearSession,
+  commitOpenTurn,
+  failTurn,
+  releaseOpenTurn,
+} from "../headless/turn-end.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
 import { systemClock } from "../system/clock.ts";
 import {
@@ -48,7 +52,7 @@ import {
   claudeSystemPrompt,
 } from "./args.ts";
 import { toPreToolUseReply } from "./pre-tool-use.mapper.ts";
-import { type ClaudeStore, DEFAULT_TIMEOUT_MS } from "./runner.ts";
+import type { ClaudeStore } from "./runner.ts";
 import { claudeSkillPlugins } from "./skill-plugins.ts";
 import { parseMessage, REFUSED } from "./stream.ts";
 import { type ClaudeResult, TurnStream } from "./turn-stream.ts";
@@ -95,12 +99,6 @@ export const budgetNote = (budget: number) =>
 /** Sent when a task's run hits its soft limit (ADR 0079). */
 export const WRAP_UP_PROMPT =
   "[runtime] This task's budget is nearly spent. Start no new searches, subagents or other new work. Finish now with what you already have: write your result, and say clearly what is missing or unchecked.";
-
-const sha256 = (text: string) =>
-  createHash("sha256").update(text).digest("hex");
-
-const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -294,7 +292,7 @@ export class ClaudeSdkRunner implements AgentRunner {
       const open = this.deps.turns.open({ agent, message, workdir });
       turn = open;
       const system = claudeSystemPrompt(spec, workdir);
-      const promptHash = sha256(system);
+      const promptHash = promptHashOf(system);
       const session = this.deps.store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
       const events = new TurnStream(
@@ -357,13 +355,9 @@ export class ClaudeSdkRunner implements AgentRunner {
       // A task's run stops at a soft limit, then gets the rest of its budget
       // to finish with what it has (ADR 0079).
       const soft = budget === undefined ? undefined : softBudget(budget);
-      const taskId = Task.idOf(message.thread);
-      const timeouts = taskId
-        ? this.deps.store.tasks.eventsOfType(taskId, "run.timeout")
-        : [];
       await runQuery(
         withNote(
-          resumeNote(timeouts, message.id),
+          resumeNoteFor(this.deps.store.tasks, message),
           budget === undefined ? prompt : `${budgetNote(budget)}\n\n${prompt}`,
         ),
         session?.id ?? null,
@@ -383,21 +377,12 @@ export class ClaudeSdkRunner implements AgentRunner {
       const metrics = events.finish();
       const { result } = events;
       if (!stopped && thrown === undefined && result?.success) {
-        const commit = {
-          trigger: message,
+        await commitOpenTurn(this.deps.tasks.commitTurn, systemClock, open, {
           agent: spec.id,
           output: result.text,
-          toolCalls: open.toolCalls,
-          outgoing: open.outgoing,
-          questions: open.questions,
-          taskOps: open.taskOps,
-          steps: open.steps,
           metrics,
           chargedUsd: events.chargedUsd,
-        };
-        await whenFree(systemClock, "commit turn", () =>
-          this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
-        );
+        });
         await whenFree(systemClock, "save session", () => events.saveTotals());
         return { status: "done", output: result.text };
       }
@@ -405,27 +390,28 @@ export class ClaudeSdkRunner implements AgentRunner {
       const error = failure(stopped, thrown, result);
       if (result?.reason === BUDGET_SPENT || result?.reason === REFUSED) {
         // Retrying would spend more of a budget that is gone, or be refused again.
-        await whenFree(systemClock, "fail turn", () =>
-          this.deps.store.fail(message.id, error),
-        );
-        return { status: "failed", error };
+        return await failTurn(this.deps.store, systemClock, message.id, error);
       }
       if (session && error.includes(MISSING_SESSION)) {
-        await whenFree(systemClock, "clear session", () =>
-          this.deps.store.sessions.clear(spec.id, message.thread),
-        );
+        const { sessions } = this.deps.store;
+        await clearSession(sessions, systemClock, spec.id, message.thread);
       }
-      return await whenFree(systemClock, "release turn", () =>
-        this.deps.tasks.releaseTurn.execute(
-          new ReleaseTurnCommand(message, error, timedOut),
-        ),
+      const { releaseTurn } = this.deps.tasks;
+      return await releaseOpenTurn(
+        releaseTurn,
+        systemClock,
+        message,
+        error,
+        timedOut,
       );
     } catch (err) {
       await charge();
-      return await whenFree(systemClock, "release turn", () =>
-        this.deps.tasks.releaseTurn.execute(
-          new ReleaseTurnCommand(message, errorMessage(err), timedOut),
-        ),
+      return await releaseOpenTurn(
+        this.deps.tasks.releaseTurn,
+        systemClock,
+        message,
+        errorMessage(err),
+        timedOut,
       );
     } finally {
       clearTimeout(timer);

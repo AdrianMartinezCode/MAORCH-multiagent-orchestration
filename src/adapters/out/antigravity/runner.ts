@@ -1,29 +1,31 @@
-import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
-import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
-import { whenFree } from "../../../core/engine/when-free.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import {
-  resumeNote,
-  withNote,
-} from "../../../core/task/domain/model/task-timeout.ts";
+import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import { withTurnContext } from "../../../features/context.ts";
-import { type ClaudeStore, DEFAULT_TIMEOUT_MS } from "../claude/runner.ts";
+import type { ClaudeStore } from "../claude/runner.ts";
+import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
+import { errorMessage } from "../headless/error-message.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
+import { promptHashOf } from "../headless/prompt-hash.ts";
+import { resumeNoteFor } from "../headless/resume-note.ts";
 import { sampleProcess } from "../headless/sample.ts";
+import {
+  clearSession,
+  commitOpenTurn,
+  failTurn,
+  releaseOpenTurn,
+} from "../headless/turn-end.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
 import { systemClock } from "../system/clock.ts";
 import {
@@ -64,12 +66,6 @@ export type AntigravityRunnerDeps = {
   home?: string;
   toolWaitMs?: number;
 };
-
-const sha256 = (text: string) =>
-  createHash("sha256").update(text).digest("hex");
-
-const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
 
 /**
  * A config file agy would load beside ours. Its hook runs too, and can let a
@@ -130,7 +126,7 @@ export class AntigravityRunner implements AgentRunner {
       await this.preflight(turn, files, signal);
 
       const system = antigravitySystemPrompt(spec, workdir);
-      const promptHash = sha256(system);
+      const promptHash = promptHashOf(system);
       const session = store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
       const stream = new AgyTurnStream(turn, this.deps, {
@@ -141,10 +137,6 @@ export class AntigravityRunner implements AgentRunner {
       });
       let stopSampling = () => {};
       const bin = this.deps.bin ?? "agy";
-      const taskId = Task.idOf(message.thread);
-      const timeouts = taskId
-        ? store.tasks.eventsOfType(taskId, "run.timeout")
-        : [];
       const exit = await runProcess({
         bin,
         args: antigravityArgs({
@@ -156,7 +148,7 @@ export class AntigravityRunner implements AgentRunner {
         env: antigravityEnv(env, turn.token),
         input: antigravityInput(
           withNote(
-            resumeNote(timeouts, message.id),
+            resumeNoteFor(store.tasks, message),
             antigravityPrompt(
               message,
               !session || changed ? { system, changed } : undefined,
@@ -187,20 +179,11 @@ export class AntigravityRunner implements AgentRunner {
           turn.outgoing.length + turn.questions.length + turn.taskOps.length;
         // agy reports a refused tool turn as an empty success.
         if (result.response.trim() || (held && !exit.stderr)) {
-          const commit = {
-            trigger: message,
+          await commitOpenTurn(this.deps.tasks.commitTurn, systemClock, turn, {
             agent: spec.id,
             output: result.response,
-            toolCalls: turn.toolCalls,
-            outgoing: turn.outgoing,
-            questions: turn.questions,
-            taskOps: turn.taskOps,
-            steps: turn.steps,
             metrics,
-          };
-          await whenFree(systemClock, "commit turn", () =>
-            this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
-          );
+          });
           return { status: "done", output: result.response };
         }
         error = `agy returned an empty response${tail(exit)}`;
@@ -219,9 +202,8 @@ export class AntigravityRunner implements AgentRunner {
       if (permanent) return await this.fail(message, permanent);
       if (session && !stream.sawInit && !signal?.aborted) {
         // The conversation may be gone; the retry starts a new one.
-        await whenFree(systemClock, "clear session", () =>
-          store.sessions.clear(spec.id, message.thread),
-        );
+        const { sessions } = store;
+        await clearSession(sessions, systemClock, spec.id, message.thread);
       }
       return await this.release(message, error, exit.timedOut);
     } catch (err) {
@@ -283,10 +265,7 @@ export class AntigravityRunner implements AgentRunner {
     if (this.deps.store.get(message.id)?.status !== "claimed") {
       return this.release(message, error);
     }
-    await whenFree(systemClock, "fail turn", () =>
-      this.deps.store.fail(message.id, error),
-    );
-    return { status: "failed", error };
+    return failTurn(this.deps.store, systemClock, message.id, error);
   }
 
   private release(
@@ -294,11 +273,8 @@ export class AntigravityRunner implements AgentRunner {
     error: string,
     timedOut?: boolean,
   ): Promise<TurnResult> {
-    return whenFree(systemClock, "release turn", () =>
-      this.deps.tasks.releaseTurn.execute(
-        new ReleaseTurnCommand(message, error, timedOut),
-      ),
-    );
+    const { releaseTurn } = this.deps.tasks;
+    return releaseOpenTurn(releaseTurn, systemClock, message, error, timedOut);
   }
 }
 

@@ -1,11 +1,8 @@
-import { createHash } from "node:crypto";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../../../core/engine/open-turn.ts";
-import { ReleaseTurnCommand } from "../../../core/engine/release-turn/release-turn.command.ts";
 import type { ReleaseTurnPort } from "../../../core/engine/release-turn/release-turn.port.ts";
 import type {
   CommitRepositories,
@@ -16,19 +13,25 @@ import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import {
-  resumeNote,
-  withNote,
-} from "../../../core/task/domain/model/task-timeout.ts";
+import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import { withTurnContext } from "../../../features/context.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
+import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
+import { errorMessage } from "../headless/error-message.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
+import { promptHashOf } from "../headless/prompt-hash.ts";
+import { resumeNoteFor } from "../headless/resume-note.ts";
 import { sampleProcess } from "../headless/sample.ts";
+import {
+  clearSession,
+  commitOpenTurn,
+  failTurn,
+  releaseOpenTurn,
+} from "../headless/turn-end.ts";
 import { turnWorkdir } from "../headless/workdir.ts";
 import { systemClock } from "../system/clock.ts";
 import {
@@ -39,8 +42,6 @@ import {
 } from "./args.ts";
 import { parseLine, REFUSED } from "./stream.ts";
 import { type ClaudeResult, TurnStream } from "./turn-stream.ts";
-
-export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 
 const MISSING_SESSION = "No conversation found with session ID";
 
@@ -72,12 +73,6 @@ export type ClaudeRunnerDeps = {
   /** How often the `claude` process is sampled for memory and CPU (ADR 0053). */
   sampleMs?: number;
 };
-
-const sha256 = (text: string) =>
-  createHash("sha256").update(text).digest("hex");
-
-const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
 
 /**
  * Runs a `runner: claude-cli` agent's turn as one headless `claude -p` in the
@@ -120,13 +115,9 @@ export class ClaudeCodeRunner implements AgentRunner {
       );
       turn = this.deps.turns.open({ agent, message, workdir });
       const system = claudeSystemPrompt(spec, workdir);
-      const promptHash = sha256(system);
+      const promptHash = promptHashOf(system);
       const session = this.deps.store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
-      const taskId = Task.idOf(message.thread);
-      const timeouts = taskId
-        ? this.deps.store.tasks.eventsOfType(taskId, "run.timeout")
-        : [];
       const { exit, result, metrics, stream } = await this.run(turn, {
         args: claudeArgs({
           spec,
@@ -135,7 +126,7 @@ export class ClaudeCodeRunner implements AgentRunner {
           session: session?.id ?? null,
         }),
         input: withNote(
-          resumeNote(timeouts, message.id),
+          resumeNoteFor(this.deps.store.tasks, message),
           claudePrompt(message, changed ? system : undefined, context),
         ),
         promptHash,
@@ -144,21 +135,12 @@ export class ClaudeCodeRunner implements AgentRunner {
       events = stream;
 
       if (exit.code === 0 && !exit.stopped && !exit.error && result?.success) {
-        const commit = {
-          trigger: message,
+        await commitOpenTurn(this.deps.tasks.commitTurn, systemClock, turn, {
           agent: spec.id,
           output: result.text,
-          toolCalls: turn.toolCalls,
-          outgoing: turn.outgoing,
-          questions: turn.questions,
-          taskOps: turn.taskOps,
-          steps: turn.steps,
           metrics,
           chargedUsd: stream.chargedUsd,
-        };
-        await whenFree(systemClock, "commit turn", () =>
-          this.deps.tasks.commitTurn.execute(new CommitTurnCommand(commit)),
-        );
+        });
         await whenFree(systemClock, "save session", () => stream.saveTotals());
         return { status: "done", output: result.text };
       }
@@ -166,16 +148,12 @@ export class ClaudeCodeRunner implements AgentRunner {
       const error = failure(exit, result);
       if (!exit.stopped && result?.reason === REFUSED) {
         // Retrying would only be refused again (ADR 0178).
-        await whenFree(systemClock, "fail turn", () =>
-          this.deps.store.fail(message.id, error),
-        );
-        return { status: "failed", error };
+        return await failTurn(this.deps.store, systemClock, message.id, error);
       }
       if (session && error.includes(MISSING_SESSION)) {
         // The transcript is gone; the retry starts a new session.
-        await whenFree(systemClock, "clear session", () =>
-          this.deps.store.sessions.clear(spec.id, message.thread),
-        );
+        const { sessions } = this.deps.store;
+        await clearSession(sessions, systemClock, spec.id, message.thread);
       }
       return await this.release(message, error, exit.timedOut);
     } catch (err) {
@@ -230,12 +208,8 @@ export class ClaudeCodeRunner implements AgentRunner {
     error: string,
     timedOut?: boolean,
   ): Promise<TurnResult> {
-    // Cancelled while running (ADR 0058), or back to the queue.
-    return whenFree(systemClock, "release turn", () =>
-      this.deps.tasks.releaseTurn.execute(
-        new ReleaseTurnCommand(message, error, timedOut),
-      ),
-    );
+    const { releaseTurn } = this.deps.tasks;
+    return releaseOpenTurn(releaseTurn, systemClock, message, error, timedOut);
   }
 }
 
