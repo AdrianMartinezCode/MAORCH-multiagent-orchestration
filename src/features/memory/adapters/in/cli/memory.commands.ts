@@ -8,10 +8,13 @@ import { getMemoryOverviewCli } from "./get-memory-overview.cli.ts";
 import { getPersonalNotesCli } from "./get-personal-notes.cli.ts";
 import { importNotesCli } from "./import-notes.cli.ts";
 import { listNoteChangesCli } from "./list-note-changes.cli.ts";
+import { moveWorktreeNotesCli } from "./move-worktree-notes.cli.ts";
 import { rejectNoteChangeCli } from "./reject-note-change.cli.ts";
 
 const optional = (v: string | boolean | string[] | undefined) =>
   typeof v === "string" ? v : undefined;
+const many = (v: string | boolean | string[] | undefined) =>
+  Array.isArray(v) ? v : [];
 
 export const MEMORY_CLI: CliCommand = {
   name: "memory",
@@ -24,6 +27,11 @@ export const MEMORY_CLI: CliCommand = {
   memory import [--agent <id>] [--dry-run]
                                           move the old agents/<id>/memory/MEMORY.md into scoped
                                           imported topics, then delete it (--dry-run: only print)
+  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...
+                                          move project notes kept under a git worktree's path into
+                                          its repo's folder, after a backup; <x> is an agent, a
+                                          folder name, agent/folder or the worktree path. Stop the
+                                          server first; run --dry-run before
   memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you
                                           (--all: decided ones too)
   memory confirm <id>                     apply one proposed change to the note, once
@@ -54,6 +62,21 @@ export const MEMORY_CLI: CliCommand = {
       importNotesCli(ctx, root, {
         ...(agent !== undefined && { agent }),
         dryRun: ctx.flags["dry-run"] === true,
+      });
+      return;
+    }
+    if (rest[0] === "move-worktrees") {
+      if (rest.length > 1) {
+        throw new UsageError(
+          "memory move-worktrees takes no <agent>; use --agent",
+        );
+      }
+      const agent = optional(ctx.flags.agent);
+      moveWorktreeNotesCli(ctx, root, {
+        ...(agent !== undefined && { agent }),
+        dryRun: ctx.flags["dry-run"] === true,
+        only: many(ctx.flags.only),
+        skip: many(ctx.flags.skip),
       });
       return;
     }
