@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { main } from "../src/main/cli-main.ts";
@@ -194,6 +194,24 @@ describe("outside callers (ADR 0066)", () => {
         rule: "accepts_tasks/2",
       },
     ]);
+  });
+
+  it("hides an unexpected error from the caller and logs it", async () => {
+    setup();
+    const client = await connect();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = vi.spyOn(h.store.tasks, "get").mockImplementation(() => {
+      throw new Error("disk I/O error in /secret/agents.db");
+    });
+    try {
+      expect(await call(client, "get_task", { task_id: "t_1" })).toBe(
+        "error: internal error",
+      );
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      logged.mockRestore();
+    }
   });
 
   it("creates a task, follows its milestones and reads the result", async () => {
