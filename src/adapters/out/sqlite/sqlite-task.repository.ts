@@ -26,6 +26,7 @@ type TaskRow = {
   result: string | null;
   error: string | null;
   budget_usd: number | null;
+  requested_budget_usd: number | null;
   workspace: string | null;
   team: string | null;
   effort: Effort | null;
@@ -56,6 +57,9 @@ const toTask = (r: TaskRow): Task => ({
   ...(r.result !== null && { result: r.result }),
   ...(r.error !== null && { error: r.error }),
   ...(r.budget_usd !== null && { budgetUsd: r.budget_usd }),
+  ...(r.requested_budget_usd !== null && {
+    requestedBudgetUsd: r.requested_budget_usd,
+  }),
   ...(r.workspace !== null && { workspace: r.workspace }),
   ...(r.team !== null && { team: r.team }),
   ...(r.effort !== null && { effort: r.effort }),
@@ -78,6 +82,7 @@ const toRow = (t: Task): TaskRow => ({
   result: t.result ?? null,
   error: t.error ?? null,
   budget_usd: t.budgetUsd ?? null,
+  requested_budget_usd: t.requestedBudgetUsd ?? null,
   workspace: t.workspace ?? null,
   team: t.team ?? null,
   effort: t.effort ?? null,
@@ -105,10 +110,12 @@ export class SqliteTaskRepository implements TaskRepository {
       .prepare(
         `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, reply_thread,
                             cause, input, state, result, error, budget_usd, workspace, team,
-                            effort, notifies_caller, cost_usd, created_at, updated_at)
+                            effort, notifies_caller, requested_budget_usd, cost_usd,
+                            created_at, updated_at)
          VALUES (@id, @agent, @requested_by, @parent_task_id, @thread, @reply_thread,
                  @cause, @input, @state, @result, @error, @budget_usd, @workspace, @team,
-                 @effort, @notifies_caller, @cost_usd, @created_at, @updated_at)`,
+                 @effort, @notifies_caller, @requested_budget_usd, @cost_usd,
+                 @created_at, @updated_at)`,
       )
       .run(toRow(task));
   }
@@ -121,6 +128,7 @@ export class SqliteTaskRepository implements TaskRepository {
            cause = @cause, input = @input, state = @state, result = @result, error = @error,
            budget_usd = @budget_usd, workspace = @workspace, team = @team,
            effort = @effort, notifies_caller = @notifies_caller,
+           requested_budget_usd = @requested_budget_usd,
            cost_usd = @cost_usd, created_at = @created_at, updated_at = @updated_at
          WHERE id = @id`,
       )

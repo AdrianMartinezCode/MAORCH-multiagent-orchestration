@@ -23,6 +23,13 @@ const schema = z.object({
     .describe(
       "Optional: the git repo (path) a Claude agent works in; one of the workspaces list_agents shows, or inside one. Its default when left out",
     ),
+  budget_usd: z
+    .number({ error: "budget_usd must be a positive number" })
+    .positive("budget_usd must be a positive number")
+    .optional()
+    .describe(
+      "Optional: the most the task may spend, in USD; it only lowers the budget the agent and you would give it",
+    ),
   wait_seconds: waitSeconds,
 });
 
@@ -40,7 +47,10 @@ export const createTaskTool = {
     args: Record<string, unknown>,
     session: string,
   ) {
-    const { agent, input, workspace, wait_seconds } = parseArgs(schema, args);
+    const { agent, input, workspace, budget_usd, wait_seconds } = parseArgs(
+      schema,
+      args,
+    );
     // The session that asked hears what its task needs (ADR 0118).
     const task = await deps.subscriptions.createFollowedTask.execute(
       new CreateFollowedTaskCommand(
@@ -48,6 +58,7 @@ export const createTaskTool = {
         agent,
         input,
         workspace,
+        budget_usd,
       ),
     );
     return taskResponse(

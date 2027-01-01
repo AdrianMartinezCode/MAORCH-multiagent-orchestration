@@ -100,6 +100,33 @@ describe("SqliteTaskRepository", () => {
     expect(row).not.toHaveProperty("notifiesCaller");
   });
 
+  it("adds requested_budget_usd to a database already at version 29", () => {
+    store.close();
+    const old = new Database(path);
+    old.exec(`DROP TABLE tasks; ${OLD_TASKS};
+      ALTER TABLE tasks ADD COLUMN effort TEXT;
+      ALTER TABLE tasks ADD COLUMN notifies_caller INTEGER NOT NULL DEFAULT 1`);
+    old.pragma("user_version = 29");
+    old.close();
+
+    store = new SqliteDatabase(path);
+
+    const db = new Database(path, { readonly: true });
+    const columns = db.pragma("table_info(tasks)");
+    const version = db.pragma("user_version", { simple: true });
+    db.close();
+    expect(columns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "requested_budget_usd",
+          type: "REAL",
+          notnull: 0,
+        }),
+      ]),
+    );
+    expect(version).toBe(29);
+  });
+
   it("keeps a task's cost and events across a reopen", () => {
     const a = newTask();
     store.tasks.addCost(a.id, 0.25);

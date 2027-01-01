@@ -8,5 +8,7 @@ export class CreateFollowedTaskCommand {
     readonly agent: string,
     readonly input: string,
     readonly workspace?: string,
+    /** The budget the session gave for the task, which only lowers it. */
+    readonly requestedBudgetUsd?: number,
   ) {}
 }

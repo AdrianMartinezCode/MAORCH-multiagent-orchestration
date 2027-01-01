@@ -4,11 +4,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callExternalTool } from "../../../../src/adapters/in/mcp/external.ts";
+import {
+  callExternalTool,
+  externalTools,
+} from "../../../../src/adapters/in/mcp/external.ts";
 import type { ExternalDeps } from "../../../../src/adapters/in/mcp/subscription/subscription.tools.ts";
 import { GitWorkspaceGateway } from "../../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
+import { TASK_TOOL_SPECS } from "../../../../src/core/engine/task-tools/task-tool-specs.ts";
 import { RefusedError } from "../../../../src/core/shared/refused.error.ts";
 import type { TaskWorkspaceGateway } from "../../../../src/core/task/ports/out/task-workspace.gateway.ts";
 import { systemClock } from "../../../clock.ts";
@@ -205,6 +209,49 @@ describe("task tools: which of several wrong arguments is reported", () => {
     ],
   ])("%s reports %s first", async (name, _field, args, expected) => {
     expect(await refusal(name, args)).toStrictEqual(expected);
+  });
+});
+
+describe("task tools: budget_usd", () => {
+  it("create_task remembers budget_usd and answers show it only then", async () => {
+    const set = idOf(await run("create_task", { ...valid, budget_usd: 0.01 }));
+    const plain = idOf(await run("create_task", valid));
+    expect(h.store.tasks.get(set)).toMatchObject({
+      budgetUsd: 0.01,
+      requestedBudgetUsd: 0.01,
+    });
+    expect(await run("get_task", { task_id: set })).toMatchObject({
+      requested_budget_usd: 0.01,
+    });
+    expect(await run("get_task", { task_id: plain })).not.toHaveProperty(
+      "requested_budget_usd",
+    );
+    const list = await run("list_tasks", {});
+    const line = (id: string) =>
+      expect.objectContaining({ task_id: id, requested_budget_usd: 0.01 });
+    expect(list).toMatchObject({ tasks: expect.arrayContaining([line(set)]) });
+    expect(list).not.toMatchObject({
+      tasks: expect.arrayContaining([line(plain)]),
+    });
+  });
+
+  it.each(["5", 0, -1, null])(
+    "create_task refuses budget_usd = %j and creates no task",
+    async (budget_usd) => {
+      await expect(
+        run("create_task", { ...valid, budget_usd }),
+      ).rejects.toThrow("budget_usd");
+      expect(h.store.tasks.list()).toEqual([]);
+    },
+  );
+
+  it("only the external create_task has budget_usd in its input schema", () => {
+    const external = externalTools().find((t) => t.name === "create_task");
+    const turn = TASK_TOOL_SPECS.find((t) => t.name === "create_task");
+    expect(external?.inputSchema).toMatchObject({
+      properties: { budget_usd: { type: "number" } },
+    });
+    expect(turn?.parameters).not.toHaveProperty("properties.budget_usd");
   });
 });
 

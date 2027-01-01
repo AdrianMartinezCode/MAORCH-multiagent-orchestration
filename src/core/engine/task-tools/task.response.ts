@@ -16,6 +16,8 @@ export type TaskResponse = {
   result?: string;
   error?: string;
   cost_usd: number;
+  /** Only when the task's creator gave one. */
+  requested_budget_usd?: number;
   parent_task_id?: string;
   created_at: string;
   updated_at: string;
@@ -30,8 +32,14 @@ export type TaskLineResponse = {
   team?: string;
   parent_task_id?: string;
   cost_usd: number;
+  requested_budget_usd?: number;
   updated_at: string;
 };
+
+const requestedBudget = (t: Task) =>
+  t.requestedBudgetUsd === undefined
+    ? {}
+    : { requested_budget_usd: t.requestedBudgetUsd };
 
 export const taskResponse = (t: Task): TaskResponse => ({
   task_id: t.id,
@@ -42,6 +50,7 @@ export const taskResponse = (t: Task): TaskResponse => ({
   ...(t.result !== undefined && { result: t.result }),
   ...(t.error !== undefined && { error: t.error }),
   cost_usd: t.costUsd,
+  ...requestedBudget(t),
   ...(t.parentTaskId && { parent_task_id: t.parentTaskId }),
   created_at: t.createdAt,
   updated_at: t.updatedAt,
@@ -55,5 +64,6 @@ export const taskLineResponse = (t: Task): TaskLineResponse => ({
   ...(t.team && { team: t.team }),
   ...(t.parentTaskId && { parent_task_id: t.parentTaskId }),
   cost_usd: t.costUsd,
+  ...requestedBudget(t),
   updated_at: t.updatedAt,
 });

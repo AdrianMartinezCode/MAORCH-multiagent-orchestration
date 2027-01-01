@@ -67,6 +67,27 @@ it("cancels only its own agent's queued messages on completion and says so", () 
   );
 });
 
+it("creates a task with the change's requestedBudgetUsd", () => {
+  const s = setup();
+  s.apply.execute(
+    new ApplyTaskChangesCommand([
+      {
+        op: "create",
+        id: "b",
+        agent: "helper",
+        requestedBy: "worker",
+        input: "sub",
+        budgetUsd: 2,
+        requestedBudgetUsd: 4,
+      },
+    ]),
+  );
+  expect(s.tasks.get("b")).toMatchObject({
+    budgetUsd: 2,
+    requestedBudgetUsd: 4,
+  });
+});
+
 it("creates a task with the change's effort and notifiesCaller", () => {
   const s = setup();
   s.apply.execute(

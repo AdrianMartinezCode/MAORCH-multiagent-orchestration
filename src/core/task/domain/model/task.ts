@@ -28,6 +28,8 @@ export type Task = {
   readonly result?: string;
   readonly error?: string;
   readonly budgetUsd?: number;
+  /** The budget its creator asked for; it only lowers `budgetUsd`. */
+  readonly requestedBudgetUsd?: number;
   /** The repo the task's agent works in, when the caller named one (ADR 0073). */
   readonly workspace?: string;
   /** The `team:<id>` it was addressed to; `agent` is that team's lead (ADR 0096). */
@@ -50,6 +52,13 @@ export const Task = {
   /** Refuses a blank input; also asked before the gate, which comes before `create`. */
   checkInput(input: string): void {
     if (!input.trim()) throw new InvalidTaskError("input is empty");
+  },
+  /** Refuses a requested budget that is no amount; also asked before the gate. */
+  checkRequestedBudget(budgetUsd: number | undefined): void {
+    if (budgetUsd === undefined) return;
+    if (!Number.isFinite(budgetUsd) || budgetUsd <= 0) {
+      throw new InvalidTaskError("budget_usd must be a positive number");
+    }
   },
   /** Makes every new task, so the rules are checked in one place. */
   create(fields: TaskFields, at: string): Task {
@@ -118,6 +127,7 @@ export type NewTask = Pick<Task, "agent" | "requestedBy" | "input"> &
       | "replyThread"
       | "cause"
       | "budgetUsd"
+      | "requestedBudgetUsd"
       | "workspace"
       | "team"
       | "effort"
