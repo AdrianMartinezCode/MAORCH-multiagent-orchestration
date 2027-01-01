@@ -1,6 +1,6 @@
 // What a scorecard reads (ADR 0162 §2): plain rows, one per scored task, taken
 // from the tables the core already has. Turning them into weeks and rates is
-// app/scorecard.ts; the SQL is adapters/out/sqlite/sqlite.ts.
+// app/scorecard.ts; the SQL is adapters/out/sqlite/sqlite-scorecard.reader.ts.
 import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
 
 /** A requester's rating of a finished task (`feedback`). */

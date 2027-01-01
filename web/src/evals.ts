@@ -471,7 +471,7 @@ export const newestFirst = (reports: EvalReport[]): EvalReport[] =>
 
 // ── Labels and calibration (GET /api/evals/labels/queue, /calibration) ───────
 
-/** A judge counts as calibrated from this many dev labels (src/features/evals/domain/calibration.ts). */
+/** A judge counts as calibrated from this many dev labels (src/features/evals/domain/model/calibration.ts). */
 export const MIN_DEV_LABELS = 20;
 
 /** A rubric's name as a label: `covers-request` is "Covers request". */
