@@ -38,3 +38,10 @@ The migration moves code; it does not change what the system does. These are the
 - The scorecard tools show any refusal of the domain as `error: ...`.
 - Reports of the daily signal check are timed by the server's clock.
 - Refusals that the real server could never give are gone: "no judge configured", "a run cannot take a ref here", "runs cannot be started from here", "labels cannot be recorded from here".
+
+## E10: metrics, worktrees, main
+
+- The times of `GET /api/metrics`, the sweep and its report come from the server's clock object, as everywhere else.
+- A call to `/mcp` reads the thread's context before the thread's task.
+- The labelling reads change only in how often they read: the step counts of every named task are read before the first answer is checked; an agent, a rubric or a held-out check is read once per list; the trace of a task and a label item read the chain twice.
+- `pnpm layers:prune` is gone, with the lists it kept.
