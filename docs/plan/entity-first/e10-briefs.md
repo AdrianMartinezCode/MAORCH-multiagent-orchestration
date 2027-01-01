@@ -204,3 +204,22 @@ From the audit at `aff9c7de`. Behaviour stays the same except where it says **Ch
 3. `SOURCES` of feedback's `feedback-values.ts` goes if only tests use it.
 4. Memory's topic name limit of 48 is one constant (`topic-name.ts`, `worktree-move.ts`).
 5. `reaction-candidates.ts` no longer cuts a summary before `reaction-prompt.ts` does, so that the model reads the `...` of a cut text. **Changed on purpose.** A failing test first.
+
+## Slice 11: what the audit of the last models found
+
+From the audit at `30075442`. Behaviour stays the same except where it says **Changed on purpose**.
+
+**11a. Core** (`src/core`, `src/adapters/out/swipl`, the field lists of the features)
+1. The rule for an agent's name is one pattern in `core/agent/domain/model/agent-id.ts`, used by `team.ts`, `rule-assignments.ts` (gate), `workflow.ts`, `adaptive-settings.ts` and the definitions adapter. What loads as an agent folder today is the rule: no agent that loads may stop loading, and a name that loads is valid everywhere. **Changed on purpose:** a workflow file may name `data_gen`. Table test over the names: letter, digit and underscore first and inside, dots, a plugin's. `scaffold.ts` of plugins is 11b's.
+2. `SERVER_WIDE` of `plugin-agent.ts` goes: a field declares `coreOnly: true` in its own `FieldSpec`, core's fields and the features' alike, and `checkPluginKeys` is given them. Same keys refused, same texts; a test holds today's list.
+3. `trace-steps.ts`: the chosen candidate is matched by name, decision and strength. **Changed on purpose:** two clauses of one name show the right one. A failing test first.
+4. `ModelsConfigError` moves to `core/model/domain/errors/models-config.error.ts`.
+5. `loopOutcome` is `passed` only when the last verdict passed; a completed run that was never checked is `accepted`, as its comment says. **Changed on purpose.** A failing test first.
+6. Written once each: the order of a router's files (`byOrder`, in `workflow.ts`), the `file:` part of a subtask's first line (`workflow-title.ts`, used by `loop-run.ts` and by plans' `plan-progress.ts`; each keeps what it accepts today), `SUBAGENT_TOOLS` in `swipl/facts.ts`, `Strength`, and `str`, `num` and `list` of the two trace files.
+
+**11b. Plugins** (`src/features/plugins`, `src/adapters/out/definitions/plugin-*.ts`)
+1. An agent's code that is off carries a code, as `overlaps_core` does in `PluginIssue.code`; `codeOffIds` reads it and no text. The trust check makes that error, with its texts written once (`plugin-checks.ts`, `plugin-snapshot.ts`).
+2. `format.ts` builds its list of refused keys from the fields with `coreOnly` (11a.2). **Changed on purpose:** `plugin_format` also names `judges_evals`, `runs_evals` and `labels_evals`, which the loader refuses already.
+3. `scaffold.ts` checks agent names with the pattern of 11a.1, and the plugin id with the one check of `core/plugin/domain/model/plugin-manifest.ts`.
+4. `plugin.ts` and `definition-folders.ts` use `within` of `plugin-imports.ts`. **Changed on purpose:** a workspace such as `..data` inside the repo is accepted. A failing test first.
+5. `pluginOf` and `localName` split ids in `plugin-agents-section.ts`, `overlap.ts` and `plugin.ts`; `.agentbus` is one constant.
