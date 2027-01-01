@@ -1,6 +1,5 @@
 // Feedback on task results (ADR 0126) as a feature module (ADR 0128).
 
-import type { AgentSpec } from "../../core/agent/domain/model/agent-spec.ts";
 import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
 import type { ListAgentSpecsPort } from "../../core/agent/ports/in/list-agent-specs.port.ts";
 import type { GrantApprovalPort } from "../../core/approval/ports/in/grant-approval.port.ts";
@@ -19,7 +18,6 @@ import { defineFeature } from "../adapter-types.ts";
 import type { ForgetNotePort } from "../memory/ports/in/forget-note.port.ts";
 import type { ListScopeTopicsPort } from "../memory/ports/in/list-scope-topics.port.ts";
 import type { RememberNotePort } from "../memory/ports/in/remember-note.port.ts";
-import type { Fact, FieldSpec } from "../types.ts";
 import { FEEDBACK_CLI } from "./adapters/in/cli/feedback.commands.ts";
 import { feedbackRoutes } from "./adapters/in/http/feedback.routes.ts";
 import { FEEDBACK_EXTERNAL } from "./adapters/in/mcp/feedback.tools.ts";
@@ -45,7 +43,10 @@ import { ReadReactionsUseCase } from "./commands/read-reactions/read-reactions.u
 import { RecordReactionUseCase } from "./commands/record-reaction/record-reaction.use-case.ts";
 import { ResolveFeedbackUseCase } from "./commands/resolve-feedback/resolve-feedback.use-case.ts";
 import { ReviewNoteUseCase } from "./commands/review-note/review-note.use-case.ts";
-import { handlesFeedback } from "./domain/model/handles-feedback.ts";
+import {
+  feedbackFacts,
+  HANDLES_FEEDBACK,
+} from "./domain/model/handles-feedback.ts";
 import type { AmendMemoryPort } from "./ports/in/amend-memory.port.ts";
 import type { ChangeReactionSettingsPort } from "./ports/in/change-reaction-settings.port.ts";
 import type { ConfirmReactionPort } from "./ports/in/confirm-reaction.port.ts";
@@ -216,17 +217,6 @@ export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
     ),
   };
 }
-
-/** Gets the feedback tools and may propose memory notes for other agents (ADR 0126). */
-const HANDLES_FEEDBACK: FieldSpec = {
-  key: "handles_feedback",
-  type: "boolean",
-  specKey: "handlesFeedback",
-};
-
-/** `handles_feedback(Agent)` for an agent with the key set to true. */
-const feedbackFacts = (spec: AgentSpec): Fact[] =>
-  handlesFeedback(spec) ? [{ name: "handles_feedback", args: [spec.id] }] : [];
 
 export const feedback = defineFeature({
   id: "feedback",
