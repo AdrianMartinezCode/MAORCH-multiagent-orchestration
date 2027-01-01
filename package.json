@@ -1,7 +1,7 @@
 {
-  "name": "multi-agent-orchestration",
+  "name": "maorch",
   "version": "0.1.0",
-  "description": "Local multi-agent orchestration: own agent loop, durable SQLite queue, gate",
+  "description": "MAORCH, local multi-agent orchestration: own agent loop, durable SQLite queue, gate",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "lint": "biome check .",
@@ -54,7 +54,7 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/AdrianMartinezCode/multi-agent-orchestration.git"
+    "url": "https://github.com/AdrianMartinezCode/MAORCH-multiagent-orchestration.git"
   },
   "engines": {
     "node": ">=24"

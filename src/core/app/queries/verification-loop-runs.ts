@@ -74,7 +74,7 @@ const VERDICT = new RegExp(
 const BARE_HEADING = /^#+\s*verdict\s*:?$/i;
 const FINDING = /^[-*]\s+(?:\[(blocking|minor)\]\s*)?(.+)$/i;
 
-// When a counted verdict line passes (ADR 0210). In doubt it fails: the
+// When a counted verdict line passes (ADR 0212). In doubt it fails: the
 // reviewer now writes `Verdict: pass|fail`, so this covers older wordings.
 const NONE_BLOCKS =
   /\b(?:nothing|none|neither) (?:blocks?(?: the)? merg|blocking\b)/;
