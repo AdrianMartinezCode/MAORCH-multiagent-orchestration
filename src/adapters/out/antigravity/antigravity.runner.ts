@@ -128,17 +128,8 @@ export class AntigravityRunner implements AgentRunner {
     try {
       const prepared = await this.prepare(message, agent);
       const { spec, workdir } = prepared;
-      const env = this.settings.env ?? process.env;
-      const foreign = foreignConfig(
-        workdir,
-        this.settings.home ?? env.HOME ?? homedir(),
-      );
-      if (foreign) {
-        return await this.fail(
-          message,
-          `refusing to start agy: ${foreign} exists`,
-        );
-      }
+      const refusal = this.refusal(workdir);
+      if (refusal) return await this.fail(message, refusal);
 
       turn = this.turns.open({ agent, message, workdir });
       const files = writeRunFiles({
@@ -185,28 +176,63 @@ export class AntigravityRunner implements AgentRunner {
     return { spec, context, workdir };
   }
 
-  private async run(
+  /** Why agy must not start in `workdir`, if it must not. */
+  private refusal(workdir: string): string | undefined {
+    const env = this.settings.env ?? process.env;
+    const home = this.settings.home ?? env.HOME ?? homedir();
+    const foreign = foreignConfig(workdir, home);
+    return foreign && `refusing to start agy: ${foreign} exists`;
+  }
+
+  /** The prompt, with the instructions on a new or changed conversation. */
+  private input(
+    message: Message,
+    { context }: Prepared,
+    system: string,
+    session: ReturnType<SessionRepository["find"]>,
+  ): string {
+    const changed =
+      session !== null && session.promptHash !== promptHashOf(system);
+    const prompt = antigravityPrompt(
+      message,
+      !session || changed ? { system, changed } : undefined,
+      context,
+    );
+    return antigravityInput(
+      withNote(resumeNoteFor(this.tasks, message), prompt),
+    );
+  }
+
+  private follow(
     turn: OpenTurn,
-    { spec, context, workdir }: Prepared,
+    spec: AgentSpec,
     files: RunFiles,
-    signal: AbortSignal | undefined,
-  ): Promise<AgyRun> {
-    const { message } = turn;
-    const { timeoutMs, sampleMs, toolWaitMs } = this.settings;
-    const system = antigravitySystemPrompt(spec, workdir);
-    const promptHash = promptHashOf(system);
-    const session = this.sessions.find(spec.id, message.thread);
-    const changed = session !== null && session.promptHash !== promptHash;
-    const stream = new AgyTurnStream(
+    promptHash: string,
+  ): AgyTurnStream {
+    return new AgyTurnStream(
       turn,
       { sessions: this.sessions, events: this.events },
       {
         files,
         promptHash,
         model: spec.model,
-        toolWaitMs: toolWaitMs ?? DEFAULT_TOOL_WAIT_MS,
+        toolWaitMs: this.settings.toolWaitMs ?? DEFAULT_TOOL_WAIT_MS,
       },
     );
+  }
+
+  private async run(
+    turn: OpenTurn,
+    prepared: Prepared,
+    files: RunFiles,
+    signal: AbortSignal | undefined,
+  ): Promise<AgyRun> {
+    const { spec, workdir } = prepared;
+    const { message } = turn;
+    const { timeoutMs, sampleMs } = this.settings;
+    const system = antigravitySystemPrompt(spec, workdir);
+    const session = this.sessions.find(spec.id, message.thread);
+    const stream = this.follow(turn, spec, files, promptHashOf(system));
     let stopSampling = () => {};
     const bin = this.settings.bin ?? "agy";
     const exit = await runProcess({
@@ -218,16 +244,7 @@ export class AntigravityRunner implements AgentRunner {
       }),
       cwd: workdir,
       env: antigravityEnv(this.settings.env ?? process.env, turn.token),
-      input: antigravityInput(
-        withNote(
-          resumeNoteFor(this.tasks, message),
-          antigravityPrompt(
-            message,
-            !session || changed ? { system, changed } : undefined,
-            context,
-          ),
-        ),
-      ),
+      input: this.input(message, prepared, system, session),
       timeoutMs: timeoutMs ?? DEFAULT_TIMEOUT_MS,
       ...(signal && { signal }),
       onSpawn: (pid) => {
@@ -248,10 +265,10 @@ export class AntigravityRunner implements AgentRunner {
   private async settle(
     turn: OpenTurn,
     spec: AgentSpec,
-    { bin, session, exit, metrics, stream }: AgyRun,
+    run: AgyRun,
     signal: AbortSignal | undefined,
   ): Promise<TurnResult> {
-    const { message, workdir } = turn;
+    const { exit, metrics, stream } = run;
     const { result } = stream;
     let error = failure(exit, result);
     if (error === undefined && result) {
@@ -268,13 +285,23 @@ export class AntigravityRunner implements AgentRunner {
       }
       error = `agy returned an empty response${tail(exit)}`;
     }
-    error ??= "agy failed";
+    return this.giveUp(turn, spec, run, error ?? "agy failed", signal);
+  }
+
+  /** Ends a run that cannot commit: failed for good, else released. */
+  private async giveUp(
+    { message, workdir }: OpenTurn,
+    spec: AgentSpec,
+    { bin, session, exit, stream }: AgyRun,
+    error: string,
+    signal: AbortSignal | undefined,
+  ): Promise<TurnResult> {
     const permanent = await diagnose({
       bin,
       cwd: workdir,
       env: this.settings.env ?? process.env,
       exit,
-      result,
+      result: stream.result,
       sawInit: stream.sawInit,
       error,
       ...(signal && { signal }),

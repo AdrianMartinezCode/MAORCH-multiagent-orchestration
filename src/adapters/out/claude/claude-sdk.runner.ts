@@ -21,6 +21,7 @@ import { withNote } from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
+import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { isToolless, withTurnContext } from "../../../features/context.ts";
@@ -137,28 +138,11 @@ export class ClaudeSdkRunner implements AgentRunner {
       const metrics = run.stream.finish();
       const { result } = run.stream;
       if (!stops.reason() && thrown === undefined && result?.success) {
-        await commitOpenTurn(this.commitTurn, this.clock, turn, {
-          agent: spec.id,
-          output: result.text,
-          metrics,
-          chargedUsd: run.stream.chargedUsd,
-        });
-        await whenFree(this.clock, "save session", () =>
-          run.stream.saveTotals(),
-        );
+        await this.commit(run, result.text, metrics);
         return { status: "done", output: result.text };
       }
       await charge();
-      const error = failure(stops.reason(), thrown, result);
-      if (result?.reason === BUDGET_SPENT || result?.reason === REFUSED) {
-        // Retrying would spend more of a budget that is gone, or be refused again.
-        return await failTurn(this.messages, this.clock, message.id, error);
-      }
-      if (session && error.includes(MISSING_SESSION)) {
-        const { sessions, clock } = this;
-        await clearSession(sessions, clock, spec.id, message.thread);
-      }
-      return await this.release(message, error, stops.timedOut());
+      return await this.notCommitted(run, session, thrown);
     } catch (err) {
       await charge();
       return await this.release(message, errorMessage(err), stops.timedOut());
@@ -299,6 +283,40 @@ export class ClaudeSdkRunner implements AgentRunner {
       return e;
     }
     return undefined;
+  }
+
+  private async commit(
+    { spec, open, stream }: SdkTurn,
+    output: string,
+    metrics: TurnMetrics,
+  ): Promise<void> {
+    await commitOpenTurn(this.commitTurn, this.clock, open, {
+      agent: spec.id,
+      output,
+      metrics,
+      chargedUsd: stream.chargedUsd,
+    });
+    await whenFree(this.clock, "save session", () => stream.saveTotals());
+  }
+
+  /** Ends a run that did not succeed: failed for good, else released. */
+  private async notCommitted(
+    { spec, open, stops, stream }: SdkTurn,
+    session: ReturnType<SessionRepository["find"]>,
+    thrown: unknown,
+  ): Promise<TurnResult> {
+    const { message } = open;
+    const { result } = stream;
+    const error = failure(stops.reason(), thrown, result);
+    if (result?.reason === BUDGET_SPENT || result?.reason === REFUSED) {
+      // Retrying would spend more of a budget that is gone, or be refused again.
+      return failTurn(this.messages, this.clock, message.id, error);
+    }
+    if (session && error.includes(MISSING_SESSION)) {
+      const { sessions, clock } = this;
+      await clearSession(sessions, clock, spec.id, message.thread);
+    }
+    return this.release(message, error, stops.timedOut());
   }
 
   private release(

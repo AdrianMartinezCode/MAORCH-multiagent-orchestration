@@ -160,14 +160,14 @@ export class ClaudeCliRunner implements AgentRunner {
     session: ReturnType<SessionRepository["find"]>,
     signal: AbortSignal | undefined,
   ): Promise<CliRun> {
-    const { message } = turn;
     const { port, bin, env, timeoutMs, sampleMs } = this.settings;
     const system = claudeSystemPrompt(spec, turn.workdir);
     const promptHash = promptHashOf(system);
     const changed = session !== null && session.promptHash !== promptHash;
-    const input = withNote(
-      resumeNoteFor(this.tasks, message),
-      claudePrompt(message, changed ? system : undefined, context),
+    const input = this.input(
+      turn.message,
+      changed ? system : undefined,
+      context,
     );
     const args = claudeArgs({
       spec,
@@ -197,6 +197,18 @@ export class ClaudeCliRunner implements AgentRunner {
     });
     stopSampling();
     return { exit, result: stream.result, metrics: stream.finish(), stream };
+  }
+
+  /** The prompt, with the system prompt again when it changed. */
+  private input(
+    message: Message,
+    changed: string | undefined,
+    context: Prepared["context"],
+  ): string {
+    return withNote(
+      resumeNoteFor(this.tasks, message),
+      claudePrompt(message, changed, context),
+    );
   }
 
   private follow(turn: OpenTurn, promptHash: string): TurnStream {
