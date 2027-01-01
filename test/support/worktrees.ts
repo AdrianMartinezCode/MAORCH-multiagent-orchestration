@@ -9,11 +9,18 @@ import { ListWorktreesQuery } from "../../src/core/worktree/queries/list-worktre
 import { threadReadsModule } from "../../src/main/message.module.ts";
 import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
 import {
+  keptAfterTimeoutModule,
   worktreeListModule,
   worktreeModule,
   worktreeSweepModule,
 } from "../../src/main/worktree.module.ts";
 import type { Repositories } from "../../src/ports/store/store.ts";
+
+/** The task reads the worktree module takes, as `main` builds them. */
+const taskReads = (tasks: Repositories["tasks"]) => {
+  const reads = taskReadsModule(tasks);
+  return { ...reads, ...keptAfterTimeoutModule(reads) };
+};
 
 /** The instances `list-worktrees` gives over `store`. */
 export const listInstances = ({
@@ -26,7 +33,7 @@ export const listInstances = ({
   worktreesDir: string;
 }) =>
   worktreeListModule({
-    ...taskReadsModule(store.tasks),
+    ...taskReads(store.tasks),
     ...threadReadsModule(store),
     listSpecs: { execute: () => [...specs] },
     worktreesDir,
@@ -49,7 +56,7 @@ export const runSweep = ({
   signal?: AbortSignal;
 }) =>
   worktreeSweepModule({
-    ...taskReadsModule(store.tasks),
+    ...taskReads(store.tasks),
     ...threadReadsModule(store),
     listSpecs: { execute: () => [...specs()] },
     clock: { now },
@@ -61,6 +68,6 @@ export const sweepPorts = (
   store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">,
 ): SweepPorts =>
   worktreeModule({
-    ...taskReadsModule(store.tasks),
+    ...taskReads(store.tasks),
     ...threadReadsModule(store),
   });

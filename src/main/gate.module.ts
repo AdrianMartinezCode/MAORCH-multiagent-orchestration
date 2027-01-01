@@ -130,7 +130,7 @@ export function gateQueriesModule({
   return {
     ...base,
     rules: {
-      explainAction: new ExplainActionUseCase(explained),
+      ...explainActionModule(explained),
       compareActions: new CompareActionsUseCase(explained, rules),
       listRules: new ListRulesUseCase(rules),
       findRuleEntity: new FindRuleEntityUseCase(rules),

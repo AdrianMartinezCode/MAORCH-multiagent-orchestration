@@ -84,7 +84,11 @@ import { taskModule } from "./task.module.ts";
 import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { worktreeListModule, worktreeSweepModule } from "./worktree.module.ts";
+import {
+  keptAfterTimeoutModule,
+  worktreeListModule,
+  worktreeSweepModule,
+} from "./worktree.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -355,6 +359,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     agentsDir,
   });
   const threadReads = threadReadsModule(store);
+  const kept = keptAfterTimeoutModule(tasks);
   const app = createApp({
     store,
     features,
@@ -374,7 +379,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       worktreesDir,
       listSpecs: entities.agents.listSpecs,
       findThreadTask: tasks.findThreadTask,
-      listTaskEventsOfType: tasks.listTaskEventsOfType,
+      ...kept,
       ...threadReads,
     }),
     token,
@@ -514,6 +519,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     opts.sweep &&
     worktreeSweepModule({
       ...tasks,
+      ...kept,
       ...threadReads,
       listSpecs: entities.agents.listSpecs,
       worktreesDir,

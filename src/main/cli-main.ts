@@ -72,7 +72,11 @@ import {
   taskReadsModule,
 } from "./task-lifecycle.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { sweepReportModule, worktreeSweepModule } from "./worktree.module.ts";
+import {
+  keptAfterTimeoutModule,
+  sweepReportModule,
+  worktreeSweepModule,
+} from "./worktree.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -555,9 +559,11 @@ async function worktreesCommand(
     store = openReadOnlyStore(values.db);
     const threadReads = threadReadsModule(store);
     const entities = entitiesOf(values.agents, values.db, io, values.memory);
+    const taskReads = taskReadsModule(store.tasks);
     const ctx = {
       ...worktreeSweepModule({
-        ...taskReadsModule(store.tasks),
+        ...taskReads,
+        ...keptAfterTimeoutModule(taskReads),
         ...threadReads,
         listSpecs: entities.agents.listSpecs,
         worktreesDir:
