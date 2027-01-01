@@ -3,14 +3,19 @@ import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { FindRunStepsUseCase } from "../../../src/core/workflow/queries/find-run-steps/find-run-steps.use-case.ts";
 import { ListThreadWorkflowsQuery } from "../../../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.query.ts";
 import { ListThreadWorkflowsUseCase } from "../../../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.use-case.ts";
-import { childrenOf, fakeWorkflows, task } from "./fakes.ts";
+import {
+  fakeWorkflows,
+  listSubtasksOf,
+  listWorkflowTasksOf,
+  task,
+} from "./fakes.ts";
 
-/** `newestFirst` is what `workflowTasks()` returns. */
+/** `newestFirst` is what the workflow tasks are listed as. */
 const list = (newestFirst: Task[], threads: string[]) =>
   new ListThreadWorkflowsUseCase(
-    { workflowTasks: () => newestFirst },
+    listWorkflowTasksOf(newestFirst),
     new FindRunStepsUseCase(
-      { children: childrenOf(newestFirst) },
+      listSubtasksOf(newestFirst),
       fakeWorkflows(),
       () => undefined,
     ),

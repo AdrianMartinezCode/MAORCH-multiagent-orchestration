@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { FindRunStepsQuery } from "../../../src/core/workflow/queries/find-run-steps/find-run-steps.query.ts";
 import { FindRunStepsUseCase } from "../../../src/core/workflow/queries/find-run-steps/find-run-steps.use-case.ts";
-import { childrenOf, entry, fakeWorkflows, listingOf, task } from "./fakes.ts";
+import {
+  entry,
+  fakeWorkflows,
+  listingOf,
+  listSubtasksOf,
+  task,
+} from "./fakes.ts";
 
 const noKinds = () => undefined;
 const run = (name: string, t: Task) => ({ name, task: t });
@@ -17,7 +23,7 @@ describe("FindRunStepsUseCase", () => {
       sub("c3", "a", "builder", { state: "completed" }),
     ];
     const useCase = new FindRunStepsUseCase(
-      { children: childrenOf(all) },
+      listSubtasksOf(all),
       fakeWorkflows(),
       noKinds,
     );
@@ -37,7 +43,7 @@ describe("FindRunStepsUseCase", () => {
 
   it("gives no step when none or two steps name the agent, or the workflow is missing or broken", () => {
     const useCase = new FindRunStepsUseCase(
-      { children: childrenOf([]) },
+      listSubtasksOf([]),
       fakeWorkflows(
         listingOf({ workflows: [entry("dev-change"), entry("broken")] }),
       ),
@@ -57,7 +63,7 @@ describe("FindRunStepsUseCase", () => {
   it("reads nothing for runs that are over", () => {
     const workflows = fakeWorkflows();
     const useCase = new FindRunStepsUseCase(
-      { children: childrenOf([]) },
+      listSubtasksOf([]),
       workflows,
       noKinds,
     );
@@ -74,7 +80,7 @@ describe("FindRunStepsUseCase", () => {
   it("reads the listing and each workflow once, and uses a given listing", () => {
     const workflows = fakeWorkflows();
     const useCase = new FindRunStepsUseCase(
-      { children: childrenOf([]) },
+      listSubtasksOf([]),
       workflows,
       noKinds,
     );
@@ -97,7 +103,7 @@ describe("FindRunStepsUseCase", () => {
     ];
     const kinds = vi.fn(noKinds);
     const useCase = new FindRunStepsUseCase(
-      { children: childrenOf(all) },
+      listSubtasksOf(all),
       fakeWorkflows(),
       kinds,
     );
@@ -117,7 +123,7 @@ describe("FindRunStepsUseCase", () => {
       t.id === "a" ? { step: "task-2", stepIndex: 2, steps: 6 } : undefined,
     );
     const useCase = new FindRunStepsUseCase(
-      { children: childrenOf([]) },
+      listSubtasksOf([]),
       fakeWorkflows(),
       (kind) => (kind === "adaptive" ? { runStep } : undefined),
     );

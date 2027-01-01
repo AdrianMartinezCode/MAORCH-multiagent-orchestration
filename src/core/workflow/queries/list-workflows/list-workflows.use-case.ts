@@ -1,4 +1,6 @@
 import { Task } from "../../../task/domain/model/task.ts";
+import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
+import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
 import { runTasks } from "../../domain/model/workflow-run.ts";
 import type {
   ListWorkflowsPort,
@@ -9,18 +11,15 @@ import type { ListWorkflowsQuery } from "./list-workflows.query.ts";
 
 export class ListWorkflowsUseCase implements ListWorkflowsPort {
   constructor(
-    private readonly tasks: {
-      workflowTasks(): Task[];
-      get(id: string): Task | null;
-    },
+    private readonly listWorkflowTasks: ListWorkflowTasksPort,
     private readonly workflows: Pick<WorkflowRepository, "workflows">,
   ) {}
 
   execute(_query: ListWorkflowsQuery): WorkflowsWithRuns {
     const listing = this.workflows.workflows();
     const counts = new Map<string, { runs: number; running: number }>();
-    for (const { name, task } of runTasks(this.tasks.workflowTasks(), (id) =>
-      this.tasks.get(id),
+    for (const { name, task } of runTasks(
+      this.listWorkflowTasks.execute(new ListWorkflowTasksQuery()),
     )) {
       const c = counts.get(name) ?? { runs: 0, running: 0 };
       c.runs += 1;

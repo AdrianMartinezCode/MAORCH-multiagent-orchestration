@@ -1,4 +1,7 @@
-import type { Task } from "../../../task/domain/model/task.ts";
+import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
+import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
+import { ListSubtasksQuery } from "../../../task/queries/list-subtasks/list-subtasks.query.ts";
+import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
 import { WorkflowNotFoundError } from "../../domain/errors/workflow-not-found.error.ts";
 import {
   loopFiles,
@@ -24,11 +27,8 @@ import type { FindWorkflowQuery } from "./find-workflow.query.ts";
 
 export class FindWorkflowUseCase implements FindWorkflowPort {
   constructor(
-    private readonly tasks: {
-      workflowTasks(): Task[];
-      get(id: string): Task | null;
-      children(id: string): Task[];
-    },
+    private readonly listWorkflowTasks: ListWorkflowTasksPort,
+    private readonly listSubtasks: ListSubtasksPort,
     private readonly workflows: Pick<
       WorkflowRepository,
       "workflows" | "workflow" | "workflowSteps"
@@ -66,8 +66,8 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
     dir: string,
     listing: WorkflowListing,
   ): WorkflowRun[] {
-    const runs = runTasks(this.tasks.workflowTasks(), (id) =>
-      this.tasks.get(id),
+    const runs = runTasks(
+      this.listWorkflowTasks.execute(new ListWorkflowTasksQuery()),
     ).filter((r) => r.name === name);
     const at = this.findRunSteps.execute(new FindRunStepsQuery(runs, listing));
     let count = 0;
@@ -102,7 +102,12 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
       settings,
       ...files,
       runs: runs.map((r) =>
-        loopRun(r, this.tasks.children(r.task), files, settings),
+        loopRun(
+          r,
+          this.listSubtasks.execute(new ListSubtasksQuery(r.task)),
+          files,
+          settings,
+        ),
       ),
     };
     return view;

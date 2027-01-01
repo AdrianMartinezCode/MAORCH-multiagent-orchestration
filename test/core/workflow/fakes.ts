@@ -2,6 +2,8 @@
 
 import { vi } from "vitest";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
+import type { ListSubtasksPort } from "../../../src/core/task/ports/in/list-subtasks.port.ts";
+import type { ListWorkflowTasksPort } from "../../../src/core/task/ports/in/list-workflow-tasks.port.ts";
 import type {
   Workflow,
   WorkflowFile,
@@ -26,11 +28,22 @@ export const task = (id: string, over: Partial<Task> = {}): Task => ({
 });
 
 /** Subtasks in the order of `all`: oldest first. */
-export const childrenOf = (all: Task[]) => (id: string) =>
-  all.filter((t) => t.parentTaskId === id);
+export const listSubtasksOf = (all: Task[]): ListSubtasksPort => ({
+  execute: ({ taskId }) => all.filter((t) => t.parentTaskId === taskId),
+});
 
-export const getFrom = (all: Task[]) => (id: string) =>
-  all.find((t) => t.id === id) ?? null;
+/** `naming` is listed as it is; parents are found in it or in `others`. */
+export const listWorkflowTasksOf = (
+  naming: Task[],
+  others: Task[] = [],
+): ListWorkflowTasksPort => ({
+  execute: () =>
+    naming.map((task) => ({
+      task,
+      parent:
+        [...naming, ...others].find((t) => t.id === task.parentTaskId) ?? null,
+    })),
+});
 
 const file = (
   name: string,

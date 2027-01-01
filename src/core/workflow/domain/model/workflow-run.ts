@@ -64,15 +64,13 @@ export function stepOf(
  * task is the run of the steps below it.
  */
 export function runTasks(
-  workflowTasks: Task[],
-  get: (id: string) => Task | null,
+  workflowTasks: readonly { task: Task; parent: Task | null }[],
 ): { name: string; task: Task }[] {
   const seen = new Set<string>();
   const out: { name: string; task: Task }[] = [];
-  for (const t of workflowTasks) {
+  for (const { task: t, parent } of workflowTasks) {
     const name = runWorkflowName(t.input);
     if (name === undefined) continue;
-    const parent = t.parentTaskId === undefined ? null : get(t.parentTaskId);
     if (isStep(t, parent)) continue;
     const task = runOf(t, parent);
     const key = `${name}\0${task.id}`;

@@ -5,34 +5,33 @@ import { FindRunStepsUseCase } from "../../../src/core/workflow/queries/find-run
 import { FindWorkflowQuery } from "../../../src/core/workflow/queries/find-workflow/find-workflow.query.ts";
 import { FindWorkflowUseCase } from "../../../src/core/workflow/queries/find-workflow/find-workflow.use-case.ts";
 import {
-  childrenOf,
   devChange,
   entry,
   fakeWorkflows,
-  getFrom,
   listingOf,
+  listSubtasksOf,
+  listWorkflowTasksOf,
   task,
 } from "./fakes.ts";
 
 const noKinds = () => undefined;
 
-/** `all` is oldest first; `workflowTasks()` returns its workflow tasks newest first. */
+/** `all` is oldest first; its workflow tasks are listed newest first. */
 const useCase = (
   all: Task[] = [],
   workflows = fakeWorkflows(),
-  kinds: ConstructorParameters<typeof FindWorkflowUseCase>[2] = noKinds,
+  kinds: ConstructorParameters<typeof FindWorkflowUseCase>[3] = noKinds,
 ) => {
-  const tasks = {
-    workflowTasks: () =>
-      all.filter((t) => t.input.startsWith("Workflow: ")).reverse(),
-    get: getFrom(all),
-    children: childrenOf(all),
-  };
+  const subtasks = listSubtasksOf(all);
   return new FindWorkflowUseCase(
-    tasks,
+    listWorkflowTasksOf(
+      all.filter((t) => t.input.startsWith("Workflow: ")).reverse(),
+      all,
+    ),
+    subtasks,
     workflows,
     kinds,
-    new FindRunStepsUseCase(tasks, workflows, kinds),
+    new FindRunStepsUseCase(subtasks, workflows, kinds),
   );
 };
 
