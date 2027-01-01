@@ -21,7 +21,7 @@ import { run } from "../src/main/run.ts";
 import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
-import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, featuresApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let db: string;
@@ -172,6 +172,7 @@ describe("a second server on the same database", () => {
         approvals: approvalApi({ store }),
         db,
         ...projectDeps(fsProject(agents)),
+        features: featuresApi({ store, project: fsProject(agents) }),
         workflowViews: workflowModule({
           store,
           ...projectDeps(fsProject(agents)),

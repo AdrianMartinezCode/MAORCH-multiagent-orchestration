@@ -68,8 +68,6 @@
   "src/features/memory/app/scope.ts",
   "src/features/memory/app/tools.ts",
   "src/features/memory/app/view.ts",
-  "src/features/plans/app/adaptive-kind.ts",
-  "src/features/plans/app/tool.ts",
   "src/features/plugins/app/context.ts",
   "src/features/plugins/app/deps.ts",
   "src/features/plugins/app/enable.ts",

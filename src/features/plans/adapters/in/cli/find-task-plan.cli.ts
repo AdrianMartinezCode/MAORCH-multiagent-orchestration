@@ -2,12 +2,8 @@ import {
   type CommandContext,
   UsageError,
 } from "../../../../../adapters/in/cli/commands.ts";
-import {
-  type AdaptiveSettings,
-  readAdaptive,
-} from "../../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
-import { planView } from "../../../domain/model/plan-progress.ts";
+import { FindTaskPlanQuery } from "../../../queries/find-task-plan/find-task-plan.query.ts";
 
 /** `pnpm cli plan <task_id> [--json]` (ADR 0120): exit 1 when the task has no plan. */
 export const PLANS_CLI: CliCommand[] = [
@@ -34,21 +30,10 @@ export const PLANS_CLI: CliCommand[] = [
  * `GET /api/tasks/:id/plan` returns it. False when the task has no plan.
  */
 function plan(ctx: CommandContext, taskId: string, json: boolean) {
-  const stored = ctx.store.plans.get(taskId);
-  if (!stored) return false;
-  const entry = ctx.workflows
-    .workflows()
-    .workflows.find((w) => w.name === stored.workflow);
-  let settings: AdaptiveSettings | undefined;
-  try {
-    if (entry) settings = readAdaptive(ctx.workflows.workflow(entry.dir));
-  } catch {
-    // A broken folder still shows the stored plan, with agents as written.
-  }
-  const view = planView(stored, settings, {
-    task: ctx.store.tasks.get(stored.taskId),
-    children: ctx.store.tasks.children(stored.taskId),
-  });
+  const view = ctx.features.plans.findTaskPlan.execute(
+    new FindTaskPlanQuery(taskId),
+  );
+  if (!view) return false;
   if (json) {
     ctx.out(JSON.stringify(view, null, 2));
     return true;

@@ -10,6 +10,7 @@ import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
+import type { FeatureUseCases } from "../../../features/types.ts";
 import type { Store } from "../../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../../out/claude/instances.ts";
 import type { SweepEntry } from "../../out/git/sweep-apply.ts";
@@ -31,6 +32,8 @@ export type CommandContext = {
   };
   /** The approval's use cases a command needs. */
   approvals: Pick<ApprovalUseCases, "listPending" | "decide">;
+  /** The features' use cases. */
+  features: FeatureUseCases;
   /** The workflow's queries a command needs. */
   workflowViews: { listWorkflows: ListWorkflowsPort };
   /** The database file, locked by `run` and `serve` (ADR 0099). */

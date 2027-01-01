@@ -8,7 +8,7 @@ import type * as RunModule from "../src/main/run.ts";
 import { startStack } from "../src/main/stack.ts";
 import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
-import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, featuresApi, taskPorts } from "./support/tasks.ts";
 
 vi.mock("../src/main/run.ts", async (importActual) => ({
   ...(await importActual<typeof RunModule>()),
@@ -81,6 +81,7 @@ describe("--memory", () => {
           approvals: approvalApi({ store }),
           db,
           ...projectDeps(fsProject(root)),
+          features: featuresApi({ store, project: fsProject(root) }),
           workflowViews: workflowModule({
             store,
             ...projectDeps(fsProject(root)),
