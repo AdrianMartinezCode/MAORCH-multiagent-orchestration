@@ -127,7 +127,7 @@ function readValue(ref: ValueRef, values: ConditionValues) {
   return outputs && own(outputs, ref.output);
 }
 
-/** A comparison with a missing value is false. */
+/** A missing value is empty: `empty` holds for it and no other comparison. */
 export function conditionHolds(
   condition: Condition,
   values: ConditionValues,
@@ -137,7 +137,7 @@ export function conditionHolds(
   if ("any" in condition) return condition.any.some(holds);
   if ("not" in condition) return !holds(condition.not);
   const value = readValue(condition.ref, values);
-  if (value === undefined || value === null) return false;
+  if (value === undefined || value === null) return condition.op === "empty";
   switch (condition.op) {
     case "eq":
       return value === condition.value;

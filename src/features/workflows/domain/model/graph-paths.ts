@@ -86,10 +86,7 @@ export function nodesThatReachAnEnd(graph: Graph): ReadonlySet<string> {
 }
 
 /** The nodes that every path from the start to `node` passes before it. */
-export function alwaysRanBefore(
-  graph: Graph,
-  node: string,
-): ReadonlySet<string> {
+function passedBefore(graph: Graph, node: string): ReadonlySet<string> {
   const targets = targetsBy(graph, graph.edges);
   const reached = walk(targets, [graph.start]);
   if (node === graph.start || !reached.has(node)) return new Set();
@@ -101,6 +98,91 @@ export function alwaysRanBefore(
         !walk(targets, [graph.start], new Set([other])).has(node),
     ),
   );
+}
+
+/** `edges` without those that `node` returns by: all its own but `error`. */
+function withoutReturns(
+  edges: readonly GraphEdge[],
+  node: string,
+): readonly GraphEdge[] {
+  return edges.filter((e) => e.from !== node || e.on === "error");
+}
+
+/**
+ * The nodes that have returned before `node` by the first two rules of
+ * semantics.md: it is reached only through their returns, or it is a
+ * `join: all` of a fork that has them on a whole branch.
+ */
+function returnedBeforeByItself(graph: Graph, node: string): string[] {
+  const all = targetsBy(graph, graph.edges);
+  const reached = walk(all, [graph.start]);
+  if (node === graph.start || !reached.has(node)) return [];
+  const others = [...reached].filter((other) => other !== node);
+  const found = others.filter(
+    (x) =>
+      !walk(targetsBy(graph, withoutReturns(graph.edges, x)), [
+        graph.start,
+      ]).has(node),
+  );
+  const target = graph.nodes.find((n) => n.id === node);
+  if (target?.kind === "end" || target?.join !== "all") return found;
+
+  const forward = forwardEdges(graph);
+  const onward = targetsBy(graph, forward);
+  for (const fork of others) {
+    if (walk(all, [graph.start], new Set([fork])).has(node)) continue;
+    const edges = graph.edges.filter((e) => e.from === fork && all.has(e.to));
+    if (new Set(edges.map((e) => e.on)).size !== 1) continue;
+    if (edges.some((e) => e.when || e.else)) continue;
+    const heads = new Set(
+      edges.filter((e) => e.maxTimes === undefined).map((e) => e.to),
+    );
+    if (heads.size < 2) continue;
+    for (const head of heads) {
+      if (!walk(onward, [head]).has(node)) continue;
+      found.push(
+        ...others.filter(
+          (x) =>
+            !walk(targetsBy(graph, withoutReturns(forward, x)), [head]).has(
+              node,
+            ),
+        ),
+      );
+    }
+  }
+  return found;
+}
+
+/**
+ * For one graph, the nodes that have always returned before a node, as
+ * `alwaysReturnedBefore`; it remembers what it worked out.
+ */
+export function returnsOf(
+  graph: Graph,
+): (node: string) => ReadonlySet<string> {
+  const known = new Map<string, readonly string[]>();
+  const byItself = (id: string) => {
+    const before = known.get(id) ?? returnedBeforeByItself(graph, id);
+    known.set(id, before);
+    return before;
+  };
+  return (node) => {
+    // The third rule: what returned before one of these returned before it.
+    const found = new Set(byItself(node));
+    for (const other of found) {
+      for (const earlier of byItself(other)) found.add(earlier);
+    }
+    found.delete(node);
+    return found;
+  };
+}
+
+/** The nodes that have always returned before `node` starts. */
+export function alwaysReturnedBefore(
+  graph: Graph,
+  node: string,
+): ReadonlySet<string> {
+  return returnsOf(graph)(node);
 }
 
 /**
@@ -121,27 +203,83 @@ function takenTogether(
 }
 
 /**
- * The nodes that two side-by-side branches can both reach. A branch is followed
- * over all edges, but not back to the node that forked or to one that always ran
- * before it: arriving there starts a new round.
+ * Two branches that start together. A branch is followed over all edges, but not
+ * back to the node that forked or to one that every path to it passes: arriving
+ * there starts a new round.
  */
-export function sideBySideMeetings(graph: Graph): ReadonlySet<string> {
+type BranchPair = {
+  readonly heads: readonly [string, string];
+  /** What each head leads to, itself included. */
+  readonly reached: readonly [ReadonlySet<string>, ReadonlySet<string>];
+  /**
+   * Whether one node lies on every way from the first head to `first` and from
+   * the second head to `second`.
+   */
+  readonly share: (first: string, second: string, node: string) => boolean;
+};
+
+function branchPairs(graph: Graph): readonly BranchPair[] {
   const targets = targetsBy(graph, graph.edges);
-  const meetings = new Set<string>();
+  const pairs: BranchPair[] = [];
   for (const { id } of graph.nodes) {
     const edges = graph.edges.filter((e) => e.from === id);
     const loops = edges.filter((e) => e.maxTimes !== undefined);
-    const earlier = new Set([id, ...alwaysRanBefore(graph, id)]);
-    const branch = (e: GraphEdge) => walk(targets, [e.to], earlier);
+    const earlier = new Set([id, ...passedBefore(graph, id)]);
+    const branch = (head: string, without?: string) =>
+      walk(
+        targets,
+        [head],
+        without === undefined ? earlier : new Set([...earlier, without]),
+      );
     for (const [i, a] of edges.entries()) {
       for (const b of edges.slice(i + 1)) {
         if (a.to === b.to || !takenTogether(a, b, loops)) continue;
-        const other = branch(b);
-        for (const node of branch(a)) {
-          if (other.has(node)) meetings.add(node);
-        }
+        pairs.push({
+          heads: [a.to, b.to],
+          reached: [branch(a.to), branch(b.to)],
+          share: (first, second, node) =>
+            !branch(a.to, node).has(first) && !branch(b.to, node).has(second),
+        });
       }
     }
   }
+  return pairs;
+}
+
+/** The nodes where two side-by-side branches first meet. */
+export function sideBySideMeetings(graph: Graph): ReadonlySet<string> {
+  const meetings = new Set<string>();
+  for (const { reached, share } of branchPairs(graph)) {
+    const common = [...reached[0]].filter((node) => reached[1].has(node));
+    for (const node of common) {
+      const later = common.some(
+        (other) => other !== node && share(node, node, other),
+      );
+      if (!later) meetings.add(node);
+    }
+  }
   return meetings;
+}
+
+/**
+ * For one graph, whether two nodes may run side by side: neither leads to the
+ * other by forward edges, and two branches that start together lead to one each
+ * without a node that both must pass.
+ */
+export function sideBySideOf(graph: Graph): (x: string, y: string) => boolean {
+  const pairs = branchPairs(graph);
+  return (x, y) => {
+    if (x === y) return false;
+    if (forwardReach(graph, x).has(y) || forwardReach(graph, y).has(x)) {
+      return false;
+    }
+    return pairs.some(({ reached: [a, b], share }) => {
+      const both = [...a].filter((node) => b.has(node));
+      const apart = (first: string, second: string) =>
+        a.has(first) &&
+        b.has(second) &&
+        !both.some((node) => share(first, second, node));
+      return apart(x, y) || apart(y, x);
+    });
+  };
 }

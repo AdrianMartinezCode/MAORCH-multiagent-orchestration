@@ -46,6 +46,12 @@ export type ParameterRef = { readonly parameter: string };
 
 export type OutputRef = { readonly node: string; readonly output: string };
 
+/** The item of the node's `for_each`, whole or one field of it. */
+export type ItemRef = { readonly item: true | string };
+
+/** What fills a parameter of a nested shape: a fixed value or a reference. */
+export type WithValue = GraphValue | ParameterRef | OutputRef | ItemRef;
+
 export type GraphParameter = {
   readonly name: string;
   readonly type: ValueType;
@@ -121,6 +127,8 @@ export type WorkflowNode = GraphNodeBase & {
   readonly kind: "workflow";
   /** The shape it runs. */
   readonly shape: string;
+  /** The shape's parameters, by name. */
+  readonly with?: Readonly<Record<string, WithValue>>;
   readonly inputs?: readonly GraphInput[];
   /** Names of the shape's ends, from best to worst. */
   readonly outcomes: readonly string[];
