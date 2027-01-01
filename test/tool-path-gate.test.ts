@@ -13,9 +13,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "./prolog.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");
 const specs = loadSpecs(agentsDir);

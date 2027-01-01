@@ -21,13 +21,6 @@ const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
 const builtIn = () =>
   new Set([...TOOL_SPECS.map((t) => t.name), ...registry.tools.keys()]);
 
-/** The agent's code tools by name; empty without `agent.ts`. Throws `AgentConfigError`. */
-export async function loadAgentTools(
-  dir: string,
-): Promise<Map<string, AgentTool>> {
-  return (await loadAgentCode(dir)).tools;
-}
-
 /** Tools and hooks of `agent.ts`; none without the file. Throws `AgentConfigError`. */
 export async function loadAgentCode(dir: string): Promise<AgentCode> {
   const file = join(dir, "agent.ts");

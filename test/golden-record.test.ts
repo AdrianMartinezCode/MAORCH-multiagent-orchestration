@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { goldenFiles } from "../scripts/golden-record.ts";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

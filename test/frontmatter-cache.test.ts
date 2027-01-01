@@ -20,7 +20,7 @@ vi.mock("yaml", async (original) => {
 // The setup file has loaded these modules already, with the real `yaml`.
 vi.resetModules();
 (await import("../src/main/features.ts")).wireFeatures();
-const { loadSpecs } = await import("../src/adapters/out/definitions/agents.ts");
+const { loadSpecs } = await import("./support/definitions.ts");
 const { splitFrontmatter } = await import(
   "../src/adapters/out/definitions/frontmatter.ts"
 );

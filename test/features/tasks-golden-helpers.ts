@@ -17,7 +17,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
-import { loadSpecs } from "../../src/adapters/out/definitions/agents.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
@@ -46,6 +45,7 @@ import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
+import { loadSpecs } from "../support/definitions.ts";
 import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {

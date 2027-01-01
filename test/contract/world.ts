@@ -179,9 +179,7 @@ function compact(value: unknown, keep: number): unknown {
 
 /** The seed's gate decisions, as scripts/seed-gate.ts, on the fixture's builder. */
 async function seedGate(store: SqliteDatabase, agentsDir: string) {
-  const { loadSpecs } = await import(
-    "../../src/adapters/out/definitions/agents.ts"
-  );
+  const { loadSpecs } = await import("../support/definitions.ts");
   const { PrologActionPolicy } = await import(
     "../../src/adapters/out/swipl/prolog-action.policy.ts"
   );
