@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api.ts";
 import {
   DIM_LABEL,
@@ -22,7 +22,7 @@ import {
   teamOf,
   weakest,
 } from "../evals-view.ts";
-import { unseenVerdicts, useSeen } from "../evalsSeen.ts";
+import { isUnseen, unseenVerdicts, useSeen } from "../evalsSeen.ts";
 import { useFetched } from "../hooks/useFetched.ts";
 import type { Route } from "../route.ts";
 import type { TeamView } from "../wire.ts";
@@ -92,6 +92,8 @@ export function EvalsView({
   // Verdicts on the human's own reports they have not opened: the sub-tab's count.
   const mine = useFetched(() => api.evalReports(), "evals-reports-count");
   const seen = useSeen();
+  // Opening a verdict marks it seen; it stays listed while this page is open.
+  const wasUnseen = useRef(new Set<string>());
   const fresh = unseenVerdicts(mine.data?.reports ?? [], seen).length;
   const go = (next: {
     sub?: string | null;
@@ -479,7 +481,13 @@ export function EvalsView({
           findings={findings}
           nameOf={nameOf}
           reveal={query?.report}
-          keep={(r) => inScope(r.target, r.created_at)}
+          keep={(r) => {
+            if (isUnseen(r, seen)) wasUnseen.current.add(r.id);
+            return inScope(
+              r.target,
+              wasUnseen.current.has(r.id) ? null : r.created_at,
+            );
+          }}
           since={since}
         />
       )}

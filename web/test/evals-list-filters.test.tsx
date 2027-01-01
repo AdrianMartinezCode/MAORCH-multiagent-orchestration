@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EvalReportView } from "../../src/contract/evals.ts";
 import type { LabellingItem } from "../../src/features/evals/domain/labelling.ts";
-import { EvalsView } from "../src/components/EvalsView.tsx";import type { TeamView } from "../src/wire.ts";
+import { EvalsView } from "../src/components/EvalsView.tsx";
+import { markSeen } from "../src/evalsSeen.ts";
+import type { TeamView } from "../src/wire.ts";
 
 afterEach(() => {
   cleanup();
@@ -177,6 +179,18 @@ describe("the filters of the behaviour reports list", () => {
     expect(
       await screen.findByText("No behaviour reports match these filters."),
     ).toBeTruthy();
+  });
+
+  it("keeps an old report with an unseen verdict, also once opened", async () => {
+    reports.push({
+      ...report("rp_verdict", "builder", "Broke the build", 90),
+      status: "closed",
+    });
+    open("reports", { range: "4w" });
+    await screen.findByText("Broke the build");
+    expect(screen.queryByText("Forgot the changelog")).toBeNull();
+    act(() => markSeen("rp_verdict"));
+    expect(screen.getByText("Broke the build")).toBeTruthy();
   });
 
   it("hides reports filed before the chosen range", async () => {
