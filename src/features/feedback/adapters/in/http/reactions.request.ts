@@ -1,73 +1,84 @@
 // The body of `POST /external/reactions` (ADR 0172).
-
+import { z } from "zod";
+import { wrongShape } from "../../../../../adapters/in/http/error.mapper.ts";
+import type { Caller } from "../../../../../core/shared/caller.ts";
 import { isSessionId } from "../../../../../core/subscription/domain/model/subscription.ts";
-import type { ReactionMessage } from "../../../domain/model/reaction-candidates.ts";
+import { ReadReactionsCommand } from "../../../commands/read-reactions/read-reactions.command.ts";
 
 /** Most messages one POST may carry, and the longest one. */
-export const MAX_MESSAGES = 5;
-export const MESSAGE_MAX = 1000;
+const MAX_MESSAGES = 5;
+const MESSAGE_MAX = 1000;
 /** Most task ids one POST may list. */
 const MAX_TASKS = 50;
 
-export interface ReactionsRequest {
-  /** The Claude Code session the messages come from. */
-  session: string;
-  /** Tasks the session created, as the hook found them, newest last. */
-  tasks: string[];
-  messages: ReactionMessage[];
-}
+// Each check carries its own text, and the first issue found is the one named:
+// the order of the fields is the order of the checks.
+const BODY = { error: "expected a JSON object { session, tasks, messages }" };
+const SESSION = { error: "'session' is not a session id" };
+const TASKS = {
+  error: `'tasks' must be a list of at most ${MAX_TASKS} task ids`,
+};
+const MESSAGES = {
+  error: `'messages' must hold 1 to ${MAX_MESSAGES} messages`,
+};
+const UUID = { error: "each message needs a 'uuid'" };
+const TEXT = { error: "each message needs its 'text'" };
 
-const isTime = (v: unknown): v is string =>
-  typeof v === "string" && Number.isFinite(Date.parse(v));
+const time = (error: string) =>
+  z.string({ error }).refine((v) => Number.isFinite(Date.parse(v)), { error });
 
-/** The body as typed values, or what is wrong with it in one sentence. */
-export function parseReactionsBody(raw: unknown): ReactionsRequest | string {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return "expected a JSON object { session, tasks, messages }";
-  }
-  const { session, tasks, messages } = raw as Record<string, unknown>;
-  if (typeof session !== "string" || !isSessionId(session)) {
-    return "'session' is not a session id";
-  }
-  if (
-    !Array.isArray(tasks) ||
-    tasks.length > MAX_TASKS ||
-    !tasks.every((t) => typeof t === "string" && t !== "")
-  ) {
-    return `'tasks' must be a list of at most ${MAX_TASKS} task ids`;
-  }
-  if (
-    !Array.isArray(messages) ||
-    messages.length < 1 ||
-    messages.length > MAX_MESSAGES
-  ) {
-    return `'messages' must hold 1 to ${MAX_MESSAGES} messages`;
-  }
-  const out: ReactionMessage[] = [];
-  for (const m of messages) {
-    const o = (typeof m === "object" && m !== null ? m : {}) as Record<
-      string,
-      unknown
-    >;
-    if (typeof o.uuid !== "string" || o.uuid === "" || o.uuid.length > 200) {
-      return "each message needs a 'uuid'";
+const message = z.object(
+  {
+    uuid: z.string(UUID).min(1, UUID).max(200, UUID),
+    at: time("each message needs 'at' as a date"),
+    prevAt: time("'prevAt' must be a date").nullish(),
+    text: z
+      .string(TEXT)
+      .refine((v) => v.trim() !== "", { ...TEXT, abort: true })
+      .max(MESSAGE_MAX, {
+        error: `a message is longer than ${MESSAGE_MAX} characters`,
+      }),
+  },
+  UUID,
+);
+
+const schema = z.object(
+  {
+    session: z.string(SESSION).refine(isSessionId, SESSION),
+    tasks: z.array(z.string(TASKS).min(1, TASKS), TASKS).max(MAX_TASKS, TASKS),
+    // The count is checked before any message is.
+    messages: z
+      .array(z.unknown(), MESSAGES)
+      .min(1, MESSAGES)
+      .max(MAX_MESSAGES, MESSAGES)
+      .pipe(z.array(message)),
+  },
+  BODY,
+);
+
+export class ReactionsRequest {
+  private constructor(private readonly data: z.infer<typeof schema>) {}
+
+  static parse(body: unknown): ReactionsRequest {
+    const parsed = schema.safeParse(body);
+    if (!parsed.success) {
+      throw wrongShape(parsed.error.issues.map((i) => i.message)[0] ?? "");
     }
-    if (!isTime(o.at)) return "each message needs 'at' as a date";
-    if (o.prevAt !== undefined && o.prevAt !== null && !isTime(o.prevAt)) {
-      return "'prevAt' must be a date";
-    }
-    if (typeof o.text !== "string" || o.text.trim() === "") {
-      return "each message needs its 'text'";
-    }
-    if (o.text.length > MESSAGE_MAX) {
-      return `a message is longer than ${MESSAGE_MAX} characters`;
-    }
-    out.push({
-      uuid: o.uuid,
-      at: o.at,
-      ...(typeof o.prevAt === "string" && { prevAt: o.prevAt }),
-      text: o.text,
-    });
+    return new ReactionsRequest(parsed.data);
   }
-  return { session, tasks: tasks as string[], messages: out };
+
+  toCommand(caller: Caller): ReadReactionsCommand {
+    const { session, tasks, messages } = this.data;
+    return new ReadReactionsCommand(
+      caller,
+      session,
+      tasks,
+      messages.map(({ uuid, at, prevAt, text }) => ({
+        uuid,
+        at,
+        ...(typeof prevAt === "string" && { prevAt }),
+        text,
+      })),
+    );
+  }
 }
