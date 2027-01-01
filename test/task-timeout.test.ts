@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
@@ -93,7 +93,7 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
       return (step as Step)(message);
     },
   };
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store: h.store,
     tasks: taskPorts(h.store),

@@ -32,12 +32,12 @@ import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import { Dispatcher } from "../core/app/dispatcher.ts";
 import { NativeRunner } from "../core/app/loop.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
-import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
+import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
+import { STALL_MINUTES_DEFAULT } from "../core/engine/watchdog.process.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.factory.ts";
@@ -60,8 +60,10 @@ import { entityDeps, prologDeps } from "./deps.ts";
 import {
   cancellingModule,
   decideToolUseModule,
+  dispatcherProcess,
   engineModule,
   toolCallModule,
+  watchdogProcess,
 } from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
@@ -139,7 +141,7 @@ export type StackOptions = {
 };
 
 export type Stack = {
-  dispatcher: Dispatcher;
+  dispatcher: DispatcherProcess;
   /** Fires due schedules (ADR 0038); the poll loop calls it each tick. */
   fireSchedules: (now?: Date) => number;
   port: number;
@@ -391,7 +393,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   // Read on every call, so an edited agent.md applies at the next one.
   const specs = () =>
     entities.agents.listSpecs.execute(new ListAgentSpecsQuery());
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     store,
     tasks: runnerTasks,
     agents: (id) =>
@@ -433,7 +435,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     });
   }
   // Tasks whose work stopped moving are resumed once or failed (ADR 0117).
-  const stopWatchdog = startWatchdog({
+  const watchdog = watchdogProcess({
     store,
     tasks,
     cancels,
@@ -443,6 +445,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     parallel: opts.parallel ?? Number.POSITIVE_INFINITY,
     holding: () => dispatcher.holding,
   });
+  const stopWatchdog = watchdog.start();
   const { sweep } = opts;
   const stopSweeps = sweep
     ? startSweeps({

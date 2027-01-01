@@ -9,9 +9,10 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { CodeRunner } from "../src/core/app/runners/code.ts";
+import type { DispatcherProcess } from "../src/core/engine/dispatcher.process.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
@@ -24,7 +25,7 @@ let root: string;
 let agentsDir: string;
 let store: SqliteStore;
 let events: LiveEvent[];
-let dispatcher: Dispatcher;
+let dispatcher: DispatcherProcess;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "code-runner-"));
@@ -40,7 +41,7 @@ beforeEach(() => {
   events = [];
   bus.subscribe((e) => events.push(e));
   const { gate } = prolog(agentsDir);
-  dispatcher = new Dispatcher({
+  dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, bus),

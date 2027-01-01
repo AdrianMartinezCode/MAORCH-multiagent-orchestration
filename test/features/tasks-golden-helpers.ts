@@ -23,7 +23,6 @@ import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../../src/core/app/dispatcher.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
@@ -40,6 +39,7 @@ import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
 import type { AgentRunner } from "../../src/core/turn/ports/out/agent.runner.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
+import { dispatcherProcess } from "../../src/main/engine.module.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
@@ -512,7 +512,7 @@ export class TasksWorld {
       },
     };
     const specs = () => loadSpecs(this.agentsDir, this.memoryRoot);
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store),

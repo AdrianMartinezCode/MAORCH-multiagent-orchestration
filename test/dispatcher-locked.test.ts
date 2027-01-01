@@ -5,7 +5,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/engine/when-free.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
@@ -13,6 +12,7 @@ import type {
   TurnOutcome,
   TurnResult,
 } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { testClock } from "./clock.ts";
 import { enqueue as put } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
@@ -97,7 +97,7 @@ function start(
         : { decision: "allow", rule: "test" },
   };
   const locked = lockedStore();
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     // Retries and queue polls come around at once.
     clock: { ...testClock(), sleep: () => sleep(1) },
     store: locked,

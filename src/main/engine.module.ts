@@ -8,6 +8,11 @@ import type { CommitTurnPort } from "../core/engine/commit-turn/commit-turn.port
 import { CommitTurnUseCase } from "../core/engine/commit-turn/commit-turn.use-case.ts";
 import type { DecideToolUsePort } from "../core/engine/decide-tool-use/decide-tool-use.port.ts";
 import { DecideToolUseUseCase } from "../core/engine/decide-tool-use/decide-tool-use.use-case.ts";
+import { DenyTurnUseCase } from "../core/engine/deny-turn/deny-turn.use-case.ts";
+import {
+  type DispatcherDeps,
+  DispatcherProcess,
+} from "../core/engine/dispatcher.process.ts";
 import type { ReleaseTurnPort } from "../core/engine/release-turn/release-turn.port.ts";
 import { ReleaseTurnUseCase } from "../core/engine/release-turn/release-turn.use-case.ts";
 import type { RunToolCallPort } from "../core/engine/run-tool-call/run-tool-call.port.ts";
@@ -16,8 +21,15 @@ import {
   RunToolCallUseCase,
 } from "../core/engine/run-tool-call/run-tool-call.use-case.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
+import { SettleStalledTurnUseCase } from "../core/engine/settle-stalled-turn/settle-stalled-turn.use-case.ts";
+import { StartTurnUseCase } from "../core/engine/start-turn/start-turn.use-case.ts";
 import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
 import { StopTaskUseCase } from "../core/engine/stop-task/stop-task.use-case.ts";
+import { UnclaimTurnUseCase } from "../core/engine/unclaim-turn/unclaim-turn.use-case.ts";
+import {
+  type WatchdogDeps,
+  WatchdogProcess,
+} from "../core/engine/watchdog.process.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
@@ -29,7 +41,11 @@ import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.p
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
+import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
+import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
+import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type {
   Repositories,
   Store,
@@ -94,6 +110,86 @@ export function decideToolUseModule(d: DecideToolUseModuleDeps): {
       d.events,
     ),
   };
+}
+
+export type DispatcherModuleDeps = Omit<
+  DispatcherDeps,
+  | "queue"
+  | "tasks"
+  | "getThreadContext"
+  | "startTurn"
+  | "unclaimTurn"
+  | "denyTurn"
+  | "releaseTurn"
+  | "failTaskRun"
+> & {
+  store: Transactional &
+    DispatcherDeps["queue"] &
+    Pick<MessageQueue, "get" | "unclaim"> &
+    Pick<Repositories, "tasks"> &
+    AuditLog;
+  /** The task use cases a turn calls when it starts and when it does not commit. */
+  tasks: {
+    startTaskRun: StartTaskRunPort;
+    failTaskRun: FailTaskRunPort;
+    releaseTurn: ReleaseTurnPort;
+    getThreadContext: GetThreadContextPort;
+  };
+};
+
+export function dispatcherProcess({
+  store,
+  tasks,
+  ...d
+}: DispatcherModuleDeps): DispatcherProcess {
+  const unitOfWork = new SqliteUnitOfWork(store);
+  return new DispatcherProcess({
+    ...d,
+    queue: store,
+    tasks: store.tasks,
+    getThreadContext: tasks.getThreadContext,
+    startTurn: new StartTurnUseCase(unitOfWork, store, tasks.startTaskRun),
+    unclaimTurn: new UnclaimTurnUseCase(unitOfWork, store),
+    denyTurn: new DenyTurnUseCase(unitOfWork, store, store),
+    releaseTurn: tasks.releaseTurn,
+    failTaskRun: tasks.failTaskRun,
+  });
+}
+
+export type WatchdogModuleDeps = Omit<
+  WatchdogDeps,
+  "queue" | "tasks" | "settleStalledTurn" | "announceEndedThreads"
+> & {
+  store: Transactional &
+    WatchdogDeps["queue"] &
+    Pick<MessageQueue, "fail" | "get" | "maxAttempts" | "release"> &
+    Pick<Repositories, "tasks">;
+  tasks: {
+    failTask: FailTaskPort;
+    notifyTaskCaller: NotifyTaskCallerPort;
+    announceEndedThreads: AnnounceEndedThreadsPort;
+  };
+};
+
+export function watchdogProcess({
+  store,
+  tasks,
+  ...d
+}: WatchdogModuleDeps): WatchdogProcess {
+  return new WatchdogProcess({
+    ...d,
+    queue: store,
+    tasks: store.tasks,
+    settleStalledTurn: new SettleStalledTurnUseCase(
+      new SqliteUnitOfWork(store),
+      store,
+      store.tasks,
+      tasks.failTask,
+      tasks.notifyTaskCaller,
+      d.cancels,
+    ),
+    announceEndedThreads: tasks.announceEndedThreads,
+  });
 }
 
 /** Cancelling apart: the CLI has it and lacks what a commit needs. */

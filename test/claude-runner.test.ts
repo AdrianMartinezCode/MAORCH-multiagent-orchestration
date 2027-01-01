@@ -15,7 +15,6 @@ import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import {
   CANCELLED,
@@ -23,6 +22,7 @@ import {
 } from "../src/core/engine/running-turn.registry.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
@@ -115,7 +115,7 @@ function setup(
     },
   });
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, bus),

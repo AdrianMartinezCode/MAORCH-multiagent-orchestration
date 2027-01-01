@@ -1,6 +1,5 @@
 [
   "src/core/app/context.ts",
-  "src/core/app/dispatcher.ts",
   "src/core/app/loop.ts",
   "src/core/app/queries/metrics-series.ts",
   "src/core/app/queries/verification-loop-runs.ts",
@@ -8,7 +7,6 @@
   "src/core/app/runners/code.ts",
   "src/core/app/runners/native.ts",
   "src/core/app/task-timeout.ts",
-  "src/core/app/watchdog.ts",
   "src/core/app/workflows/kind-runtime.ts",
   "src/core/app/workflows/verification-loop.ts",
   "src/core/domain/workflows/adaptive-settings.ts",

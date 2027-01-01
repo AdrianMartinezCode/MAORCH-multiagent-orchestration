@@ -17,11 +17,11 @@ import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../src/core/engine/open-turn.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
@@ -142,7 +142,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     }),
   );
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),
@@ -669,7 +669,7 @@ describe("runner kinds", () => {
         return { status: "done" };
       },
     });
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store),

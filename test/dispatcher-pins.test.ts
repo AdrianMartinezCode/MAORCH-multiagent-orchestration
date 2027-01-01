@@ -1,11 +1,10 @@
-import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";
@@ -49,7 +48,7 @@ function dispatcherOver(opts: {
   const agents = new Map(
     ["a", "b"].map((id) => [id, new Agent({ dir: h.writeAgent(id, []) })]),
   );
-  return new Dispatcher({
+  return dispatcherProcess({
     clock: { ...testClock(opts.now), sleep: () => sleep(1) },
     store: h.store,
     tasks: taskPorts(h.store),
