@@ -393,6 +393,14 @@ describe("parseVerdict", () => {
     });
   });
 
+  it.each([
+    "They are still worth fixing before merge.",
+    "I don't count these gaps as a blocking breach. I would still fix 1 to 4 before merge.",
+  ])("fails when the paragraph under the verdict asks for a fix: %s", (next) => {
+    const text = `**Verdict:** 3 findings, none blocks merging.\n\n${next}`;
+    expect(parseVerdict(text).verdict).toBe("fail");
+  });
+
   it("reads the findings of a result with a preamble from after the verdict line", () => {
     expect(
       parseVerdict(

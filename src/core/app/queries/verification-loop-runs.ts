@@ -87,10 +87,14 @@ const ASKS_FOR_WORK =
 const NEGATED_BLOCK =
   /\b(?:nothing|none|neither|not|doesn['’]t|don['’]t|non)(?:[ -][a-z]+){0,3}?[ -]block\w*/g;
 
+// The paragraph under the verdict line can still ask for a fix before merging.
+const FIX_FIRST = /\bfix\w*\b[^.]*\bbefore (?:the )?merg/i;
+
 /** Whether a verdict line says plainly that nothing has to be done first. */
-function clears(line: string): boolean {
+function clears(line: string, next: string): boolean {
   const text = line.toLowerCase();
   return (
+    !FIX_FIRST.test(next) &&
     (NONE_BLOCKS.test(text) || ONE_DOES_NOT_BLOCK.test(text)) &&
     !QUALIFIED.test(text) &&
     !ASKS_FOR_WORK.test(text) &&
@@ -152,7 +156,7 @@ export function parseVerdict(result: string | undefined): {
         ? "fail"
         : word === "no findings" ||
             /^0\s/.test(word) ||
-            (!blocker && clears(line))
+            (!blocker && clears(line, lines[at + 1] ?? ""))
           ? "pass"
           : "fail";
   let picked: RegExpExecArray[];
