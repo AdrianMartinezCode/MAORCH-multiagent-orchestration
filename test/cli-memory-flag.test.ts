@@ -6,6 +6,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { main } from "../src/main/cli-main.ts";
 import type * as RunModule from "../src/main/run.ts";
 import { startStack } from "../src/main/stack.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
 
@@ -80,6 +81,10 @@ describe("--memory", () => {
           approvals: approvalApi({ store }),
           db,
           ...projectDeps(fsProject(root)),
+          workflowViews: workflowModule({
+            store,
+            ...projectDeps(fsProject(root)),
+          }),
           out: () => {},
         },
         { once: true, memoryDir: "/x/mem" },

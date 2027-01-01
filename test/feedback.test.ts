@@ -14,6 +14,7 @@ import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-c
 import type { FeatureDeps } from "../src/features/feature-deps.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { decideApproval } from "./support/tasks.ts";
 
@@ -542,6 +543,10 @@ describe("feedback confirm (ADR 0172)", () => {
         tasks: taskPorts(h.store),
         approvals: approvalApi({ store: h.store }),
         ...projectDeps(project),
+        workflowViews: workflowModule({
+          store: h.store,
+          ...projectDeps(project),
+        }),
         out: (l) => out.push(l),
         err: (l) => out.push(l),
         json: false,
