@@ -99,9 +99,7 @@ function valueProblem(
     if (needed && notReturned(node.id, given.output.node)) {
       return `\`with.${name}\` is required, and \`${given.output.node}\` may not have returned by then.`;
     }
-    return (
-      wrongType(name, output.type, type) ?? anyAgentProblem(shape, wanted)
-    );
+    return wrongType(name, output.type, type) ?? anyAgentProblem(shape, wanted);
   }
   if (!fits(given.fixed, type)) return `\`with.${name}\` needs ${type}.`;
   return allowed && !isOneOf(given.fixed, allowed)
