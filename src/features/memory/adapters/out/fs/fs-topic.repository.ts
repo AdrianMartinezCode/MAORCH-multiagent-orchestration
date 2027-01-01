@@ -21,7 +21,9 @@ import {
   type Topic,
 } from "../../../domain/model/topic.ts";
 import { LEGACY_TOPIC, sanitizeKey } from "../../../domain/model/topic-name.ts";
+import type { ProjectRepoReader } from "../../../ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "../../../ports/out/topic.repository.ts";
+import { GitProjectRepoReader } from "../git/git-project-repo.reader.ts";
 
 const noteLines = (body: string) =>
   body
@@ -32,6 +34,10 @@ const noteLines = (body: string) =>
 const pathFile = (dir: string) => join(dir, ".path");
 
 export class FsTopicRepository implements TopicRepository {
+  constructor(
+    private readonly repos: ProjectRepoReader = new GitProjectRepoReader(),
+  ) {}
+
   readTopic(dir: string, name: string): Topic | null {
     const file = join(dir, `${name}.md`);
     if (!existsSync(file)) return null;
@@ -109,24 +115,38 @@ export class FsTopicRepository implements TopicRepository {
   projectKey(
     agentMemDir: string,
     repo: string,
-    opts: { create?: boolean } = {},
+    opts: { create?: boolean; taken?: readonly string[] } = {},
   ): string {
-    const path = resolve(repo);
-    const base = sanitizeKey(path);
-    const own = join(agentMemDir, "projects", base);
-    const holder = existsSync(pathFile(own))
-      ? readFileSync(pathFile(own), "utf8").trim()
-      : null;
-    const free = !existsSync(own) || holder === null || holder === path;
-    const key = free
-      ? base
-      : `${base}-${createHash("sha256").update(path).digest("hex").slice(0, 6)}`;
+    // A linked worktree has no project of its own: its notes are the repo's.
+    const path = resolve(this.repos.projectRepo(resolve(repo)));
+    const key = this.keyOf(agentMemDir, path, opts.taken ?? []);
     if (opts.create) {
       const dir = join(agentMemDir, "projects", key);
       mkdirSync(dir, { recursive: true });
       if (!existsSync(pathFile(dir))) writeFileSync(pathFile(dir), `${path}\n`);
     }
     return key;
+  }
+
+  /** The plain name when it is this repo's, else a folder that is, else a new one. */
+  private keyOf(
+    agentMemDir: string,
+    path: string,
+    taken: readonly string[],
+  ): string {
+    const base = sanitizeKey(path);
+    const plain = pathFile(join(agentMemDir, "projects", base));
+    const holder = existsSync(plain)
+      ? readFileSync(plain, "utf8").trim()
+      : null;
+    if (holder && resolve(holder) === path) return base;
+    // Found by its `.path`, so a repo keeps its folder when a name becomes free.
+    const own = this.projects(agentMemDir).find(
+      (f) => f.path !== null && resolve(f.path) === path,
+    );
+    if (own) return own.key;
+    if (holder === null && !taken.includes(base)) return base;
+    return `${base}-${createHash("sha256").update(path).digest("hex").slice(0, 6)}`;
   }
 
   scopeDir(

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { GetMemoryOverviewQuery } from "../../../src/features/memory/queries/get-memory-overview/get-memory-overview.query.ts";
 import { GetMemoryOverviewUseCase } from "../../../src/features/memory/queries/get-memory-overview/get-memory-overview.use-case.ts";
-import { FakePersonalNotes, listing } from "./fakes.ts";
+import { FakePersonalNotes, FakeProjectRepos, listing } from "./fakes.ts";
 
 it("reads every agent's memory and the repos' claude notes", () => {
   const read: string[] = [];
@@ -18,6 +18,7 @@ it("reads every agent's memory and the repos' claude notes", () => {
     personal,
     { execute: () => [listing("a1")] },
     { execute: () => [] },
+    new FakeProjectRepos(),
   ).execute(new GetMemoryOverviewQuery("/mem"));
   expect(read).toEqual(["a1"]);
   expect(personal.asked).toEqual(["/repo"]);

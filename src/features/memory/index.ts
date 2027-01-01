@@ -19,6 +19,7 @@ import { SqliteNoteChangeRepository } from "./adapters/out/sqlite/sqlite-note-ch
 import { ConfirmNoteChangeUseCase } from "./commands/confirm-note-change/confirm-note-change.use-case.ts";
 import { ForgetNoteUseCase } from "./commands/forget-note/forget-note.use-case.ts";
 import { ImportNotesUseCase } from "./commands/import-notes/import-notes.use-case.ts";
+import { MoveWorktreeNotesUseCase } from "./commands/move-worktree-notes/move-worktree-notes.use-case.ts";
 import { ProposeNoteChangeUseCase } from "./commands/propose-note-change/propose-note-change.use-case.ts";
 import { RejectNoteChangeUseCase } from "./commands/reject-note-change/reject-note-change.use-case.ts";
 import { RememberNoteUseCase } from "./commands/remember-note/remember-note.use-case.ts";
@@ -34,14 +35,17 @@ import type { ImportNotesPort } from "./ports/in/import-notes.port.ts";
 import type { ListNoteChangesPort } from "./ports/in/list-note-changes.port.ts";
 import type { ListNotesPort } from "./ports/in/list-notes.port.ts";
 import type { ListScopeTopicsPort } from "./ports/in/list-scope-topics.port.ts";
+import type { MoveWorktreeNotesPort } from "./ports/in/move-worktree-notes.port.ts";
 import type { ProposeNoteChangePort } from "./ports/in/propose-note-change.port.ts";
 import type { RecallPersonalNotePort } from "./ports/in/recall-personal-note.port.ts";
 import type { RecallTopicPort } from "./ports/in/recall-topic.port.ts";
 import type { RejectNoteChangePort } from "./ports/in/reject-note-change.port.ts";
 import type { RememberNotePort } from "./ports/in/remember-note.port.ts";
 import type { FeedbackOriginReader } from "./ports/out/feedback-origin.reader.ts";
+import type { MemoryFolderRepository } from "./ports/out/memory-folder.repository.ts";
 import type { NoteChangeRepository } from "./ports/out/note-change.repository.ts";
 import type { PersonalNotesReader } from "./ports/out/personal-notes.reader.ts";
+import type { ProjectRepoReader } from "./ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "./ports/out/topic.repository.ts";
 import { FindNoteUseCase } from "./queries/find-note/find-note.use-case.ts";
 import { GetAgentMemoryQuery } from "./queries/get-agent-memory/get-agent-memory.query.ts";
@@ -69,6 +73,7 @@ export type MemoryUseCases = {
   confirmNoteChange: ConfirmNoteChangePort;
   rejectNoteChange: RejectNoteChangePort;
   importNotes: ImportNotesPort;
+  moveWorktreeNotes: MoveWorktreeNotesPort;
   getMemoryOverview: GetMemoryOverviewPort;
   getAgentMemory: GetAgentMemoryPort;
   getPersonalNotes: GetPersonalNotesPort;
@@ -84,6 +89,10 @@ declare module "../types.ts" {
 export type MemoryModuleDeps = {
   topics: TopicRepository;
   personalNotes: PersonalNotesReader;
+  /** Which repo a turn's workspace keeps its notes under. */
+  projectRepos: ProjectRepoReader;
+  /** The memory folders, as a move between them needs them. */
+  folders: MemoryFolderRepository;
   noteChanges: NoteChangeRepository;
   /** The feedback a note's tag names; a server may keep none. */
   feedback: FeedbackOriginReader | undefined;
@@ -107,6 +116,8 @@ export type MemoryModuleDeps = {
 export function memoryModule({
   topics,
   personalNotes,
+  projectRepos,
+  folders,
   noteChanges,
   feedback,
   unitOfWork,
@@ -136,6 +147,7 @@ export function memoryModule({
     recallPersonalNote: new RecallPersonalNoteUseCase(
       personalNotes,
       findThreadTask,
+      projectRepos,
     ),
     listNotes,
     findNote,
@@ -164,11 +176,18 @@ export function memoryModule({
       listRecentTasks,
       clock,
     ),
+    moveWorktreeNotes: new MoveWorktreeNotesUseCase(
+      topics,
+      folders,
+      projectRepos,
+      clock,
+    ),
     getMemoryOverview: new GetMemoryOverviewUseCase(
       getAgentMemory,
       personalNotes,
       listAgentListings,
       listRecentTasks,
+      projectRepos,
     ),
     getAgentMemory,
     getPersonalNotes: new GetPersonalNotesUseCase(personalNotes),
@@ -198,13 +217,19 @@ export type MemoryReads = {
 export function memoryReads({
   topics,
   personalNotes,
+  projectRepos,
 }: {
   topics: TopicRepository;
   personalNotes: PersonalNotesReader;
+  projectRepos: ProjectRepoReader;
 }): MemoryReads {
   return {
     getAgentMemory: new GetAgentMemoryUseCase(topics),
-    getMemorySection: new GetMemorySectionUseCase(topics, personalNotes),
+    getMemorySection: new GetMemorySectionUseCase(
+      topics,
+      personalNotes,
+      projectRepos,
+    ),
   };
 }
 
