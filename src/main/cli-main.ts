@@ -28,6 +28,7 @@ import {
 } from "../adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
+import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
@@ -278,8 +279,8 @@ export async function main(
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
   // What starts a task (the gate, the real createTask) is built on first use.
-  let started: Promise<FeatureDeps> | undefined;
-  const startTasks = (): Promise<FeatureDeps> => {
+  let started: Promise<StartedTasks> | undefined;
+  const startTasks = (): Promise<StartedTasks> => {
     started ??= taskDeps(
       {
         store,
@@ -290,7 +291,6 @@ export async function main(
         features: ctx.features,
       },
       values.db,
-      values.worktrees,
     );
     return started;
   };
@@ -590,6 +590,9 @@ function entitiesOf(
   return { ...entityDeps(agentsDir, roots, memoryDir), listLoadableRoots };
 }
 
+/** What the first command that starts work builds: the features' deps and the gate. */
+type StartedTasks = FeatureDeps & { gate: ActionPolicy };
+
 /**
  * The task service and the gate of `db` and its registered plugins, for a command
  * that starts tasks. The tasks run in a `serve` on the same database.
@@ -609,8 +612,7 @@ async function taskDeps(
     entities: ReturnType<typeof entitiesOf>;
   },
   db: string,
-  worktreesDir?: string,
-): Promise<FeatureDeps> {
+): Promise<StartedTasks> {
   const { agentsDir } = entities;
   const { serverRoot } = entities.projectRoot;
   // Throws on an unreadable registry: no task starts without its plugins' rules.
@@ -639,7 +641,6 @@ async function taskDeps(
     events: new EventBus(),
   });
   return {
-    store,
     features,
     approvals,
     workflowViews: workflowModule({
@@ -670,11 +671,8 @@ async function taskDeps(
       relayAnswer: tasks.relayAnswer,
       listPendingQuestions: tasks.listPendingQuestions,
     },
-    gate,
-    workspace: gitWorkspace,
     clock: systemClock,
-    ids: systemIds,
-    ...(worktreesDir !== undefined && { worktreesDir }),
+    gate,
   };
 }
 

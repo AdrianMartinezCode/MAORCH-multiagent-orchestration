@@ -13,7 +13,6 @@ import type {
   ThreadContextReads,
 } from "../../../../core/engine/entity-use-cases.ts";
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
-import type { RunningTurnRegistry } from "../../../../core/engine/running-turn.registry.ts";
 import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../../../core/engine/tool-call/run-tool.ts";
 import { taskContextOf } from "../../../../core/engine/tool-call/task-context.ts";
@@ -39,7 +38,6 @@ export type AgentbusDeps = {
   events: EventPublisher;
   ids: IdGenerator;
   clock: Clock;
-  cancels?: RunningTurnRegistry;
 } & EntityDeps;
 
 /**

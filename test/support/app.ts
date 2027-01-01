@@ -9,6 +9,7 @@ import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
 import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
+import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
@@ -23,6 +24,7 @@ import {
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
 import type { Store } from "../../src/ports/store/store.ts";
+import type { Workspace } from "../../src/ports/workspace.ts";
 import { fsProject, projectDeps, type TestProject } from "./agents.ts";
 import {
   approvalApi,
@@ -61,6 +63,10 @@ export function createApp({
 }: Omit<AppDeps, Filled> &
   Partial<Pick<AppDeps, Filled>> & {
     store: Store;
+    /** What the task use cases are built over; git on this machine by default. */
+    workspace?: Workspace;
+    /** The running turns a cancel stops. */
+    cancels?: RunningTurnRegistry;
     project?: TestProject;
     /** The plugin registry file `featureUseCases` is built with; none lists no plugins. */
     pluginsFile?: string;

@@ -7,8 +7,8 @@ import type {
   ThreadContextReads,
 } from "../../../core/engine/entity-use-cases.ts";
 import { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
-import type { RunningTurnRegistry } from "../../../core/engine/running-turn.registry.ts";
 import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
 import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
@@ -35,7 +35,6 @@ import type { ListTurnStepsPort } from "../../../core/turn/ports/in/list-turn-st
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type {
   FeatureDeps,
-  FeatureStore,
   FeatureSubscriptions,
   FeatureWorkflowViews,
 } from "../../../features/feature-deps.ts";
@@ -44,8 +43,6 @@ import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
-import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -74,10 +71,12 @@ import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-us
 import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
-/** Every port the page and the API read: the service's, and the query ports. */
-export type AppStore = FeatureStore &
-  Pick<Repositories, "turns"> &
-  ThreadReader &
+/** What the page and the API still read of the store: the audit log, an agent's instances and the query ports. */
+export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
+  Repositories,
+  "tasks"
+> &
+  Pick<ThreadReader, "threadMessages"> &
   MetricsQueries &
   DbBrowser &
   LogQueries;
@@ -116,8 +115,6 @@ export type AppDeps = {
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
   ids: IdGenerator;
-  /** Normalises the folder a new task names; git on this machine by default. */
-  workspace?: Workspace;
   /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */
   listReachableAgents: ListReachableAgentsPort;
   /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
@@ -131,8 +128,6 @@ export type AppDeps = {
   webDir?: string;
   /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
   worktreesDir?: string;
-  /** Running turns, so cancelling a thread stops them (ADR 0058). */
-  cancels?: RunningTurnRegistry;
   /** Models, chains and routers with their health (ADR 0062). */
   models?: {
     getModelCatalog: GetModelCatalogPort;
@@ -181,7 +176,6 @@ export function createApp(deps: AppDeps): Hono {
   const events = deps.events ?? new EventBus();
   const turns = deps.turns ?? new OpenTurnRegistry(deps.ids);
   const { gate } = deps;
-  const workspace = deps.workspace ?? gitWorkspace;
   // The server's view of each agent, kept current from live events.
   const runs = new Map<string, AgentRun>();
   const liveTurns = new Map<string, LiveTurn>();
@@ -273,20 +267,15 @@ export function createApp(deps: AppDeps): Hono {
     mount(
       app,
       {
-        store,
         features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
         workflowViews: deps.workflowViews,
         subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
-        gate,
         ...entities,
-        workspace,
         clock: deps.clock,
-        ids: deps.ids,
         events,
-        ...(deps.cancels && { cancels: deps.cancels }),
         ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
       },
       { agentsDir, ...withMemory },
@@ -325,7 +314,6 @@ export function createApp(deps: AppDeps): Hono {
       ...entities,
       ids: deps.ids,
       clock: deps.clock,
-      ...(deps.cancels && { cancels: deps.cancels }),
     });
   });
 
@@ -341,23 +329,15 @@ export function createApp(deps: AppDeps): Hono {
       c.req.raw,
       `external:${external.name}`,
       {
-        store,
         features: deps.features,
         tasks: deps.tasks,
         approvals: deps.approvals,
         workflowViews: deps.workflowViews,
         subscriptions: deps.subscriptions,
         authenticateExternalCaller: deps.authenticateExternalCaller,
-        gate,
         ...entities,
-        workspace,
         clock: deps.clock,
-        ids: deps.ids,
         events,
-        ...(deps.cancels && { cancels: deps.cancels }),
-        ...(deps.worktreesDir !== undefined && {
-          worktreesDir: deps.worktreesDir,
-        }),
         ...withMemory,
       },
       session,
