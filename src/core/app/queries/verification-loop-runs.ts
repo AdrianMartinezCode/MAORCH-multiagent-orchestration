@@ -74,6 +74,30 @@ const VERDICT = new RegExp(
 const BARE_HEADING = /^#+\s*verdict\s*:?$/i;
 const FINDING = /^[-*]\s+(?:\[(blocking|minor)\]\s*)?(.+)$/i;
 
+// When a counted verdict line passes (ADR 0210). In doubt it fails: the
+// reviewer now writes `Verdict: pass|fail`, so this covers older wordings.
+const NONE_BLOCKS =
+  /\b(?:nothing|none|neither) (?:blocks?(?: the)? merg|blocking\b)/;
+const ONE_DOES_NOT_BLOCK =
+  /^verdict\s*:?\s*(?:i found )?(?:1|one)\b.*\b(?:(?:does not|doesn['’]t) block(?: the)? merg|not blocking\b)/;
+const QUALIFIED =
+  /(?:merg(?:e|ing)|blocking),? (?:but|alone|unless|on (?:its|their) own|by (?:itself|themselves))\b/;
+const ASKS_FOR_WORK =
+  /\b(?:should|must|until|recommend\w*|worth|please|address|settle|i['’]d|i would|before (?:the )?merg\w*|merge (?:after|once)|after fix\w*|need(?:s|ed)? (?:fixing|a fix|to be)|to be fixed|fix(?:ing)? (?:it|them|this|these|both|the|that|one|findings?|\d))\b/;
+const NEGATED_BLOCK =
+  /\b(?:nothing|none|neither|not|doesn['’]t|don['’]t|non)(?:[ -][a-z]+){0,3}?[ -]block\w*/g;
+
+/** Whether a verdict line says plainly that nothing has to be done first. */
+function clears(line: string): boolean {
+  const text = line.toLowerCase();
+  return (
+    (NONE_BLOCKS.test(text) || ONE_DOES_NOT_BLOCK.test(text)) &&
+    !QUALIFIED.test(text) &&
+    !ASKS_FOR_WORK.test(text) &&
+    !text.replace(NEGATED_BLOCK, "").includes("block")
+  );
+}
+
 /** A line without its markdown marks: emphasis, then heading or list marks. */
 function plain(line: string): string {
   return line
@@ -85,9 +109,11 @@ function plain(line: string): string {
 /**
  * The verdict and findings of a verifier's result. The verdict line is the
  * first one that starts with `Verdict` once markdown marks are off:
- * `Verdict: pass|fail|unknown`, or the reviewer's `no findings` / `N findings`,
- * which read as pass / fail. Under a `## Verdict` heading with no value, the
- * value is the next line. When any list item carries `[blocking]` or
+ * `Verdict: pass|fail|unknown`, or the older `no findings` / `N findings`,
+ * which read as pass / fail. `N findings` passes when the same line says none
+ * blocks and asks for no work, and no item is tagged `[blocking]`. Under a
+ * `## Verdict` heading with no value, the value is the next line. When any
+ * list item carries `[blocking]` or
  * `[minor]`, the findings are those tagged items, wherever they are, so the
  * evidence lists a verifier adds below (criteria met, commands run) are not
  * findings. Otherwise they are the first run of list items after the verdict.
@@ -111,19 +137,24 @@ export function parseVerdict(result: string | undefined): {
   const m = VERDICT.exec(line);
   if (!m) return { verdict: "unknown", findings: [] };
   const word = (m[1] as string).toLowerCase();
-  const verdict: Verdict = word.startsWith("pass")
-    ? "pass"
-    : word === "unknown"
-      ? "unknown"
-      : word === "no findings" || /^0\s/.test(word)
-        ? "pass"
-        : "fail";
   const items = lines.slice(at + 1).map((l) => FINDING.exec(l));
   // Tagged findings count wherever they are, before the verdict line too.
   const tagged = lines
     .filter((_, i) => i !== at)
     .map((l) => FINDING.exec(l))
     .filter((f) => f?.[1] !== undefined);
+  const blocker = tagged.some((f) => f?.[1]?.toLowerCase() === "blocking");
+  const verdict: Verdict = word.startsWith("pass")
+    ? "pass"
+    : word === "unknown"
+      ? "unknown"
+      : word.startsWith("fail")
+        ? "fail"
+        : word === "no findings" ||
+            /^0\s/.test(word) ||
+            (!blocker && clears(line))
+          ? "pass"
+          : "fail";
   let picked: RegExpExecArray[];
   if (tagged.length > 0) {
     picked = tagged as RegExpExecArray[];

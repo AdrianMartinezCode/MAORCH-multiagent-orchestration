@@ -289,7 +289,7 @@ describe("parseVerdict", () => {
     ["## Verdict\n\n**No findings.** Nothing blocks merging.", "pass"],
     [
       "## Verdict\n\n**5 findings, none blocks merging.** I found no bug.",
-      "fail",
+      "pass",
     ],
     [
       "The checks are done, so here is the final report.\n\n**Verdict:** no findings. All resolved.",
@@ -305,10 +305,10 @@ describe("parseVerdict", () => {
     ],
     [
       "I've finished checking.\n\n## Verdict\n\n**1 finding (Minor). Nothing blocks merging.**",
-      "fail",
+      "pass",
     ],
-    ["**Verdict:** I found one Minor issue. Nothing blocks merging.", "fail"],
-    ["**Verdict: 2 minor findings. Neither blocks merging.**", "fail"],
+    ["**Verdict:** I found one Minor issue. Nothing blocks merging.", "pass"],
+    ["**Verdict: 2 minor findings. Neither blocks merging.**", "pass"],
   ])("reads the real form %j as %s", (text, verdict) => {
     expect(parseVerdict(text).verdict).toBe(verdict);
   });
@@ -323,6 +323,74 @@ describe("parseVerdict", () => {
     ["Findings\n\n**Review:** 2 findings", "unknown"],
   ])("does not guess a verdict from %j: %s", (text, verdict) => {
     expect(parseVerdict(text).verdict).toBe(verdict);
+  });
+
+  it.each([
+    "1 finding, Minor. Nothing blocks merging.",
+    "2 findings, neither blocks merging. All four earlier findings are resolved",
+    "4 findings, and none blocks merging",
+    "1 finding. It does not block merging.",
+    "1 finding (Minor). It does not block merging.",
+    "1 Minor finding, and it doesn't block merging. Nothing in this diff blocks switching the sweep on.",
+    "4 findings, all test gaps or edge cases. **None blocks merging.**",
+    "2 findings, neither blocks the merge.",
+    "3 findings, none blocking.",
+    "1 finding, which does not block merging. All five earlier findings are fixed, and I found no new defect in the fixes.",
+    "5 findings (4 Important, 1 Minor), and none blocks merging. All three code defects need another process to hold the write lock.",
+    "1 finding, Minor, doesn't block merging. I found no way it can resolve to the wrong repo.",
+  ])("passes a counted verdict that says none blocks: %s", (line) => {
+    expect(parseVerdict(`Verdict: ${line}`).verdict).toBe("pass");
+  });
+
+  it.each([
+    "4 findings, and none blocks merging. I would fix 1 and 2 before the merge.",
+    "4 findings, none blocks merging. Fix finding 1 before Q3 calls `schedule_item`",
+    "6 findings, none blocks merging. I found nothing the move broke. Fix 1 before E6",
+    "2 findings, both Important, neither blocks merging alone. Both come from the fix and should be fixed before merge.",
+    "2 findings. Finding 1 blocks merging, because it breaks a rule. Finding 2 does not block.",
+    "5 findings. One blocks merging: a one-line fix.",
+    "3 findings; the first blocks merging",
+    "5 findings. Finding 1 blocks merging. The other four don't block on their own",
+    "2 findings. Finding 2 does not block merging.",
+    "1 finding, and it blocks merging unless you accept the case explicitly.",
+    "1 finding. It does not block merging, but fix it in this round.",
+    "1 finding. It does not block merging on its own: it needs a running turn.",
+    "2 findings, neither blocks merging. I'd settle finding 1 before the branch goes to the real server.",
+    "3 findings. None blocks the merge. The first is a should-fix.",
+    "2 findings, neither blocks merging. Two are missing tests that should be added before merge.",
+    "2 findings, neither blocks merging. One blocks the release.",
+    "2 findings",
+  ])("fails a counted verdict that does not plainly clear: %s", (line) => {
+    expect(parseVerdict(`Verdict: ${line}`).verdict).toBe("fail");
+  });
+
+  it("fails when a tagged item is blocking, whatever the verdict line says", () => {
+    expect(
+      parseVerdict(
+        "Verdict: 1 finding. Nothing blocks merging.\n- [blocking] a.ts:1 throws",
+      ).verdict,
+    ).toBe("fail");
+  });
+
+  it("keeps an explicit pass or fail", () => {
+    expect(parseVerdict("Verdict: pass\n- [blocking] x").verdict).toBe("pass");
+    expect(
+      parseVerdict("Verdict: fail. Nothing blocks merging.").verdict,
+    ).toBe("fail");
+  });
+
+  it("reads the untagged findings of a cleared count as minor", () => {
+    expect(
+      parseVerdict(
+        "Verdict: 2 findings, neither blocks merging.\n- a.ts:1 x\n- b.ts:2 y",
+      ),
+    ).toEqual({
+      verdict: "pass",
+      findings: [
+        { severity: "minor", text: "a.ts:1 x" },
+        { severity: "minor", text: "b.ts:2 y" },
+      ],
+    });
   });
 
   it("reads the findings of a result with a preamble from after the verdict line", () => {
