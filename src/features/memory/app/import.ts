@@ -2,8 +2,8 @@
 import { join, resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
+import { legacyLines } from "../domain/model/topic.ts";
 import {
-  legacyLines,
   memoryFiles,
   readLegacy,
   readTopic,
