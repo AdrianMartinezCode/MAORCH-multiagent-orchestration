@@ -4,7 +4,7 @@
 // Stale pairs (judged, but not at the rubric's version of today) are judged
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
 import { isEvalCaller } from "../../../../core/shared/caller.ts";
-import { JUDGE_AGENT } from "./eval-item.ts";
+import { neverJudged } from "./eval-item.ts";
 import type { RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
 import {
@@ -60,7 +60,8 @@ function judgeable(
   t: Pick<SampleTask, "agent" | "requestedBy" | "labeller">,
 ): boolean {
   return (
-    t.agent !== JUDGE_AGENT && !t.labeller && !isEvalCaller(t.requestedBy ?? "")
+    !neverJudged(t.agent, t.labeller ?? false) &&
+    !isEvalCaller(t.requestedBy ?? "")
   );
 }
 

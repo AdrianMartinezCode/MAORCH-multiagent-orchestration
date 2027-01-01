@@ -30,6 +30,7 @@ import type { JudgeGrade } from "../../domain/model/judge.ts";
 import {
   CANCELED_REASON,
   DEFAULT_TRIAL_TIMEOUT_MS,
+  SKIPPED_GRADER,
   type TrialResultInput,
   trialResult,
 } from "../../domain/model/run-plan.ts";
@@ -118,7 +119,7 @@ export class RunTrialUseCase implements RunTrialPort {
         dimension: "trial",
         verdict: "unknown",
         value: snap.costUsd,
-        grader: "runner:skipped",
+        grader: SKIPPED_GRADER,
         reason: CANCELED_REASON,
       });
       await this.workspaces.cleanup(ws, workdir);

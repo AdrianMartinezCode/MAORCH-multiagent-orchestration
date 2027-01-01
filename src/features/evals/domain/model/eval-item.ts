@@ -17,6 +17,13 @@ export const LABELLER_AGENT = "eval-labeller";
 export const isLabeller = (agent: string, spec: AgentSpec | null): boolean =>
   agent === LABELLER_AGENT || (spec !== null && labelsEvals(spec));
 
+/**
+ * The judge's and a labeller's tasks are never judged or labelled, so neither
+ * judges the other. `labeller` is whether the agent is one (`isLabeller`).
+ */
+export const neverJudged = (agent: string, labeller: boolean): boolean =>
+  agent === JUDGE_AGENT || labeller;
+
 /** The task fields an item needs. */
 export type ItemTask = {
   id: string;
@@ -49,11 +56,9 @@ export function judgedTask(
   labeller: boolean,
 ): { task: ItemTask } | { error: string } {
   if (!task) return { error: `no task ${taskId}` };
-  if (task.agent === JUDGE_AGENT) {
-    return { error: `task ${task.id} belongs to ${JUDGE_AGENT}: not judged` };
-  }
-  if (labeller) {
-    return { error: `task ${task.id} belongs to a labeller: not judged` };
+  if (neverJudged(task.agent, labeller)) {
+    const owner = task.agent === JUDGE_AGENT ? JUDGE_AGENT : "a labeller";
+    return { error: `task ${task.id} belongs to ${owner}: not judged` };
   }
   return { task };
 }

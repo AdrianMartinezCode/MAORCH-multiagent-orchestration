@@ -20,6 +20,9 @@ export const HELD_OUT_FROM_REF = "held-out cases are never read from a ref";
 
 export const CANCELED_REASON = "run canceled";
 
+/** The grader of a trial's roll-up row when the trial counts in no rate. */
+export const SKIPPED_GRADER = "runner:skipped";
+
 /** Why a start cannot be asked as it is; null when it can. */
 export function startRefusal(asked: {
   suite?: string | undefined;
@@ -112,7 +115,7 @@ export const skippedTrial = (
   dimension: "trial",
   verdict: "unknown",
   value: 0,
-  grader: "runner:skipped",
+  grader: SKIPPED_GRADER,
   reason: canceled ? CANCELED_REASON : `run budget of $${budgetUsd} spent`,
 });
 

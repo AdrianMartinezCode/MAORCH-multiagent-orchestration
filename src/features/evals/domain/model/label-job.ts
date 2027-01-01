@@ -79,10 +79,6 @@ export const labelBudget = (
   taskUsd: number,
 ): number => Math.min(taskUsd, maxBudgetUsd ?? taskUsd);
 
-/** Midnight UTC of the day of `now`, where the daily cap starts. */
-export const startOfDay = (now: number): string =>
-  `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`;
-
 /** What the dispatcher reads of a labelling task. */
 export type LabelTask = {
   /** Whether the task ended. */
