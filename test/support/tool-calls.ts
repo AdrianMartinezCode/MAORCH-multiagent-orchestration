@@ -16,6 +16,7 @@ import {
   decideToolUseModule,
 } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
+import { cancellingPorts } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
   deps: D,
@@ -35,6 +36,8 @@ export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
       listRecentTasks: new ListRecentTasksUseCase(deps.store.tasks),
       listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+      listTasks: deps.tasks.listTasks,
+      ...cancellingPorts(deps.store),
       ...deps,
     }),
     ...deps,

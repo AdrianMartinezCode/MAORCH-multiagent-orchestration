@@ -29,13 +29,11 @@ import {
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
+import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import type { FeatureDeps } from "../features/feature-deps.ts";
 import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
-import {
-  registeredRoots,
-  registryFileFor,
-} from "../features/plugins/adapters/out/fs/wiring.ts";
+import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
 import { type CancellingModule, cancellingModule } from "./engine.module.ts";
@@ -47,6 +45,7 @@ import { featureUseCases } from "./features.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
+import { pluginRootModule, registryFileFor } from "./plugin-root.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
@@ -291,7 +290,11 @@ export async function main(
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       recordTaskEvent: tasks.recordTaskEvent,
+      listTasks: new ListTasksUseCase(store.tasks),
+      applyTaskChanges: tasks.applyTaskChanges,
+      announceEndedThreads: tasks.announceEndedThreads,
       pluginsFile: registryFileFor(values.db),
+      listLoadableRoots: rootsOf(values.db, values.agents),
     }),
     workflowViews: workflowModule({
       store,
@@ -391,9 +394,8 @@ export async function main(
               startExplainer(
                 values.agents,
                 undefined,
-                registeredRoots(
-                  registryFileFor(values.db),
-                  corePluginRoot(values.agents).serverRoot,
+                rootsOf(values.db, values.agents).execute(
+                  new ListLoadableRootsQuery(),
                 ),
               ),
           },
@@ -477,6 +479,13 @@ export async function main(
   }
 }
 
+/** The loadable roots of the registry beside `db`. */
+const rootsOf = (db: string, agentsDir: string) =>
+  pluginRootModule({
+    file: registryFileFor(db),
+    serverRoot: corePluginRoot(agentsDir).serverRoot,
+  }).listLoadableRoots;
+
 /**
  * `worktrees`: the dry run, `--prune` (one sweep) or `--report` (the last one).
  * The database is read only.
@@ -535,12 +544,10 @@ function entitiesOf(
   memoryDir?: string,
 ) {
   let registryWarning = "";
+  const listLoadableRoots = rootsOf(db, agentsDir);
   const roots = () => {
     try {
-      return registeredRoots(
-        registryFileFor(db),
-        corePluginRoot(agentsDir).serverRoot,
-      );
+      return listLoadableRoots.execute(new ListLoadableRootsQuery());
     } catch (err) {
       const message = (err as Error).message;
       if (message !== registryWarning) io.err(message);
@@ -575,7 +582,7 @@ async function taskDeps(
   const { agentsDir } = entities;
   const { serverRoot } = entities.projectRoot;
   // Throws on an unreadable registry: no task starts without its plugins' rules.
-  const plugins = registeredRoots(registryFileFor(db), serverRoot);
+  const plugins = rootsOf(db, agentsDir).execute(new ListLoadableRootsQuery());
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir: join(serverRoot, "rules"),

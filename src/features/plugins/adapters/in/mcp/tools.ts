@@ -11,7 +11,7 @@ import { resolve } from "node:path";
 import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { pluginMarks } from "../../../../../core/task/domain/model/task-event.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
-import { managesPlugins } from "../../../app/field.ts";
+import { managesPlugins } from "../../../domain/model/manages-plugins.ts";
 import { type LandArgs, land, prepareLand } from "../../out/git/land.ts";
 import { absolute, text } from "./args.ts";
 import {

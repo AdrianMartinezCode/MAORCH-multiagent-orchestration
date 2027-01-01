@@ -3,11 +3,9 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { systemClock } from "../../../../../adapters/out/system/clock.ts";
-import type { PluginRoot } from "../../../../../core/plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../../../../../core/shared/clock.ts";
 import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { PluginsDeps } from "../../../app/deps.ts";
-import { loadableRoots } from "../../../app/roots.ts";
 import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
 import { FsCoreAgentReader } from "./fs-core-agent.reader.ts";
 import { FsPluginEntryRepository } from "./fs-plugin-entry.repository.ts";
@@ -57,17 +55,3 @@ export function pluginsDeps(opts: {
     },
   };
 }
-
-/**
- * The registry's loadable plugin roots, read once, for read-only commands that
- * have no server (`pnpm cli gate explain`): the same roots `serve` loads.
- */
-export const registeredRoots = (
-  file: string,
-  serverRoot: string,
-): readonly PluginRoot[] =>
-  loadableRoots({
-    registry: new FsPluginEntryRepository(file),
-    source: diskSource(),
-    serverRoot,
-  });
