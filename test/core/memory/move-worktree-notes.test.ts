@@ -611,6 +611,27 @@ describe("memory move-worktrees", () => {
     expect(read(from, "style")?.notes).toEqual(["early", "late"]);
   });
 
+  it("marks a source whose worktree is gone", async () => {
+    project("lead", join(repo, "data/worktrees/lead@task@t_1"), {
+      style: ["a"],
+    });
+    project("feature-tree", worktree, { style: ["b"] }, "bob");
+
+    const gone = await move({ dryRun: true, agent: "alice" });
+    const present = await move({ dryRun: true, agent: "bob" });
+
+    expect(gone.moves[0]?.sources[0]).toMatchObject({ gone: true });
+    expect(present.moves[0]?.sources[0]).not.toHaveProperty("gone");
+  });
+
+  it("prints that a gone worktree's repo was taken from its path", () => {
+    project("lead", join(repo, "data/worktrees/lead@task@t_1"), {
+      style: ["a"],
+    });
+
+    expect(runCli(true)).toContain("worktree gone, repo taken from its path");
+  });
+
   it("renames a hex key from the command line with nothing to move", () => {
     project("app-abc123", repo, { style: ["kept"] });
 

@@ -22,6 +22,7 @@ function moveLines(move: Move): string[] {
       `  from projects/${s.key} (${s.path})${s.outcome === "planned" ? "" : ` [${s.outcome}]`}`,
       `    topics: ${topics || "none"}`,
     );
+    if (s.gone) lines.push("    worktree gone, repo taken from its path");
     if (s.reason) lines.push(`    source kept: ${s.reason}`);
   }
   for (const t of move.topics) {

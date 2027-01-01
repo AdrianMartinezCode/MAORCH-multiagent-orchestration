@@ -34,6 +34,8 @@ export type Move = {
   sources: {
     key: string;
     path: string;
+    /** The worktree is gone: its repo was taken from its path. */
+    gone?: true;
     topics: { name: string; notes: number }[];
     outcome: "planned" | "moved" | "kept";
     reason?: string;

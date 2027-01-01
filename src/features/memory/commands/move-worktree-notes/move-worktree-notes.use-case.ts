@@ -22,7 +22,7 @@ import type { ProjectRepoReader } from "../../ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "../../ports/out/topic.repository.ts";
 import type { MoveWorktreeNotesCommand } from "./move-worktree-notes.command.ts";
 
-type Source = ProjectFolder & { path: string; topics: Topic[] };
+type Source = ProjectFolder & { path: string; gone?: true; topics: Topic[] };
 type Group = {
   move: Move;
   agentDir: string;
@@ -33,7 +33,7 @@ type Rename = { key: string; dir: string; to: string; repo: string };
 type Found = ProjectFolder & {
   agent: string;
   path: string;
-} & ({ repo: string } | { reason: string });
+} & ({ repo: string; gone?: true } | { reason: string });
 
 export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
   constructor(
@@ -89,7 +89,7 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
             ];
           }
           return this.repos.isRepo(named)
-            ? [{ ...at, repo: this.repos.projectRepo(named) }]
+            ? [{ ...at, repo: this.repos.projectRepo(named), gone: true }]
             : [{ ...at, reason: `missing, and ${named} is not a git repo` }];
         }),
     );
@@ -181,6 +181,7 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
           sources: sources.map((s) => ({
             key: s.key,
             path: s.path,
+            ...(s.gone && { gone: s.gone }),
             topics: s.topics.map((t) => ({
               name: t.name,
               notes: t.notes.length,

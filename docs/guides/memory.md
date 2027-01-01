@@ -136,6 +136,8 @@ pnpm cli memory move-worktrees --only my-worktree          # move only this one
 
 **What moves.** Each project folder whose `.path` is a linked worktree goes into the same agent's folder for the repo. A worktree that is gone counts when its path is `<repo>/.claude/worktrees/<name>` or `<repo>/data/worktrees/<name>` and `<repo>` is a git repo. Folders without a `.path` are left alone.
 
+**Check the removed worktrees.** A source marked `worktree gone, repo taken from its path` got its repo from the path alone. The server keeps the task worktrees of every repo in its own `data/worktrees`, so a removed worktree of another repo there is credited to the server's repo. Check these in the dry run and hold the wrong ones back with `--skip`.
+
 **How topics merge.**
 
 - Topics of the same name become one. The same line is written once.
