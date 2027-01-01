@@ -1,4 +1,6 @@
 import { registry } from "../../../features/registry.ts";
+import type { AgentId } from "../../agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
 import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
 import {
   describeDecision,
@@ -9,11 +11,19 @@ import type { AuditLog } from "../../gate/ports/out/audit.log.ts";
 import type { GetThreadContextPort } from "../../message/ports/in/get-thread-context.port.ts";
 import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
-import { TASK_PREFIX } from "../open-turn.ts";
+import { type OpenTurn, TASK_PREFIX } from "../open-turn.ts";
 import { HOOK_STEPS } from "../tool-call/hook-steps.ts";
-import type { ChainState, HookContext } from "../tool-call/interceptor.ts";
+import type {
+  ChainState,
+  EffectSink,
+  HookContext,
+  ToolPath,
+} from "../tool-call/interceptor.ts";
 import { runChain } from "../tool-call/tool-call-chain.ts";
-import type { DecideToolUseCommand } from "./decide-tool-use.command.ts";
+import type {
+  DecideToolUseCommand,
+  ToolUse,
+} from "./decide-tool-use.command.ts";
 import type {
   DecideToolUsePort,
   ToolUseDecision,
@@ -46,28 +56,10 @@ export class DecideToolUseUseCase implements DecideToolUsePort {
       subagent === undefined
         ? undefined
         : (turn.tasks.get(subagent) ?? `${TASK_PREFIX}${subagent}`);
-    const tag = parent ? { parent } : {};
     const spec = turn.agent.load();
     const state: ChainState<HookContext> = {
       call: { id, name: tool, args: input },
-      ctx: {
-        path,
-        effects,
-        gate: this.gate,
-        audit: (entry) => this.auditLog.audit(entry),
-        agentId: spec.id,
-        messageId: turn.message.id,
-        approvals: { settle: this.settleApproval },
-        trigger: turn.message,
-        gateBase: {
-          agent: spec.id,
-          spec,
-          workdir: turn.workdir,
-          thread: this.getThreadContext.execute(
-            new GetThreadContextQuery(turn.message),
-          ),
-        },
-      },
+      ctx: this.context(turn, spec, path, effects),
     };
     await runChain<HookContext>(
       [...HOOK_STEPS, ...registry.interceptors],
@@ -80,6 +72,46 @@ export class DecideToolUseUseCase implements DecideToolUsePort {
       if (!passed) throw new Error(`no decision for the tool call ${tool}`);
       return { result: passed, text: describeDecision(passed) };
     }
+    this.record(turn, spec.id, use, parent, { result, text });
+    return { result, text };
+  }
+
+  /** What the hook chain reads and writes for a call of this turn. */
+  private context(
+    turn: OpenTurn,
+    spec: AgentSpec,
+    path: ToolPath,
+    effects: EffectSink,
+  ): HookContext {
+    return {
+      path,
+      effects,
+      gate: this.gate,
+      audit: (entry) => this.auditLog.audit(entry),
+      agentId: spec.id,
+      messageId: turn.message.id,
+      approvals: { settle: this.settleApproval },
+      trigger: turn.message,
+      gateBase: {
+        agent: spec.id,
+        spec,
+        workdir: turn.workdir,
+        thread: this.getThreadContext.execute(
+          new GetThreadContextQuery(turn.message),
+        ),
+      },
+    };
+  }
+
+  /** Adds the call to the turn's steps and announces its result. */
+  private record(
+    turn: OpenTurn,
+    agent: AgentId,
+    { tool, input, id }: ToolUse,
+    parent: string | undefined,
+    { result, text }: ToolUseDecision,
+  ): void {
+    const tag = parent ? { parent } : {};
     turn.steps.push({
       kind: "tool_call",
       ...(id && { id }),
@@ -91,13 +123,12 @@ export class DecideToolUseUseCase implements DecideToolUsePort {
     });
     this.events?.publish({
       type: "tool_result",
-      agent: spec.id,
+      agent,
       messageId: turn.message.id,
       call: { id, name: tool, args: input },
       result: text,
       decision: stepDecision(result),
       ...tag,
     });
-    return { result, text };
   }
 }
