@@ -31,7 +31,7 @@ const git = (cwd: string, ...args: string[]) =>
 /** A store whose every task is the labeller's, naming `workspace`. */
 const storeWith = (workspace?: string) =>
   ({
-    tasks: { ofThread: () => ({ agent: spec.id, workspace }) },
+    ofThread: () => ({ agent: spec.id, workspace }),
   }) as unknown as Parameters<typeof turnWorkdir>[0];
 
 describe("turnWorkdir with worktree: false", () => {

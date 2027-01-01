@@ -1,5 +1,5 @@
 // The texts a task's messages carry, and who gets a notice.
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "./task.ts";
 
 /** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */

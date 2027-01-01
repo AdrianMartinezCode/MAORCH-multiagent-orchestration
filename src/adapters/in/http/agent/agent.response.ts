@@ -1,6 +1,6 @@
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
-import type { AgentState } from "../../../../core/domain/events.ts";
 import type { agentSteps } from "../../../../core/domain/workflows/listing.ts";
+import type { AgentState } from "../../../../core/turn/domain/model/live-turn.ts";
 
 /** What the server knows of an agent's runs, also when its `agent.md` is broken. */
 export type AgentRunResponse = {

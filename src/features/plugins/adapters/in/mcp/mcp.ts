@@ -7,7 +7,7 @@
 import {
   type PluginsEnvSource,
   pluginsEnv,
-} from "../../../../../core/app/plugins-env.ts";
+} from "../../../../../core/engine/tool-call/plugins-env.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { unregister } from "../../../app/unregister.ts";

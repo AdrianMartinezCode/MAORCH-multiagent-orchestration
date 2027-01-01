@@ -3,9 +3,9 @@
 // lifecycle module takes them, so this one is built first.
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
-import type { AgentUseCases } from "../core/app/act.ts";
 import { DismissApprovalsUseCase } from "../core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
 import { ListOpenApprovalsUseCase } from "../core/approval/queries/list-open-approvals/list-open-approvals.use-case.ts";
+import type { AgentUseCases } from "../core/engine/entity-use-cases.ts";
 import { AnnounceEndedThreadsUseCase } from "../core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { DismissAllStaleWaitsUseCase } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.use-case.ts";
 import { DismissStaleWaitsUseCase } from "../core/message/commands/dismiss-stale-waits/dismiss-stale-waits.use-case.ts";
@@ -21,22 +21,24 @@ import type { DismissAllStaleWaitsPort } from "../core/message/ports/in/dismiss-
 import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-stale-waits.port.ts";
 import type { DismissThreadWaitsPort } from "../core/message/ports/in/dismiss-thread-waits.port.ts";
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
+import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
 import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
 import { CheckThreadBusyUseCase } from "../core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
 import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
+import { GetThreadContextUseCase } from "../core/message/queries/get-thread-context/get-thread-context.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { CheckThreadEndedPort } from "../core/task/ports/in/check-thread-ended.port.ts";
 import type { CheckThreadVisiblePort } from "../core/task/ports/in/check-thread-visible.port.ts";
 import { CheckThreadEndedUseCase } from "../core/task/queries/check-thread-ended/check-thread-ended.use-case.ts";
 import { CheckThreadVisibleUseCase } from "../core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Ids } from "../ports/ids.ts";
 import type { Store } from "../ports/store/store.ts";
 import { type ThreadModule, threadModule } from "./thread.module.ts";
 
@@ -52,6 +54,8 @@ export type MessageModule = {
   sendMessage: SendMessagePort;
   /** Asked inside the transaction of a task's run. */
   checkThreadBusy: CheckThreadBusyPort;
+  /** What the gate is told about the thread of a message. */
+  getThreadContext: GetThreadContextPort;
 };
 
 /** What the entry points ask about messages and their threads. */
@@ -77,7 +81,7 @@ export function messageEntries({
   agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
   agentsDir: string;
   events: EventPublisher;
-  ids: Ids;
+  ids: IdGenerator;
 }): MessageEntries {
   const unitOfWork = new SqliteUnitOfWork(store);
   return {
@@ -111,7 +115,7 @@ export function messageModule({
   store: Store;
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
 }): MessageModule {
   const { tasks, approvals, questions } = store;
   const checkThreadEnded = new CheckThreadEndedUseCase(tasks);
@@ -141,5 +145,6 @@ export function messageModule({
     announceEndedThreads: new AnnounceEndedThreadsUseCase(events),
     sendMessage: new SendMessageUseCase(store, ids, clock),
     checkThreadBusy: new CheckThreadBusyUseCase(store),
+    getThreadContext: new GetThreadContextUseCase(store),
   };
 }

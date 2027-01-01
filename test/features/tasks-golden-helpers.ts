@@ -23,22 +23,23 @@ import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { commitTurn } from "../../src/core/app/commit.ts";
-import { Dispatcher } from "../../src/core/app/dispatcher.ts";
-import { threadContext } from "../../src/core/app/thread-context.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
+import { GetThreadContextQuery } from "../../src/core/message/queries/get-thread-context/get-thread-context.query.ts";
+import { GetThreadContextUseCase } from "../../src/core/message/queries/get-thread-context/get-thread-context.use-case.ts";
 import { DomainError } from "../../src/core/shared/domain.error.ts";
 import { StartTaskRunCommand } from "../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import type { Task } from "../../src/core/task/domain/model/task.ts";
 import type { TaskChange as QueuedChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
+import type { AgentRunner } from "../../src/core/turn/ports/out/agent.runner.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
-import type { AgentRunner } from "../../src/ports/runner.ts";
+import { dispatcherProcess } from "../../src/main/engine.module.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
@@ -49,6 +50,7 @@ import { enqueue } from "../support/messages.ts";
 import { moveTask, seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
+  commitTurn,
   taskApi,
   taskPorts,
   withTasks,
@@ -110,7 +112,7 @@ export class TasksWorld {
   readonly gateLog: GateRecord[] = [];
   /** Audit rows written straight to the store (agentbus, task service). */
   readonly storeAudit: AuditEntry[] = [];
-  private readonly turns = new TurnRegistry(systemIds);
+  private readonly turns = new OpenTurnRegistry(systemIds);
   private readonly seen = new Map<string, number>();
   private app?: Hono;
 
@@ -270,7 +272,7 @@ export class TasksWorld {
     agent: string,
     commit: boolean,
     held: {
-      outgoing: ActContext["outgoing"];
+      outgoing: ToolCallContext["outgoing"];
       taskOps: QueuedChange[];
       audit?: AuditEntry[];
     },
@@ -303,12 +305,14 @@ export class TasksWorld {
     const a = this.loadAgent(agent);
     const audit: AuditEntry[] = [];
     const project = fsProject(this.agentsDir);
-    const ctx: ActContext = {
+    const ctx: ToolCallContext = {
       trigger,
       spec: a.load(),
       agent: a,
       gate: this.gate,
-      thread: threadContext(this.store, trigger),
+      thread: new GetThreadContextUseCase(this.store).execute(
+        new GetThreadContextQuery(trigger),
+      ),
       ...projectDeps(project),
       tasks: taskApi({
         store: this.store,
@@ -319,7 +323,8 @@ export class TasksWorld {
       }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { ...approvalApi({ store: this.store }), store: this.store },
+      approvals: approvalApi({ store: this.store }),
+      store: this.store,
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],
@@ -507,7 +512,7 @@ export class TasksWorld {
       },
     };
     const specs = () => loadSpecs(this.agentsDir, this.memoryRoot);
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store),

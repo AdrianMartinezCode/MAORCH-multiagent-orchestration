@@ -1,12 +1,12 @@
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
 import {
   type GateResult,
   type StepDecision,
   stepDecision,
 } from "../src/core/gate/domain/model/gate-result.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { Harness, send, text } from "./harness.ts";
 
 const BIG: GateResult = {
@@ -63,8 +63,8 @@ describe("a turn with a traced deny", () => {
     const trigger = h.fromHuman("planner", "write a haiku");
     await runner.runOnce();
 
-    const step = h.store.steps
-      .forMessage(trigger.id)
+    const step = h.store.turns
+      .steps(trigger.id)
       .find((s) => s.kind === "tool_call");
     expect(step).toMatchObject({
       kind: "tool_call",

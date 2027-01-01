@@ -13,8 +13,8 @@ import {
   resolveWorkflow,
 } from "../src/adapters/out/definitions/workflows.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { systemMessage } from "../src/core/app/context.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
+import { systemMessage } from "../src/core/engine/turn-context.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import { readWorkflow } from "../src/features/workflows/app/tool.ts";

@@ -1,7 +1,8 @@
 // What tests ask of the subscription's use cases, over one store.
 
-import type { EntityDeps } from "../../src/core/app/act.ts";
-import type { Caller } from "../../src/core/domain/caller.ts";
+import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
+import type { Clock } from "../../src/core/shared/clock.ts";
 import { ClaimSubscriptionsCommand } from "../../src/core/subscription/commands/claim-subscriptions/claim-subscriptions.command.ts";
 import { DeliverNoticesCommand } from "../../src/core/subscription/commands/deliver-notices/deliver-notices.command.ts";
 import { SubscribeCommand } from "../../src/core/subscription/commands/subscribe/subscribe.command.ts";
@@ -16,7 +17,6 @@ import { CheckTargetUseCase } from "../../src/core/subscription/queries/check-ta
 import { FindPendingNoticesQuery } from "../../src/core/subscription/queries/find-pending-notices/find-pending-notices.query.ts";
 import { ListSubscriptionsQuery } from "../../src/core/subscription/queries/list-subscriptions/list-subscriptions.query.ts";
 import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
-import type { Clock } from "../../src/ports/clock.ts";
 import type { Store } from "../../src/ports/store/store.ts";
 import { subscriptionsApi } from "./tasks.ts";
 

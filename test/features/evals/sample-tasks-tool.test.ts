@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext } from "../../../src/core/app/chain/types.ts";
+import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
@@ -77,7 +77,7 @@ function ctx(): ChainContext {
   return {
     spec: { id: "eval-lead" },
     clock: { now: () => Date.parse(NOW) },
-    approvals: { store: { tasks: {}, evals } },
+    store: { tasks: {}, evals },
     agents: {
       find: {
         execute: ({ id }: FindAgentQuery) => (id === "builder" ? { id } : null),

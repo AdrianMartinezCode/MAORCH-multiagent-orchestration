@@ -14,13 +14,14 @@ import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { threadContext } from "../../src/core/app/thread-context.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Caller } from "../../src/core/domain/caller.ts";
-import type { LiveEvent } from "../../src/core/domain/events.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
+import { GetThreadContextQuery } from "../../src/core/message/queries/get-thread-context/get-thread-context.query.ts";
+import { GetThreadContextUseCase } from "../../src/core/message/queries/get-thread-context/get-thread-context.use-case.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
+import type { LiveEvent } from "../../src/core/shared/live-event.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
@@ -274,12 +275,12 @@ function nativeCall(): PathCall {
     // The native loop gives the gate the thread as the store sees it.
     const ctx = {
       ...r.ctx,
-      thread: threadContext(w.store, r.ctx.trigger),
-      approvals: {
-        ...approvalApi({ store: w.store, events: bus }),
-        store: w.store,
-        events: bus,
-      },
+      thread: new GetThreadContextUseCase(w.store).execute(
+        new GetThreadContextQuery(r.ctx.trigger),
+      ),
+      approvals: approvalApi({ store: w.store, events: bus }),
+      store: w.store,
+      events: bus,
     };
     const outcome = await runTool(
       { id: "c1", name: "send_message", args: SEND },
@@ -308,7 +309,7 @@ async function agentbusCall(thread = "t1"): Promise<PathCall> {
   const audit: Parameters<World["auditedStore"]>[0] = [];
   let result: GateResult = ASK;
   const gateInputs: GateInput[] = [];
-  const turns = new TurnRegistry(systemIds);
+  const turns = new OpenTurnRegistry(systemIds);
   const hono = app({
     store: w.auditedStore(audit),
     turns,
@@ -410,12 +411,12 @@ describe("approvals golden (before approvals become a feature module)", () => {
             return onTaint(input);
           },
         },
-        thread: threadContext(w.store, r.ctx.trigger),
-        approvals: {
-          ...approvalApi({ store: w.store, events: bus }),
-          store: w.store,
-          events: bus,
-        },
+        thread: new GetThreadContextUseCase(w.store).execute(
+          new GetThreadContextQuery(r.ctx.trigger),
+        ),
+        approvals: approvalApi({ store: w.store, events: bus }),
+        store: w.store,
+        events: bus,
       };
       const outcome = await runTool(
         { id: "c1", name: "send_message", args: SEND },
@@ -433,7 +434,7 @@ describe("approvals golden (before approvals become a feature module)", () => {
     {
       const audit: Parameters<World["auditedStore"]>[0] = [];
       const inputs: GateInput[] = [];
-      const turns = new TurnRegistry(systemIds);
+      const turns = new OpenTurnRegistry(systemIds);
       const hono = app({
         store: w.auditedStore(audit),
         turns,

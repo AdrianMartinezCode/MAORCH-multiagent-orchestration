@@ -1,5 +1,5 @@
-import type { Clock } from "../../../../ports/clock.ts";
-import type { Ids } from "../../../../ports/ids.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { IdGenerator } from "../../../shared/id.generator.ts";
 import { Approval } from "../../domain/model/approval.ts";
 import type {
   RequestApprovalPort,
@@ -12,7 +12,7 @@ import type { RequestApprovalCommand } from "./request-approval.command.ts";
 export class RequestApprovalUseCase implements RequestApprovalPort {
   constructor(
     private readonly approvals: Pick<ApprovalRepository, "pendingFor" | "add">,
-    private readonly ids: Pick<Ids, "approvalId">,
+    private readonly ids: Pick<IdGenerator, "approvalId">,
     private readonly clock: Pick<Clock, "now">,
   ) {}
 

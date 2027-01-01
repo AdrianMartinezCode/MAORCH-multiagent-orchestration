@@ -1,5 +1,5 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "../../domain/model/task.ts";
 import type {
   TaskEvent,

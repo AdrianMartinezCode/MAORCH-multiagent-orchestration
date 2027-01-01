@@ -1,4 +1,4 @@
-import type { Clock } from "../../../src/ports/clock.ts";
+import type { Clock } from "../../../src/core/shared/clock.ts";
 
 /** `sleep` moves the clock's own time; `every` never fires. */
 export class FakeClock implements Clock {

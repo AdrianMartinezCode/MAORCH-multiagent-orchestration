@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { Approval } from "../../domain/model/approval.ts";
 import type { DismissApprovalsPort } from "../../ports/in/dismiss-approvals.port.ts";
 import type { ApprovalRepository } from "../../ports/out/approval.repository.ts";

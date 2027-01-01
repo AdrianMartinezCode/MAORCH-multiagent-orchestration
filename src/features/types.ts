@@ -2,15 +2,13 @@ import type { AgentFolder } from "../core/agent/domain/model/agent-folder.ts";
 import type { TeamId } from "../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { FieldSpec } from "../core/agent/domain/model/field-spec.ts";
+import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
 import type {
   BaseContext,
   ChainContext,
   ChainState,
   Interceptor,
-} from "../core/app/chain/types.ts";
-import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
-import type { Caller } from "../core/domain/caller.ts";
-import type { ToolCall } from "../core/domain/tool.ts";
+} from "../core/engine/tool-call/interceptor.ts";
 import type { FeatureAction } from "../core/gate/domain/model/action.ts";
 import type {
   PlValue,
@@ -18,7 +16,9 @@ import type {
 } from "../core/gate/domain/model/fact.ts";
 import type { GateInput } from "../core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../core/gate/domain/model/gate-result.ts";
+import type { Caller } from "../core/shared/caller.ts";
 import type { Task } from "../core/task/domain/model/task.ts";
+import type { ToolCall } from "../core/turn/domain/model/tool-call.ts";
 import type { Repositories, Store } from "../ports/store/store.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
 

@@ -10,7 +10,7 @@ import type {
   AgentDefinition,
   AgentTool,
 } from "../../../core/agent/domain/model/agent-code.ts";
-import { TOOL_SPECS } from "../../../core/app/tools.ts";
+import { TOOL_SPECS } from "../../../core/engine/tool-call/bus-tools.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
 

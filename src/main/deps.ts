@@ -20,7 +20,7 @@ import { PrologReachReader } from "../adapters/out/swipl/prolog-reach.reader.ts"
 import { PrologRuleReader } from "../adapters/out/swipl/prolog-rule.reader.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../core/agent/domain/model/team.ts";
-import type { EntityDeps } from "../core/app/act.ts";
+import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { Catalogue } from "../core/gate/domain/model/rule-assignments.ts";
 import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
 import type { ExplainActionPort } from "../core/gate/ports/in/explain-action.port.ts";

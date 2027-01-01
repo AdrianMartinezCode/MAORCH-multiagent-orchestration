@@ -111,18 +111,21 @@ describe("GET /api/metrics?by=agent", () => {
       hops: 0,
     });
     store.claimNext(msg.to);
-    store.saveTurn({
-      messageId: msg.id,
-      agent: msg.to,
-      outputText: "ok",
-      toolCalls: [],
-      metrics: {
-        inputTokens: 1,
-        cachedTokens: 0,
-        outputTokens: 1,
-        durationMs: 10,
+    store.turns.save(
+      {
+        messageId: msg.id,
+        agent: msg.to,
+        outputText: "ok",
+        toolCalls: [],
+        metrics: {
+          inputTokens: 1,
+          cachedTokens: 0,
+          outputTokens: 1,
+          durationMs: 10,
+        },
       },
-    });
+      [],
+    );
     store.complete(msg.id);
     const { rows } = await get<MetricsResult>("/api/metrics?by=agent");
     expect(rows.find((r) => r.key === "audio.mixer")?.configured).toBe(

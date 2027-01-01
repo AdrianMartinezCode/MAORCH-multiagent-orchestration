@@ -231,8 +231,10 @@ describe("a plugin's events.json", () => {
       rulesDir: RULES_DIR,
       pluginsFile: registryFile(),
       port: 0,
-      models: () => {
-        throw new Error("no model");
+      models: {
+        get: () => {
+          throw new Error("no model");
+        },
       },
       stallMinutes: 0,
       env: ENV,
@@ -251,8 +253,10 @@ describe("a plugin's events.json", () => {
       rulesDir: RULES_DIR,
       pluginsFile: registryFile(),
       port: 0,
-      models: () => {
-        throw new Error("no model");
+      models: {
+        get: () => {
+          throw new Error("no model");
+        },
       },
       stallMinutes: 0,
       env: ENV,

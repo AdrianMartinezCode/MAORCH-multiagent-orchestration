@@ -4,12 +4,12 @@
 // never throws: a failure is one line on stderr, as the route runs it in the
 // background.
 
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { GetTaskPort } from "../../../core/task/ports/in/get-task.port.ts";
 import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
-import type { Clock } from "../../../ports/clock.ts";
 import type {
   Repositories,
   Transactional,

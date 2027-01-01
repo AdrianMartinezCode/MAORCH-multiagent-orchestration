@@ -5,6 +5,7 @@ import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts"
 import type { CheckAgentExistsPort } from "../core/agent/ports/in/check-agent-exists.port.ts";
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
+import type { Clock } from "../core/shared/clock.ts";
 import { ClaimSubscriptionsUseCase } from "../core/subscription/commands/claim-subscriptions/claim-subscriptions.use-case.ts";
 import { CreateFollowedTaskUseCase } from "../core/subscription/commands/create-followed-task/create-followed-task.use-case.ts";
 import { DeliverNoticesUseCase } from "../core/subscription/commands/deliver-notices/deliver-notices.use-case.ts";
@@ -27,7 +28,6 @@ import type { GetLatestCursorPort } from "../core/task/ports/in/get-latest-curso
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { ReadEventsSinceUseCase } from "../core/task/queries/read-events-since/read-events-since.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
 import type { Store } from "../ports/store/store.ts";
 
 export type SubscriptionModule = {

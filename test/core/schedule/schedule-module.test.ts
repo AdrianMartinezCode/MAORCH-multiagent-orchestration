@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import type { CheckAgentExistsPort } from "../../../src/core/agent/ports/in/check-agent-exists.port.ts";
 import type { Schedule } from "../../../src/core/schedule/domain/model/schedule.ts";
+import type { IdGenerator } from "../../../src/core/shared/id.generator.ts";
 import { scheduleModule } from "../../../src/main/schedule.module.ts";
-import type { Ids } from "../../../src/ports/ids.ts";
 import type { Store } from "../../../src/ports/store/store.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeScheduleRepository } from "../fakes/fake-schedule.repository.ts";
@@ -17,7 +17,7 @@ const checkAgentExists: CheckAgentExistsPort = {
   execute: ({ id }) => id === "worker",
 };
 
-const ids: Ids = {
+const ids: IdGenerator = {
   uuid: () => "uuid",
   shortId: () => "abc",
   taskId: () => "t_1",

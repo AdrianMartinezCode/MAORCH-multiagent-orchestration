@@ -34,7 +34,7 @@ import { ListReachableAgentsUseCase } from "../core/gate/queries/list-reachable-
 import { ListRulesUseCase } from "../core/gate/queries/list-rules/list-rules.use-case.ts";
 import { ReadDecisionTraceUseCase } from "../core/gate/queries/read-decision-trace/read-decision-trace.use-case.ts";
 import { ReevaluateDecisionUseCase } from "../core/gate/queries/reevaluate-decision/reevaluate-decision.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
+import type { Clock } from "../core/shared/clock.ts";
 import type { Repositories } from "../ports/store/store.ts";
 
 export function gateModule({

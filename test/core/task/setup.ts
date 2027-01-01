@@ -133,13 +133,7 @@ export function setup() {
       notify,
       announce,
     ),
-    cancelThread: new CancelThreadTaskUseCase(
-      moveTask,
-      unitOfWork,
-      events,
-      cancelSubtasks,
-      notify,
-    ),
+    cancelThread: new CancelThreadTaskUseCase(moveTask, cancelSubtasks, notify),
     record: new RecordTaskToolCallUseCase(tasks, queue),
   };
 }

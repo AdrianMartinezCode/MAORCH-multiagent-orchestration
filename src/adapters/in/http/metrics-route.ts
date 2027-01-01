@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import type { AgentUseCases } from "../../../core/app/act.ts";
+import type { AgentUseCases } from "../../../core/engine/entity-use-cases.ts";
 import type {
   MetricsBucket,
   MetricsBy,

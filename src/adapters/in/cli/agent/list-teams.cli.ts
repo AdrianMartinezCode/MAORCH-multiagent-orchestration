@@ -1,7 +1,7 @@
 import { teamRoles } from "../../../../core/agent/domain/model/team.ts";
 import { ListAgentListingsQuery } from "../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import { LoadTeamsQuery } from "../../../../core/agent/queries/load-teams/load-teams.query.ts";
-import type { AgentUseCases } from "../../../../core/app/act.ts";
+import type { AgentUseCases } from "../../../../core/engine/entity-use-cases.ts";
 
 /**
  * `pnpm cli teams`: prints every team with its lead and members, each broken

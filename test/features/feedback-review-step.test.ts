@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type {
   NoteReview,
@@ -41,7 +42,7 @@ let app: Hono;
 let token: string;
 let calls: NoteReviewInput[];
 /** The audit rows of the calls made through `propose`. */
-let audited: Parameters<ActContext["audit"]>[0][];
+let audited: Parameters<ToolCallContext["audit"]>[0][];
 /** What the fake reviewer answers, one per call. */
 let answers: (NoteReview["verdict"] | (() => Promise<NoteReview["verdict"]>))[];
 
@@ -165,7 +166,7 @@ function propose(
     plugins,
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
   }).gate;
-  const ctx: ActContext = {
+  const ctx: ToolCallContext = {
     trigger: enqueue(h.store, {
       thread,
       from: "human",
@@ -174,7 +175,7 @@ function propose(
       body: "triage",
       hops: 0,
     }),
-    spec: project.agents.find(agent) as ActContext["spec"],
+    spec: project.agents.find(agent) as ToolCallContext["spec"],
     agent: new FsAgentFolderReader({
       dir: join(agentsDir, agent),
       memoryRoot: join(h.root, "data", "memory"),
@@ -191,7 +192,8 @@ function propose(
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { ...approvalApi({ store: h.store }), store: h.store },
+    approvals: approvalApi({ store: h.store }),
+    store: h.store,
     audit: (entry) => {
       audited.push(entry);
     },

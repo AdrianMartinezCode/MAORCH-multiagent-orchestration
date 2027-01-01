@@ -19,7 +19,7 @@ import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
 import type { TaskModule } from "../src/main/task.module.ts";
 import { fsProject } from "./support/agents.ts";
@@ -36,7 +36,7 @@ const createTask = (
 const listAgents = ({ tasks }: Deps, caller: Caller) =>
   tasks.listAgents.execute(new ListAgentsQuery(caller));
 
-import { toAction } from "../src/core/app/tools.ts";
+import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
@@ -212,7 +212,7 @@ describe("where the task's turn runs", () => {
       input: "Fix it.",
       workspace: repo,
     });
-    const dir = turnWorkdir(store, coder(), task.thread, worktreesDir);
+    const dir = turnWorkdir(store.tasks, coder(), task.thread, worktreesDir);
     expect(dir).toBe(join(worktreesDir, `coder@task@${task.id}`));
     expect(git(repo, "worktree", "list")).toContain(dir);
     expect(git(dir, "branch", "--show-current")).toBe(
@@ -220,7 +220,7 @@ describe("where the task's turn runs", () => {
     );
 
     // A static agent's other threads keep its one shared worktree (ADR 0024).
-    const shared = turnWorkdir(store, coder(), "t1", worktreesDir);
+    const shared = turnWorkdir(store.tasks, coder(), "t1", worktreesDir);
     expect(shared).toBe(join(worktreesDir, "coder"));
     expect(git(join(root, "repos", "default"), "worktree", "list")).toContain(
       shared,
@@ -239,7 +239,7 @@ describe("where the task's turn runs", () => {
 
   it("fails clearly for an agent with no default outside a task", () => {
     const spec = new Agent({ dir: join(agentsDir, "repo-only") }).load();
-    expect(() => turnWorkdir(store, spec, "t1", worktreesDir)).toThrow(
+    expect(() => turnWorkdir(store.tasks, spec, "t1", worktreesDir)).toThrow(
       /has no default workspace/,
     );
   });

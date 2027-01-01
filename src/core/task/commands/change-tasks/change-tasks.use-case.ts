@@ -1,6 +1,6 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import type { ApplyTaskChangesPort } from "../../ports/in/apply-task-changes.port.ts";
 import type { ChangeTasksPort } from "../../ports/in/change-tasks.port.ts";
@@ -24,7 +24,7 @@ export class ChangeTasksUseCase implements ChangeTasksPort {
       new AnnounceEndedThreadsCommand(cancelled),
     );
     for (const message of queued) {
-      this.events.emit({ type: "message_queued", message });
+      this.events.publish({ type: "message_queued", message });
     }
   }
 }

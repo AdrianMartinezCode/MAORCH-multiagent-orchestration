@@ -1,4 +1,4 @@
-import type { ToolSpec } from "../../../domain/tool.ts";
+import type { ToolSpec } from "../../../turn/domain/model/tool-call.ts";
 import type { AgentSpec } from "../../domain/model/agent-spec.ts";
 
 /** The capability tools open for one native turn (ADR 0100). */

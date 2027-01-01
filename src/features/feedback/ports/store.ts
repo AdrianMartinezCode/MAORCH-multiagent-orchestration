@@ -4,7 +4,7 @@
 // The allowed values and their lists (`RATINGS`, ...) are in ../domain/values.ts.
 
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 
 import type {
   FeedbackCategory,

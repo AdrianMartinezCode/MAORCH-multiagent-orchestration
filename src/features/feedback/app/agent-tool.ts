@@ -73,7 +73,7 @@ export const GIVE_FEEDBACK: FeatureTool = {
     }
     const { kind: _kind, ...req } = asRate(action);
     try {
-      const f = rateSubtask(ctx.approvals.store, ctx.spec.id, current, req);
+      const f = rateSubtask(ctx.store, ctx.spec.id, current, req);
       return `recorded your rating ${f.id} of task ${f.taskId} (${f.rating}); nobody triages it`;
     } catch (e) {
       if (e instanceof Error) return `error: ${e.message}`;

@@ -10,33 +10,32 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
-import { ClaudeCodeRunner } from "../src/adapters/out/claude/runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import {
   CANCELLED,
-  CancelRegistry,
-  cancelThread,
-} from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { claudeCliRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { cancelThread, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
 let root: string;
 let store: SqliteStore;
-let turns: TurnRegistry;
+let turns: OpenTurnRegistry;
 let bus: EventBus;
 let events: LiveEvent[];
 let server: { close: () => Promise<void> };
@@ -61,7 +60,7 @@ beforeEach(async () => {
     );
   }
   store = new SqliteStore(join(root, "agents.db"));
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   events = [];
   bus.subscribe((e) => events.push(e));
@@ -95,28 +94,33 @@ function setup(
   opts: {
     timeoutMs?: number;
     sampleMs?: number;
-    cancels?: CancelRegistry;
+    cancels?: RunningTurnRegistry;
     memoryRoot?: string;
   } = {},
 ) {
-  const runner = new ClaudeCodeRunner({
-    store,
-    turns,
-    port,
-    worktreesDir: join(root, "worktrees"),
-    events: bus,
-    tasks: taskPorts(store, bus),
-    bin: FAKE,
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-    ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
-    env: {
-      ...process.env,
-      CLAUDECODE: "1",
-      FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+  const { "claude-cli": runner } = claudeCliRunnerModule(
+    {
+      store,
+      turns,
+      clock: systemClock,
+      events: bus,
+      tasks: taskPorts(store, bus),
     },
-  });
+    {
+      port,
+      worktreesDir: join(root, "worktrees"),
+      bin: FAKE,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+      ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
+      env: {
+        ...process.env,
+        CLAUDECODE: "1",
+        FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+      },
+    },
+  );
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, bus),
@@ -163,7 +167,7 @@ const toPlanner = () =>
       r.type === "message" && r.message.to === "planner" ? [r.message] : [],
     );
 
-describe("ClaudeCodeRunner with a fake claude", () => {
+describe("ClaudeCliRunner with a fake claude", () => {
   it("puts this project's memory index in the system prompt, from an injected memory root", async () => {
     // As serve --memory <dir> passes it: the default data/memory is never read.
     const memoryRoot = join(root, "sandbox-memory");
@@ -294,7 +298,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     });
 
     // The fake prints one assistant reply before each tool call, as Claude does.
-    expect(store.steps.forMessage(msg.id)).toEqual([
+    expect(store.turns.steps(msg.id)).toEqual([
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -326,7 +330,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
 
     expect(argv).not.toContain("--effort");
 
-    expect(store.getSession("coder", "t1")).toMatchObject({
+    expect(store.sessions.find("coder", "t1")).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
@@ -388,7 +392,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
         ["tool:Bash", "bash_allowed/2"],
         ["tool:Bash", "bash_allowed/2"],
       ]);
-      const steps = store.steps.forMessage(msg.id);
+      const steps = store.turns.steps(msg.id);
       expect(steps.slice(0, 5)).toEqual([
         { kind: "model_call", round: 1 },
         {
@@ -431,8 +435,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       const { dispatcher } = setup(subagent(true));
       const msg = task();
       await dispatcher.runOnce();
-      const bash = store.steps
-        .forMessage(msg.id)
+      const bash = store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call" && s.name === "Bash");
       expect(bash.map((s) => s.parent)).toEqual(["toolu_1", "toolu_1"]);
     });
@@ -505,7 +509,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const live = events.filter((e) => e.type === "turn_metrics");
     expect(live.length).toBeGreaterThan(0);
     expect(live.at(-1)).toMatchObject({ agent: "coder", messageId: msg.id });
-    const [turn] = store.activity("coder").turns;
+    const [turn] = store.turnReader.activity("coder").turns;
     // The fake prints usage per reply and modelUsage on the result, like the real CLI.
     expect(turn?.metrics).toMatchObject({
       contextTokens: 1200,
@@ -555,7 +559,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const { dispatcher } = setup({});
     task("first");
     await dispatcher.runOnce();
-    const session = store.getSession("coder", "t1")?.id;
+    const session = store.sessions.find("coder", "t1")?.id;
     task("second");
     await dispatcher.runOnce();
     const [first, second] = records();
@@ -590,8 +594,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task("a", "t1");
     task("b", "t2");
     await dispatcher.runUntilIdle();
-    expect(store.getSession("coder", "t1")?.id).not.toBe(
-      store.getSession("coder", "t2")?.id,
+    expect(store.sessions.find("coder", "t1")?.id).not.toBe(
+      store.sessions.find("coder", "t2")?.id,
     );
     expect(records()[1]?.argv).not.toContain("--resume");
   });
@@ -658,7 +662,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
   });
 
   it("stops a running turn when the human cancels its thread; its send never commits (ADR 0058)", async () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const { dispatcher, outcomes } = setup(
       {
         steps: [
@@ -719,7 +723,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     // The released message is queued again; drop it so the next claim is t2's.
     store.fail(slow.id, "dropped");
 
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const stopped = setup(
       {
         steps: [
@@ -741,7 +745,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
   });
 
   it("forgets a session whose transcript is gone, so the retry starts fresh", async () => {
-    store.saveSession("coder", "t1", {
+    store.sessions.save("coder", "t1", {
       id: "missing-session",
       promptHash: null,
     });
@@ -749,7 +753,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task();
     await dispatcher.runOnce();
     expect(outcomes[0]?.error).toContain("No conversation found");
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
     await dispatcher.runOnce();
     expect(outcomes[1]?.status).toBe("done");
   });

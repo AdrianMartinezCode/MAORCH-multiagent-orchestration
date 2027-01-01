@@ -5,9 +5,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type FakeOpenAI, startFakeOpenAI } from "../scripts/fake-openai.ts";
 import type { AgentDetails } from "../src/adapters/in/http/agent/agent-details.response.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import type { TurnStep } from "../src/core/domain/steps.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import type { TurnStep } from "../src/core/turn/domain/model/turn-step.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
 

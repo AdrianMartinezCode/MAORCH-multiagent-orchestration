@@ -17,8 +17,8 @@ import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { startStack } from "../src/main/stack.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
@@ -165,7 +165,7 @@ describe("runner: antigravity-cli", () => {
         agentsDir: join(root, "agents"),
         rulesDir: RULES_DIR,
         port: 0,
-        models: () => new FakeModel([]),
+        models: { get: () => new FakeModel([]) },
         onTurn: (o) => outcomes.push(o),
         // Never the real agy, nor the human's settings.
         antigravity: {

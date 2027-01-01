@@ -13,6 +13,7 @@ import { ListSubagentRunsUseCase } from "../core/message/queries/list-subagent-r
 import { ListThreadsUseCase } from "../core/message/queries/list-threads/list-threads.use-case.ts";
 import { ReadConversationUseCase } from "../core/message/queries/read-conversation/read-conversation.use-case.ts";
 import { ReadThreadMessagesUseCase } from "../core/message/queries/read-thread-messages/read-thread-messages.use-case.ts";
+import { ListSubagentStepsUseCase } from "../core/turn/queries/list-subagent-steps/list-subagent-steps.use-case.ts";
 import type { Repositories } from "../ports/store/store.ts";
 
 export type ThreadModule = {
@@ -25,14 +26,16 @@ export type ThreadModule = {
 };
 
 export function threadModule(
-  store: ThreadReader & Pick<Repositories, "steps">,
+  store: ThreadReader & Pick<Repositories, "turns">,
 ): ThreadModule {
+  // The turn's query the graph and the subagent runs ask.
+  const listSubagentSteps = new ListSubagentStepsUseCase(store.turns);
   return {
     listThreads: new ListThreadsUseCase(store),
     readThreadMessages: new ReadThreadMessagesUseCase(store),
     readConversation: new ReadConversationUseCase(store),
-    getThreadGraph: new GetThreadGraphUseCase(store, store.steps),
-    listSubagentRuns: new ListSubagentRunsUseCase(store, store.steps),
+    getThreadGraph: new GetThreadGraphUseCase(store, listSubagentSteps),
+    listSubagentRuns: new ListSubagentRunsUseCase(store, listSubagentSteps),
     getThreadMetrics: new GetThreadMetricsUseCase(store),
   };
 }

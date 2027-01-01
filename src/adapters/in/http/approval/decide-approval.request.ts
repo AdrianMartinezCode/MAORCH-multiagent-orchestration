@@ -1,7 +1,7 @@
 // The body of `POST /api/approvals/:id`.
 import { z } from "zod";
 import { DecideApprovalCommand } from "../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { wrongShape } from "../error.mapper.ts";
 
 const schema = z.object({

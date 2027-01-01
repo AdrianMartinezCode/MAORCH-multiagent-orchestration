@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { ExternalCaller } from "../../domain/model/external-caller.ts";
 import type { AuthenticateExternalCallerPort } from "../../ports/in/authenticate-external-caller.port.ts";

@@ -1,4 +1,4 @@
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { QuestionAnswer } from "../../domain/model/question.ts";
 
 export class RelayAnswerCommand {
