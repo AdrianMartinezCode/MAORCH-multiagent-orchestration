@@ -94,8 +94,9 @@ function takeOutcome(
     throw new InvalidRunStepError(`node ${node} returned its outputs already`);
   }
   const found = run.graph.nodes.find((n) => n.id === node);
-  const problems =
-    found && !returned ? outputProblems(found, outputs ?? {}) : [];
+  // Nothing relies on a node that failed, so `error` needs no outputs.
+  const due = !returned && (outputs !== undefined || on !== "error");
+  const problems = found && due ? outputProblems(found, outputs ?? {}) : [];
   if (problems.length > 0) {
     throw new InvalidRunStepError(
       `node ${node} needs its outputs with the decision: ${problems.join("; ")}`,
