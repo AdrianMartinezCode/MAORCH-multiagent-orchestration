@@ -209,6 +209,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0211](0211-one-full-suite-and-a-docs-check.md) | A full `pnpm test` takes a per-user `flock`, so one full suite runs on the machine at a time, and `pnpm check:docs` checks a docs-only change without it; extends 0201 |
 | [0212](0212-non-blocking-findings-are-a-pass.md) | A review that finds only non-blocking issues is a pass: the reviewer opens its report with `Verdict: pass` or `Verdict: fail` (pass: nothing has to be fixed before merging); an older `N findings` line passes only when it says plainly that none blocks and asks for no work, and in doubt fails; amends 0202 and 0119 |
 | [0213](0213-a-timeout-says-more.md) | The note of a turn resumed after a timeout says the 15 minute limit, that a second stop fails the task, and to report committed work without a full test run; a task that fails on its second timeout names its branch and the commits its base does not have, at most 10; amends 0116 |
+| [0215](0215-builder-tests-fit-the-turn.md) | `builder` runs the full test command at most once, after committing, and not when it does not fit a turn; `lead` briefs test files, not a long suite; the Claude runners say the turn limit on a task's first turn; extends 0213 |
 
 ## Template
 
