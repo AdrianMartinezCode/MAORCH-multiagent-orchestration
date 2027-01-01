@@ -3,7 +3,9 @@
 
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
 import type { Caller } from "../../../shared/caller.ts";
+import type { DomainError } from "../../../shared/domain.error.ts";
 import { InvalidTaskError } from "../errors/invalid-task.error.ts";
+import { TaskStateError } from "../errors/task-state.error.ts";
 import { FINAL_STATES, MOVES, type TaskState } from "./task-state.ts";
 
 export type Task = {
@@ -37,9 +39,13 @@ export type Task = {
 const THREAD_PREFIX = "task:";
 
 export const Task = {
+  /** Refuses a blank input; also asked before the gate, which comes before `create`. */
+  checkInput(input: string): void {
+    if (!input.trim()) throw new InvalidTaskError("input is empty");
+  },
   /** Makes every new task, so the rules are checked in one place. */
   create(fields: TaskFields, at: string): Task {
-    if (!fields.input.trim()) throw new InvalidTaskError("input is empty");
+    Task.checkInput(fields.input);
     return {
       ...fields,
       thread: Task.threadOf(fields.id),
@@ -82,6 +88,17 @@ export const Task = {
   /** Ended without a result: nothing waiting in its thread is decided any more. */
   endedBadly: (state: TaskState): boolean =>
     state === "canceled" || state === "failed",
+  /** Why the task cannot be cancelled, or null. */
+  cancelRefusal: (task: Task): DomainError | null =>
+    Task.isFinal(task.state) ? new TaskStateError(task.id, task.state) : null,
+  /** What a task may still spend of its own budget; unlike `budgetLeft`, open children hold none of it. */
+  ownBudgetLeft(task: Task | null): number | undefined {
+    if (task?.budgetUsd === undefined) return undefined;
+    return Math.max(0, task.budgetUsd - task.costUsd);
+  },
+  /** Whether the task a message belongs to has spent its budget. */
+  overBudget: (task: Task | null): boolean =>
+    task?.budgetUsd !== undefined && task.costUsd >= task.budgetUsd,
 };
 
 export type NewTask = Pick<Task, "agent" | "requestedBy" | "input"> &

@@ -1,8 +1,9 @@
 import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
 
 /**
- * A message on the bus. Kept close to A2A shapes (ADR 0003).
- * Only "tell" is used in iteration 1; the full union is kept for later kinds.
+ * A message on the bus. Kept close to A2A shapes (ADR 0003). Of its kinds,
+ * `tell`, `reply`, `event` (a webhook) and `task` (a task's first message, and
+ * reported feedback) are sent; `ask` is kept for later.
  */
 export type Message = {
   readonly id: string;
@@ -31,6 +32,10 @@ export const Message = {
 };
 
 export type MessageStatus = "queued" | "claimed" | "done" | "failed";
+
+/** Whether a message in `status` still has work to do: queued or running. */
+export const isActiveStatus = (status: MessageStatus): boolean =>
+  status === "queued" || status === "claimed";
 
 /** A message as stored, with its delivery state. */
 export type StoredMessage = Message & {

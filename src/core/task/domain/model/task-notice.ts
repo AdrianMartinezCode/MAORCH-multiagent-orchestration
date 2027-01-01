@@ -9,6 +9,17 @@ export const hasInbox = (caller: Caller) =>
   !isEvalCaller(caller);
 
 /**
+ * Whether the one who cancels a task already knows: only its requester, from the
+ * thread the result would reach. Anyone else is told, since the requester may
+ * wait on it (ADR 0090).
+ */
+export const knowsOfCancel = (
+  task: Task,
+  by: Caller,
+  thread: string | undefined,
+): boolean => by === task.requestedBy && thread === task.replyThread;
+
+/**
  * The first message of a task, as its agent reads it. A named folder is shown
  * so the agent can name it again in the tasks it creates (ADR 0076).
  */

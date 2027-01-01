@@ -12,7 +12,11 @@ import type { SendMessagePort } from "../../../message/ports/in/send-message.por
 import type { Clock } from "../../../shared/clock.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { TaskChangeResult } from "../../domain/model/task-change.ts";
-import { callerBody, taskBody } from "../../domain/model/task-notice.ts";
+import {
+  callerBody,
+  knowsOfCancel,
+  taskBody,
+} from "../../domain/model/task-notice.ts";
 import type { ApplyTaskChangesPort } from "../../ports/in/apply-task-changes.port.ts";
 import type { CancelSubtasksPort } from "../../ports/in/cancel-subtasks.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
@@ -162,11 +166,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
               new CancelSubtasksCommand(task.id, op.reason),
             ),
           );
-          // Its requester may wait on it (ADR 0090). Only one that cancels it
-          // from the thread the result would reach already knows.
-          const knows =
-            op.by === task.requestedBy && op.thread === task.replyThread;
-          if (!knows) notify(task);
+          if (!knowsOfCancel(task, op.by, op.thread)) notify(task);
         }
       }
     }

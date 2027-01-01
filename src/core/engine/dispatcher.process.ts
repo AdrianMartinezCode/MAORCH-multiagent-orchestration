@@ -15,7 +15,7 @@ import { GetThreadContextQuery } from "../message/queries/get-thread-context/get
 import type { Clock } from "../shared/clock.ts";
 import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
-import { overBudget } from "../task/domain/model/task-budget.ts";
+import { Task } from "../task/domain/model/task.ts";
 import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
 import type { FindThreadTaskPort } from "../task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../task/queries/find-thread-task/find-thread-task.query.ts";
@@ -327,7 +327,7 @@ export class DispatcherProcess {
         new GetThreadContextQuery(message),
       ),
       // A task that spent its budget runs no more turns (ADR 0067).
-      ...(overBudget(
+      ...(Task.overBudget(
         this.deps.findThreadTask.execute(
           new FindThreadTaskQuery(message.thread),
         ),

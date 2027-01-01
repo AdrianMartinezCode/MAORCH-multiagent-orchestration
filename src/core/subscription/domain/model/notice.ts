@@ -4,6 +4,7 @@
 import { Approval } from "../../../approval/domain/model/approval.ts";
 import type { Question } from "../../../question/domain/model/question.ts";
 import type { Caller } from "../../../shared/caller.ts";
+import { clip } from "../../../shared/clip.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { TaskEvent } from "../../../task/domain/model/task-event.ts";
 import type { SubscriberState } from "./subscription.ts";
@@ -25,11 +26,6 @@ export type PendingNotices = {
 };
 
 export type WaitResult = { subscribed: boolean; notices: string[] };
-
-const clip = (text: string, max: number) => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-};
 
 export const Notice = {
   /** Whether the event needs the session: a question, or the task ended. */
