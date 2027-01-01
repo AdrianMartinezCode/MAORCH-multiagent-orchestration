@@ -98,3 +98,30 @@ Check first that `src/core/task/ports/in/record-task-event.port.ts` exists; if n
 Leave `src/features/{memory,feedback,plans,evals}` alone.
 
 Tests to run: `test/plugin*.test.ts`, `test/features/{plugins,land}*`, `test/core/engine`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`.
+
+## E8 slice 5: feedback
+
+After slice 2. Check first that `src/features/memory/adapters/in/turn/memory.tools.ts` and `src/core/task/ports/in/record-task-event.port.ts` exist; if not, you are on a wrong base: stop and say so.
+
+1. **Rules and ports.**
+   - `domain/model/` gets, pure: `feedback-draft.ts` (the checks and limits of a given feedback: `TEXT_MAX`, `text`, `categoriesOf`, rating and source, whether it asks for something), `triage-request.ts` (`triageInput`), `feedback-view.ts` (`app/view.ts`, given the feedback and its triage task's state instead of the store), `reaction-candidates.ts` (`candidatesAmong` and its limits), `reaction-prompt.ts` (the rubric, `buildPrompt`, `parseReading`), `note-review.ts` (the rubric, the prompt and the parser of the review), `proposed-note.ts` (`storedText`, `sameNote`, the limit of rejections, what an earlier review means for a new proposal). `handlesFeedback` goes to `domain/model/` as `claude-memory.ts` did in memory.
+   - `ports/out/`: `reaction-reader.gateway.ts` and `note-reviewer.gateway.ts`; the two Claude adapters become classes named after them (`ClaudeReactionReaderGateway`, `ClaudeNoteReviewerGateway`).
+   - Refusals are `DomainError`s in `domain/errors/` with today's texts and kinds.
+2. **Use cases**, each with its port, command or query and a unit test in `test/core/feedback/`:
+   - `give-feedback`: async, because it creates the triage task, outside the transaction that stores the feedback. A refusal of that task leaves the feedback `new`, as now.
+   - `rate-subtask`, `record-reaction`, `amend-memory` (through memory's `RememberNotePort` and `ForgetNotePort`), `resolve-feedback`.
+   - `confirm-reaction`: what `feedback confirm` does, through `give-feedback`.
+   - `read-reactions`: never throws; claims a message before its call; the cap is reported once a day.
+   - `review-note`: everything `review` in `review-step.ts` decides. It answers one of four things and knows nothing of the chain: nothing to say (the human is asked), refused with a text, granted, or unsure with the verdict to show on the card. The reviews under way are a private field of the use case. Every check keeps its place in the order, and a record and its grant stay in one transaction.
+   - `change-reaction-settings`.
+   - queries: `list-feedback`, `get-feedback`, `get-feedback-details` (what the curator reads), `find-triaged-feedback` (`triaged`, which the `prepare` step and `resolve-feedback` both need), `find-task-feedback` (what `taskView` shows), `get-reaction-settings` (with today's reads), `try-reaction-reader` (the dry run).
+   Transactions are the `UnitOfWork`. Events on a task go through `RecordTaskEventPort`. Tasks, agents and approvals are asked through their in ports, never a repository and never an inline type of one. The cost of a review goes up the task's chain through `ChargeTaskPort` if that does exactly what the loop over `chain` does now; if it does not, say how it differs and ask.
+3. **The module, with nothing set from outside.** `setReactionReader`, `setNoteReviewer`, `defaultNoteReviewer` and the `onStart` go. `feedbackModule(deps)` takes the two gateways as optional: `serve` gives the Claude ones, other commands and tests give none or a fake. Without a reader, `POST /external/reactions` writes today's line to stderr and answers 202; without a reviewer, every note goes to the human. `featureUseCases` calls the module once, after memory's, and `FeatureUseCases` gets `feedback` by declaration merging. Only a started server may reach the `claude` command: write a test that the default is none.
+4. **Entry points.** The tools of a turn go to `adapters/in/turn/feedback.tools.ts` and `rate-task.tool.ts`, the interceptor to `adapters/in/turn/note-review.step.ts` (it only turns the four answers into the chain's state), the external tools to `adapters/in/mcp/`, one file per route and per command. No `try`/`catch`, no repository. The dry run opens its database read-only and without migration, as now: `main` builds that use case for the command, so no file under `adapters/in/` imports an adapter of `adapters/out/`.
+5. `app/` is gone at the end, `list-notes` in memory asks `GetFeedbackPort` instead of its inline reader, and nothing outside imports feedback's insides.
+
+If that last change would make memory and feedback need each other when they are built, stop and ask: do not solve it with a setter or a late lookup.
+
+Leave `src/features/{plans,plugins,evals}` alone, except an evals import of a file you moved.
+
+Tests to run: `test/feedback*.test.ts`, `test/features/feedback*`, `test/core/feedback`, `test/core/memory`, `test/memory-external.test.ts`, `test/chain/{golden,pep-coverage}.test.ts`, `test/gate.cases.ts`'s suite, `test/features/evals/feedback-hints.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`.
