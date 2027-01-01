@@ -23,6 +23,7 @@ import { sameAsRevision } from "../../domain/model/plan-draft.ts";
 import {
   type PlanView,
   planView,
+  stepAgent,
   stepStatuses,
 } from "../../domain/model/plan-progress.ts";
 import type {
@@ -56,10 +57,17 @@ export class SetPlanUseCase implements SetPlanPort {
         statuses[id] = s.status;
       }
     }
+    const named = new Set(draft.steps.map((s) => stepAgent(s, settings)));
+    const agents = new Set(
+      [...named]
+        .filter((id) => id !== undefined)
+        .filter((id) =>
+          this.agentExists.execute(new CheckAgentExistsQuery(id)),
+        ),
+    );
     const errors = checkPlan(draft, {
       settings,
-      agentExists: (id) =>
-        this.agentExists.execute(new CheckAgentExistsQuery(id)),
+      agents,
       ...(plan && { previous: plan }),
       statuses,
     });

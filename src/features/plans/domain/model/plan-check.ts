@@ -60,7 +60,8 @@ function after(steps: readonly PlanStep[], id: string): PlanStep[] {
 
 export type CheckContext = {
   settings: AdaptiveSettings;
-  agentExists: (id: string) => boolean;
+  /** The agents that exist, of those the draft's steps name. */
+  agents: ReadonlySet<string>;
   /** The stored plan this draft would revise, if any. */
   previous?: StoredPlan;
   /** The status of each step of the previous version. */
@@ -92,7 +93,7 @@ export function checkPlan(draft: PlanDraft, ctx: CheckContext): string[] {
       );
     }
     const agent = stepAgent(s, st);
-    if (agent !== undefined && !ctx.agentExists(agent)) {
+    if (agent !== undefined && !ctx.agents.has(agent)) {
       errors.push(`step ${s.id}: agent '${agent}' does not exist`);
     }
   }
