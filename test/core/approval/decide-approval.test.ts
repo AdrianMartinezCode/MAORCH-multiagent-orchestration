@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DecideApprovalCommand } from "../../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
-import { FindMessageUseCase } from "../../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { ApprovalNotFoundError } from "../../../src/core/approval/domain/errors/approval-not-found.error.ts";
 import { ApprovalNotPendingError } from "../../../src/core/approval/domain/errors/approval-not-pending.error.ts";
 import { ApprovalStaleError } from "../../../src/core/approval/domain/errors/approval-stale.error.ts";
@@ -12,6 +11,7 @@ import { CheckApprovalGrantUseCase } from "../../../src/core/approval/queries/ch
 import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import { FindExternalCallerUseCase } from "../../../src/core/external-caller/queries/find-external-caller/find-external-caller.use-case.ts";
 import type { EndedThread } from "../../../src/core/message/domain/model/ended-thread.ts";
+import { FindMessageUseCase } from "../../../src/core/message/queries/find-message/find-message.use-case.ts";
 import type { Caller } from "../../../src/core/shared/caller.ts";
 import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";

@@ -3,8 +3,8 @@ import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stal
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
-import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
 import type { FindMessagePort } from "../../../message/ports/in/find-message.port.ts";
+import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
 import { FindMessageQuery } from "../../../message/queries/find-message/find-message.query.ts";
 import type { Caller } from "../../../shared/caller.ts";
 import type { Clock } from "../../../shared/clock.ts";

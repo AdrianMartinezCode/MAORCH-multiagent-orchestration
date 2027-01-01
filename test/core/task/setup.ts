@@ -2,9 +2,9 @@ import { DismissApprovalsUseCase } from "../../../src/core/approval/commands/dis
 import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
 import { CancelThreadMessagesUseCase } from "../../../src/core/message/commands/cancel-thread-messages/cancel-thread-messages.use-case.ts";
-import { FailMessageUseCase } from "../../../src/core/message/commands/fail-message/fail-message.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
+import { FailMessageUseCase } from "../../../src/core/message/commands/fail-message/fail-message.use-case.ts";
 import { SendMessageCommand } from "../../../src/core/message/commands/send-message/send-message.command.ts";
 import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 import { CheckThreadBusyUseCase } from "../../../src/core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
@@ -143,9 +143,6 @@ export function setup() {
       branches,
     ),
     cancelThread: new CancelThreadTaskUseCase(moveTask, cancelSubtasks, notify),
-    record: new RecordTaskToolCallUseCase(
-      tasks,
-      new FindMessageUseCase(queue),
-    ),
+    record: new RecordTaskToolCallUseCase(tasks, new FindMessageUseCase(queue)),
   };
 }
