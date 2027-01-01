@@ -3,11 +3,8 @@
 //   pnpm layers:prune
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  findViolations,
-  type OldNames,
-  pruneOldNames,
-} from "../test/layers/rules.ts";
+import { type OldNames, pruneOldNames } from "../test/layers/old-names.ts";
+import { findViolations } from "../test/layers/rules.ts";
 
 const root = join(import.meta.dirname, "..");
 const names = join(root, "test/layers-old-names.json");

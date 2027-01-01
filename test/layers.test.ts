@@ -10,13 +10,12 @@ import { join, posix } from "node:path";
 import { expect, it } from "vitest";
 import {
   applyOldNames,
-  classify,
-  findViolations,
-  missingTests,
   type OldNames,
-  PORT_KINDS,
   pruneOldNames,
-} from "./layers/rules.ts";
+} from "./layers/old-names.ts";
+import { classify } from "./layers/places.ts";
+import { findViolations, missingTests } from "./layers/rules.ts";
+import { PORT_KINDS } from "./layers/suffixes.ts";
 
 const root = join(import.meta.dirname, "..");
 
