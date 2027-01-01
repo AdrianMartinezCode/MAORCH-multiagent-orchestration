@@ -193,6 +193,15 @@ export class PrologRules {
     this.#checkPlugin(id);
   }
 
+  /**
+   * Throws what fails a decision of `agent` closed: its own rules (the human
+   * has none) and its team's.
+   */
+  checkDecision(agent: string, team: string | undefined): void {
+    if (agent !== "human") this.checkAgent(agent);
+    if (team) this.checkTeam(team);
+  }
+
   /** A plugin's agents and teams are `<plugin>.<name>`; core's have no dot. */
   #checkPlugin(id: string): void {
     const dot = id.indexOf(".");

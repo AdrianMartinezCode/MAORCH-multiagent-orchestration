@@ -2,7 +2,11 @@
 // folder, else its team's, else the shared one; a team's name is the team's
 // folder, else the shared one. The caller looks which of them holds one.
 import { join } from "node:path";
-import type { AgentId, TeamId } from "../../../agent/domain/model/agent-id.ts";
+import type {
+  AgentId,
+  TeamId,
+  TeamRole,
+} from "../../../agent/domain/model/agent-id.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 
 export type WorkflowOwner =
@@ -38,6 +42,30 @@ export function workflowCandidates(
       owner: owner.kind,
     })),
     { dir: join(workflowsDirOf(root), name), owner: "shared" },
+  ];
+}
+
+/**
+ * The `workflows:` names an agent may read, each with the folders it is looked
+ * up in and whether its prompt lists it (ADR 0110): its own, then its team's,
+ * which every member reads and only the lead's prompt lists.
+ */
+export function readableWorkflows(
+  agent: WorkflowOwner,
+  own: readonly string[],
+  team?: { owner: WorkflowOwner; role: TeamRole; names: readonly string[] },
+): { owners: WorkflowOwner[]; name: string; inPrompt: boolean }[] {
+  return [
+    ...own.map((name) => ({
+      owners: team ? [agent, team.owner] : [agent],
+      name,
+      inPrompt: true,
+    })),
+    ...(team?.names.map((name) => ({
+      owners: [team.owner],
+      name,
+      inPrompt: team.role === "lead",
+    })) ?? []),
   ];
 }
 

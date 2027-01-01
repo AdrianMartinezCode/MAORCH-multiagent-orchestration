@@ -23,7 +23,7 @@ import { loadAgents } from "./agents.ts";
 import { isLoadError } from "./file-errors.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadTeams } from "./teams.ts";
-import { loadWorkflow, resolveWorkflow } from "./workflows.ts";
+import { loadWorkflow, resolveScoped } from "./workflows.ts";
 
 function folders(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -130,23 +130,11 @@ export function listWorkflows(
     for (const name of names) {
       const short = folderName(scope?.id, name);
       try {
-        const found = resolveWorkflow(root, owners, short);
-        rows.get(found.dir)?.attachedBy.push(by);
+        const found = resolveScoped(root, owners, short, scope);
+        // Core's own listing has the row of its shared workflow.
+        if (found.own) rows.get(found.dir)?.attachedBy.push(by);
       } catch {
-        // A short name falls back to core's shared workflow (ADR 0154).
-        const inCore =
-          scope !== undefined &&
-          !short.includes(".") &&
-          existsSync(
-            join(
-              workflowsDirOf(
-                corePluginRoot(scope.coreAgentsDir).definitionsDir,
-              ),
-              short,
-              "WORKFLOW.md",
-            ),
-          );
-        if (!inCore) unresolved.push({ by, name });
+        unresolved.push({ by, name });
       }
     }
   };
