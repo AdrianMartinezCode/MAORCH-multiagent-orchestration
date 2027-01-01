@@ -6,7 +6,7 @@ import {
   type LabellingItem,
   type LabellingState,
   labellingItems,
-} from "../domain/labelling.ts";
+} from "../domain/model/labelling.ts";
 import type { EvalsStore, LabellingSettings } from "../ports/store.ts";
 import { JUDGE_AGENT } from "./item.ts";
 

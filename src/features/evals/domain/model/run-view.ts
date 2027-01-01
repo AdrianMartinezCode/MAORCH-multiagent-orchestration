@@ -2,43 +2,10 @@
 // each verdict, its reasons and task, pass@1, pass^k and the policy rate with
 // the gate denials per task. Pure: built from the run row and its result rows.
 import type { CalibrationBasis } from "./calibration.ts";
+import type { EvalRun } from "./eval-run.ts";
 import { judgeGraderParts } from "./judge.ts";
 import { type Interval, type Verdict, wilson } from "./stats.ts";
 import { summarizeRun, type TrialRow } from "./summary.ts";
-
-/** One suite run's row (`eval_runs`, ADR 0162 §6). */
-export type RunRecord = {
-  id: string;
-  /** An agent id or `team:<id>`. */
-  target: string;
-  /** `regression`, `capability` or `holdout`. */
-  suite: string;
-  /** The kind of the suite's cases. */
-  kind: "regression" | "capability";
-  /**
-   * The commit the cases came from: the ref's, or the checkout's HEAD (ADR 0168).
-   * `dirty` is whether the target's folder has uncommitted changes; a ref is never dirty.
-   */
-  gitSha: string | null;
-  dirty: boolean;
-  /** The git ref the cases were read from; absent for a run of the checkout. */
-  ref?: string;
-  /** The tree of `gitSha`; absent for a run from before version 22. */
-  tree?: string;
-  /** Trials per case the run asked for. */
-  trials: number;
-  /** `running`, `completed`, `stopped` (run budget spent), `canceled` (its starter stopped it), `error` or `interrupted` (its process died). */
-  status: string;
-  costUsd: number;
-  createdBy: string;
-  startedAt: string;
-  endedAt: string | null;
-  /** The process and host that started the run; null for a run from before version 21. */
-  pid: number | null;
-  host: string | null;
-  /** What the evals team concluded from this run (`conclude_run`); absent until it writes one. */
-  conclusions?: string;
-};
 
 /** One grader's verdict on one dimension of a trial. */
 export type GradeView = {
@@ -113,7 +80,7 @@ export type PolicyView = {
 };
 
 export type RunView = {
-  run: RunRecord;
+  run: EvalRun;
   passAt1: number | null;
   passHatK: number | null;
   skipped: number;
@@ -189,7 +156,7 @@ const grade = (
  * `basisOf` says on whose labels.
  */
 export function runView(
-  run: RunRecord,
+  run: EvalRun,
   results: Result[],
   isCalibrated?: IsCalibrated,
   basisOf?: CalibrationBasisOf,

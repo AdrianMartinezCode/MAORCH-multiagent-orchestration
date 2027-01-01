@@ -17,8 +17,8 @@ import {
   type ScorecardsInput,
   scorecardsView,
 } from "../../../src/features/evals/app/view.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import { wilson } from "../../../src/features/evals/domain/stats.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
+import { wilson } from "../../../src/features/evals/domain/model/stats.ts";
 import type {
   EvalsStore,
   ScorecardFact,

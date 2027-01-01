@@ -17,7 +17,7 @@ import { profileErrors } from "../../../src/features/evals/app/profiles.ts";
 import {
   type Profile,
   parseProfile,
-} from "../../../src/features/evals/domain/profile.ts";
+} from "../../../src/features/evals/domain/model/profile.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");

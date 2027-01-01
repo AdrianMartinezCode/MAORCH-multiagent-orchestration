@@ -1,7 +1,7 @@
 // One eval profile, `evals/profiles/<name>.md` (ADR 0162 §3). Parsing follows
 // ADR 0011: hand-written checks, every problem an AgentConfigError naming the
 // file and the field. The folder is read in adapters/out/fs/profiles.ts.
-import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
 
 /** The scorecard dimensions computed from stored traces (ADR 0162 §2). */
 export const SCORECARD_DIMENSIONS = [

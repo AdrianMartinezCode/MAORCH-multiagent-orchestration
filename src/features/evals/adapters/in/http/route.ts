@@ -4,7 +4,6 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { labellingView } from "../../../app/labelling.ts";
 import {
   calibrationRows,
-  LabelError,
   labelCount,
   labelQueue,
   recordLabel,
@@ -13,16 +12,17 @@ import { openReport, parseReport, reportView } from "../../../app/reports.ts";
 import { runsReader } from "../../../app/service.ts";
 import {
   parseSince,
-  ScorecardsError,
   scorecardsView,
   scorecardTargets,
 } from "../../../app/view.ts";
+import { LabelError } from "../../../domain/errors/label.error.ts";
+import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import {
   isAmountUsd,
   isLabellingState,
   isRunningLimit,
   LABELLING_STATES,
-} from "../../../domain/labelling.ts";
+} from "../../../domain/model/labelling.ts";
 import type { LabellingSettings, ReportStatus } from "../../../ports/store.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";

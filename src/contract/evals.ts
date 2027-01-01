@@ -2,14 +2,15 @@
 // the CLI and the HTTP route. They are defined with the feature that builds them.
 
 import type { LabellingView } from "../features/evals/app/labelling.ts";
-import type { RunRecord } from "../features/evals/domain/run-view.ts";
+import type { EvalRun } from "../features/evals/domain/model/eval-run.ts";
 
+export type { LabelEvidence as EvalLabelEvidence } from "../features/evals/domain/model/label.ts";
 // Automatic labelling (L2): every judged item with its state, and the settings.
 export type {
-  LabelEvidence as EvalLabelEvidence,
   LabellingItem as EvalLabellingItem,
   LabellingState as EvalLabellingState,
-} from "../features/evals/domain/labelling.ts";
+} from "../features/evals/domain/model/labelling.ts";
+export type { EvalRun };
 export type EvalLabellingView = LabellingView;
 export type EvalLabellingSettings = LabellingView["settings"];
 
@@ -20,16 +21,15 @@ export type {
   Calibration as EvalCalibration,
   CalibrationRow as EvalCalibrationRow,
   LabelQueueItem as EvalLabelQueueItem,
-} from "../features/evals/domain/calibration.ts";
+} from "../features/evals/domain/model/calibration.ts";
 // A suite run: the list row, and the grid of cases by trials.
 export type {
   CaseView as EvalCaseView,
   GradeView as EvalGradeView,
   PolicyView as EvalPolicyView,
-  RunRecord as EvalRun,
   RunView as EvalRunView,
   TrialView as EvalTrialView,
-} from "../features/evals/domain/run-view.ts";
+} from "../features/evals/domain/model/run-view.ts";
 export type {
   Collaboration,
   Efficiency,
@@ -39,7 +39,7 @@ export type {
   ScorecardsView,
   ScorecardWeek,
   VersionMarker,
-} from "../features/evals/domain/scorecard.ts";
+} from "../features/evals/domain/model/scorecard.ts";
 
 /** `GET /api/evals/runs?target=`: newest first. `GET /api/evals/runs/:id` is an `EvalRunView`. */
-export type EvalRunsView = { runs: RunRecord[] };
+export type EvalRunsView = { runs: EvalRun[] };

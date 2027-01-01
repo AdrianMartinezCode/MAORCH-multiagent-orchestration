@@ -1,9 +1,9 @@
 // What the suite runner needs from outside (ADR 0162 §2, §4): git, trial
 // workspaces, the task service and commands. Time and ids are the core's
 // `Clock` and `IdGenerator` ports. The runner is app/runner.ts; adapters/ has the real ones.
-import type { EvalCase, Workspace } from "../domain/case.ts";
-import type { EvalItem } from "../domain/judge.ts";
-import type { Rubric } from "../domain/rubric.ts";
+import type { EvalCase, Workspace } from "../domain/model/case.ts";
+import type { EvalItem } from "../domain/model/judge.ts";
+import type { Rubric } from "../domain/model/rubric.ts";
 
 /** A trial's own repo: a fresh one-commit repo from a fixture, or a worktree of a repo at a ref. */
 export type TrialWorkspace = {

@@ -5,9 +5,12 @@
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import { parseVerdict } from "../../../core/workflow/domain/model/loop-verdict.ts";
-import { judgeGraderParts } from "../domain/judge.ts";
-import type { Profile } from "../domain/profile.ts";
-import type { CalibrationBasisOf, IsCalibrated } from "../domain/run-view.ts";
+import { judgeGraderParts } from "../domain/model/judge.ts";
+import type { Profile } from "../domain/model/profile.ts";
+import type {
+  CalibrationBasisOf,
+  IsCalibrated,
+} from "../domain/model/run-view.ts";
 import type {
   Collaboration,
   Efficiency,
@@ -16,8 +19,8 @@ import type {
   Scorecard,
   ScorecardWeek,
   VersionMarker,
-} from "../domain/scorecard.ts";
-import { wilson } from "../domain/stats.ts";
+} from "../domain/model/scorecard.ts";
+import { wilson } from "../domain/model/stats.ts";
 import type {
   EvalsStore,
   SampledGrade,

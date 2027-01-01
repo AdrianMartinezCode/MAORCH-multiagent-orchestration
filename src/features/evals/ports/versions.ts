@@ -1,4 +1,4 @@
-import type { VersionMarker } from "../domain/scorecard.ts";
+import type { VersionMarker } from "../domain/model/scorecard.ts";
 
 /** Where a target's versions come from: the commits that touched its folder (ADR 0162 §2). */
 export interface VersionSource {

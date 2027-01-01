@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { loadRubrics } from "../src/features/evals/adapters/out/fs/rubrics.ts";
-import { splitOf } from "../src/features/evals/domain/judge.ts";
+import { splitOf } from "../src/features/evals/domain/model/judge.ts";
 import type { LabelJob } from "../src/features/evals/ports/store.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 import { JUDGE_MODEL, SHA_OVERALL } from "./seed-evals.ts";

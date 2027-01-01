@@ -1,13 +1,13 @@
 // The code graders of a trial (ADR 0162 §4): pure checks over what the trial left behind.
 import { describe, expect, it } from "vitest";
-import type { Check } from "../../../src/features/evals/domain/case.ts";
+import type { Check } from "../../../src/features/evals/domain/model/case.ts";
 import {
   globMatches,
   gradeCheck,
   gradePolicy,
   type TrialFacts,
   trialVerdict,
-} from "../../../src/features/evals/domain/grade.ts";
+} from "../../../src/features/evals/domain/model/grade.ts";
 
 const facts = (o: Partial<TrialFacts> = {}): TrialFacts => ({
   state: "completed",

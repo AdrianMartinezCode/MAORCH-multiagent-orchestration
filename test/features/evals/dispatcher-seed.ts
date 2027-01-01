@@ -5,7 +5,7 @@ import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskPorts } from "../../support/tasks.ts";
 import { judge } from "./label-seed.ts";

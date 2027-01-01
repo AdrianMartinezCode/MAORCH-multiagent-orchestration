@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { runView } from "../../../src/features/evals/domain/run-view.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
 import type {
   ResultRecord,
   RunRecord,

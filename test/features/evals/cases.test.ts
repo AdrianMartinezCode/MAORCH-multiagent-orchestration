@@ -8,7 +8,7 @@ import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts"
 import {
   type EvalCase,
   parseCase,
-} from "../../../src/features/evals/domain/case.ts";
+} from "../../../src/features/evals/domain/model/case.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const FILE = "/p/agents/builder/evals/regression/slug.md";

@@ -2,7 +2,7 @@
 // and the rubric to apply. What reads the store and the rubric files is in
 // adapters/in/mcp/item-tool.ts; this builds the item from what they give.
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { EvalItem, TrajectoryStep } from "../domain/judge.ts";
+import type { EvalItem, TrajectoryStep } from "../domain/model/judge.ts";
 import { labelsEvals } from "./field.ts";
 
 /** The agent that judges; it never judges its own tasks, so no verdict is judged in a loop. */

@@ -14,7 +14,7 @@ import { profileOf } from "../../../app/field.ts";
 import { buildItem, isLabeller } from "../../../app/item.ts";
 import { JUDGE_TARGET } from "../../../app/judge.ts";
 import { createEvalsService, type EvalsService } from "../../../app/service.ts";
-import type { Profile } from "../../../domain/profile.ts";
+import type { Profile } from "../../../domain/model/profile.ts";
 import type { EvalJudge } from "../../../ports/runner.ts";
 import { itemSource } from "../../in/mcp/item-tool.ts";
 import { type CaseLoad, type CaseSource, loadCases } from "../fs/cases.ts";

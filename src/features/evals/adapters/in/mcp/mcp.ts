@@ -17,7 +17,7 @@ import type { ExternalPart, ExternalTool } from "../../../../types.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
 import { SAMPLE_CAP_USD, SAMPLE_MAX_ITEMS } from "../../../app/sample.ts";
 import type { EvalsService } from "../../../app/service.ts";
-import { holdoutTotals } from "../../../domain/run-view.ts";
+import { holdoutTotals } from "../../../domain/model/run-view.ts";
 import { REPORT_KINDS, type ReportStatus } from "../../../ports/store.ts";
 import { evalsService } from "../../out/system/service.ts";
 import { reportDepsFor } from "./reports.ts";

@@ -1,7 +1,7 @@
 // Rows the label tests start from: tasks, ratings and judge verdicts written
 // straight into the tables, and task ids picked by their split.
 import type Database from "better-sqlite3";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import type { EvalsStore } from "../../../src/features/evals/ports/store.ts";
 
 export const SHA = "abcdef1234567890abcdef1234567890abcdef12";

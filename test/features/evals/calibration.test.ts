@@ -5,7 +5,7 @@ import {
   calibrate,
   MIN_DEV_LABELS,
   MIN_RATE,
-} from "../../../src/features/evals/domain/calibration.ts";
+} from "../../../src/features/evals/domain/model/calibration.ts";
 
 type Verdict = "pass" | "fail" | "unknown";
 

@@ -10,11 +10,9 @@ import {
   buildScorecard,
   scorecardFor,
 } from "../../../src/features/evals/app/scorecard.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import {
-  type RunRecord,
-  runView,
-} from "../../../src/features/evals/domain/run-view.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
 import type { SampledGrade } from "../../../src/features/evals/ports/store.ts";
 
 const profile: Profile = {

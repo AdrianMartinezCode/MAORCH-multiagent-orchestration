@@ -5,7 +5,7 @@ import { readSelfMeasures } from "../../../src/features/evals/app/self-measures.
 import {
   isoWeek,
   selfMeasures,
-} from "../../../src/features/evals/domain/self-measures.ts";
+} from "../../../src/features/evals/domain/model/self-measures.ts";
 
 const calibration = (n: number, kappa: number | null) =>
   ({

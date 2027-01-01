@@ -8,7 +8,7 @@ import {
 import type {
   Check,
   EvalCase,
-} from "../../../src/features/evals/domain/case.ts";
+} from "../../../src/features/evals/domain/model/case.ts";
 import type {
   CommandOutcome,
   TaskSnapshot,

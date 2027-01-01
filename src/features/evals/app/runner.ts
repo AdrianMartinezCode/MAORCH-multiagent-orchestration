@@ -4,19 +4,19 @@
 // at once. Everything outside is a port (ports/runner.ts).
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
-import type { EvalCase, Suite } from "../domain/case.ts";
+import type { EvalCase, Suite } from "../domain/model/case.ts";
 import {
   type Grade,
   gradeCheck,
   gradePolicy,
   type TrialFacts,
   trialVerdict,
-} from "../domain/grade.ts";
+} from "../domain/model/grade.ts";
 import {
   type RunSummary,
   summarizeRun,
   type TrialRow,
-} from "../domain/summary.ts";
+} from "../domain/model/summary.ts";
 import type {
   CasesAt,
   EvalCommands,

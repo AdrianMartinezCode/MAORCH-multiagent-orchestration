@@ -134,7 +134,9 @@ describe("unlisted", () => {
       const message = unlisted(testFile, [read]);
       expect(message).toContain(testFile);
       expect(message).toContain(read);
-      expect(message).toContain("src/features/evals/domain/landing-tests.ts");
+      expect(message).toContain(
+        "src/features/evals/domain/model/landing-tests.ts",
+      );
     },
   );
 });

@@ -6,8 +6,8 @@ import {
   SUBMIT_LABEL,
   setLabelDeps,
 } from "../../../src/features/evals/adapters/in/mcp/label-tools.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
-import { itemState } from "../../../src/features/evals/domain/labelling.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import { itemState } from "../../../src/features/evals/domain/model/labelling.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {

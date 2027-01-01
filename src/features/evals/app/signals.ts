@@ -3,8 +3,8 @@
 // adapter reads the scorecards, the recent facts and the latest runs and acts on
 // what this returns. The statistics are the scorecard's own (Wilson from
 // domain/stats.ts, weeks from app/scorecard.ts); nothing here is new maths.
-import type { Scorecard, ScorecardWeek } from "../domain/scorecard.ts";
-import { wilson } from "../domain/stats.ts";
+import type { Scorecard, ScorecardWeek } from "../domain/model/scorecard.ts";
+import { wilson } from "../domain/model/stats.ts";
 import type { ReportKind, ScorecardFact } from "../ports/store.ts";
 import { weekOf } from "./scorecard.ts";
 

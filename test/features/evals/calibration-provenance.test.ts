@@ -9,8 +9,8 @@ import { calibrationLines } from "../../../src/features/evals/app/render.ts";
 import {
   type CalibrationPair,
   calibrate,
-} from "../../../src/features/evals/domain/calibration.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+} from "../../../src/features/evals/domain/model/calibration.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import { idsIn, judge, rate, SHA, seedTask } from "./label-seed.ts";
 
 const OTHER_SHA = "b".repeat(40);

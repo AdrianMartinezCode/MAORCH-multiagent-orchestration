@@ -1,7 +1,7 @@
 // The commits that touched a folder, from `git log` (ADR 0162 §2).
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
-import type { VersionMarker } from "../../../domain/scorecard.ts";
+import type { VersionMarker } from "../../../domain/model/scorecard.ts";
 import type { VersionSource } from "../../../ports/versions.ts";
 
 const execFileAsync = promisify(execFile);

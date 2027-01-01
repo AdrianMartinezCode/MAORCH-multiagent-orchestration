@@ -1,13 +1,8 @@
 // Where each judged item (task, rubric) stands under automatic labelling (L2).
 // Pure: the judge rows, resolved labels and attempts are given, and so is what
 // has to be looked up. app/labelling.ts reads them from the store.
-import type { FactRating } from "./calibration.ts";
-
-/** One piece of evidence an agent label names. */
-export type LabelEvidence =
-  | { kind: "step"; taskId: string; step: number; quote: string }
-  | { kind: "result"; quote: string }
-  | { kind: "file"; path: string; line: number; quote: string };
+import type { LabelEvidence } from "./label.ts";
+import type { FactRating } from "./scorecard-fact.ts";
 
 export const LABELLING_STATES = [
   "queued",

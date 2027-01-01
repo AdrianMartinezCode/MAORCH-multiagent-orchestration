@@ -5,8 +5,8 @@
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
-import { judgeGraderParts, resultHash } from "../domain/judge.ts";
-import type { Profile } from "../domain/profile.ts";
+import { judgeGraderParts, resultHash } from "../domain/model/judge.ts";
+import type { Profile } from "../domain/model/profile.ts";
 import type {
   EvalsStore,
   RealJudgeRow,

@@ -54,12 +54,9 @@ import {
   pickSignalTasks,
 } from "../../../app/task-sample.ts";
 import { heldOut, taskTrace } from "../../../app/trace.ts";
-import {
-  parseSince,
-  ScorecardsError,
-  scorecardsView,
-} from "../../../app/view.ts";
-import { holdoutTotals } from "../../../domain/run-view.ts";
+import { parseSince, scorecardsView } from "../../../app/view.ts";
+import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
+import { holdoutTotals } from "../../../domain/model/run-view.ts";
 import type { ReportStatus } from "../../../ports/store.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { fileErrorAt } from "../../out/git/cases-at.ts";

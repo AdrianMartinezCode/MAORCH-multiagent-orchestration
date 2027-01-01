@@ -11,7 +11,10 @@ import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { labellingView } from "../../../src/features/evals/app/labelling.ts";
-import { blobSha, splitOf } from "../../../src/features/evals/domain/judge.ts";
+import {
+  blobSha,
+  splitOf,
+} from "../../../src/features/evals/domain/model/judge.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
 import { judge, rate, SHA } from "./label-seed.ts";

@@ -1,8 +1,9 @@
 // The one evals service the CLI, the HTTP routes and the agentbus tools share
 // (ADR 0162 §6): start a run and get its id at once, read one run as a grid, list
 // runs. The runner does the work in the background (app/runner.ts).
-import type { RunRecord, RunView } from "../domain/run-view.ts";
-import { runView } from "../domain/run-view.ts";
+import type { EvalRun } from "../domain/model/eval-run.ts";
+import type { RunView } from "../domain/model/run-view.ts";
+import { runView } from "../domain/model/run-view.ts";
 import type { EvalsStore } from "../ports/store.ts";
 import {
   calibrationBasisLookup,
@@ -54,7 +55,7 @@ export type EvalsService = {
     | { error: string };
   getRun(id: string): RunView | null;
   /** Newest first. */
-  listRuns(target?: string): RunRecord[];
+  listRuns(target?: string): EvalRun[];
   /**
    * Judges the week's sample of real tasks (rated ones and up to 5 per target),
    * then the stale pairs; `since` (an ISO time) judges that period alone, and

@@ -2,10 +2,15 @@
 import type {
   CalibrationBasis,
   CalibrationRow,
-} from "../domain/calibration.ts";
-import type { RunRecord, RunView } from "../domain/run-view.ts";
-import type { Rate, Scorecard, ScorecardWeek } from "../domain/scorecard.ts";
-import type { SelfMeasures } from "../domain/self-measures.ts";
+} from "../domain/model/calibration.ts";
+import type { EvalRun } from "../domain/model/eval-run.ts";
+import type { RunView } from "../domain/model/run-view.ts";
+import type {
+  Rate,
+  Scorecard,
+  ScorecardWeek,
+} from "../domain/model/scorecard.ts";
+import type { SelfMeasures } from "../domain/model/self-measures.ts";
 import type { LabellingSettings } from "../ports/store.ts";
 import type { LabellingView } from "./labelling.ts";
 import type { ReportView } from "./reports.ts";
@@ -156,7 +161,7 @@ function dimensionLines(b: ScorecardWeek): string[] {
 const pct = (x: number | null) => (x === null ? "-" : `${percent(x)}%`);
 
 /** One line per run: id, target, suite, status, cost, start, who started it. */
-export function runListLines(runs: RunRecord[]): string[] {
+export function runListLines(runs: EvalRun[]): string[] {
   return runs.map((r) =>
     [
       r.id.padEnd(10),

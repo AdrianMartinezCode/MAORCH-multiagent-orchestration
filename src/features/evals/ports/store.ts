@@ -1,325 +1,84 @@
-// What a scorecard reads (ADR 0162 §2): plain rows, one per scored task, taken
-// from the tables the core already has. Turning them into weeks and rates is
-// app/scorecard.ts; the SQL is adapters/out/sqlite/sqlite.ts.
-import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
-import type { FactRating } from "../domain/calibration.ts";
-import type { Split, TrajectoryStep } from "../domain/judge.ts";
-import type { LabelEvidence } from "../domain/labelling.ts";
-import type { RunRecord } from "../domain/run-view.ts";
+import type { EvalResult, RealJudgeRow } from "../domain/model/eval-result.ts";
+import type { EvalRun, EvalRunWait } from "../domain/model/eval-run.ts";
+import type { Finding } from "../domain/model/finding.ts";
+import type { TrajectoryStep } from "../domain/model/judge.ts";
+import type {
+  JudgedItem,
+  SampleCandidate,
+} from "../domain/model/judged-item.ts";
+import type {
+  Label,
+  LabelEvidence,
+  ResolvedLabel,
+} from "../domain/model/label.ts";
+import type {
+  LabelJob,
+  LabelJobState,
+  LabellingSettings,
+} from "../domain/model/label-job.ts";
+import type {
+  Proposal,
+  ProposalOutcome,
+  ProposalStatus,
+} from "../domain/model/proposal.ts";
+import type {
+  Report,
+  ReportClose,
+  ReportKind,
+  ReportSeverity,
+  ReportStatus,
+  ReportVerdict,
+} from "../domain/model/report.ts";
+import type {
+  FactRating,
+  SampledGrade,
+  ScorecardFact,
+  ScorecardScope,
+  TaskCounts,
+} from "../domain/model/scorecard-fact.ts";
 
-/** What a scorecard covers: one agent's tasks, or a team's task trees. */
-export type ScorecardScope =
-  | { kind: "agent"; id: AgentId }
-  | { kind: "team"; id: string };
-
-export type { FactRating };
-
-/**
- * One scored task: the agent's own task, or for a team the root of a tree.
- * Counts marked "unit" cover the task itself for an agent and the whole tree
- * for a team; "tree" counts always cover the task and its descendants.
- */
-export type ScorecardFact = {
-  id: string;
-  agent: AgentId;
-  /** The task's state (`submitted` ... `canceled`). */
-  state: string;
-  createdAt: string;
-  updatedAt: string;
-  /**
-   * The task's own cost, which already holds its descendants' (ADR 0067). A
-   * team's is the root's; trees are never summed.
-   */
-  costUsd: number;
-  /** The requester's rating, else the latest one; null when unrated. */
-  rating: FactRating | null;
-  /**
-   * The rating read from the human's reaction (ADR 0172), only when the task has
-   * no explicit rating; null otherwise. Never part of `rating`.
-   */
-  autoRating: FactRating | null;
-  /**
-   * The verifier or reviewer task that judged this task's own work on the first
-   * try: its state and result. Null when this is a rework, a checker, has no
-   * parent, no checker was about it, or that checker has not completed.
-   */
-  check: { state: string; result: string | null } | null;
-  /** Unit: audit denials, `run.timeout` and `run.stalled` events, retried messages. */
-  denials: number;
-  timeouts: number;
-  stalls: number;
-  retries: number;
-  /** Unit: committed turns of each task's own agent, and their tool calls. */
-  turns: number;
-  toolCalls: number;
-  /** Tree: tasks including this one; their depths added up and the deepest. */
-  treeSize: number;
-  depthSum: number;
-  maxDepth: number;
-  /** Tree: tasks beyond the first of each agent. */
-  rework: number;
-  /** Tree: questions and approvals asked in the tree's threads. */
-  questions: number;
-  approvals: number;
+export {
+  REPORT_KINDS,
+  REPORT_SEVERITIES,
+  REPORT_VERDICTS,
+} from "../domain/model/report.ts";
+export type {
+  EvalResult as ResultRecord,
+  EvalRun as RunRecord,
+  EvalRunWait as RunWait,
+  FactRating,
+  Finding as FindingRecord,
+  JudgedItem,
+  Label as LabelRecord,
+  LabelEvidence,
+  LabelJob,
+  LabelJobState,
+  LabellingSettings,
+  Proposal as ProposalRecord,
+  ProposalOutcome,
+  ProposalStatus,
+  RealJudgeRow,
+  Report as ReportRecord,
+  ReportClose,
+  ReportKind,
+  ReportSeverity,
+  ReportStatus,
+  ReportVerdict,
+  ResolvedLabel,
+  SampleCandidate,
+  SampledGrade,
+  ScorecardFact,
+  ScorecardScope,
+  TaskCounts,
 };
 
-/** One suite run (`eval_runs`, ADR 0162 §6); the run view shows it as it is. */
-export type { RunRecord };
-
-/** Who is still to hear how a run ended (`eval_run_waits`, ADR 0198). */
-export type RunWait = {
-  runId: string;
-  /** The thread the run was started from: a task's or any other. */
-  thread: string;
-  /** The agent that started it. */
-  agent: string;
-};
-
-/** One grader's verdict on one dimension of one trial (`eval_results`). */
-export type ResultRecord = {
-  id: string;
-  runId: string | null;
-  caseId: string;
-  trial: number;
-  /** "" for a trial that never became a task. */
-  taskId: string;
-  dimension: string;
-  verdict: "pass" | "fail" | "unknown";
-  value: number | null;
-  grader: string;
-  reason: string | null;
-  createdAt: string;
-  /** For a judge grade: the model that answered, and the hash of the result it judged (the cache keys). */
-  judgeModel: string | null;
-  resultHash: string | null;
-};
-
-/** A judge row of a real task (a row of no run), for the stale sample (ADR 0183). */
-export type RealJudgeRow = Pick<
-  ResultRecord,
-  "taskId" | "dimension" | "grader" | "verdict"
->;
-
-/** A label as written (`eval_labels`): one per task, rubric and labeller. */
-export type LabelRecord = {
-  id: string;
-  taskId: string;
-  rubric: string;
-  verdict: "pass" | "fail";
-  /** `human`, an agent id or `external:<name>`. */
-  by: string;
-  split: Split;
-  at: string;
-  /** For an agent label: the rubric version it was made against, and the model that made it. */
-  rubricSha?: string;
-  model?: string;
-};
-
-/**
- * The label that counts for one task and rubric: the human's, else the latest
- * written, else for `overall` the task's rating (`by: feedback:<rater>`). The
- * split is worked out from the task id.
- */
-export type ResolvedLabel = Omit<LabelRecord, "id"> & {
-  /**
-   * For an agent's `overall` label: the task's rating label, which counts
-   * instead of the agent's in calibration.
-   */
-  rating?: Omit<LabelRecord, "id">;
-};
-
-export type { LabelEvidence };
-
-export type LabelJobState =
-  | "working"
-  | "labelled"
-  | "unsure"
-  | "failed"
-  | "retried";
-
-/**
- * One labelling attempt (`eval_label_jobs`): the item (task, rubric at one
- * version), the task that labels it and, once it ends, what it answered. An
- * `unsure` answer lives here and writes no label.
- */
-export type LabelJob = {
-  id: string;
-  taskId: string;
-  rubric: string;
-  rubricSha: string;
-  attempt: number;
-  labelTaskId: string;
-  state: LabelJobState;
-  verdict: "pass" | "fail" | "unsure" | null;
-  rationale: string | null;
-  evidence: LabelEvidence[];
-  error: string | null;
-  model: string | null;
-  createdAt: string;
-  endedAt: string | null;
-};
-
-/** The single settings row of the labelling dispatcher (`eval_labelling`); it starts off. */
-export type LabellingSettings = {
-  enabled: boolean;
-  maxRunning: number;
-  dailyUsd: number;
-  taskUsd: number;
-};
-
-/** The latest answer of one judge (a rubric at one version, one model) on one task. */
-export type JudgedItem = {
-  taskId: string;
-  /** The agent that ran the task. */
-  agent: string;
-  rubric: string;
-  rubricSha: string;
-  judgeModel: string;
-  verdict: "pass" | "fail" | "unknown";
-  reason: string | null;
-  at: string;
-};
-
-/** A completed real task the weekly sampler may judge. */
-export type SampleCandidate = {
-  id: string;
-  agent: string;
-  team: string | null;
-  createdAt: string;
-  requestedBy: string;
-  result: string | null;
-  /** The task has any feedback. */
-  rated: boolean;
-};
-
-/**
- * A real task's newest pass or fail judge row of one dimension (a row of no
- * run), for the scorecard's judge tiles.
- */
-export type SampledGrade = {
-  taskId: string;
-  /** When the task was created, which buckets it into a week. */
-  taskCreatedAt: string;
-  dimension: string;
-  /** `judge:<rubric>@<sha>`. */
-  grader: string;
-  judgeModel: string;
-  verdict: "pass" | "fail" | "unknown";
-};
-
-/** A failure the evals team labelled in one task (`eval_findings`, ADR 0162 §6). */
-export type FindingRecord = {
-  id: string;
-  taskId: string;
-  /** An agent id or `team:<id>`. */
-  target: string;
-  label: string;
-  note: string | null;
-  /** The agent that recorded it. */
-  by: string;
-  at: string;
-};
-
-export type ProposalStatus =
-  | "proposed"
-  | "approved"
-  | "rejected"
-  | "landed"
-  | "confirmed"
-  | "refuted";
-
-/** One change proposed for an agent or team (`eval_proposals`, ADR 0162 §6). */
-export type ProposalRecord = {
-  id: string;
-  target: string;
-  /** Finding ids it answers. */
-  findings: string[];
-  change: string;
-  /** Run ids that show the problem. */
-  evidence: string[];
-  status: ProposalStatus;
-  /** The task that carries the change out. */
-  taskId: string | null;
-  beforeRun: string | null;
-  afterRun: string | null;
-  outcome: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-/** What a re-run decided about a proposal. */
-export type ProposalOutcome = {
-  status: "confirmed" | "refuted";
-  afterRun: string;
-  outcome: string;
-  updatedAt: string;
-};
-
-export const REPORT_KINDS = [
-  "bug",
-  "bad-decision",
-  "suspicious",
-  "regression",
-  "other",
-] as const;
-export type ReportKind = (typeof REPORT_KINDS)[number];
-export type ReportStatus = "open" | "investigating" | "closed";
-export const REPORT_VERDICTS = [
-  "confirmed",
-  "not-reproduced",
-  "one-off",
-  "not-an-agent-problem",
-] as const;
-export type ReportVerdict = (typeof REPORT_VERDICTS)[number];
-export const REPORT_SEVERITIES = ["low", "medium", "high"] as const;
-export type ReportSeverity = (typeof REPORT_SEVERITIES)[number];
-
-/** Something someone saw go wrong in an agent or team (`eval_reports`, ADR 0173). */
-export type ReportRecord = {
-  /** `rp_...` */
-  id: string;
-  /** An agent id or `team:<id>`. */
-  target: string;
-  /** Tasks that show it. */
-  tasks: string[];
-  kind: ReportKind;
-  what: string;
-  expected: string | null;
-  /** `human`, `system`, `external:<name>` or an agent id. */
-  reporter: string;
-  /** The dedupe key of a signal the daily check found. */
-  signal: string | null;
-  /** The task an agent reporter filed it from. */
-  fromTask: string | null;
-  /** Where an agent reporter hears the verdict. */
-  replyThread: string | null;
-  status: ReportStatus;
-  /** The eval-investigate task, once there is one. */
-  investigationTask: string | null;
-  verdict: ReportVerdict | null;
-  severity: ReportSeverity | null;
-  summary: string | null;
-  createdAt: string;
-  closedAt: string | null;
-};
-
-/** What closing a report records. */
-export type ReportClose = {
-  verdict: ReportVerdict;
-  severity: ReportSeverity | null;
-  summary: string;
-  closedAt: string;
-};
-
-/** What happened in one trial's task (and its subtasks for a team). */
-export type TaskCounts = {
-  denials: number;
-  timeouts: number;
-  stalls: number;
-  retries: number;
-  turns: number;
-  questions: number;
-};
+type RunRecord = EvalRun;
+type RunWait = EvalRunWait;
+type ResultRecord = EvalResult;
+type LabelRecord = Label;
+type FindingRecord = Finding;
+type ProposalRecord = Proposal;
+type ReportRecord = Report;
 
 export interface EvalsStore {
   createRun(run: RunRecord): void;

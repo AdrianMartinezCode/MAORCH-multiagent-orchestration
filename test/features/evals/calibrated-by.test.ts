@@ -22,13 +22,11 @@ import {
   buildScorecard,
   scorecardFor,
 } from "../../../src/features/evals/app/scorecard.ts";
-import type { CalibrationRow } from "../../../src/features/evals/domain/calibration.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import {
-  type RunRecord,
-  runView,
-} from "../../../src/features/evals/domain/run-view.ts";
+import type { CalibrationRow } from "../../../src/features/evals/domain/model/calibration.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
 import type {
   EvalsStore,
   SampledGrade,

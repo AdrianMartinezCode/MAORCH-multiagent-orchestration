@@ -10,7 +10,7 @@ import {
   splitOf,
   type TrajectoryStep,
   trimItem,
-} from "../../../src/features/evals/domain/judge.ts";
+} from "../../../src/features/evals/domain/model/judge.ts";
 
 const sha1 = (data: Buffer): string =>
   createHash("sha1").update(data).digest("hex");

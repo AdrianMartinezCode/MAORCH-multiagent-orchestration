@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { labelsEvals } from "../../../src/features/evals/app/field.ts";
-import type { Check } from "../../../src/features/evals/domain/case.ts";
+import type { Check } from "../../../src/features/evals/domain/model/case.ts";
 import {
   gradeCheck,
   type TrialFacts,
-} from "../../../src/features/evals/domain/grade.ts";
+} from "../../../src/features/evals/domain/model/grade.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "..", "..", "agents");
 

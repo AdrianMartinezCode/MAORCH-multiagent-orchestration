@@ -8,7 +8,7 @@ import {
   dispatchable,
   labellingView,
 } from "../../../src/features/evals/app/labelling.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
 import { judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 

@@ -10,9 +10,9 @@ import {
   type RunnerDeps,
   startRun,
 } from "../../../src/features/evals/app/runner.ts";
-import type { EvalCase } from "../../../src/features/evals/domain/case.ts";
-import { resultHash } from "../../../src/features/evals/domain/judge.ts";
-import type { Rubric } from "../../../src/features/evals/domain/rubric.ts";
+import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
+import { resultHash } from "../../../src/features/evals/domain/model/judge.ts";
+import type { Rubric } from "../../../src/features/evals/domain/model/rubric.ts";
 import type { ResultRecord } from "../../../src/features/evals/ports/store.ts";
 
 const rubric = (name: string, sha: string): Rubric => ({

@@ -17,11 +17,11 @@ import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sql
 import {
   calibrationRows,
   type LabelDeps,
-  LabelError,
   labelQueue,
   recordLabel,
 } from "../../../src/features/evals/app/labels.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { LabelError } from "../../../src/features/evals/domain/errors/label.error.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import { main } from "../../../src/main/cli-main.ts";
 import { systemClock } from "../../clock.ts";
 import { idsIn, judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";

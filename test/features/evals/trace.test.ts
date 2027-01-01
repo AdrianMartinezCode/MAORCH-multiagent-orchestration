@@ -6,7 +6,7 @@ import {
   type TraceSource,
   taskTrace,
 } from "../../../src/features/evals/app/trace.ts";
-import type { TrajectoryStep } from "../../../src/features/evals/domain/judge.ts";
+import type { TrajectoryStep } from "../../../src/features/evals/domain/model/judge.ts";
 
 const step = (
   i: number,

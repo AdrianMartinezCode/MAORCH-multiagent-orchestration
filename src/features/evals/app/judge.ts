@@ -4,8 +4,8 @@
 // before for the same rubric version, judge model, task and result is copied
 // from `eval_results` and costs nothing. Only pass and fail are reused: an
 // `unknown` is the record of a failure, and the next judging tries again.
-import type { Grade } from "../domain/grade.ts";
-import { judgeInput, parseVerdict, resultHash } from "../domain/judge.ts";
+import type { Grade } from "../domain/model/grade.ts";
+import { judgeInput, parseVerdict, resultHash } from "../domain/model/judge.ts";
 import type { EvalJudge, EvalTasks } from "../ports/runner.ts";
 import type { EvalsStore } from "../ports/store.ts";
 

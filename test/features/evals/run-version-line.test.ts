@@ -2,7 +2,7 @@
 // and the ref when they came from one.
 import { describe, expect, it } from "vitest";
 import { runLines } from "../../../src/features/evals/app/render.ts";
-import { runView } from "../../../src/features/evals/domain/run-view.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
 import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
 
 const run = (o: Partial<RunRecord> = {}): RunRecord => ({

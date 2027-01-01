@@ -1,7 +1,10 @@
 // Reads the self-measures of the evals team (ADR 0162 §7) from the store, for
 // `get_self_measures` and `pnpm cli evals self`. The arithmetic is in
 // domain/self-measures.ts.
-import { type SelfMeasures, selfMeasures } from "../domain/self-measures.ts";
+import {
+  type SelfMeasures,
+  selfMeasures,
+} from "../domain/model/self-measures.ts";
 import type { EvalsStore } from "../ports/store.ts";
 import { calibrationRows } from "./labels.ts";
 

@@ -15,7 +15,7 @@ import {
   type SignalInput,
 } from "../../../app/signals.ts";
 import { scorecardsView } from "../../../app/view.ts";
-import { runView } from "../../../domain/run-view.ts";
+import { runView } from "../../../domain/model/run-view.ts";
 import type { ReportRecord } from "../../../ports/store.ts";
 import type { VersionSource } from "../../../ports/versions.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";

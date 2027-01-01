@@ -22,8 +22,8 @@ import {
 import type {
   Scorecard,
   ScorecardWeek,
-} from "../../../src/features/evals/domain/scorecard.ts";
-import { wilson } from "../../../src/features/evals/domain/stats.ts";
+} from "../../../src/features/evals/domain/model/scorecard.ts";
+import { wilson } from "../../../src/features/evals/domain/model/stats.ts";
 import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";

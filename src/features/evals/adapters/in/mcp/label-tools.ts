@@ -24,8 +24,8 @@ import {
   MAX_ITEM_CHARS,
   splitOf,
   trimItem,
-} from "../../../domain/judge.ts";
-import type { LabelEvidence } from "../../../domain/labelling.ts";
+} from "../../../domain/model/judge.ts";
+import type { LabelEvidence } from "../../../domain/model/label.ts";
 import { itemSource, traceSource } from "./item-tool.ts";
 
 /** The server's store, which a live label and its job are written through. */

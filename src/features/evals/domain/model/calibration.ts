@@ -7,8 +7,7 @@ export const MIN_DEV_LABELS = 20;
 /** And this rate on passes (TPR) and on failures (TNR). */
 export const MIN_RATE = 0.8;
 
-/** A requester's rating of a finished task (`feedback`). */
-export type FactRating = "good" | "mixed" | "bad";
+import type { FactRating } from "./scorecard-fact.ts";
 
 /** Where the labels behind a judge's numbers came from. */
 export type CalibrationBasis = "human" | "mixed" | "agent";

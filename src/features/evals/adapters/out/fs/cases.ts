@@ -10,7 +10,7 @@ import {
   HOLDOUT_FOLDER,
   parseCase,
   SUITES,
-} from "../../../domain/case.ts";
+} from "../../../domain/model/case.ts";
 
 /** Where definitions live: core's project root, or a plugin's `.agentbus/` folder with its name. */
 export type CaseSource = { definitionsDir: string; plugin?: string };

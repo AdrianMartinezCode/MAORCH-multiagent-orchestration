@@ -3,15 +3,19 @@
 // and domain/judge.ts; the rows are the store's.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
+import { LabelError } from "../domain/errors/label.error.ts";
 import {
   type CalibrationPair,
   type CalibrationRow,
   calibrate,
   isHumanLabel,
   type LabelQueueItem,
-} from "../domain/calibration.ts";
-import { cutMiddle, type Split, splitOf } from "../domain/judge.ts";
-import type { CalibrationBasisOf, IsCalibrated } from "../domain/run-view.ts";
+} from "../domain/model/calibration.ts";
+import { cutMiddle, type Split, splitOf } from "../domain/model/judge.ts";
+import type {
+  CalibrationBasisOf,
+  IsCalibrated,
+} from "../domain/model/run-view.ts";
 import type { EvalsStore, ResolvedLabel } from "../ports/store.ts";
 
 const judgeKey = (rubric: string, sha: string, model: string): string =>
@@ -50,16 +54,6 @@ export type LabelDeps = {
   /** Whether `evals/rubrics/` has a rubric of this name. */
   hasRubric: (name: string) => boolean;
 };
-
-/** A label that cannot be written; `field` names the input that is wrong. */
-export class LabelError extends Error {
-  constructor(
-    readonly field: "task_id" | "rubric" | "verdict",
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export const DEFAULT_QUEUE_LIMIT = 50;
 

@@ -5,9 +5,9 @@
 // app/scorecard.ts; this file only selects and counts.
 import type Database from "better-sqlite3";
 import type { DecisionReader } from "../../../../../core/gate/ports/out/decision.reader.ts";
-import { isHumanLabel } from "../../../domain/calibration.ts";
-import { splitOf, type TrajectoryStep } from "../../../domain/judge.ts";
-import { stepArgs } from "../../../domain/step-args.ts";
+import { isHumanLabel } from "../../../domain/model/calibration.ts";
+import { splitOf, type TrajectoryStep } from "../../../domain/model/judge.ts";
+import { stepArgs } from "../../../domain/model/step-args.ts";
 import type {
   EvalsStore,
   FactRating,
@@ -935,7 +935,8 @@ export class SqliteEvals implements EvalsStore {
         };
         const label = written.get(r.task_id);
         if (!label) out.push(rating);
-        else if (!isHumanLabel(label.by)) label.rating = rating;
+        else if (!isHumanLabel(label.by))
+          out[out.indexOf(label)] = { ...label, rating };
       }
     }
     return out;

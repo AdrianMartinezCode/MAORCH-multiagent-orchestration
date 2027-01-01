@@ -11,7 +11,7 @@ import {
   MAX_ITEM_CHARS,
   TEXT_CAP,
   type TrajectoryStep,
-} from "../domain/judge.ts";
+} from "../domain/model/judge.ts";
 
 /** The task fields a trace needs. */
 type TraceTask = {

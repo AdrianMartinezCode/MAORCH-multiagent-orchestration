@@ -9,13 +9,13 @@ import type { Caller } from "../../../core/shared/caller.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
 import type { TaskChange } from "../../../core/task/domain/model/task-change.ts";
-import { LANDING_TESTS } from "../domain/landing-tests.ts";
+import { LANDING_TESTS } from "../domain/model/landing-tests.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
 /** Who owns a target nobody leads: the ops agent. */
 export const FALLBACK_LEAD = "ops";
 
-export type Proposal = {
+export type ProposedChange = {
   /** An agent id or `team:<id>`. */
   target: string;
   change: string;
@@ -48,7 +48,7 @@ type CaseBranch = {
 
 export type ProposeChange = {
   kind: "propose_change";
-  proposals: Proposal[];
+  proposals: ProposedChange[];
   caseChanges?: CaseChanges;
   /** The sorted, distinct owning leads; `prepare` fills it in. */
   leads?: string[];
@@ -162,7 +162,7 @@ export function parseProposeChange(
         "propose_change needs a non-empty list 'proposals' or 'case_changes'",
     };
   }
-  const parsed: Proposal[] = [];
+  const parsed: ProposedChange[] = [];
   for (const [i, p] of proposals.entries()) {
     const at = `proposals[${i}]`;
     if (!isObject(p))
@@ -274,7 +274,7 @@ export function prepareProposeChange(
     rejected: () => readonly Record<string, unknown>[];
   } & CaseBranch,
 ): { action: ProposeChange } | { error: string } {
-  const proposals: Proposal[] = [];
+  const proposals: ProposedChange[] = [];
   for (const p of action.proposals) {
     const lead = owningLead(known.teams, p.target);
     const exists = p.target.startsWith(TEAM_PREFIX)
@@ -329,7 +329,7 @@ export const proposeTerm = (action: ProposeChange): string[] => [
 ];
 
 /** The task a proposal's owning lead gets. */
-const taskInput = (id: string, p: Proposal): string =>
+const taskInput = (id: string, p: ProposedChange): string =>
   [
     `The evals team proposes a change to ${p.target} (proposal ${id}), approved by the human:`,
     "",

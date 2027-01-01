@@ -13,9 +13,9 @@ import {
   type SampleTask,
 } from "../../../src/features/evals/app/sample.ts";
 import { createEvalsService } from "../../../src/features/evals/app/service.ts";
-import { resultHash } from "../../../src/features/evals/domain/judge.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import type { Rubric } from "../../../src/features/evals/domain/rubric.ts";
+import { resultHash } from "../../../src/features/evals/domain/model/judge.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
+import type { Rubric } from "../../../src/features/evals/domain/model/rubric.ts";
 import type {
   ResultRecord,
   SampleCandidate,

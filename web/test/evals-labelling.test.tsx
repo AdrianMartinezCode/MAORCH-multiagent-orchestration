@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LabellingItem } from "../../src/features/evals/domain/labelling.ts";
+import type { LabellingItem } from "../../src/features/evals/domain/model/labelling.ts";
 import { EvalsView } from "../src/components/EvalsView.tsx";
 import { AgentEvals } from "../src/components/evals/AgentEvals.tsx";
 import { type EvalCalibrationRow, rateFrom } from "../src/evals.ts";

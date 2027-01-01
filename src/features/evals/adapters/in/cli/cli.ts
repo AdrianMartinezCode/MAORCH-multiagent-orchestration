@@ -3,11 +3,7 @@ import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugin
 import type { CliCommand } from "../../../../adapter-types.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { labellingView, MAX_LABELLING_LIMIT } from "../../../app/labelling.ts";
-import {
-  calibrationRows,
-  LabelError,
-  recordLabel,
-} from "../../../app/labels.ts";
+import { calibrationRows, recordLabel } from "../../../app/labels.ts";
 import {
   calibrationLines,
   labellingLines,
@@ -27,17 +23,15 @@ import {
   MAX_TRIALS,
   runsReader,
 } from "../../../app/service.ts";
-import {
-  parseSince,
-  ScorecardsError,
-  scorecardsView,
-} from "../../../app/view.ts";
+import { parseSince, scorecardsView } from "../../../app/view.ts";
+import { LabelError } from "../../../domain/errors/label.error.ts";
+import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import {
   isAmountUsd,
   isLabellingState,
   isRunningLimit,
   LABELLING_STATES,
-} from "../../../domain/labelling.ts";
+} from "../../../domain/model/labelling.ts";
 import type { ReportStatus } from "../../../ports/store.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";

@@ -5,8 +5,9 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../core/agent/domain/model/team.ts";
 import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
-import type { Profile } from "../domain/profile.ts";
-import type { Scorecard, ScorecardsView } from "../domain/scorecard.ts";
+import { ScorecardsError } from "../domain/errors/scorecards.error.ts";
+import type { Profile } from "../domain/model/profile.ts";
+import type { Scorecard, ScorecardsView } from "../domain/model/scorecard.ts";
 import type { VersionSource } from "../ports/versions.ts";
 import { profileOf, teamProfileOf } from "./field.ts";
 import { profileErrors } from "./profiles.ts";
@@ -15,17 +16,6 @@ import {
   type ScorecardReads,
   scorecardFor,
 } from "./scorecard.ts";
-
-/** A request the view cannot answer: a target that is not there, or a bad option. */
-export class ScorecardsError extends Error {
-  constructor(
-    readonly code: "not_found" | "bad_request",
-    message: string,
-  ) {
-    super(message);
-    this.name = "ScorecardsError";
-  }
-}
 
 /** What the scorecards are built from: the agents and teams, the profiles, the facts and the versions. */
 export type ScorecardsInput = {

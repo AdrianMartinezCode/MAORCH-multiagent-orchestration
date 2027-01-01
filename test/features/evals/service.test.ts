@@ -8,7 +8,7 @@ import {
   createEvalsService,
   type EvalsService,
 } from "../../../src/features/evals/app/service.ts";
-import type { EvalCase } from "../../../src/features/evals/domain/case.ts";
+import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
 
 let db: ReturnType<typeof openDatabase>;
 let service: EvalsService;

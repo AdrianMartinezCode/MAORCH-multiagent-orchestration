@@ -10,7 +10,7 @@ import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { evalsExternal } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import { SAMPLE_MAX_ITEMS } from "../../../src/features/evals/app/sample.ts";
 import type { EvalsService } from "../../../src/features/evals/app/service.ts";
-import type { RunRecord } from "../../../src/features/evals/domain/run-view.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { registry } from "../../../src/features/registry.ts";
 import { addExternal, grantExternal } from "../../support/externals.ts";

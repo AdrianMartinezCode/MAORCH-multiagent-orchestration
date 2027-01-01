@@ -1,6 +1,6 @@
 // labelItem on an item that is already being labelled again: one task at a time.
 import { beforeEach, describe, expect, it } from "vitest";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import {
   CURRENT,
   deps,

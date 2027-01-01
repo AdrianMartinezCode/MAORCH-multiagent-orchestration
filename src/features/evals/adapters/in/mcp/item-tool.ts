@@ -10,7 +10,7 @@ import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { judgesEvals } from "../../../app/field.ts";
 import { buildItem, type ItemSource, isLabeller } from "../../../app/item.ts";
 import type { TraceSource } from "../../../app/trace.ts";
-import { trimItem } from "../../../domain/judge.ts";
+import { trimItem } from "../../../domain/model/judge.ts";
 import { loadRubrics } from "../../out/fs/rubrics.ts";
 
 type GetEvalItem = { kind: "get_eval_item"; item: string };

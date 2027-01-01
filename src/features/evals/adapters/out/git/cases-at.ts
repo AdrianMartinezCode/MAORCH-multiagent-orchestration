@@ -7,8 +7,12 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
-import { HOLDOUT_FOLDER, parseCase, SUITES } from "../../../domain/case.ts";
-import { parseRubric } from "../../../domain/rubric.ts";
+import {
+  HOLDOUT_FOLDER,
+  parseCase,
+  SUITES,
+} from "../../../domain/model/case.ts";
+import { parseRubric } from "../../../domain/model/rubric.ts";
 import type { CasesAt } from "../../../ports/runner.ts";
 import { addCase, type CaseLoad } from "../fs/cases.ts";
 import { isSafeRef, resolveRef } from "./eval-git.ts";
