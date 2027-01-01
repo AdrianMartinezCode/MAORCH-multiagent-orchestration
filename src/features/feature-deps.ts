@@ -48,12 +48,12 @@ import type { AnnotateTasksPort } from "../core/workflow/ports/in/annotate-tasks
 import type { FindWorkflowPort } from "../core/workflow/ports/in/find-workflow.port.ts";
 import type { ListThreadWorkflowsPort } from "../core/workflow/ports/in/list-thread-workflows.port.ts";
 import type { ListWorkflowsPort } from "../core/workflow/ports/in/list-workflows.port.ts";
+import type { WorkspaceGateway } from "../core/worktree/ports/out/workspace.gateway.ts";
 import type {
   FeatureRepositories,
   Repositories,
   Transactional,
 } from "../ports/store/store.ts";
-import type { Workspace } from "../ports/workspace.ts";
 import type { FeatureUseCases } from "./types.ts";
 
 /** The use cases of tasks and of a thread's end that features and entry points call (ADR 0206). */
@@ -133,7 +133,7 @@ export type FeatureDeps = {
   authenticateExternalCaller: AuthenticateExternalCallerPort;
   gate: ActionPolicy;
   /** Normalises the folder a new task names (ADR 0073). */
-  workspace: Workspace;
+  workspace: WorkspaceGateway;
   clock: Clock;
   /** Makes the ids of what is created here. */
   ids: IdGenerator;

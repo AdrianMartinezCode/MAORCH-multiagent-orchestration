@@ -13,9 +13,9 @@ import {
   loadSources,
 } from "../adapters/out/definitions/sources.ts";
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
+import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import type { Gh } from "../adapters/out/git/sweep-facts.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
-import { gitWorkspace } from "../adapters/out/git/workspace.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";

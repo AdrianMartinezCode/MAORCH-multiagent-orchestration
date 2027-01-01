@@ -1,9 +1,9 @@
 // The folder a task names for its Claude agent (ADR 0073): git decides which
 // repo it belongs to, so core asks through this port. Whether the agent may work
 // there is the gate's call.
-import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
+import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
 
-export type Workspace = {
+export interface WorkspaceGateway {
   /**
    * The workspace a new task for `target` gets: the named folder's repo top,
    * or none for the agent's default. An error when the folder is missing or
@@ -15,4 +15,4 @@ export type Workspace = {
     target: AgentSpec,
     requested: string | undefined,
   ): { workspace?: string } | { error: string };
-};
+}

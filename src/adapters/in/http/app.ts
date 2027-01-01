@@ -44,8 +44,6 @@ import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
 import type { MetricsQueries } from "../../../ports/store/metrics.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
-import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
@@ -116,8 +114,8 @@ export type AppDeps = {
   clock: Clock;
   /** Makes thread, task and turn ids, and checks tokens. */
   ids: IdGenerator;
-  /** Normalises the folder a new task names; git on this machine by default. */
-  workspace?: Workspace;
+  /** Normalises the folder a new task names. */
+  workspace: FeatureDeps["workspace"];
   /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */
   listReachableAgents: ListReachableAgentsPort;
   /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
@@ -181,7 +179,7 @@ export function createApp(deps: AppDeps): Hono {
   const events = deps.events ?? new EventBus();
   const turns = deps.turns ?? new OpenTurnRegistry(deps.ids);
   const { gate } = deps;
-  const workspace = deps.workspace ?? gitWorkspace;
+  const { workspace } = deps;
   // The server's view of each agent, kept current from live events.
   const runs = new Map<string, AgentRun>();
   const liveTurns = new Map<string, LiveTurn>();

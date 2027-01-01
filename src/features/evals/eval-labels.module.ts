@@ -1,6 +1,6 @@
 // Labels and labelling: the part of the evals module that keeps what a person
 // and the labeller say about the judged items.
-import { gitWorkspace } from "../../adapters/out/git/workspace.ts";
+import { gitWorkspace } from "../../adapters/out/git/git-workspace.gateway.ts";
 import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
 import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { PluginRoot } from "../../core/plugin/domain/model/plugin-root.ts";

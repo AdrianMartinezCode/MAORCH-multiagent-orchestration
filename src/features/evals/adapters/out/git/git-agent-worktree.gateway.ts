@@ -1,4 +1,4 @@
-import { projectPath } from "../../../../../adapters/out/git/workspace.ts";
+import { projectPath } from "../../../../../adapters/out/git/git-workspace.gateway.ts";
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import type { AgentId } from "../../../../../core/agent/domain/model/agent-id.ts";
 import type { AgentWorktreeGateway } from "../../../ports/out/agent-worktree.gateway.ts";

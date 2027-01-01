@@ -5,7 +5,7 @@ import {
   type AppDeps,
   createApp as app,
 } from "../../src/adapters/in/http/app.ts";
-import { gitWorkspace } from "../../src/adapters/out/git/workspace.ts";
+import { gitWorkspace } from "../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
 import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
@@ -49,6 +49,7 @@ type Filled =
   | "approvals"
   | "subscriptions"
   | "authenticateExternalCaller"
+  | "workspace"
   | Exclude<keyof EntityDeps, "agentsDir">;
 
 export function createApp({
@@ -100,6 +101,7 @@ export function createApp({
       ids: deps.ids,
     });
   return app({
+    workspace: gitWorkspace,
     features: featureUseCases({
       ...entities,
       events,

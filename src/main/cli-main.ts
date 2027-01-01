@@ -19,7 +19,7 @@ import {
 } from "../adapters/in/cli/message/message.commands.ts";
 import { listModelsCli } from "../adapters/in/cli/model/list-models.cli.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
-import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/sqlite-gate-trace.repository.ts";
 import {

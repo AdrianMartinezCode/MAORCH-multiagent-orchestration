@@ -1,4 +1,4 @@
-import type { Workspace } from "../../../../ports/workspace.ts";
+import type { AgentSpec } from "../../../agent/domain/model/agent-spec.ts";
 import type { FindAgentPort } from "../../../agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../agent/queries/find-agent/find-agent.query.ts";
 import type { PluginRoot } from "../../../plugin/domain/model/plugin-root.ts";
@@ -14,7 +14,14 @@ export class ResolveTaskWorkspaceUseCase implements ResolveTaskWorkspacePort {
   constructor(
     private readonly findAgent: FindAgentPort,
     private readonly projectRoot: PluginRoot,
-    private readonly workspaces: Pick<Workspace, "taskWorkspace">,
+    /** What the worktree entity's `WorkspaceGateway` answers. */
+    private readonly workspaces: {
+      taskWorkspace(
+        root: string,
+        target: AgentSpec,
+        requested: string | undefined,
+      ): { workspace?: string } | { error: string };
+    },
   ) {}
 
   execute({ agent, workspace }: ResolveTaskWorkspaceQuery): {

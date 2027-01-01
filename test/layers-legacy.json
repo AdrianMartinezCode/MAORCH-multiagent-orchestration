@@ -5,6 +5,5 @@
   "src/ports/store/log.ts",
   "src/ports/store/metrics-facts.ts",
   "src/ports/store/metrics.ts",
-  "src/ports/store/store.ts",
-  "src/ports/workspace.ts"
+  "src/ports/store/store.ts"
 ]

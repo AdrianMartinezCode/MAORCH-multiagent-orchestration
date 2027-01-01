@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listInstances } from "../src/adapters/out/claude/instances.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
+import { taskWorkspace } from "../src/adapters/out/git/git-workspace.gateway.ts";
 import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";

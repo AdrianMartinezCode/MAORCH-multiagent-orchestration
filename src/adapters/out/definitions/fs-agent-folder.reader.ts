@@ -28,7 +28,7 @@ import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { featureContext } from "../../../features/context.ts";
 import { registry } from "../../../features/registry.ts";
 import { parseCapabilities } from "../capabilities/registry.ts";
-import { projectPath } from "../git/workspace.ts";
+import { projectPath } from "../git/git-workspace.gateway.ts";
 import { loadAgentCode } from "./agent-code.ts";
 import { agentNamesFor } from "./agent-names.ts";
 import { loadable, pluginAgents, specsAt } from "./agents.ts";

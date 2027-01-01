@@ -45,8 +45,8 @@ import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-ta
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
+import type { WorkspaceGateway } from "../core/worktree/ports/out/workspace.gateway.ts";
 import type { Store } from "../ports/store/store.ts";
-import type { Workspace } from "../ports/workspace.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
 
 export type TaskModule = TaskLifecycleModule & {
@@ -99,7 +99,7 @@ export function taskModule({
   /** The project's folders: a workspace is taken relative to its repo. */
   projectRoot: PluginRoot;
   /** Normalises the folder a new task names (ADR 0073). */
-  workspace: Workspace;
+  workspace: WorkspaceGateway;
   clock: Clock;
   ids: IdGenerator;
   events: EventPublisher;
