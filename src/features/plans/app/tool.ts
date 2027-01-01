@@ -27,7 +27,7 @@ import {
   planView,
   stepStatuses,
 } from "../domain/model/plan-progress.ts";
-import type { PlanRepos } from "../ports/store.ts";
+import type { PlanRepos } from "../ports/out/plan.repository.ts";
 
 /** A read, set or update of the plan of an adaptive workflow run. */
 export type PlanAction = {

@@ -14,7 +14,7 @@ import type {
   StepStatus,
   StoredPlan,
 } from "../../../domain/model/plan.ts";
-import type { PlanRepository } from "../../../ports/store.ts";
+import type { PlanRepository } from "../../../ports/out/plan.repository.ts";
 
 export const PLAN_APPROVALS = allOf<PlanApproval>()([
   "pending",

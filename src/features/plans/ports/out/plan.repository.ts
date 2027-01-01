@@ -3,7 +3,7 @@ import type {
   NewRevision,
   StepStatus,
   StoredPlan,
-} from "../domain/model/plan.ts";
+} from "../../domain/model/plan.ts";
 
 export interface PlanRepository {
   get(taskId: string): StoredPlan | null;
@@ -30,6 +30,6 @@ export interface PlanRepository {
 export type PlanRepos = { readonly plans: PlanRepository };
 
 // The feature adds its repository to the store port; core never names it.
-declare module "../../../ports/store/store.ts" {
+declare module "../../../../ports/store/store.ts" {
   interface FeatureRepositories extends PlanRepos {}
 }
