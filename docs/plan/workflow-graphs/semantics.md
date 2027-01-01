@@ -1,6 +1,6 @@
 # How a workflow graph is checked and run
 
-The exact rules behind the [design](design.md). They belong to the domain and depend on no database, model or agent. Where this file is more precise than the design, this file wins.
+The exact rules behind the [design](design.md). They belong to the domain and depend on no database, model or agent. Where this file is more precise than the design, this file wins. It was corrected on 2027-01-01 after an independent review of both files; [what the review changed](#what-the-review-changed) is at the end.
 
 ## Edges
 
@@ -11,11 +11,12 @@ An edge has `from`, `to` and what takes it:
 | an outcome of the node | the node ended with it |
 | `error` | the node failed after its retries |
 | `exhausted` | a loop edge of this node was due and has been taken `max_times` already, or its target has reached `max_runs` |
-| `unchanged` | a loop edge was due, and the output it names (`unchanged_output`) equals the one of this node's previous execution |
+| `unchanged` | a loop edge was due, and the `list` output it names holds the same findings as in this node's previous execution, compared with the normalised key that verification loops use today (`findingKey`) |
 
 - A **loop edge** is an edge with `max_times` (1 to 10). Every other edge is a **forward edge**.
 - `to` may be `$owner`: the run stops there and wakes the owner to decide.
 - An `error` without an edge goes to `$owner`. `exhausted` needs an edge wherever a loop edge leaves.
+- An edge is counted by `from`, `to` and `on`, so drawing it again does not reset its count.
 - Several edges on one outcome are all taken: that is how branches start.
 - `when` narrows an edge. If every edge of an outcome has a `when`, one more edge with `else: true` is required, and it is taken when none of the others is.
 
@@ -27,12 +28,13 @@ All problems are returned at once, each naming its node or edge.
 2. **The forward edges alone have no cycle.** So every cycle contains a loop edge, and every loop has a limit.
 3. Every node is reachable from the start and can reach an `end`.
 4. Every outcome of every node has an edge that is certain to be taken.
-5. A `{{node.output}}` refers to a node that has always run by then. One that may not have run is written `{{node.output?}}` and is empty until it has.
-6. `same_as` names a node with the same agent that has always run before, and nodes that share a context never run side by side.
+5. `instructions` may use parameters only. Results of other nodes arrive as `inputs`, which are marked as data. An input names a node that has always run by then; one that may not have run is marked optional and is empty until it has.
+6. `same_as` names a node with the same agent that has always run before, and nodes that share a context never run side by side. Nodes of `$owner` all share one context, and the server runs them one at a time.
 7. Two nodes tagged `writes` that may run side by side do not share a worktree.
 8. Nested workflows are at most 3 deep and never contain themselves.
 9. Agents exist, parameters are declared and used with their type, and every limit is within the caps below.
-10. The shape's policies hold.
+10. A node that arrivals from side-by-side branches can reach says how it joins: `join: all` or `join: some`.
+11. With the policy `check_writes`, a node tagged `writes` is always followed by one tagged `checks`. It is the only policy in the first version.
 
 ## Caps
 
@@ -43,7 +45,7 @@ All problems are returned at once, each naming its node or edge.
 | Node executions in a run, nested ones and retries included | 100 |
 | Items of a `for_each` | 20 |
 | Revisions of a run | 10 |
-| Runs started by one task | 5 |
+| Runs started by one task | 5, and their budgets count together for approval |
 | One output | 16 KB; larger results are passed as a path or a branch |
 
 The caps on revisions and runs matter: without them an owner could loop for ever by revising or starting again.
@@ -55,22 +57,31 @@ A run holds **arrivals** (an edge was taken and its target has not started) and 
 **When a node starts.** A node with an arrival starts when nothing that is still moving can reach it:
 
 - no execution is running, and no other arrival is waiting, at a node from which forward edges lead to it;
-- if it was reached by a loop edge, also no execution is running inside that loop.
+- if it was reached by a loop edge, also no execution is running at any node that its own forward edges lead to.
 
-It then takes all its arrivals at once. This one rule is the join: two reviews that run side by side and lead to one node start it once, when both are done, and a branch that was never started is not waited for. In a loop, a failed check waits for the other checks of the same round before the next round begins.
+A node that waits for its owner's decision counts as running. So does one that waits for an answer or an approval.
+
+It then takes all its arrivals at once. That is the join, and the node says which kind:
+
+- **`join: some`**: start with whatever came. For a `fix` that collects the findings of two reviews.
+- **`join: all`**: start only if no branch turned away. A branch turned away when a node that could have led here ended and took edges that no longer can. The arrivals are then dropped. For a `merge` that needs both reviews to pass.
+
+A branch that was never started is waited for by neither. `end` nodes are always `some`.
+
+**When a new round starts.** When a node that was reached by a loop edge starts, everything left from earlier rounds is removed: forward arrivals, and the marks of turned-away branches, that came from nodes its forward edges lead to. A `pass` from round 1 therefore never counts in round 2.
 
 **When a node ends**, its edges are chosen as above, counts go up, and new arrivals are stored with the result in one transaction.
 
-**When the run ends.** When nothing is running and nothing waits. The result is the worst `end` reached: `failed`, then `stopped`, then `success`.
+**When the run ends.** When nothing is running and nothing waits. The result is the worst `end` reached: `failed`, then `stopped`, then `success`. A run that reached no `end`, because every join dropped its arrivals, is `stopped`, and the owner is told which joins dropped what.
 
-`join: any` is a race: the node starts at the first arrival, and the branches that only lead to it are cancelled. A node with it may not be reached by a loop edge.
+An `end` has a name, a result and, when needed, outputs.
 
 ### Why it cannot hang or run for ever
 
 - **It never hangs.** Forward edges have no cycle, so they put the nodes in an order. When nothing is running, the earliest waiting arrival has nothing before it and can start.
 - **It always ends.** Between two loop edges a run only moves forward, and the loop edges can be taken a limited number of times in total.
 
-A simulation of 200,000 random graphs (3 to 9 nodes, forks, nested and crossing loops, random outcomes) found no run that hung, none that failed to reach an end, and no node running twice at once. The longest had 60 executions. It did not cover `for_each`, races, nested workflows, errors or revisions. It becomes a property test of the domain, which must cover them.
+A simulation of 300,000 random graphs (3 to 9 nodes, forks, nested and crossing loops, both joins, random outcomes) found no run that hung, none that ran for ever, and no node running twice at once. The longest had 54 executions; 776 reached no `end`. Both graphs the review broke the first rules with now run correctly. It did not cover `for_each`, nested workflows, errors, owner decisions or revisions. It becomes a property test of the domain, which must cover them.
 
 ## Loop counts
 
@@ -79,14 +90,16 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 ## Outcomes and outputs
 
 - The agent of a node calls `finish_node(outcome, outputs)`. Unknown outcomes and wrong types are refused with the reason, in the same turn.
-- A task that ends without the call is asked for it once, in the same conversation. If it is still missing, the owner decides.
-- Outputs are `text`, `number`, `boolean`, `list` or `json`. A reference gives the value of the node's last execution.
+- A node whose conversation has gone quiet without the call is asked for it once, in the same conversation. Quiet means what it means for a task today: no message in progress, no open question or approval, no open subtask of its own, and nothing that holds the task, such as an eval run. If it is still missing, the owner decides.
+- Outputs are `text`, `number`, `boolean`, `list` or `json`. An input gives the value of the node's last execution, or with `rounds: all` a list with one entry per execution.
+- A `workflow` node ends with the name of the `end` it reached and returns that end's outputs.
 - The brief an agent gets holds the instructions, the inputs it declared, the acceptance criteria, its documents, and how to finish. Inputs that come from other agents are marked as data, not instructions.
 
 ## `for_each`
 
 - Runs the node once per item, at most `at_once` side by side.
 - More items than the limit: the first ones run, and the rest are returned as the output `left_out`. Nothing is dropped in silence.
+- It returns a list with the item, outcome and outputs of each.
 - The outcome is the worst among the items. A node lists its outcomes from best to worst for this.
 - A failed item fails the node, unless `allow_failed_items` is set; then the failed ones are listed as an output.
 - With no items the node ends with its best outcome.
@@ -96,23 +109,62 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 The server sends the owner a message when:
 
 - an arrival reaches `$owner`, or an outcome is missing;
+- a node's agent asks something that its brief does not answer;
+- a node's task was cancelled. A cancelled node is never retried on its own;
 - the run's budget is used up, or its time is over: nothing new starts;
-- the run ends, with each node's outcome, the cost and the `end` reached;
-- a node ended and the run was started with `report: every_node`.
+- the run ends, with each node's outcome, the cost and the `end` reached.
 
-It answers with `decide` (take this edge, run the node again, end the run) or `revise`. If its turn ends with no answer it is reminded once, then the run ends as `stopped`. Cancelling or ending the owner's task cancels the run.
+The usual "task completed" message is not sent for node tasks: the run has already taken note of it.
 
-A human node asks the caller of the owner's task when there is one, and the human otherwise, as today.
+It answers with `decide` (take this edge, run the node again, skip it, end the run) or `revise`. If its turn ends with no answer it is reminded once, then the run ends as `stopped`. Cancelling or ending the owner's task cancels the run.
+
+### Nodes of the owner
+
+A node with the agent `$owner` is **not a task**. An agent cannot give itself one, and it would lose its conversation, worktree and grants. It is a message in the owner's own thread, ended with `finish_node`. Inside it the owner may create ordinary tasks, as `onboard-repo` does to try out agents that did not exist when the run began.
+
+These turns count toward the 30 that a thread may have. The server keeps 3 of them for the final report and ends the run as `stopped` before they are used.
+
+## Human nodes
+
+They ask the caller of the owner's task when there is one, and the human otherwise, as today. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
+
+## Permissions and limits
+
+- At `start` the gate is asked about every node. Depth, a cycle of agents, an agent that does not take tasks from this owner, and a missing budget refuse the start with their reason: waiting would not change them.
+- When a node is due, the gate is asked again. At the open-task or concurrency limit the node waits, and `status` says why. If the gate wants an approval, it is asked for on the run.
+- The engine looks at every open run when the server starts and every few minutes, so that a run whose node is due never waits unseen.
+- A run above the approval limit needs the human. A budget that the human gave the task itself is that approval, and so is one from an outside session that the human lets decide approvals. This needs a `budget_usd` on `create_task`; a number in the text of the request does not count.
+
+## Shapes written by agents
+
+- An agent cannot save a shape under a name that a wider scope already has. The human can.
+- The server starts its own workflows by their full name, such as `global:eval-investigate`.
+- Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and graphs they drew themselves. Any other shape needs approval.
+- A tainted owner passes the taint to its nodes, a tainted node passes it back, and a tainted thread cannot save a shape.
 
 ## Revising
 
 - A new version needs a reason and passes all checks.
-- Nodes that ran or are running keep their id, kind and agent. Loop counts stay with their edge.
+- Nodes that ran, are running or have an arrival keep their id, kind and agent.
+- An agent cannot raise `max_times` or `max_runs`; the human can.
 - A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
 
 ## Left to settle against the new code
 
 - How a node's budget is taken from the owner's task budget.
-- How `same_as` maps to a task thread and its worktree.
-- Whether the server's message to the owner counts toward the thread's 30 turns.
-- How the watchdog treats an owner that waits for hours on a healthy run.
+- `same_as` for agents other than the owner. Sessions and worktrees belong to a task's thread, and a finished task cannot be continued, so a new task has to be given the earlier one's session and worktree. No workflow of today needs it: they say "continue branch". It is built last, and left out if it turns out to be costly.
+
+## What the review changed
+
+| Review found | Change |
+|---|---|
+| A join started although one of its branches had been rejected | `join: all` and `join: some`, always written out |
+| Results of an earlier loop round leaked into the next | Cleared when the round starts |
+| A node waiting for its owner did not count as running | It does |
+| `$owner` nodes cannot be tasks | They are messages in the owner's thread |
+| An agent's shape could replace a default, or steer a more powerful agent | [Shapes written by agents](#shapes-written-by-agents) |
+| Results of `for_each`, nested workflows and loops were lost | Defined |
+| Waiting, cancelled, asking and denied nodes had no rule | Defined |
+| Human answers were only an option | `choices` and `text` |
+| The approval limit would add a question to every bug hunt, and could be split over several runs | A budget the human gave counts; runs of a task count together |
+| `join: any` has no use today, and `unchanged` could not work on free text | The first is left for later; the second compares findings by key |

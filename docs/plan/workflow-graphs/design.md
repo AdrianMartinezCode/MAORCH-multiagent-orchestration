@@ -77,14 +77,15 @@ There is no separate decision node: outcomes on edges do that.
 | Field | What it is | |
 |---|---|---|
 | `agent` | A fixed agent, a parameter, a list to choose from, or `$owner` | v1 |
-| `instructions` | The brief, with `{{parameter}}` and `{{node.output}}` | v1 |
+| `instructions` | The brief, with `{{parameter}}` | v1 |
 | `inputs` | Which earlier outputs it receives | v1 |
 | `outcomes` | The named results it may end with: `pass`, `fail`, `findings`… | v1 |
 | `outputs` | Named, typed values it returns: `branch`, `findings`, `areas`… | v1 |
 | `acceptance` | What done looks like | v1 |
 | `context` | `fresh`, or `same_as: <node>` to continue that agent's conversation and worktree | v1 |
 | `for_each` | Runs once per item of a list, with a maximum and how many at once | v1 |
-| `join` | `all` (default) or `any`, when several edges arrive | v1 |
+| `join` | `all` (every branch must come) or `some` (whatever came), when branches meet | v1 |
+| `join: any` | A race: the first branch wins | Later |
 | `max_runs` | How often it may run in one run | v1 |
 | `retry` | Retries after an error, default 1 | v1 |
 | `budget_usd`, `timeout` | Its share of the run's limits | v1 |
@@ -137,7 +138,7 @@ flowchart LR
 | # | Hole | Solution |
 |---|---|---|
 | 7 | If the owner runs the graph by hand, loops and joins are only a request | The server runs it. A node's start is stored in the same transaction as its task, so a restart never starts it twice |
-| 8 | The server lacks the lead's judgement between steps | The owner is woken on an unexpected failure, an unclear outcome, an exhausted loop without an exit, and the end. A node may also be given to `$owner`. A run can ask to wake it after every node |
+| 8 | The server lacks the lead's judgement between steps | The owner is woken on an unexpected failure, an unclear outcome, an exhausted loop without an exit, and the end. A node may also be given to `$owner`. A node can also lead to `$owner` on any outcome |
 | 9 | Plans must change while running | A run has its own graph. The owner revises it with a reason; finished and running nodes stay, loop counts are kept, and the result is validated again. The shape does not change |
 | 10 | Open-task (4), depth (3) and concurrency limits would refuse nodes | Ready nodes queue instead of failing. Node tasks sit directly under the owner's task, and a nested workflow adds no depth |
 | 11 | One task per step is wasteful when one agent does all of them (`eval-investigate`, $3 in total) | `same_as` continues the same conversation |
@@ -197,7 +198,7 @@ flowchart LR
 | `status` | Where a run is |
 | `revise`, `decide`, `cancel` | Changes the run, answers what it woke the owner for, or stops it |
 
-**`finish_node`** is separate: the agent doing a node gets only that.
+**`finish_node`** is separate: the agent doing a node gets only that. The owner has both, since some nodes are its own.
 
 **Two shared skills:** `defining-workflow-shapes` (find the steps, choose nodes, outcomes and loops, set limits, decide whether to save) and `running-workflows` (pick or adapt a shape, fill parameters, revise, handle a wake-up).
 
@@ -214,7 +215,7 @@ One feature, `src/features/workflows/`, in the layout of [the code standards](..
 
 ## Decisions
 
-The human accepted all six on 2027-01-01, and moved `effort` into v1.
+The human accepted all six on 2027-01-01, and moved `effort` into v1. An independent review the same day corrected the run rules without changing a decision; the exact rules, and what changed, are in [semantics.md](semantics.md).
 
 | # | Question | Decision | Rejected |
 |---|---|---|---|
