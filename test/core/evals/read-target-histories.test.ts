@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { ListAgentSpecsQuery } from "../../../src/core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import type { ScorecardsRequest } from "../../../src/features/evals/domain/model/scorecard-targets.ts";
 import { ReadTargetHistoriesQuery } from "../../../src/features/evals/queries/read-target-histories/read-target-histories.query.ts";
 import { ReadTargetHistoriesUseCase } from "../../../src/features/evals/queries/read-target-histories/read-target-histories.use-case.ts";
@@ -61,5 +62,19 @@ describe("ReadTargetHistoriesUseCase", () => {
       message: "no agent or team 'x'",
     });
     expect(history.commitsOfAsked).toEqual([]);
+  });
+
+  it("refuses a bad bucket with a DomainError of kind invalid", async () => {
+    const { read } = setup();
+    const refused = read({ bucket: "day" });
+    await expect(refused).rejects.toBeInstanceOf(DomainError);
+    await expect(refused).rejects.toMatchObject({ kind: "invalid" });
+  });
+
+  it("refuses an unknown target with a DomainError of kind not_found", async () => {
+    const { read } = setup();
+    const refused = read({ target: "x" });
+    await expect(refused).rejects.toBeInstanceOf(DomainError);
+    await expect(refused).rejects.toMatchObject({ kind: "not_found" });
   });
 });
