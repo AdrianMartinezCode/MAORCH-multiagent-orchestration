@@ -24,6 +24,7 @@ export function startRun(
     graph,
     parameters,
     dataParameters,
+    revision: 0,
     arrivals: [{ to: graph.start, loop: false }],
     marks: [],
     executions: [],

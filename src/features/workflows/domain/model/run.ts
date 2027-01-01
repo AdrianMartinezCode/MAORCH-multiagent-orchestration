@@ -69,6 +69,8 @@ export type WorkflowRun = {
   readonly parameters: RunValues;
   /** The parameters that an agent wrote, in the run that started this one. */
   readonly dataParameters: readonly string[];
+  /** 0 at the start, one more with each revision of the graph. */
+  readonly revision: number;
   readonly arrivals: readonly Arrival[];
   readonly marks: readonly Mark[];
   /** In the order they started. End nodes have none. */
