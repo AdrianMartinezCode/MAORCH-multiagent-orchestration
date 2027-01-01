@@ -12,8 +12,9 @@ export class EnablePluginUseCase implements EnablePluginPort {
   constructor(private readonly registry: PluginEntryRepository) {}
 
   execute({ id }: EnablePluginCommand): PluginEntry {
-    const entry = { ...entryOf(this.registry.read(), id), enabled: true };
-    this.registry.write(withEntry(this.registry.read(), entry));
+    const entries = this.registry.read();
+    const entry = { ...entryOf(entries, id), enabled: true };
+    this.registry.write(withEntry(entries, entry));
     return entry;
   }
 }

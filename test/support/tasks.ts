@@ -43,6 +43,7 @@ import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-t
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
 import { ListRecentTasksUseCase } from "../../src/core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTaskEventsOfTypeUseCase } from "../../src/core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
@@ -384,6 +385,7 @@ export const featuresApi = ({
     findThreadTask: new FindThreadTaskUseCase(store.tasks),
     listRecentTasks: new ListRecentTasksUseCase(store.tasks),
     listSubtasks: new ListSubtasksUseCase(store.tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(store.tasks),
     recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
     listTasks: new ListTasksUseCase(whole(store).tasks),
     ...cancellingPorts(store),

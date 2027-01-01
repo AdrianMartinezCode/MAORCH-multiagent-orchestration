@@ -11,6 +11,7 @@ import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.po
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
@@ -54,6 +55,7 @@ export type FeatureUseCasesDeps = EntityDeps & {
   findThreadTask: FindThreadTaskPort;
   listRecentTasks: ListRecentTasksPort;
   listSubtasks: ListSubtasksPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
   recordTaskEvent: RecordTaskEventPort;
   listTasks: ListTasksPort;
   applyTaskChanges: ApplyTaskChangesPort;
@@ -90,6 +92,7 @@ function pluginUseCases(deps: FeatureUseCasesDeps) {
     applyTaskChanges: deps.applyTaskChanges,
     announceEndedThreads: deps.announceEndedThreads,
     recordTaskEvent: deps.recordTaskEvent,
+    listTaskEventsOfType: deps.listTaskEventsOfType,
   });
 }
 

@@ -41,7 +41,6 @@ import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/g
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
 import { GetTaskPageUseCase } from "../core/task/queries/get-task-page/get-task-page.use-case.ts";
 import { ListLatestTaskEventsUseCase } from "../core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
-import { ListTaskEventsOfTypeUseCase } from "../core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksWaitingOnHumanUseCase } from "../core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.use-case.ts";
 import { ReadTaskEventsUseCase } from "../core/task/queries/read-task-events/read-task-events.use-case.ts";
 import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-task-feed.use-case.ts";
@@ -164,7 +163,7 @@ export function taskModule({
     resolveTaskWorkspace,
     getTask,
     listLatestTaskEvents: new ListLatestTaskEventsUseCase(tasks),
-    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+    listTaskEventsOfType: lifecycle.listTaskEventsOfType,
     listTasksWaitingOnHuman: new ListTasksWaitingOnHumanUseCase(
       listPendingApprovals,
       listPendingQuestions,

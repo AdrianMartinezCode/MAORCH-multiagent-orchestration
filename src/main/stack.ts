@@ -301,6 +301,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     findThreadTask: tasks.findThreadTask,
     listRecentTasks: tasks.listRecentTasks,
     listSubtasks: tasks.listSubtasks,
+    listTaskEventsOfType: tasks.listTaskEventsOfType,
     recordTaskEvent: tasks.recordTaskEvent,
     listTasks: tasks.listTasks,
     applyTaskChanges: lifecycle.applyTaskChanges,

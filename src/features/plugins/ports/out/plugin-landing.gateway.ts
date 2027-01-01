@@ -8,7 +8,7 @@ export interface PluginLandingGateway {
   branchHead(checkout: string, branch: string): string | undefined;
   /** The checkout's HEAD commit. */
   head(checkout: string): string;
-  /** Reads what one check looks at; a git failure is a `RefusedError` that names it. */
+  /** Reads what one check looks at; a git failure is a `LandingGitError` that names it. */
   read(
     check: LandingCheck,
     at: { checkout: string; source: string; sha: string },

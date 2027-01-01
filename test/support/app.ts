@@ -104,6 +104,7 @@ export function createApp({
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       listSubtasks: tasks.listSubtasks,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
       recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
       listTasks: tasks.listTasks,
       ...cancellingPorts(deps.store, events),

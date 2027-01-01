@@ -288,6 +288,7 @@ export async function main(
       ids: systemIds,
       findTaskChain: tasks.findTaskChain,
       listSubtasks: tasks.listSubtasks,
+      listTaskEventsOfType: tasks.listTaskEventsOfType,
       findThreadTask: tasks.findThreadTask,
       listRecentTasks: tasks.listRecentTasks,
       recordTaskEvent: tasks.recordTaskEvent,

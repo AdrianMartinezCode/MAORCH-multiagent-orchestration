@@ -30,6 +30,7 @@ import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.po
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
@@ -41,6 +42,7 @@ import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { ListRecentTasksUseCase } from "../core/task/queries/list-recent-tasks/list-recent-tasks.use-case.ts";
 import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListTaskEventsOfTypeUseCase } from "../core/task/queries/list-task-events-of-type/list-task-events-of-type.use-case.ts";
 import { ListTasksUseCase } from "../core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
@@ -57,6 +59,7 @@ export type TaskLifecycleModule = MessageModule & {
   findTaskChain: FindTaskChainPort;
   listRecentTasks: ListRecentTasksPort;
   listSubtasks: ListSubtasksPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
   listTasks: ListTasksPort;
   notifyTaskCaller: NotifyTaskCallerPort;
   recordTaskEvent: RecordTaskEventPort;
@@ -131,6 +134,7 @@ export function taskLifecycleModule({
     findTaskChain: new FindTaskChainUseCase(tasks),
     listRecentTasks: new ListRecentTasksUseCase(tasks),
     listSubtasks: new ListSubtasksUseCase(tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
     listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),

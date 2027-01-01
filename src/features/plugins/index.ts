@@ -14,6 +14,7 @@ import type { EventPublisher } from "../../core/shared/event.publisher.ts";
 import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import { actingWorkspace } from "../../core/task/domain/model/task-workspace.ts";
 import type { ApplyTaskChangesPort } from "../../core/task/ports/in/apply-task-changes.port.ts";
+import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../../core/task/ports/in/record-task-event.port.ts";
 import { defineFeature } from "../adapter-types.ts";
@@ -39,6 +40,7 @@ import type { EnablePluginPort } from "./ports/in/enable-plugin.port.ts";
 import type { FindLandingPort } from "./ports/in/find-landing.port.ts";
 import type { GetPluginFormatPort } from "./ports/in/get-plugin-format.port.ts";
 import type { LandPluginPort } from "./ports/in/land-plugin.port.ts";
+import type { ListLandedCheckoutsPort } from "./ports/in/list-landed-checkouts.port.ts";
 import type { ListLoadableRootsPort } from "./ports/in/list-loadable-roots.port.ts";
 import type { ListRegisteredPluginsPort } from "./ports/in/list-registered-plugins.port.ts";
 import type { RegisterPluginPort } from "./ports/in/register-plugin.port.ts";
@@ -53,6 +55,7 @@ import type { PluginLandingGateway } from "./ports/out/plugin-landing.gateway.ts
 import type { PluginSourceReader } from "./ports/out/plugin-source.reader.ts";
 import { FindLandingUseCase } from "./queries/find-landing/find-landing.use-case.ts";
 import { GetPluginFormatUseCase } from "./queries/get-plugin-format/get-plugin-format.use-case.ts";
+import { ListLandedCheckoutsUseCase } from "./queries/list-landed-checkouts/list-landed-checkouts.use-case.ts";
 import { ListRegisteredPluginsUseCase } from "./queries/list-registered-plugins/list-registered-plugins.use-case.ts";
 import { ScaffoldPluginUseCase } from "./queries/scaffold-plugin/scaffold-plugin.use-case.ts";
 import { ValidatePluginUseCase } from "./queries/validate-plugin/validate-plugin.use-case.ts";
@@ -76,6 +79,7 @@ export type PluginUseCases = {
   // Landing is git alone, so a server without a registry file lands too.
   findLanding: FindLandingPort;
   landPlugin: LandPluginPort;
+  listLandedCheckouts: ListLandedCheckoutsPort;
   /** Null on a server without a registry file. */
   registry: PluginRegistryUseCases | null;
 };
@@ -105,6 +109,7 @@ export type PluginModuleDeps = {
   applyTaskChanges: ApplyTaskChangesPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
   recordTaskEvent: RecordTaskEventPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
 };
 
 /** The use cases of the feature, built once per process. */
@@ -115,6 +120,9 @@ export function pluginModule(deps: PluginModuleDeps): PluginUseCases {
     scaffoldPlugin: new ScaffoldPluginUseCase(source),
     findLanding: new FindLandingUseCase(landing),
     landPlugin: new LandPluginUseCase(landing, recordTaskEvent),
+    listLandedCheckouts: new ListLandedCheckoutsUseCase(
+      deps.listTaskEventsOfType,
+    ),
     registry: deps.registry && registryUseCases(deps, deps.registry),
   };
 

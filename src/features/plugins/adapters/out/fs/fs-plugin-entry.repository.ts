@@ -17,7 +17,7 @@ type Row = {
   path: string;
   enabled: boolean;
   trusted_hash: string;
-  workspaces: string[];
+  workspaces: readonly string[];
   added_at: string;
 };
 
