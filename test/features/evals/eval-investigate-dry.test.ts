@@ -158,7 +158,7 @@ describe("a dry eval-investigate turn of eval-lead", () => {
     tell("task:t_b1", "builder");
     await first.runner.runOnce();
 
-    const report = store.evals.reports({})[0];
+    const report = store.evalReports.list({})[0];
     expect(report?.status).toBe("investigating");
     const invId = report?.investigationTask as string;
     const investigation = store.tasks.get(invId);
@@ -182,7 +182,7 @@ describe("a dry eval-investigate turn of eval-lead", () => {
 
     expect(decisions("eval_read")).toEqual(["allow", "allow"]);
     expect(decisions("close_report")).toEqual(["allow"]);
-    expect(store.evals.getReport(report?.id as string)).toMatchObject({
+    expect(store.evalReports.get(report?.id as string)).toMatchObject({
       status: "closed",
       verdict: "one-off",
     });

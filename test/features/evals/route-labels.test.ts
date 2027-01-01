@@ -65,7 +65,7 @@ describe("POST /api/evals/labels", () => {
     const res = await post({ task_id: id, rubric: "overall", verdict: "pass" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ split: "dev" });
-    expect(store.evals.labels("overall")).toMatchObject([
+    expect(store.evalLabels.list("overall")).toMatchObject([
       { taskId: id, verdict: "pass", by: "human", split: "dev" },
     ]);
   });
@@ -79,7 +79,7 @@ describe("POST /api/evals/labels", () => {
     });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toMatch(/verdict/);
-    expect(store.evals.labels()).toEqual([]);
+    expect(store.evalLabels.list()).toEqual([]);
   });
 
   it("answers 400 naming the field for a missing field, an unknown task or an unknown rubric", async () => {
@@ -162,7 +162,7 @@ describe("GET /api/evals/labels/count", () => {
       ).json()) as unknown[]
     ).length;
   const label = (id: string, taskId: string, by: string) =>
-    store.evals.addLabel({
+    store.evalLabels.add({
       id,
       taskId,
       rubric: "overall",
@@ -228,7 +228,7 @@ describe("GET /api/evals/calibration", () => {
       // The human disagrees with the judge on two of them.
       const real =
         i === 0 ? "fail" : i === 10 ? "pass" : i < 10 ? "pass" : "fail";
-      store.evals.addLabel({
+      store.evalLabels.add({
         id: `l_${i}`,
         taskId: id,
         rubric: "overall",

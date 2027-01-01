@@ -192,7 +192,7 @@ describe("labellingTick", () => {
       queue("t_a");
       settings();
       await tick();
-      store.evals.updateLabelJob(jobs()[0]?.id as string, { state });
+      store.labelJobs.update(jobs()[0]?.id as string, { state });
       end(made()[0]?.id as string, "completed");
       await tick();
       expect(jobs()).toMatchObject([{ state }]);
@@ -203,7 +203,7 @@ describe("labellingTick", () => {
   it("fails a job of an older rubric version instead of retrying it", async () => {
     queue("t_a");
     seed("t_old", { agent: "eval-labeller" });
-    store.evals.insertLabelJob({
+    store.labelJobs.insert({
       id: "lj_old",
       taskId: "t_a",
       rubric: "overall",
@@ -306,7 +306,7 @@ describe("labellingTick", () => {
     await tick();
     const id = made()[0]?.id as string;
     end(id, "completed");
-    const sampled = store.evals.sampleTasks("1970-01-01T00:00:00.000Z");
+    const sampled = store.judgedItems.candidates("1970-01-01T00:00:00.000Z");
     expect(sampled.map((t) => t.id)).not.toContain(id);
   });
 });

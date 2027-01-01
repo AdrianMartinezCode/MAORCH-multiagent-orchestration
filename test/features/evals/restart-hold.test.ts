@@ -50,7 +50,7 @@ describe("server start", () => {
         },
         { once: true },
       );
-      store.evals.createRun({
+      store.evalRuns.create({
         id: "e_1",
         target: "planner",
         suite: "regression",

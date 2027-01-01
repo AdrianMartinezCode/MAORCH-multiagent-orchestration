@@ -28,7 +28,7 @@ export function seedLabelling(store: SqliteStore): void {
   /** A newer judge answer, which also puts the item at the top of its section. */
   const judge = (taskId: string, verdict: "pass" | "fail", minutes: number) => {
     n += 1;
-    evals.addResult({
+    store.evalRuns.addResult({
       id: `er-demo-lb-${n}`,
       runId: null,
       caseId: "real",
@@ -66,7 +66,7 @@ export function seedLabelling(store: SqliteStore): void {
   ) => {
     const { cost = 0.07, ...rest } = o;
     n += 1;
-    evals.insertLabelJob({
+    store.labelJobs.insert({
       id: `lj-demo-${n}`,
       taskId,
       rubric: "overall",
@@ -91,7 +91,7 @@ export function seedLabelling(store: SqliteStore): void {
     minutes: number,
   ) => {
     n += 1;
-    evals.addLabel({
+    store.evalLabels.add({
       id: `lb-demo-lb-${n}`,
       taskId,
       rubric: "overall",
@@ -121,7 +121,9 @@ export function seedLabelling(store: SqliteStore): void {
       .map((l) => l.taskId),
   );
   const free = [
-    ...new Set(evals.judgedItems({ rubric: "overall" }).map((j) => j.taskId)),
+    ...new Set(
+      store.judgedItems.items({ rubric: "overall" }).map((j) => j.taskId),
+    ),
   ].filter((id) => !taken.has(id));
   const [unsure, broke, running, agreed, against, overruled] = free;
 
@@ -178,7 +180,7 @@ export function seedLabelling(store: SqliteStore): void {
 
   // A task of a held-out run: the labeller is never given it.
   const run = "run-demo-holdout";
-  evals.createRun({
+  store.evalRuns.create({
     id: run,
     target: "architect",
     suite: "holdout",
@@ -204,7 +206,7 @@ export function seedLabelling(store: SqliteStore): void {
   moveTask(tasks, held.id, "working");
   moveTask(tasks, held.id, "completed", { result: "Done." });
   // Its trial row: a task of a run stays out of the scorecards.
-  evals.addResult({
+  store.evalRuns.addResult({
     id: `${run}-trial`,
     runId: run,
     caseId: "held-out",

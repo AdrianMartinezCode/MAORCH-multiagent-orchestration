@@ -244,7 +244,7 @@ describe("the run starter's end message", () => {
   it("wakes the starter at the next start when the server died during the run", async () => {
     const w = world();
     leadTurn(w, new Promise<RunReport>(() => {}));
-    w.store.evals.createRun({
+    w.store.evalRuns.create({
       id: "e_1",
       target: "builder",
       suite: "regression",
@@ -264,10 +264,10 @@ describe("the run starter's end message", () => {
     const deps = { ...w.deps, clock: systemClock };
     tellLostRuns(deps);
     tellLostRuns(deps);
-    expect(w.store.evals.getRun("e_1")?.status).toBe("interrupted");
+    expect(w.store.evalRuns.get("e_1")?.status).toBe("interrupted");
     expect(sent(w.store)).toHaveLength(1);
     expect(sent(w.store)[0]?.body).toContain("(regression) interrupted.");
-    expect(w.store.evals.runWaits()).toEqual([]);
+    expect(w.store.evalRuns.waits()).toEqual([]);
     w.store.close();
   });
 

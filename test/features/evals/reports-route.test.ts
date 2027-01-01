@@ -76,10 +76,10 @@ function row(id: string, o: Partial<ReportRecord> = {}): ReportRecord {
 
 describe("GET /api/evals/reports", () => {
   it("answers { reports } newest first with the view shape", async () => {
-    store.evals.addReport(
+    store.evalReports.add(
       row("rp_1", { createdAt: "2026-12-18T10:00:00.000Z" }),
     );
-    store.evals.addReport(
+    store.evalReports.add(
       row("rp_2", {
         target: "reviewer",
         tasks: ["t_1"],
@@ -126,13 +126,13 @@ describe("GET /api/evals/reports", () => {
 
   it("filters by target and status and caps with limit, 50 by default", async () => {
     for (let i = 0; i < 52; i++) {
-      store.evals.addReport(
+      store.evalReports.add(
         row(`rp_${String(i).padStart(2, "0")}`, {
           createdAt: new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString(),
         }),
       );
     }
-    store.evals.addReport(
+    store.evalReports.add(
       row("rp_other", { target: "reviewer", status: "closed" }),
     );
     const all = (await (await get("/api/evals/reports")).json()) as {
@@ -158,7 +158,7 @@ describe("GET /api/evals/reports", () => {
 
 describe("GET /api/evals/reports/:id", () => {
   it("answers one report as its view, and 404 for an unknown id", async () => {
-    store.evals.addReport(row("rp_1"));
+    store.evalReports.add(row("rp_1"));
     const res = await get("/api/evals/reports/rp_1");
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ id: "rp_1", status: "open" });
@@ -186,7 +186,7 @@ describe("POST /api/evals/reports", () => {
       status: "open",
       expected: "Better",
     });
-    expect(store.evals.getReport(body.report.id)).toMatchObject({
+    expect(store.evalReports.get(body.report.id)).toMatchObject({
       reporter: "human",
       fromTask: null,
     });
@@ -246,6 +246,6 @@ describe("POST /api/evals/reports", () => {
     expect(((await trial.json()) as { error: string }).error).toMatch(
       /eval run/,
     );
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 });

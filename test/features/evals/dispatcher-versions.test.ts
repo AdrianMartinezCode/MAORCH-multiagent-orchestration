@@ -40,7 +40,7 @@ function job(
     agent: "eval-labeller",
     input: "Label item t_a:overall.",
   });
-  store.evals.insertLabelJob({
+  store.labelJobs.insert({
     id: "lj_old",
     taskId: "t_a",
     rubric: "overall",
@@ -58,7 +58,7 @@ function job(
   });
 }
 function agentLabel(rubricSha: string): void {
-  store.evals.addLabel({
+  store.evalLabels.add({
     id: "l_agent",
     taskId: "t_a",
     rubric: "overall",
@@ -179,10 +179,10 @@ describe("submit_label from a job at an older version", () => {
     job(SHA, "working", "t_label");
     agentLabel(CURRENT);
     await submit();
-    expect(store.evals.labels("overall")).toMatchObject([
+    expect(store.evalLabels.list("overall")).toMatchObject([
       { verdict: "fail", rubricSha: CURRENT },
     ]);
-    expect(store.evals.labelJobByTask("t_label")?.state).toBe("labelled");
+    expect(store.labelJobs.byTask("t_label")?.state).toBe("labelled");
   });
 
   it("replaces an agent label when none is of the current version", async () => {
@@ -190,9 +190,9 @@ describe("submit_label from a job at an older version", () => {
     job(SHA, "working", "t_label");
     agentLabel(OLDER);
     await submit();
-    expect(store.evals.labels("overall")).toMatchObject([
+    expect(store.evalLabels.list("overall")).toMatchObject([
       { verdict: "pass", rubricSha: SHA },
     ]);
-    expect(store.evals.labelJobByTask("t_label")?.state).toBe("labelled");
+    expect(store.labelJobs.byTask("t_label")?.state).toBe("labelled");
   });
 });

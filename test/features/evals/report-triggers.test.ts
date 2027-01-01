@@ -151,7 +151,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(decisions("report_behaviour")).toEqual(["allow"]);
-    const [row, ...more] = store.evals.reports({});
+    const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
     expect(row).toMatchObject({
       target: "builder",
@@ -182,7 +182,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(REPORTS_PER_TASK).toBe(3);
-    expect(store.evals.reportsFromTask("t_b1")).toHaveLength(3);
+    expect(store.evalReports.fromTask("t_b1")).toHaveLength(3);
     const results = resultsOf(fake);
     expect(results.slice(0, 3).join("")).not.toContain("error");
     expect(results[3]).toMatch(/error.*3 reports/);
@@ -195,7 +195,7 @@ describe("the agent trigger: report_behaviour", () => {
     const { runner, fake } = setup("builder", [call]);
     tell("task:t_b2", "builder");
     for (let i = 0; i < 3; i++) {
-      store.evals.addReport({
+      store.evalReports.add({
         id: `rp_old${i}`,
         target: "builder",
         tasks: [],
@@ -219,7 +219,7 @@ describe("the agent trigger: report_behaviour", () => {
     }
     await runner.runOnce();
     expect(resultsOf(fake)[0]).not.toContain("error");
-    expect(store.evals.reportsFromTask("t_b2")).toHaveLength(1);
+    expect(store.evalReports.fromTask("t_b2")).toHaveLength(1);
   });
 
   it("refuses a report from a task of an eval trial", async () => {
@@ -231,7 +231,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(resultsOf(fake)[0]).toMatch(/error.*eval run/);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("refuses a report from a subtask of an eval trial", async () => {
@@ -244,7 +244,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(resultsOf(fake)[0]).toMatch(/error.*eval run/);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("is not offered to an agent that judges evals, and is to the rest", () => {
@@ -313,7 +313,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       what: "It skipped the tests",
     })) as { report: { id: string; investigation_task: string } };
 
-    const [row, ...more] = store.evals.reports({});
+    const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
     expect(row).toMatchObject({
       reporter: "external:t",
@@ -337,7 +337,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       kind: "suspicious",
       what: "A doubt",
     });
-    expect(store.evals.reports({})[0]).toMatchObject({
+    expect(store.evalReports.list({})[0]).toMatchObject({
       reporter: "external:t",
       status: "open",
     });
@@ -361,7 +361,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
         what: "x",
       }),
     ).rejects.toThrow(/eval run/);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("lists only the caller's own reports, with their verdicts", async () => {
@@ -375,8 +375,8 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       kind: "suspicious",
       what: "theirs",
     });
-    const mine = store.evals.reports({ reporter: "external:t" })[0];
-    store.evals.closeReports(mine?.id as string, {
+    const mine = store.evalReports.list({ reporter: "external:t" })[0];
+    store.evalReports.close(mine?.id as string, {
       verdict: "one-off",
       severity: null,
       summary: "Not again",
@@ -438,7 +438,7 @@ describe("the automatic trigger: the daily signal check", () => {
 
     const first = checkSignals(deps(day), day);
     expect(first).toHaveLength(1);
-    const [row, ...more] = store.evals.reports({});
+    const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
     expect(row).toMatchObject({
       target: "builder",
@@ -455,7 +455,7 @@ describe("the automatic trigger: the daily signal check", () => {
     expect(events).toEqual([]);
 
     expect(checkSignals(deps(day + 3_600_000), day + 3_600_000)).toEqual([]);
-    expect(store.evals.reports({})).toHaveLength(1);
+    expect(store.evalReports.list({})).toHaveLength(1);
   });
 
   it("opens nothing for one bad rating", () => {
@@ -465,7 +465,7 @@ describe("the automatic trigger: the daily signal check", () => {
     rate("t_b2", "good");
     const now = Date.now() + 3_600_000;
     expect(checkSignals(deps(now), now)).toEqual([]);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 });
 
@@ -478,7 +478,7 @@ describe("closing a report through close_report", () => {
     const first = setup("builder", [toolCall("report_behaviour", REPORT)]);
     tell("task:t_b1", "builder");
     await first.runner.runOnce();
-    const report = store.evals.reports({})[0];
+    const report = store.evalReports.list({})[0];
     expect(report?.status).toBe("investigating");
     const invId = report?.investigationTask as string;
 
@@ -503,7 +503,7 @@ describe("closing a report through close_report", () => {
       status: "investigating",
       investigation_task: invId,
     });
-    expect(store.evals.getReport(report?.id as string)).toMatchObject({
+    expect(store.evalReports.get(report?.id as string)).toMatchObject({
       status: "closed",
       verdict: "confirmed",
       severity: "medium",

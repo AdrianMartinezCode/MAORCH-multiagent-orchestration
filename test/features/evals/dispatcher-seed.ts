@@ -102,11 +102,11 @@ export function queue(...ids: string[]) {
   });
 }
 export const settings = (patch: object = {}) =>
-  store.evals.setLabellingSettings({ enabled: true, ...patch });
+  store.labelJobs.setSettings({ enabled: true, ...patch });
 export const tick = async () => (await mod()).labellingTick(deps(), Date.now());
 export const made = (by: "evals:label" | "evals:label-trial" = "evals:label") =>
   store.tasks.list({ requestedBy: by });
-export const jobs = () => store.evals.labelJobs();
+export const jobs = () => store.labelJobs.list();
 export function end(
   id: string,
   state: "completed" | "failed" | "canceled",
@@ -116,7 +116,7 @@ export function end(
   moveTask(store.tasks, id, state, { ...(error && { error }) });
 }
 export function human(taskId: string) {
-  store.evals.addLabel({
+  store.evalLabels.add({
     id: `l_${n++}`,
     taskId,
     rubric: "overall",
@@ -127,7 +127,7 @@ export function human(taskId: string) {
   });
 }
 export function holdOut(taskId: string) {
-  store.evals.createRun({
+  store.evalRuns.create({
     id: "e_h",
     target: "builder",
     suite: "holdout",

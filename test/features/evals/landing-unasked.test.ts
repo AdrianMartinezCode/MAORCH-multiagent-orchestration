@@ -122,7 +122,7 @@ const resultsOf = (fake: FakeModel) =>
 
 /** The run a proposal of `mixed` names as its evidence. */
 const storeRun = () =>
-  store.evals.createRun({
+  store.evalRuns.create({
     id: "e_1",
     target: "builder",
     suite: "regression",

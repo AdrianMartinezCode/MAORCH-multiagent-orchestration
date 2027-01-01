@@ -121,7 +121,7 @@ function seed() {
   });
   moveTask(store.tasks, "t_dry00001", "working");
   moveTask(store.tasks, "t_dry00001", "completed", { result: "done" });
-  store.evals.createRun({
+  store.evalRuns.create({
     id: "e_1",
     target: "builder",
     suite: "regression",
@@ -280,8 +280,8 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     });
     moveTask(store.tasks, "t_dry00002", "working");
     moveTask(store.tasks, "t_dry00002", "failed", { error: "tests failed" });
-    store.evals.createRun(runRow("e_live", "eval-lead"));
-    store.evals.createRun(runRow("e_other", "human"));
+    store.evalRuns.create(runRow("e_live", "eval-lead"));
+    store.evalRuns.create(runRow("e_other", "human"));
     liveRuns.set("e_live", () => stopped.push("e_live"));
     liveRuns.set("e_other", () => stopped.push("e_other"));
     setRunStarter((target, opts) => {
@@ -347,7 +347,7 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     expect(decisions("propose_change")).toEqual(["allow"]);
 
     // No behaviour proposal, so no row: the one new task lands the cases.
-    expect(store.evals.listProposals()).toEqual([]);
+    expect(store.evalProposals.list()).toEqual([]);
     const made = store.tasks.list().filter((t) => !t.id.startsWith("t_dry"));
     expect(made).toMatchObject([{ agent: "ops", requestedBy: "human" }]);
     const commit = /\b[0-9a-f]{40}\b/.exec(made[0]?.input ?? "")?.[0];
@@ -453,8 +453,8 @@ describe("a dry eval-review turn of eval-lead", () => {
     await runner.runOnce();
 
     // The reads and writes of the review ran; the batch asks.
-    expect(store.evals.findings({ target: "builder" })).toHaveLength(1);
-    expect(store.evals.getRun("e_1")?.conclusions).toBe("pass@1 is low");
+    expect(store.evalFindings.list({ target: "builder" })).toHaveLength(1);
+    expect(store.evalRuns.get("e_1")?.conclusions).toBe("pass@1 is low");
     const pending = store.approvals.pending();
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({
@@ -470,7 +470,7 @@ describe("a dry eval-review turn of eval-lead", () => {
     expect(asks).toHaveLength(1);
     expect(asks[0]?.action).toBe("propose_change");
     // Nothing is written before the grant.
-    expect(store.evals.listProposals()).toEqual([]);
+    expect(store.evalProposals.list()).toEqual([]);
     expect(store.tasks.list().map((t) => t.id)).toEqual(["t_dry00001"]);
     expect(sums()).toEqual({ tasks: { c: 0 }, runs: { c: 0 } });
 
@@ -481,7 +481,7 @@ describe("a dry eval-review turn of eval-lead", () => {
     );
     await runner.runOnce(); // the lead calls propose_change again
 
-    const proposals = store.evals.listProposals();
+    const proposals = store.evalProposals.list();
     expect(proposals).toHaveLength(2);
     expect(proposals.map((p) => p.status)).toEqual(["approved", "approved"]);
     expect(proposals.map((p) => p.beforeRun)).toEqual(["e_1", "e_1"]);

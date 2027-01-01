@@ -81,7 +81,7 @@ describe("the evals demo seed", () => {
     const path = join(dir, "agents.db");
     const store = new SqliteStore(path);
     seedEvals(store, path);
-    const reports = store.evals.reports({ limit: 50 });
+    const reports = store.evalReports.list({ limit: 50 });
     const statuses = new Set(reports.map((r) => r.status));
     expect([...statuses].sort()).toEqual(["closed", "investigating", "open"]);
     expect(

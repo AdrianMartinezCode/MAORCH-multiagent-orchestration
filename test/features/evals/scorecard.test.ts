@@ -488,7 +488,7 @@ describe("scorecardsView over a real store", () => {
     judge(store.evals, "t_4", "pass");
     rate(db, "t_2", "human", "bad");
     for (const [i, id] of ["t_1", "t_2", "t_3"].entries()) {
-      store.evals.addLabel({
+      store.evalLabels.add({
         id: `l_${i}`,
         taskId: id,
         rubric: "overall",

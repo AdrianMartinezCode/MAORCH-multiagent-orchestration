@@ -77,7 +77,7 @@ function judged(id: string, hour = 10, rubric = "overall") {
 }
 function job(taskId: string, state: "working" | "unsure" | "failed") {
   task(`t_label_${taskId}`, "evals:label");
-  store.evals.insertLabelJob({
+  store.labelJobs.insert({
     id: `lj_${taskId}`,
     taskId,
     rubric: "overall",
@@ -108,7 +108,7 @@ function oneOfEach() {
   job("t_working", "working");
   job("t_needs_human", "unsure");
   job("t_failed", "failed");
-  store.evals.addLabel({
+  store.evalLabels.add({
     id: "l_1",
     taskId: "t_labelled",
     rubric: "overall",
@@ -201,7 +201,7 @@ describe("PUT /api/evals/labelling/settings", () => {
         error: expect.any(String),
         field,
       });
-      expect(store.evals.labellingSettings()).toEqual(DEFAULTS);
+      expect(store.labelJobs.settings()).toEqual(DEFAULTS);
     },
   );
 

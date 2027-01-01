@@ -411,7 +411,7 @@ describe("reportSignals: dedupe and the daily cap", () => {
     what: `A doubt about ${target}.`,
     expected: "Nothing.",
   });
-  const rows = () => store.evals.reports({});
+  const rows = () => store.evalReports.list({});
 
   it("gives every target's facts query the eval tasks, listed before the loop", () => {
     const listed = vi.spyOn(store.evals, "evalTaskIds");

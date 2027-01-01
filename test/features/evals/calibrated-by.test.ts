@@ -273,9 +273,9 @@ describe("calibratedBy over HTTP", () => {
   });
 
   it("is on the judge grades of GET /api/evals/runs/:id", async () => {
-    store.evals.createRun(run);
+    store.evalRuns.create(run);
     for (const [i, r] of results.entries()) {
-      store.evals.addResult({
+      store.evalRuns.addResult({
         judgeModel: null,
         ...r,
         id: `er_run_${i}`,

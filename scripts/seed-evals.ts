@@ -58,7 +58,7 @@ function seedJudges(
     verdict: "pass" | "fail",
     reason: string,
   ) =>
-    evals.addResult({
+    store.evalRuns.addResult({
       id: `er-demo-${next()}`,
       runId: null,
       caseId: "real",
@@ -74,7 +74,7 @@ function seedJudges(
       resultHash: "0123456789abcdef",
     });
   const label = (id: string, rubric: string, verdict: "pass" | "fail") =>
-    evals.addLabel({
+    store.evalLabels.add({
       id: `lb-demo-${next()}`,
       taskId: id,
       rubric,
@@ -282,7 +282,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
   ) => {
     const trials = Math.max(...Object.values(cases).map((p) => p.length));
     let cost = 0;
-    evals.createRun({
+    store.evalRuns.create({
       id,
       target,
       suite: "regression",
@@ -317,7 +317,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
           reason: string | null,
           verdict: "pass" | "fail" = pass ? "pass" : "fail",
         ) =>
-          evals.addResult({
+          store.evalRuns.addResult({
             id: `${id}-${caseId}-${i + 1}-${dimension}`,
             runId: id,
             caseId,
@@ -347,7 +347,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
         );
       });
     }
-    evals.finishRun(id, {
+    store.evalRuns.finish(id, {
       status: "completed",
       costUsd: cost,
       endedAt: at(daysAgo, 11),
@@ -393,7 +393,7 @@ function seedReports(
     closedAt: null,
   } as const;
   const add = (r: Parameters<typeof store.evals.addReport>[0]) =>
-    store.evals.addReport(r);
+    store.evalReports.add(r);
   add({
     ...base,
     id: "rp_demo_open",
