@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { main } from "../src/main/cli-main.ts";
+import { addRevision } from "./support/plans.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 
 let root: string;
@@ -70,7 +71,7 @@ describe("cli", () => {
   it("log shows a denied action with its rule and a turn's final text", async () => {
     const sent = await cli("send", "planner", "go", "--thread", "t");
     const messageId = sent.out[0]?.split(" ")[0] ?? "";
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     store.audit({
       agent: "planner",
       action: "send_message",
@@ -79,12 +80,15 @@ describe("cli", () => {
       rule: "can_message/2",
       messageId,
     });
-    store.saveTurn({
-      messageId,
-      agent: "planner",
-      outputText: "Final: queues wait",
-      toolCalls: [],
-    });
+    store.turns.save(
+      {
+        messageId,
+        agent: "planner",
+        outputText: "Final: queues wait",
+        toolCalls: [],
+      },
+      [],
+    );
     store.close();
 
     const { out } = await cli("log");
@@ -104,7 +108,7 @@ describe("cli", () => {
   it("lists, approves and rejects approvals; log marks the ask with ?", async () => {
     const sent = await cli("send", "planner", "go");
     const messageId = sent.out[0]?.split(" ")[0] ?? "";
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     const request = (command: string) =>
       requestApproval(store.approvals, {
         agent: "planner",
@@ -188,8 +192,9 @@ describe("cli", () => {
     });
 
     function storePlan() {
-      const store = new SqliteStore(db);
-      store.plans.revise(
+      const store = new SqliteDatabase(db);
+      addRevision(
+        store.plans,
         "task-1",
         "adaptive-change",
         {
@@ -201,7 +206,8 @@ describe("cli", () => {
         },
         { approval: "pending" },
       );
-      store.plans.revise(
+      addRevision(
+        store.plans,
         "task-1",
         "adaptive-change",
         {

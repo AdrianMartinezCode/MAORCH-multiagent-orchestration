@@ -13,27 +13,30 @@ import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  defaultClaudeConfigDir,
-  fsClaudeNotes,
-} from "../src/features/memory/adapters/out/fs/claude-fs.ts";
-import { NO_PROJECT, runMemoryTool } from "../src/features/memory/app/act.ts";
-import {
-  bindClaudeNotes,
-  recallClaude,
-} from "../src/features/memory/app/claude.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
-import { memoryOverview } from "../src/features/memory/app/overview.ts";
-import {
   MEMORY_TOOLS,
   toMemoryAction,
-} from "../src/features/memory/app/tools.ts";
+} from "../src/features/memory/adapters/in/turn/memory.tools.ts";
+import {
+  ClaudePersonalNotesReader,
+  defaultClaudeConfigDir,
+} from "../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import { NoProjectError } from "../src/features/memory/domain/errors/no-project.error.ts";
 import {
   checkClaudeTopic,
   encodeProjectPath,
   parseIndex,
-} from "../src/features/memory/domain/claude.ts";
-import type { Store } from "../src/ports/store/store.ts";
+} from "../src/features/memory/domain/model/personal-notes.ts";
+import type { Repositories } from "../src/main/repositories.ts";
+import {
+  memoryDir,
+  memoryOverview,
+  projectKey,
+  recallClaude,
+  runMemoryTool,
+  writeTopic,
+} from "./support/memory.ts";
+
+const NO_PROJECT = new NoProjectError().message;
 
 let root: string;
 let cfg: string;
@@ -131,7 +134,7 @@ describe("claude reader", () => {
       "a.md": `${front("Testing", "How tests run", "feedback")}Run pnpm test.\n`,
       "b.md": `${front("Other", "Something", "bogus")}Body b.\n`,
     });
-    const src = fsClaudeNotes(cfg);
+    const src = new ClaudePersonalNotesReader(cfg);
     expect(src.projectsDir).toBe(join(cfg, "projects"));
     const r = src.notesFor(REPO);
     expect(r.exists).toBe(true);
@@ -158,7 +161,7 @@ describe("claude reader", () => {
       "bad.md": "---\nname: [oops\ndescription: x: y: z\n---\nbody here\n",
     });
     mkdirSync(join(notesDir(REPO), "folder.md"));
-    const r = fsClaudeNotes(cfg).notesFor(REPO);
+    const r = new ClaudePersonalNotesReader(cfg).notesFor(REPO);
     expect(r.notes.map((n) => [n.file, n.name, n.description, n.type])).toEqual(
       [
         ["bad.md", "bad", "", null],
@@ -170,7 +173,7 @@ describe("claude reader", () => {
   });
 
   it("reports a missing folder as empty without throwing", () => {
-    const r = fsClaudeNotes(cfg).notesFor("/h/none");
+    const r = new ClaudePersonalNotesReader(cfg).notesFor("/h/none");
     expect(r).toMatchObject({ exists: false, index: [], notes: [] });
   });
 });
@@ -199,7 +202,7 @@ describe("memory overview", () => {
     const orphan = join(memoryDir(mem, "b"), "projects", "orphan");
     topic(orphan, "lonely");
     claude(X, { "a.md": `${front("A", "about a", "user")}x\n` });
-    bindClaudeNotes(fsClaudeNotes(cfg));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", cfg);
     return key;
   }
 
@@ -240,7 +243,7 @@ describe("memory overview", () => {
     fixture();
     claude(REPO, { "MEMORY.md": "- [A](a.md) — h\n", "a.md": "text\n" });
     const before = snapshot(root);
-    const src = fsClaudeNotes(cfg);
+    const src = new ClaudePersonalNotesReader(cfg);
     src.notesFor(REPO);
     src.notesFor("/h/none");
     memoryOverview({ root: mem, agents, repos: [REPO, Y, "/h/none"] });
@@ -257,7 +260,7 @@ describe("recall with scope claude", () => {
       "a.md": `${front("Testing", "How tests run", "feedback")}Use pnpm, not npm.\n`,
       "b.md": `${front("B", "Other", "user")}Body b.\n`,
     });
-    bindClaudeNotes(fsClaudeNotes(cfg));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", cfg);
   });
 
   it("is parsed as a recall action and shown to the gate as [recall, claude]", () => {
@@ -303,7 +306,7 @@ describe("recall with scope claude", () => {
   it("runs through the memory tool for the turn's project, and says so when there is none", () => {
     const ctx = (workspace?: string) => ({
       spec: { id: "coder", ...(workspace && { workspace }) },
-      store: { tasks: { ofThread: () => null } } as unknown as Store,
+      store: { tasks: { ofThread: () => null } } as unknown as Repositories,
       thread: "t-main",
       memoryRoot: mem,
     });

@@ -1,16 +1,54 @@
 // What a thread's list row shows beyond its messages: cost, budget, who is
 // working, what waits on the human and whether it failed (ui redesign, step 3).
 import type Database from "better-sqlite3";
-import type { ThreadStats } from "../../../../core/message/domain/model/thread.ts";
+import {
+  combinedCost,
+  type FailedMessage,
+  type FinishedMessage,
+  type ThreadStats,
+  threadFailed,
+  threadStopped,
+} from "../../../../core/message/domain/model/thread.ts";
+import type { Task } from "../../../../core/task/domain/model/task.ts";
 
 const marks = (ids: readonly string[]) => ids.map(() => "?").join(", ");
 
+/** What the domain decides `failed` and `cancelled` from, and what costs add up. */
+type Collected = Omit<ThreadStats, "failed" | "cancelled" | "costUsd"> & {
+  failed: boolean;
+  turnCost: number;
+  taskCost: number;
+  taskStates: Task["state"][];
+  failures: FailedMessage[];
+  finished: FinishedMessage[];
+};
+
+const failedRows = (db: Database.Database, ids: readonly string[]) =>
+  db
+    .prepare(
+      `SELECT thread, seq, to_agent AS "to", last_error AS lastError,
+              updated_at AS updatedAt
+       FROM messages
+       WHERE thread IN (${marks(ids)}) AND status = 'failed'`,
+    )
+    .all(...ids) as (FailedMessage & { thread: string })[];
+
 /**
- * What a thread cost: its turns' sum or its tasks' sum, whichever is larger,
- * never both (ADR 0115). Metrics uses it too, so the two screens agree.
+ * The done messages that can clear a failed one: those after the first failure
+ * of their thread. A thread with no failure gives none. `CROSS JOIN` keeps the
+ * order, so each thread is read through its index.
  */
-export const combinedCost = (turnCost: number, taskCost: number): number =>
-  Math.max(turnCost, taskCost);
+const finishedRows = (db: Database.Database, ids: readonly string[]) =>
+  db
+    .prepare(
+      `SELECT d.thread, d.seq, d.to_agent AS "to", d.created_at AS createdAt
+       FROM (SELECT thread, min(seq) AS seq FROM messages
+             WHERE thread IN (${marks(ids)}) AND status = 'failed'
+             GROUP BY thread) f
+       CROSS JOIN messages d ON d.thread = f.thread AND d.seq > f.seq
+       WHERE d.status = 'done'`,
+    )
+    .all(...ids) as (FinishedMessage & { thread: string })[];
 
 function turnRows(db: Database.Database, ids: readonly string[]) {
   return db
@@ -34,10 +72,7 @@ export function threadStats(
 ): Map<string, ThreadStats> {
   const out = new Map<string, ThreadStats>();
   if (ids.length === 0) return out;
-  const stats = new Map<
-    string,
-    ThreadStats & { turnCost: number; taskCost: number }
-  >();
+  const stats = new Map<string, Collected>();
   for (const id of ids) {
     stats.set(id, {
       activeAgents: [],
@@ -45,6 +80,9 @@ export function threadStats(
       failed: false,
       turnCost: 0,
       taskCost: 0,
+      taskStates: [],
+      failures: [],
+      finished: [],
     });
   }
   const at = (thread: string) => stats.get(thread);
@@ -66,7 +104,7 @@ export function threadStats(
     )
     .all(...ids) as {
     thread: string;
-    state: string;
+    state: Task["state"];
     cost_usd: number;
     budget_usd: number | null;
   }[];
@@ -75,7 +113,7 @@ export function threadStats(
     if (!s) continue;
     s.taskCost += k.cost_usd;
     if (k.budget_usd !== null) s.budgetUsd = (s.budgetUsd ?? 0) + k.budget_usd;
-    if (k.state === "failed") s.failed = true;
+    s.taskStates.push(k.state);
   }
 
   const active = db
@@ -107,25 +145,22 @@ export function threadStats(
     if (s) s.needsYou = r.n;
   }
 
-  const dead = db
-    .prepare(
-      `SELECT DISTINCT d.thread FROM messages d
-       WHERE d.thread IN (${marks(ids)}) AND d.status = 'failed'
-         AND NOT EXISTS (
-           SELECT 1 FROM messages later
-           WHERE later.thread = d.thread AND later.to_agent = d.to_agent
-             AND later.status = 'done' AND later.seq > d.seq)`,
-    )
-    .all(...ids) as { thread: string }[];
-  for (const r of dead) {
-    const s = at(r.thread);
-    if (s) s.failed = true;
+  for (const { thread, ...message } of failedRows(db, ids)) {
+    at(thread)?.failures.push(message);
+  }
+  for (const { thread, ...message } of finishedRows(db, ids)) {
+    at(thread)?.finished.push(message);
   }
 
   for (const [id, s] of stats) {
-    const { turnCost, taskCost, ...rest } = s;
+    const { turnCost, taskCost, taskStates, failures, finished, ...rest } = s;
     const cost = combinedCost(turnCost, taskCost);
-    out.set(id, { ...rest, ...(cost > 0 && { costUsd: cost }) });
+    out.set(id, {
+      ...rest,
+      failed: threadFailed(taskStates, failures, finished),
+      ...(threadStopped(failures, finished) && { cancelled: true }),
+      ...(cost > 0 && { costUsd: cost }),
+    });
   }
   return out;
 }

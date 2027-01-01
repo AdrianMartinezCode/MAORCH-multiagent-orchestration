@@ -1,0 +1,187 @@
+// What the stack builds next: the models, the Prolog engine, and the use cases
+// that the HTTP server, the dispatcher and the background work share.
+
+import { join } from "node:path";
+import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.ts";
+import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
+import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
+import { approvalModule } from "./approval.module.ts";
+import { prologDeps } from "./deps.ts";
+import { cancellingModule } from "./engine.module.ts";
+import { featureUseCases } from "./features.ts";
+import { gateModule } from "./gate.module.ts";
+import { threadReadsModule } from "./message.module.ts";
+import { modelCatalogOf } from "./model.module.ts";
+import { questionModule } from "./question.module.ts";
+import type { StackOptions } from "./stack.ts";
+import type { StackCore } from "./stack-core.ts";
+import { subscriptionModule } from "./subscription.module.ts";
+import { taskModule } from "./task.module.ts";
+import { decideToolUseModule, toolCallModule } from "./tool-call.module.ts";
+import { workflowModule } from "./workflow.module.ts";
+import { keptAfterTimeoutModule } from "./worktree.module.ts";
+
+export type StackServices = Awaited<ReturnType<typeof stackServices>>;
+
+export async function stackServices(core: StackCore, opts: StackOptions) {
+  const { store, agentsDir } = opts;
+  const {
+    clock,
+    ids,
+    events,
+    reads,
+    message,
+    externalCallers,
+    lifecycle,
+    listLoadableRoots,
+    pluginRoots,
+    entities,
+    cancels,
+  } = core;
+  const workspace = new GitWorkspaceGateway();
+  let { catalog, models } = opts;
+  if (!models) {
+    catalog ??= modelCatalogOf(opts.modelsConfig, clock, opts.env);
+    models = catalog;
+  }
+  const rulesDir =
+    opts.rulesDir ?? join(entities.projectRoot.serverRoot, "rules");
+  const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
+    engine: await PrologEngine.start(),
+    rulesDir,
+    agentsDir,
+    plugins: pluginRoots,
+    granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
+    // Read on each decision, so a changed setting applies to the next one (ADR 0153).
+    traceMode: (agent) =>
+      TraceSettings.modeFor(store.traceSettings.get(), agent),
+  });
+  const tasks = {
+    ...taskModule({
+      lifecycle,
+      store,
+      ...gateModule({ gate, store }),
+      listAgents: entities.agents.list,
+      resolveTaskTarget: entities.agents.resolveTaskTarget,
+      findAgent: entities.agents.find,
+      projectRoot: entities.projectRoot,
+      workspace,
+      clock,
+      ids,
+      events,
+    }),
+    ...questionModule({
+      store,
+      reads,
+      events,
+      clock,
+      message,
+      externalCallers,
+    }),
+    ...cancellingModule({ ...lifecycle, store, cancels, events }),
+  };
+  const approvals = approvalModule({
+    store,
+    reads,
+    events,
+    clock,
+    ids,
+    message,
+    externalCallers,
+  });
+  const toolUse = decideToolUseModule({
+    store,
+    gate,
+    approvals,
+    tasks,
+    events,
+  });
+  const subscriptions = subscriptionModule({
+    findTaskChain: tasks.findTaskChain,
+    store,
+    clock,
+    checkAgentExists: entities.agents.exists,
+    createTask: tasks.createTask,
+    getLatestCursor: tasks.getLatestCursor,
+    listTasks: tasks.listTasks,
+    listPendingApprovals: approvals.listPending,
+    listPendingQuestions: tasks.listPendingQuestions,
+  });
+  const worktreesDir =
+    opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
+  const features = featureUseCases({
+    store,
+    ...entities,
+    clock,
+    ids,
+    events,
+    findTaskChain: tasks.findTaskChain,
+    findThreadTask: tasks.findThreadTask,
+    listRecentTasks: tasks.listRecentTasks,
+    listSubtasks: tasks.listSubtasks,
+    listTaskEventsOfType: tasks.listTaskEventsOfType,
+    recordTaskEvent: tasks.recordTaskEvent,
+    listTasks: tasks.listTasks,
+    applyTaskChanges: lifecycle.applyTaskChanges,
+    announceEndedThreads: lifecycle.announceEndedThreads,
+    getTask: tasks.getTask,
+    createTask: tasks.createTask,
+    chargeTask: tasks.chargeTask,
+    listLatestTaskEvents: tasks.listLatestTaskEvents,
+    listPendingApprovals: approvals.listPending,
+    grantApproval: approvals.grant,
+    listRejectedApprovals: approvals.listRejected,
+    reactionReader: opts.reactionReader,
+    noteReviewer: opts.noteReviewer,
+    ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
+    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
+    ...(listLoadableRoots && { listLoadableRoots }),
+    cancelTask: tasks.cancelTask,
+    waitForTask: tasks.waitForTask,
+    sendMessage: lifecycle.sendMessage,
+    findMessage: message.findMessage,
+    gate,
+    worktreesDir,
+    parallel: opts.parallel,
+  });
+  // One for the runners' turns and the server's `/mcp`.
+  const toolCalls = toolCallModule({
+    features,
+    tasks,
+    gate,
+    auditLog: store,
+    approvals,
+    ...entities,
+    ids,
+    clock,
+    events,
+  });
+  const workflowViews = workflowModule({
+    listSubtasks: tasks.listSubtasks,
+    store,
+    workflows: entities.workflows,
+    agentsDir,
+  });
+  const threadReads = threadReadsModule(store);
+  const kept = keptAfterTimeoutModule(tasks);
+  return {
+    catalog,
+    models,
+    rulesDir,
+    gate,
+    reachReader,
+    explainedPolicy,
+    ruleReader,
+    tasks,
+    approvals,
+    toolUse,
+    toolCalls,
+    subscriptions,
+    worktreesDir,
+    features,
+    workflowViews,
+    threadReads,
+    kept,
+  };
+}

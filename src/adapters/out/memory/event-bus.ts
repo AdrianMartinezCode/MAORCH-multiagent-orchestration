@@ -1,11 +1,18 @@
-import type { LiveEvent, LiveEventBody } from "../../../core/domain/events.ts";
-import type { EventPublisher, LiveListener } from "../../../ports/events.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import type {
+  EventSubscriber,
+  LiveListener,
+} from "../../../core/shared/event.subscriber.ts";
+import type {
+  LiveEvent,
+  LiveEventBody,
+} from "../../../core/shared/live-event.ts";
 
 /** In-process fan-out of live events. A throwing listener never breaks the emitter. */
-export class EventBus implements EventPublisher {
+export class EventBus implements EventPublisher, EventSubscriber {
   private readonly listeners = new Set<LiveListener>();
 
-  emit(body: LiveEventBody): void {
+  publish(body: LiveEventBody): void {
     const event = { ...body, at: new Date().toISOString() } as LiveEvent;
     for (const listener of this.listeners) {
       try {

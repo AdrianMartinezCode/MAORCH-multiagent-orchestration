@@ -3,10 +3,10 @@
 // The switch stays off, so the sandbox starts no labeller turn of its own.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { loadRubrics } from "../src/features/evals/adapters/out/fs/rubrics.ts";
-import { splitOf } from "../src/features/evals/domain/judge.ts";
-import type { LabelJob } from "../src/features/evals/ports/store.ts";
+import { splitOf } from "../src/features/evals/domain/model/judge.ts";
+import type { LabelJob } from "../src/features/evals/domain/model/label-job.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 import { JUDGE_MODEL, SHA_OVERALL } from "./seed-evals.ts";
 
@@ -17,8 +17,8 @@ const MODEL = "claude-opus-5-5";
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
-export function seedLabelling(store: SqliteStore): void {
-  const evals = store.evals;
+export function seedLabelling(store: SqliteDatabase): void {
+  const evals = store;
   const tasks = store.tasks;
   // The labeller's label counts only against the rubric as it is now.
   const sha = loadRubrics(REPO).rubrics.get("overall")?.sha;
@@ -28,7 +28,7 @@ export function seedLabelling(store: SqliteStore): void {
   /** A newer judge answer, which also puts the item at the top of its section. */
   const judge = (taskId: string, verdict: "pass" | "fail", minutes: number) => {
     n += 1;
-    evals.addResult({
+    store.evalRuns.addResult({
       id: `er-demo-lb-${n}`,
       runId: null,
       caseId: "real",
@@ -66,7 +66,7 @@ export function seedLabelling(store: SqliteStore): void {
   ) => {
     const { cost = 0.07, ...rest } = o;
     n += 1;
-    evals.insertLabelJob({
+    store.labelJobs.insert({
       id: `lj-demo-${n}`,
       taskId,
       rubric: "overall",
@@ -91,7 +91,7 @@ export function seedLabelling(store: SqliteStore): void {
     minutes: number,
   ) => {
     n += 1;
-    evals.addLabel({
+    store.evalLabels.add({
       id: `lb-demo-lb-${n}`,
       taskId,
       rubric: "overall",
@@ -115,13 +115,15 @@ export function seedLabelling(store: SqliteStore): void {
 
   // Judged tasks nobody has labelled yet; the rest of them stay queued.
   const taken = new Set(
-    evals
-      .labels("overall")
+    evals.evalLabels
+      .list("overall")
       .filter((l) => !l.by.startsWith("feedback:"))
       .map((l) => l.taskId),
   );
   const free = [
-    ...new Set(evals.judgedItems({ rubric: "overall" }).map((j) => j.taskId)),
+    ...new Set(
+      store.judgedItems.items({ rubric: "overall" }).map((j) => j.taskId),
+    ),
   ].filter((id) => !taken.has(id));
   const [unsure, broke, running, agreed, against, overruled] = free;
 
@@ -178,7 +180,7 @@ export function seedLabelling(store: SqliteStore): void {
 
   // A task of a held-out run: the labeller is never given it.
   const run = "run-demo-holdout";
-  evals.createRun({
+  store.evalRuns.create({
     id: run,
     target: "architect",
     suite: "holdout",
@@ -204,7 +206,7 @@ export function seedLabelling(store: SqliteStore): void {
   moveTask(tasks, held.id, "working");
   moveTask(tasks, held.id, "completed", { result: "Done." });
   // Its trial row: a task of a run stays out of the scorecards.
-  evals.addResult({
+  store.evalRuns.addResult({
     id: `${run}-trial`,
     runId: run,
     caseId: "held-out",

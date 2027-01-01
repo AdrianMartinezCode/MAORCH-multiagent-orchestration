@@ -10,7 +10,7 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import type { Action } from "../src/core/gate/domain/model/action.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import type { PluginsSpec } from "../src/features/plugins/app/field.ts";
+import type { PluginsSpec } from "../src/features/plugins/domain/model/manages-plugins.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import { prolog } from "./prolog.ts";
 

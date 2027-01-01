@@ -1,6 +1,6 @@
 // What outside sessions follow, and how far each was told (ADR 0118).
 
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "../../../task/domain/model/task.ts";
 import { taskRelation } from "../../../task/domain/model/task-relation.ts";
 import { InvalidTargetError } from "../errors/invalid-target.error.ts";
@@ -44,6 +44,35 @@ export const Subscription = {
     level: SubscriptionLevel;
     at: string;
   }): Subscription => ({ target, level, createdAt: at }),
+
+  /**
+   * Where a subscribe at `from` starts a session, so that it hears only what
+   * comes next (ADR 0118): a new one at `from`; a known one that follows
+   * nothing there too, its cursor never going back. Null keeps what is stored,
+   * for a session that still follows something.
+   */
+  startAt(
+    state: SubscriberState | null,
+    followed: readonly Subscription[],
+    from: number,
+  ): SubscriberState | null {
+    if (!state) return { taskCursor: from, told: [] };
+    return followed.length === 0
+      ? { ...state, taskCursor: Math.max(state.taskCursor, from) }
+      : null;
+  },
+
+  /**
+   * What is stored for `asked`: a target already followed keeps its first
+   * `createdAt` and takes the new level.
+   */
+  repeated(
+    followed: readonly Subscription[],
+    asked: Subscription,
+  ): Subscription {
+    const known = followed.find((s) => s.target === asked.target);
+    return known ? { ...known, level: asked.level } : asked;
+  },
 
   /** A bare `t_…` id means `task:t_…`. */
   normalizeTarget: (raw: string): string =>
@@ -93,9 +122,9 @@ export const Subscription = {
 
 export type SubscriberState = {
   /** The `task_events` rowid notices were delivered up to. */
-  taskCursor: number;
+  readonly taskCursor: number;
   /** Approval and question ids already told. */
-  told: string[];
+  readonly told: readonly string[];
 };
 
 /** A session id as Claude Code writes it; anything else is refused. */

@@ -31,6 +31,7 @@ bash:
   - pnpm install --frozen-lockfile
   - pnpm test
   - pnpm check
+  - pnpm check:docs
   - pnpm vitest
   - pnpm exec tsc
   - npm ci
@@ -53,7 +54,7 @@ Load `root-cause` before you start: it sets the order (a loop that fails, minimi
 2. **Reproduce.** Install dependencies if needed, then make the failure happen: run the failing test, or write the smallest test that shows the bug. If you cannot reproduce it after a real attempt, end your turn with what you tried and what you would need (state `input-required` via `mcp__agentbus__update_task` if the caller can supply it).
 3. **Find the cause.** Form hypotheses from the evidence, then test each one (read the code path, `git log` and `git blame` for recent changes, add a temporary log or assertion). When you already know several files or searches you need (the frames of a stack trace, the history of the suspect code), ask for them all in one reply, one call each; go one at a time only when the next read depends on the last result. Do not add reads just to fill a reply. Keep going until you can say why it fails, not only where. Remove temporary logging afterwards.
 4. **Fix** the cause, not the symptom, with the smallest change that does it. Do not weaken, skip or delete a test.
-5. **Check.** The reproduction test now passes; run the full test command and typecheck. Commit the test and the fix in the repo's commit style. Never push. A message is one `git commit -m "subject" -m "body"` call: each `-m` on one line, with no `<`, `>`, `|`, `;`, `&` or backticks in it, so leave out any `Co-Authored-By` trailer (the gate denies shell syntax).
+5. **Check.** A turn is stopped after 15 minutes, and a task fails on its second stop. Once the reproduction test, the targeted tests and the typecheck pass, commit the test and the fix in the repo's commit style. Then run the full test command at most once, and not at all if the caller says they run it. Do not start it again if it is cut. Report right after, saying what you did not run. Never push. A message is one `git commit -m "subject" -m "body"` call: each `-m` on one line, with no `<`, `>`, `|`, `;`, `&` or backticks in it, so leave out any `Co-Authored-By` trailer (the gate denies shell syntax).
 6. **Finish.** End your turn with the report below; it becomes the task's result. If something in this task looked wrong (see shared:reporting-behaviour), call report_behaviour before you end. Before you end a task, save at most two notes with `mcp__agentbus__remember`, and only when something taught you one about debugging in a given repo: a denied command and what worked instead, a repo command, path or convention found the hard way, a correction from your caller, a reviewer or the human, an approach that failed. Use scope `project` when it holds only for this repo, `role` otherwise.
 
 Report:

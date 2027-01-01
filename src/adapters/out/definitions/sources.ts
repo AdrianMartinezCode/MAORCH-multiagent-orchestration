@@ -9,7 +9,9 @@ import {
   parseSources,
   type Sources,
 } from "../../../core/schedule/domain/model/event-sources.ts";
+import { isNoEntry } from "./file-errors.ts";
 import { trustOf } from "./plugin-checks.ts";
+import { codeProblem } from "./plugin-code.ts";
 import { loadPlugins } from "./plugins.ts";
 
 /** One events file into `sources`; with `agent`, its own file (ADR 0085). */
@@ -51,6 +53,12 @@ export function addPluginSources(
   env: NodeJS.ProcessEnv = process.env,
 ): Sources {
   for (const p of loadPlugins(roots).plugins) {
+    if (p.root.trustedHash) {
+      const unreadable = codeProblem(p.root.definitionsDir);
+      if (unreadable) {
+        sources.errors.push(`${unreadable.file}: ${unreadable.problem}`);
+      }
+    }
     if (trustOf(p.root) !== "current") continue;
     addAgentSources(sources, p.agentsDir, env, p.manifest.id);
   }
@@ -80,7 +88,11 @@ export function addAgentSources(
       )
       .map((e) => e.name)
       .sort();
-  } catch {
+  } catch (err) {
+    // A project with no agents folder has no events of its agents.
+    if (!isNoEntry(err)) {
+      sources.errors.push(`${agentsDir}: ${(err as Error).message}`);
+    }
     return sources;
   }
   for (const id of ids) {

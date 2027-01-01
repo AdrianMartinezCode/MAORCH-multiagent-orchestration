@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { Task } from "../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
@@ -32,7 +32,7 @@ const AUTH = { authorization: "Bearer t" };
 const check = golden(join(import.meta.dirname, "store-golden.json"));
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 /** What the URLs of one route need to know about the seeded data. */
@@ -288,7 +288,7 @@ beforeAll(async () => {
     ],
     { cwd: root, stdio: "pipe", timeout: 90_000 },
   );
-  store = new SqliteStore(db);
+  store = new SqliteDatabase(db);
   app = createApp({
     ids: systemIds,
     clock: systemClock,

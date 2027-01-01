@@ -1,10 +1,21 @@
 import { readFileSync } from "node:fs";
+import { ModelsConfigError } from "../../../core/model/domain/errors/models-config.error.ts";
 import {
   type ModelsConfig,
   parseModelsConfig,
-} from "../../../core/domain/models/config.ts";
+} from "../../../core/model/domain/model/models-config.ts";
 
 /** Reads and checks `config/models.json` (ADR 0062). */
 export function loadModelsConfig(path = "config/models.json"): ModelsConfig {
-  return parseModelsConfig(JSON.parse(readFileSync(path, "utf8")), path);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch (err) {
+    throw new ModelsConfigError(
+      path,
+      "(root)",
+      `cannot be read: ${(err as Error).message}`,
+    );
+  }
+  return parseModelsConfig(raw, path);
 }

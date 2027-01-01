@@ -13,9 +13,9 @@ import type { FsAgentFolderReader } from "../src/adapters/out/definitions/fs-age
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { systemMessage } from "../src/core/app/context.ts";
-import { renderRouter } from "../src/core/domain/workflows/router.ts";
+import { systemMessage } from "../src/core/engine/turn-context.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");

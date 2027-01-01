@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  cohenKappa,
-  confusion,
-  pairedDiff,
   passHatK,
-  type Verdict,
   wilson,
-} from "../../../src/features/evals/domain/stats.ts";
+} from "../../../src/features/evals/domain/model/stats.ts";
 
 describe("wilson", () => {
   it("is null with no trials", () => {
@@ -72,67 +68,5 @@ describe("passHatK", () => {
   it("is null when no case has k trials", () => {
     expect(passHatK([{ n: 1, c: 1 }], 2)).toBeNull();
     expect(passHatK([], 1)).toBeNull();
-  });
-});
-
-describe("confusion", () => {
-  it("counts pass as the positive class and drops unknown pairs", () => {
-    const row = (judge: Verdict, label: Verdict, times = 1) =>
-      Array.from({ length: times }, () => ({ judge, label }));
-    const c = confusion([
-      ...row("pass", "pass", 3),
-      ...row("fail", "pass"),
-      ...row("fail", "fail", 2),
-      ...row("pass", "fail", 2),
-      ...row("unknown", "pass"),
-    ]);
-    expect(c).toMatchObject({ tp: 3, fn: 1, tn: 2, fp: 2 });
-    expect(c.tpr).toBe(0.75);
-    expect(c.tnr).toBe(0.5);
-  });
-
-  it("gives a null ratio when its denominator is 0", () => {
-    const c = confusion([{ judge: "pass", label: "pass" }]);
-    expect(c.tpr).toBe(1);
-    expect(c.tnr).toBeNull();
-  });
-});
-
-describe("cohenKappa", () => {
-  const verdict = (c: string | undefined): Verdict =>
-    c === "p" ? "pass" : "fail";
-  const pairs = (a: string, b: string) =>
-    [...a].map((x, i) => ({ a: verdict(x), b: verdict(b[i]) }));
-
-  it("is 1 for perfect agreement", () => {
-    expect(cohenKappa(pairs("ppff", "ppff"))).toBe(1);
-  });
-
-  it("is 0 for agreement by chance", () => {
-    expect(cohenKappa(pairs("ppff", "pfpf"))).toBeCloseTo(0, 9);
-  });
-
-  it("is null with no pairs, and ignores unknown", () => {
-    expect(cohenKappa([])).toBeNull();
-    expect(cohenKappa([{ a: "unknown", b: "pass" }])).toBeNull();
-  });
-});
-
-describe("pairedDiff", () => {
-  it("gives the mean and an interval around it", () => {
-    const d = pairedDiff([0, 0, 1, 1].map((before) => ({ before, after: 1 })));
-    expect(d?.n).toBe(4);
-    expect(d?.mean).toBe(0.5);
-    expect(d?.low).toBeLessThan(0.5);
-    expect(d?.high).toBeGreaterThan(0.5);
-  });
-
-  it("has no spread for one pair", () => {
-    const d = pairedDiff([{ before: 0, after: 1 }]);
-    expect(d).toEqual({ n: 1, mean: 1, low: 1, high: 1 });
-  });
-
-  it("is null with no pairs", () => {
-    expect(pairedDiff([])).toBeNull();
   });
 });

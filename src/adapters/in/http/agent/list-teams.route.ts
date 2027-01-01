@@ -1,8 +1,6 @@
 import type { Hono } from "hono";
-import type { LoadTeamsPort } from "../../../../core/agent/ports/in/load-teams.port.ts";
-import { LoadTeamsQuery } from "../../../../core/agent/queries/load-teams/load-teams.query.ts";
-import type { EntityDeps } from "../../../../core/app/act.ts";
-import { attachedNames } from "../../../../core/domain/workflows/listing.ts";
+import type { ListTeamOverviewsPort } from "../../../../core/engine/list-team-overviews/list-team-overviews.port.ts";
+import { ListTeamOverviewsQuery } from "../../../../core/engine/list-team-overviews/list-team-overviews.query.ts";
 import { teamResponse } from "./team.response.ts";
 
 /**
@@ -11,18 +9,13 @@ import { teamResponse } from "./team.response.ts";
  */
 export function listTeamsRoute(
   app: Hono,
-  deps: {
-    loadTeams: LoadTeamsPort;
-    workflows: Pick<EntityDeps["workflows"], "workflows">;
-  },
+  listTeamOverviews: ListTeamOverviewsPort,
 ): void {
-  app.get("/api/teams", (c) => {
-    const { teams } = deps.loadTeams.execute(new LoadTeamsQuery());
-    const listing = deps.workflows.workflows();
-    return c.json(
-      teams.map((team) =>
-        teamResponse(team, attachedNames(listing, [`team:${team.id}`])),
-      ),
-    );
-  });
+  app.get("/api/teams", (c) =>
+    c.json(
+      listTeamOverviews
+        .execute(new ListTeamOverviewsQuery())
+        .map(({ team, workflows }) => teamResponse(team, workflows)),
+    ),
+  );
 }

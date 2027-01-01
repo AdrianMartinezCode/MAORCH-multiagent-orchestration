@@ -7,10 +7,7 @@ import type {
   ChainContext,
   ChainState,
   Interceptor,
-} from "../core/app/chain/types.ts";
-import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
-import type { Caller } from "../core/domain/caller.ts";
-import type { ToolCall } from "../core/domain/tool.ts";
+} from "../core/engine/tool-call/interceptor.ts";
 import type { FeatureAction } from "../core/gate/domain/model/action.ts";
 import type {
   PlValue,
@@ -18,11 +15,37 @@ import type {
 } from "../core/gate/domain/model/fact.ts";
 import type { GateInput } from "../core/gate/domain/model/gate-input.ts";
 import type { GateResult } from "../core/gate/domain/model/gate-result.ts";
+import type { Caller } from "../core/shared/caller.ts";
 import type { Task } from "../core/task/domain/model/task.ts";
-import type { Repositories, Store } from "../ports/store/store.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import type { ToolCall } from "../core/turn/domain/model/tool-call.ts";
+import type { WorkflowKindReader } from "../core/workflow/ports/out/workflow-kind.reader.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
 
+/**
+ * The repositories features own (ADR 0142). Core names none of them: each
+ * feature adds its own in its `ports/` folder by declaration merging, and
+ * builds it through the `stores` slot of its registry entry. Code that needs
+ * one takes the feature's own type (`PlanRepos`, `FeedbackRepos`).
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: open for features to merge into
+export interface FeatureRepositories {}
+
+/** What a workflow kind reads from: tasks, the features' own repositories and the `agents/` folder. */
+export type WorkflowKindDeps = {
+  tasks: Pick<TaskRepository, "get" | "children">;
+  repositories: Partial<FeatureRepositories>;
+  agentsDir: string;
+};
+
 export type { FieldSpec };
+
+/**
+ * The use cases of each feature, by its id. A feature adds its own by
+ * declaration merging; `main` builds them (`featureUseCases`).
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: open for features to merge into
+export interface FeatureUseCases {}
 
 /** One Prolog fact, `{ name, args }`, as the gate asserts it. */
 export type Fact = PrologFact;
@@ -104,12 +127,12 @@ export type ExternalPart = {
 };
 
 /**
- * What an agent's context is built for: a turn (its store and thread), or the
- * load with no turn yet (`store` and `thread` null).
+ * What an agent's context is built for: a turn (the tasks' reads and its
+ * thread), or the load with no turn yet (`tasks` and `thread` null).
  */
 export type TurnContext = {
   memoryRoot: string;
-  store: Pick<Repositories, "tasks"> | null;
+  tasks: Pick<TaskRepository, "ofThread"> | null;
   thread: string | null;
   /**
    * The agents of the plugins whose repo holds `workspace` (ADR 0164), or null
@@ -160,8 +183,11 @@ export type Feature = {
    * feature must send a message into the task's thread when the wait ends, also
    * after a restart: nothing else moves the task on.
    */
-  holdsTask?: (store: Store, task: Task) => boolean;
-  /** What a workflow kind reads from the store, by kind name (ADR 0122). */
-  workflowKinds?: Record<string, KindRuntime>;
+  holdsTask?: (repositories: FeatureRepositories, task: Task) => boolean;
+  /** What a workflow kind reads, by kind name (ADR 0122). */
+  workflowKinds?: Record<
+    string,
+    (deps: WorkflowKindDeps) => WorkflowKindReader
+  >;
   dependsOn?: string[];
 };

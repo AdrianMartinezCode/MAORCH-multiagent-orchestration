@@ -4,11 +4,11 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { seedEvals } from "../../scripts/seed-evals.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
-import {
-  calibrationRows,
-  labelQueue,
-} from "../../src/features/evals/app/labels.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
+import { GetCalibrationQuery } from "../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
+import { GetCalibrationUseCase } from "../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
+import { ListLabelQueueQuery } from "../../src/features/evals/queries/list-label-queue/list-label-queue.query.ts";
+import { ListLabelQueueUseCase } from "../../src/features/evals/queries/list-label-queue/list-label-queue.use-case.ts";
 
 let dir = "";
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -17,22 +17,24 @@ describe("the evals demo seed", () => {
   it("spreads tasks over six weeks, rates some, and records three runs", () => {
     dir = mkdtempSync(join(tmpdir(), "seed-evals-"));
     const path = join(dir, "agents.db");
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     seedEvals(store, path);
     // One calibrated judge and one that is not yet, and a queue with disagreements.
-    const rows = calibrationRows({ store: store.evals });
+    const rows = new GetCalibrationUseCase(
+      store.evalLabels,
+      store.judgedItems,
+    ).execute(new GetCalibrationQuery());
     const overall = rows.find((r) => r.rubric === "overall");
     const covers = rows.find((r) => r.rubric === "covers-request");
     expect(overall?.calibrated).toBe(true);
     expect(overall?.n).toBeGreaterThanOrEqual(20);
     expect(covers?.calibrated).toBe(false);
     expect(covers?.n).toBe(12);
-    const queue = labelQueue({
-      store: store.evals,
-      ids: { uuid: () => "x" },
-      clock: { now: () => Date.now() },
-      hasRubric: () => true,
-    });
+    const queue = new ListLabelQueueUseCase(
+      store.evalLabels,
+      store.judgedItems,
+      store.evalTasks,
+    ).execute(new ListLabelQueueQuery());
     expect(queue.filter((i) => i.disagrees).length).toBeGreaterThanOrEqual(3);
     expect(queue.length).toBeGreaterThan(20);
     store.close();
@@ -79,9 +81,9 @@ describe("the evals demo seed", () => {
   it("holds an open, an investigating and a closed report, one closed report of the human and one with markup", () => {
     dir = mkdtempSync(join(tmpdir(), "seed-evals-"));
     const path = join(dir, "agents.db");
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     seedEvals(store, path);
-    const reports = store.evals.reports({ limit: 50 });
+    const reports = store.evalReports.list({ limit: 50 });
     const statuses = new Set(reports.map((r) => r.status));
     expect([...statuses].sort()).toEqual(["closed", "investigating", "open"]);
     expect(

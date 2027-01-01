@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -12,18 +13,20 @@ import {
   FakeModel,
   type FakeScript,
 } from "../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { lastToolResult } from "./harness.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack | undefined;
 
 beforeEach(() => {
@@ -42,7 +45,7 @@ beforeEach(() => {
       `---\n${md}\n---\nPrompt.\n`,
     );
   }
-  store = new SqliteStore(join(root, "data", "agents.db"));
+  store = new SqliteDatabase(join(root, "data", "agents.db"));
 });
 
 afterEach(async () => {
@@ -61,7 +64,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel([]),
+      models: { get: () => new FakeModel([]) },
     });
 
     await stack.dispatcher.runUntilIdle();
@@ -84,6 +87,63 @@ describe("startStack (serve wiring)", () => {
     });
   });
 
+  it("names the task's branch when its turn times out twice", async () => {
+    const worktrees = join(root, "data", "worktrees");
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "fix a.txt",
+    });
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-qm",
+        "half done",
+        "--allow-empty",
+      ],
+      {
+        cwd: ensureWorktree("coder", join(root, "data", "sandbox"), worktrees),
+        stdio: "pipe",
+      },
+    );
+    stack = await startStack({
+      store,
+      agentsDir: join(root, "agents"),
+      rulesDir: RULES_DIR,
+      port: 0,
+      models: { get: () => new FakeModel([]) },
+      claude: {
+        bin: FAKE,
+        env: {
+          ...process.env,
+          FAKE_CLAUDE: JSON.stringify({ steps: [{ sleep: 60_000 }] }),
+        },
+        timeoutMs: 1_000,
+      },
+    });
+    enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind: "task",
+      body: "fix a.txt",
+      hops: 0,
+    });
+
+    await stack.dispatcher.runUntilIdle();
+
+    const error = store.tasks.get(task.id)?.error;
+    expect(error).toMatch(/^timed out twice: /);
+    expect(error).toMatch(
+      /\nBranch agent\/coder has 1 commit its base does not have:\n- \w+ half done$/,
+    );
+  });
+
   it("runs planner → coder (fake claude via /gate and /mcp) → planner end to end", async () => {
     const worktree = join(root, "data", "worktrees", "coder");
     const planner = new FakeModel([
@@ -97,7 +157,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => planner,
+      models: { get: () => planner },
       onTurn: (o) => outcomes.push(o),
       claude: {
         bin: FAKE,
@@ -153,7 +213,7 @@ describe("startStack (serve wiring)", () => {
       ["coder", "done"],
       ["planner", "done"],
     ]);
-    const log = store.log({ thread: "t1" });
+    const log = store.logReader.read({ thread: "t1" });
     const messages = log.flatMap((r) =>
       r.type === "message" ? [[r.message.from, r.message.to]] : [],
     );
@@ -171,7 +231,7 @@ describe("startStack (serve wiring)", () => {
         ["tool:Bash", "deny"],
       ]),
     );
-    expect(store.getSession("coder", "t1")).toBeTruthy();
+    expect(store.sessions.find("coder", "t1")).toBeTruthy();
   });
 
   it("decides with the Prolog rules: a denied send names can_message/2", async () => {
@@ -180,11 +240,13 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () =>
-        new FakeModel([
-          [FakeModel.toolCall("send_message", { to: "writer", body: "x" })],
-          [FakeModel.text("Could not.")],
-        ]),
+      models: {
+        get: () =>
+          new FakeModel([
+            [FakeModel.toolCall("send_message", { to: "writer", body: "x" })],
+            [FakeModel.text("Could not.")],
+          ]),
+      },
     });
     enqueue(store, {
       thread: "t3",
@@ -195,8 +257,8 @@ describe("startStack (serve wiring)", () => {
       hops: 0,
     });
     await stack.dispatcher.runOnce();
-    const audits = store
-      .log({ thread: "t3" })
+    const audits = store.logReader
+      .read({ thread: "t3" })
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(audits).toContainEqual(
       expect.objectContaining({ decision: "deny", rule: "can_message/2" }),
@@ -223,7 +285,7 @@ describe("startStack (serve wiring)", () => {
       port: 0,
       env: { CI_SECRET: "s3cret" },
       warn: (line) => warnings.push(line),
-      models: () => new FakeModel([[FakeModel.text("seen")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("seen")]]) },
     });
     expect(warnings).toEqual([
       expect.stringContaining(
@@ -262,7 +324,7 @@ describe("startStack (serve wiring)", () => {
       rulesDir: RULES_DIR,
       port: 0,
       env: { S: "s3cret" },
-      models: () => new FakeModel(planner),
+      models: { get: () => new FakeModel(planner) },
     });
     const base = `http://127.0.0.1:${stack.port}`;
     const page = {
@@ -277,8 +339,8 @@ describe("startStack (serve wiring)", () => {
     await stack.dispatcher.runOnce();
 
     const toCoder = () =>
-      store
-        .log()
+      store.logReader
+        .read()
         .filter((r) => r.type === "message" && r.message.to === "coder");
     const pending = (await (
       await fetch(`${base}/api/approvals`, { headers: page })
@@ -301,8 +363,8 @@ describe("startStack (serve wiring)", () => {
     });
     await stack.dispatcher.runOnce(); // planner gets "Approved" and retries
     expect(toCoder()).toHaveLength(1);
-    const audits = store
-      .log()
+    const audits = store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry.rule] : []));
     expect(audits).toEqual(["tainted_thread/1", "approved/0"]);
   });
@@ -331,7 +393,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel(planner),
+      models: { get: () => new FakeModel(planner) },
     });
     const now = new Date();
     stack.fireSchedules(now);
@@ -343,8 +405,8 @@ describe("startStack (serve wiring)", () => {
       { headers: { authorization: `Bearer ${stack.token}` } },
     );
     expect(await pending.json()).toEqual([]);
-    const toCoder = store
-      .log()
+    const toCoder = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "message" && r.message.to === "coder" ? [r.message] : [],
       );
@@ -367,7 +429,7 @@ describe("startStack (serve wiring)", () => {
       rulesDir: RULES_DIR,
       port: 0,
       env: { S: "s3cret" },
-      models: () => new FakeModel([[FakeModel.text("seen")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("seen")]]) },
     });
     await fetch(`http://127.0.0.1:${stack.port}/hooks/ci`, {
       method: "POST",
@@ -378,8 +440,8 @@ describe("startStack (serve wiring)", () => {
     stack.fireSchedules(now);
     stack.fireSchedules(new Date(now.getTime() + 60_000));
 
-    const tainted = store
-      .log()
+    const tainted = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "message"
           ? [[r.message.from, store.threadTainted(r.message.thread)]]
@@ -397,7 +459,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel([[FakeModel.text("Hi.")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("Hi.")]]) },
     });
     mkdirSync(join(root, "agents", "helper"));
     writeFileSync(

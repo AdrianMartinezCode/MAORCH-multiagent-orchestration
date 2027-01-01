@@ -10,6 +10,9 @@ import type {
   ClauseRef,
   Origin,
 } from "../../../core/gate/domain/model/gate-trace.ts";
+import { pluginOf } from "../../../core/plugin/domain/model/plugin-id.ts";
+import { PLUGIN_DIR } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { absent, isNoEntry } from "../definitions/file-errors.ts";
 import type { PrologEngine } from "./engine.ts";
 
 /**
@@ -90,7 +93,7 @@ function pluginParts(registry: string): string[] {
   if (!Array.isArray(rows)) return parts;
   for (const row of rows as { path?: unknown; enabled?: unknown }[]) {
     if (row?.enabled !== true || typeof row.path !== "string") continue;
-    parts.push(...pluginRuleFiles(join(row.path, ".agentbus")).map(stamp));
+    parts.push(...pluginRuleFiles(join(row.path, PLUGIN_DIR)).map(stamp));
   }
   return parts;
 }
@@ -148,6 +151,8 @@ export class PrologRules {
   #pluginErrors = new Map<string, RulesLoadError>();
   /** Per core agent or team (`agent:<id>`, `team:<id>`) whose own `rules:` do not load. */
   #coreErrors = new Map<string, RulesLoadError>();
+  /** Set while the core agents or teams folder cannot be read. */
+  #unreadable = new Map<Kind, RulesLoadError>();
 
   constructor(
     readonly engine: PrologEngine,
@@ -170,8 +175,11 @@ export class PrologRules {
    * same while its plugin's `rules:` do not load (ADR 0154).
    */
   checkAgent(id: string): void {
+    const [unreadable] = id.includes(".") ? [] : this.#unreadable.values();
     const error =
-      this.#agents.get(id)?.error ?? this.#coreErrors.get(`agent:${id}`);
+      this.#agents.get(id)?.error ??
+      this.#coreErrors.get(`agent:${id}`) ??
+      unreadable;
     if (error) throw error;
     this.#checkPlugin(id);
   }
@@ -187,11 +195,20 @@ export class PrologRules {
     this.#checkPlugin(id);
   }
 
+  /**
+   * Throws what fails a decision of `agent` closed: its own rules (the human
+   * has none) and its team's.
+   */
+  checkDecision(agent: string, team: string | undefined): void {
+    if (agent !== "human") this.checkAgent(agent);
+    if (team) this.checkTeam(team);
+  }
+
   /** A plugin's agents and teams are `<plugin>.<name>`; core's have no dot. */
   #checkPlugin(id: string): void {
-    const dot = id.indexOf(".");
+    const plugin = pluginOf(id);
     const error =
-      dot > 0 ? this.#pluginErrors.get(id.slice(0, dot)) : undefined;
+      plugin !== undefined ? this.#pluginErrors.get(plugin) : undefined;
     if (error) throw error;
   }
 
@@ -320,22 +337,39 @@ export class PrologRules {
       assigned.filter((a) => a.kind === kind).map((a) => [a.id, a]),
     );
     const seen = new Set<string>();
-    const ids = new Set([
-      ...(root ? foldersWithRules(root) : []),
-      ...extra.keys(),
-    ]);
+    const found = root ? this.#readRoot(kind, root) : null;
+    const ids = new Set([...(found ?? []), ...extra.keys()]);
     for (const id of ids) {
       seen.add(id);
-      const folder = root && existsSync(join(root, id, "rules"));
+      const dir = found && root ? join(root, id, "rules") : null;
       this.#loadFolder(
         kind,
         id,
-        folder && root ? join(root, id, "rules") : null,
+        dir && !absent(dir) ? dir : null,
         extra.get(id),
       );
     }
     for (const id of [...loaded.keys()]) {
       if (!seen.has(id)) this.#loadFolder(kind, id, null);
+    }
+  }
+
+  /**
+   * `foldersWithRules(root)`, or null when `root` cannot be read: then nobody
+   * knows which rules are there, so core's agents are denied (never you).
+   */
+  #readRoot(kind: Kind, root: string): string[] | null {
+    try {
+      const found = foldersWithRules(root);
+      this.#unreadable.delete(kind);
+      return found;
+    } catch (err) {
+      const message = `${kind}s/rules: ${String(err)}`;
+      if (this.#unreadable.get(kind)?.message !== message) {
+        this.#unreadable.set(kind, new RulesLoadError(message));
+        process.stderr.write(`rules: rules_error: ${message}\n`);
+      }
+      return null;
     }
   }
 
@@ -526,14 +560,18 @@ function hashesOf(
   );
 }
 
-/** Folders under `root` (agents or teams) that have a `rules/` folder. */
+/**
+ * Folders under `root` (agents or teams) that have a `rules/` folder; none when
+ * there is no `root`. Throws when it cannot be read.
+ */
 function foldersWithRules(root: string): string[] {
   try {
     return readdirSync(root, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && existsSync(join(root, e.name, "rules")))
+      .filter((e) => e.isDirectory() && !absent(join(root, e.name, "rules")))
       .map((e) => e.name)
       .sort();
-  } catch {
-    return [];
+  } catch (err) {
+    if (isNoEntry(err)) return [];
+    throw err;
   }
 }

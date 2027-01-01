@@ -74,8 +74,7 @@ export class PrologActionPolicy implements ActionPolicy {
     let answer: Answer = RULES_ERROR;
     try {
       rules.load();
-      if (input.agent !== "human") rules.checkAgent(input.agent);
-      if (input.spec?.team) rules.checkTeam(input.spec.team);
+      rules.checkDecision(input.agent, input.spec?.team);
       const grant = granted?.(input.agent, actionKey(input)) ?? false;
       agentFacts = specFactsOf(input, agents());
       context = [...contextFacts(input), ...(grant ? [GRANTED] : [])];

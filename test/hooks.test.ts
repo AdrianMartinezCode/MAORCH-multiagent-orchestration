@@ -6,19 +6,19 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MAX_HOOK_BYTES } from "../src/adapters/in/http/message/post-webhook-message.route.ts";
 import { claudePrompt } from "../src/adapters/out/claude/args.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { buildContext } from "../src/core/app/context.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { buildContext } from "../src/core/engine/turn-context.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 
 const PORT = 7777;
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 let events: LiveEvent[];
 
@@ -29,7 +29,7 @@ beforeEach(() => {
     join(root, "agents", "researcher", "agent.md"),
     "---\nmodel: default\n---\nR.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const bus = new EventBus();
   events = [];
   bus.subscribe((e) => events.push(e));
@@ -102,13 +102,13 @@ describe("POST /hooks/:name", () => {
     expect(
       (await hook("ci", "x", { authorization: "Bearer page" })).status,
     ).toBe(401);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 
   it("answers 413 for a body over the limit", async () => {
     const res = await hook("ci", "x".repeat(MAX_HOOK_BYTES + 1));
     expect(res.status).toBe(413);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
     expect((await hook("ci", "x".repeat(MAX_HOOK_BYTES))).status).toBe(202);
   });
 

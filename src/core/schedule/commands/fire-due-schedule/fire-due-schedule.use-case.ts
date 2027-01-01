@@ -1,10 +1,10 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
-import type { Ids } from "../../../../ports/ids.ts";
 import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import { Thread } from "../../../message/domain/model/thread.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
+import type { IdGenerator } from "../../../shared/id.generator.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { type Firing, Schedule } from "../../domain/model/schedule.ts";
 import type { FireDueSchedulePort } from "../../ports/in/fire-due-schedule.port.ts";
@@ -22,10 +22,10 @@ export class FireDueScheduleUseCase implements FireDueSchedulePort {
   constructor(
     private readonly schedules: ScheduleRepository,
     private readonly checkAgentExists: CheckAgentExistsPort,
-    private readonly ids: Pick<Ids, "shortId">,
+    private readonly ids: Pick<IdGenerator, "shortId">,
     private readonly sendMessage: SendMessagePort,
     private readonly unitOfWork: UnitOfWork,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute({ schedule, now }: FireDueScheduleCommand): Firing {
@@ -53,7 +53,7 @@ export class FireDueScheduleUseCase implements FireDueSchedulePort {
         }),
       );
     });
-    this.events.emit({ type: "message_queued", message });
+    this.events.publish({ type: "message_queued", message });
     return "fired";
   }
 }

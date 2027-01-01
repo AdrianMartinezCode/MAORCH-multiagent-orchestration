@@ -1,19 +1,19 @@
 // Whether a caller may take an action on a task, by the task's own state.
 import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
-import type { Caller } from "../../../domain/caller.ts";
 import type { Action } from "../../../gate/domain/model/action.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";
 import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
-import type { Task } from "../../domain/model/task.ts";
+import { Task } from "../../domain/model/task.ts";
 import {
-  cancelRefusal,
   createRefusal,
   replyRefusal,
   updateRefusal,
 } from "../../domain/model/task-access.ts";
+import { humanWaits } from "../../domain/model/task-run.ts";
 import type { CheckTaskActionPort } from "../../ports/in/check-task-action.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import type { CheckTaskActionQuery } from "./check-task-action.query.ts";
@@ -52,7 +52,7 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
         return replyRefusal(task, actor, this.waits(task.thread));
       }
       case "cancel_task":
-        return cancelRefusal(this.existing(action.taskId));
+        return Task.cancelRefusal(this.existing(action.taskId));
       default:
         return null;
     }
@@ -64,17 +64,11 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
     return task;
   }
 
-  /** The oldest question and approval in the thread that wait on the human. */
-  private waits(thread: string): { question?: string; approval?: string } {
-    const question = this.listPendingQuestions
-      .execute(new ListPendingQuestionsQuery())
-      .find((q) => q.thread === thread);
-    const approval = this.listPendingApprovals
-      .execute(new ListPendingApprovalsQuery())
-      .find((a) => a.thread === thread);
-    return {
-      ...(question && { question: question.id }),
-      ...(approval && { approval: approval.id }),
-    };
+  private waits(thread: string) {
+    return humanWaits(
+      thread,
+      this.listPendingQuestions.execute(new ListPendingQuestionsQuery()),
+      this.listPendingApprovals.execute(new ListPendingApprovalsQuery()),
+    );
   }
 }

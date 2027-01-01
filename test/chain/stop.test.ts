@@ -1,9 +1,9 @@
 import { afterAll, expect, it } from "vitest";
-import { runChain } from "../../src/core/app/chain/run.ts";
 import type {
   ChainState,
   Interceptor,
-} from "../../src/core/app/chain/types.ts";
+} from "../../src/core/engine/tool-call/interceptor.ts";
+import { runChain } from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import { ALLOW, T, World } from "./world.ts";
 
 const world = new World();

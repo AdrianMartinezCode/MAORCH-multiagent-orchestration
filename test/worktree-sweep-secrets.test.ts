@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scanOutgoing } from "../src/core/domain/worktree-sweep.ts";
+import { scanOutgoing } from "../src/core/worktree/domain/model/push-scan.ts";
 
 // The secrets a push must not carry (docs/plan/worktree-sweep/spec.md).
 

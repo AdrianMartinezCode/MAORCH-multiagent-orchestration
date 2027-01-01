@@ -12,7 +12,10 @@ src/
         out/                 what the entity needs from outside
       commands/<use-case>/   changes something
       queries/<use-case>/    only reads
-    engine/                  long-running processes: dispatcher, runners, turn commit, watchdog, tool-call chain
+    engine/                  long-running processes: dispatcher, runners, turn commit, watchdog, tool-call chain; queries that join entities with what is live
+      <use-case>/            one folder per use case: its command or query, port and use case
+      runners/, tool-call/   the turns run here, and the chain every tool call passes
+      <entity>-tools/        the tools an agent calls inside a turn
     shared/                  UseCase, DomainError, Caller, UnitOfWork, EventPublisher, Clock, IdGenerator
   features/<feature>/        optional modules, same shape: memory, feedback, evals, plans, plugins, workflows
     adapters/{in,out}/<tech>/  the feature's own entry points and implementations
@@ -21,7 +24,7 @@ src/
     out/<tech>/              sqlite, swipl, claude, openai, git, ...: we call them
   contract/                  response types the page imports
   sdk/                       what agent packages import
-  main/                      builds and connects everything
+  main/                      builds and connects everything, and the process of `serve` and `run`: signals, polling, restart
 ```
 
 - Names are singular: `core/task/`, not `core/tasks/`.
@@ -39,7 +42,7 @@ src/
 | `engine` | any entity's public files and out ports, `shared` |
 | `features/<feature>` | the same as an entity, plus the features in its `dependsOn` |
 | `adapters` | `core` and `features`, except `*.use-case.ts`; their own libraries |
-| `features/<feature>/index.ts` | the feature's own files, its use cases included: it is the feature's module |
+| `features/<feature>/index.ts` | the feature's own files, its use cases included: it is the feature's module. A feature too big for one file splits it in `<part>.module.ts` files beside it, which `index.ts` joins (evals) |
 | `contract`, `sdk` | public files and `shared` |
 | `main` | everything |
 

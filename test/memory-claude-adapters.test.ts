@@ -5,16 +5,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
-import { bindClaudeNotes } from "../src/features/memory/app/claude.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
+import { memoryDir, projectKey, writeTopic } from "./support/memory.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 const X = "/r/x";
@@ -65,7 +62,8 @@ beforeEach(() => {
       "---\nname: N\ndescription: d\nmetadata:\n  type: user\n---\nbody\n",
     );
   }
-  bindClaudeNotes(fsClaudeNotes(cfg));
+  // The server's reader takes the folder from the environment.
+  vi.stubEnv("CLAUDE_CONFIG_DIR", cfg);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -74,9 +72,9 @@ afterEach(() => {
 });
 
 describe("API routes", () => {
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   beforeEach(() => {
-    store = new SqliteStore(db);
+    store = new SqliteDatabase(db);
   });
   afterEach(() => store.close());
 

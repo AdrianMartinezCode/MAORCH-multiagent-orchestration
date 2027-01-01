@@ -1,24 +1,21 @@
 // The suite runner (ADR 0162 §2, §4) over fakes: a fake task service, git,
 // workspaces and commands, and an in-memory store.
 import { describe, expect, it } from "vitest";
-import {
-  type RunnerDeps,
-  startRun,
-} from "../../../src/features/evals/app/runner.ts";
 import type {
   Check,
   EvalCase,
-} from "../../../src/features/evals/domain/case.ts";
-import type {
-  CommandOutcome,
-  TaskSnapshot,
-  TrialWorkspace,
-} from "../../../src/features/evals/ports/runner.ts";
-import type {
-  ResultRecord,
-  RunRecord,
-  TaskCounts,
-} from "../../../src/features/evals/ports/store.ts";
+} from "../../../src/features/evals/domain/model/case.ts";
+import type { EvalResult } from "../../../src/features/evals/domain/model/eval-result.ts";
+import type { EvalRun } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { TaskCounts } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
+import type { TrialWorkspace } from "../../../src/features/evals/ports/out/trial-workspace.gateway.ts";
+import {
+  type CommandOutcome,
+  type RunnerDeps,
+  startRun,
+  type TaskRequest,
+  type TaskSnapshot,
+} from "../../support/eval-runner.ts";
 
 const ZERO: TaskCounts = {
   denials: 0,
@@ -61,9 +58,9 @@ function setup(
     command?: (cmd: string) => CommandOutcome;
   } = {},
 ) {
-  const runs = new Map<string, RunRecord>();
-  const results: ResultRecord[] = [];
-  const created: Parameters<RunnerDeps["tasks"]["create"]>[0][] = [];
+  const runs = new Map<string, EvalRun>();
+  const results: EvalResult[] = [];
+  const created: TaskRequest[] = [];
   const cleaned: { path: string; taskWorkdir: string | null }[] = [];
   const canceled: string[] = [];
   const ran: { target: string; cmd: string; cwd: string }[] = [];
@@ -74,7 +71,7 @@ function setup(
     store: {
       createRun: (r) => void runs.set(r.id, { ...r }),
       finishRun: (id, end) =>
-        void runs.set(id, { ...(runs.get(id) as RunRecord), ...end }),
+        void runs.set(id, { ...(runs.get(id) as EvalRun), ...end }),
       addResult: (r) => void results.push(r),
       taskCounts: (id) => ({ ...ZERO, ...scripts.get(id)?.counts }),
       cachedVerdict: () => null,
@@ -131,6 +128,10 @@ function setup(
           extra.command?.(cmd) ?? { allowed: true, exitCode: 0, output: "ok" }
         );
       },
+      refusal: (cmd) => {
+        const out = extra.command?.(cmd);
+        return out?.allowed === false ? out.reason : null;
+      },
     },
     cases: () => cases,
     ...extra,
@@ -147,7 +148,7 @@ const start = (
   return s;
 };
 
-const rows = (r: ResultRecord[], dim: string) =>
+const rows = (r: EvalResult[], dim: string) =>
   r.filter((x) => x.dimension === dim);
 
 describe("a run", () => {
@@ -267,13 +268,6 @@ describe("a run", () => {
       ).toEqual({ error: "no regression cases for builder at x" });
     });
 
-    it("refuses a ref when nothing can read one", () => {
-      const t = setup([makeCase()]);
-      expect(
-        startRun(t.deps, { target: "builder", createdBy: "human", ref: "x" }),
-      ).toMatchObject({ error: expect.stringContaining("ref") });
-    });
-
     it("never takes held-out cases from a ref", () => {
       const t = setup(
         [makeCase({ heldout: true })],
@@ -298,13 +292,6 @@ describe("a run", () => {
     });
     const { runId, done } = start(t.deps);
     expect(t.runs.get(runId)).toMatchObject({ pid: 4242, host: "box" });
-    await done;
-  });
-
-  it("leaves pid and host empty without a proc port", async () => {
-    const t = setup([makeCase({ trials: 1 })]);
-    const { runId, done } = start(t.deps);
-    expect(t.runs.get(runId)).toMatchObject({ pid: null, host: null });
     await done;
   });
 
@@ -697,10 +684,11 @@ describe("cancel (ADR 0168 §3)", () => {
 
   it("leaves a finished run completed", async () => {
     const t = setup([makeCase({ trials: 1 })]);
-    const { done, cancel } = start(t.deps);
+    const { runId, done, cancel } = start(t.deps);
     expect((await done).status).toBe("completed");
-    cancel();
+    expect(cancel).toThrow(`run ${runId} is already completed`);
     expect(t.canceled).toEqual([]);
+    expect(t.runs.get(runId)?.status).toBe("completed");
   });
 });
 

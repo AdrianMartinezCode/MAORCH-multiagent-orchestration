@@ -4,10 +4,12 @@
 // catalogue type, written as quoted Prolog terms, never by pasting YAML text:
 // the text is consulted, so a pasted value could append a loosening `rule/4` or
 // a `:-` directive. Pure: the adapter reads the files.
+import { AGENT_ID } from "../../../agent/domain/model/agent-id.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
+import { isRecord } from "../../../shared/is-record.ts";
+import type { Strength } from "./gate-trace.ts";
 
 export type ParamType = "name" | "agents" | "paths";
-export type Strength = "default" | "firm" | "invariant";
 
 export type CatalogueEntry = {
   params: { name: string; type: ParamType }[];
@@ -29,8 +31,12 @@ const STRENGTHS: readonly string[] = ["default", "firm", "invariant"];
 
 /** A rule's or parameter's own name: a plain Prolog atom. */
 const WORD = /^[a-z][a-z0-9_]*$/;
-/** An agent as written: its name, or `<plugin>.<name>`. */
-const AGENT = /^(?:[a-z0-9-]+\.)?[a-z][a-z0-9_-]*$/;
+/**
+ * Stricter than an agent's name: nothing here checks that the agent exists, so
+ * a typo such as `Scout` is refused, which denies, and not a rule for nobody.
+ */
+const isRuleAgent = (written: string): boolean =>
+  AGENT_ID.test(written) && !/[A-Z]|(?:^|\.)-/.test(written);
 /** One folder name inside a path: no `.`, `..` or empty segment can pass. */
 const SEGMENT = /^[A-Za-z0-9_@+~-][A-Za-z0-9._@+~-]*$/;
 
@@ -56,9 +62,6 @@ export function usesClause(a: RuleAssignment): string {
     ? `uses(${rule}).`
     : `uses(${rule}, ${a.strength}).`;
 }
-
-const isMapping = (v: unknown): v is Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v);
 
 /**
  * Checks each entry of a `rules:` list. Problems are collected, not thrown: an
@@ -91,11 +94,11 @@ export function parseRuleAssignments(
     if (typeof item === "string") {
       rule = item;
       given = {};
-    } else if (isMapping(item) && Object.keys(item).length === 1) {
+    } else if (isRecord(item) && Object.keys(item).length === 1) {
       rule = Object.keys(item)[0] as string;
       const value = item[rule];
       if (value === null || value === undefined) given = {};
-      else if (isMapping(value)) given = value;
+      else if (isRecord(value)) given = value;
       else {
         bad(`${at}.${rule}`, "must be a mapping of the rule's parameters");
         continue;
@@ -179,7 +182,7 @@ function checkValue(
       problem: `must be a list of ${type === "agents" ? "agent ids" : "paths"}`,
     };
   if (type === "agents") {
-    const wrong = list.find((a) => !AGENT.test(a));
+    const wrong = list.find((a) => !isRuleAgent(a));
     if (wrong !== undefined) {
       return {
         problem: `${JSON.stringify(wrong)} is not an agent id (a-z, 0-9, - and _, or <plugin>.<name>)`,

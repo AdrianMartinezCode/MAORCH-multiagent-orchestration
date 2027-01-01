@@ -26,12 +26,11 @@ export class SqliteTraceSettingsRepository implements TraceSettingsRepository {
   }
 
   put(settings: TraceSettings): void {
-    const valid = TraceSettings.parse(settings);
     this.db
       .prepare(
         `INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
          ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
       )
-      .run(KEY, JSON.stringify(valid), now());
+      .run(KEY, JSON.stringify(settings), now());
   }
 }

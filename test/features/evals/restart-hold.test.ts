@@ -4,11 +4,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { restart } from "../../../src/adapters/out/system/self-update.ts";
+import { ListSubtasksUseCase } from "../../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { run } from "../../../src/main/run.ts";
+import { workflowModule } from "../../../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
-import { approvalApi, taskPorts } from "../../support/tasks.ts";
+import { approvalApi, featuresApi, taskPorts } from "../../support/tasks.ts";
 
 let root: string;
 
@@ -30,7 +32,7 @@ describe("server start", () => {
       join(agents, "planner", "agent.md"),
       "---\nmodel: default\ncan_message: []\n---\nYou are planner.\n",
     );
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     try {
       await run(
         {
@@ -39,12 +41,18 @@ describe("server start", () => {
           approvals: approvalApi({ store }),
           db,
           ...projectDeps(fsProject(agents)),
+          features: featuresApi({ store, project: fsProject(agents) }),
+          workflowViews: workflowModule({
+            listSubtasks: new ListSubtasksUseCase(store.tasks),
+            store,
+            ...projectDeps(fsProject(agents)),
+          }),
           out: () => {},
           repair: () => {},
         },
         { once: true },
       );
-      store.evals.createRun({
+      store.evalRuns.create({
         id: "e_1",
         target: "planner",
         suite: "regression",

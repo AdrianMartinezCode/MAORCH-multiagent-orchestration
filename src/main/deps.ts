@@ -20,7 +20,8 @@ import { PrologReachReader } from "../adapters/out/swipl/prolog-reach.reader.ts"
 import { PrologRuleReader } from "../adapters/out/swipl/prolog-rule.reader.ts";
 import { PrologRules } from "../adapters/out/swipl/rules.ts";
 import { teamsDirFor } from "../core/agent/domain/model/team.ts";
-import type { EntityDeps } from "../core/app/act.ts";
+import type { AgentRepository } from "../core/agent/ports/out/agent.repository.ts";
+import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { Catalogue } from "../core/gate/domain/model/rule-assignments.ts";
 import type { Mode } from "../core/gate/domain/model/trace-settings.ts";
 import type { ExplainActionPort } from "../core/gate/ports/in/explain-action.port.ts";
@@ -33,6 +34,8 @@ import {
   type PluginRoots,
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
+import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
+import { ReadWorkflowUseCase } from "../core/workflow/queries/read-workflow/read-workflow.use-case.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
 import { explainActionModule } from "./gate.module.ts";
 import { pluginModule } from "./plugin.module.ts";
@@ -45,14 +48,28 @@ export function entityDeps(
   agentsDir: string,
   pluginRoots: PluginRoots,
   memoryDir?: string,
-): EntityDeps & { agents: AgentModule } {
+): EntityDeps & {
+  agents: AgentModule;
+  agentRepository: AgentRepository;
+  workflows: WorkflowRepository;
+} {
+  const workflows = new FsWorkflowRepository(agentsDir, pluginRoots);
+  const agentRepository = new FsAgentRepository(
+    agentsDir,
+    pluginRoots,
+    memoryDir,
+  );
   return {
     agents: agentModule({
-      agents: new FsAgentRepository(agentsDir, pluginRoots, memoryDir),
+      agents: agentRepository,
       teams: new FsTeamRepository(agentsDir, pluginRoots),
     }),
+    // For the dispatcher, which runs a turn over an agent's folder.
+    agentRepository,
     ...pluginModule({ plugins: new FsPluginRepository(pluginRoots) }),
-    workflows: new FsWorkflowRepository(agentsDir, pluginRoots),
+    workflows,
+    // Here and not in `workflow.module.ts`: a turn's context needs no store.
+    readWorkflow: new ReadWorkflowUseCase(workflows, agentsDir),
     projectRoot: corePluginRoot(agentsDir),
     agentsDir,
   };

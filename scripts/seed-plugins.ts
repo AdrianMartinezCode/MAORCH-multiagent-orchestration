@@ -5,15 +5,15 @@
 // (code off) and `faulty` has an agent with an error.
 import { dirname, join } from "node:path";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const FIXTURES = join("test", "fixtures", "plugins");
 const REPO = join(import.meta.dirname, "..");
 const ADDED = "2026-12-18T09:00:00.000Z";
 
-export function seedPlugins(store: Store, db: string): void {
+export function seedPlugins(store: Repositories, db: string): void {
   const entry = (id: string, trusted: boolean, folder = id) => {
     const path = join(FIXTURES, folder);
     return {
@@ -26,7 +26,7 @@ export function seedPlugins(store: Store, db: string): void {
       addedAt: ADDED,
     };
   };
-  new FilePluginRegistry(join(dirname(db), "plugins.json")).write([
+  new FsPluginEntryRepository(join(dirname(db), "plugins.json")).write([
     entry("audio", true),
     entry("video", false),
     // The fixture folder is `broken`; its id is `faulty`, so the index does not read "broken broken".

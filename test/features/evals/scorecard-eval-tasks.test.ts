@@ -4,26 +4,22 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import {
   SCORECARD_FACTS_SQL,
-  SqliteEvals,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { profileOf } from "../../../src/features/evals/app/field.ts";
-import {
-  type ScorecardsInput,
-  scorecardsView,
-} from "../../../src/features/evals/app/view.ts";
-import type { ScorecardScope } from "../../../src/features/evals/ports/store.ts";
+  SqliteScorecardReader,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite-scorecard.reader.ts";
+import { profileOf } from "../../../src/features/evals/domain/model/eval-role.ts";
+import type { ScorecardScope } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
 import { plansOf } from "../../history-db.ts";
+import { scorecardsView, type ViewInput } from "./scorecards-view.ts";
 
 let db: Database.Database;
-let store: SqliteEvals;
+let store: SqliteScorecardReader;
 const at = (n: number) => new Date(Date.UTC(2026, 11, 1, n)).toISOString();
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = new SqliteScorecardReader(db);
   const task = db.prepare(
     `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, input, state, team, created_at, updated_at)
      VALUES (?, ?, ?, ?, 'task:' || ?, 'do', 'completed', ?, ?, ?)`,
@@ -71,8 +67,8 @@ describe("evalTaskIds", () => {
   it.each(SCOPES)("gives $kind $id the same facts as without it", (scope) => {
     const ids = store.evalTaskIds();
     for (const since of [undefined, at(1)]) {
-      const facts = store.scorecardFacts(scope, since, ids);
-      expect(facts).toEqual(store.scorecardFacts(scope, since));
+      const facts = store.facts(scope, since, ids);
+      expect(facts).toEqual(store.facts(scope, since));
     }
   });
 
@@ -84,26 +80,29 @@ describe("evalTaskIds", () => {
       specs,
       teams: [],
       profiles: specs.map((s) => ({
-        name: profileOf(s as ScorecardsInput["specs"][number]),
+        name: profileOf(s as ViewInput["specs"][number]),
         scorecard: [],
         dimensions: [],
         rubrics: [],
       })),
       profileLoadErrors: [],
       versions: { commits: () => [] },
-      store: {
+      evalLabels: { list: () => [] },
+      judgedItems: { items: () => [] },
+      scorecardFacts: {
         evalTaskIds: () => {
           reads++;
           return store.evalTaskIds();
         },
-        scorecardFacts: (
-          ...[scope, since, ids]: Parameters<SqliteEvals["scorecardFacts"]>
+        facts: (
+          ...[scope, since, ids]: Parameters<SqliteScorecardReader["facts"]>
         ) => {
           lists.push(ids);
-          return store.scorecardFacts(scope, since, ids);
+          return store.facts(scope, since, ids);
         },
+        sampledGrades: () => [],
       },
-    } as unknown as ScorecardsInput;
+    } as unknown as ViewInput;
     scorecardsView(input);
     expect(reads).toBe(1);
     expect(lists).toHaveLength(2);
@@ -126,5 +125,22 @@ describe("the facts query", () => {
       "approvals_thread",
     ])
       expect(plan.some((d) => d.includes(index))).toBe(true);
+  });
+
+  it("finds a verdict's checkers and makers without scanning tasks", () => {
+    const plan = plansOf(db, () =>
+      db
+        .prepare(SCORECARD_FACTS_SQL)
+        .all({ id: "builder", team: 0, since: null }),
+    );
+    // `m` also names messages, and a task joined by its id: not sibling lookups.
+    const lines = plan.filter(
+      (d) =>
+        /^(SCAN|SEARCH) [sm]\b/.test(d) &&
+        !/messages_thread|sqlite_autoindex_tasks_1/.test(d),
+    );
+    for (const alias of ["s", "m"])
+      expect(lines.some((d) => d.split(" ")[1] === alias)).toBe(true);
+    expect(lines.filter((d) => !d.includes("tasks_parent"))).toEqual([]);
   });
 });

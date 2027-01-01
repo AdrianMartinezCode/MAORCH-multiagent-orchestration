@@ -3,28 +3,57 @@
 
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import type { ApprovalUseCases, EntityDeps } from "../../src/core/app/act.ts";
-import type { EffectSink } from "../../src/core/app/chain/types.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
-import { ListPendingApprovalsUseCase } from "../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import type { Caller } from "../../src/core/domain/caller.ts";
+import { CancelThreadCommand } from "../../src/core/engine/cancel-thread/cancel-thread.command.ts";
+import {
+  CommitTurnCommand,
+  type TurnCommit,
+} from "../../src/core/engine/commit-turn/commit-turn.command.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+} from "../../src/core/engine/entity-use-cases.ts";
+import { ReleaseTurnCommand } from "../../src/core/engine/release-turn/release-turn.command.ts";
+import { ReleaseTurnUseCase } from "../../src/core/engine/release-turn/release-turn.use-case.ts";
+import type { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
+import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts";
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
-import { ListPendingQuestionsUseCase } from "../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
+import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
+import type { Caller } from "../../src/core/shared/caller.ts";
+import type { Clock } from "../../src/core/shared/clock.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import type { EventSubscriber } from "../../src/core/shared/event.subscriber.ts";
+import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
+import type { CreateTaskPort } from "../../src/core/task/ports/in/create-task.port.ts";
+import type { TaskBranchReader } from "../../src/core/task/ports/out/task-branch.reader.ts";
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
+import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
+import type { NoteReviewerGateway } from "../../src/features/feedback/ports/out/note-reviewer.gateway.ts";
+import type { FeatureUseCases } from "../../src/features/types.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
+import {
+  type CancellingModule,
+  cancellingModule,
+  type EngineModule,
+  engineModule,
+} from "../../src/main/engine.module.ts";
 import { externalCallerModule } from "../../src/main/external-caller.module.ts";
+import { featureUseCases } from "../../src/main/features.ts";
 import { gateModule } from "../../src/main/gate.module.ts";
 import {
   type MessageEntries,
@@ -35,6 +64,8 @@ import {
   type QuestionModule,
   questionModule,
 } from "../../src/main/question.module.ts";
+import { readsModule } from "../../src/main/reads.module.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import {
   type SubscriptionModule,
   subscriptionModule,
@@ -44,26 +75,58 @@ import {
   type TaskLifecycleModule,
   taskLifecycleModule,
 } from "../../src/main/task-lifecycle.module.ts";
-import type { Clock } from "../../src/ports/clock.ts";
-import type { EventPublisher } from "../../src/ports/events.ts";
-import type { Ids } from "../../src/ports/ids.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import { workflowModule } from "../../src/main/workflow.module.ts";
 import { projectDeps, type TestProject } from "./agents.ts";
 
+/** The message module over `store`, as `main` wires it. */
+const messagesOf = (
+  store: Repositories,
+  events: EventPublisher,
+  clock: Clock,
+  ids: IdGenerator,
+  reads = readsModule(store),
+) => messageModule({ store, reads, events, clock, ids });
+
 export const taskPorts = (
-  store: Store,
+  store: Repositories,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
-): TaskLifecycleModule & QuestionModule => {
-  const message = messageModule({ store, events, clock, ids: systemIds });
+  // Without one, the module's own: no test of the rest names a branch.
+  taskBranches?: TaskBranchReader,
+): TaskLifecycleModule &
+  QuestionModule &
+  EngineModule &
+  CancellingModule & { events: EventPublisher } => {
+  const reads = readsModule(store);
+  const message = messagesOf(store, events, clock, systemIds, reads);
   const externalCallers = externalCallerModule({
     store,
     clock,
     ids: systemIds,
   });
+  const tasks = {
+    ...taskLifecycleModule({
+      store,
+      reads,
+      events,
+      clock,
+      message,
+      ...(taskBranches && { taskBranches }),
+    }),
+    ...questionModule({
+      store,
+      reads,
+      events,
+      clock,
+      message,
+      externalCallers,
+    }),
+  };
   return {
-    ...taskLifecycleModule({ store, events, clock, message }),
-    ...questionModule({ store, events, clock, message, externalCallers }),
+    ...tasks,
+    ...engineModule({ ...tasks, store, events }),
+    ...cancellingModule({ ...tasks, store, events }),
+    events,
   };
 };
 
@@ -84,6 +147,7 @@ export const taskApi = ({
   gate,
   effects,
   project,
+  cancels,
   ...deps
 }: Omit<
   Parameters<typeof taskModule>[0],
@@ -98,15 +162,17 @@ export const taskApi = ({
 > &
   Omit<Parameters<typeof gateModule>[0], "store"> & {
     project: TestProject;
-    store: FeatureDeps["store"];
+    store: Repositories;
     events?: EventPublisher | undefined;
     /** Records an effect for each action the gate allowed. */
     effects?: EffectSink | undefined;
-  }): TaskModule & QuestionModule => {
-  const lifecycle = taskPorts(whole(deps.store), events, deps.clock);
+    /** The running turns a cancel stops. */
+    cancels?: RunningTurnRegistry | undefined;
+  }): TaskModule & QuestionModule & EngineModule & CancellingModule => {
+  const lifecycle = taskPorts(deps.store, events, deps.clock);
   const agents = agentModule(project);
   const { authorizeAction } = gateModule({ gate, store: deps.store });
-  return {
+  const tasks = {
     ...taskModule({
       ...deps,
       authorizeAction: effects
@@ -125,21 +191,64 @@ export const taskApi = ({
     relayAnswer: lifecycle.relayAnswer,
     listPendingQuestions: lifecycle.listPendingQuestions,
   };
+  const { store } = deps;
+  return {
+    ...tasks,
+    ...engineModule({ ...tasks, store, events }),
+    ...cancellingModule({ ...lifecycle, store, cancels }),
+  };
 };
 
-// Tests give the whole SQLite store; `FeatureStore` asks for less of it.
-const whole = (store: FeatureDeps["store"]) => store as Store;
+/** Ends a turn as a runner does, with the use case `main` wires. */
+export const commitTurn = (
+  store: Parameters<typeof engineModule>[0]["store"],
+  turn: TurnCommit,
+  tasks: Omit<Parameters<typeof engineModule>[0], "store" | "events">,
+  events?: EventPublisher,
+) =>
+  engineModule({ ...tasks, store, events }).commitTurn.execute(
+    new CommitTurnCommand(turn),
+  );
+
+/** Cancels a thread with the use case `main` wires; `cancels` are its running turns. */
+export const cancelThread = (
+  {
+    store,
+    tasks,
+    cancels,
+  }: {
+    store: Parameters<typeof cancellingModule>[0]["store"];
+    tasks: Omit<Parameters<typeof cancellingModule>[0], "store" | "cancels">;
+    cancels?: RunningTurnRegistry;
+  },
+  thread: string,
+) =>
+  cancellingModule({ ...tasks, store, cancels }).cancelThread.execute(
+    new CancelThreadCommand(thread),
+  );
+
+/** Ends a turn that did not commit, as a runner does. */
+export const releaseOrCancelled = (
+  store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
+    ConstructorParameters<typeof ReleaseTurnUseCase>[1],
+  message: Message,
+  error: string,
+  opts: { timedOut?: boolean } = {},
+) =>
+  new ReleaseTurnUseCase(new SqliteUnitOfWork(store), store).execute(
+    new ReleaseTurnCommand(message, error, opts.timedOut),
+  );
 
 /** The outside caller's use cases, as `main` wires them. */
 export const externalCallerApi = (
-  store: FeatureDeps["store"],
+  store: Repositories,
   clock: Clock = systemClock,
-  ids: Ids = systemIds,
-) => externalCallerModule({ store: whole(store), clock, ids });
+  ids: IdGenerator = systemIds,
+) => externalCallerModule({ store, clock, ids });
 
 /** The subscription's use cases, as `main` wires them. */
 export const subscriptionsApi = (
-  store: FeatureDeps["store"],
+  store: Repositories,
   checkAgentExists: EntityDeps["agents"]["exists"],
   clock: Clock = systemClock,
   // Only `create_task` asks it: a test of the rest gives none.
@@ -148,18 +257,13 @@ export const subscriptionsApi = (
   },
 ) =>
   subscriptionModule({
-    store: whole(store),
+    ...readsModule(store),
+    store,
     clock,
     checkAgentExists,
     createTask,
-    getLatestCursor: new GetLatestCursorUseCase(whole(store).tasks),
-    listTasks: new ListTasksUseCase(whole(store).tasks),
-    listPendingApprovals: new ListPendingApprovalsUseCase(
-      whole(store).approvals,
-    ),
-    listPendingQuestions: new ListPendingQuestionsUseCase(
-      whole(store).questions,
-    ),
+    getLatestCursor: new GetLatestCursorUseCase(store.tasks),
+    listTasks: new ListTasksUseCase(store.tasks),
   });
 
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
@@ -169,19 +273,20 @@ export const approvalApi = ({
   clock = systemClock,
   ids = systemIds,
 }: {
-  store: FeatureDeps["store"];
+  store: Repositories;
   events?: EventPublisher | undefined;
   clock?: Clock;
-  ids?: Ids;
+  ids?: IdGenerator;
 }): ApprovalUseCases => {
-  const all = whole(store);
+  const reads = readsModule(store);
   return approvalModule({
-    store: all,
+    store,
+    reads,
     events,
     clock,
     ids,
-    message: messageModule({ store: all, events, clock, ids }),
-    externalCallers: externalCallerModule({ store: all, clock, ids }),
+    message: messagesOf(store, events, clock, ids, reads),
+    externalCallers: externalCallerModule({ store, clock, ids }),
   });
 };
 
@@ -194,17 +299,16 @@ export const messageApi = ({
   agents,
   agentsDir,
 }: {
-  store: FeatureDeps["store"];
+  store: Repositories;
   events: EventPublisher;
   clock: Clock;
-  ids: Ids;
+  ids: IdGenerator;
   agents: EntityDeps["agents"];
   agentsDir: string;
 }): MessageEntries => {
-  const all = whole(store);
   return messageEntries({
-    message: messageModule({ store: all, events, clock, ids }),
-    store: all,
+    message: messagesOf(store, events, clock, ids),
+    store,
     agents,
     agentsDir,
     events,
@@ -219,7 +323,7 @@ export const decideApproval = (
     tasks,
     events = new EventBus(),
   }: {
-    store: FeatureDeps["store"];
+    store: Repositories;
     tasks?: Pick<
       FeatureDeps["tasks"],
       "dismissStaleWaits" | "announceEndedThreads"
@@ -231,18 +335,13 @@ export const decideApproval = (
   reason?: string,
   by: Caller = "human",
 ) => {
-  const all = whole(store);
-  const message = messageModule({
-    store: all,
-    events,
-    clock: systemClock,
-    ids: systemIds,
-  });
+  const all = store;
+  const message = messagesOf(all, events, systemClock, systemIds);
   const ended = tasks ?? message;
   const { checkGrant, list } = approvalApi({ store, events });
   return new DecideApprovalUseCase(
     all.approvals,
-    all,
+    message.findMessage,
     message.sendMessage,
     new SqliteUnitOfWork(all),
     ended.dismissStaleWaits,
@@ -254,22 +353,120 @@ export const decideApproval = (
   ).execute(new DecideApprovalCommand(by, id, approve, reason));
 };
 
+/** The two task ports a feature cancels through. */
+export const cancellingPorts = (
+  store: Repositories,
+  events?: EventPublisher,
+) => {
+  const { applyTaskChanges, announceEndedThreads } = taskPorts(store, events);
+  return { applyTaskChanges, announceEndedThreads };
+};
+
+/** The use cases of every feature over `store`, as `main` builds them. */
+export const featuresApi = ({
+  store,
+  project,
+  memoryRoot,
+  pluginsFile,
+  noteReviewer,
+  createTask = {
+    // No gate here, so nothing may start a task unless the test says how.
+    execute: () => Promise.reject(new Error("featuresApi starts no task")),
+  },
+}: {
+  store: Repositories;
+  project: TestProject;
+  memoryRoot?: string;
+  pluginsFile?: string;
+  createTask?: CreateTaskPort;
+  noteReviewer?: NoteReviewerGateway | undefined;
+}): FeatureUseCases =>
+  featureUseCases({
+    ...(pluginsFile !== undefined && { pluginsFile }),
+    store,
+    ...projectDeps(project),
+    clock: systemClock,
+    ids: systemIds,
+    ...readsModule(store),
+    recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
+    listTasks: new ListTasksUseCase(store.tasks),
+    ...cancellingPorts(store),
+    createTask,
+    noteReviewer,
+    ...noTaskWork,
+    findMessage: new FindMessageUseCase(store),
+    gate: {
+      decide: () => Promise.reject(new Error("featuresApi has no gate")),
+    },
+    chargeTask: chargeTaskApi(store),
+    listLatestTaskEvents: new ListLatestTaskEventsUseCase(store.tasks),
+    grantApproval: approvalApi({
+      store,
+      events: new EventBus(),
+      clock: systemClock,
+      ids: systemIds,
+    }).grant,
+    listRejectedApprovals: approvalApi({
+      store,
+      events: new EventBus(),
+      clock: systemClock,
+      ids: systemIds,
+    }).listRejected,
+    ...(memoryRoot !== undefined && { memoryRoot }),
+  });
+
+/** For a test whose features run no eval: waiting, stopping or messaging is a mistake. */
+export const noTaskWork = {
+  cancelTask: {
+    execute: () => Promise.reject(new Error("no task is stopped here")),
+  },
+  waitForTask: {
+    execute: () => Promise.reject(new Error("no task is waited for here")),
+  },
+  sendMessage: {
+    execute: (): never => {
+      throw new Error("no message is sent here");
+    },
+  },
+};
+
+export const chargeTaskApi = (store: Repositories) =>
+  new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
+
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
 export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   deps: D,
 ): D &
   EntityDeps & {
-    tasks: TaskModule & QuestionModule;
+    tasks: TaskModule & QuestionModule & CancellingModule;
     approvals: ApprovalUseCases;
+    workflowViews: FeatureDeps["workflowViews"];
     subscriptions: SubscriptionModule;
     authenticateExternalCaller: FeatureDeps["authenticateExternalCaller"];
+    features: FeatureUseCases;
   } => {
   const tasks = taskApi(deps);
+  const entities = projectDeps(deps.project);
+  const approvals = approvalApi(deps);
   return {
-    ...projectDeps(deps.project),
+    ...entities,
+    features: featureUseCases({
+      ...entities,
+      ...tasks,
+      chargeTask: chargeTaskApi(deps.store),
+      listPendingApprovals: approvals.listPending,
+      grantApproval: approvals.grant,
+      listRejectedApprovals: approvals.listRejected,
+      ...deps,
+    }),
     ...deps,
     tasks,
-    approvals: approvalApi(deps),
+    approvals,
+    workflowViews: workflowModule({
+      ...entities,
+      ...deps,
+      listSubtasks: tasks.listSubtasks,
+    }),
     subscriptions: subscriptionsApi(
       deps.store,
       projectDeps(deps.project).agents.exists,
@@ -304,7 +501,10 @@ export const cancelTask = (
 ) => tasks.cancelTask.execute(new CancelTaskCommand(caller, taskId));
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
-export const recordToolCalls = (store: Store, events: EventPublisher) => {
+export const recordToolCalls = (
+  store: Repositories,
+  events: EventPublisher & EventSubscriber,
+) => {
   const { recordTaskToolCall } = taskPorts(store, events);
   return events.subscribe((e) => {
     if (e.type !== "tool_result") return;
@@ -321,7 +521,7 @@ export const recordToolCalls = (store: Store, events: EventPublisher) => {
 };
 
 /** Applies task changes as a committing turn does, without a turn. */
-export const applyChanges = (store: Store, changes: TaskChange[]) =>
+export const applyChanges = (store: Repositories, changes: TaskChange[]) =>
   taskPorts(store).applyTaskChanges.execute(
     new ApplyTaskChangesCommand(changes),
   );

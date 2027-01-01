@@ -11,7 +11,7 @@ import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agen
 import { ListAgentsUseCase } from "../src/core/agent/queries/list-agents/list-agents.use-case.ts";
 import { ListTeamsQuery } from "../src/core/agent/queries/list-teams/list-teams.query.ts";
 import { ListTeamsUseCase } from "../src/core/agent/queries/list-teams/list-teams.use-case.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import { fsProject, type TestProject } from "./support/agents.ts";
 
 const listTeams = (
@@ -83,7 +83,7 @@ function contextOf(id: string, workspace: string | undefined): string {
   };
   return withTurnContext(
     agent.load(),
-    store as never,
+    store.tasks as never,
     "task:t1",
     agent.memoryRoot,
     agent.pluginAgentsOf,

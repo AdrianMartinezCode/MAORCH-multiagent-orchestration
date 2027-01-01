@@ -8,23 +8,38 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext } from "../../../src/core/app/chain/types.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { labellingView } from "../../../src/features/evals/app/labelling.ts";
-import { blobSha, splitOf } from "../../../src/features/evals/domain/judge.ts";
-import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
+import { refusalAsError } from "../../../src/core/engine/tool-call/steps/stop.ts";
+import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
+import type { ListSubtasksQuery } from "../../../src/core/task/queries/list-subtasks/list-subtasks.query.ts";
+import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { SqliteLabelJobRepository } from "../../../src/features/evals/adapters/out/sqlite/sqlite-label-job.repository.ts";
+import {
+  blobSha,
+  splitOf,
+} from "../../../src/features/evals/domain/model/judge.ts";
+import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
+import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
+import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
+import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
+import { toolAnswer } from "../../support/tool-answer.ts";
 import { judge, rate, SHA } from "./label-seed.ts";
 
 const repo = resolve(".");
 const NOW = "2026-12-24T12:00:00.000Z";
 // Loaded per call, so each test reports the missing module on its own.
 const tools = () =>
-  import("../../../src/features/evals/adapters/in/mcp/label-tools.ts");
+  import("../../../src/features/evals/adapters/in/turn/label.tools.ts");
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let evals: SqliteEvals;
+let evals: EvalsRepository;
+/** The jobs' repository when a test replaces it. */
+let labelJobs: SqliteLabelJobRepository | undefined;
 
 function task(
   id: string,
@@ -67,7 +82,7 @@ const STEP = "tool('Read',read('/a',none))";
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
+  evals = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   task("t_parent", "lead", {
     input: "PARENTINPUT",
     result: "PARENTRESULT",
@@ -86,11 +101,8 @@ beforeEach(() => {
   call("t_item", "send(lead)", "allow", "r3");
   call("t_child", "tool('Grep',grep(y))");
 });
-afterEach(async () => {
-  await tools().then(
-    (m) => m.setLabelDeps(null),
-    () => {},
-  );
+afterEach(() => {
+  labelJobs = undefined;
   db.close();
 });
 
@@ -99,7 +111,10 @@ const specs: Record<string, object> = {
   "eval-labeller-sonnet": { labelsEvals: true },
 };
 
-function ctx(): ChainContext {
+const repos = () => sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+
+/** The use cases of labels over the test's database and hand-made task reads. */
+function builtUseCases() {
   type Row = Record<string, string | null>;
   const toTask = (r: Row) => ({
     id: r.id as string,
@@ -128,6 +143,34 @@ function ctx(): ChainContext {
         .prepare("SELECT * FROM tasks WHERE parent_task_id = ?")
         .all(id) as Row[]
     ).map(toTask);
+  const own = repos();
+  const deps = {
+    ...own,
+    labelJobs: labelJobs ?? own.labelJobs,
+    findAgent: {
+      execute: ({ id }: FindAgentQuery) => ({ id, ...specs[id] }),
+    },
+    findTaskChain: { execute: (q: FindTaskChainQuery) => chain(q.id) },
+    listSubtasks: { execute: (q: ListSubtasksQuery) => children(q.taskId) },
+    unitOfWork: { run: <T>(fn: () => T) => db.transaction(fn)() },
+    ids: { uuid: () => `id_${n++}` },
+    clock: { now: () => Date.parse(NOW) },
+    projectRoot: { definitionsDir: repo },
+  } as unknown as Parameters<typeof evalLabelsModule>[0];
+  const getEvalItem = new GetEvalItemUseCase(
+    deps.findTaskChain,
+    own.evalTasks,
+    new FsRubricRepository(repo),
+    deps.findAgent,
+  );
+  return evalLabelsModule(
+    deps,
+    getEvalItem,
+    new IsHeldOutUseCase(deps.findTaskChain, own.evalRuns),
+  );
+}
+
+function ctx(): ChainContext {
   return {
     spec: {
       id: "eval-labeller",
@@ -136,23 +179,8 @@ function ctx(): ChainContext {
       labelsEvals: true,
     },
     trigger: { thread: "task:t_label" },
-    approvals: { store: { tasks: { get, chain, children }, evals } },
-    projectRoot: { definitionsDir: repo },
-    agents: {
-      find: {
-        execute: ({ id }: FindAgentQuery) => ({ id, ...specs[id] }),
-      },
-    },
-    ids: { uuid: () => `id_${n++}` },
-    clock: { now: () => Date.parse(NOW) },
+    features: { evals: builtUseCases() },
   } as unknown as ChainContext;
-}
-
-async function deps(store: SqliteEvals = evals) {
-  const { setLabelDeps } = await tools();
-  setLabelDeps({
-    store: { transaction: (fn) => db.transaction(fn)(), evals: store },
-  });
 }
 
 /** toAction, prepare and execute as a turn does; an error at any of them as "error: ...". */
@@ -165,14 +193,11 @@ async function run(
   const made = tool.toAction({ id: "c1", name: tool.name, args });
   if ("error" in made) return fail(made.error);
   const c = ctx();
-  const prepared = tool.prepare?.(made.action, c) ?? made;
+  const prepared = refusalAsError(() => tool.prepare?.(made.action, c) ?? made);
   if ("error" in prepared) return fail(prepared.error);
   const rule = `${tool.name}/1`;
-  return tool.execute(
-    prepared.action,
-    c,
-    { decision: "allow", rule },
-    {} as never,
+  return toolAnswer(() =>
+    tool.execute(prepared.action, c, { decision: "allow", rule }, {} as never),
   );
 }
 const get = async (args: Record<string, unknown> = {}) =>
@@ -192,7 +217,7 @@ const PASS = {
 };
 
 function job(state: LabelJob["state"] = "working"): void {
-  evals.insertLabelJob({
+  evals.labelJobs.insert({
     id: "lj_1",
     taskId: "t_item",
     rubric: "overall",
@@ -335,7 +360,7 @@ describe("get_label_item", () => {
   });
 
   it("refuses a held-out item", async () => {
-    evals.createRun({
+    evals.evalRuns.create({
       id: "e_h",
       target: "builder",
       suite: "holdout",
@@ -402,15 +427,13 @@ describe("submit_label", () => {
     ["an empty quote", { evidence: [{ kind: "result", quote: "" }] }],
   ])("refuses %s and writes nothing", async (_name, over) => {
     job();
-    await deps();
     expect(await run("SUBMIT_LABEL", { ...PASS, ...over })).toMatch(/^error: /);
     expect(labelRows()).toEqual([]);
-    expect(evals.labelJobByTask("t_label")?.state).toBe("working");
+    expect(evals.labelJobs.byTask("t_label")?.state).toBe("working");
   });
 
   it("writes the label and ends the job of a live item", async () => {
     job();
-    await deps();
     expect(JSON.parse(await run("SUBMIT_LABEL", PASS))).toEqual({
       recorded: true,
       ...PASS,
@@ -426,7 +449,7 @@ describe("submit_label", () => {
         model: "opus",
       }),
     ]);
-    expect(evals.labelJobByTask("t_label")).toMatchObject({
+    expect(evals.labelJobs.byTask("t_label")).toMatchObject({
       state: "labelled",
       verdict: "pass",
       rationale: "it works",
@@ -438,23 +461,22 @@ describe("submit_label", () => {
 
   it("ends the job as unsure, with no evidence needed and no label", async () => {
     job();
-    await deps();
     const args = { verdict: "unsure", rationale: "cannot tell", evidence: [] };
     expect(JSON.parse(await run("SUBMIT_LABEL", args))).toMatchObject({
       recorded: true,
       verdict: "unsure",
     });
-    expect(evals.labelJobByTask("t_label")?.state).toBe("unsure");
+    expect(evals.labelJobs.byTask("t_label")?.state).toBe("unsure");
     expect(labelRows()).toEqual([]);
   });
 
   it("leaves no label when the job cannot be updated: one transaction", async () => {
     job();
-    const broken: SqliteEvals = Object.create(evals);
-    broken.updateLabelJob = () => {
+    const broken: SqliteLabelJobRepository = Object.create(repos().labelJobs);
+    broken.update = () => {
       throw new Error("disk full");
     };
-    await deps(broken);
+    labelJobs = broken;
     const out = await run("SUBMIT_LABEL", PASS).catch((e) => `error: ${e}`);
     expect(out).toMatch(/^error: /);
     expect(labelRows()).toEqual([]);
@@ -462,7 +484,6 @@ describe("submit_label", () => {
 
   it("refuses a second answer for a job that ended", async () => {
     job();
-    await deps();
     await run("SUBMIT_LABEL", PASS);
     const again = { ...PASS, verdict: "fail" };
     expect(await run("SUBMIT_LABEL", again)).toMatch(/^error: /);
@@ -471,7 +492,7 @@ describe("submit_label", () => {
 
   it("does not override a human label", async () => {
     judge(evals, "t_item", "pass");
-    evals.addLabel({
+    evals.evalLabels.add({
       id: "l_h",
       taskId: "t_item",
       rubric: "overall",
@@ -481,25 +502,18 @@ describe("submit_label", () => {
       at: NOW,
     });
     job();
-    await deps();
     await run("SUBMIT_LABEL", PASS);
     expect(labelRows()).toHaveLength(2);
-    expect(evals.labels("overall")).toEqual([
+    expect(evals.evalLabels.list("overall")).toEqual([
       expect.objectContaining({ by: "human", verdict: "fail" }),
     ]);
-    const view = labellingView({
-      store: evals,
-      clock: { now: () => Date.parse(NOW) },
-      rubricSha: () => SHA,
-      heldOut: () => false,
-      taskCost: () => null,
-      labeller: () => false,
-    } as Parameters<typeof labellingView>[0]);
+    const view = builtUseCases().labelling.listLabellingItems.execute(
+      new ListLabellingItemsQuery(),
+    );
     expect(view.items[0]?.state).toBe("labelled");
   });
 
   it("echoes a trial's answer without recording it: there is no job", async () => {
-    await deps();
     expect(JSON.parse(await run("SUBMIT_LABEL", PASS))).toEqual({
       recorded: false,
       ...PASS,

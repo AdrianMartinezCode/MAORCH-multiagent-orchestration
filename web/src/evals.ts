@@ -100,10 +100,9 @@ export function tileText(
   dim: string,
 ): { value: string; sub: string } {
   if (r.n === 0 || r.rate === null) {
-    return {
-      value: "—",
-      sub: dim === "rating" ? "No ratings yet (n 0)" : "No tasks yet (n 0)",
-    };
+    const what =
+      dim === "rating" ? "ratings" : dim === "verified" ? "verdicts" : "tasks";
+    return { value: "—", sub: `No ${what} yet (n 0)` };
   }
   if (r.n < MIN_N) {
     return {
@@ -472,7 +471,7 @@ export const newestFirst = (reports: EvalReport[]): EvalReport[] =>
 
 // ── Labels and calibration (GET /api/evals/labels/queue, /calibration) ───────
 
-/** A judge counts as calibrated from this many dev labels (src/features/evals/domain/calibration.ts). */
+/** A judge counts as calibrated from this many dev labels (src/features/evals/domain/model/calibration.ts). */
 export const MIN_DEV_LABELS = 20;
 
 /** A rubric's name as a label: `covers-request` is "Covers request". */

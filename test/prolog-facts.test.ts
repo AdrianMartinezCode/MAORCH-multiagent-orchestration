@@ -1,14 +1,11 @@
 import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import {
-  actionTerm,
-  agentFacts,
-  decisionFacts,
-} from "../src/adapters/out/swipl/facts.ts";
+import { actionTerm, agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { mem } from "./gate.cases.ts";
+import { decisionFacts } from "./support/definitions.ts";
 
 const REMEMBER = mem({
   kind: "remember",

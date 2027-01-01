@@ -3,16 +3,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
-import { bindClaudeNotes } from "../src/features/memory/app/claude.ts";
-import { claudeMemoryFacts } from "../src/features/memory/app/claude-field.ts";
-import { memoryContext } from "../src/features/memory/app/context.ts";
-import type { Store } from "../src/ports/store/store.ts";
 import { prolog } from "./prolog.ts";
+import { claudeMemoryFacts, memoryContext } from "./support/memory.ts";
 
 let root: string;
 let cfg: string;
@@ -33,9 +29,12 @@ beforeEach(() => {
       `---\nmodel: default\ncan_message: []\n${extra}---\nYou are ${id}.\n`,
     );
   }
-  bindClaudeNotes(fsClaudeNotes(cfg));
+  vi.stubEnv("CLAUDE_CONFIG_DIR", cfg);
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 const REPO = "/h/repo";
 function claude(files: Record<string, string>) {
@@ -142,7 +141,7 @@ describe("the Claude notes block of a turn", () => {
     }) as AgentSpec;
   const turn = () => ({
     memoryRoot: join(root, "mem"),
-    store: { tasks: { ofThread: () => null } } as unknown as Store,
+    tasks: { ofThread: () => null },
     thread: "t-main",
     pluginAgentsOf: () => null,
   });

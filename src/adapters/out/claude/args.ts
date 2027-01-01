@@ -1,7 +1,7 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { promptFileSections } from "../../../core/agent/domain/model/prompt-files.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
-import { incoming, systemMessage } from "../../../core/app/context.ts";
+import { incoming, systemMessage } from "../../../core/engine/turn-context.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import { isMemoryless, isToolless } from "../../../features/context.ts";
 import {
@@ -197,6 +197,14 @@ export function claudeArgs(opts: {
 }
 
 /**
+ * How long an agent's `pnpm test` waits for the full-suite lock: short, as its
+ * command is cut off after 10 minutes. The server's own value wins (ADR 0214).
+ */
+export function testLockEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { TEST_LOCK_WAIT_SECONDS: base.TEST_LOCK_WAIT_SECONDS ?? "60" };
+}
+
+/**
  * The child's environment: ours minus the variables a parent Claude Code session
  * sets (they would make the child act as its sub-session), plus the turn token.
  */
@@ -215,6 +223,7 @@ export function claudeEnv(
   // off in both runners, whatever the parent's environment says (ADR 0149).
   return {
     ...env,
+    ...testLockEnv(base),
     [TOKEN_ENV]: token,
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",

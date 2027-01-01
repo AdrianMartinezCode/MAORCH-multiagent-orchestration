@@ -1,16 +1,17 @@
 // Answering an agent's question (ADR 0055). The answer reaches the agent as a
 // message from the human in the same thread, like an approval's wake-up.
 
-import type { Clock } from "../../../../ports/clock.ts";
-import type { EventPublisher } from "../../../../ports/events.ts";
 import { AnnounceEndedThreadsCommand } from "../../../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
 import { DismissStaleWaitsCommand } from "../../../message/commands/dismiss-stale-waits/dismiss-stale-waits.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
 import type { AnnounceEndedThreadsPort } from "../../../message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../message/ports/in/dismiss-stale-waits.port.ts";
+import type { FindMessagePort } from "../../../message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
-import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import { FindMessageQuery } from "../../../message/queries/find-message/find-message.query.ts";
+import type { Clock } from "../../../shared/clock.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { QuestionAnsweredError } from "../../domain/errors/question-answered.error.ts";
 import { QuestionNotFoundError } from "../../domain/errors/question-not-found.error.ts";
@@ -27,12 +28,12 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
   constructor(
     private readonly unitOfWork: UnitOfWork,
     private readonly questions: Pick<QuestionRepository, "get" | "save">,
-    private readonly messages: Pick<MessageQueue, "get">,
+    private readonly findMessage: FindMessagePort,
     private readonly sendMessage: SendMessagePort,
     private readonly dismissStaleWaits: DismissStaleWaitsPort,
     private readonly announceEndedThreads: AnnounceEndedThreadsPort,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute({ id, answer, relay }: AnswerQuestionCommand): {
@@ -72,8 +73,8 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
       throw new QuestionTaskEndedError(id, out.stale.why);
     }
     const { question, message } = out;
-    this.events.emit({ type: "question_answered", question });
-    this.events.emit({ type: "message_queued", message });
+    this.events.publish({ type: "question_answered", question });
+    this.events.publish({ type: "message_queued", message });
     return { question, message };
   }
 
@@ -83,7 +84,9 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     line: string,
     relay: AnswerRelay | undefined,
   ): Message {
-    const trigger = this.messages.get(question.messageId);
+    const trigger = this.findMessage.execute(
+      new FindMessageQuery(question.messageId),
+    );
     return this.sendMessage.execute(
       new SendMessageCommand({
         thread: question.thread,

@@ -8,7 +8,6 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { addAgentSources } from "../src/adapters/out/definitions/sources.ts";
 import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
-import { readAdaptive } from "../src/core/domain/workflows/adaptive-settings.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import {
   parseSources,
@@ -16,6 +15,7 @@ import {
   splitEventName,
 } from "../src/core/schedule/domain/model/event-sources.ts";
 import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
+import { readAdaptive } from "../src/core/workflow/domain/model/adaptive-settings.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";

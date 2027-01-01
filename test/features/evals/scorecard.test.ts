@@ -4,27 +4,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../src/core/agent/domain/model/team.ts";
-import { scorecardLines } from "../../../src/features/evals/app/render.ts";
+import { scorecardLines } from "../../../src/features/evals/adapters/in/cli/get-scorecards.cli.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
 import {
   buildScorecard,
   scopeOf,
-  scorecardFor,
-} from "../../../src/features/evals/app/scorecard.ts";
-import {
-  type ScorecardsInput,
-  scorecardsView,
-} from "../../../src/features/evals/app/view.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import { wilson } from "../../../src/features/evals/domain/stats.ts";
+} from "../../../src/features/evals/domain/model/scorecard.ts";
 import type {
-  EvalsStore,
   ScorecardFact,
   ScorecardScope,
-} from "../../../src/features/evals/ports/store.ts";
+} from "../../../src/features/evals/domain/model/scorecard-fact.ts";
+import { wilson } from "../../../src/features/evals/domain/model/stats.ts";
 import { judge, rate, seedTask } from "./label-seed.ts";
+import {
+  scorecardOf,
+  scorecardsView,
+  type ViewInput,
+} from "./scorecards-view.ts";
 
 const MON = "2026-12-07T10:00:00.000Z";
 let n = 0;
@@ -89,19 +88,19 @@ describe("judge tiles", () => {
     "count a task once at its newest verdict across %s",
     (_name, older, newer) => {
       const root = mkdtempSync(join(tmpdir(), "scorecard-test-"));
-      const store = new SqliteStore(join(root, "agents.db"));
+      const store = new SqliteDatabase(join(root, "agents.db"));
       const db = openDatabase(join(root, "agents.db"));
       try {
         seedTask(db, "t_a");
-        judge(store.evals, "t_a", "fail", {
+        judge(store, "t_a", "fail", {
           ...older,
           at: "2026-12-19T10:00:00.000Z",
         });
-        judge(store.evals, "t_a", "pass", {
+        judge(store, "t_a", "pass", {
           ...newer,
           at: "2026-12-19T11:00:00.000Z",
         });
-        const c = scorecardFor(store.evals, "builder", {
+        const c = scorecardOf(store, "builder", {
           ...profile("default", ["success"]),
           dimensions: [
             {
@@ -404,17 +403,23 @@ describe("weeks", () => {
   });
 });
 
-describe("scorecardFor", () => {
+describe("the scorecard of one target", () => {
   it("reads the facts of an agent or a team, from since", () => {
     const seen: [ScorecardScope, string | undefined][] = [];
-    const store: Pick<EvalsStore, "scorecardFacts"> = {
-      scorecardFacts: (scope, since) => {
-        seen.push([scope, since]);
-        return [fact()];
+    const repos = {
+      scorecardFacts: {
+        facts: (scope: ScorecardScope, since?: string) => {
+          seen.push([scope, since]);
+          return [fact()];
+        },
+        sampledGrades: () => [],
+        evalTaskIds: () => [],
       },
+      evalLabels: { list: () => [] },
+      judgedItems: { items: () => [] },
     };
-    const a = scorecardFor(store, "builder", DEFAULT, { since: "2026-12-01" });
-    const t = scorecardFor(store, "team:dev", DEFAULT);
+    const a = scorecardOf(repos, "builder", DEFAULT, { since: "2026-12-01" });
+    const t = scorecardOf(repos, "team:dev", DEFAULT);
     expect(seen).toEqual([
       [{ kind: "agent", id: "builder" }, "2026-12-01"],
       [{ kind: "team", id: "dev" }, undefined],
@@ -448,12 +453,12 @@ describe("scorecardsView over a real store", () => {
   const team = (id: string) => ({ id, dir: `/defs/teams/${id}` }) as Team;
 
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let db: ReturnType<typeof openDatabase>;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "evals-scorecards-view-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     db = openDatabase(join(root, "agents.db"));
   });
   afterEach(() => {
@@ -462,13 +467,15 @@ describe("scorecardsView over a real store", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  const input = (): ScorecardsInput => ({
+  const input = (): ViewInput => ({
     // Out of order on purpose: the view sorts.
     specs: [spec("writer"), spec("builder")],
     teams: [team("ops"), team("dev")],
     profiles: [JUDGED, TEAM_PROFILE],
     profileLoadErrors: [],
-    store: store.evals,
+    scorecardFacts: store.scorecardFacts,
+    evalLabels: store.evalLabels,
+    judgedItems: store.judgedItems,
     versions: {
       commits: (dir, since) => [
         { sha: `${dir}@${since ?? "-"}`, date: "2026-12-01", subject: "v" },
@@ -482,13 +489,13 @@ describe("scorecardsView over a real store", () => {
     seedTask(db, "t_3", { agent: "writer", created: "2026-12-11T08:00:00Z" });
     seedTask(db, "t_4", { agent: "builder", created: "2026-12-12T08:00:00Z" });
     db.prepare("UPDATE tasks SET team = 'dev' WHERE id = 't_4'").run();
-    judge(store.evals, "t_1", "pass");
-    judge(store.evals, "t_2", "fail");
-    judge(store.evals, "t_3", "pass");
-    judge(store.evals, "t_4", "pass");
+    judge(store, "t_1", "pass");
+    judge(store, "t_2", "fail");
+    judge(store, "t_3", "pass");
+    judge(store, "t_4", "pass");
     rate(db, "t_2", "human", "bad");
     for (const [i, id] of ["t_1", "t_2", "t_3"].entries()) {
-      store.evals.addLabel({
+      store.evalLabels.add({
         id: `l_${i}`,
         taskId: id,
         rubric: "overall",
@@ -502,14 +509,14 @@ describe("scorecardsView over a real store", () => {
 
   it("reads the labels and the judged items once, not once per target", () => {
     seed();
-    const labels = vi.spyOn(store.evals, "labels");
-    const judged = vi.spyOn(store.evals, "judgedItems");
+    const labels = vi.spyOn(store.evalLabels, "list");
+    const judged = vi.spyOn(store.judgedItems, "items");
     scorecardsView(input());
     expect(labels).toHaveBeenCalledTimes(1);
     expect(judged).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the scorecards scorecardFor gives a target on its own", () => {
+  it("gives the scorecards a request for one target gives", () => {
     seed();
     const since = "2026-12-05T00:00:00.000Z";
     const inp = input();
@@ -518,12 +525,10 @@ describe("scorecardsView over a real store", () => {
       t.startsWith("team:") ? TEAM_PROFILE : JUDGED;
     const dirOf = (t: string) =>
       t.startsWith("team:") ? `/defs/teams/${t.slice(5)}` : `/defs/${t}`;
-    const expected = targets.map((t) =>
-      scorecardFor(store.evals, t, profileOf(t), {
-        since,
-        versions: inp.versions.commits(dirOf(t), since),
-      }),
-    );
+    const expected = targets.map((t) => ({
+      ...scorecardOf(store, t, profileOf(t), { since }),
+      versions: inp.versions.commits(dirOf(t), since),
+    }));
     const view = scorecardsView(inp, { since });
     expect(view.scorecards.map((c) => c.target)).toEqual(targets);
     expect(view.scorecards).toEqual(expected);
@@ -532,13 +537,21 @@ describe("scorecardsView over a real store", () => {
     expect(view.scorecards[0]?.total.tasks).toBeGreaterThan(0);
   });
 
-  it("scorecardFor uses the calibration it is given and reads no labels", () => {
+  it("buildScorecard uses the calibration it is given and reads no labels", () => {
     seed();
-    const labels = vi.spyOn(store.evals, "labels");
-    const judged = vi.spyOn(store.evals, "judgedItems");
-    const card = scorecardFor(store.evals, "builder", JUDGED, {
-      calibrated: () => true,
-    });
+    const labels = vi.spyOn(store.evalLabels, "list");
+    const judged = vi.spyOn(store.judgedItems, "items");
+    const scope = scopeOf("builder");
+    const card = buildScorecard(
+      "builder",
+      JUDGED,
+      store.scorecardFacts.facts(scope),
+      [],
+      {
+        grades: store.scorecardFacts.sampledGrades(scope),
+        calibrated: () => true,
+      },
+    );
     expect(card.total.judged?.overall?.calibrated).toBe(true);
     expect(labels).not.toHaveBeenCalled();
     expect(judged).not.toHaveBeenCalled();

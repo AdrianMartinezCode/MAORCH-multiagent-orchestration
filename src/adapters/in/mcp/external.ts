@@ -6,7 +6,8 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
+import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
 import type { Subscriber } from "../../../core/subscription/domain/model/subscription.ts";
 import type { FeatureDeps } from "../../../features/feature-deps.ts";
@@ -123,14 +124,21 @@ function externalServer(
       );
       return { content: [{ type: "text", text: JSON.stringify(out) }] };
     } catch (e) {
-      const text = e instanceof Error ? e.message : String(e);
       return {
-        content: [{ type: "text", text: `error: ${text}` }],
+        content: [{ type: "text", text: `error: ${refusalText(e)}` }],
         isError: true,
       };
     }
   });
   return server;
+}
+
+/** A refusal keeps its text; anything else may name our files, so it is only logged. */
+function refusalText(e: unknown): string {
+  // A `RefusedError` is a `DomainError`.
+  if (e instanceof DomainError) return e.message;
+  console.error(e);
+  return "internal error";
 }
 
 /**

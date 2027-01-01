@@ -3,7 +3,7 @@
 // The target folder is the id verbatim (`scout`, `team:evals`, `acme.helper`).
 // A search over `agents/` or `teams/` cannot reach them; the runner reads them here.
 import { join } from "node:path";
-import { HOLDOUT_FOLDER } from "../../../domain/case.ts";
+import { HOLDOUT_FOLDER } from "../../../domain/model/case.ts";
 import { type CaseLoad, loadCaseFiles, subfolders } from "./cases.ts";
 
 /** The held-out cases under `<dataDir>/evals-holdout/`; an error for each file that is not a case. */

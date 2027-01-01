@@ -18,6 +18,15 @@ const MINUTE = 60_000;
 const UNIT_MS = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE };
 
 export const Schedule = {
+  /** Makes every new schedule. */
+  create: ({ name, to, body, every, at }: Schedule): Schedule => ({
+    name,
+    to,
+    body,
+    every,
+    ...(at && { at }),
+  }),
+
   /**
    * The first time after `last` the schedule is due. Interval schedules are due
    * one period after `last`. Day schedules with `at` are due at the first local

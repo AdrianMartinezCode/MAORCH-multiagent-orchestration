@@ -5,8 +5,9 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
+import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
+import { turnWorktree } from "../../../core/worktree/domain/model/instance-name.ts";
 import { isToolless } from "../../../features/context.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
 import { ensureWorktree, git } from "../git/worktree.ts";
 
 /** The folder an agent with no worktree runs in when it has no repo. */
@@ -39,26 +40,23 @@ function isRepo(path: string): boolean {
  * A toolless agent has nothing to do in a repo: it always runs in the empty one.
  */
 export function turnWorkdir(
-  store: Pick<Repositories, "tasks">,
+  tasks: Pick<TaskRepository, "ofThread">,
   spec: AgentSpec,
   thread: string,
   worktreesDir: string,
 ): string {
-  if (isToolless(spec)) return noRepoDir(worktreesDir);
-  const ws = workspaceOf(store.tasks.ofThread(thread), spec);
-  if (spec.worktree === false) {
-    return ws && isRepo(ws.repo) ? ws.repo : noRepoDir(worktreesDir);
+  const toolless = isToolless(spec);
+  const ws = workspaceOf(tasks.ofThread(thread), spec);
+  const worktree = turnWorktree(spec, toolless, ws, thread);
+  if (!worktree) {
+    return !toolless && ws && isRepo(ws.repo)
+      ? ws.repo
+      : noRepoDir(worktreesDir);
   }
   if (!ws) {
     throw new Error(
       `agent '${spec.id}' has no default workspace; hand it a task that names one`,
     );
   }
-  const perThread = ws.ownWorktree || spec.kind === "instantiated";
-  return ensureWorktree(
-    spec.id,
-    ws.repo,
-    worktreesDir,
-    perThread ? thread : undefined,
-  );
+  return ensureWorktree(spec.id, ws.repo, worktreesDir, worktree.thread);
 }

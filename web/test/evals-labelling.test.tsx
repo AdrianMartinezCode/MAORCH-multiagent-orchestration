@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LabellingItem } from "../../src/features/evals/domain/labelling.ts";
+import type { LabellingItem } from "../../src/features/evals/domain/model/labelling-item.ts";
 import { EvalsView } from "../src/components/EvalsView.tsx";
 import { AgentEvals } from "../src/components/evals/AgentEvals.tsx";
 import { type EvalCalibrationRow, rateFrom } from "../src/evals.ts";
@@ -327,7 +327,8 @@ describe("the sections of the labels page", () => {
 
   it("pages one state by 50", async () => {
     const server = serve(everyState());
-    const { container } = open({ state: "labelled" });
+    // With no filter the server pages: a Range would read the whole queue.
+    const { container } = open({ state: "labelled", range: "all" });
     const more = await screen.findByRole("button", {
       name: "Show 50 more · 362 left",
     });

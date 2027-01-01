@@ -8,8 +8,11 @@ import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { teamFields } from "../src/adapters/out/definitions/teams.ts";
 import type { Team } from "../src/core/agent/domain/model/team.ts";
-import { teamContext } from "../src/core/agent/domain/model/team-context.ts";
-import { systemMessage } from "../src/core/app/context.ts";
+import {
+  describedMembers,
+  teamContext,
+} from "../src/core/agent/domain/model/team-context.ts";
+import { systemMessage } from "../src/core/engine/turn-context.ts";
 
 const DEV: Team = {
   id: "dev",
@@ -21,8 +24,9 @@ const DEV: Team = {
   charter: "\nRoute by size.\nAsk the scout first.\n",
   dir: "/x/teams/dev",
 };
-const describeOf = (id: string): string | undefined =>
-  ({ builder: "Writes the code." })[id as "builder"];
+const DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  ["builder", "Writes the code."],
+]);
 
 /** Writes `agents/<id>/agent.md` with the given frontmatter lines. */
 function agent(root: string, id: string, front = "", body = `You are ${id}.`) {
@@ -58,7 +62,7 @@ const load = (agents: string, id: string) =>
 
 describe("teamContext", () => {
   it("shows the lead its team, charter and members, without itself", () => {
-    const text = teamContext(DEV, "lead", describeOf);
+    const text = teamContext(DEV, "lead", DESCRIPTIONS);
     expect(text).toContain("## Your team: Software development (team:dev)");
     expect(text).toContain("Route by size.\nAsk the scout first.");
     expect(text).toContain("- `builder`: Writes the code.");
@@ -68,13 +72,20 @@ describe("teamContext", () => {
   });
 
   it("shows a member one line naming its team and lead, with no charter or roster", () => {
-    const text = teamContext(DEV, "builder", describeOf);
+    const text = teamContext(DEV, "builder", DESCRIPTIONS);
     expect(text).toContain("## Your team");
     expect(text).toContain("team:dev");
     expect(text).toContain("`lead`");
     expect(text).not.toContain("Route by size.");
     expect(text).not.toContain("Members:");
     expect(text).not.toContain("Writes the code.");
+  });
+});
+
+describe("describedMembers", () => {
+  it("gives the lead every member but itself, and a member none", () => {
+    expect(describedMembers(DEV, "lead")).toEqual(["scout", "builder"]);
+    expect(describedMembers(DEV, "builder")).toEqual([]);
   });
 });
 

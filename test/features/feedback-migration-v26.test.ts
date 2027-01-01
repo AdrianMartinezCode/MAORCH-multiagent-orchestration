@@ -7,10 +7,7 @@ import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V26,
 } from "../../src/features/feedback/adapters/out/sqlite/migration.ts";
-import {
-  GIVEN_SOURCES,
-  SOURCES,
-} from "../../src/features/feedback/domain/values.ts";
+import { GIVEN_SOURCES } from "../../src/features/feedback/domain/model/feedback-values.ts";
 
 type Db = InstanceType<typeof Database>;
 
@@ -134,8 +131,5 @@ CREATE INDEX feedback_triage ON feedback (triage_task_id);
 
   it("outside callers give user or model, never reaction or agent", () => {
     expect([...GIVEN_SOURCES]).toEqual(["user", "model"]);
-    expect(SOURCES).toEqual(
-      expect.arrayContaining(["user", "model", "agent", "reaction"]),
-    );
   });
 });

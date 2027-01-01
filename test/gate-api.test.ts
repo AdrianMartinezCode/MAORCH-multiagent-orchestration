@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Decision } from "../src/contract/gate.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
@@ -20,7 +20,7 @@ const AUTH = { authorization: "Bearer t" };
 const spec = (id: string) => specs.find((s) => s.id === id) as never;
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 let deps: ReturnType<typeof prologDeps>;
 
@@ -38,7 +38,7 @@ const make = (noAuth = false) =>
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "gate-api-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   deps = prologDeps({
     engine,
     rulesDir: RULES_DIR,

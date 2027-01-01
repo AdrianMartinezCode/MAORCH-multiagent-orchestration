@@ -15,9 +15,9 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -30,8 +30,8 @@ const FIELDS =
 
 let root: string;
 let wt: string;
-let store: SqliteStore;
-let turns: TurnRegistry;
+let store: SqliteDatabase;
+let turns: OpenTurnRegistry;
 let app: Hono;
 let dirs: { coder: string; agy: string };
 
@@ -39,7 +39,7 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "agy-secret-words-test-")));
   wt = join(root, "worktree");
   mkdirSync(wt);
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const agentsDir = join(root, "agents");
   const define = (name: string, frontmatter: string) => {
     const dir = join(agentsDir, name);
@@ -55,7 +55,7 @@ beforeEach(() => {
       `runner: antigravity-cli\nmodel: gemini-3-pro\n${FIELDS}`,
     ),
   };
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -114,8 +114,8 @@ const agyBash = async (line: string) => {
 };
 
 const audits = (agent: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) => (r.type === "audit" ? [r.entry] : []))
     .filter((e) => e.agent === agent);
 

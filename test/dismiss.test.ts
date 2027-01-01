@@ -3,15 +3,14 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cancel } from "../src/adapters/in/cli/commands.ts";
+import { cancel } from "../src/adapters/in/cli/message/message.commands.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
 import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { CancelTaskCommand } from "../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { systemClock } from "./clock.ts";
@@ -25,6 +24,7 @@ import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
 import {
   approvalApi,
+  cancelThread,
   decideApproval,
   taskApi,
   taskPorts,
@@ -88,7 +88,7 @@ describe("dismissal on cancel", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_c");
     cancelThread(
-      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
+      { store: h.store, tasks: taskPorts(h.store, bus) },
       "task:t_a",
     );
     expect(approval(a.id)?.status).toBe("rejected");
@@ -99,7 +99,7 @@ describe("dismissal on cancel", () => {
     const top = pendingApproval(h.store, "task:t_a", "one");
     const deep = pendingApproval(h.store, "task:t_c", "two");
     const res = cancelThread(
-      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
+      { store: h.store, tasks: taskPorts(h.store, bus) },
       "task:t_a",
     );
     expect(res.dismissed).toBe(2);
@@ -118,12 +118,12 @@ describe("dismissal on cancel", () => {
       ...projectDeps(fsProject(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
-    cancel(ctx, "chat-1");
+    cancel(ctx.tasks.cancelThread, "chat-1", ctx.out);
     expect(approval(a.id)?.status).toBe("rejected");
     expect(lines[0]).toBe(
       "cancelled 0 message(s) and dismissed 1 approval(s) or question(s) in thread chat-1",
     );
-    cancel(ctx, "chat-1");
+    cancel(ctx.tasks.cancelThread, "chat-1", ctx.out);
     expect(lines[1]).toBe("nothing to cancel in thread chat-1");
   });
 
@@ -264,7 +264,7 @@ describe("schema v12", () => {
     );
     db.pragma("user_version = 11");
     db.close();
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     expect(store.externals.get("old")?.canApprove).toBe(false);
     expect(store.externals.get("old")?.trustsAnswers).toBe(false);
     expect(store.approvals.get("a1")?.decidedBy).toBe("human");

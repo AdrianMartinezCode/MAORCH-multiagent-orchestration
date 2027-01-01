@@ -56,7 +56,7 @@ async function forward(
     const why = e instanceof Error ? e.message : String(e);
     return failure(
       (e as { code?: unknown }).code === 401 || /bad token/.test(why)
-        ? "the agent server refused this caller's token; add it again with `pnpm cli external add <name> --token-file ...`"
+        ? "the agent server refused this caller's token; add it again with `pnpm cli external add <name> --save`"
         : `the agent server is not reachable at ${opts.url} (${why}); start it with \`pnpm cli serve\``,
     );
   }

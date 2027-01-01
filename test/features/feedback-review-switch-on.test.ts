@@ -5,16 +5,16 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
-import { createClaudeReviewer } from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
+import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/feedback.commands.ts";
+import { ClaudeNoteReviewerGateway } from "../../src/features/feedback/adapters/out/claude/claude-note-reviewer.gateway.ts";
 import type {
   NoteReview,
   NoteReviewInput,
-} from "../../src/features/feedback/app/note-review.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
-import { feedback } from "../../src/features/feedback/index.ts";
-import { readTopic } from "../../src/features/memory/app/files.ts";
+} from "../../src/features/feedback/domain/model/note-review.ts";
+import { wireFeatures } from "../../src/main/features.ts";
+import { feedbackGatewaysModule } from "../../src/main/feedback-gateways.module.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
@@ -22,28 +22,38 @@ import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { addExternal } from "../support/externals.ts";
+import { readTopic } from "../support/memory.ts";
 import { enqueue } from "../support/messages.ts";
-import { approvalApi, taskApi } from "../support/tasks.ts";
+import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
-const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
+const claude = vi.hoisted(() => {
+  // The setup file loaded the features with the real reviewer; load them again.
+  vi.resetModules();
+  return { calls: [] as unknown[] };
+});
 vi.mock(
-  "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts",
+  "../../src/features/feedback/adapters/out/claude/claude-note-reviewer.gateway.ts",
   async (original) => ({
     ...(await original<object>()),
-    createClaudeReviewer: vi.fn(() => ({
-      async review(input: unknown) {
-        claude.calls.push(input);
-        return {
-          verdict: "accept",
-          reason: "because claude",
-          model: "sonnet",
-          costUsd: 0.02,
-        };
+    // A class, so `new` can call it.
+    ClaudeNoteReviewerGateway: vi.fn(
+      class {
+        async review(input: unknown) {
+          claude.calls.push(input);
+          return {
+            verdict: "accept",
+            reason: "because claude",
+            model: "sonnet",
+            costUsd: 0.02,
+          };
+        }
       },
-    })),
+    ),
   }),
 );
+
+wireFeatures();
 
 const BASE = "http://127.0.0.1:7777";
 const NOTE = "End every intro with a one-line summary.";
@@ -56,9 +66,10 @@ beforeEach(() => {
 });
 afterEach(() => h.cleanup());
 
-/** What the server does when it starts. */
-const start = () =>
-  feedback.onStart?.({} as Parameters<NonNullable<typeof feedback.onStart>>[0]);
+/** What the server gives the features when it starts. */
+const start = () => {
+  h.noteReviewer = feedbackGatewaysModule().noteReviewer;
+};
 
 function patch(id: string, front: string) {
   const file = join(h.root, "agents", id, "agent.md");
@@ -127,7 +138,7 @@ function propose(fb: string, triage: string) {
     plugins: [],
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
   }).gate;
-  const ctx: ActContext = {
+  const ctx: ToolCallContext = {
     trigger: enqueue(h.store, {
       thread,
       from: "human",
@@ -136,12 +147,17 @@ function propose(fb: string, triage: string) {
       body: "triage",
       hops: 0,
     }),
-    spec: project.agents.find("curator") as ActContext["spec"],
+    spec: project.agents.find("curator") as ToolCallContext["spec"],
     agent: new FsAgentFolderReader({
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
+    features: featuresApi({
+      store: h.store,
+      project,
+      noteReviewer: h.noteReviewer,
+    }),
     ...projectDeps(project),
     tasks: taskApi({
       store: h.store,
@@ -153,7 +169,7 @@ function propose(fb: string, triage: string) {
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { ...approvalApi({ store: h.store }), store: h.store },
+    approvals: approvalApi({ store: h.store }),
     audit: () => {},
     outgoing: [],
     questions: [],
@@ -182,9 +198,8 @@ const notes = () =>
 const pending = () => h.store.approvals.pending();
 
 describe("switching on the note review (ADR 0184)", () => {
-  // Stays first: nothing in this file may have set a reviewer yet.
-  it("reviews a note with the Claude reviewer when the server starts and none was set", async () => {
-    expect(vi.isMockFunction(createClaudeReviewer)).toBe(true);
+  it("reviews a note with the Claude reviewer the server gives when it starts", async () => {
+    expect(vi.isMockFunction(ClaudeNoteReviewerGateway)).toBe(true);
     start();
     const { fb, triage } = await setup();
     await propose(fb, triage);
@@ -194,9 +209,7 @@ describe("switching on the note review (ADR 0184)", () => {
     expect(notes()).toEqual([`${NOTE} <!-- msg:${fb} -->`]);
   });
 
-  it("keeps a pinned null reviewer when the server starts, so the human is asked", async () => {
-    setNoteReviewer(null);
-    start();
+  it("has no reviewer without a started server, so the human is asked", async () => {
     const { fb, triage } = await setup();
     await propose(fb, triage);
 
@@ -205,9 +218,9 @@ describe("switching on the note review (ADR 0184)", () => {
     expect(notes()).toEqual([]);
   });
 
-  it("keeps a pinned other reviewer when the server starts", async () => {
+  it("reviews with whatever reviewer the features are given", async () => {
     const calls: NoteReviewInput[] = [];
-    setNoteReviewer({
+    h.noteReviewer = {
       async review(input): Promise<NoteReview> {
         calls.push(input);
         return {
@@ -217,8 +230,7 @@ describe("switching on the note review (ADR 0184)", () => {
           costUsd: null,
         };
       },
-    });
-    start();
+    };
     const { fb, triage } = await setup();
     await propose(fb, triage);
 
@@ -275,6 +287,10 @@ describe("switching on the note review (ADR 0184)", () => {
       {
         store: h.store,
         json: false,
+        features: featuresApi({
+          store: h.store,
+          project: fsProject(join(h.root, "agents")),
+        }),
         out: (line: string) => out.push(line),
       } as unknown as Parameters<typeof FEEDBACK_CLI.run>[0],
       [],

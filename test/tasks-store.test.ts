@@ -2,19 +2,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { Task } from "../src/core/task/domain/model/task.ts";
 import { TASK_STATES } from "../src/core/task/domain/model/task-state.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "tasks-test-"));
   path = join(dir, "agents.db");
-  store = new SqliteStore(path);
+  store = new SqliteDatabase(path);
 });
 
 afterEach(() => {
@@ -57,7 +57,7 @@ describe("SqliteTaskRepository", () => {
     store.tasks.addCost(a.id, 0.25);
     store.tasks.addCost(a.id, 0.5);
     store.close();
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     expect(store.tasks.get(a.id)?.costUsd).toBe(0.75);
     expect(store.tasks.events(a.id)).toHaveLength(1);
   });

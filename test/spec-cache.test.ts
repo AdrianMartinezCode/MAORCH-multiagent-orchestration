@@ -14,6 +14,7 @@ import {
   cachedSpecs,
   RACY_MARGIN_MS,
   specLoader,
+  specsSignature,
 } from "../src/adapters/out/definitions/spec-cache.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
@@ -106,6 +107,38 @@ describe("specLoader", () => {
     c.specs();
     c.specs();
     expect(c.reads()).toBe(1);
+  });
+
+  // The agents folder is core's agents/ too, and a plugin may share user/ with
+  // core: each was walked twice on every decision (ADR 0216).
+  it("signs every input once, and each of them still changes the signature", () => {
+    const p = project();
+    const plugin = join(p.root, "plugin");
+    const roots = [
+      {
+        definitionsDir: join(plugin, ".agentbus"),
+        repoDir: plugin,
+        serverRoot: p.root,
+      },
+    ];
+    const sign = () => specsSignature(p.agents, roots, p.memory).sig;
+    const inputs = [
+      join(p.agents, "a", "agent.md"),
+      join(p.root, "teams", "t", "team.md"),
+      join(p.root, "workflows", "w", "workflow.md"),
+      join(p.root, "shared", "skills", "s", "SKILL.md"),
+      join(p.root, "user", "user.md"),
+      join(p.memory, "a", "note.md"),
+      join(plugin, ".agentbus", "plugin.md"),
+    ];
+    for (const file of inputs) {
+      const before = sign();
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, `changed ${file}`);
+      expect(sign(), file).not.toBe(before);
+    }
+    const entries = sign().split("\n");
+    expect(entries.filter((e, i) => entries.indexOf(e) !== i)).toEqual([]);
   });
 
   it("sees an agent added, removed and renamed at once", () => {

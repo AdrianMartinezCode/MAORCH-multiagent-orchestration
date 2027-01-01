@@ -1,14 +1,11 @@
 import type Database from "better-sqlite3";
-import type { TurnMetrics } from "../../../../core/domain/metrics.ts";
 import {
-  runWorkflowName,
-  workflowRequest,
-} from "../../../../core/domain/workflows/title.ts";
-import type {
-  ThreadStats,
-  ThreadSummary,
-  ThreadTurnMetrics,
+  type ThreadStats,
+  type ThreadSummary,
+  type ThreadTurnMetrics,
+  threadTitle,
 } from "../../../../core/message/domain/model/thread.ts";
+import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import { threadStats } from "./thread-stats.ts";
 
 /** True when the thread holds a message from an outside source (ADR 0039). */
@@ -33,8 +30,6 @@ export function threadTurns(db: Database.Database, thread: string): number {
     .get(thread) as { n: number };
   return row.n;
 }
-
-const TASK_HEADER = /^Task t_\w+ from \S+:\n\n/;
 
 /** Threads, most recently active first. */
 export function listThreads(
@@ -65,17 +60,7 @@ export function listThreads(
   return rows.map(({ body, taskInput, ...t }) => ({
     ...t,
     ...(stats.get(t.id) as ThreadStats),
-    // A task's thread is titled by what was asked (the task's input), never by
-    // its "Task <id> from" header, its Workspace line or an answer sent into
-    // it (ADR 0065). Other threads take their first message.
-    // A workflow run is titled by its request, not by its `Workflow:` header
-    // (every run of a workflow would read alike).
-    title:
-      taskInput !== null && runWorkflowName(taskInput) !== undefined
-        ? workflowRequest(taskInput)
-        : ((taskInput ?? body.replace(TASK_HEADER, ""))
-            .trimStart()
-            .split("\n", 1)[0] ?? ""),
+    title: threadTitle(body, taskInput),
   }));
 }
 

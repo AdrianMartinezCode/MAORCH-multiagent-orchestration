@@ -3,23 +3,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { isBusy } from "../src/core/app/when-free.ts";
+import { isBusy } from "../src/core/engine/when-free.ts";
 import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
-import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
+import type {
+  TurnOutcome,
+  TurnResult,
+} from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
 import { testClock } from "./clock.ts";
 import { enqueue as put } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { cancelThread, taskPorts } from "./support/tasks.ts";
 
 // A locked database around the dispatcher's writes about claimed messages (ADR 0187).
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 /** Store method → how many more calls find the database locked. */
 let locks: Map<string, number>;
 /** Calls that found it locked. */
@@ -34,7 +36,7 @@ let run: Promise<unknown> | undefined;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "dispatcher-locked-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   locks = new Map();
   hits = 0;
   calls = [];
@@ -55,7 +57,7 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function lockedStore(): SqliteStore {
+function lockedStore(): SqliteDatabase {
   return new Proxy(store, {
     get(target, prop) {
       const value = Reflect.get(target, prop, target);
@@ -95,7 +97,7 @@ function start(
         : { decision: "allow", rule: "test" },
   };
   const locked = lockedStore();
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     // Retries and queue polls come around at once.
     clock: { ...testClock(), sleep: () => sleep(1) },
     store: locked,
@@ -263,7 +265,7 @@ describe("dispatcher with a locked database", () => {
     "lets no other process cancel between the check and the %s",
     async (_write, opts, stopped) => {
       const message = enqueue("a", "one");
-      const other = new SqliteStore(join(root, "agents.db"));
+      const other = new SqliteDatabase(join(root, "agents.db"));
       const get = store.get.bind(store);
       let tried = false;
       vi.spyOn(store, "get").mockImplementation((id) => {

@@ -5,28 +5,28 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import {
-  readSignalInput,
-  reportSignals,
-  startSignalCheck,
-} from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
+import { startSignalCheck } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
+import { CheckSignalsCommand } from "../../../src/features/evals/commands/check-signals/check-signals.command.ts";
+import { CheckSignalsUseCase } from "../../../src/features/evals/commands/check-signals/check-signals.use-case.ts";
+import type { EvalResult } from "../../../src/features/evals/domain/model/eval-result.ts";
+import type { EvalRun } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type {
+  Scorecard,
+  ScorecardWeek,
+} from "../../../src/features/evals/domain/model/scorecard.ts";
+import type { ScorecardFact } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
 import {
   findSignals,
   INVESTIGATIONS_PER_DAY,
   type RunOutcome,
-  type Signal,
   type SignalInput,
-} from "../../../src/features/evals/app/signals.ts";
-import type {
-  Scorecard,
-  ScorecardWeek,
-} from "../../../src/features/evals/domain/scorecard.ts";
-import { wilson } from "../../../src/features/evals/domain/stats.ts";
-import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
-import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
-import { fsProject, projectDeps } from "../../support/agents.ts";
-import { taskPorts } from "../../support/tasks.ts";
+} from "../../../src/features/evals/domain/model/signal.ts";
+import { wilson } from "../../../src/features/evals/domain/model/stats.ts";
+import { fsProject } from "../../support/agents.ts";
+import { evalsFeatures } from "../../support/evals.ts";
 
 // Saturday of the week of Monday 2026-12-14; the last full week is 2026-12-07.
 const NOW = Date.parse("2026-12-19T10:00:00.000Z");
@@ -55,6 +55,34 @@ const card = (target: string, weeks: ScorecardWeek[]): Scorecard => ({
   total: week("all"),
   weeks,
   versions: [],
+});
+
+const fact = (
+  id: string,
+  over: Partial<ScorecardFact> = {},
+): ScorecardFact => ({
+  id,
+  agent: "builder",
+  state: "completed",
+  createdAt: "2026-12-17T10:00:00.000Z",
+  updatedAt: "2026-12-17T11:00:00.000Z",
+  costUsd: 0,
+  rating: null,
+  autoRating: null,
+  check: null,
+  denials: 0,
+  timeouts: 0,
+  stalls: 0,
+  retries: 0,
+  turns: 1,
+  toolCalls: 0,
+  treeSize: 1,
+  depthSum: 0,
+  maxDepth: 0,
+  rework: 0,
+  questions: 0,
+  approvals: 0,
+  ...over,
 });
 
 const input = (over: Partial<SignalInput> = {}): SignalInput => ({
@@ -129,6 +157,19 @@ describe("dimension drop", () => {
         findSignals(input({ scorecards: [card("builder", weeks)] })),
       ).toEqual([]);
     }
+  });
+
+  it.each([
+    ["with no verdicts (n 0)", { verified: rate(0, 0) }],
+    ["without verified", {}],
+  ])("is quiet for a last full week %s", (_, last) => {
+    const weeks = [
+      ...PRIOR.map((w) => ({ ...week(w), verified: rate(9, 10) })),
+      { ...week(LAST), ...last },
+    ];
+    expect(
+      findSignals(input({ scorecards: [card("builder", weeks)] })),
+    ).toEqual([]);
   });
 
   it("reads a calibrated judge tile and leaves an uncalibrated one out", () => {
@@ -249,33 +290,6 @@ describe("regression flip", () => {
 });
 
 describe("bad ratings, timeouts and stalls", () => {
-  const fact = (
-    id: string,
-    over: Partial<ScorecardFact> = {},
-  ): ScorecardFact => ({
-    id,
-    agent: "builder",
-    state: "completed",
-    createdAt: "2026-12-17T10:00:00.000Z",
-    updatedAt: "2026-12-17T11:00:00.000Z",
-    costUsd: 0,
-    rating: null,
-    autoRating: null,
-    check: null,
-    denials: 0,
-    timeouts: 0,
-    stalls: 0,
-    retries: 0,
-    turns: 1,
-    toolCalls: 0,
-    treeSize: 1,
-    depthSum: 0,
-    maxDepth: 0,
-    rework: 0,
-    questions: 0,
-    approvals: 0,
-    ...over,
-  });
   const recent = (...facts: ScorecardFact[]) => [{ target: "builder", facts }];
 
   it("flags two bad ratings in 7 days with a key of the week of the newest", () => {
@@ -354,25 +368,111 @@ describe("bad ratings, timeouts and stalls", () => {
 });
 
 // Acting on signals: a temp database, the real agents, a clock that is moved by hand.
-describe("reportSignals: dedupe and the daily cap", () => {
+describe("the signal check: dedupe and the daily cap", () => {
   const AGENTS = join(import.meta.dirname, "..", "..", "..", "agents");
   let dir: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let now: number;
   let n: number;
-  const deps = () =>
-    ({
+  const evalsOf = () =>
+    evalsFeatures({
       store,
-      tasks: taskPorts(store),
-      ...projectDeps(fsProject(AGENTS)),
-      ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
-      events: { emit: () => {} },
-      clock: { now: () => now, every: () => () => {} },
-    }) as unknown as FeatureDeps;
+      project: fsProject(AGENTS),
+      clock: { now: () => now },
+      ids: {
+        ...systemIds,
+        taskId: () => `t_inv${++n}`,
+        uuid: () => `u${++n}`,
+      },
+    }).evals;
+  const check = () => evalsOf().scorecards.checkSignals;
+
+  /** What there is to see of a target: a case that flips in `run`, or else a stalled task. */
+  type Seen = { target: string; run?: string };
+  const flip = (target: string, run = "r2"): Seen => ({ target, run });
+  const stall = (target: string): Seen => ({ target });
+
+  const evalRun = (id: string, target: string, at: string): EvalRun => ({
+    id,
+    target,
+    suite: "regression",
+    kind: "regression",
+    gitSha: null,
+    dirty: false,
+    trials: 1,
+    status: "completed",
+    costUsd: 0,
+    createdBy: "human",
+    startedAt: at,
+    endedAt: at,
+    pid: null,
+    host: null,
+  });
+  /** The one result of a run: slugify passes in `r1` and fails in any other. */
+  const resultsOf = (runId: string): EvalResult[] => [
+    {
+      id: `er_${runId}`,
+      runId,
+      caseId: "slugify",
+      trial: 1,
+      taskId: "t_trial",
+      dimension: "trial",
+      verdict: runId.startsWith("r1:") ? "pass" : "fail",
+      value: 0,
+      grader: "runner",
+      reason: null,
+      createdAt: "2026-12-18T10:00:00.000Z",
+      judgeModel: null,
+      resultHash: null,
+    },
+  ];
+
+  /**
+   * One check at `at` whose readers show `seen` and nothing else, over the
+   * real reports inbox and open-report.
+   */
+  const report = (seen: Seen[], at: number) => {
+    const flips = seen.filter((s) => s.run !== undefined);
+    const stalls = seen.filter((s) => s.run === undefined);
+    const hourAgo = new Date(at - 3_600_000).toISOString();
+    return new CheckSignalsUseCase(
+      {
+        execute: () => ({
+          since: null,
+          bucket: "week",
+          errors: [],
+          scorecards: stalls.map((s) => card(s.target, [])),
+        }),
+      },
+      {
+        evalTaskIds: () => [],
+        facts: () => [fact("t_stall", { stalls: 1, createdAt: hourAgo })],
+      },
+      {
+        list: () =>
+          flips.flatMap((s) => [
+            evalRun(`${s.run}:${s.target}`, s.target, hourAgo),
+            evalRun(`r1:${s.target}`, s.target, hourAgo),
+          ]),
+        results: resultsOf,
+      },
+      store.evalReports,
+      evalsOf().reports.openReport,
+    ).execute(new CheckSignalsCommand(at));
+  };
+  /** The task a stall is about, which open-report looks for. */
+  const stalledTask = () => {
+    const db = openDatabase(join(dir, "agents.db"));
+    db.prepare(
+      `INSERT INTO tasks (id, agent, requested_by, thread, input, state, created_at, updated_at)
+       VALUES ('t_stall', 'builder', 'human', 'task:t_stall', 'do it', 'completed', @at, @at)`,
+    ).run({ at: "2026-12-17T10:00:00.000Z" });
+    db.close();
+  };
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "signals-"));
-    store = new SqliteStore(join(dir, "agents.db"));
+    store = new SqliteDatabase(join(dir, "agents.db"));
     now = Date.parse("2026-12-19T10:00:00.000Z");
     n = 0;
   });
@@ -381,36 +481,68 @@ describe("reportSignals: dedupe and the daily cap", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  const flip = (target: string, run = "r2"): Signal => ({
-    key: `flip:slugify:${run}:${target}`,
-    target,
-    kind: "regression",
-    tasks: [],
-    what: `Case slugify of ${target} fails in ${run}.`,
-    expected: "It passes.",
-  });
-  const doubt = (target: string, key: string): Signal => ({
-    key,
-    target,
-    kind: "suspicious",
-    tasks: [],
-    what: `A doubt about ${target}.`,
-    expected: "Nothing.",
-  });
-  const rows = () => store.evals.reports({});
+  const rows = () => store.evalReports.list({});
 
   it("gives every target's facts query the eval tasks, listed before the loop", () => {
-    const listed = vi.spyOn(store.evals, "evalTaskIds");
-    const facts = vi.spyOn(store.evals, "scorecardFacts");
-    const input = readSignalInput(deps(), now);
-    expect(input.recent.length).toBeGreaterThan(1);
+    const listed = vi.spyOn(store.scorecardFacts, "evalTaskIds");
+    const facts = vi.spyOn(store.scorecardFacts, "facts");
+    check().execute(new CheckSignalsCommand(now));
+    const targets = new Set(facts.mock.calls.map(([scope]) => scope.id));
+    expect(targets.size).toBeGreaterThan(1);
+    // Every target is asked twice: by the scorecards and by the loop over them.
+    expect(facts.mock.calls).toHaveLength(2 * targets.size);
     // Once in the scorecards view, once for the loop over its targets.
     expect(listed).toHaveBeenCalledTimes(2);
     expect(facts.mock.calls.filter(([, , ids]) => !ids)).toEqual([]);
   });
 
+  it("blames a failed review on the builder's verified rate, not the architect's", () => {
+    const db = openDatabase(join(dir, "agents.db"));
+    const insert = db.prepare(
+      `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, input,
+                          state, result, created_at, updated_at)
+       VALUES (@id, @agent, 'human', @parent, 'task:' || @id, 'do it', 'completed',
+               @result, @at, @at)`,
+    );
+    let minute = 0;
+    const add = (
+      id: string,
+      agent: string,
+      week: string,
+      parent: string | null = null,
+      result: string | null = null,
+    ) => {
+      const at = new Date(
+        Date.parse(`${week}T10:00:00.000Z`) + 60_000 * minute++,
+      ).toISOString();
+      insert.run({ id, agent, parent, result, at });
+    };
+    for (const week of [...PRIOR, LAST]) {
+      const verdict =
+        week === LAST ? "Verdict: fail\n- [blocking] x" : "Verdict: pass";
+      for (let i = 0; i < 3; i++) {
+        const p = `t_p${week}_${i}`;
+        add(p, "lead", week);
+        add(`t_a${week}_${i}`, "architect", week, p);
+        add(`t_b${week}_${i}`, "builder", week, p);
+        add(`t_r${week}_${i}`, "reviewer", week, p, verdict);
+      }
+    }
+    db.close();
+
+    const keys = check()
+      .execute(new CheckSignalsCommand(now))
+      .map((r) => r.signal ?? "");
+    expect(keys.filter((k) => k.startsWith("dim:builder:verified"))).toEqual([
+      `dim:builder:verified:${LAST}`,
+    ]);
+    expect(keys.filter((k) => k.startsWith("dim:architect:verified"))).toEqual(
+      [],
+    );
+  });
+
   it("opens a system report with the signal key, and a regression one starts an investigation", () => {
-    const made = reportSignals(deps(), [flip("builder")], now);
+    const made = report([flip("builder")], now);
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({
       reporter: "system",
@@ -426,31 +558,27 @@ describe("reportSignals: dedupe and the daily cap", () => {
   });
 
   it("records a suspicious signal on a quiet target as open and starts nothing", () => {
-    const made = reportSignals(
-      deps(),
-      [doubt("builder", "bad:builder:w")],
-      now,
-    );
+    stalledTask();
+    const made = report([stall("builder")], now);
     expect(made[0]).toMatchObject({ status: "open", investigationTask: null });
     expect(store.tasks.get("t_inv1")).toBeFalsy();
   });
 
   it("does not report a signal again within 7 days, and does after", () => {
-    const signal = doubt("builder", "stall:builder:w");
-    expect(reportSignals(deps(), [signal], now)).toHaveLength(1);
-    expect(reportSignals(deps(), [signal], now)).toHaveLength(0);
+    const signal = flip("builder");
+    expect(report([signal], now)).toHaveLength(1);
+    expect(report([signal], now)).toHaveLength(0);
     now += 6 * 86_400_000;
-    expect(reportSignals(deps(), [signal], now)).toHaveLength(0);
+    expect(report([signal], now)).toHaveLength(0);
     now += 2 * 86_400_000;
-    expect(reportSignals(deps(), [signal], now)).toHaveLength(1);
+    expect(report([signal], now)).toHaveLength(1);
     expect(rows()).toHaveLength(2);
   });
 
   it("starts at most 3 investigations a UTC day; later signals are open reports", () => {
     expect(INVESTIGATIONS_PER_DAY).toBe(3);
     const targets = ["builder", "reviewer", "planner", "debugger"];
-    const made = reportSignals(
-      deps(),
+    const made = report(
       targets.map((t) => flip(t)),
       now,
     );
@@ -475,33 +603,29 @@ describe("reportSignals: dedupe and the daily cap", () => {
   });
 
   it("keeps counting across calls the same day, and resets the next day", () => {
-    reportSignals(
-      deps(),
+    report(
       ["builder", "reviewer", "planner"].map((t) => flip(t)),
       now,
     );
     now += 3_600_000;
-    const later = reportSignals(deps(), [flip("debugger")], now);
+    const later = report([flip("debugger")], now);
     expect(later[0]?.status).toBe("open");
     // Past UTC midnight the cap is a new day's.
     now = Date.parse("2026-12-20T00:30:00.000Z");
-    const next = reportSignals(deps(), [flip("researcher", "r3")], now);
+    const next = report([flip("researcher", "r3")], now);
     expect(next[0]?.status).toBe("investigating");
   });
 
   it("skips a signal for a target the definitions do not know", () => {
-    expect(reportSignals(deps(), [flip("nobody")], now)).toEqual([]);
+    expect(report([flip("nobody")], now)).toEqual([]);
     expect(rows()).toEqual([]);
   });
 
   it("joins an open investigation instead of starting another", () => {
-    reportSignals(deps(), [flip("builder")], now);
+    stalledTask();
+    report([flip("builder")], now);
     now += 3_600_000;
-    const joined = reportSignals(
-      deps(),
-      [doubt("builder", "stall:builder:w")],
-      now,
-    );
+    const joined = report([stall("builder")], now);
     expect(joined[0]).toMatchObject({ status: "investigating" });
     expect(joined[0]?.investigationTask).toBe(rows()[1]?.investigationTask);
   });
@@ -510,18 +634,15 @@ describe("reportSignals: dedupe and the daily cap", () => {
     now = Date.parse("2026-12-19T01:00:00.000Z");
     let every = 0;
     let tick = () => {};
-    const reads = vi.spyOn(store.evals, "listRuns");
-    startSignalCheck({
-      ...deps(),
-      clock: {
-        now: () => now,
-        every: (ms: number, fn: () => void) => {
-          every = ms;
-          tick = fn;
-          return () => {};
-        },
+    const reads = vi.spyOn(store.evalRuns, "list");
+    startSignalCheck(check(), {
+      now: () => now,
+      every: (ms: number, fn: () => void) => {
+        every = ms;
+        tick = fn;
+        return () => {};
       },
-    } as never);
+    });
     expect(every).toBe(3_600_000);
     tick();
     tick();

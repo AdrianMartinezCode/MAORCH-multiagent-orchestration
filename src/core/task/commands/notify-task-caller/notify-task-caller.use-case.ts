@@ -7,7 +7,8 @@ import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
 
 /**
  * Posts the task's news to an agent caller's inbox, in the thread it asked from.
- * `body` replaces the usual text (the first-timeout notice, ADR 0116).
+ * `body` replaces the usual text (the first-timeout notice, ADR 0116). Runs
+ * inside the caller's transaction.
  */
 export class NotifyTaskCallerUseCase implements NotifyTaskCallerPort {
   constructor(private readonly sendMessage: SendMessagePort) {}

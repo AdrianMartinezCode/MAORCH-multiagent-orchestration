@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { main } from "../../../src/main/cli-main.ts";
 import { seedTask } from "../../support/seed-task.ts";
 
@@ -16,7 +16,7 @@ let dbFile: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-reports-cli-"));
   dbFile = join(root, "agents.db");
-  const store = new SqliteStore(dbFile);
+  const store = new SqliteDatabase(dbFile);
   for (const id of ["t_1", "t_2"]) {
     seedTask(store.tasks, {
       id,
@@ -48,9 +48,9 @@ async function cli(...args: string[]) {
 
 /** Reads the database after the command closed it. */
 function rows() {
-  const store = new SqliteStore(dbFile);
+  const store = new SqliteDatabase(dbFile);
   try {
-    const reports = store.evals.reports({});
+    const reports = store.evalReports.list({});
     return {
       reports,
       tasks: Object.fromEntries(

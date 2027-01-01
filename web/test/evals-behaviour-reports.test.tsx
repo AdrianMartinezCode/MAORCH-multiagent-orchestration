@@ -414,7 +414,7 @@ describe("Evals › Reports", () => {
       <EvalsView
         sub={sub}
         detail={null}
-        query={undefined}
+        query={{ range: "all" }}
         teams={[]}
         names={{ builder: "Builder" }}
         onRoute={() => {}}

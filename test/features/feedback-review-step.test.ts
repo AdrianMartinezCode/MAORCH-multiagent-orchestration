@@ -8,14 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type {
   NoteReview,
   NoteReviewInput,
-} from "../../src/features/feedback/app/note-review.ts";
-import { setNoteReviewer } from "../../src/features/feedback/app/review-step.ts";
-import { readTopic, writeTopic } from "../../src/features/memory/app/files.ts";
+} from "../../src/features/feedback/domain/model/note-review.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { Harness, text, toolCall } from "../harness.ts";
@@ -24,11 +23,13 @@ import { prolog } from "../prolog.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
 import { addExternal } from "../support/externals.ts";
+import { readTopic, writeTopic } from "../support/memory.ts";
 import { enqueue } from "../support/messages.ts";
 import { seedTask } from "../support/seed-task.ts";
 import {
   approvalApi,
   decideApproval,
+  featuresApi,
   taskApi,
   taskPorts,
 } from "../support/tasks.ts";
@@ -41,7 +42,7 @@ let app: Hono;
 let token: string;
 let calls: NoteReviewInput[];
 /** The audit rows of the calls made through `propose`. */
-let audited: Parameters<ActContext["audit"]>[0][];
+let audited: Parameters<ToolCallContext["audit"]>[0][];
 /** What the fake reviewer answers, one per call. */
 let answers: (NoteReview["verdict"] | (() => Promise<NoteReview["verdict"]>))[];
 
@@ -59,15 +60,26 @@ const fake = {
   },
 };
 
+/** One set of features per harness and reviewer, as a server keeps its own. */
+const built = new Map<unknown, ReturnType<typeof featuresApi>>();
+function featuresFor(project: Parameters<typeof featuresApi>[0]["project"]) {
+  const key = h.noteReviewer;
+  const found =
+    built.get(key) ??
+    featuresApi({ store: h.store, project, noteReviewer: key });
+  built.set(key, found);
+  return found;
+}
+
 beforeEach(() => {
+  built.clear();
   h = new Harness();
   calls = [];
   audited = [];
   answers = [];
-  setNoteReviewer(fake);
+  h.noteReviewer = fake;
 });
 afterEach(() => {
-  setNoteReviewer(null);
   h.cleanup();
 });
 
@@ -165,7 +177,7 @@ function propose(
     plugins,
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
   }).gate;
-  const ctx: ActContext = {
+  const ctx: ToolCallContext = {
     trigger: enqueue(h.store, {
       thread,
       from: "human",
@@ -174,12 +186,13 @@ function propose(
       body: "triage",
       hops: 0,
     }),
-    spec: project.agents.find(agent) as ActContext["spec"],
+    spec: project.agents.find(agent) as ToolCallContext["spec"],
     agent: new FsAgentFolderReader({
       dir: join(agentsDir, agent),
       memoryRoot: join(h.root, "data", "memory"),
     }),
     gate,
+    features: featuresFor(project),
     ...projectDeps(project),
     tasks: taskApi({
       store: h.store,
@@ -191,7 +204,7 @@ function propose(
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { ...approvalApi({ store: h.store }), store: h.store },
+    approvals: approvalApi({ store: h.store }),
     audit: (entry) => {
       audited.push(entry);
     },
@@ -438,14 +451,14 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
   );
 
   it("asks the human without a review when there is no reviewer", async () => {
-    setNoteReviewer(null);
+    h.noteReviewer = undefined;
     const { fb, triage, note } = await setup();
     await propose(triage, note());
     expect(pending()).toHaveLength(1);
     expect(actions(fb)).toEqual([]);
     expect(notes()).toEqual([]);
     // Control: with a reviewer again, another note is reviewed.
-    setNoteReviewer(fake);
+    h.noteReviewer = fake;
     await propose(triage, note({ note: "Another." }));
     expect(calls).toHaveLength(1);
   });
@@ -716,7 +729,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const { fb, triage, note } = await setup();
     const full = "Keep intros under five lines.";
     await propose(triage, note({ note: full }));
-    setNoteReviewer(null);
+    h.noteReviewer = undefined;
     await propose(triage, note({ op: "forget", note: "five lines" }));
     const first = pending()[0]?.id as string;
     const out = await propose(
@@ -912,13 +925,13 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
 
   it("reviews the same note again after the reviewer threw synchronously", async () => {
     let thrown = false;
-    setNoteReviewer({
+    h.noteReviewer = {
       review(input) {
         if (thrown) return fake.review(input);
         thrown = true;
         throw new Error("boom");
       },
-    });
+    };
     const { fb, triage, note } = await setup();
     await expect(propose(triage, note())).rejects.toThrow("boom");
     nothingAccepted(fb);

@@ -151,16 +151,17 @@ export function world({ hints = [] }: { hints?: string[] } = {}) {
       target: string,
       level: SubscriptionLevel = "actionable",
       as: Subscriber = who,
-    ) =>
-      subscriptions.subscribe(
-        as,
-        Subscription.create({
-          target,
-          level,
-          at: new Date(clock.time).toISOString(),
-        }),
-        tasks.latestCursor(),
-      ),
+    ) => {
+      const at = new Date(clock.time).toISOString();
+      if (!subscriptions.state(as)) {
+        const state = { taskCursor: tasks.latestCursor(), told: [] };
+        subscriptions.start(as, state, at);
+      }
+      const asked = Subscription.create({ target, level, at });
+      const kept = Subscription.repeated(subscriptions.list(as), asked);
+      subscriptions.save(as, kept);
+      return kept;
+    },
     followed: (as: Subscriber = who) =>
       subscriptions.list(as).map((s) => s.target),
     /** More events of other tasks than one check looks at. */

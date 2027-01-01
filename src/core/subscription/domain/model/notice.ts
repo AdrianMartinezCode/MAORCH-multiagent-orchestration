@@ -2,8 +2,9 @@
 // words of each line.
 
 import { Approval } from "../../../approval/domain/model/approval.ts";
-import type { Caller } from "../../../domain/caller.ts";
 import type { Question } from "../../../question/domain/model/question.ts";
+import type { Caller } from "../../../shared/caller.ts";
+import { clip } from "../../../shared/clip.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { TaskEvent } from "../../../task/domain/model/task-event.ts";
 import type { SubscriberState } from "./subscription.ts";
@@ -14,7 +15,7 @@ export const NOTICE_PREFIX = "[agentbus]";
 /** Longest the notices route waits, below an MCP or hook client's patience. */
 export const MAX_NOTICE_WAIT_SECONDS = 25;
 
-export type Notice = { line: string; wakes: boolean };
+export type Notice = { readonly line: string; readonly wakes: boolean };
 
 /** What a session has not been told yet, and where telling it leaves it. */
 export type PendingNotices = {
@@ -25,11 +26,6 @@ export type PendingNotices = {
 };
 
 export type WaitResult = { subscribed: boolean; notices: string[] };
-
-const clip = (text: string, max: number) => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-};
 
 export const Notice = {
   /** Whether the event needs the session: a question, or the task ended. */

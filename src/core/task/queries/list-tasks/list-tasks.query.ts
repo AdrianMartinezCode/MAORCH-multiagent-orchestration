@@ -1,4 +1,4 @@
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 
 export class ListTasksQuery {
   constructor(
@@ -7,5 +7,7 @@ export class ListTasksQuery {
     readonly all?: boolean,
     /** Leaves out final ones; true by default. */
     readonly open?: boolean,
+    /** How many tasks it looks at, when the caller may not miss one. */
+    readonly limit?: number,
   ) {}
 }

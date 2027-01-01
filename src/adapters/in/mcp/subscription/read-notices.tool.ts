@@ -1,4 +1,4 @@
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { DeliverNoticesCommand } from "../../../../core/subscription/commands/deliver-notices/deliver-notices.command.ts";
 import type { DeliverNoticesPort } from "../../../../core/subscription/ports/in/deliver-notices.port.ts";
 

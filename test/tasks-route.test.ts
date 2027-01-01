@@ -4,14 +4,14 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { Caller } from "../src/core/domain/caller.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { addExternal } from "./support/externals.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
-const feedSince = (store: Store, caller: Caller, cursor: number) =>
+const feedSince = (store: Repositories, caller: Caller, cursor: number) =>
   new ReadTaskFeedUseCase(store.tasks).execute(
     new ReadTaskFeedQuery(caller, cursor),
   );

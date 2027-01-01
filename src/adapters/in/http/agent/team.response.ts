@@ -1,5 +1,6 @@
 import type { TeamView } from "../../../../contract/views.ts";
 import type { Team } from "../../../../core/agent/domain/model/team.ts";
+import { pluginOf } from "../../../../core/plugin/domain/model/plugin-id.ts";
 
 /** A row of `GET /api/teams`: the page's contract type. */
 export type TeamResponse = TeamView;
@@ -12,10 +13,10 @@ export function teamResponse(
   { id, name, description, lead, members }: Team,
   workflows: string[],
 ): TeamResponse {
-  const dot = id.indexOf(".");
+  const plugin = pluginOf(id);
   return {
     id,
-    ...(dot > 0 && { plugin: id.slice(0, dot) }),
+    ...(plugin !== undefined && { plugin }),
     name,
     description,
     lead,

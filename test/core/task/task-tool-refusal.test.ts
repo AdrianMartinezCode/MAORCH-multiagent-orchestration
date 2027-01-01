@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { refusalAsError } from "../../../src/core/engine/task-tools/task-tools.ts";
+import { refusalAsError } from "../../../src/core/engine/tool-call/steps/stop.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
 
 describe("refusalAsError", () => {

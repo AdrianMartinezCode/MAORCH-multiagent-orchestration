@@ -4,13 +4,15 @@ import { NotTaskAgentError } from "../../../src/core/task/domain/errors/not-task
 import { SelfTaskError } from "../../../src/core/task/domain/errors/self-task.error.ts";
 import { TaskStateError } from "../../../src/core/task/domain/errors/task-state.error.ts";
 import { TaskWaitsOnHumanError } from "../../../src/core/task/domain/errors/task-waits-on-human.error.ts";
+import { Task } from "../../../src/core/task/domain/model/task.ts";
 import {
-  cancelRefusal,
   createRefusal,
   replyRefusal,
   updateRefusal,
 } from "../../../src/core/task/domain/model/task-access.ts";
 import { aTask } from "../fakes/a-task.ts";
+
+const { cancelRefusal } = Task;
 
 function refused(
   error: DomainError | null,

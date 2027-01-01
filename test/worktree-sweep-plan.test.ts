@@ -10,18 +10,20 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
-import {
-  planSweep,
-  type SweepItem,
-  type SweepPlan,
-} from "../src/adapters/out/git/sweep-plan.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import type {
+  SweepItem,
+  SweepPlan,
+} from "../src/core/worktree/domain/model/sweep-plan.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepPorts } from "./support/worktrees.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
 
@@ -33,7 +35,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
@@ -87,7 +89,7 @@ beforeEach(() => {
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
   agent("dev");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   store.close();
@@ -147,12 +149,13 @@ function unpushed(extra: Partial<NewTask> = {}) {
 /** The plan `days` from now; 30 is past every grace period. */
 const plan = (days = 30, gh: Gh = fakeGh()) =>
   planSweep({
-    store,
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: false,
     now: () => Date.now() + days * DAY,
+    readProcesses: noProcesses,
   });
 
 function find(result: SweepPlan, folder: string): SweepItem {

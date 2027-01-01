@@ -11,11 +11,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
-import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
-import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -23,26 +23,19 @@ import { fsProject, projectDeps } from "../../support/agents.ts";
 import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
+import { withToolCalls } from "../../support/tool-calls.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "eval-investigate-dry-"));
-  store = new SqliteStore(join(dir, "agents.db"));
-  setReportDeps({
-    store,
-    tasks: taskPorts(store),
-    ...projectDeps(fsProject(AGENTS)),
-    ids: { taskId: () => "t_inv1" },
-    events: { emit: () => {} },
-  } as unknown as FeatureDeps);
+  store = new SqliteDatabase(join(dir, "agents.db"));
 });
 afterEach(() => {
-  setReportDeps(null);
   store.close();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -73,27 +66,29 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const native = new NativeRunner({
-    clock: systemClock,
-    store,
-    gate,
-    models: () => fake,
-    ...hostPorts,
-    approvals: approvalApi({ store }),
-    tasks: taskApi({
+  const { native } = nativeRunnerModule(
+    withToolCalls({
+      clock: systemClock,
       store,
       gate,
-      project: fsProject(AGENTS),
-      clock: systemClock,
+      models: { get: () => fake },
       ...hostPorts,
+      approvals: approvalApi({ store }),
+      tasks: taskApi({
+        store,
+        gate,
+        project: fsProject(AGENTS),
+        clock: systemClock,
+        ...hostPorts,
+      }),
+      ...projectDeps(fsProject(AGENTS)),
     }),
-    ...projectDeps(fsProject(AGENTS)),
-  });
+  );
   const agent = new Agent({
     dir: join(AGENTS, agentId),
     memoryRoot: join(dir, "memory"),
   });
-  const runner = new Dispatcher({
+  const runner = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),
@@ -116,8 +111,8 @@ const tell = (thread: string, to: string) =>
   });
 
 const decisions = (action: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === action ? [r.entry.decision] : [],
     );
@@ -153,7 +148,7 @@ describe("a dry eval-investigate turn of eval-lead", () => {
     tell("task:t_b1", "builder");
     await first.runner.runOnce();
 
-    const report = store.evals.reports({})[0];
+    const report = store.evalReports.list({})[0];
     expect(report?.status).toBe("investigating");
     const invId = report?.investigationTask as string;
     const investigation = store.tasks.get(invId);
@@ -177,7 +172,7 @@ describe("a dry eval-investigate turn of eval-lead", () => {
 
     expect(decisions("eval_read")).toEqual(["allow", "allow"]);
     expect(decisions("close_report")).toEqual(["allow"]);
-    expect(store.evals.getReport(report?.id as string)).toMatchObject({
+    expect(store.evalReports.get(report?.id as string)).toMatchObject({
       status: "closed",
       verdict: "one-off",
     });

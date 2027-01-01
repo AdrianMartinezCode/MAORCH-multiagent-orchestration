@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../src/core/app/loop.ts";
-import type { EventPublisher } from "../src/ports/events.ts";
+import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
@@ -19,17 +21,18 @@ import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 // Parallel turns (ADR 0050) and the instance rule (ADR 0049) with models that wait.
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 /** "start:<body>" / "end:<body>", in the order they happened. */
 let log: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "parallel-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   log = [];
   model = slow;
   for (const [id, kind] of [
@@ -65,7 +68,7 @@ let model: FakeModel = slow;
 function dispatcher(events?: EventPublisher) {
   const dir = join(root, "agents");
   const { gate } = prolog(dir);
-  return new Dispatcher({
+  return dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store, events),
@@ -75,24 +78,26 @@ function dispatcher(events?: EventPublisher) {
         a.load().kind === "instantiated" ? [a.id] : [],
       ),
     runners: {
-      native: new NativeRunner({
-        ...hostPorts,
-        ...projectDeps(fsProject(dir)),
-        clock: systemClock,
-        store,
-        gate,
-        models: () => model,
-        ...(events && { events }),
-        approvals: approvalApi({ store, events }),
-        tasks: taskApi({
+      ...nativeRunnerModule(
+        withToolCalls({
+          ...hostPorts,
+          ...projectDeps(fsProject(dir)),
+          clock: systemClock,
           store,
           gate,
-          project: fsProject(dir),
-          clock: systemClock,
-          events,
-          ...hostPorts,
+          models: { get: () => model },
+          ...(events && { events }),
+          approvals: approvalApi({ store, events }),
+          tasks: taskApi({
+            store,
+            gate,
+            project: fsProject(dir),
+            clock: systemClock,
+            events,
+            ...hostPorts,
+          }),
         }),
-      }),
+      ),
     },
     gate,
     ...(events && { events }),

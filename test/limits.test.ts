@@ -27,7 +27,9 @@ const turnIs =
   });
 
 const audits = () =>
-  h.store.log().flatMap((r) => (r.type === "audit" ? [r.entry] : []));
+  h.store.logReader
+    .read()
+    .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
 
 describe("limits", () => {
   it("stops a ping-pong at the hop limit and goes idle", async () => {

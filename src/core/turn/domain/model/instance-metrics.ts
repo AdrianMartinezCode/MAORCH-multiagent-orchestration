@@ -1,37 +1,62 @@
 // What each agent instance (agent, thread) used over all its turns (ADR 0057).
 
-import type { TurnMetrics } from "../../../domain/metrics.ts";
 import type { ThreadTurnMetrics } from "../../../message/domain/model/thread.ts";
+import type { TurnMetrics } from "./turn-metrics.ts";
 
 export type InstanceMetrics = {
-  agent: string;
+  readonly agent: string;
   /** Committed turns of the agent in the thread. */
-  turns: number;
+  readonly turns: number;
   /** Turns that stored metrics (older turns have none). */
-  measured: number;
-  inputTokens: number;
-  cachedTokens: number;
-  outputTokens: number;
+  readonly measured: number;
+  readonly inputTokens: number;
+  readonly cachedTokens: number;
+  readonly outputTokens: number;
   /** Sum over turns that reported a cost. */
-  costUsd?: number;
-  durationMs: number;
+  readonly costUsd?: number;
+  readonly durationMs: number;
   /** Sum of the `claude` process CPU time over turns (Claude agents). */
-  cpuSeconds?: number;
+  readonly cpuSeconds?: number;
   /** Highest memory any turn's `claude` process reached (Claude agents). */
-  peakRssBytes?: number;
+  readonly peakRssBytes?: number;
   /** The latest measured turn: its context is where the instance stands now. */
-  last?: TurnMetrics;
-  lastAt?: string;
+  readonly last?: TurnMetrics;
+  readonly lastAt?: string;
 };
 
 const add = (a: number | undefined, b: number | undefined) =>
   b === undefined ? a : (a ?? 0) + b;
 
+/** `total` with one more turn of its agent. */
+function withTurn(
+  total: InstanceMetrics,
+  { at, metrics: m }: ThreadTurnMetrics,
+): InstanceMetrics {
+  const seen = { ...total, turns: total.turns + 1, lastAt: at };
+  if (!m) return seen;
+  const cost = add(total.costUsd, m.costUsd);
+  const cpu = add(total.cpuSeconds, m.cpuSeconds);
+  return {
+    ...seen,
+    measured: total.measured + 1,
+    inputTokens: total.inputTokens + m.inputTokens,
+    cachedTokens: total.cachedTokens + m.cachedTokens,
+    outputTokens: total.outputTokens + m.outputTokens,
+    durationMs: total.durationMs + m.durationMs,
+    ...(cost !== undefined && { costUsd: cost }),
+    ...(cpu !== undefined && { cpuSeconds: cpu }),
+    ...(m.peakRssBytes !== undefined && {
+      peakRssBytes: Math.max(total.peakRssBytes ?? 0, m.peakRssBytes),
+    }),
+    last: m,
+  };
+}
+
 /** Totals per agent, in the order agents first took a turn. */
 export function instanceMetrics(turns: ThreadTurnMetrics[]): InstanceMetrics[] {
   const byAgent = new Map<string, InstanceMetrics>();
   for (const t of turns) {
-    const s = byAgent.get(t.agent) ?? {
+    const total = byAgent.get(t.agent) ?? {
       agent: t.agent,
       turns: 0,
       measured: 0,
@@ -40,25 +65,7 @@ export function instanceMetrics(turns: ThreadTurnMetrics[]): InstanceMetrics[] {
       outputTokens: 0,
       durationMs: 0,
     };
-    s.turns += 1;
-    s.lastAt = t.at;
-    const m = t.metrics;
-    if (m) {
-      s.measured += 1;
-      s.inputTokens += m.inputTokens;
-      s.cachedTokens += m.cachedTokens;
-      s.outputTokens += m.outputTokens;
-      s.durationMs += m.durationMs;
-      const cost = add(s.costUsd, m.costUsd);
-      if (cost !== undefined) s.costUsd = cost;
-      const cpu = add(s.cpuSeconds, m.cpuSeconds);
-      if (cpu !== undefined) s.cpuSeconds = cpu;
-      if (m.peakRssBytes !== undefined) {
-        s.peakRssBytes = Math.max(s.peakRssBytes ?? 0, m.peakRssBytes);
-      }
-      s.last = m;
-    }
-    byAgent.set(t.agent, s);
+    byAgent.set(t.agent, withTurn(total, t));
   }
   return [...byAgent.values()];
 }

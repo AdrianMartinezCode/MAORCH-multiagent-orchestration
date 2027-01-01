@@ -7,7 +7,7 @@ import { FsTeamRepository } from "../../src/adapters/out/definitions/fs-team.rep
 import { FsWorkflowRepository } from "../../src/adapters/out/definitions/fs-workflow.repository.ts";
 import type { AgentRepository } from "../../src/core/agent/ports/out/agent.repository.ts";
 import type { TeamRepository } from "../../src/core/agent/ports/out/team.repository.ts";
-import type { EntityDeps } from "../../src/core/app/act.ts";
+import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
 import {
   corePluginRoot,
   type PluginRoot,
@@ -15,6 +15,7 @@ import {
 } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type { PluginRepository } from "../../src/core/plugin/ports/out/plugin.repository.ts";
 import type { WorkflowRepository } from "../../src/core/workflow/ports/out/workflow.repository.ts";
+import { ReadWorkflowUseCase } from "../../src/core/workflow/queries/read-workflow/read-workflow.use-case.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { pluginModule } from "../../src/main/plugin.module.ts";
 
@@ -43,10 +44,13 @@ export const fsProject = (
 });
 
 /** The fields of the server's deps that come from the project (ADR 0206). */
-export const projectDeps = (project: TestProject): EntityDeps => ({
+export const projectDeps = (
+  project: TestProject,
+): EntityDeps & { workflows: WorkflowRepository } => ({
   agents: agentModule(project),
   ...pluginModule(project),
   workflows: project.workflows,
+  readWorkflow: new ReadWorkflowUseCase(project.workflows, project.agentsDir),
   projectRoot: project.root,
   agentsDir: project.agentsDir,
 });

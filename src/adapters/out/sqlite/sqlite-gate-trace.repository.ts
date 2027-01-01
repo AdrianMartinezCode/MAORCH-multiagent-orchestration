@@ -3,6 +3,7 @@
 
 import { gunzipSync, gzipSync } from "node:zlib";
 import type Database from "better-sqlite3";
+import type { Trace } from "../../../core/gate/domain/model/gate-trace.ts";
 import type { GateTraceRepository } from "../../../core/gate/ports/out/gate-trace.repository.ts";
 import { now } from "./rows.ts";
 
@@ -25,12 +26,12 @@ export class SqliteGateTraceRepository implements GateTraceRepository {
     this.maxDays = limits.traceMaxDays ?? DEFAULT_TRACE_MAX_DAYS;
   }
 
-  /** The trace JSON of row `id`, gunzipped; null when there is no such row. */
-  read(id: number): string | null {
+  /** The trace of row `id`, gunzipped; null when there is no such row. */
+  read(id: number): Trace | null {
     const row = this.db
       .prepare("SELECT trace_gz FROM gate_traces WHERE id = ?")
       .get(id) as { trace_gz: Buffer } | undefined;
-    return row ? gunzipSync(row.trace_gz).toString("utf8") : null;
+    return row ? JSON.parse(gunzipSync(row.trace_gz).toString("utf8")) : null;
   }
 
   /** The retention caps in force. */

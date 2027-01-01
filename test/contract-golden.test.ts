@@ -9,8 +9,6 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
-import { proposeChange } from "../src/features/memory/app/changes.ts";
-import { noteId } from "../src/features/memory/app/notes.ts";
 import { cliSuite } from "./contract/cli.ts";
 import { mcpSuite } from "./contract/mcp.ts";
 import {
@@ -22,6 +20,7 @@ import {
 import { golden } from "./features/golden.ts";
 import { projectDeps } from "./support/agents.ts";
 import { addExternal } from "./support/externals.ts";
+import { noteId, proposeChange } from "./support/memory.ts";
 import { enqueue } from "./support/messages.ts";
 import { seedProposal } from "./support/seed-question.ts";
 
@@ -439,7 +438,12 @@ const reads: Case[] = [
   get("/api/memory/changes", "all", "/api/memory/changes?status=all", {
     setup: async (o) => {
       const made = await propose(o);
-      o.store.memoryChanges.decide(made.id, "rejected", "human");
+      o.store.memoryChanges.decide(
+        made.id,
+        "rejected",
+        "human",
+        new Date().toISOString(),
+      );
     },
   }),
   get("/api/evals/scorecards", "every target", "/api/evals/scorecards", {
@@ -526,8 +530,8 @@ const matrix = "/api/gate/matrix";
 const traces = "/api/settings/gate-traces";
 
 const posted = (o: Opened) => ({
-  queued: o.store
-    .log({ limit: 3 })
+  queued: o.store.logReader
+    .read({ limit: 3 })
     .map((r) => JSON.parse(JSON.stringify(r)) as unknown),
 });
 const approvals = (o: Opened) => ({ pending: o.store.approvals.pending() });
@@ -730,7 +734,12 @@ const writes: Case[] = [
   post(apply, "already rejected", onChange("confirm"), {
     setup: async (o) => {
       const made = await propose(o);
-      o.store.memoryChanges.decide(made.id, "rejected", "human");
+      o.store.memoryChanges.decide(
+        made.id,
+        "rejected",
+        "human",
+        new Date().toISOString(),
+      );
     },
   }),
   post(apply, "body ignored [wrong-shape]", onChange("confirm"), {
@@ -747,7 +756,12 @@ const writes: Case[] = [
   post(reject, "already rejected", onChange("reject"), {
     setup: async (o) => {
       const made = await propose(o);
-      o.store.memoryChanges.decide(made.id, "rejected", "human");
+      o.store.memoryChanges.decide(
+        made.id,
+        "rejected",
+        "human",
+        new Date().toISOString(),
+      );
     },
   }),
   post(reject, "[wrong-shape]", onChange("reject"), {
@@ -771,7 +785,7 @@ const writes: Case[] = [
 
   put(settings, "switch on", {
     body: { enabled: true, maxRunning: 2, dailyUsd: 3, taskUsd: 0.5 },
-    after: (o) => o.store.evals.labellingSettings?.(),
+    after: (o) => o.store.labelJobs.settings(),
   }),
   put(settings, "[wrong-shape]", { body: { maxRunning: 0 } }),
   put(settings, "not JSON [wrong-shape]", { raw: "nope" }),

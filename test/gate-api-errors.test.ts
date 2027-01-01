@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { systemClock } from "./clock.ts";
@@ -15,7 +15,7 @@ import { createApp } from "./support/app.ts";
 
 const AUTH = { authorization: "Bearer t" };
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 const make = (withEngine = true) => {
@@ -39,7 +39,7 @@ const make = (withEngine = true) => {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "gate-api-errors-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   app = make();
 });
 afterEach(() => {

@@ -1,8 +1,13 @@
 // Demo runs of the adaptive-change workflow (ADR 0120): a trivial fix done in
 // one step, a medium change mid-run on its second plan version, and a large
 // change waiting for approval. Tasks and plans only; nothing runs.
-import type { PlanStep } from "../src/features/plans/ports/store.ts";
-import type { Store } from "../src/ports/store/store.ts";
+import {
+  type ApprovalChange,
+  type NewRevision,
+  type PlanStep,
+  revisePlan,
+} from "../src/features/plans/domain/model/plan.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const WF = "adaptive-change";
@@ -15,7 +20,7 @@ const step = (
   extra: Partial<PlanStep> = {},
 ): PlanStep => ({ id, template, title, dependsOn, acceptance: [], ...extra });
 
-function run(store: Store, request: string) {
+function run(store: Repositories, request: string) {
   const task = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
@@ -26,9 +31,28 @@ function run(store: Store, request: string) {
   return task;
 }
 
+/** Stores the next version of the plan of `taskId`. */
+function revise(
+  store: Repositories,
+  taskId: string,
+  workflow: string,
+  revision: NewRevision,
+  approval: ApprovalChange,
+) {
+  store.plans.addRevision(
+    revisePlan(store.plans.get(taskId), {
+      taskId,
+      workflow,
+      revision,
+      approval,
+      at: new Date().toISOString(),
+    }),
+  );
+}
+
 /** A subtask for `step` of the run, left in `state`. */
 function sub(
-  store: Store,
+  store: Repositories,
   parent: string,
   agent: string,
   stepId: string,
@@ -48,13 +72,14 @@ function sub(
   return t;
 }
 
-export function seedPlans(store: Store): void {
+export function seedPlans(store: Repositories): void {
   // 1. Large, waiting for approval: the oldest of the three.
   const large = run(
     store,
     "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
   );
-  store.plans.revise(
+  revise(
+    store,
     large.id,
     WF,
     {
@@ -88,7 +113,8 @@ export function seedPlans(store: Store): void {
 
   // 2. Trivial, done in one step without approval.
   const trivial = run(store, "Fix the typo 'recieve' in the tasks guide.");
-  store.plans.revise(
+  revise(
+    store,
     trivial.id,
     WF,
     {
@@ -130,7 +156,8 @@ export function seedPlans(store: Store): void {
       acceptance: ["no findings left"],
     }),
   ];
-  store.plans.revise(
+  revise(
+    store,
     medium.id,
     WF,
     {
@@ -150,7 +177,8 @@ export function seedPlans(store: Store): void {
   });
   sub(store, medium.id, "scout", "scout", "completed");
   sub(store, medium.id, "architect", "spec", "completed");
-  store.plans.revise(
+  revise(
+    store,
     medium.id,
     WF,
     {

@@ -13,23 +13,23 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
-import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { commitTurn, taskPorts } from "./support/tasks.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 let root: string;
-let store: SqliteStore;
-let turns: TurnRegistry;
+let store: SqliteDatabase;
+let turns: OpenTurnRegistry;
 let bus: EventBus;
 let events: LiveEvent[];
 let app: Hono;
@@ -38,14 +38,14 @@ let agentDir: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "agentbus-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   agentDir = join(root, "agents", "coder");
   mkdirSync(agentDir, { recursive: true });
   writeFileSync(
     join(agentDir, "agent.md"),
     "---\nroute: claude-code\nworkspace: repo\ncan_message: [planner]\n---\nCode.\n",
   );
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   events = [];
   bus.subscribe((e) => events.push(e));
@@ -100,8 +100,8 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { type: string; text: string }[])[0]?.text;
 
 const messagesTo = (to: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === to ? [r.message] : [],
     );
@@ -165,8 +165,8 @@ describe("agentbus MCP endpoint", () => {
       name: "ask_human",
       arguments: { question: "which?" },
     });
-    const [row] = store
-      .log()
+    const [row] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(row?.action).toBe("ask_human");
     expect(events.find((e) => e.type === "tool_result")).toHaveProperty(
@@ -228,7 +228,7 @@ describe("agentbus MCP endpoint", () => {
     });
     expect(textOf(result)).toBe("denied by can_message");
     expect(turn.outgoing).toEqual([]);
-    const audit = store.log().filter((r) => r.type === "audit");
+    const audit = store.logReader.read().filter((r) => r.type === "audit");
     expect(audit).toMatchObject([
       {
         entry: {
@@ -304,7 +304,9 @@ describe("POST /gate for agentbus tools", () => {
       hookSpecificOutput: { permissionDecision: string };
     };
     expect(hookSpecificOutput.permissionDecision).toBe("allow");
-    expect(store.log().filter((r) => r.type === "audit")).toEqual([]);
+    expect(store.logReader.read().filter((r) => r.type === "audit")).toEqual(
+      [],
+    );
     expect(events).toEqual([]);
   });
 });

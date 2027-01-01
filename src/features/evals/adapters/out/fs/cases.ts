@@ -1,16 +1,18 @@
 // Reads eval case files from `agents/<id>/evals/<suite>/*.md` and
 // `teams/<id>/evals/<suite>/*.md` of core and of each plugin (ADR 0162 §4, §9).
 // A bad case is an error naming the file and the field; it never hides another.
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
+import { TEAM_PREFIX } from "../../../../../core/agent/domain/model/team-address.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import {
   type EvalCase,
   HOLDOUT_FOLDER,
   parseCase,
   SUITES,
-} from "../../../domain/case.ts";
+} from "../../../domain/model/case.ts";
 
 /** Where definitions live: core's project root, or a plugin's `.agentbus/` folder with its name. */
 export type CaseSource = { definitionsDir: string; plugin?: string };
@@ -37,7 +39,7 @@ export function loadCases(sources: readonly CaseSource[]): CaseLoad {
   for (const source of sources) {
     for (const [owner, prefix] of [
       ["agents", ""],
-      ["teams", "team:"],
+      ["teams", TEAM_PREFIX],
     ] as const) {
       const ownerDir = join(source.definitionsDir, owner);
       for (const name of subfolders(ownerDir)) {

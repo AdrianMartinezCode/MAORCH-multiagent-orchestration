@@ -1,6 +1,7 @@
 // The question's use cases (ADR 0206), built by hand over one store and event
 // bus. Those of a thread's end come from the message module.
 
+import type { Transactional } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { AnswerQuestionUseCase } from "../core/question/commands/answer-question/answer-question.use-case.ts";
 import { AskQuestionsUseCase } from "../core/question/commands/ask-questions/ask-questions.use-case.ts";
@@ -12,13 +13,14 @@ import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.p
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
+import type { QuestionRepository } from "../core/question/ports/out/question.repository.ts";
 import { CheckAnswerTrustUseCase } from "../core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
-import type { Clock } from "../ports/clock.ts";
-import type { EventPublisher } from "../ports/events.ts";
-import type { Store } from "../ports/store/store.ts";
+import type { Clock } from "../core/shared/clock.ts";
+import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ExternalCallerModule } from "./external-caller.module.ts";
 import type { MessageModule } from "./message.module.ts";
+import type { Reads } from "./reads.module.ts";
 
 export type QuestionModule = {
   askQuestions: AskQuestionsPort;
@@ -29,14 +31,26 @@ export type QuestionModule = {
   listPendingQuestions: ListPendingQuestionsPort;
 };
 
+/** What is pending, for `readsModule`. */
+export function questionReadsModule(questions: QuestionRepository): {
+  listPendingQuestions: ListPendingQuestionsPort;
+} {
+  return {
+    listPendingQuestions: new ListPendingQuestionsUseCase(questions),
+  };
+}
+
 export function questionModule({
   store,
+  reads,
   events,
   clock,
   message,
   externalCallers,
 }: {
-  store: Store;
+  store: Transactional & { questions: QuestionRepository };
+  /** From `readsModule`, over the same store. */
+  reads: Pick<Reads, "listPendingQuestions">;
   events: EventPublisher;
   clock: Clock;
   /** From `externalCallerModule`, over the same store. */
@@ -49,7 +63,7 @@ export function questionModule({
   const answerQuestion = new AnswerQuestionUseCase(
     unitOfWork,
     questions,
-    store,
+    message.findMessage,
     message.sendMessage,
     message.dismissStaleWaits,
     message.announceEndedThreads,
@@ -72,6 +86,6 @@ export function questionModule({
       new CheckAnswerTrustUseCase(externalCallers.find),
       confirmAnswer,
     ),
-    listPendingQuestions: new ListPendingQuestionsUseCase(questions),
+    listPendingQuestions: reads.listPendingQuestions,
   };
 }

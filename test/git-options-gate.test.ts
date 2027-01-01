@@ -4,8 +4,8 @@
 // (test/rules-golden.json has a few of these for each of them).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { prolog } from "./prolog.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");
 const specs = loadSpecs(agentsDir);

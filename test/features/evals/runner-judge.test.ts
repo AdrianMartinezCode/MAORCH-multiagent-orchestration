@@ -2,18 +2,19 @@
 // fake task service whose `eval-judge` tasks answer scripted text, and an
 // in-memory store with the verdict cache.
 import { describe, expect, it } from "vitest";
+import type { EvalCase } from "../../../src/features/evals/domain/model/case.ts";
+import type { EvalResult } from "../../../src/features/evals/domain/model/eval-result.ts";
 import {
   JUDGE_BUDGET_USD,
   JUDGE_TARGET,
-} from "../../../src/features/evals/app/judge.ts";
+  resultHash,
+} from "../../../src/features/evals/domain/model/judge.ts";
+import type { Rubric } from "../../../src/features/evals/domain/model/rubric.ts";
 import {
   type RunnerDeps,
   startRun,
-} from "../../../src/features/evals/app/runner.ts";
-import type { EvalCase } from "../../../src/features/evals/domain/case.ts";
-import { resultHash } from "../../../src/features/evals/domain/judge.ts";
-import type { Rubric } from "../../../src/features/evals/domain/rubric.ts";
-import type { ResultRecord } from "../../../src/features/evals/ports/store.ts";
+  type TaskRequest,
+} from "../../support/eval-runner.ts";
 
 const rubric = (name: string, sha: string): Rubric => ({
   name,
@@ -45,10 +46,9 @@ function setup(opts: {
   /** The trial task's result, per trial (1-based). */
   trialResult?: (trial: number) => string;
   rubrics?: { current: Map<string, Rubric> };
-  noJudge?: boolean;
 }) {
-  const results: ResultRecord[] = [];
-  const created: Parameters<RunnerDeps["tasks"]["create"]>[0][] = [];
+  const results: EvalResult[] = [];
+  const created: TaskRequest[] = [];
   const canceled: string[] = [];
   const snaps = new Map<string, Answer>();
   const rubrics = opts.rubrics ?? {
@@ -121,27 +121,25 @@ function setup(opts: {
     },
     commands: { run: async () => ({ allowed: true, exitCode: 0, output: "" }) },
     cases: () => opts.cases ?? [makeCase()],
-    ...(!opts.noJudge && {
-      judge: {
-        rubric: (name: string) => rubrics.current.get(name) ?? null,
-        model: () => "groq-oss",
-        item: (taskId: string, name: string) => {
-          const r = rubrics.current.get(name);
-          if (!r) return { error: `no rubric ${name}` };
-          const result = snaps.get(taskId)?.result ?? "";
-          return {
-            item: {
-              taskId,
-              agent: "writer",
-              input: "Summarise the plan.",
-              result,
-              trajectory: [],
-              rubric: { name: r.name, sha: r.sha, text: r.text },
-            },
-          };
-        },
+    judge: {
+      rubric: (name: string) => rubrics.current.get(name) ?? null,
+      model: () => "groq-oss",
+      item: (taskId: string, name: string) => {
+        const r = rubrics.current.get(name);
+        if (!r) return { error: `no rubric ${name}` };
+        const result = snaps.get(taskId)?.result ?? "";
+        return {
+          item: {
+            taskId,
+            agent: "writer",
+            input: "Summarise the plan.",
+            result,
+            trajectory: [],
+            rubric: { name: r.name, sha: r.sha, text: r.text },
+          },
+        };
       },
-    }),
+    },
   };
   const run = async (req: Partial<Parameters<typeof startRun>[1]> = {}) => {
     const s = startRun(deps, { target: "writer", createdBy: "human", ...req });
@@ -163,7 +161,7 @@ const pass = (r = "covers it") => ({
   result: JSON.stringify({ reasoning: r, verdict: "pass" }),
   costUsd: 0.01,
 });
-const judgeRows = (r: ResultRecord[]) =>
+const judgeRows = (r: EvalResult[]) =>
   r.filter((x) => x.grader.startsWith("judge:"));
 
 describe("the judge grader", () => {
@@ -234,17 +232,6 @@ describe("the judge grader", () => {
       grader: "judge:nope",
     });
     expect(t.judgeCalls()).toBe(0);
-  });
-
-  it("given no judge configured, then the dimension is unknown with that reason", async () => {
-    const t = setup({ noJudge: true });
-    await t.run();
-    const row = t.results.find((r) => r.dimension === "covers-request");
-    expect(row).toMatchObject({
-      verdict: "unknown",
-      reason: "no judge configured",
-    });
-    expect(t.created.some((c) => c.target === JUDGE_TARGET)).toBe(false);
   });
 
   it("given the judge task is created, then it is capped at 0.35 USD and requested by evals:<run>", async () => {
@@ -341,7 +328,7 @@ describe("the judge grader", () => {
 
 describe("the verdict cache", () => {
   it("given a task already judged with this rubric version, model and result, then a run copies the row with cached: and spends nothing", async () => {
-    const seed: ResultRecord = {
+    const seed: EvalResult = {
       id: "er_old",
       runId: "e_old",
       caseId: "summary",
@@ -360,7 +347,7 @@ describe("the verdict cache", () => {
     t.results.push(seed);
     const report = await t.run();
     expect(t.judgeCalls()).toBe(0);
-    const row = judgeRows(t.results).at(-1) as ResultRecord;
+    const row = judgeRows(t.results).at(-1) as EvalResult;
     expect(row).toMatchObject({
       verdict: "pass",
       reason: "cached: covers it",

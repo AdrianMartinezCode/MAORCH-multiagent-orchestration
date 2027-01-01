@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callExternalTool } from "../../../../src/adapters/in/mcp/external.ts";
 import type { ExternalDeps } from "../../../../src/adapters/in/mcp/subscription/subscription.tools.ts";
-import { gitWorkspace } from "../../../../src/adapters/out/git/workspace.ts";
+import { GitWorkspaceGateway } from "../../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
 import { RefusedError } from "../../../../src/core/shared/refused.error.ts";
-import type { Workspace } from "../../../../src/ports/workspace.ts";
+import type { TaskWorkspaceGateway } from "../../../../src/core/task/ports/out/task-workspace.gateway.ts";
 import { systemClock } from "../../../clock.ts";
 import { Harness } from "../../../harness.ts";
 import { prolog } from "../../../prolog.ts";
@@ -44,11 +44,11 @@ beforeEach(() => {
   addExternal(h.store.externals, "term");
   folders = [];
   // Records what was asked for; every task gets the agent's default folder.
-  const workspace: Workspace = {
-    ...gitWorkspace,
-    taskWorkspace: (_root, _target, requested) => {
-      folders.push(requested);
-      return {};
+  const workspace: TaskWorkspaceGateway = {
+    ...new GitWorkspaceGateway(),
+    repoTop: (_root, path) => {
+      folders.push(path);
+      return { workspace: path };
     },
   };
   project = fsProject(agentsDir);
@@ -216,6 +216,15 @@ describe("task tools: trimmed strings", () => {
   });
 
   it("create_task trims the agent, input and workspace", async () => {
+    // Only an agent that works in a folder may be named one.
+    const file = join(h.root, "agents", "planner", "agent.md");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(
+        "---\n",
+        "---\nroute: claude-code\nworkspaces: [/some]\n",
+      ),
+    );
     const id = idOf(
       await run("create_task", {
         agent: " planner ",

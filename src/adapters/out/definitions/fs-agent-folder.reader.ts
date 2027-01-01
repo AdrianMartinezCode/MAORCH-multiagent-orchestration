@@ -4,14 +4,14 @@ import type { LoadedAgent } from "../../../core/agent/domain/model/agent-code.ts
 import { toolDefs } from "../../../core/agent/domain/model/agent-code.ts";
 import {
   checkAgentConfig,
+  checkSubagentSkills,
   parseAgentConfig,
 } from "../../../core/agent/domain/model/agent-config.ts";
+import { commonFields } from "../../../core/agent/domain/model/agent-fields.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import {
-  RUNNER_KINDS,
-  worksInFolder,
-} from "../../../core/agent/domain/model/runner-kind.ts";
+import { pluginDefaultWorkspace } from "../../../core/agent/domain/model/plugin-agent.ts";
+import { RUNNER_KINDS } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import {
@@ -28,10 +28,11 @@ import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { featureContext } from "../../../features/context.ts";
 import { registry } from "../../../features/registry.ts";
 import { parseCapabilities } from "../capabilities/registry.ts";
-import { projectPath } from "../git/workspace.ts";
+import { projectPath } from "../git/git-workspace.gateway.ts";
 import { loadAgentCode } from "./agent-code.ts";
 import { agentNamesFor } from "./agent-names.ts";
 import { loadable, pluginAgents, specsAt } from "./agents.ts";
+import { configRead } from "./config-read.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { defaultMemoryRoot } from "./memory-root.ts";
 import { checkPluginAgent } from "./plugin-checks.ts";
@@ -134,7 +135,12 @@ export class FsAgentFolderReader implements AgentFolderReader {
     return join(this.dir, "agent.md");
   }
 
+  /** Throws `AgentConfigError` on a broken or unreadable file. */
   load(): AgentSpec {
+    return configRead(this.dir, () => this.read());
+  }
+
+  private read(): AgentSpec {
     const file = this.agentFile;
     if (!existsSync(file)) {
       throw new AgentConfigError(file, null, "not found");
@@ -151,30 +157,17 @@ export class FsAgentFolderReader implements AgentFolderReader {
     const scope = this.scope;
     if (scope) {
       checkPluginWorkspaces(file, config, root.repoDir, scope);
-      checkPluginAgent(this.dir, config, root, scope);
-      // A plugin agent that works in a folder defaults to the plugin's repo.
-      if (
-        worksInFolder(RUNNER_KINDS[config.runner].route) &&
-        !config.workspace &&
-        config.workspaces.length === 0
-      ) {
-        config.workspace = ".";
-      }
+      const fields = commonFields([...registry.fields.values()]);
+      checkPluginAgent(this.dir, config, root, scope, fields);
+      const workspace = pluginDefaultWorkspace(config);
+      if (workspace) config.workspace = workspace;
     }
     checkAgentConfig(config, file);
     const skills = loadSkills(this.dir, config.skillNames, scope);
     const subagentDefs = loadSubagents(this.dir, config.subagentNames);
     for (const def of subagentDefs) {
-      const unknown = (def.skills ?? []).find(
-        (s) => !config.skillNames.includes(s),
-      );
-      if (unknown) {
-        throw new AgentConfigError(
-          join(this.dir, "subagents", `${def.name}.md`),
-          "skills",
-          `'${unknown}' is not one of the agent's skills`,
-        );
-      }
+      const subagentFile = join(this.dir, "subagents", `${def.name}.md`);
+      checkSubagentSkills(def, config.skillNames, subagentFile);
     }
     const team = teamFields(agentsDirOf(this.dir), this.id, scope);
     const wf = workflowFields(
@@ -251,7 +244,7 @@ export class FsAgentFolderReader implements AgentFolderReader {
     // No turn yet: role notes only; a turn adds its project's with withTurnContext (ADR 0132).
     spec.featureContext = featureContext(spec, {
       memoryRoot: this.memoryRoot,
-      store: null,
+      tasks: null,
       thread: null,
       pluginAgentsOf: () => null,
     });

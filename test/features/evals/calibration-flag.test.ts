@@ -2,20 +2,14 @@
 // scorecard tiles of the weekly sample and the grades of a run view. An
 // uncalibrated judge is shown with a flag, never hidden.
 import { describe, expect, it } from "vitest";
-import {
-  runLines,
-  scorecardLines,
-} from "../../../src/features/evals/app/render.ts";
-import {
-  buildScorecard,
-  scorecardFor,
-} from "../../../src/features/evals/app/scorecard.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import {
-  type RunRecord,
-  runView,
-} from "../../../src/features/evals/domain/run-view.ts";
-import type { SampledGrade } from "../../../src/features/evals/ports/store.ts";
+import { scorecardLines } from "../../../src/features/evals/adapters/in/cli/get-scorecards.cli.ts";
+import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
+import { buildScorecard } from "../../../src/features/evals/domain/model/scorecard.ts";
+import type { SampledGrade } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
+import { scorecardOf } from "./scorecards-view.ts";
 
 const profile: Profile = {
   name: "writer",
@@ -118,13 +112,16 @@ describe("scorecard tiles of the weekly sample", () => {
   });
 
   it("reads the grades and the calibration from the store: unlabelled is uncalibrated", () => {
-    const store = {
-      scorecardFacts: () => [],
-      sampledGrades: () => grades,
-      labels: () => [],
-      judgedItems: () => [],
+    const repos = {
+      scorecardFacts: {
+        facts: () => [],
+        sampledGrades: () => grades,
+        evalTaskIds: () => [],
+      },
+      evalLabels: { list: () => [] },
+      judgedItems: { items: () => [] },
     };
-    const card = scorecardFor(store, "writer", profile);
+    const card = scorecardOf(repos, "writer", profile);
     expect(card.total.judged?.covers).toMatchObject({
       n: 4,
       calibrated: false,

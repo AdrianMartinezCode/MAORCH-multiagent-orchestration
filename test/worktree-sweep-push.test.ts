@@ -12,19 +12,20 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  applySweep,
-  type SweepEntry,
-} from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { sameRepo } from "../src/core/worktree/domain/model/push-scan.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepPorts } from "./support/worktrees.ts";
+import { noProcesses } from "./sweep-processes.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
 // (docs/plan/worktree-sweep/spec.md).
@@ -37,7 +38,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -100,7 +101,7 @@ beforeEach(() => {
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
   agent("dev");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;
@@ -144,22 +145,24 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = (gh: Gh) =>
   planSweep({
-    store,
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
     now,
+    readProcesses: noProcesses,
   });
 
 const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
   applySweep(
     {
-      store,
+      ...sweepPorts(store),
       gh,
       filesDir: join(root, "files"),
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       now,
+      readProcesses: noProcesses,
     },
     planned,
   );

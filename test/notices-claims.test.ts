@@ -119,6 +119,55 @@ describe("claims from the session's transcript (ADR 0124)", () => {
     });
   });
 
+  const tool = (id: string, name: string, target: string) =>
+    call(id, `mcp__agentbus__${name}`, { target }, "{}");
+
+  it("ends subscribed after unsubscribe then subscribe of a target", () => {
+    const lines = [
+      ...tool("u1", "unsubscribe", "task:t_1"),
+      ...tool("u2", "subscribe", "task:t_1"),
+    ];
+    expect(claimsFrom(lines)).toEqual({
+      subscribe: [{ target: "task:t_1" }],
+      unsubscribe: [],
+    });
+  });
+
+  it("ends subscribed after unsubscribe then create_task of that task", () => {
+    const lines = [
+      ...tool("u1", "unsubscribe", "task:t_1"),
+      ...call("u2", "mcp__agentbus__create_task", {}, '{"task_id":"t_1"}'),
+    ];
+    expect(claimsFrom(lines)).toEqual({
+      subscribe: [{ target: "task:t_1" }],
+      unsubscribe: [],
+    });
+  });
+
+  it("matches a bare task id with its task: form when subscribing again", () => {
+    const bareFirst = [
+      ...tool("u1", "unsubscribe", "t_1"),
+      ...tool("u2", "subscribe", "task:t_1"),
+    ];
+    const bareLast = [
+      ...tool("u1", "unsubscribe", "task:t_1"),
+      ...tool("u2", "subscribe", "t_1"),
+    ];
+    expect(claimsFrom(bareFirst).unsubscribe).toEqual([]);
+    expect(claimsFrom(bareLast).unsubscribe).toEqual([]);
+  });
+
+  it("ends unsubscribed after subscribe then unsubscribe, once claimed", () => {
+    task("t_1");
+    const claims = claimsFrom([
+      ...tool("u1", "subscribe", "task:t_1"),
+      ...tool("u2", "unsubscribe", "task:t_1"),
+    ]);
+    expect(claims.subscribe).toEqual([{ target: "task:t_1" }]);
+    claimSubscriptions(h.store, projectDeps(fsProject(agentsDir)), A, claims);
+    expect(h.store.subscriptions.list(A)).toEqual([]);
+  });
+
   it("reads only complete lines after an offset", () => {
     const file = join(h.root, "t.jsonl");
     writeFileSync(file, "a\nb\npartial");

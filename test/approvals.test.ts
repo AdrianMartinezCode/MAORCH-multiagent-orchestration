@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";
@@ -35,10 +35,12 @@ beforeEach(() => {
 afterEach(() => h.cleanup());
 
 const audits = () =>
-  h.store.log().flatMap((r) => (r.type === "audit" ? [r.entry] : []));
+  h.store.logReader
+    .read()
+    .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
 const queuedTo = (agent: string) =>
-  h.store
-    .log()
+  h.store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" &&
       r.message.to === agent &&
@@ -231,7 +233,7 @@ describe("approvals through POST /gate", () => {
       join(dir, "agent.md"),
       "---\nroute: claude-code\nworkspace: repo\nbash: [ls, git status]\n---\nCode.\n",
     );
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     app = createApp({
       ids: systemIds,
       clock: systemClock,

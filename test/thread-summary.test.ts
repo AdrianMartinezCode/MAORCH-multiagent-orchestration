@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
@@ -13,10 +13,10 @@ import { requestApproval, resolveApproval } from "./support/seed-approval.ts";
 import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 
 afterEach(() => {
@@ -42,19 +42,22 @@ const finish = (to: string) => {
 };
 
 const turn = (msg: Message, agent: string, costUsd?: number) =>
-  store.saveTurn({
-    messageId: msg.id,
-    agent,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 1,
-      cachedTokens: 0,
-      outputTokens: 1,
-      durationMs: 5,
-      ...(costUsd !== undefined && { costUsd }),
+  store.turns.save(
+    {
+      messageId: msg.id,
+      agent,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 1,
+        cachedTokens: 0,
+        outputTokens: 1,
+        durationMs: 5,
+        ...(costUsd !== undefined && { costUsd }),
+      },
     },
-  });
+    [],
+  );
 
 const ask = (msg: Message, id: string) =>
   seedQuestion(store.questions, {
@@ -257,10 +260,63 @@ describe("thread summary failed", () => {
     expect(summary(task.thread).failed).toBe(true);
   });
 
+  it("is not set by a message the human cancelled", () => {
+    tell("t1", "planner");
+    store.cancelThread("t1", "cancelled by the human");
+    expect(summary("t1").failed).toBe(false);
+  });
+
+  it("stays true with a cancelled message and a real failure", () => {
+    tell("t1", "planner");
+    store.cancelThread("t1", "cancelled by the human");
+    const msg = tell("t1", "writer");
+    store.fail(msg.id, "boom");
+    expect(summary("t1").failed).toBe(true);
+  });
+
   it("is false for a healthy thread", () => {
     tell("t1", "planner");
     finish("planner");
     expect(summary("t1").failed).toBe(false);
+  });
+});
+
+describe("thread summary cancelled", () => {
+  const stop = (thread: string) =>
+    store.cancelThread(thread, "cancelled by the human");
+
+  it("is true, and failed false, when a queued message was stopped", () => {
+    tell("t1", "planner");
+    stop("t1");
+    expect(summary("t1")).toMatchObject({ cancelled: true, failed: false });
+  });
+
+  it("is true when another agent's message finished before the stop", () => {
+    tell("t1", "planner");
+    tell("t1", "writer");
+    finish("writer");
+    stop("t1");
+    expect(summary("t1").cancelled).toBe(true);
+  });
+
+  it("is omitted once a message sent after the stop is done, even to another agent", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T10:00:00.000Z"));
+    tell("t1", "planner");
+    stop("t1");
+    expect(summary("t1").cancelled).toBe(true);
+    vi.setSystemTime(new Date("2026-01-01T10:05:00.000Z"));
+    tell("t1", "writer");
+    finish("writer");
+    expect("cancelled" in summary("t1")).toBe(false);
+  });
+
+  it("leaves failed true when the thread has a real failure as well", () => {
+    const msg = tell("t1", "writer");
+    store.fail(msg.id, "boom");
+    tell("t1", "planner");
+    stop("t1");
+    expect(summary("t1")).toMatchObject({ cancelled: true, failed: true });
   });
 });
 

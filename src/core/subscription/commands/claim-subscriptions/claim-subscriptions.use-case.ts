@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { DomainError } from "../../../shared/domain.error.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Task } from "../../../task/domain/model/task.ts";
@@ -26,7 +26,7 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
   constructor(
     private readonly subscriptions: Pick<
       SubscriptionRepository,
-      "state" | "subscribe" | "unsubscribe"
+      "state" | "list" | "start" | "save" | "unsubscribe"
     >,
     private readonly checkTarget: CheckTargetPort,
     private readonly findTaskChain: FindTaskChainPort,
@@ -39,7 +39,7 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
     const shared: Subscriber = { caller: who.caller, session: "" };
     const out: ClaimResult = { subscribed: [], unsubscribed: [], skipped: [] };
     return this.unitOfWork.run(() => {
-      const start =
+      const from =
         this.subscriptions.state(shared)?.taskCursor ??
         this.getLatestCursor.execute(new GetLatestCursorQuery());
       for (const { target: raw, level } of claim.subscribe) {
@@ -58,7 +58,16 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
           level: level ?? "actionable",
           at: new Date(this.clock.now()).toISOString(),
         });
-        this.subscriptions.subscribe(who, subscription, start);
+        const state = this.subscriptions.state(who);
+        const followed = this.subscriptions.list(who);
+        const start = Subscription.startAt(state, followed, from);
+        if (start) {
+          this.subscriptions.start(who, start, subscription.createdAt);
+        }
+        this.subscriptions.save(
+          who,
+          Subscription.repeated(followed, subscription),
+        );
         this.subscriptions.unsubscribe(shared, target);
         out.subscribed.push(target);
       }

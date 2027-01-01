@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import {
   MAX_NOTICE_WAIT_SECONDS,
   type WaitResult,
@@ -34,6 +34,8 @@ export class WaitForNoticesUseCase implements WaitForNoticesPort {
         new FindPendingNoticesQuery(who),
       );
       if (!pending) return { subscribed: false, notices: [] };
+      // A client that has gone hears nothing: delivering would mark it as told.
+      if (signal?.aborted) return { subscribed: true, notices: [] };
       // A backlog past one scan is delivered as is, so later events get looked at.
       if (pending.notices.some((n) => n.wakes) || !pending.complete) {
         const notices = this.deliverNotices.execute(
@@ -41,7 +43,7 @@ export class WaitForNoticesUseCase implements WaitForNoticesPort {
         );
         return { subscribed: true, notices };
       }
-      if (this.clock.now() >= until || signal?.aborted) {
+      if (this.clock.now() >= until) {
         return { subscribed: true, notices: [] };
       }
       await this.clock.sleep(pollMs ?? 1000, signal).catch(() => {});

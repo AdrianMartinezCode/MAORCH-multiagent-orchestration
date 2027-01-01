@@ -1,6 +1,6 @@
 // Tasks with A2A states and their stored event log (ADR 0064).
 import type Database from "better-sqlite3";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 import { Task } from "../../../core/task/domain/model/task.ts";
 import type {
   TaskEvent,
@@ -9,6 +9,7 @@ import type {
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
+import { WORKFLOW_PREFIX } from "../../../core/workflow/domain/model/workflow-title.ts";
 import { now } from "./rows.ts";
 
 type TaskRow = {
@@ -247,10 +248,10 @@ export class SqliteTaskRepository implements TaskRepository {
     return (
       this.db
         .prepare(
-          `SELECT * FROM tasks WHERE substr(input, 1, 10) = 'Workflow: '
+          `SELECT * FROM tasks WHERE substr(input, 1, length(@prefix)) = @prefix
            ORDER BY created_at DESC, rowid DESC`,
         )
-        .all() as TaskRow[]
+        .all({ prefix: WORKFLOW_PREFIX }) as TaskRow[]
     ).map(toTask);
   }
 

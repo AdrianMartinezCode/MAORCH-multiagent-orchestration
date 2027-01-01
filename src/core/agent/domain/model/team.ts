@@ -12,7 +12,12 @@ import {
 import { corePluginRoot } from "../../../plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import { fieldProblem } from "./agent-fields.ts";
-import type { AgentId, TeamId, TeamRole } from "./agent-id.ts";
+import {
+  AGENT_ID,
+  type AgentId,
+  type TeamId,
+  type TeamRole,
+} from "./agent-id.ts";
 import type { FieldSpec } from "./field-spec.ts";
 
 export type Team = {
@@ -81,10 +86,14 @@ export function namedInBrokenTeam(
     if (skip) continue;
     const value = line.replace(/#.*$/, "").replace(/^\s*[\w-]+\s*:/, "");
     for (const word of value.match(/[a-z0-9_.-]+/gi) ?? []) {
-      const id = agents.resolve(word.toLowerCase().replace(/\.+$/, ""));
-      // A plugin's team is made of its own agents only.
-      const own = plugin === undefined || localName(plugin, id) !== undefined;
-      if (own && agents.has(id)) found.add(id);
+      const written = word.replace(/\.+$/, "");
+      // Also in lower case, for a name typed with a capital it does not have.
+      for (const name of [written, written.toLowerCase()]) {
+        const id = agents.resolve(name);
+        // A plugin's team is made of its own agents only.
+        const own = plugin === undefined || localName(plugin, id) !== undefined;
+        if (own && agents.has(id)) found.add(id);
+      }
     }
   }
   return [...found];
@@ -93,8 +102,6 @@ export function namedInBrokenTeam(
 const KEYS = ["name", "description", "lead", "members", "workflows", "rules"];
 /** A team folder: always plain; the loader adds the plugin's prefix. */
 const PLAIN = /^[a-z][a-z0-9_-]*$/;
-/** A lead or member as written: an agent's name, or `<plugin>.<name>`. */
-const AGENT_ID = qualified("[a-z][a-z0-9_-]*");
 
 const isEmptyList = (v: unknown): boolean => Array.isArray(v) && v.length === 0;
 /** A workflow name as written in `workflows:`, or `<plugin>.<name>`. */
@@ -118,13 +125,35 @@ export function teamRoles(
   return roles;
 }
 
+/** The teams, the team files that do not load, and the agents in no team. */
+export type TeamRoster = TeamLoad & { readonly noTeam: AgentId[] };
+
+/** Those of `agents` that no team has as lead or member, sorted. */
+export function agentsWithoutTeam(teams: Team[], agents: AgentId[]): AgentId[] {
+  const inTeam = teamRoles(teams);
+  return agents.filter((id) => !inTeam.has(id)).sort();
+}
+
 /**
- * The team in folder `dir`. `read` gives the frontmatter and body of its
- * `team.md`; it runs after the folder name is checked.
+ * The folder name of `dir`, refused when it is no team's. Asked before the
+ * folder's `team.md` is read.
  */
+export function checkTeamFolder(dir: string): string {
+  const folder = dir.slice(dirname(dir).length + 1);
+  if (!PLAIN.test(folder)) {
+    throw new AgentConfigError(
+      join(dir, "team.md"),
+      null,
+      "folder name must be lowercase letters, digits, - or _",
+    );
+  }
+  return folder;
+}
+
+/** The team in folder `dir`, from the frontmatter and body of its `team.md`. */
 export function parseTeam(
   dir: string,
-  read: () => { data: unknown; body: string },
+  { data, body }: { data: unknown; body: string },
   agents: AgentNames,
   claimed: Map<AgentId, TeamId>,
   /** The plugin the team is in: its id is `<plugin>.<folder>`. */
@@ -133,15 +162,10 @@ export function parseTeam(
   features: FieldSpec[] = [],
 ): Team {
   const file = join(dir, "team.md");
-  const folder = dir.slice(dirname(dir).length + 1);
-  const id = qualify(plugin, folder);
+  const id = qualify(plugin, checkTeamFolder(dir));
   const fail = (field: string | null, problem: string): never => {
     throw new AgentConfigError(file, field, problem);
   };
-  if (!PLAIN.test(folder)) {
-    fail(null, "folder name must be lowercase letters, digits, - or _");
-  }
-  const { data, body } = read();
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     fail(null, "frontmatter must be a YAML mapping");
   }

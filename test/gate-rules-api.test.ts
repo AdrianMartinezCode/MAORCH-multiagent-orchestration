@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type {
@@ -21,12 +21,12 @@ import { createApp } from "./support/app.ts";
 
 const AUTH = { authorization: "Bearer t" };
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "gate-rules-api-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   app = createApp({
     ids: systemIds,
     clock: systemClock,

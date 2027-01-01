@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import { loadTeams } from "../../../src/adapters/out/definitions/teams.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../src/core/agent/domain/model/team.ts";
@@ -12,12 +11,13 @@ import { loadProfiles } from "../../../src/features/evals/adapters/out/fs/profil
 import {
   profileOf,
   teamProfileOf,
-} from "../../../src/features/evals/app/field.ts";
-import { profileErrors } from "../../../src/features/evals/app/profiles.ts";
+} from "../../../src/features/evals/domain/model/eval-role.ts";
 import {
   type Profile,
   parseProfile,
-} from "../../../src/features/evals/domain/profile.ts";
+} from "../../../src/features/evals/domain/model/profile.ts";
+import { profileErrors } from "../../../src/features/evals/domain/model/scorecard-targets.ts";
+import { loadSpecs } from "../../support/definitions.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");

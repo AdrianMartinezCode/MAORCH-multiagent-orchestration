@@ -6,7 +6,8 @@ import type { CheckThreadBusyPort } from "../../../message/ports/in/check-thread
 import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy/check-thread-busy.query.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
-import { Task } from "../../domain/model/task.ts";
+import type { Task } from "../../domain/model/task.ts";
+import { humanWaits, waitsOnSubtask } from "../../domain/model/task-run.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
@@ -61,7 +62,7 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
     if (
       this.checkThreadBusy.execute(new CheckThreadBusyQuery(task.thread)) ||
       this.waitsOnHuman(task.thread) ||
-      this.waitsOnSubtask(current) ||
+      waitsOnSubtask(this.tasks.children(current.id)) ||
       this.holds.isHeld(current)
     )
       return nothing;
@@ -83,21 +84,11 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
 
   /** Whether something in the thread waits on the human: a question or an approval. */
   private waitsOnHuman(thread: string): boolean {
-    return (
-      this.listPendingQuestions
-        .execute(new ListPendingQuestionsQuery())
-        .some((q) => q.thread === thread) ||
-      this.listPendingApprovals
-        .execute(new ListPendingApprovalsQuery())
-        .some((a) => a.thread === thread)
+    const { question, approval } = humanWaits(
+      thread,
+      this.listPendingQuestions.execute(new ListPendingQuestionsQuery()),
+      this.listPendingApprovals.execute(new ListPendingApprovalsQuery()),
     );
-  }
-
-  /**
-   * Whether the task waits on a task it created that is not final: its notice
-   * will come back into the thread (ADR 0076).
-   */
-  private waitsOnSubtask(task: Task): boolean {
-    return this.tasks.children(task.id).some((c) => !Task.isFinal(c.state));
+    return question !== undefined || approval !== undefined;
   }
 }

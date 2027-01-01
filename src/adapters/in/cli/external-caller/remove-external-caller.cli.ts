@@ -9,9 +9,11 @@ export function removeExternalCallerCli(
   name: string,
   out: (line: string) => void,
 ): void {
+  const removed = removeCaller.execute(new RemoveExternalCallerCommand(name));
+  // Only now: a caller that could not be removed keeps its token file.
   rmSync(tokenFile(name), { force: true });
   out(
-    removeCaller.execute(new RemoveExternalCallerCommand(name))
+    removed
       ? `removed external:${name}; its token no longer works`
       : `no external:${name}`,
   );

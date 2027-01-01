@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { threadGraph } from "../src/core/message/domain/model/thread-graph.ts";
@@ -136,12 +136,12 @@ describe("threadGraph", () => {
 describe("thread API", () => {
   const AUTH = { authorization: "Bearer t" };
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let app: Hono;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "graph-test-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     app = createApp({
       ids: systemIds,
       clock: systemClock,
@@ -152,6 +152,7 @@ describe("thread API", () => {
       ...prolog(root),
     });
     // Enqueued in order, with causes, as turns would commit them.
+
     const ids = new Map<string, string>();
     for (const msg of chain()) {
       const cause = msg.cause ? ids.get(msg.cause) : undefined;
@@ -215,10 +216,18 @@ describe("thread API", () => {
     expect(g?.subagents).toEqual([]);
   });
 
+  /** The turn that carries saved steps. */
+  const turnOf = (messageId: string) => ({
+    messageId,
+    agent: "coder",
+    outputText: "",
+    toolCalls: [],
+  });
+
   it("lists the subagents the thread's turns used", async () => {
     const toCoder = store.threadMessages("t1").find((m) => m.to === "coder");
     const allow = { decision: "allow" as const, rule: "subagent_allowed/1" };
-    store.steps.save(toCoder?.id as string, [
+    store.turns.save(turnOf(toCoder?.id as string), [
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -269,7 +278,7 @@ describe("thread API", () => {
   it("returns a subagent node's runs: prompt, steps and report (ADR 0052)", async () => {
     const toCoder = store.threadMessages("t1").find((m) => m.to === "coder");
     const allow = { decision: "allow" as const, rule: "subagent_allowed/1" };
-    store.steps.save(toCoder?.id as string, [
+    store.turns.save(turnOf(toCoder?.id as string), [
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -348,7 +357,7 @@ describe("thread API", () => {
         args: { command: `echo ${i}` },
         decision: allow,
       }));
-    store.steps.save(toCoder?.id as string, [
+    store.turns.save(turnOf(toCoder?.id as string), [
       { kind: "model_call", round: 1 },
       ...unrelated(5),
       {
@@ -369,13 +378,13 @@ describe("thread API", () => {
       },
       { kind: "model_call", round: 2, text: "Done." },
     ]);
-    const rows = store.steps.subagentSteps(toCoder?.id as string);
+    const rows = store.turns.subagentSteps(toCoder?.id as string);
     expect(rows).toEqual([
       expect.objectContaining({ kind: "tool_call", id: "a1", name: "Agent" }),
       { kind: "model_call", round: 1, parent: "a1", text: "Found it." },
       expect.objectContaining({ kind: "tool_call", id: "b1", parent: "a1" }),
     ]);
-    expect(store.steps.subagentSteps("no-such-message")).toEqual([]);
+    expect(store.turns.subagentSteps("no-such-message")).toEqual([]);
 
     const g = (await (await get("/api/threads/t1/graph")).json()) as {
       subagents: unknown[];

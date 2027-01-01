@@ -9,14 +9,15 @@ import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
+import { usage } from "../../src/adapters/in/cli/usage.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { systemMessage } from "../../src/core/app/context.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { systemMessage } from "../../src/core/engine/turn-context.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import { withTurnContext } from "../../src/features/context.ts";
-import { main, usage } from "../../src/main/cli-main.ts";
+import { main } from "../../src/main/cli-main.ts";
 import { ALLOW, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -192,7 +193,7 @@ describe("workflows golden (before workflows become a feature module)", () => {
         load: m.mask(systemMessage(spec)),
         turn: m.mask(
           systemMessage(
-            withTurnContext(spec, w.store, "t1", w.memoryRoot),
+            withTurnContext(spec, w.store.tasks, "t1", w.memoryRoot),
             "turn text",
           ),
         ),

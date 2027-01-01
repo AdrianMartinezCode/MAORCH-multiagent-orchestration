@@ -20,28 +20,31 @@ import {
   addPluginSources,
   loadSources,
 } from "../src/adapters/out/definitions/sources.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { splitEventName } from "../src/core/schedule/domain/model/event-sources.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
-import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
-import { disable } from "../src/features/plugins/app/enable.ts";
-import { register } from "../src/features/plugins/app/register.ts";
-import { loadableRoots } from "../src/features/plugins/app/roots.ts";
-import { trust, untrust } from "../src/features/plugins/app/trust.ts";
-import { unregister } from "../src/features/plugins/app/unregister.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { testClock } from "./clock.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
+import {
+  disable,
+  loadableRoots,
+  type PluginsDeps,
+  register,
+  trust,
+  unregister,
+  untrust,
+} from "./support/plugins.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let serverRoot: string;
 let home: string;
 let dropHome: () => void;
 let deps: PluginsDeps;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack | undefined;
 const registryFile = () => join(serverRoot, "data", "plugins.json");
 
@@ -53,10 +56,10 @@ beforeEach(() => {
     "---\nmodel: default\n---\nPrompt.\n",
   );
   ({ home, drop: dropHome } = tempHome());
-  store = new SqliteStore(join(serverRoot, "data", "agents.db"));
+  store = new SqliteDatabase(join(serverRoot, "data", "agents.db"));
   deps = {
-    registry: new FilePluginRegistry(registryFile()),
-    source: new DiskPluginSource({ home }),
+    registry: new FsPluginEntryRepository(registryFile()),
+    source: new FsPluginSourceReader({ home }),
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot,
     coreAgents: () => [],
@@ -231,8 +234,10 @@ describe("a plugin's events.json", () => {
       rulesDir: RULES_DIR,
       pluginsFile: registryFile(),
       port: 0,
-      models: () => {
-        throw new Error("no model");
+      models: {
+        get: () => {
+          throw new Error("no model");
+        },
       },
       stallMinutes: 0,
       env: ENV,
@@ -251,8 +256,10 @@ describe("a plugin's events.json", () => {
       rulesDir: RULES_DIR,
       pluginsFile: registryFile(),
       port: 0,
-      models: () => {
-        throw new Error("no model");
+      models: {
+        get: () => {
+          throw new Error("no model");
+        },
       },
       stallMinutes: 0,
       env: ENV,

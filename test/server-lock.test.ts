@@ -4,23 +4,26 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import {
   lockDatabase,
   lockPath,
   processAlive,
 } from "../src/adapters/out/system/server-lock.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
-import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { approvalApi, featuresApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let db: string;
@@ -64,6 +67,61 @@ describe("lockDatabase", () => {
   it("processAlive knows this process", () => {
     expect(processAlive(process.pid)).toBe(true);
   });
+
+  const thrown = (fn: () => unknown): string => {
+    try {
+      fn();
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    return "did not throw";
+  };
+
+  it("throws naming the path and reason for a lock it cannot read, and leaves it", () => {
+    mkdirSync(lockPath(db));
+    const message = thrown(() => lockDatabase(db, 5678, () => false));
+    expect(message).toContain(lockPath(db));
+    expect(message).toContain("EISDIR");
+    expect(existsSync(lockPath(db))).toBe(true);
+  });
+
+  it.each(["", "abc"])(
+    "throws for a new lock holding %j instead of a pid, and leaves it",
+    (content) => {
+      writeFileSync(lockPath(db), content);
+      expect(thrown(() => lockDatabase(db, 5678, () => false))).toContain(
+        lockPath(db),
+      );
+      expect(readFileSync(lockPath(db), "utf8")).toBe(content);
+    },
+  );
+
+  it.each(["", "abc", "\0\0\0"])(
+    "takes over an old lock holding %j instead of a pid, as a power cut leaves it",
+    (content) => {
+      writeFileSync(lockPath(db), content);
+      const before = new Date(Date.now() - 60_000);
+      utimesSync(lockPath(db), before, before);
+      const lock = lockDatabase(db, 5678, () => false);
+      expect(readFileSync(lockPath(db), "utf8").trim()).toBe("5678");
+      lock.release();
+    },
+  );
+
+  it("release removes nothing when the lock became unreadable", () => {
+    const lock = lockDatabase(db, 1234, () => true);
+    rmSync(lockPath(db));
+    mkdirSync(lockPath(db));
+    expect(() => lock.release()).not.toThrow();
+    expect(existsSync(lockPath(db))).toBe(true);
+  });
+
+  it("takes over a lock holding its own pid", () => {
+    writeFileSync(lockPath(db), "1234\n");
+    const lock = lockDatabase(db, 1234, () => true);
+    lock.release();
+    expect(existsSync(lockPath(db))).toBe(false);
+  });
 });
 
 describe("a second server on the same database", () => {
@@ -83,7 +141,7 @@ describe("a second server on the same database", () => {
   }
 
   it("exits without requeueing the turns the first one is running", async () => {
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     enqueue(store, {
       thread: "t1",
       from: "human",
@@ -101,7 +159,7 @@ describe("a second server on the same database", () => {
 
     expect(code).toBe(1);
     expect(err.join("\n")).toMatch(/another server/);
-    const after = new SqliteStore(db);
+    const after = new SqliteDatabase(db);
     expect(after.get(claimed?.id as string)?.status).toBe("claimed");
     after.close();
   });
@@ -151,7 +209,7 @@ describe("a second server on the same database", () => {
   });
 
   it("the server takes the lock, then repairs, then recovers", async () => {
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     const order: string[] = [];
     const recover = store.recover.bind(store);
     store.recover = () => {
@@ -171,6 +229,12 @@ describe("a second server on the same database", () => {
         approvals: approvalApi({ store }),
         db,
         ...projectDeps(fsProject(agents)),
+        features: featuresApi({ store, project: fsProject(agents) }),
+        workflowViews: workflowModule({
+          listSubtasks: new ListSubtasksUseCase(store.tasks),
+          store,
+          ...projectDeps(fsProject(agents)),
+        }),
         out: () => {},
         repair: () => order.push(`repair, locked: ${existsSync(lockPath(db))}`),
       },

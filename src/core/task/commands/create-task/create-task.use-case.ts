@@ -1,12 +1,11 @@
-import type { Ids } from "../../../../ports/ids.ts";
 import type { FindAgentPort } from "../../../agent/ports/in/find-agent.port.ts";
 import type { ResolveTaskTargetPort } from "../../../agent/ports/in/resolve-task-target.port.ts";
 import { FindAgentQuery } from "../../../agent/queries/find-agent/find-agent.query.ts";
 import { ResolveTaskTargetQuery } from "../../../agent/queries/resolve-task-target/resolve-task-target.query.ts";
 import { AuthorizeActionCommand } from "../../../gate/commands/authorize-action/authorize-action.command.ts";
 import type { AuthorizeActionPort } from "../../../gate/ports/in/authorize-action.port.ts";
-import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
-import type { Task } from "../../domain/model/task.ts";
+import type { IdGenerator } from "../../../shared/id.generator.ts";
+import { Task } from "../../domain/model/task.ts";
 import { newTaskBudget } from "../../domain/model/task-budget.ts";
 import type { ChangeTasksPort } from "../../ports/in/change-tasks.port.ts";
 import type { CheckTaskActionPort } from "../../ports/in/check-task-action.port.ts";
@@ -30,14 +29,14 @@ export class CreateTaskUseCase implements CreateTaskPort {
     private readonly resolveTaskWorkspace: ResolveTaskWorkspacePort,
     private readonly findDelegationFacts: FindDelegationFactsPort,
     private readonly authorizeAction: AuthorizeActionPort,
-    private readonly ids: Pick<Ids, "taskId">,
+    private readonly ids: Pick<IdGenerator, "taskId">,
     private readonly changeTasks: ChangeTasksPort,
     private readonly tasks: Pick<TaskRepository, "get">,
   ) {}
 
   async execute(command: CreateTaskCommand): Promise<Task> {
     const { caller, input } = command;
-    if (!input.trim()) throw new InvalidTaskError("input is empty");
+    Task.checkInput(input);
     const { agent, team } = this.resolveTaskTarget.execute(
       new ResolveTaskTargetQuery(command.agent),
     );

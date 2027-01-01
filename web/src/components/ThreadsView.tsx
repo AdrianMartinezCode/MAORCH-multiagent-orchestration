@@ -143,6 +143,8 @@ export function ThreadsView(p: Props) {
         <NeedsYouBanner questions={questions} approvals={approvals} />
         <WholeNotice state={state} onRetry={p.onRetryThread} />
         <Transcript
+          // Scroll position and the "new" count belong to one thread.
+          key={`chat/${state.selected ?? "new"}`}
           state={state}
           items={p.chat}
           onOpen={p.onOpenPair}

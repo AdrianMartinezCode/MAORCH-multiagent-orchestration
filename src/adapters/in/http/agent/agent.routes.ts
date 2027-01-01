@@ -1,27 +1,23 @@
 // Agents and teams over HTTP: what the page's Agents tab reads.
 import type { Hono } from "hono";
-import type { AgentUseCases } from "../../../../core/app/act.ts";
+import type { FindAgentDetailsPort } from "../../../../core/engine/find-agent-details/find-agent-details.port.ts";
+import type { ListAgentOverviewsPort } from "../../../../core/engine/list-agent-overviews/list-agent-overviews.port.ts";
+import type { ListTeamOverviewsPort } from "../../../../core/engine/list-team-overviews/list-team-overviews.port.ts";
 import { listTurnStepsRoute } from "../turn/list-turn-steps.route.ts";
-import { type FindAgentRouteDeps, findAgentRoute } from "./find-agent.route.ts";
-import {
-  type ListAgentsRouteDeps,
-  listAgentsRoute,
-} from "./list-agents.route.ts";
+import { findAgentRoute } from "./find-agent.route.ts";
+import { listAgentsRoute } from "./list-agents.route.ts";
 import { listTeamsRoute } from "./list-teams.route.ts";
 
-export type AgentRoutesDeps = Omit<ListAgentsRouteDeps, "listListings"> &
-  Omit<FindAgentRouteDeps, "findListing" | "listSpecs" | "loadTeams"> & {
-    agents: Pick<
-      AgentUseCases,
-      "listListings" | "findListing" | "listSpecs" | "loadTeams"
-    >;
-    store: Parameters<typeof listTurnStepsRoute>[1];
-  };
+export type AgentRoutesDeps = {
+  listAgentOverviews: ListAgentOverviewsPort;
+  findAgentDetails: FindAgentDetailsPort;
+  listTeamOverviews: ListTeamOverviewsPort;
+  listTurnSteps: Parameters<typeof listTurnStepsRoute>[1];
+};
 
 export function agentRoutes(app: Hono, deps: AgentRoutesDeps): void {
-  const { listListings, findListing, listSpecs, loadTeams } = deps.agents;
-  listAgentsRoute(app, { ...deps, listListings });
-  findAgentRoute(app, { ...deps, findListing, listSpecs, loadTeams });
-  listTurnStepsRoute(app, deps.store);
-  listTeamsRoute(app, { loadTeams, workflows: deps.workflows });
+  listAgentsRoute(app, deps.listAgentOverviews);
+  findAgentRoute(app, deps.findAgentDetails);
+  listTurnStepsRoute(app, deps.listTurnSteps);
+  listTeamsRoute(app, deps.listTeamOverviews);
 }

@@ -228,7 +228,9 @@ function PlanCard({
         >
           {plan.title}
         </RouteLink>
-        {plan.state && <TaskState state={plan.state} />}
+        {plan.state && (
+          <TaskState state={plan.state} requestedBy={plan.requestedBy} />
+        )}
       </header>
       <div className="wf-chips">
         <span className="chip">{`size ${plan.size}`}</span>

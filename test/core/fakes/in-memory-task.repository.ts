@@ -1,4 +1,4 @@
-import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type {
   TaskEvent,
@@ -129,7 +129,11 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   /** As SQLite, which has no column for `workflow` and `step`. */
-  private store({ workflow: _, step: __, ...task }: Task): void {
+  private store({
+    workflow: _,
+    step: __,
+    ...task
+  }: Task & { workflow?: string; step?: string }): void {
     this.rows.set(task.id, task);
   }
 

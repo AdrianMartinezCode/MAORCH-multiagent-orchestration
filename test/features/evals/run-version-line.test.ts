@@ -1,9 +1,9 @@
 // The version of a run on its grid (ADR 0168 §2): the commit its cases came from,
 // and the ref when they came from one.
 import { describe, expect, it } from "vitest";
-import { runLines } from "../../../src/features/evals/app/render.ts";
-import { runView } from "../../../src/features/evals/domain/run-view.ts";
-import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
+import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
 
 const run = (o: Partial<RunRecord> = {}): RunRecord => ({
   id: "e_1",

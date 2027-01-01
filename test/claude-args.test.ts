@@ -183,8 +183,24 @@ describe("claudeEnv", () => {
       [TOKEN_ENV]: "t",
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+      TEST_LOCK_WAIT_SECONDS: "60",
     });
   });
+
+  it("sets TEST_LOCK_WAIT_SECONDS to 60 when the base env leaves it unset (ADR 0214)", () => {
+    const base = { PATH: "/bin" };
+    expect(claudeEnv(base, "t").TEST_LOCK_WAIT_SECONDS).toBe("60");
+    expect(base).toEqual({ PATH: "/bin" });
+  });
+
+  it.each(["900", ""])(
+    "keeps the base env's own TEST_LOCK_WAIT_SECONDS %j",
+    (own) => {
+      expect(
+        claudeEnv({ TEST_LOCK_WAIT_SECONDS: own }, "t").TEST_LOCK_WAIT_SECONDS,
+      ).toBe(own);
+    },
+  );
 
   it("turns auto memory off whether the base env leaves it unset or sets it to 0 (ADR 0149)", () => {
     expect(

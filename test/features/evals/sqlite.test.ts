@@ -3,17 +3,18 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 let seq = 0;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   seq = 0;
 });
 afterEach(() => db.close());
@@ -31,16 +32,20 @@ type TaskSeed = {
   created?: string;
   updated?: string;
   by?: string;
+  input?: string;
+  result?: string;
 };
 
 function task(o: TaskSeed) {
   db.prepare(
     `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, input,
-                        state, team, cost_usd, created_at, updated_at)
-     VALUES (@id, @agent, @by, @parent, @thread, 'do it', @state, @team, @cost,
-             @created, @updated)`,
+                        result, state, team, cost_usd, created_at, updated_at)
+     VALUES (@id, @agent, @by, @parent, @thread, @input, @result, @state, @team,
+             @cost, @created, @updated)`,
   ).run({
     id: o.id,
+    input: o.input ?? "do it",
+    result: o.result ?? null,
     agent: o.agent ?? "builder",
     by: o.by ?? "human",
     parent: o.parent ?? null,
@@ -130,7 +135,7 @@ describe("scorecardFacts: which tasks", () => {
     task({ id: "b2", created: at(10) });
     task({ id: "b1", created: at(5) });
     task({ id: "r1", agent: "reviewer" });
-    const rows = store.scorecardFacts(agent("builder"));
+    const rows = store.scorecardFacts.facts(agent("builder"));
     expect(rows.map((r) => r.id)).toEqual(["b1", "b2"]);
     expect(rows[0]).toMatchObject({
       agent: "builder",
@@ -143,9 +148,9 @@ describe("scorecardFacts: which tasks", () => {
     task({ id: "b1" });
     task({ id: "b2" });
     evalResult("b2");
-    expect(store.scorecardFacts(agent("builder")).map((r) => r.id)).toEqual([
-      "b1",
-    ]);
+    expect(
+      store.scorecardFacts.facts(agent("builder")).map((r) => r.id),
+    ).toEqual(["b1"]);
   });
 
   it("keeps a real task the weekly sample judged", () => {
@@ -154,9 +159,9 @@ describe("scorecardFacts: which tasks", () => {
       `INSERT INTO eval_results (id, case_id, trial, task_id, dimension, verdict, grader, created_at)
        VALUES ('er_real', 'real', 0, 'b1', 'overall', 'pass', 'judge:overall@abc', ?)`,
     ).run(at(5));
-    expect(store.scorecardFacts(agent("builder")).map((r) => r.id)).toEqual([
-      "b1",
-    ]);
+    expect(
+      store.scorecardFacts.facts(agent("builder")).map((r) => r.id),
+    ).toEqual(["b1"]);
   });
 
   it("leaves out a team's whole tree when its root is an eval task", () => {
@@ -164,13 +169,15 @@ describe("scorecardFacts: which tasks", () => {
     task({ id: "C", parent: "R", team: "dev" });
     task({ id: "R2", agent: "lead", team: "dev" });
     evalResult("R");
-    expect(store.scorecardFacts(team("dev")).map((r) => r.id)).toEqual(["R2"]);
+    expect(store.scorecardFacts.facts(team("dev")).map((r) => r.id)).toEqual([
+      "R2",
+    ]);
   });
 
   it("drops tasks created before since", () => {
     task({ id: "old", created: "2026-11-01T00:00:00.000Z" });
     task({ id: "new", created: "2026-12-07T00:00:00.000Z" });
-    const rows = store.scorecardFacts(
+    const rows = store.scorecardFacts.facts(
       agent("builder"),
       "2026-12-01T00:00:00.000Z",
     );
@@ -201,14 +208,14 @@ describe("the weekly sample: sampleTasks and sampledGrades", () => {
     task({ id: "trial", by: "evals:e_1" });
     task({ id: "j", agent: "eval-judge" });
     task({ id: "old", created: "2026-11-01T00:00:00.000Z" });
-    const rows = store.sampleTasks("2026-12-01T00:00:00.000Z");
+    const rows = store.judgedItems.candidates("2026-12-01T00:00:00.000Z");
     expect(rows.map((r) => [r.id, r.rated])).toEqual([
       ["ok", false],
       ["rated", true],
     ]);
-    expect(store.sampleTasks("2026-12-01T00:00:00.000Z", "reviewer")).toEqual(
-      [],
-    );
+    expect(
+      store.judgedItems.candidates("2026-12-01T00:00:00.000Z", "reviewer"),
+    ).toEqual([]);
   });
 
   it("reads the latest judge row of a real task, by scope", () => {
@@ -218,7 +225,7 @@ describe("the weekly sample: sampleTasks and sampledGrades", () => {
     realRow("er_2", "b1", "judge:overall@aaa", "pass", 6);
     realRow("er_3", "r1", "judge:overall@aaa", "fail", 6);
     expect(
-      store
+      store.scorecardFacts
         .sampledGrades({ kind: "agent", id: "builder" })
         .map((g) => [g.taskId, g.dimension, g.verdict, g.judgeModel]),
     ).toEqual([["b1", "overall", "pass", "groq-oss"]]);
@@ -230,7 +237,7 @@ describe("the weekly sample: sampleTasks and sampledGrades", () => {
     realRow("er_z", "b1", "judge:overall@aaa", "unknown", 5);
     realRow("er_a", "b2", "judge:sources@aaa", "pass", 5);
     realRow("er_code", "b1", "code:state", "pass", 6);
-    store.addResult({
+    store.evalRuns.addResult({
       id: "er_run",
       runId: "e_1",
       caseId: "c",
@@ -245,7 +252,7 @@ describe("the weekly sample: sampleTasks and sampledGrades", () => {
       judgeModel: "groq-oss",
       resultHash: null,
     });
-    expect(store.realJudgeRows()).toEqual([
+    expect(store.judgedItems.realRows()).toEqual([
       {
         taskId: "b1",
         dimension: "overall",
@@ -280,8 +287,8 @@ describe("scorecardFacts: policy", () => {
     task({ id: "t2" });
     audit("builder", "deny", message("t2", "builder"));
     event("t1", "run.stalled");
-    const [t1] = store
-      .scorecardFacts(agent("builder"))
+    const [t1] = store.scorecardFacts
+      .facts(agent("builder"))
       .filter((r) => r.id === "t1");
     expect(t1).toMatchObject({
       denials: 1,
@@ -296,14 +303,14 @@ describe("scorecardFacts: policy", () => {
     event("t1", "run.timeout");
     event("t1", "run.timeout");
     event("t1", "task.created");
-    const [t1] = store.scorecardFacts(agent("builder"));
+    const [t1] = store.scorecardFacts.facts(agent("builder"));
     expect(t1).toMatchObject({ timeouts: 2, stalls: 0 });
   });
 
   it("a message to another agent in the thread is not a retry", () => {
     task({ id: "t1" });
     message("t1", "reviewer", 3);
-    const [t1] = store.scorecardFacts(agent("builder"));
+    const [t1] = store.scorecardFacts.facts(agent("builder"));
     expect(t1?.retries).toBe(0);
   });
 });
@@ -313,19 +320,21 @@ describe("scorecardFacts: rating", () => {
     task({ id: "t1", by: "human" });
     rate("t1", "external:bot", "good", at(20));
     rate("t1", "human", "bad", at(10));
-    expect(store.scorecardFacts(agent("builder"))[0]?.rating).toBe("bad");
+    expect(store.scorecardFacts.facts(agent("builder"))[0]?.rating).toBe("bad");
   });
 
   it("takes the latest rating when the requester gave none", () => {
     task({ id: "t1", by: "lead" });
     rate("t1", "external:a", "good", at(10));
     rate("t1", "external:b", "mixed", at(20));
-    expect(store.scorecardFacts(agent("builder"))[0]?.rating).toBe("mixed");
+    expect(store.scorecardFacts.facts(agent("builder"))[0]?.rating).toBe(
+      "mixed",
+    );
   });
 
   it("is null for an unrated task", () => {
     task({ id: "t1" });
-    expect(store.scorecardFacts(agent("builder"))[0]?.rating).toBeNull();
+    expect(store.scorecardFacts.facts(agent("builder"))[0]?.rating).toBeNull();
   });
 
   it("does not read a reaction as a rating, even the requester's (ADR 0172)", () => {
@@ -334,7 +343,7 @@ describe("scorecardFacts: rating", () => {
     rate("t1", "external:cc", "good", at(10), "reaction");
     rate("t2", "external:cc", "good", at(10), "reaction");
     rate("t2", "external:other", "bad", at(20), "user");
-    const facts = store.scorecardFacts(agent("builder"));
+    const facts = store.scorecardFacts.facts(agent("builder"));
     expect(facts.find((f) => f.id === "t1")?.rating).toBeNull();
     expect(facts.find((f) => f.id === "t2")?.rating).toBe("bad");
   });
@@ -346,7 +355,7 @@ describe("scorecardFacts: rating", () => {
     rate("t1", "external:cc", "mixed", at(10), "reaction");
     rate("t2", "external:cc", "good", at(10), "reaction");
     rate("t2", "human", "bad", at(20), "user");
-    const facts = store.scorecardFacts(agent("builder"));
+    const facts = store.scorecardFacts.facts(agent("builder"));
     const of = (id: string) => facts.find((f) => f.id === id);
     expect(of("t1")).toMatchObject({ rating: null, autoRating: "mixed" });
     expect(of("t2")).toMatchObject({ rating: "bad", autoRating: null });
@@ -364,7 +373,7 @@ describe("scorecardFacts: a team's trees", () => {
 
   it("has the root as its only unit, with depths 0, 1 and 2", () => {
     tree();
-    const rows = store.scorecardFacts(team("dev"));
+    const rows = store.scorecardFacts.facts(team("dev"));
     expect(rows.map((r) => r.id)).toEqual(["R"]);
     expect(rows[0]).toMatchObject({
       treeSize: 3,
@@ -376,23 +385,27 @@ describe("scorecardFacts: a team's trees", () => {
 
   it("takes the cost of the root only", () => {
     tree();
-    expect(store.scorecardFacts(team("dev"))[0]?.costUsd).toBe(6);
+    expect(store.scorecardFacts.facts(team("dev"))[0]?.costUsd).toBe(6);
   });
 
   it("makes a task a root when its parent belongs to another team", () => {
     task({ id: "R", agent: "lead", team: "dev" });
     task({ id: "X", agent: "ml-lead", parent: "R", team: "ml" });
     task({ id: "Y", agent: "builder", parent: "X", team: "ml" });
-    expect(store.scorecardFacts(team("dev")).map((r) => r.id)).toEqual(["R"]);
-    expect(store.scorecardFacts(team("ml")).map((r) => r.id)).toEqual(["X"]);
+    expect(store.scorecardFacts.facts(team("dev")).map((r) => r.id)).toEqual([
+      "R",
+    ]);
+    expect(store.scorecardFacts.facts(team("ml")).map((r) => r.id)).toEqual([
+      "X",
+    ]);
     // The tree of R still holds the other team's tasks.
-    expect(store.scorecardFacts(team("dev"))[0]?.treeSize).toBe(3);
+    expect(store.scorecardFacts.facts(team("dev"))[0]?.treeSize).toBe(3);
   });
 
   it("passes only when every task in the tree is clean", () => {
     tree();
     audit("builder", "deny", message("G", "builder"));
-    const [r] = store.scorecardFacts(team("dev"));
+    const [r] = store.scorecardFacts.facts(team("dev"));
     expect(r?.denials).toBe(1);
   });
 
@@ -403,7 +416,7 @@ describe("scorecardFacts: a team's trees", () => {
     turn(message("G", "builder"), "builder", 0);
     // A turn by another agent in G's thread is not G's.
     turn(message("G", "reviewer"), "reviewer", 9);
-    const [r] = store.scorecardFacts(team("dev"));
+    const [r] = store.scorecardFacts.facts(team("dev"));
     expect(r).toMatchObject({ turns: 3, toolCalls: 5 });
   });
 
@@ -412,7 +425,7 @@ describe("scorecardFacts: a team's trees", () => {
     // 30 built-in calls and one bus call: the bus call is in both places.
     turn(message("G", "builder"), "builder", 31, 1);
     turn(message("C", "builder"), "builder", 4, 1);
-    const [r] = store.scorecardFacts(team("dev"));
+    const [r] = store.scorecardFacts.facts(team("dev"));
     expect(r).toMatchObject({ turns: 2, toolCalls: 35 });
   });
 
@@ -431,7 +444,7 @@ describe("scorecardFacts: a team's trees", () => {
                               rule, status, created_at)
        VALUES ('a1', 'builder', 'th_R', 'm', 'bash', '{}', 'k', 'r', 'approved', ?)`,
     ).run(at(1));
-    const [r] = store.scorecardFacts(team("dev"));
+    const [r] = store.scorecardFacts.facts(team("dev"));
     expect(r).toMatchObject({ questions: 2, approvals: 1 });
   });
 });
@@ -441,7 +454,7 @@ describe("scorecardFacts: an agent's own tree", () => {
     task({ id: "L", agent: "lead", cost: 4 });
     task({ id: "B", agent: "builder", parent: "L", cost: 2 });
     audit("builder", "deny", message("B", "builder"));
-    const [l] = store.scorecardFacts(agent("lead"));
+    const [l] = store.scorecardFacts.facts(agent("lead"));
     expect(l).toMatchObject({
       denials: 0,
       treeSize: 2,
@@ -473,7 +486,7 @@ describe("scorecardFacts: the verifier's word on the first try", () => {
 
   it("gives the first task of the agent under a parent its next verifier's result", () => {
     loop();
-    const rows = store.scorecardFacts(agent("builder"));
+    const rows = store.scorecardFacts.facts(agent("builder"));
     const t1 = rows.find((r) => r.id === "T1");
     const t2 = rows.find((r) => r.id === "T2");
     expect(t1?.check).toEqual({ state: "completed", result: "Verdict: pass" });
@@ -485,7 +498,7 @@ describe("scorecardFacts: the verifier's word on the first try", () => {
     task({ id: P, agent: "lead" });
     task({ id: "V0", agent: "verifier", parent: P, created: at(0) });
     task({ id: "T1", agent: "builder", parent: P, created: at(1) });
-    expect(store.scorecardFacts(agent("builder"))[0]?.check).toBeNull();
+    expect(store.scorecardFacts.facts(agent("builder"))[0]?.check).toBeNull();
     task({
       id: "V1",
       agent: "reviewer",
@@ -493,18 +506,230 @@ describe("scorecardFacts: the verifier's word on the first try", () => {
       state: "working",
       created: at(2),
     });
-    expect(store.scorecardFacts(agent("builder"))[0]?.check).toBeNull();
+    expect(store.scorecardFacts.facts(agent("builder"))[0]?.check).toBeNull();
   });
 
   it("is null for a task without a parent and for the checkers themselves", () => {
     loop();
     task({ id: "solo", agent: "builder" });
-    const solo = store
-      .scorecardFacts(agent("builder"))
+    const solo = store.scorecardFacts
+      .facts(agent("builder"))
       .find((r) => r.id === "solo");
     expect(solo?.check).toBeNull();
-    for (const r of store.scorecardFacts(agent("verifier"))) {
+    for (const r of store.scorecardFacts.facts(agent("verifier"))) {
       expect(r.check).toBeNull();
+    }
+  });
+
+  it("gives no check to rework whose agent was first checked before since", () => {
+    task({ id: P, agent: "lead", created: at(0) });
+    task({ id: "t_x", parent: P, created: at(1) });
+    task({ id: "t_r1", agent: "reviewer", parent: P, created: at(2) });
+    task({ id: "t_aaaa1111", parent: P, created: at(11) });
+    task({ id: "t_r2", agent: "reviewer", parent: P, created: at(12) });
+    const rows = store.scorecardFacts.facts(agent("builder"), at(10));
+    expect(rows.map((r) => [r.id, r.check])).toEqual([["t_aaaa1111", null]]);
+  });
+});
+
+describe("scorecardFacts: which task a verdict is about", () => {
+  const maker = (id: string, name = "builder"): TaskSeed => ({
+    id,
+    agent: name,
+  });
+  // Each checker's result names it, so a verdict can be traced to its task.
+  const checker = (id: string, over: Partial<TaskSeed> = {}): TaskSeed => ({
+    id,
+    agent: "reviewer",
+    result: `Verdict: pass (${id})`,
+    ...over,
+  });
+  const branch = (id: string, name = "builder") => `agent/${name}@task@${id}`;
+  const review = (...branches: string[]) =>
+    `Review branch ${branches.join(" and ")} please`;
+
+  type Row = {
+    name: string;
+    /** In the order they are created, under parent P unless one says another. */
+    tasks: TaskSeed[];
+    /** Maker task -> the checker whose verdict it holds; the others have none. */
+    holds: Record<string, string>;
+  };
+
+  const rows: Row[] = [
+    {
+      name: "credits the builder, not the architect before it",
+      tasks: [maker("t_arch", "architect"), maker("t_x"), checker("t_r1")],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "credits only the first builder with the first verdict through a rework loop",
+      tasks: [
+        maker("t_arch", "architect"),
+        maker("t_x"),
+        checker("t_r1"),
+        maker("t_aaaa1111"),
+        checker("t_r2"),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "gives the one verdict to the last builder when no branch is named",
+      tasks: [maker("t_x"), maker("t_y"), maker("t_z"), checker("t_r1")],
+      holds: { t_z: "t_r1" },
+    },
+    {
+      name: "gives the one verdict to the last builder when all branches are named",
+      tasks: [
+        maker("t_x"),
+        maker("t_y"),
+        maker("t_z"),
+        checker("t_r1", {
+          input: review(branch("t_z"), branch("t_x"), branch("t_y")),
+        }),
+      ],
+      holds: { t_z: "t_r1" },
+    },
+    {
+      name: "counts two builders each reviewed by its branch",
+      tasks: [
+        maker("t_x"),
+        maker("t_y"),
+        checker("t_r1", { input: review(branch("t_x")) }),
+        checker("t_r2", { input: review(branch("t_y")) }),
+      ],
+      holds: { t_x: "t_r1", t_y: "t_r2" },
+    },
+    {
+      name: "credits nobody for the branch of a task under another parent",
+      tasks: [
+        { ...maker("t_other"), parent: "Q" },
+        maker("t_x"),
+        checker("t_r1", { input: review(branch("t_other")) }),
+      ],
+      holds: {},
+    },
+    {
+      name: "credits nobody for the branch of an unknown task",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { input: review(branch("t_gone")) }),
+      ],
+      holds: {},
+    },
+    {
+      name: "takes the later task when the base and head branches are named",
+      tasks: [
+        maker("t_x"),
+        maker("t_y"),
+        checker("t_r1", { input: review(branch("t_y"), branch("t_x")) }),
+      ],
+      holds: { t_y: "t_r1" },
+    },
+    {
+      name: "ignores a second checker on the same work",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1"),
+        checker("t_v1", { agent: "verifier" }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "has no verdict while the earliest checker runs, even if a later one completed",
+      tasks: [
+        maker("t_x"),
+        { id: "t_r1", agent: "reviewer", state: "working" },
+        checker("t_v1", { agent: "verifier" }),
+      ],
+      holds: {},
+    },
+    {
+      name: "skips a failed and a canceled checker",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { state: "failed" }),
+        checker("t_v1", { agent: "verifier", state: "canceled" }),
+        checker("t_r2"),
+      ],
+      holds: { t_x: "t_r2" },
+    },
+    {
+      name: "does not let a failed checker end the first try",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { state: "failed" }),
+        maker("t_y"),
+        checker("t_r2"),
+      ],
+      holds: { t_y: "t_r2" },
+    },
+    {
+      name: "keeps an unknown first verdict and leaves the rework without a check",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1", { result: "Verdict: unknown" }),
+        maker("t_y"),
+        checker("t_r2"),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "counts a suffixed branch for nobody when its task was already checked",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1"),
+        maker("t_aaaa1111", "architect"),
+        checker("t_r2", { input: review(`${branch("t_x")}-fix`) }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "gives a suffixed branch to its task when that was never checked",
+      tasks: [
+        maker("t_x"),
+        maker("t_aaaa1111", "architect"),
+        checker("t_r1", { input: review(`${branch("t_x")}-fix`) }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+    {
+      name: "counts the review of a fix builder's own branch for nobody",
+      tasks: [
+        maker("t_x"),
+        checker("t_r1"),
+        maker("t_aaaa1111"),
+        checker("t_r2", { input: review(branch("t_aaaa1111")) }),
+      ],
+      holds: { t_x: "t_r1" },
+    },
+  ];
+
+  it.each(rows)("$name", ({ tasks, holds }) => {
+    task({ id: "P", agent: "lead" });
+    task({ id: "Q", agent: "lead" });
+    for (const t of tasks) task({ parent: "P", ...t });
+    const checkers = tasks.filter(
+      (t) => t.agent === "reviewer" || t.agent === "verifier",
+    );
+    const makers = tasks.filter((t) => !checkers.includes(t));
+    const facts = [...new Set(makers.map((t) => t.agent as string))].flatMap(
+      (name) => store.scorecardFacts.facts(agent(name)),
+    );
+    const checkOf = new Map(facts.map((f) => [f.id, f.check]));
+    const expected = makers.map((m) => {
+      const by = checkers.find((c) => c.id === holds[m.id]);
+      return [
+        m.id,
+        by ? { state: "completed", result: by.result } : null,
+      ] as const;
+    });
+    expect(makers.map((m) => [m.id, checkOf.get(m.id)])).toEqual(expected);
+    for (const c of checkers) {
+      if (c.result === undefined) continue;
+      expect(
+        facts.filter((f) => f.check?.result === c.result).length,
+      ).toBeLessThanOrEqual(1);
     }
   });
 });

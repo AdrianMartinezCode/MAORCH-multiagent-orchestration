@@ -17,7 +17,7 @@ export interface UseCase<Input, Output> {
 - The input is always **one** object: a `Command` if it changes something (an audit row counts), a `Query` if it only reads.
 - A use case throws a `DomainError` when it refuses. It never returns an error value.
 - `Output` is a `Promise` only when the work waits for something.
-- Commands and queries carry data only: no functions, no ports. The one exception is `signal`, an `AbortSignal`, on one that waits.
+- Commands and queries carry data only: no functions, no ports. Two exceptions: `signal`, an `AbortSignal`, on one that waits; and the engine's `RunToolCallCommand` and `DecideToolUseCommand`, which carry the live turn they act on (its agent folder, its tools, its capability session), because it exists only inside that turn and they write into it, and the sink that records what the call was granted.
 - A query returns entities, or a type of the domain. The shape an API shows (`task_id`, `cost_usd`) is a `Response`, made at the edge.
 - A use case asks for no more than it uses: `Pick<TaskRepository, "get" | "chain">` when it needs two methods of many. The samples here show the whole port to stay short.
 - The in port gives this shape a name, so others depend on it and not on the class:
@@ -135,6 +135,12 @@ A change of state is a rule too: `Task.move(task, state, ...)` returns the chang
 
 The companion object holds the rules that need one entity and nothing else (`Task.isFinal`). A rule over several loaded things, such as a task and its children, is a plain exported function in a file named after its subject (`task-budget.ts`: `budgetLeft(parent, children)`). Neither ever receives a repository, nor any object it would read with, however it is typed: the caller reads first and passes the data.
 
+One time is not passed in: when a row was stored (`updated_at`, the `created_at` of a log row such as a task event). It is a fact about the storage, so the adapter stamps it. A time that a rule decides with, or that the use case gives back, comes from `Clock`.
+
+**An error that is not a refusal** (`AgentConfigError`, `RulesLoadError`, `ModelsConfigError`, `PluginRegistryFileError`, `ChainError`) extends `Error`, not `DomainError`: a broken file or a broken program is not an answer to the caller, and as a `DomainError` it would become a 4xx. It sits with the domain errors of its entity all the same. Code that carries on without a broken file catches that class alone and rethrows the rest.
+
+**The worktree sweep is the one exception to "a gateway decides nothing".** Its git steps check, lock, check again and remove, and nothing may come between the last check and the removal, so they stay together behind `WorktreeSweepGateway`, which is handed the rules and the reads it needs. Two of those reads (`FindWorktreeHoldPort`, `FindHuntOriginPort`) return a function: one snapshot of the open tasks, asked once per folder. No other query returns a function.
+
 ## Validation: two places, two questions
 
 | Where | Question | With |
@@ -176,7 +182,7 @@ MCP tools use the same idea; `z.toJSONSchema()` gives the tool's input schema, s
 
 ## Entry point
 
-Parse, execute, answer. No `try`/`catch`. Entry points know in ports only: a route that needs data the core has asks a query for it, never a repository. One use case does the work; a second call may only read what the answer shows.
+Parse, execute, answer. No `try`/`catch`. Entry points know in ports only: a route that needs data the core has asks a query for it, never a repository. One use case does the work; a second call may only read: what the answer shows, or that the thing asked for exists (the query refuses it). The entry points a running turn calls (`POST /gate`, the turn's MCP server) also look up their token in `OpenTurnRegistry`.
 
 ```ts
 // adapters/in/http/task/create-task.route.ts
@@ -188,6 +194,10 @@ export function createTaskRoute(app: Hono, createTask: CreateTaskPort) {
   });
 }
 ```
+
+One exception, for the database tab alone: it shows raw tables, so there is no rule and no entity behind it. Its port `DbTableReader` and the allow-list of tables are in `core/shared/`, and its route (`adapters/in/http/db-route.ts`) reads the port directly, with no use case. No other route does.
+
+Another exception: `POST /gate/antigravity` catches every error and answers `deny`, because that CLI runs a tool whose hook failed. It also asks one of two use cases: `refuse-tool-use` for a call it cannot map, `decide-tool-use` for the rest.
 
 Errors become statuses in one place:
 
@@ -221,7 +231,7 @@ export function mapErrors(app: Hono) {
 The tools an agent calls inside a turn are entry points that live in the core, in `engine/<entity>-tools/`, because the tool-call chain runs them. So they differ in three ways:
 
 - They parse by hand, and write their schema by hand: zod stays out of the core. An MCP tool for outside sessions with the same name is another tool, with its own texts, so the two schemas are not a copy.
-- They answer with text. A `DomainError` becomes the tool's error text in one place, not in each tool.
+- They answer with text. A `DomainError` becomes the tool's error text in one place, the chain's execute step, not in each tool. The same holds for the tools of a feature.
 - They return the same shapes as the MCP tools. The `Response` of an entity that both use is in `engine/<entity>-tools/<entity>.response.ts`, and the MCP tools import it from there.
 
 ## Dependency injection

@@ -1,28 +1,28 @@
 // A run's end reaches its starter (ADR 0168 §3): the message text, and the
-// starter over a real store posting it in the starter's task thread.
+// start of a run over a real store posting it in the starter's task thread.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
-import { CancelRegistry } from "../../../src/core/app/cancel.ts";
-import { findStalled } from "../../../src/core/app/watchdog.ts";
+import { RunningTurnRegistry } from "../../../src/core/engine/running-turn.registry.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
+import { RecoverEvalRunsCommand } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.command.ts";
+import { RecoverEvalRunsUseCase } from "../../../src/features/evals/commands/recover-eval-runs/recover-eval-runs.use-case.ts";
+import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import {
-  liveRuns,
-  runStarterFor,
-  tellLostRuns,
-} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
-import { runEndMessage } from "../../../src/features/evals/app/run-end.ts";
-import type { RunReport } from "../../../src/features/evals/app/runner.ts";
-import type { EvalsService } from "../../../src/features/evals/app/service.ts";
-import { summarizeRun } from "../../../src/features/evals/domain/summary.ts";
-import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
+  type RunReport,
+  runEndMessage,
+} from "../../../src/features/evals/domain/model/run-end.ts";
+import { summarizeRun } from "../../../src/features/evals/domain/model/run-summary.ts";
+import type { TrialOutcome } from "../../../src/features/evals/ports/in/run-trial.port.ts";
+import { watchdogProcess } from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
+import { evalRunStarter } from "../../support/eval-runs.ts";
 
 const report = (o: Partial<RunReport> = {}): RunReport => ({
   runId: "e_1",
@@ -73,13 +73,14 @@ describe("runEndMessage", () => {
     const text = runEndMessage(
       report({
         status: "error",
-        error: "no cases in /data/evals-holdout/x/h.md",
+        error: "case secret-case: /ws/secret-case-2 broke",
       }),
       { target: "builder", suite: "holdout" },
     );
-    expect(text).toContain("(holdout) error.");
-    expect(text).not.toContain("holdout/x");
     expect(text).not.toContain("secret-case");
+    expect(text).not.toContain("/ws/");
+    expect(text).toContain("(holdout) error.");
+    expect(text).toContain("cost $1.23");
   });
 });
 
@@ -88,7 +89,7 @@ describe("the run starter's end message", () => {
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
   const world = () => {
-    const store = new SqliteStore(join(tmp, `${Math.random()}.db`));
+    const store = new SqliteDatabase(join(tmp, `${Math.random()}.db`));
     store.transaction(() =>
       applyChanges(store, [
         {
@@ -100,30 +101,31 @@ describe("the run starter's end message", () => {
         },
       ]),
     );
-    const events: unknown[] = [];
-    const deps = {
-      store,
-      tasks: taskPorts(store),
-      events: { emit: (e: unknown) => void events.push(e) },
-    } as unknown as FeatureDeps;
-    const fake =
-      (done: Promise<RunReport>): ((d: FeatureDeps) => EvalsService) =>
-      () =>
-        ({
-          startRun: () => ({ runId: "e_1", done, cancel: () => {} }),
-        }) as unknown as EvalsService;
-    return { store, deps, events, fake };
+    const published: unknown[] = [];
+    const events = { publish: (e: unknown) => void published.push(e) };
+    return { store, events: published, publisher: events };
   };
+  const passed: TrialOutcome = { verdict: "pass", costUsd: 0.5 };
+  /** A trial the test ends when it wants. */
+  const held = () => {
+    let finish: () => void = () => {};
+    const trial = new Promise<TrialOutcome>((r) => (finish = () => r(passed)));
+    return { trial, finish };
+  };
+  const starter = (
+    w: ReturnType<typeof world>,
+    opts: Parameters<typeof evalRunStarter>[2],
+  ) => evalRunStarter(w.store, w.publisher, opts);
   const settle = () => new Promise((r) => setTimeout(r, 20));
-  const sent = (store: SqliteStore) =>
+  const sent = (store: SqliteDatabase) =>
     store.threadMessages("task:t_lead").filter((m) => m.from === "evals:e_1");
 
   it("posts the run's end in the starter's task thread, to the starter", async () => {
     const w = world();
-    const start = runStarterFor(w.deps, w.fake(Promise.resolve(report())));
-    expect(
-      start("builder", { createdBy: "eval-lead", replyThread: "task:t_lead" }),
-    ).toEqual({ runId: "e_1" });
+    const run = starter(w, { trial: Promise.resolve(passed) });
+    expect(run.start("eval-lead", "task:t_lead")).toMatchObject({
+      runId: "e_1",
+    });
     await settle();
     const [message, ...more] = sent(w.store);
     expect(more).toEqual([]);
@@ -136,36 +138,34 @@ describe("the run starter's end message", () => {
       "Eval run e_1 of builder (regression) completed",
     );
     expect(w.events).toHaveLength(1);
-    expect(liveRuns.has("e_1")).toBe(false);
+    expect(run.registry.get("e_1")).toBeNull();
     w.store.close();
   });
 
   it("keeps the run live until it ends, so cancel_eval_run can stop it", async () => {
     const w = world();
-    let finish: (r: RunReport) => void = () => {};
-    const start = runStarterFor(
-      w.deps,
-      w.fake(new Promise<RunReport>((r) => (finish = r))),
-    );
-    start("builder", { createdBy: "eval-lead", replyThread: "task:t_lead" });
-    expect(liveRuns.has("e_1")).toBe(true);
+    const { trial, finish } = held();
+    const run = starter(w, { trial });
+    run.start("eval-lead", "task:t_lead");
+    expect(run.registry.get("e_1")).not.toBeNull();
     expect(sent(w.store)).toEqual([]);
-    finish(report({ status: "canceled" }));
+    run.registry.cancel("e_1");
+    finish();
     await settle();
-    expect(liveRuns.has("e_1")).toBe(false);
+    expect(run.registry.get("e_1")).toBeNull();
     expect(sent(w.store)[0]?.body).toContain("canceled");
     w.store.close();
   });
 
   /** Runs the lead's first turn: it starts a run, says so and ends. */
-  const leadTurn = (w: ReturnType<typeof world>, done: Promise<RunReport>) => {
+  const leadTurn = (
+    w: ReturnType<typeof world>,
+    run: ReturnType<typeof starter>,
+  ) => {
     const message = w.store.claimNext("eval-lead");
     if (!message) throw new Error("nothing to claim");
     taskPorts(w.store).startTaskRun.execute(new StartTaskRunCommand(message));
-    runStarterFor(w.deps, w.fake(done))("builder", {
-      createdBy: "eval-lead",
-      replyThread: message.thread,
-    });
+    run.start("eval-lead", message.thread);
     w.store.transaction(() => {
       w.store.complete(message.id);
       taskPorts(w.store).settleTaskRun.execute(
@@ -184,24 +184,27 @@ describe("the run starter's end message", () => {
     "holds the starter's task open until its run ends %s, then wakes it",
     async (status, word) => {
       const w = world();
-      let finish: (r: RunReport) => void = () => {};
-      leadTurn(w, new Promise<RunReport>((r) => (finish = r)));
+      let finish: () => void = () => {};
+      const trial = new Promise<TrialOutcome>((resolve, reject) => {
+        finish = () =>
+          status === "error" ? reject(new Error("boom")) : resolve(passed);
+      });
+      const run = starter(w, { trial });
+      leadTurn(w, run);
       expect(state(w)).toBe("working");
       // Nothing is queued or claimed, so the watchdog has nothing to fail.
       expect(
-        findStalled(
-          {
-            store: w.store,
-            tasks: taskPorts(w.store),
-            cancels: new CancelRegistry(systemClock),
-            stallMs: 1,
-            parallel: 1,
-            clock: systemClock,
-          },
-          Date.now() + 3_600_000,
-        ),
+        watchdogProcess({
+          store: w.store,
+          tasks: taskPorts(w.store),
+          cancels: new RunningTurnRegistry(systemClock),
+          stallMs: 1,
+          parallel: 1,
+          clock: systemClock,
+        }).check(Date.now() + 3_600_000),
       ).toEqual([]);
-      finish(report({ status }));
+      if (status === "canceled") run.registry.cancel("e_1");
+      finish();
       await settle();
       expect(sent(w.store)).toHaveLength(1);
       expect(sent(w.store)[0]?.body).toContain(`(regression) ${word}.`);
@@ -222,7 +225,8 @@ describe("the run starter's end message", () => {
 
   it("wakes the starter also when the run's end rejects", async () => {
     const w = world();
-    leadTurn(w, Promise.reject(new Error("boom")));
+    const trial = Promise.resolve(passed);
+    leadTurn(w, starter(w, { trial, finishFails: true }));
     expect(state(w)).toBe("working");
     await settle();
     expect(sent(w.store)[0]?.body).toContain("Eval run e_1 of builder");
@@ -231,12 +235,12 @@ describe("the run starter's end message", () => {
 
   it("leaves a task canceled while its run goes on canceled, and tells it nothing", async () => {
     const w = world();
-    let finish: (r: RunReport) => void = () => {};
-    leadTurn(w, new Promise<RunReport>((r) => (finish = r)));
+    const { trial, finish } = held();
+    leadTurn(w, starter(w, { trial }));
     w.store.transaction(() =>
       applyChanges(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
     );
-    finish(report());
+    finish();
     await settle();
     expect(state(w)).toBe("canceled");
     expect(sent(w.store)).toEqual([]);
@@ -246,40 +250,36 @@ describe("the run starter's end message", () => {
   // F3: the dead server's pid may be in use again, so it is not asked.
   it("wakes the starter at the next start when the server died during the run", async () => {
     const w = world();
-    leadTurn(w, new Promise<RunReport>(() => {}));
-    w.store.evals.createRun({
-      id: "e_1",
-      target: "builder",
-      suite: "regression",
-      kind: "regression",
-      gitSha: "abc",
-      dirty: false,
-      trials: 1,
-      status: "running",
-      costUsd: 0,
-      createdBy: "eval-lead",
-      startedAt: "2026-12-19T10:00:00.000Z",
-      endedAt: null,
-      pid: process.pid,
-      host: "here",
-    });
-    liveRuns.clear();
-    const deps = { ...w.deps, clock: systemClock };
-    tellLostRuns(deps);
-    tellLostRuns(deps);
-    expect(w.store.evals.getRun("e_1")?.status).toBe("interrupted");
+    const run = starter(w, { trial: new Promise<TrialOutcome>(() => {}) });
+    leadTurn(w, run);
+    // The next server holds no run yet.
+    const recover = new RecoverEvalRunsUseCase(
+      w.store.evalRuns,
+      {
+        pid: process.pid,
+        host: "here",
+        alive: () => true,
+        startedAt: () => null,
+      },
+      new EvalRunRegistry(),
+      run.tellRunEnd,
+      systemClock,
+    );
+    recover.execute(new RecoverEvalRunsCommand());
+    recover.execute(new RecoverEvalRunsCommand());
+    expect(w.store.evalRuns.get("e_1")?.status).toBe("interrupted");
     expect(sent(w.store)).toHaveLength(1);
     expect(sent(w.store)[0]?.body).toContain("(regression) interrupted.");
-    expect(w.store.evals.runWaits()).toEqual([]);
+    expect(w.store.evalRuns.waits()).toEqual([]);
     w.store.close();
   });
 
   it("wakes the agent in its own thread when no task started the run", async () => {
     const w = world();
-    runStarterFor(w.deps, w.fake(Promise.resolve(report())))("builder", {
-      createdBy: "eval-lead",
-      replyThread: "t-schedule",
-    });
+    starter(w, { trial: Promise.resolve(passed) }).start(
+      "eval-lead",
+      "t-schedule",
+    );
     await settle();
     expect(w.store.threadMessages("t-schedule")).toMatchObject([
       { from: "evals:e_1", to: "eval-lead", status: "queued" },
@@ -290,9 +290,7 @@ describe("the run starter's end message", () => {
 
   it("posts nothing when the starter has no thread", async () => {
     const w = world();
-    runStarterFor(w.deps, w.fake(Promise.resolve(report())))("builder", {
-      createdBy: "human",
-    });
+    starter(w, { trial: Promise.resolve(passed) }).start("human");
     await settle();
     expect(w.events).toEqual([]);
     w.store.close();
@@ -303,10 +301,10 @@ describe("the run starter's end message", () => {
     w.store.transaction(() =>
       applyChanges(w.store, [{ op: "cancel", taskId: "t_lead", by: "human" }]),
     );
-    runStarterFor(w.deps, w.fake(Promise.resolve(report())))("builder", {
-      createdBy: "eval-lead",
-      replyThread: "task:t_lead",
-    });
+    starter(w, { trial: Promise.resolve(passed) }).start(
+      "eval-lead",
+      "task:t_lead",
+    );
     await settle();
     expect(sent(w.store)).toEqual([]);
     w.store.close();
@@ -314,15 +312,13 @@ describe("the run starter's end message", () => {
 
   it("does not throw when the run's end rejects", async () => {
     const w = world();
-    runStarterFor(w.deps, w.fake(Promise.reject(new Error("boom"))))(
-      "builder",
-      {
-        createdBy: "eval-lead",
-        replyThread: "task:t_lead",
-      },
-    );
+    const run = starter(w, {
+      trial: Promise.resolve(passed),
+      finishFails: true,
+    });
+    run.start("eval-lead", "task:t_lead");
     await settle();
-    expect(liveRuns.has("e_1")).toBe(false);
+    expect(run.registry.get("e_1")).toBeNull();
     w.store.close();
   });
 });

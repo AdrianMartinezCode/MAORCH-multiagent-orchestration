@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsWorkflowRepository } from "../../../src/adapters/out/definitions/fs-workflow.repository.ts";
-import type { Workflow } from "../../../src/core/domain/workflows/workflow.ts";
 import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
+import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
 import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
 import {
   pluginRepo,

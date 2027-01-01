@@ -8,17 +8,11 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import {
-  ChangeConflictError,
-  confirmChange,
-  rejectChange,
-} from "../src/features/memory/app/changes.ts";
-import { readTopic, writeTopic } from "../src/features/memory/app/files.ts";
-import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
-import { type NoteView, noteId } from "../src/features/memory/app/notes.ts";
-import type { MemoryChange } from "../src/features/memory/ports/changes.ts";
+import type { NoteResponse } from "../src/features/memory/adapters/in/mcp/note.response.ts";
+import { ChangeConflictError } from "../src/features/memory/domain/errors/change-conflict.error.ts";
+import type { MemoryChange } from "../src/features/memory/domain/model/note-change.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
@@ -26,6 +20,15 @@ import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { addExternal, trustExternal } from "./support/externals.ts";
+import {
+  confirmChange,
+  memoryDir,
+  noteId,
+  projectKey,
+  readTopic,
+  rejectChange,
+  writeTopic,
+} from "./support/memory.ts";
 import { enqueue } from "./support/messages.ts";
 
 let h: Harness;
@@ -149,7 +152,7 @@ const del = (note_id: string) => propose("delete_memory", { note_id });
 const listed = async (args: Record<string, unknown>) => {
   const out = await tool("list_memory", args);
   if (typeof out === "string") throw new Error(out);
-  return (out as { notes: NoteView[] }).notes;
+  return (out as { notes: NoteResponse[] }).notes;
 };
 
 const stored = () => h.store.memoryChanges.all();
@@ -907,6 +910,8 @@ describe("the page's routes", () => {
   it("an unknown change id is 404 on confirm and reject", async () => {
     // A known change is rejected first, so a missing route is not mistaken for a 404.
     const known = h.store.memoryChanges.propose({
+      id: "mc_known",
+      proposedAt: new Date().toISOString(),
       agent: "writer",
       scope: "role",
       projectKey: null,
@@ -965,8 +970,10 @@ describe("pnpm cli memory changes, confirm and reject", () => {
 
   /** A pending edit of the writer's `Short` note, stored in the CLI's database. */
   function proposeInDb(noteIdOf = idOf("Short")) {
-    const s = new SqliteStore(db);
+    const s = new SqliteDatabase(db);
     const c = s.memoryChanges.propose({
+      id: "mc_cli",
+      proposedAt: new Date().toISOString(),
       agent: "writer",
       scope: "role",
       projectKey: null,
@@ -981,7 +988,7 @@ describe("pnpm cli memory changes, confirm and reject", () => {
     return c;
   }
   const statusInDb = (id: string) => {
-    const s = new SqliteStore(db);
+    const s = new SqliteDatabase(db);
     const c = s.memoryChanges.get(id);
     s.close();
     return c?.status;
@@ -1000,8 +1007,8 @@ describe("pnpm cli memory changes, confirm and reject", () => {
   it("memory changes hides decided changes unless --all, and --json prints them", async () => {
     seed();
     const c = proposeInDb("n_000000000000");
-    const s = new SqliteStore(db);
-    s.memoryChanges.decide(c.id, "rejected", "human");
+    const s = new SqliteDatabase(db);
+    s.memoryChanges.decide(c.id, "rejected", "human", new Date().toISOString());
     s.close();
     expect((await cli("memory", "changes")).out).not.toContain(c.id);
     expect((await cli("memory", "changes", "--all")).out).toContain(c.id);

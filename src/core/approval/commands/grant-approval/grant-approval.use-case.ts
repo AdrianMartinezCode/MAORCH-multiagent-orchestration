@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { ApprovalNotPendingError } from "../../domain/errors/approval-not-pending.error.ts";
 import { Approval } from "../../domain/model/approval.ts";
 import type { GrantApprovalPort } from "../../ports/in/grant-approval.port.ts";

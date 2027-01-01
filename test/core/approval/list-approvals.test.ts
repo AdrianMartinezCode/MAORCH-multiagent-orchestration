@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ListApprovalsQuery } from "../../../src/core/approval/queries/list-approvals/list-approvals.query.ts";
 import { ListApprovalsUseCase } from "../../../src/core/approval/queries/list-approvals/list-approvals.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { TaskNotFoundError } from "../../../src/core/task/domain/errors/task-not-found.error.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import { CheckThreadVisibleUseCase } from "../../../src/core/task/queries/check-thread-visible/check-thread-visible.use-case.ts";

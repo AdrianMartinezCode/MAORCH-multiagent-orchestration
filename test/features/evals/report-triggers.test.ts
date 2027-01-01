@@ -10,22 +10,22 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
-import {
-  REPORT_BEHAVIOUR,
-  REPORTS_PER_TASK,
-  setReportDeps,
-} from "../../../src/features/evals/adapters/in/mcp/reports.ts";
-import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
+import { REPORT_BEHAVIOUR } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import { CheckSignalsCommand } from "../../../src/features/evals/commands/check-signals/check-signals.command.ts";
+import { REPORTS_PER_TASK } from "../../../src/features/evals/domain/model/report.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { evalsFeatures } from "../../support/evals.ts";
 import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import {
@@ -34,29 +34,21 @@ import {
   taskApi,
   taskPorts,
 } from "../../support/tasks.ts";
+import { withToolCalls } from "../../support/tool-calls.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let events: unknown[];
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "report-triggers-"));
-  store = new SqliteStore(join(dir, "agents.db"));
+  store = new SqliteDatabase(join(dir, "agents.db"));
   events = [];
-  let n = 0;
-  setReportDeps({
-    store,
-    tasks: taskPorts(store),
-    ...projectDeps(fsProject(AGENTS)),
-    ids: { taskId: () => `t_inv${++n}` },
-    events: { emit: (e: unknown) => void events.push(e) },
-  } as unknown as FeatureDeps);
 });
 afterEach(() => {
-  setReportDeps(null);
   store.close();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -79,27 +71,35 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const native = new NativeRunner({
-    clock: systemClock,
-    store,
-    gate,
-    models: () => fake,
-    ...hostPorts,
-    approvals: approvalApi({ store }),
-    tasks: taskApi({
+  const { native } = nativeRunnerModule(
+    withToolCalls({
+      clock: systemClock,
       store,
       gate,
-      project: fsProject(AGENTS),
-      clock: systemClock,
+      models: { get: () => fake },
       ...hostPorts,
+      approvals: approvalApi({ store }),
+      // The runner's own events are not what the tests count.
+      events: {
+        publish: (e) => {
+          if (e.type === "message_queued") events.push(e);
+        },
+      },
+      tasks: taskApi({
+        store,
+        gate,
+        project: fsProject(AGENTS),
+        clock: systemClock,
+        ...hostPorts,
+      }),
+      ...projectDeps(fsProject(AGENTS)),
     }),
-    ...projectDeps(fsProject(AGENTS)),
-  });
+  );
   const agent = new Agent({
     dir: join(AGENTS, agentId),
     memoryRoot: join(dir, "memory"),
   });
-  const runner = new Dispatcher({
+  const runner = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),
@@ -116,8 +116,8 @@ const tell = (thread: string, to: string, body = "Go on.") =>
 
 /** The audit decisions of one action, in order. */
 const decisions = (action: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === action ? [r.entry.decision] : [],
     );
@@ -146,7 +146,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(decisions("report_behaviour")).toEqual(["allow"]);
-    const [row, ...more] = store.evals.reports({});
+    const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
     expect(row).toMatchObject({
       target: "builder",
@@ -177,7 +177,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(REPORTS_PER_TASK).toBe(3);
-    expect(store.evals.reportsFromTask("t_b1")).toHaveLength(3);
+    expect(store.evalReports.fromTask("t_b1")).toHaveLength(3);
     const results = resultsOf(fake);
     expect(results.slice(0, 3).join("")).not.toContain("error");
     expect(results[3]).toMatch(/error.*3 reports/);
@@ -190,7 +190,7 @@ describe("the agent trigger: report_behaviour", () => {
     const { runner, fake } = setup("builder", [call]);
     tell("task:t_b2", "builder");
     for (let i = 0; i < 3; i++) {
-      store.evals.addReport({
+      store.evalReports.add({
         id: `rp_old${i}`,
         target: "builder",
         tasks: [],
@@ -214,7 +214,7 @@ describe("the agent trigger: report_behaviour", () => {
     }
     await runner.runOnce();
     expect(resultsOf(fake)[0]).not.toContain("error");
-    expect(store.evals.reportsFromTask("t_b2")).toHaveLength(1);
+    expect(store.evalReports.fromTask("t_b2")).toHaveLength(1);
   });
 
   it("refuses a report from a task of an eval trial", async () => {
@@ -226,7 +226,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(resultsOf(fake)[0]).toMatch(/error.*eval run/);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("refuses a report from a subtask of an eval trial", async () => {
@@ -239,7 +239,7 @@ describe("the agent trigger: report_behaviour", () => {
     await runner.runOnce();
 
     expect(resultsOf(fake)[0]).toMatch(/error.*eval run/);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("is not offered to an agent that judges evals, and is to the rest", () => {
@@ -288,7 +288,12 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       ...projectDeps(fsProject(AGENTS)),
       clock: systemClock,
       ids: systemIds,
-      events: { emit: (e: unknown) => void events.push(e) },
+      events: { publish: (e: unknown) => void events.push(e) },
+      features: evalsFeatures({
+        store,
+        project: fsProject(AGENTS),
+        events: { publish: (e: unknown) => void events.push(e) },
+      }),
     }) as unknown as FeatureDeps;
   const call = (
     caller: string,
@@ -308,7 +313,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       what: "It skipped the tests",
     })) as { report: { id: string; investigation_task: string } };
 
-    const [row, ...more] = store.evals.reports({});
+    const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
     expect(row).toMatchObject({
       reporter: "external:t",
@@ -332,7 +337,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       kind: "suspicious",
       what: "A doubt",
     });
-    expect(store.evals.reports({})[0]).toMatchObject({
+    expect(store.evalReports.list({})[0]).toMatchObject({
       reporter: "external:t",
       status: "open",
     });
@@ -356,7 +361,7 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
         what: "x",
       }),
     ).rejects.toThrow(/eval run/);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 
   it("lists only the caller's own reports, with their verdicts", async () => {
@@ -370,8 +375,8 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       kind: "suspicious",
       what: "theirs",
     });
-    const mine = store.evals.reports({ reporter: "external:t" })[0];
-    store.evals.closeReports(mine?.id as string, {
+    const mine = store.evalReports.list({ reporter: "external:t" })[0];
+    store.evalReports.close(mine?.id as string, {
       verdict: "one-off",
       severity: null,
       summary: "Not again",
@@ -417,9 +422,19 @@ describe("the automatic trigger: the daily signal check", () => {
       tasks: taskPorts(store),
       ...projectDeps(fsProject(AGENTS)),
       ids: systemIds,
-      events: { emit: (e: unknown) => void events.push(e) },
+      events: { publish: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },
+      features: evalsFeatures({
+        store,
+        project: fsProject(AGENTS),
+        clock: { now: () => now },
+        events: { publish: (e: unknown) => void events.push(e) },
+      }),
     }) as unknown as FeatureDeps;
+  const checkSignals = (now: number) =>
+    deps(now).features.evals.scorecards.checkSignals.execute(
+      new CheckSignalsCommand(now),
+    );
 
   it("opens one system report for two bad ratings in a week, and none the second time", () => {
     task("t_b1", "builder", "human");
@@ -431,9 +446,9 @@ describe("the automatic trigger: the daily signal check", () => {
     // The tasks were made just now; the check runs a day later.
     const day = Date.now() + 86_400_000;
 
-    const first = checkSignals(deps(day), day);
+    const first = checkSignals(day);
     expect(first).toHaveLength(1);
-    const [row, ...more] = store.evals.reports({});
+    const [row, ...more] = store.evalReports.list({});
     expect(more).toEqual([]);
     expect(row).toMatchObject({
       target: "builder",
@@ -449,8 +464,8 @@ describe("the automatic trigger: the daily signal check", () => {
     // A quiet target's doubt waits for the weekly review: nothing is started.
     expect(events).toEqual([]);
 
-    expect(checkSignals(deps(day + 3_600_000), day + 3_600_000)).toEqual([]);
-    expect(store.evals.reports({})).toHaveLength(1);
+    expect(checkSignals(day + 3_600_000)).toEqual([]);
+    expect(store.evalReports.list({})).toHaveLength(1);
   });
 
   it("opens nothing for one bad rating", () => {
@@ -459,8 +474,8 @@ describe("the automatic trigger: the daily signal check", () => {
     rate("t_b1", "bad");
     rate("t_b2", "good");
     const now = Date.now() + 3_600_000;
-    expect(checkSignals(deps(now), now)).toEqual([]);
-    expect(store.evals.reports({})).toEqual([]);
+    expect(checkSignals(now)).toEqual([]);
+    expect(store.evalReports.list({})).toEqual([]);
   });
 });
 
@@ -473,7 +488,7 @@ describe("closing a report through close_report", () => {
     const first = setup("builder", [toolCall("report_behaviour", REPORT)]);
     tell("task:t_b1", "builder");
     await first.runner.runOnce();
-    const report = store.evals.reports({})[0];
+    const report = store.evalReports.list({})[0];
     expect(report?.status).toBe("investigating");
     const invId = report?.investigationTask as string;
 
@@ -498,7 +513,7 @@ describe("closing a report through close_report", () => {
       status: "investigating",
       investigation_task: invId,
     });
-    expect(store.evals.getReport(report?.id as string)).toMatchObject({
+    expect(store.evalReports.get(report?.id as string)).toMatchObject({
       status: "closed",
       verdict: "confirmed",
       severity: "medium",

@@ -57,9 +57,12 @@ export function clauseRefOf(
   return at(`rules/${global[1]}`, origin);
 }
 
-const str = (v: unknown): string => (typeof v === "string" ? v : String(v));
-const num = (v: unknown): number => (typeof v === "number" ? v : Number(v));
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+/** A value of a trace row as the type it should have; trace-steps.ts too. */
+export const str = (v: unknown): string =>
+  typeof v === "string" ? v : String(v);
+export const num = (v: unknown): number =>
+  typeof v === "number" ? v : Number(v);
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 type Built = { node: TraceNode; parent: number };
 

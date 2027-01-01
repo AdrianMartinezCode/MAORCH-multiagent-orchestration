@@ -6,14 +6,12 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
-import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
-import { register } from "../src/features/plugins/app/register.ts";
-import { validate } from "../src/features/plugins/app/validate.ts";
-import { overlapsCore } from "../src/features/plugins/domain/overlap.ts";
+import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
+import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
+import { overlapsCore } from "../src/features/plugins/domain/model/overlap.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
+import { type PluginsDeps, register, validate } from "./support/plugins.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 const FIXTURE = join(
@@ -36,8 +34,8 @@ beforeEach(() => {
   h = new Harness();
   home = mkdtempSync(join(tmpdir(), "plugins-home-"));
   deps = {
-    registry: new FilePluginRegistry(join(h.root, "data", "plugins.json")),
-    source: new DiskPluginSource({ home }),
+    registry: new FsPluginEntryRepository(join(h.root, "data", "plugins.json")),
+    source: new FsPluginSourceReader({ home }),
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot: h.root,
     tasks: { store: h.store, ...taskPorts(h.store) },

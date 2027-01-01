@@ -15,6 +15,15 @@ export const RESERVED_PLUGIN_IDS = [
 
 export const PLUGIN_ID = /^[a-z0-9-]{1,32}$/;
 
+/** What is wrong with a plugin id, to follow the id in a message, or null. */
+export function pluginIdProblem(id: string) {
+  if (!PLUGIN_ID.test(id)) {
+    return "must be 1 to 32 characters of a-z, 0-9 and -";
+  }
+  const reserved = (RESERVED_PLUGIN_IDS as readonly string[]).includes(id);
+  return reserved ? "is reserved" : null;
+}
+
 export type PluginManifest = {
   readonly id: string;
   readonly name: string;
@@ -81,11 +90,9 @@ export function parsePluginManifest(
   };
 
   const id = text("id");
-  if (!PLUGIN_ID.test(id)) {
-    fail("id", "must be 1 to 32 characters of a-z, 0-9 and -");
-  }
-  if ((RESERVED_PLUGIN_IDS as readonly string[]).includes(id)) {
-    fail("id", `'${id}' is reserved`);
+  const badId = pluginIdProblem(id);
+  if (badId) {
+    fail("id", badId === "is reserved" ? `'${id}' ${badId}` : badId);
   }
   const name = text("name");
   const version = text("version");

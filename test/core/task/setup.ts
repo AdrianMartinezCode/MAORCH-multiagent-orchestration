@@ -1,11 +1,14 @@
 import { DismissApprovalsUseCase } from "../../../src/core/approval/commands/dismiss-approvals/dismiss-approvals.use-case.ts";
 import { ListPendingApprovalsUseCase } from "../../../src/core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
 import { AnnounceEndedThreadsUseCase } from "../../../src/core/message/commands/announce-ended-threads/announce-ended-threads.use-case.ts";
+import { CancelThreadMessagesUseCase } from "../../../src/core/message/commands/cancel-thread-messages/cancel-thread-messages.use-case.ts";
 import { DismissThreadWaitsUseCase } from "../../../src/core/message/commands/dismiss-thread-waits/dismiss-thread-waits.use-case.ts";
 import { EndThreadUseCase } from "../../../src/core/message/commands/end-thread/end-thread.use-case.ts";
+import { FailMessageUseCase } from "../../../src/core/message/commands/fail-message/fail-message.use-case.ts";
 import { SendMessageCommand } from "../../../src/core/message/commands/send-message/send-message.command.ts";
 import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 import { CheckThreadBusyUseCase } from "../../../src/core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
+import { FindMessageUseCase } from "../../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { DismissQuestionsUseCase } from "../../../src/core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../../../src/core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import { ApplyTaskChangesUseCase } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
@@ -23,6 +26,7 @@ import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
+import { FakeTaskBranchReader } from "../fakes/fake-task-branch.reader.ts";
 import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
@@ -39,6 +43,7 @@ export function setup() {
   const questions = new InMemoryQuestionRepository();
   const events = new RecordingEvents();
   const holds = new FakeTaskHoldReader();
+  const branches = new FakeTaskBranchReader();
   const unitOfWork = new ImmediateUnitOfWork();
 
   const clock = new FakeClock();
@@ -93,6 +98,7 @@ export function setup() {
     questions,
     events,
     holds,
+    branches,
     clock,
     task,
     message,
@@ -104,11 +110,12 @@ export function setup() {
     apply: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
-      queue,
+      new CancelThreadMessagesUseCase(queue),
       send,
       endThread,
       cancelSubtasks,
       notify,
+      fail,
       clock,
     ),
     start: new StartTaskRunUseCase(tasks, moveTask),
@@ -125,21 +132,18 @@ export function setup() {
     ),
     failRun: new FailTaskRunUseCase(
       tasks,
-      queue,
+      new FindMessageUseCase(queue),
+      new FailMessageUseCase(queue),
+      queue.maxAttempts,
       new CheckThreadBusyUseCase(queue),
       unitOfWork,
       events,
       fail,
       notify,
       announce,
+      branches,
     ),
-    cancelThread: new CancelThreadTaskUseCase(
-      moveTask,
-      unitOfWork,
-      events,
-      cancelSubtasks,
-      notify,
-    ),
-    record: new RecordTaskToolCallUseCase(tasks, queue),
+    cancelThread: new CancelThreadTaskUseCase(moveTask, cancelSubtasks, notify),
+    record: new RecordTaskToolCallUseCase(tasks, new FindMessageUseCase(queue)),
   };
 }

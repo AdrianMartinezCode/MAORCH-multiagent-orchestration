@@ -6,18 +6,26 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { evalsExternal } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
-import { SAMPLE_MAX_ITEMS } from "../../../src/features/evals/app/sample.ts";
-import type { EvalsService } from "../../../src/features/evals/app/service.ts";
-import type { RunRecord } from "../../../src/features/evals/domain/run-view.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
+import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
+import type { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-sample/judge-sample.command.ts";
+import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
+import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/eval-run-refused.error.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import { SAMPLE_MAX_ITEMS } from "../../../src/features/evals/domain/model/judge-sample.ts";
+import {
+  holdoutTotals,
+  type RunView,
+} from "../../../src/features/evals/domain/model/run-view.ts";
+import type { GetEvalRunQuery } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.query.ts";
+import type { ListEvalRunsQuery } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.query.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { registry } from "../../../src/features/registry.ts";
 import { addExternal, grantExternal } from "../../support/externals.ts";
 import { approvalApi } from "../../support/tasks.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let started: { target: string; opts: Record<string, unknown> }[];
 let sampled: Record<string, unknown>[];
 
@@ -38,7 +46,17 @@ const RUN: RunRecord = {
   host: null,
 };
 
-const fake: EvalsService = {
+type EvalsFake = {
+  startRun(
+    target: string,
+    opts: { createdBy: string; suite?: string; trials?: number },
+  ): { runId: string; done: Promise<never> } | { error: string };
+  getRun(id: string): RunView | null;
+  listRuns(target?: string): unknown[];
+  judgeSample(opts: { target?: string; since?: string }): Promise<unknown>;
+};
+
+const fake: EvalsFake = {
   startRun(target, opts) {
     started.push({ target, opts });
     return target === "nobody"
@@ -72,20 +90,62 @@ const fake: EvalsService = {
   },
 };
 
-const part = evalsExternal(() => fake);
+/** The evals use cases answering from `of`, as the real ones answer the tools. */
+const features = (of: EvalsFake) => ({
+  evals: {
+    runs: {
+      startEvalRun: {
+        execute: (c: StartEvalRunCommand) => {
+          const made = of.startRun(c.target, {
+            createdBy: c.createdBy,
+            ...(c.suite !== undefined && { suite: c.suite }),
+            ...(c.trials !== undefined && { trials: c.trials }),
+          });
+          if ("error" in made) throw new EvalRunRefusedError(made.error);
+          return made;
+        },
+      },
+      getEvalRun: {
+        execute: (q: GetEvalRunQuery) => {
+          const view = of.getRun(q.runId);
+          return view && q.outside && view.run.suite === "holdout"
+            ? holdoutTotals(view)
+            : view;
+        },
+      },
+      listEvalRuns: {
+        execute: (q: ListEvalRunsQuery) => of.listRuns(q.target),
+      },
+    },
+    judging: {
+      judgeSample: {
+        execute: (c: JudgeSampleCommand) =>
+          of.judgeSample({
+            ...(c.target !== undefined && { target: c.target }),
+            ...(c.since !== undefined && { since: c.since }),
+          }),
+      },
+    },
+  },
+});
+
 const tool = (name: string) => {
-  const t = part.tools.find((x) => x.name === name);
+  const t = EVALS_EXTERNAL.tools.find((x) => x.name === name);
   if (!t) throw new Error(`no tool ${name}`);
   return t;
 };
-const deps = () =>
-  ({ store, approvals: approvalApi({ store }) }) as unknown as FeatureDeps;
+const deps = (of: EvalsFake = fake) =>
+  ({
+    store,
+    approvals: approvalApi({ store }),
+    features: features(of),
+  }) as unknown as FeatureDeps;
 const call = (caller: string, name: string, args: Record<string, unknown>) =>
   tool(name).call(deps(), caller, args, "");
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-external-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   started = [];
   sampled = [];
 });
@@ -252,12 +312,12 @@ describe("get_eval_run and list_eval_runs", () => {
         { caseId: "secret", trials: [{ taskId: "t_9", reasons: ["why"] }] },
       ],
     };
-    const redacting = evalsExternal(() => ({
-      ...fake,
-      getRun: () => heldOut as never,
-    }));
-    const get = redacting.tools.find((x) => x.name === "get_eval_run");
-    const out = await get?.call(deps(), "external:term", { run_id: "e_1" }, "");
+    const out = await tool("get_eval_run").call(
+      deps({ ...fake, getRun: () => heldOut as never }),
+      "external:term",
+      { run_id: "e_1" },
+      "",
+    );
     expect(out).toEqual({
       run: heldOut.run,
       passAt1: 0.5,

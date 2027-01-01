@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CORE_STEPS } from "../../src/core/app/chain/core-steps.ts";
-import type { ChainState } from "../../src/core/app/chain/types.ts";
+import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
+import type { ChainState } from "../../src/core/engine/tool-call/interceptor.ts";
 import {
   adapterRegistry,
   buildAdapterRegistry,
@@ -11,7 +11,6 @@ import {
 } from "../../src/features/adapter-types.ts";
 import {
   buildRegistry,
-  FEATURES,
   isFeatureAction,
   RegistryError,
   registry,
@@ -21,6 +20,7 @@ import type {
   FeatureAction,
   FeatureTool,
 } from "../../src/features/types.ts";
+import { FEATURES } from "../../src/main/feature-list.ts";
 
 const tool = (name: string, kind = name): FeatureTool => ({
   name,

@@ -6,20 +6,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { enqueue } from "./support/messages.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { commitTurn, taskPorts } from "./support/tasks.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "gate-audit-"));
   path = join(dir, "agents.db");
-  store = new SqliteStore(path);
+  store = new SqliteDatabase(path);
 });
 afterEach(() => {
   store.close();
@@ -75,7 +74,9 @@ describe("auditing a decision with detail", () => {
       "tainted",
     ]);
     expect(row?.trace_id).toEqual(expect.any(Number));
-    expect(store.gateTraces.read(row?.trace_id as number)).toBe(TRACE);
+    expect(store.gateTraces.read(row?.trace_id as number)).toEqual(
+      JSON.parse(TRACE),
+    );
   });
 
   it("keeps the columns when there is no trace, with a null trace_id", () => {
@@ -122,7 +123,9 @@ describe("auditing a decision with detail", () => {
     );
     const [row] = rows();
     expect(row?.layer).toBe("team");
-    expect(store.gateTraces.read(row?.trace_id as number)).toBe(TRACE);
+    expect(store.gateTraces.read(row?.trace_id as number)).toEqual(
+      JSON.parse(TRACE),
+    );
   });
 
   it("keeps the audit row when the trace cannot be stored", () => {

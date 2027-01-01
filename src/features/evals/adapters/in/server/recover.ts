@@ -1,39 +1,20 @@
-// The server-start hooks of evals, with the real process and clock: marks the
-// runs a dead process left `running` as `interrupted` (ADR 0162 §6), and says
+// The server-start hooks of runs: marks the runs a dead process left `running`
+// as `interrupted` and tells their starters (ADR 0162 §6, ADR 0198), and says
 // which runs a restart must wait for (ADR 0091).
-import { hostname } from "node:os";
-import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { markInterrupted } from "../../../app/recover.ts";
-import type { EvalsStore } from "../../../ports/store.ts";
-
-/** Whether a process with this pid exists: signal 0 throws ESRCH when it does not, EPERM when it is another user's. */
-export function pidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
+import { RecoverEvalRunsCommand } from "../../../commands/recover-eval-runs/recover-eval-runs.command.ts";
+import type { CountLiveRunsPort } from "../../../ports/in/count-live-runs.port.ts";
+import type { RecoverEvalRunsPort } from "../../../ports/in/recover-eval-runs.port.ts";
+import { CountLiveRunsQuery } from "../../../queries/count-live-runs/count-live-runs.query.ts";
 
 /**
  * Why a restart must wait: the runs this process works on. A run of another
  * process, such as `pnpm cli evals run`, survives the restart.
  */
-export function liveRunsHold(deps: {
-  store: { evals: Pick<EvalsStore, "runningRuns"> };
-}): string | null {
-  const host = hostname();
-  const mine = deps.store.evals
-    .runningRuns()
-    .filter((run) => run.host === host && run.pid === process.pid);
-  return mine.length ? `${mine.length} eval run(s) in progress` : null;
+export function liveRunsHold(countLiveRuns: CountLiveRunsPort): string | null {
+  const live = countLiveRuns.execute(new CountLiveRunsQuery());
+  return live ? `${live} eval run(s) in progress` : null;
 }
 
-export function interruptDeadRuns(deps: FeatureDeps): void {
-  markInterrupted({
-    store: deps.store.evals,
-    clock: deps.clock,
-    proc: { host: hostname(), alive: pidAlive },
-  });
+export function recoverRuns(recoverEvalRuns: RecoverEvalRunsPort): void {
+  recoverEvalRuns.execute(new RecoverEvalRunsCommand());
 }

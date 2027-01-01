@@ -1,5 +1,6 @@
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import { DomainError } from "../../../shared/domain.error.ts";
+import { isExternal } from "../../../shared/external-name.ts";
 
 /**
  * A reply to a task that waits on a question or an approval, which only the
@@ -14,7 +15,7 @@ export class TaskWaitsOnHumanError extends DomainError {
     actor: Caller,
   ) {
     const { kind, id } = wait;
-    const relay = actor.startsWith("external:")
+    const relay = isExternal(actor)
       ? `; relay your human's own answer with answer_question ${id}, which they confirm on the page unless they trust this session's relays`
       : "";
     super(

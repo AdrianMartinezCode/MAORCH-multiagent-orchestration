@@ -8,11 +8,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadCases } from "../src/features/evals/adapters/out/fs/cases.ts";
-import type { EvalCase } from "../src/features/evals/domain/case.ts";
+import type { EvalCase } from "../src/features/evals/domain/model/case.ts";
 import {
   gradeCheck,
   type TrialFacts,
-} from "../src/features/evals/domain/grade.ts";
+} from "../src/features/evals/domain/model/grade.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (...p: string[]): string => readFileSync(join(ROOT, ...p), "utf8");

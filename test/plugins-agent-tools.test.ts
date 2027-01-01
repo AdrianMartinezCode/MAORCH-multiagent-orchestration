@@ -6,18 +6,22 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { runTool } from "../src/core/app/act.ts";
-import { newEffectSink } from "../src/core/app/chain/run.ts";
-import { taskOfThread } from "../src/core/app/plugins-env.ts";
-import { agentToolSpecs } from "../src/core/app/tools.ts";
 import { taskGateFacts } from "../src/core/engine/task-tools/prepare-task.ts";
-import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/mcp/tools.ts";
+import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../src/core/engine/tool-call/run-tool.ts";
+import { taskContextOf } from "../src/core/engine/tool-call/task-context.ts";
+import { newEffectSink } from "../src/core/engine/tool-call/tool-call-chain.ts";
+import { FindThreadTaskQuery } from "../src/core/task/queries/find-thread-task/find-thread-task.query.ts";
+import { FindThreadTaskUseCase } from "../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
+import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/turn/plugin.tools.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { ALLOW, World } from "./chain/world.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
+import { fsProject } from "./support/agents.ts";
 import { seedTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { featuresApi } from "./support/tasks.ts";
+import { toolAnswer } from "./support/tool-answer.ts";
 
 const SIX = [
   "land_plugin",
@@ -63,13 +67,11 @@ function onb(workspace?: string, id = "t_onb00001") {
     agent: "onb",
     thread: `task:${id}`,
   });
-  made.ctx.plugins = {
-    file: join(world.root, "plugins.json"),
-    serverRoot: world.root,
+  made.ctx.features = featuresApi({
     store: world.store,
-    tasks: taskPorts(world.store),
-    clock: made.ctx.clock,
-  };
+    project: fsProject(world.agentsDir, []),
+    pluginsFile: join(world.root, "plugins.json"),
+  });
   made.ctx.task = { id, ...(workspace && { workspace }) };
   if (!world.store.tasks.get(id)) {
     seedTask(world.store.tasks, {
@@ -114,12 +116,15 @@ describe("the task a call works on", () => {
       input: "Set up the plugin",
       workspace: "/some/repo",
     });
-    expect(taskOfThread(world.store, task.thread)).toEqual({
+    const find = new FindThreadTaskUseCase(world.store.tasks);
+    const of = (thread: string) =>
+      taskContextOf(find.execute(new FindThreadTaskQuery(thread)));
+    expect(of(task.thread)).toEqual({
       id: task.id,
       workspace: "/some/repo",
     });
-    expect(taskOfThread(world.store, "t1")).toBeUndefined();
-    expect(taskOfThread(world.store, "task:t_nothere")).toBeUndefined();
+    expect(of("t1")).toBeUndefined();
+    expect(of("task:t_nothere")).toBeUndefined();
   });
 });
 
@@ -327,11 +332,8 @@ describe("land_plugin", () => {
     // A grant covers that commit only: the branch moving refuses the execute.
     commitOnTask(repo, (d) => put(d, ".agentbus/more.md"));
     const before = state(repo);
-    const out = tool.execute(
-      prepared.action,
-      full,
-      { decision: "allow" } as never,
-      {},
+    const out = toolAnswer(() =>
+      tool.execute(prepared.action, full, { decision: "allow" } as never, {}),
     );
     expect(out).toMatch(/^error: .*moved/);
     expect(state(repo)).toEqual(before);

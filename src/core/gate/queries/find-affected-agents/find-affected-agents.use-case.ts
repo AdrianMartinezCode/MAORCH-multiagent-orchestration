@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { ruleName } from "../../domain/model/gate-result.ts";
 import type { Affected } from "../../domain/model/rule-entity.ts";
 import type { FindAffectedAgentsPort } from "../../ports/in/find-affected-agents.port.ts";

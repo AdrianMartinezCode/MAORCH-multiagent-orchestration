@@ -1,5 +1,5 @@
-// A task's budget (ADR 0067): what a parent still has to give, what a new task
-// gets and whether one has spent its own.
+// A task's budget (ADR 0067): what a parent still has to give and what a new
+// task gets.
 import { Task } from "./task.ts";
 
 /** What the parent task still has to give: budget minus cost minus what open children hold. */
@@ -29,9 +29,4 @@ export function newTaskBudget(
   const capped =
     limits.length > 0 ? Math.max(0, Math.min(...limits)) : undefined;
   return asked === undefined ? capped : Math.min(capped ?? asked, asked);
-}
-
-/** Whether the task a message belongs to has spent its budget. */
-export function overBudget(task: Task | null): boolean {
-  return task?.budgetUsd !== undefined && task.costUsd >= task.budgetUsd;
 }

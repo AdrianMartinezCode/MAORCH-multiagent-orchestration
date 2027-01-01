@@ -2,7 +2,8 @@
 // from, and what a trial's agent changed.
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
-import type { EvalGit } from "../../../ports/runner.ts";
+import type { BranchChange } from "../../../domain/model/case-changes.ts";
+import type { EvalVersionGateway } from "../../../ports/out/eval-version.gateway.ts";
 
 const run = promisify(execFile);
 
@@ -36,8 +37,7 @@ export function resolveRef(
   }
 }
 
-/** One path a branch changed, with git's modes: `000000` where the file is not there. */
-export type BranchChange = { path: string; oldMode: string; newMode: string };
+export type { BranchChange };
 
 /** `git diff --raw -z`: `:<old mode> <new mode> <old id> <new id> <status>\0<path>\0` per change. */
 function parseChanges(out: string): BranchChange[] {
@@ -93,7 +93,9 @@ export function branchChanges(
   }
 }
 
-export class GitEvalGit implements EvalGit {
+export class GitEvalGit
+  implements Pick<EvalVersionGateway, "version" | "changedFiles">
+{
   version(dir: string): {
     sha: string | null;
     tree: string | null;

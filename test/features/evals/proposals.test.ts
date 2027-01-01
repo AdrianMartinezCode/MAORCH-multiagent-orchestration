@@ -3,16 +3,95 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import {
-  executeProposals,
-  landingInput,
-  owningLead,
+  PROPOSE_CHANGE,
   type ProposeChange,
   parseProposeChange,
-  prepareProposeChange,
-  proposeTerm,
-} from "../../../src/features/evals/app/proposals.ts";
+} from "../../../src/features/evals/adapters/in/turn/proposal.tools.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import { ProposeChangesCommand } from "../../../src/features/evals/commands/propose-changes/propose-changes.command.ts";
+import { ProposeChangesUseCase } from "../../../src/features/evals/commands/propose-changes/propose-changes.use-case.ts";
+import type { BranchRead } from "../../../src/features/evals/domain/model/case-changes.ts";
+import { landingInput } from "../../../src/features/evals/domain/model/landing-task.ts";
+import { owningLead } from "../../../src/features/evals/domain/model/proposal.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
+import { FindTargetUseCase } from "../../../src/features/evals/queries/find-target/find-target.use-case.ts";
+import { PrepareProposalsQuery } from "../../../src/features/evals/queries/prepare-proposals/prepare-proposals.query.ts";
+import { PrepareProposalsUseCase } from "../../../src/features/evals/queries/prepare-proposals/prepare-proposals.use-case.ts";
+import type { FeatureAction } from "../../../src/features/types.ts";
+
+/** The term the gate reads of a batch. */
+const proposeTerm = (a: ProposeChange) =>
+  PROPOSE_CHANGE.term(a as unknown as FeatureAction, {} as never);
+
+type Known = {
+  teams: readonly { id: string; lead: string; members: readonly string[] }[];
+  hasAgent: (id: string) => boolean;
+  runExists: (id: string) => boolean;
+  rejected: () => readonly Record<string, unknown>[];
+  branchChanges: (branch: string) => BranchRead;
+  contentError: (commit: string, path: string) => string | null;
+};
+
+/** `prepare-proposals` over the fakes of a test; a refusal as `{ error }`. */
+function prepareProposeChange(
+  action: ProposeChange,
+  known: Known,
+): { action: ProposeChange } | { error: string } {
+  const findTarget = new FindTargetUseCase(
+    { execute: ({ id }) => (known.hasAgent(id) ? ({ id } as never) : null) },
+    { execute: () => ({ teams: known.teams }) as never },
+  );
+  const useCase = new PrepareProposalsUseCase(
+    findTarget,
+    { get: (id) => (known.runExists(id) ? ({ id } as never) : null) },
+    { changes: known.branchChanges, contentError: known.contentError },
+    {
+      execute: () =>
+        known
+          .rejected()
+          .map((args) => ({ action: "propose_change", args }) as never),
+    },
+  );
+  try {
+    const batch = useCase.execute(
+      new PrepareProposalsQuery(action.proposals, action.caseChanges),
+    );
+    return { action: { ...action, ...batch } };
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** `propose-changes` over the fakes of a test. */
+function executeProposals(
+  deps: {
+    evalProposals: ConstructorParameters<typeof ProposeChangesUseCase>[0];
+    ids: ConstructorParameters<typeof ProposeChangesUseCase>[3];
+    clock: ConstructorParameters<typeof ProposeChangesUseCase>[4];
+    taskState: (id: string) => string | undefined;
+  },
+  action: ProposeChange,
+  base: ConstructorParameters<typeof ProposeChangesCommand>[1],
+  budgetFor: (agent: string) => number | undefined = () => undefined,
+  approved = false,
+) {
+  return new ProposeChangesUseCase(
+    deps.evalProposals,
+    { execute: ({ id }) => ({ maxBudgetUsd: budgetFor(id) }) as never },
+    {
+      execute: ({ id }) => {
+        const state = deps.taskState(id);
+        return state === undefined ? [] : ([{ state }] as never);
+      },
+    },
+    deps.ids,
+    deps.clock,
+    { run: (work) => work() },
+  ).execute(new ProposeChangesCommand(action, base, approved, [], {}));
+}
 
 const teams = [
   { id: "dev", lead: "lead", members: ["lead", "builder", "reviewer"] },
@@ -494,16 +573,16 @@ describe("prepareProposeChange", () => {
 
 describe("executeProposals", () => {
   let db: ReturnType<typeof openDatabase>;
-  let store: SqliteEvals;
+  let store: EvalsRepository;
   beforeEach(() => {
     db = openDatabase(":memory:");
-    store = new SqliteEvals(db, new SqliteDecisionReader(db));
+    store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   });
   afterEach(() => db.close());
 
   let n = 0;
   const deps = () => ({
-    store,
+    ...sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
     ids: { uuid: () => `u_${++n}`, taskId: () => `t_${++n}` },
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
     taskState: () => undefined,
@@ -572,7 +651,7 @@ describe("executeProposals", () => {
     expect(first?.op === "create" && first.input).toContain(
       "Run the tests before the commit",
     );
-    const rows = store.listProposals();
+    const rows = store.evalProposals.list();
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.status === "approved")).toBe(true);
     const builder = rows.find((r) => r.target === "builder");
@@ -603,7 +682,7 @@ describe("executeProposals", () => {
       return executeProposals(
         {
           ...deps(),
-          store: { addProposal: () => {} },
+          evalProposals: { add: () => {} },
           ids: { uuid: () => `u_${++id}`, taskId: () => `t_${++id}` },
         },
         action,
@@ -623,7 +702,7 @@ describe("executeProposals", () => {
     expect(() =>
       executeProposals(deps(), parsed(), { requestedBy: "x" }),
     ).toThrow();
-    expect(store.listProposals()).toEqual([]);
+    expect(store.evalProposals.list()).toEqual([]);
   });
 
   it("given a case-only batch, then no row and one task for ops that lands the approved commit", () => {
@@ -646,7 +725,7 @@ describe("executeProposals", () => {
     const input = op?.op === "create" ? op.input : "";
     expect(input).toContain(COMMIT);
     for (const file of files) expect(input).toContain(file);
-    expect(store.listProposals()).toEqual([]);
+    expect(store.evalProposals.list()).toEqual([]);
   });
 
   it("writes nothing for a case-only batch that was not prepared", () => {

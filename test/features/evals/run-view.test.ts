@@ -3,12 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { runView } from "../../../src/features/evals/domain/run-view.ts";
-import type {
-  ResultRecord,
-  RunRecord,
-} from "../../../src/features/evals/ports/store.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalResult as ResultRecord } from "../../../src/features/evals/domain/model/eval-result.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
 
@@ -192,6 +191,52 @@ describe("runView", () => {
     expect(view.skipped).toBe(1);
   });
 
+  /** Of 3 trials each: `a` shows 2 and `b` 1, all passing; `c` and `d` show all 3. */
+  const partial = [
+    ...trial("a", 1, "t_1"),
+    ...trial("a", 2, "t_2"),
+    ...trial("b", 1, "t_3"),
+    ...trial("c", 1, "t_4"),
+    ...trial("c", 2, "t_5"),
+    ...trial("c", 3, "t_6", { verdict: "fail" }),
+    ...trial("d", 1, "t_7"),
+    ...trial("d", 2, "t_8"),
+    ...trial("d", 3, "t_9"),
+  ];
+
+  it.each(["running", "interrupted"])(
+    "gives no pass^k to a case of a %s run that has not shown all its trials",
+    (status) => {
+      const view = runView({ ...run, trials: 3, status }, partial);
+      const [a, b, c, d] = view.cases;
+      expect(a).toMatchObject({
+        planned: 3,
+        n: 2,
+        passAt1: 1,
+        passHatK: null,
+      });
+      expect(b).toMatchObject({
+        planned: 3,
+        n: 1,
+        passAt1: 1,
+        passHatK: null,
+      });
+      expect(c).toMatchObject({ planned: 3, n: 3, passHatK: 0 });
+      expect(d).toMatchObject({ planned: 3, n: 3, passHatK: 1 });
+      // The mean over c and d only.
+      expect(view.passHatK).toBeCloseTo(0.5);
+      expect(view.passAt1).toBeCloseTo((1 + 1 + 2 / 3 + 1) / 4);
+    },
+  );
+
+  it("takes the trials shown as those planned for a completed run", () => {
+    const view = runView({ ...run, trials: 3, status: "completed" }, partial);
+    const [a, b] = view.cases;
+    expect(a).toMatchObject({ planned: 2, passHatK: 1 });
+    expect(b).toMatchObject({ planned: 1, passHatK: 1 });
+    expect(view.passHatK).toBeCloseTo(0.75);
+  });
+
   it("is empty for a run with no results yet", () => {
     const view = runView({ ...run, status: "running" }, []);
     expect(view.cases).toEqual([]);
@@ -202,32 +247,39 @@ describe("runView", () => {
 
 describe("listRuns", () => {
   let db: ReturnType<typeof openDatabase>;
-  let store: SqliteEvals;
+  let store: EvalsRepository;
   beforeEach(() => {
     db = openDatabase(":memory:");
-    store = new SqliteEvals(db, new SqliteDecisionReader(db));
+    store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   });
   afterEach(() => db.close());
 
   it("lists runs newest first, of one target or of all", () => {
-    store.createRun({
+    store.evalRuns.create({
       ...run,
       id: "e_1",
       startedAt: "2026-12-19T09:00:00.000Z",
     });
-    store.createRun({
+    store.evalRuns.create({
       ...run,
       id: "e_2",
       target: "reviewer",
       startedAt: "2026-12-19T10:00:00.000Z",
     });
-    store.createRun({
+    store.evalRuns.create({
       ...run,
       id: "e_3",
       startedAt: "2026-12-19T11:00:00.000Z",
     });
-    expect(store.listRuns().map((r) => r.id)).toEqual(["e_3", "e_2", "e_1"]);
-    expect(store.listRuns("builder").map((r) => r.id)).toEqual(["e_3", "e_1"]);
-    expect(store.listRuns("nobody")).toEqual([]);
+    expect(store.evalRuns.list().map((r) => r.id)).toEqual([
+      "e_3",
+      "e_2",
+      "e_1",
+    ]);
+    expect(store.evalRuns.list("builder").map((r) => r.id)).toEqual([
+      "e_3",
+      "e_1",
+    ]);
+    expect(store.evalRuns.list("nobody")).toEqual([]);
   });
 });

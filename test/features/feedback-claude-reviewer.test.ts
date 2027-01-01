@@ -1,20 +1,23 @@
 // The note reviewer on the `claude` CLI (ADR 0184): the adapter that calls it
-// through an injected runner (adapters/out/claude/claude-reviewer.ts). No real `claude` is
-// ever run.
+// through an injected runner (adapters/out/claude/claude-note-reviewer.gateway.ts). No real
+// `claude` is ever run.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Runner } from "../../src/features/feedback/adapters/out/claude/claude-reader.ts";
 import {
-  createClaudeReviewer,
+  ClaudeNoteReviewerGateway,
   REVIEW_BUDGET_USD,
   REVIEW_MODEL,
   REVIEW_TIMEOUT_MS,
-} from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
+} from "../../src/features/feedback/adapters/out/claude/claude-note-reviewer.gateway.ts";
+import type { Runner } from "../../src/features/feedback/adapters/out/claude/claude-reaction-reader.gateway.ts";
 import {
   buildReviewPrompt,
   type NoteReviewInput,
   REVIEW_RUBRIC,
-} from "../../src/features/feedback/app/note-review.ts";
+} from "../../src/features/feedback/domain/model/note-review.ts";
+
+const createClaudeReviewer = (run: Runner, env: NodeJS.ProcessEnv) =>
+  new ClaudeNoteReviewerGateway(run, env);
 
 const input: NoteReviewInput = {
   systemPrompt: "You write release notes.",

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type {
   EvalRun,
@@ -22,12 +22,12 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 const agentsDir = resolve("agents");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-runs-route-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -66,15 +66,15 @@ const run = (id: string, target: string, startedAt: string): EvalRun => ({
 const NOW = "2026-12-19T10:00:00.000Z";
 
 function seed() {
-  store.evals.createRun(run("e_1", "builder", "2026-12-19T09:00:00.000Z"));
-  store.evals.createRun(run("e_2", "reviewer", "2026-12-19T10:00:00.000Z"));
+  store.evalRuns.create(run("e_1", "builder", "2026-12-19T09:00:00.000Z"));
+  store.evalRuns.create(run("e_2", "reviewer", "2026-12-19T10:00:00.000Z"));
   const add = (
     id: string,
     dimension: string,
     verdict: "pass" | "fail",
     o = {},
   ) =>
-    store.evals.addResult({
+    store.evalRuns.addResult({
       id,
       runId: "e_1",
       caseId: "add-slugify",

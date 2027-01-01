@@ -13,23 +13,27 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { agentToolSpecs } from "../src/core/app/tools.ts";
+import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
 import { featureContext } from "../src/features/context.ts";
+import type { RememberAction } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import {
-  type MemoryToolContext,
-  type RememberAction,
-  runMemoryTool,
-} from "../src/features/memory/app/act.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
+  matchingNotes,
+  removeNote,
+} from "../src/features/memory/domain/model/topic.ts";
 import {
   checkTopic,
+  sanitizeKey,
+} from "../src/features/memory/domain/model/topic-name.ts";
+import type { Repositories } from "../src/main/repositories.ts";
+import {
+  type MemoryToolContext,
   memoryDir,
   projectKey,
-  sanitizeKey,
-} from "../src/features/memory/app/names.ts";
-import { renderMemory } from "../src/features/memory/app/render.ts";
-import { projectOf } from "../src/features/memory/app/scope.ts";
-import type { Store } from "../src/ports/store/store.ts";
+  projectOf,
+  renderMemory,
+  runMemoryTool,
+  writeTopic,
+} from "./support/memory.ts";
 
 let root: string;
 let agentDir: string;
@@ -42,7 +46,7 @@ const store = (task?: { agent: string; workspace?: string }) =>
       ofThread: (thread: string) =>
         thread === "task:t1" && task ? task : null,
     },
-  }) as unknown as Store;
+  }) as unknown as Repositories;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "memory-test-"));
@@ -75,6 +79,43 @@ const remember = (note: string, over: Partial<RememberAction> = {}) =>
     description: "How tests run",
     ...over,
   }) as RememberAction;
+
+describe("matchingNotes and removeNote", () => {
+  const short = "Run pnpm test";
+  const long = "Run pnpm test with --run in CI";
+  const topicOf = (...stored: string[]) => ({
+    name: "testing",
+    description: "How tests run",
+    always: false,
+    modified: null,
+    notes: stored,
+  });
+
+  it("matches only the note whose whole text is quoted", () => {
+    expect(matchingNotes(topicOf(short, long), short)).toEqual([short]);
+  });
+
+  it("removes only the note whose whole text is quoted", () => {
+    const topic = topicOf(short, long);
+    const left = removeNote(topic, short);
+    expect(left.hits).toEqual([short]);
+    expect(left.topic.notes).toEqual([long]);
+  });
+
+  it("removes exactly one of two identical notes", () => {
+    const topic = topicOf(short, short);
+    const left = removeNote(topic, short);
+    expect(left.hits).toEqual([short]);
+    expect(left.topic.notes).toEqual([short]);
+  });
+
+  it("refuses a partial quote that several notes contain", () => {
+    const topic = topicOf(short, long);
+    const left = removeNote(topic, "pnpm");
+    expect(left.hits).toEqual([short, long]);
+    expect(left.topic.notes).toEqual([short, long]);
+  });
+});
 
 describe("projectOf", () => {
   const spec = { id: "coder", workspace: "/r/default" };
@@ -174,7 +215,7 @@ describe("remember, recall, forget", () => {
         { kind: "forget", scope: "role", topic: "testing", note },
         ctx(),
       );
-    expect(forget("use pnpm")).toMatch(/^error: 2 notes match; quote more/);
+    expect(forget("pnpm")).toMatch(/^error: 2 notes match; quote more/);
     expect(forget("pnpm test")).toMatch(/^removed/);
     expect(forget("pnpm test")).toBe(
       "error: no note in 'testing' contains 'pnpm test'",

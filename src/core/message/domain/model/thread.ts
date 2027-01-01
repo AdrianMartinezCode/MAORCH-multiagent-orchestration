@@ -1,7 +1,75 @@
 // What a thread's list row shows beyond its messages: cost, budget, who is
 // working, what waits on the human and whether it failed (ui redesign, step 3).
 
-import type { TurnMetrics } from "../../../domain/metrics.ts";
+import type { Task } from "../../../task/domain/model/task.ts";
+import { withoutTaskHeader } from "../../../task/domain/model/task-notice.ts";
+import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
+import {
+  runWorkflowName,
+  workflowRequest,
+} from "../../../workflow/domain/model/workflow-title.ts";
+import { CANCELLED } from "./message.ts";
+
+/** A `failed` message of a thread, without its body. */
+export type FailedMessage = {
+  readonly seq: number;
+  readonly to: string;
+  readonly lastError: string | null;
+  /** For a cancelled message, when it was stopped. */
+  readonly updatedAt: string;
+};
+
+/** A `done` message of a thread, without its body. */
+export type FinishedMessage = {
+  readonly seq: number;
+  readonly to: string;
+  readonly createdAt: string;
+};
+
+/**
+ * Whether a thread failed: one of its tasks did, or a message is dead (not
+ * cancelled) and nothing later to the same agent finished.
+ */
+export const threadFailed = (
+  taskStates: readonly Task["state"][],
+  failed: readonly FailedMessage[],
+  finished: readonly FinishedMessage[],
+): boolean =>
+  taskStates.includes("failed") ||
+  failed.some(
+    (f) =>
+      f.lastError !== CANCELLED &&
+      !finished.some((d) => d.to === f.to && d.seq > f.seq),
+  );
+
+/** Whether the human stopped a thread and no message sent after the stop has finished. */
+export const threadStopped = (
+  failed: readonly FailedMessage[],
+  finished: readonly FinishedMessage[],
+): boolean =>
+  failed.some(
+    (f) =>
+      f.lastError === CANCELLED &&
+      !finished.some((d) => d.seq > f.seq && d.createdAt > f.updatedAt),
+  );
+
+/**
+ * A task's thread is titled by what was asked (the task's input), never by its
+ * "Task <id> from" header, its Workspace line or an answer sent into it (ADR
+ * 0065). Other threads take their first message. A workflow run is titled by its
+ * request, not by its `Workflow:` header (every run of a workflow would read
+ * alike).
+ */
+export function threadTitle(
+  firstBody: string,
+  taskInput: string | null,
+): string {
+  if (taskInput !== null && runWorkflowName(taskInput) !== undefined) {
+    return workflowRequest(taskInput);
+  }
+  const asked = taskInput ?? withoutTaskHeader(firstBody);
+  return asked.trimStart().split("\n", 1)[0] ?? "";
+}
 
 export const Thread = {
   /** The id of a new thread, from a fresh short id. */
@@ -21,7 +89,16 @@ export type ThreadStats = {
   needsYou: number;
   /** A message is dead and nothing later to that agent finished, or the task failed. */
   failed: boolean;
+  /** The human stopped it and nothing sent since has finished; omitted otherwise. */
+  cancelled?: boolean;
 };
+
+/**
+ * What a thread cost: its turns' sum or its tasks' sum, whichever is larger,
+ * never both (ADR 0115). Metrics uses it too, so the two screens agree.
+ */
+export const combinedCost = (turnCost: number, taskCost: number): number =>
+  Math.max(turnCost, taskCost);
 
 /** One thread in `GET /api/threads`. */
 export type ThreadSummary = {
@@ -34,9 +111,6 @@ export type ThreadSummary = {
   lastAt: string;
   /** Messages still queued or running: what Stop would cancel (ADR 0058). */
   active: number;
-  /** The workflow of the thread's newest workflow task, and its step; added by the route (ADR 0115). */
-  workflow?: string;
-  step?: string;
 } & ThreadStats;
 
 /** One committed turn in a thread with its metrics, oldest first (ADR 0057). */

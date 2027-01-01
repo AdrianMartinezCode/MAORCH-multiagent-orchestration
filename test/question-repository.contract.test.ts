@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { Question } from "../src/core/question/domain/model/question.ts";
 import type { QuestionRepository } from "../src/core/question/ports/out/question.repository.ts";
 import { aQuestion } from "./core/fakes/a-question.ts";
@@ -20,7 +20,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteQuestionRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "questions-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         questions: store.questions,
         close: () => {

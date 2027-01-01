@@ -9,7 +9,8 @@ import type {
   PluginRoot,
   PluginRoots,
 } from "../../../core/plugin/domain/model/plugin-root.ts";
-import { realPath } from "../git/workspace.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { realPath } from "../git/git-workspace.gateway.ts";
 import { scopeOf } from "./agent-names.ts";
 import { FsAgentFolderReader } from "./fs-agent-folder.reader.ts";
 import { loadPlugins } from "./plugins.ts";
@@ -55,7 +56,7 @@ export function loadAgents(
     );
 }
 
-/** The agents of core, then of each plugin root in the list (E2 fills it from the registry). */
+/** The agents of core, then of each plugin root (a server's: the registry's loadable ones). */
 export function loadAllAgents(
   agentsDir: string,
   pluginRoots: PluginRoots,
@@ -80,23 +81,19 @@ export function pluginAgents(
   );
 }
 
-/** The specs of the agents that load; a broken one is left out. */
+/** The specs of the agents that load; one with a broken or unreadable file is left out. */
 export function loadable(agents: FsAgentFolderReader[]): AgentSpec[] {
   return agents.flatMap((agent) => {
     try {
       return [agent.load()];
-    } catch {
+    } catch (err) {
+      if (!(err instanceof AgentConfigError)) throw err;
       return [];
     }
   });
 }
 
-/** Every agent spec that loads; a broken agent.md is left out, not fatal. */
-export function loadSpecs(root: string, memoryRoot?: string): AgentSpec[] {
-  return loadable(loadAgents(root, memoryRoot));
-}
-
-/** `loadSpecs` over core and every plugin root. */
+/** Every spec of core and the plugin roots that loads; a broken agent.md is left out. */
 export function loadAllSpecs(
   agentsDir: string,
   pluginRoots: PluginRoots,

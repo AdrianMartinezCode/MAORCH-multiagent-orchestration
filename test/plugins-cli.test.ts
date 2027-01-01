@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { main } from "../src/main/cli-main.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { enqueue } from "./support/messages.ts";
@@ -213,7 +213,7 @@ describe("plugins add", () => {
 describe("plugins remove", () => {
   /** An open task for `audio.mixer` and a subtask, in the CLI's database. */
   function openTasks() {
-    const store = new SqliteStore(join(root, "data", "agents.db"));
+    const store = new SqliteDatabase(join(root, "data", "agents.db"));
     try {
       for (const [id, agent, parent] of [
         ["t_open", "audio.mixer", undefined],
@@ -244,7 +244,7 @@ describe("plugins remove", () => {
     }
   }
   const stateOf = (id: string) => {
-    const store = new SqliteStore(join(root, "data", "agents.db"));
+    const store = new SqliteDatabase(join(root, "data", "agents.db"));
     try {
       return store.tasks.get(id)?.state;
     } finally {

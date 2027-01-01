@@ -2,7 +2,7 @@
 // in registry order, built at load and again for each turn.
 
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
-import type { Repositories } from "../ports/store/store.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { registry } from "./registry.ts";
 import type { TurnContext } from "./types.ts";
 
@@ -29,7 +29,7 @@ export function featureContext(spec: AgentSpec, turn: TurnContext): string {
 /** `spec` with the features' context for this turn. */
 export function withTurnContext(
   spec: AgentSpec,
-  store: Pick<Repositories, "tasks">,
+  tasks: Pick<TaskRepository, "ofThread">,
   thread: string,
   memoryRoot: string,
   pluginAgentsOf: TurnContext["pluginAgentsOf"] = () => null,
@@ -38,7 +38,7 @@ export function withTurnContext(
     ...spec,
     featureContext: featureContext(spec, {
       memoryRoot,
-      store,
+      tasks,
       thread,
       pluginAgentsOf,
     }),

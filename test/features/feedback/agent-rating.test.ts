@@ -10,14 +10,16 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
+import { GIVE_FEEDBACK } from "../../../src/features/feedback/adapters/in/turn/rate-task.tool.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V25,
 } from "../../../src/features/feedback/adapters/out/sqlite/migration.ts";
-import { GIVE_FEEDBACK } from "../../../src/features/feedback/app/agent-tool.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -25,16 +27,17 @@ import { fsProject, projectDeps } from "../../support/agents.ts";
 import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
+import { withToolCalls } from "../../support/tool-calls.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "agent-rating-"));
-  store = new SqliteStore(join(dir, "agents.db"));
+  store = new SqliteDatabase(join(dir, "agents.db"));
 });
 afterEach(() => {
   store.close();
@@ -66,27 +69,29 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const native = new NativeRunner({
-    clock: systemClock,
-    store,
-    gate,
-    models: () => fake,
-    ...hostPorts,
-    approvals: approvalApi({ store }),
-    tasks: taskApi({
+  const { native } = nativeRunnerModule(
+    withToolCalls({
+      clock: systemClock,
       store,
       gate,
-      project: fsProject(AGENTS),
-      clock: systemClock,
+      models: { get: () => fake },
       ...hostPorts,
+      approvals: approvalApi({ store }),
+      tasks: taskApi({
+        store,
+        gate,
+        project: fsProject(AGENTS),
+        clock: systemClock,
+        ...hostPorts,
+      }),
+      ...projectDeps(fsProject(AGENTS)),
     }),
-    ...projectDeps(fsProject(AGENTS)),
-  });
+  );
   const agent = new Agent({
     dir: join(AGENTS, agentId),
     memoryRoot: join(dir, "memory"),
   });
-  const runner = new Dispatcher({
+  const runner = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),
@@ -115,8 +120,8 @@ const resultsOf = (fake: FakeModel) =>
     .map((m) => m.content as string);
 
 const decisions = () =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === "rate_task"
         ? [r.entry.decision]

@@ -1,10 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CommandContext } from "../adapters/in/cli/commands.ts";
-import { formatOutcome } from "../adapters/in/cli/format.ts";
+import { DEFAULT_PARALLEL } from "../adapters/in/cli/arguments.ts";
+import type { CommandContext } from "../adapters/in/cli/command-context.ts";
+import { formatOutcome } from "../adapters/in/cli/turn/turn-line.ts";
 import { stopAllProcesses } from "../adapters/out/headless/process.ts";
-import { systemClock } from "../adapters/out/system/clock.ts";
-import { systemIds } from "../adapters/out/system/ids.ts";
 import {
   closeWithin,
   DRAIN_MS,
@@ -12,16 +11,16 @@ import {
   restart,
 } from "../adapters/out/system/self-update.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
-import { registryFileFor } from "../features/plugins/adapters/out/fs/wiring.ts";
+import { systemClock } from "../adapters/out/system/system-clock.ts";
+import { feedbackGatewaysModule } from "./feedback-gateways.module.ts";
+import { registryFileFor } from "./plugin-root.module.ts";
+import type { Repositories } from "./repositories.ts";
 import { type Stack, startStack } from "./stack.ts";
 
-/** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */
-export { systemClock, systemIds };
+/** A command's context, and the database `run` and `serve` start the server over. */
+export type ServerContext = CommandContext & { store: Repositories };
 
 const POLL_MS = 1000;
-export const DEFAULT_PORT = 7777;
-/** Turns running at once (ADR 0050). */
-export const DEFAULT_PARALLEL = 4;
 
 /** For demos of the page (ADR 0061): Claude agents run another binary, worktrees live elsewhere. */
 export type ClaudeOverrides = { claudeBin?: string; worktreesDir?: string };
@@ -44,7 +43,7 @@ export type StartOptions = ClaudeOverrides & {
  * also freed when the process exits.
  */
 async function start(
-  ctx: CommandContext,
+  ctx: ServerContext,
   port: number,
   dev: StartOptions = {},
   parallel: number = DEFAULT_PARALLEL,
@@ -66,7 +65,7 @@ async function start(
 }
 
 function recoverAndStart(
-  ctx: CommandContext,
+  ctx: ServerContext,
   port: number,
   dev: StartOptions,
   parallel: number,
@@ -78,6 +77,8 @@ function recoverAndStart(
     agentsDir: ctx.agentsDir,
     port,
     parallel,
+    // Only a started server reaches the `claude` command (ADR 0172, 0184).
+    ...feedbackGatewaysModule(),
     ...(dev.stallMinutes !== undefined && { stallMinutes: dev.stallMinutes }),
     ...(dev.noAuth && { noAuth: true }),
     ...(dev.memoryDir !== undefined && { memoryDir: dev.memoryDir }),
@@ -124,7 +125,7 @@ async function pollForever(
  * then the server closes, the same command starts again, and this one exits.
  */
 function restartWhenAsked(
-  ctx: CommandContext,
+  ctx: ServerContext,
   stack: Stack,
   release: () => void,
   drainMs = DRAIN_MS,
@@ -137,6 +138,8 @@ function restartWhenAsked(
     // Never hang here (ADR 0109): the old process must exit for the new one to start.
     const problem = await closeWithin(stack.close);
     if (problem) ctx.out(`restart: the server ${problem}; restarting anyway`);
+    // A child left running would race its replayed turn (ADR 0028).
+    stopAllProcesses();
     try {
       ctx.store.close();
     } catch (err) {
@@ -164,7 +167,7 @@ function restartWhenAsked(
  * page URL printed (ADR 0028).
  */
 export async function run(
-  ctx: CommandContext,
+  ctx: ServerContext,
   opts: {
     once?: boolean;
     parallel?: number;
@@ -214,7 +217,7 @@ export async function run(
  * URL has no token and stays the same across restarts (ADR 0083).
  */
 export async function serve(
-  ctx: CommandContext,
+  ctx: ServerContext,
   opts: { port: number; parallel?: number; urlFile?: string } & StartOptions,
 ): Promise<void> {
   const parallel = opts.parallel ?? DEFAULT_PARALLEL;
@@ -249,7 +252,7 @@ export async function serve(
  * without a database, and systemd restarts only one that exits.
  */
 async function endFailed(
-  ctx: CommandContext,
+  ctx: ServerContext,
   stack: Stack,
   release: () => void,
   err: unknown,

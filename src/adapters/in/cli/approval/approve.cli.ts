@@ -1,7 +1,7 @@
 import { DecideApprovalCommand } from "../../../../core/approval/commands/decide-approval/decide-approval.command.ts";
 import { Approval } from "../../../../core/approval/domain/model/approval.ts";
 import type { CliCommand } from "../../../../features/adapter-types.ts";
-import { UsageError } from "../commands.ts";
+import { UsageError } from "../usage-error.ts";
 
 /** Approves or rejects one request; the agent gets a message in its thread. */
 export function decide(

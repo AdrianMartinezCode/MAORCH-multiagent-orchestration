@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { UnsubscribeCommand } from "../../../../core/subscription/commands/unsubscribe/unsubscribe.command.ts";
 import type { UnsubscribePort } from "../../../../core/subscription/ports/in/unsubscribe.port.ts";
 import { parseArgs, toolSchema } from "../tool-schema.ts";

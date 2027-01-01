@@ -19,6 +19,12 @@ data/memory/<agent>/projects/<key>/.path      # the repo's absolute path
 
 The key is the repo folder's name. If two repos share a name, the second gets a short hash suffix, such as `my-app-3f9a1c`.
 
+A linked git worktree has no folder of its own: its project notes are those of the repo's main worktree ([ADR 0217](../decisions/0217-worktree-project-notes.md)). Only the top folder of a worktree maps this way. A subfolder (of a worktree too), a plain folder, a separate repo nested inside another, a submodule, a worktree of a bare repo, a missing path or a git failure keeps the path as given. Only memory does this: the agent still works in the worktree.
+
+An eval trial's throwaway repo, under `evals/workspaces/`, keeps no project memory, and neither does a worktree of it ([ADR 0218](../decisions/0218-eval-trials-keep-no-project-memory.md)). `remember` with scope `project` answers that nothing was saved; `recall`, `forget`, the prompt block, `memory import` and the memory overview act as without a project. Role notes work as usual. Folders an earlier trial left stay on disk, unread.
+
+A trial that replays a real repo works in a git worktree of it under `evals/workspaces/`. It reads that repo's project notes (`recall`, the prompt block, the Claude notes) and changes none: `remember` and `forget` with scope `project` answer that nothing was saved or removed, the prompt block says the notes are read-only, and `memory move-worktrees` leaves a folder stored under a trial's path where it is. A server worktree made from such a trial folder is not recognised as a trial's.
+
 A topic file looks like this:
 
 ```markdown
@@ -34,7 +40,7 @@ You can edit these files by hand. `load: always` puts the notes in every prompt;
 
 ## What a turn sees
 
-The `## Memory` block of the prompt lists the role topics and the topics of this turn's project: the task's `workspace`, else the agent's own `workspace`. Another project's notes never appear. A turn with no workspace sees role notes only.
+The `## Memory` block of the prompt lists the role topics and the topics of this turn's project: the task's `workspace`, else the agent's own `workspace` (a worktree counts as its repo). Another project's notes never appear. A turn with no workspace sees role notes only.
 
 ## When agents write notes
 
@@ -56,7 +62,7 @@ The design is in [ADR 0149](../decisions/0149-one-memory-for-claude-agents.md).
 | --- | --- |
 | `remember(note, scope, topic, description?, always?)` | Adds a note. A new topic needs a `description`. |
 | `recall(scope, topic)` | Returns a topic's description and notes. |
-| `forget(scope, topic, note)` | Removes the one note that contains `note`. |
+| `forget(scope, topic, note)` | Removes the one note that contains `note`; a note whose whole text is `note` wins. |
 
 Limits: 300 characters per note, 30 notes per topic, 40 topics in the index, 60 inlined `always` notes.
 
@@ -113,6 +119,44 @@ pnpm cli memory --claude --json        # the same view GET /api/memory/claude?pa
 `GET /api/memory` returns the first view: role topics per agent and, per project, each agent's topics next to the Claude notes of that repo. Projects are grouped by the path in each project folder's `.path`; a folder without one is listed on its own with `path: null`, and a project with no agent topics and no Claude notes is left out. A note with broken frontmatter is still listed, with its file name as name.
 
 An agent sees the notes only with `claude_memory: read` in its `agent.md` (no agent has it yet; `lead` and `architect` are the ones to give it, never a native agent, whose prompts go to outside models). On a turn with a project, its `## Memory` block then has a **Claude notes** section with one line per note (at most 20), and it reads one with `recall(scope: "claude", topic: "<file>")`. The gate sees `recall(claude)` and allows it only for such an agent; `remember` and `forget` refuse the scope. The notes are private: anyone with the server token can read them through the API and CLI.
+
+## Moving notes out of worktree folders
+
+Notes saved before worktrees counted as their repo sit in folders of their own. **No prompt shows them until you move them.**
+
+1. Stop the server. The command takes no lock.
+2. In the server checkout, run the dry run and read it.
+3. Run the command, then start the server.
+
+```
+pnpm cli memory move-worktrees --dry-run                   # print what would move
+pnpm cli memory move-worktrees                             # back up, then move
+pnpm cli memory move-worktrees --agent builder             # one agent's folders
+pnpm cli memory move-worktrees --skip builder/my-worktree  # hold a folder back
+pnpm cli memory move-worktrees --only my-worktree          # move only this one
+```
+
+`--only` and `--skip` repeat, and take an agent, a folder name, `agent/folder` or a worktree path (as written in `.path`). A name that matches nothing stops the command before it writes. `--memory <dir>` picks another notes folder. A folder you hold back stays out of every prompt until you move it, since turns in that worktree now read the repo's folder.
+
+**What moves.** Each project folder whose `.path` is a linked worktree goes into the same agent's folder for the repo. A worktree that is gone counts when its path is `<repo>/.claude/worktrees/<name>` or `<repo>/data/worktrees/<name>` and `<repo>` is a git repo. Folders without a `.path` are left alone.
+
+**Check the removed worktrees.** A source marked `worktree gone, repo taken from its path` got its repo from the path alone. The server keeps the task worktrees of every repo in its own `data/worktrees`, so a removed worktree of another repo there is credited to the server's repo. Check these in the dry run and hold the wrong ones back with `--skip`.
+
+**How topics merge.**
+
+- Topics of the same name become one. The same line is written once.
+- One text with two different `msg:` tags is kept twice, so `forget` refuses that text. Edit the topic file to drop one.
+- When descriptions differ, the repo's is kept and the others are printed.
+- Past 30 notes, the rest go to `<name>-2`, then `-3`. The repo's own notes stay where they are.
+- An agent over 40 topics is reported (`OVER 40`) and nothing is cut.
+
+**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, its repo is an eval trial's (which keeps no project memory), its path is an eval trial's (which changes no project notes), its folder is still at a worktrees path but is no longer a git worktree (its `.git` is gone or pruned, or only build output is left), it is a second folder of a repo and so is not read, or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
+
+**Backup.** Before writing, the source folders and the repo's folders are copied to `<memory dir>.backup-<timestamp>` (for example `data/memory.backup-…`), and the command prints the path. A source folder is removed only after its notes read back; otherwise it is marked `kept`. Sources are also `kept`, with nothing written, when the repo's folder or its topics changed after the run read them; run the command again.
+
+**Which folder is the repo's.** A project folder is found by its `.path`: the plain folder (`my-app`) when that names the repo, else another folder of the agent that does (`my-app-3f9a1c`). So a repo keeps its folder, suffix included, when the plain name becomes free; no folder is renamed, and the dry run names the folder the run writes to. If two folders name one repo, such as after a run that was cut short, only the first is read and the other is listed as skipped. Move its notes by hand.
+
+**Waiting changes.** A moved note has a new id, so a proposed change that waits on it becomes `stale` when you confirm it. Propose it again.
 
 ## Moving the old MEMORY.md
 

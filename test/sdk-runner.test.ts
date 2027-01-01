@@ -7,29 +7,34 @@ import type {
   SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  ClaudeSdkRunner,
-  type QueryFn,
-  sdkOptions,
-  WRAP_UP_PROMPT,
-} from "../src/adapters/out/claude/sdk-runner.ts";
+import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
+import { WRAP_UP_PROMPT } from "../src/adapters/out/claude/sdk-budget.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import {
+  CANCELLED,
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { claudeSdkRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { withToolUse } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "sdk-runner-test-"));
@@ -40,7 +45,7 @@ beforeEach(() => {
     join(agentsDir, "coder", "agent.md"),
     "---\nroute: claude-code\nrunner: sdk\nworkspace: repo\nmodel: sonnet\nbash: [ls]\nsubagents: true\n---\nCode.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 
 afterEach(() => {
@@ -122,22 +127,30 @@ const useTool = (
     { signal: new AbortController().signal },
   );
 
-function setup(script: Script, opts: { timeoutMs?: number } = {}) {
+function setup(
+  script: Script,
+  opts: { timeoutMs?: number; cancels?: RunningTurnRegistry } = {},
+) {
   const { fn, calls } = fakeQuery(script);
   const { gate } = prolog(agentsDir);
-  const runner = new ClaudeSdkRunner({
-    store,
-    turns: new TurnRegistry(systemIds),
-    gate,
-    approvals: approvalApi({ store }),
-    port: 7777,
-    worktreesDir: join(root, "worktrees"),
-    query: fn,
-    tasks: taskPorts(store),
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-  });
+  const { "claude-sdk": runner } = claudeSdkRunnerModule(
+    withToolUse({
+      store,
+      turns: new OpenTurnRegistry(systemIds),
+      clock: systemClock,
+      gate,
+      approvals: approvalApi({ store }),
+      tasks: taskPorts(store),
+    }),
+    {
+      port: 7777,
+      worktreesDir: join(root, "worktrees"),
+      query: fn,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+    },
+  );
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),
@@ -145,6 +158,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     runners: { "claude-sdk": runner },
     gate,
     onTurn: (o) => outcomes.push(o),
+    cancels: opts.cancels,
   });
   return { dispatcher, calls, outcomes };
 }
@@ -169,7 +183,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
     const first = send("fix it");
     await dispatcher.runUntilIdle();
     expect(store.get(first.id)?.status).toBe("done");
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
     const opts = calls[0]?.options as Options;
     expect(opts).toMatchObject({
       model: "sonnet",
@@ -191,8 +205,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
     await dispatcher.runUntilIdle();
     expect(calls[1]?.options.resume).toBe("sess-1");
     expect(calls[1]?.options.systemPrompt).toBeUndefined();
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect(turn).toMatchObject({
       outputText: "Done.",
@@ -251,8 +265,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
       send(body);
       await dispatcher.runUntilIdle();
     }
-    const metrics = store
-      .log()
+    const metrics = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn.metrics] : []));
     expect(
       metrics.map((m) => [
@@ -289,8 +303,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
       },
     ]);
     expect(
-      store.steps
-        .forMessage(msg.id)
+      store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call")
         .map((s) => s.kind === "tool_call" && s.decision?.rule),
     ).toEqual(["bash_allowed/2", "bash_allowed/2"]);
@@ -359,7 +373,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       },
     ]);
     const [message] = store.threadMessages(task.thread);
-    const steps = store.steps.forMessage(message?.id as string);
+    const steps = store.turns.steps(message?.id as string);
     expect(steps.filter((s) => s.parent === "toolu_Agent")).toHaveLength(2);
     expect(store.tasks.get(task.id)).toMatchObject({
       state: "completed",
@@ -407,6 +421,80 @@ describe("Agent SDK runner (ADR 0068)", () => {
       state: "completed",
       result: "Partial report: two parts missing.",
     });
+  });
+
+  /** A task with a budget and its queued message, so a run gets a wrap-up. */
+  function budgetedTask() {
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "research",
+      budgetUsd: 1,
+    });
+    return enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind: "task",
+      body: "research",
+      hops: 0,
+    });
+  }
+
+  const budgetStop = () =>
+    result("", {
+      subtype: "error_max_budget_usd",
+      is_error: true,
+      errors: [],
+    });
+
+  it("keeps a turn cancelled during its wrap-up cancelled", async () => {
+    const cancels = new RunningTurnRegistry(systemClock);
+    const msg = budgetedTask();
+    let run = 0;
+    const { dispatcher, calls, outcomes } = setup(
+      async function* () {
+        run += 1;
+        yield init();
+        if (run === 1) {
+          yield budgetStop();
+        } else {
+          // As CancelThreadUseCase does: the message first, then the run.
+          store.fail(msg.id, CANCELLED);
+          cancels.abort([msg.id]);
+        }
+      },
+      { cancels },
+    );
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({
+      status: "cancelled",
+      error: CANCELLED,
+    });
+    expect(store.get(msg.id)?.lastError).toBe(CANCELLED);
+  });
+
+  it("releases a turn that timed out during its wrap-up", async () => {
+    const msg = budgetedTask();
+    let run = 0;
+    const { dispatcher, calls, outcomes } = setup(
+      async function* (options, hook) {
+        run += 1;
+        if (run === 1) {
+          yield init();
+          yield budgetStop();
+        } else {
+          yield* hangsUntilAborted(options, hook);
+        }
+      },
+      // Long enough for the first run to end before the timer fires.
+      { timeoutMs: 1000 },
+    );
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(2);
+    expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
+    expect(store.get(msg.id)?.status).toBe("queued");
   });
 
   it("fails the message instead of retrying when the budget stopped the run", async () => {
@@ -480,8 +568,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
     });
     send("Go.");
     await dispatcher.runUntilIdle();
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect(turn?.metrics?.model).toBe("claude-opus-5-5");
   });
@@ -515,6 +603,21 @@ describe("Agent SDK runner (ADR 0068)", () => {
       timeoutMs: 50,
     });
     const msg = send("slow job");
+    await dispatcher.runOnce();
+    expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
+    expect(store.get(msg.id)?.status).toBe("queued");
+  });
+
+  it("does not commit a run that answered but was stopped before it ended", async () => {
+    const { dispatcher, outcomes } = setup(
+      async function* (options, hook) {
+        yield init();
+        yield result("Done.");
+        yield* hangsUntilAborted(options, hook);
+      },
+      { timeoutMs: 50 },
+    );
+    const msg = send("slow end");
     await dispatcher.runOnce();
     expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
     expect(store.get(msg.id)?.status).toBe("queued");
@@ -564,7 +667,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       status: "queued",
       lastError: "agentbus MCP server is failed",
     });
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
   });
 
   it("releases with the error when query() throws", async () => {
@@ -643,14 +746,97 @@ describe("Agent SDK runner (ADR 0068)", () => {
 
     await dispatcher.runOnce();
     expect(store.get(message.id)?.status).toBe("done");
-    const [turn] = store
-      .log()
+    const [turn] = store.logReader
+      .read()
       .flatMap((r) => (r.type === "turn" ? [r.turn] : []));
     expect({ ...costs(), turn: turn?.metrics?.costUsd }).toEqual({
       child: 5,
       parent: 5,
       turn: 5,
     });
+  });
+});
+
+describe("Agent SDK runner: the turn time limit note", () => {
+  const LIMIT_NOTE =
+    "[runtime] A turn is stopped after 15 minutes, and the task fails on the second stop. Commit each finished piece, and do not start a run that may not finish in time.";
+
+  /** A coder task with one message of `kind` queued in its thread. */
+  function taskMessage(kind: "task" | "reply", budgetUsd?: number) {
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "build it",
+      ...(budgetUsd !== undefined && { budgetUsd }),
+    });
+    if (kind === "reply") moveTask(store.tasks, task.id, "working");
+    const message = enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind,
+      body: "build it",
+      hops: 0,
+    });
+    return { task, message };
+  }
+
+  /** The prompt of the one run that the queued message gets. */
+  async function promptSent(opts: { timeoutMs?: number } = {}) {
+    const { dispatcher, calls } = setup(async function* () {
+      yield init();
+      yield result("Done.");
+    }, opts);
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(1);
+    const prompt = calls[0]?.prompt ?? "";
+    expect(prompt).toContain("build it");
+    return prompt;
+  }
+
+  it("tells a task's first turn the time limit before the message", async () => {
+    taskMessage("task");
+    const prompt = await promptSent();
+    expect(prompt).toContain(LIMIT_NOTE);
+    expect(prompt.indexOf(LIMIT_NOTE)).toBeLessThan(prompt.indexOf("build it"));
+  });
+
+  it("gives a task with a budget both the budget note and the time limit", async () => {
+    taskMessage("task", 5);
+    const prompt = await promptSent();
+    expect(prompt).toContain("[runtime] This task has $5.00 left to spend");
+    expect(prompt).toContain(LIMIT_NOTE);
+    expect(prompt.indexOf(LIMIT_NOTE)).toBeLessThan(prompt.indexOf("build it"));
+  });
+
+  it("states the configured time limit in minutes", async () => {
+    taskMessage("task");
+    const prompt = await promptSent({ timeoutMs: 20 * 60_000 });
+    expect(prompt).toContain(LIMIT_NOTE.replace("15 minutes", "20 minutes"));
+    expect(prompt).not.toContain("15 minutes");
+  });
+
+  it("does not repeat the time limit on a later turn of the task", async () => {
+    taskMessage("reply");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
+  });
+
+  it("gives a turn resumed after a timeout the resume note only", async () => {
+    const { task, message } = taskMessage("task");
+    store.tasks.append(task.id, "run.timeout", {
+      messageId: message.id,
+      agent: "coder",
+      error: "claude timed out after 900000 ms",
+      count: 1,
+    });
+    const prompt = await promptSent();
+    expect(prompt).toContain("Your last turn was stopped after");
+    expect(prompt).not.toContain("A turn is stopped after");
+  });
+
+  it("does not tell a message outside a task about the time limit", async () => {
+    send("build it");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
   });
 });
 
@@ -664,7 +850,7 @@ describe("runner kinds", () => {
         return { status: "done" };
       },
     });
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store),

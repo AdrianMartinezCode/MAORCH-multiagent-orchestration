@@ -8,27 +8,28 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
-import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
+import type { FeedbackSpec } from "../../src/features/feedback/domain/model/handles-feedback.ts";
 import type { TaskModule } from "../../src/main/task.module.ts";
+import { toolCallModule } from "../../src/main/tool-call.module.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
 import { fsProject, projectDeps } from "../support/agents.ts";
-import { approvalApi, taskApi } from "../support/tasks.ts";
+import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
 const world = new World();
@@ -121,7 +122,7 @@ async function viaAgentbus(
       return DENY;
     },
   };
-  const turn = new TurnRegistry(systemIds).open({
+  const turn = new OpenTurnRegistry(systemIds).open({
     agent: new Agent({
       dir: join(world.agentsDir, "lead"),
       memoryRoot: world.memoryRoot,
@@ -130,22 +131,26 @@ async function viaAgentbus(
     workdir: world.root,
   });
   const project = fsProject(world.agentsDir);
-  const deps = {
+  const tasks = taskApi({
     store: world.store,
-    tasks: taskApi({
-      store: world.store,
-      gate,
-      project,
-      clock: systemClock,
-      ...hostPorts,
-    }),
     gate,
-    events: new EventBus(),
-    approvals: approvalApi({ store: world.store }),
-    workspace: hostPorts.workspace,
-    ...projectDeps(project),
-    ids: hostPorts.ids,
+    project,
     clock: systemClock,
+    ...hostPorts,
+  });
+  const deps = {
+    tasks,
+    ...toolCallModule({
+      auditLog: world.store,
+      tasks,
+      gate,
+      events: new EventBus(),
+      approvals: approvalApi({ store: world.store }),
+      features: featuresApi({ store: world.store, project }),
+      ...projectDeps(project),
+      ids: hostPorts.ids,
+      clock: systemClock,
+    }),
   };
   const transport = new StreamableHTTPClientTransport(
     new URL("http://127.0.0.1/mcp"),
@@ -274,12 +279,13 @@ it.each([
 
 /** Where an effect may be written, each with why (ADR 0128); every entry must still match. */
 const EFFECT_WRITERS: Record<string, string> = {
-  "src/core/app/chain/": "the chain's execute steps",
-  "src/core/app/code-tool.ts":
+  "src/core/engine/tool-call/": "the chain's execute steps",
+  "src/core/engine/tool-call/run-code-tool.ts":
     "the code tool's handler, called by core:execute",
-  "src/core/app/capability-tool.ts":
+  "src/core/engine/tool-call/run-capability-tool.ts":
     "the capability tool's handler, called by core:execute",
-  "src/core/app/commit.ts": "commits a turn's held effects",
+  "src/core/engine/commit-turn/commit-turn.use-case.ts":
+    "commits a turn's held effects",
   "src/core/task/commands/change-tasks/change-tasks.use-case.ts":
     "applies and announces; its callers are listed here too",
   "src/core/task/commands/create-task/create-task.use-case.ts":
@@ -290,16 +296,20 @@ const EFFECT_WRITERS: Record<string, string> = {
     "after authorize-action resolves, which throws unless the gate allows",
   "src/core/engine/task-tools/execute-task.ts":
     "the task tools' effect, called only by core:execute",
-  "src/features/evals/adapters/in/mcp/team-tools.ts":
+  "src/features/evals/adapters/in/turn/proposal.tools.ts":
     "propose_change's effect, run only after the human's grant (ADR 0162)",
-  "src/features/evals/adapters/in/mcp/run-tool.ts":
+  "src/features/evals/commands/start-investigation/start-investigation.use-case.ts":
+    "creates the investigation task as the human (eval-lead takes tasks from the human only), after the gate allowed report_behaviour or for the human's own report (ADR 0173)",
+  "src/features/evals/commands/close-report/close-report.use-case.ts":
+    "tells each agent that reported the verdict, after the gate allowed close_report (ADR 0173)",
+  "src/features/evals/commands/tell-run-end/tell-run-end.use-case.ts":
     "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
-  "src/features/evals/adapters/in/mcp/reports.ts":
-    "report_behaviour's execute, run only after the gate allowed the call, creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
-  "src/features/plugins/app/unregister.ts":
-    "plugins remove --force: the human's operator command cancels the plugin's tasks (ADR 0154)",
-  "src/features/evals/adapters/in/timer/labelling.ts":
+  "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
+    "plugins remove --force cancels the plugin's tasks: the human's operator command, or a tool the gate already decided (ADR 0154)",
+  "src/features/evals/commands/start-labelling-task/start-labelling-task.use-case.ts":
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
+  "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
+    "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
 };
 const EFFECT_WRITE =
   /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;

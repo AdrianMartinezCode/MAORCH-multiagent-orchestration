@@ -8,10 +8,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { commitTurn, type TurnCommit } from "../src/core/app/commit.ts";
-import { modelTools, TOOL_SPECS } from "../src/core/app/tools.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import type { TurnCommit } from "../src/core/engine/commit-turn/commit-turn.command.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import {
+  modelTools,
+  TOOL_SPECS,
+} from "../src/core/engine/tool-call/bus-tools.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import type { TaskChange } from "../src/core/task/domain/model/task-change.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
@@ -20,7 +23,7 @@ import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
 import { resolveApproval } from "./support/seed-approval.ts";
 import { moveTask } from "./support/seed-task.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { commitTurn, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -181,7 +184,7 @@ describe("agents' own tools", () => {
       join(dir, "agent.md"),
       "---\nroute: claude-code\nworkspace: repo\n---\nCode.\n",
     );
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const app = createApp({
       ids: systemIds,
       clock: systemClock,

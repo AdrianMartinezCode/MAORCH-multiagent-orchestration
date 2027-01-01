@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { enqueue } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { applyChanges } from "./support/tasks.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 
 afterEach(() => store.close());

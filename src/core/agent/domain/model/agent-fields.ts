@@ -36,7 +36,11 @@ export type FieldEnv = { parseCapabilities: ParseCapabilities };
 export type Field = {
   key: string;
   read(value: unknown, config: AgentConfig, fail: Problem, env: FieldEnv): void;
-};
+} & (
+  | { coreOnly?: false }
+  /** As `FieldSpec.coreOnly`; `isSet` says whether the config turned it on. */
+  | { coreOnly: true; isSet(config: AgentConfig): boolean }
+);
 
 export const isStringList = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -136,6 +140,8 @@ const maxConcurrentTasks: Field = {
 
 const managesTasks: Field = {
   key: "manages_tasks",
+  coreOnly: true,
+  isSet: (config) => config.managesTasks,
   read(value, config, fail) {
     if (value === null) return;
     if (typeof value !== "boolean") return fail("must be true or false");
@@ -171,15 +177,25 @@ export const fieldProblem = (spec: FieldSpec, value: unknown): string | null =>
   FIELD_CHECKS[spec.type](value) ? null : FIELD_PROBLEMS[spec.type];
 
 /** A key a feature adds (ADR 0128); `null` leaves it unset. */
-const featureField = (spec: FieldSpec): Field => ({
-  key: spec.key,
-  read(value, config, fail) {
-    if (value === null) return;
-    const problem = fieldProblem(spec, value);
-    if (problem !== null) return fail(problem);
-    config.fields = { ...config.fields, [spec.specKey]: value };
-  },
-});
+const featureField = (spec: FieldSpec): Field => {
+  const field: Field = {
+    key: spec.key,
+    read(value, config, fail) {
+      if (value === null) return;
+      const problem = fieldProblem(spec, value);
+      if (problem !== null) return fail(problem);
+      config.fields = { ...config.fields, [spec.specKey]: value };
+    },
+  };
+  if (!spec.coreOnly) return field;
+  return {
+    key: field.key,
+    read: field.read,
+    coreOnly: true,
+    // `false` leaves it off; a string that passed its check is never empty.
+    isSet: (config) => Boolean(config.fields?.[spec.specKey]),
+  };
+};
 
 /** Workflows the agent may read, by folder name or `<plugin>.<name>` (ADR 0108, 0154). */
 const WORKFLOW_NAME = qualified("[a-z0-9-]+");

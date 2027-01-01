@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { systemClock } from "../../clock.ts";
@@ -22,12 +22,12 @@ const sha = loadRubrics(resolve(".")).rubrics.get("overall")?.sha as string;
 const STARTED = "2026-12-19T12:00:00.000Z";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-labelling-route-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -70,14 +70,14 @@ function task(id: string, requestedBy = "human") {
 }
 function judged(id: string, hour = 10, rubric = "overall") {
   task(id);
-  judge(store.evals, id, "fail", {
+  judge(store, id, "fail", {
     rubric,
     at: `2026-12-19T${hour}:00:00.000Z`,
   });
 }
 function job(taskId: string, state: "working" | "unsure" | "failed") {
   task(`t_label_${taskId}`, "evals:label");
-  store.evals.insertLabelJob({
+  store.labelJobs.insert({
     id: `lj_${taskId}`,
     taskId,
     rubric: "overall",
@@ -108,7 +108,7 @@ function oneOfEach() {
   job("t_working", "working");
   job("t_needs_human", "unsure");
   job("t_failed", "failed");
-  store.evals.addLabel({
+  store.evalLabels.add({
     id: "l_1",
     taskId: "t_labelled",
     rubric: "overall",
@@ -201,7 +201,7 @@ describe("PUT /api/evals/labelling/settings", () => {
         error: expect.any(String),
         field,
       });
-      expect(store.evals.labellingSettings()).toEqual(DEFAULTS);
+      expect(store.labelJobs.settings()).toEqual(DEFAULTS);
     },
   );
 

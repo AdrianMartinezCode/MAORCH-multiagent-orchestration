@@ -1,7 +1,8 @@
-import type { BaseContext, Interceptor } from "../core/app/chain/types.ts";
-import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
+import type {
+  BaseContext,
+  Interceptor,
+} from "../core/engine/tool-call/interceptor.ts";
 import type { Action } from "../core/gate/domain/model/action.ts";
-import { FEATURES } from "./list.ts";
 import type {
   ExternalPart,
   ExternalTool,
@@ -11,9 +12,7 @@ import type {
   FieldSpec,
 } from "./types.ts";
 
-export { FEATURES };
-
-/** A clash between features, found when the registry loads. */
+/** A clash between features, or a registry read before `main` filled it. */
 export class RegistryError extends Error {
   override name = "RegistryError";
 }
@@ -35,7 +34,13 @@ export type Registry = {
   /** Each feature's external part, in load order. */
   externalParts: (ExternalPart & { feature: string })[];
   /** Workflow kind runtimes by kind name (ADR 0122). */
-  workflowKinds: Map<string, KindRuntime & { feature: string }>;
+  workflowKinds: Map<
+    string,
+    {
+      create: NonNullable<Feature["workflowKinds"]>[string];
+      feature: string;
+    }
+  >;
 };
 
 /** Adds `value` under `key`, or throws when another feature already has it. */
@@ -117,11 +122,11 @@ export function buildRegistry(features: Feature[]): Registry {
       claim(reg.factNames, name, feature, "fact name", (v) => v);
     }
     reg.interceptors.push(...(f.interceptors ?? []));
-    for (const [kind, rt] of Object.entries(f.workflowKinds ?? {})) {
+    for (const [kind, create] of Object.entries(f.workflowKinds ?? {})) {
       claim(
         reg.workflowKinds,
         kind,
-        { ...rt, feature },
+        { create, feature },
         "workflow kind",
         byFeature,
       );
@@ -132,14 +137,15 @@ export function buildRegistry(features: Feature[]): Registry {
 
 let built: Registry | undefined;
 
-/**
- * The registry of `FEATURES`, built on first use rather than at module load:
- * features import core modules that import this file, so at load time some of
- * their exports are not set yet.
- */
+/** Fills the registry. `main` does it once at start, tests in their setup. */
+export function installRegistry(features: Feature[]): void {
+  built = buildRegistry(features);
+}
+
+/** What the installed features add; reading it before that throws. */
 export const registry: Registry = new Proxy({} as Registry, {
   get(_target, key) {
-    built ??= buildRegistry(FEATURES);
+    if (!built) throw new RegistryError("no features installed yet");
     return Reflect.get(built, key);
   },
 });

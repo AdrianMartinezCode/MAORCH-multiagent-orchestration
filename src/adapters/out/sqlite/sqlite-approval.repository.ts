@@ -5,7 +5,7 @@ import type {
   ApprovalStatus,
 } from "../../../core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
-import type { Caller } from "../../../core/domain/caller.ts";
+import type { Caller } from "../../../core/shared/caller.ts";
 
 type Row = {
   id: string;
@@ -127,16 +127,10 @@ export class SqliteApprovalRepository implements ApprovalRepository {
     ).map(toApproval);
   }
 
-  rejectedByPerson(): Approval[] {
-    // `Approval.dismiss` rejects too: a pending one as `cancel`, an approved one
-    // with its reason.
+  rejected(): Approval[] {
     return (
       this.db
-        .prepare(
-          `SELECT * FROM approvals WHERE status = 'rejected'
-             AND coalesce(decided_by, 'human') != 'cancel'
-             AND coalesce(reason, '') NOT LIKE 'dismissed after approval: %'`,
-        )
+        .prepare("SELECT * FROM approvals WHERE status = 'rejected'")
         .all() as Row[]
     ).map(toApproval);
   }

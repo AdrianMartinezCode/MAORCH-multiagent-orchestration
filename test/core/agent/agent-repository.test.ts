@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FsAgentRepository } from "../../../src/adapters/out/definitions/fs-agent.repository.ts";
+import { FsAgentFolderReader } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { AgentRepository } from "../../../src/core/agent/ports/out/agent.repository.ts";
 import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
@@ -68,6 +69,44 @@ function memoryWorld(): World {
 }
 
 const idsOf = (list: { id: string }[]) => list.map((a) => a.id);
+
+describe("FsAgentRepository and an agent that does not load", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** `alpha` has a SOUL.md that is a folder; `zeta` is sound. */
+  function repoWithUnreadableAlpha(): FsAgentRepository {
+    const agentsDir = join(tempDir("agents-unreadable"), "agents");
+    writeAgent(agentsDir, "alpha");
+    writeAgent(agentsDir, "zeta");
+    mkdirSync(join(agentsDir, "alpha", "SOUL.md"));
+    return new FsAgentRepository(agentsDir);
+  }
+
+  const bug = () =>
+    vi.spyOn(FsAgentFolderReader.prototype, "load").mockImplementation(() => {
+      throw new TypeError("a bug");
+    });
+
+  it("finds null for an agent with an unreadable file", () => {
+    expect(repoWithUnreadableAlpha().find("alpha")).toBeNull();
+  });
+
+  it("hides only the agent with an unreadable file from all()", () => {
+    expect(idsOf(repoWithUnreadableAlpha().all())).toEqual(["zeta"]);
+  });
+
+  it("lets any other error through find", () => {
+    const repo = repoWithUnreadableAlpha();
+    bug();
+    expect(() => repo.find("zeta")).toThrow(TypeError);
+  });
+
+  it("lets any other error through all", () => {
+    const repo = repoWithUnreadableAlpha();
+    bug();
+    expect(() => repo.all()).toThrow(TypeError);
+  });
+});
 
 describe.each([
   ["fs", fsWorld],
