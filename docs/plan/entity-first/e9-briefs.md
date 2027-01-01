@@ -51,7 +51,7 @@ Tests to run: `test/features/evals` (in parts, at most 40 files at a time), `tes
 - **One module per part**, `src/main/evals/<part>.module.ts`, joined by `evalsModule` in `src/main/evals/evals.module.ts`, which `featureUseCases` calls once. `FeatureUseCases` gets `evals` by declaration merging. The timers and the start-up work stay in the `onStart` slot of `index.ts`, as adapters that only ask use cases.
 - **Shared files**: `adapters/in/mcp/team-tools.ts`, `adapters/in/http/route.ts`, `adapters/in/cli/cli.ts` and `adapters/in/mcp/mcp.ts` hold entry points of every part. Each slice takes its own out into the files the plan names and deletes only those; the rest stays for the slice that owns it. Schemas, texts, their order in the tool list, the gate's terms (`eval_read(Op)`) and the order of checks do not change.
 - A refusal is a `DomainError` in `domain/errors/`, with today's text and the kind that gives today's HTTP status: `POST /api/evals/reports` answers 400 for everything it refuses, also an unknown target. "Not there" on a read is `null` from the query, and the route answers today's body.
-- **Held out** ([ADR 0167](../../decisions/0167-holdout-isolation.md)): one rule in `domain/model/held-out.ts`, given the chain of a task and the suite of each run named in it. Every query that shows a task's text asks it. Slice 2 makes it.
+- **Held out** ([ADR 0167](../../decisions/0167-evals-holdout-outside-checkout.md)): one rule in `domain/model/held-out.ts`, given the chain of a task and the suite of each run named in it. Every query that shows a task's text asks it. Slice 2 makes it.
 
 ## E9 slice 2: runs and judging
 
@@ -126,7 +126,7 @@ Tests to run: `test/core/evals`, the files of `test/features/evals` about labels
 After slices 2 and 3. Check first that `src/features/evals/domain/model/held-out.ts` and `src/features/evals/queries/find-target/find-target.query.ts` exist; if not, you are on a wrong base: stop and say so.
 
 1. **Rules, pure, in `domain/model/`.** `scorecard.ts` gets `buildScorecard` and the arithmetic of `app/scorecard.ts` (split the weeks and the tiles into files of their own if it passes 250 lines); `scorecard-targets.ts` the targets of a request and the profile each uses, with `profileErrors`; `since.ts` `parseSince`; `signal.ts` `findSignals` and its limits; `task-sample.ts` `pickSignalTasks`; `eval-role.ts` what is left of `app/field.ts`.
-2. **Ports**: `TargetHistoryReader` in place of `VersionSource`: `commits(dir, since)` at once, and `commitsOf(dirs, since)` with async `git log` calls, at most 8 together ([ADR 0171](../../decisions/0171-evals-responsive.md)); `GitTargetHistoryReader`.
+2. **Ports**: `TargetHistoryReader` in place of `VersionSource`: `commits(dir, since)` at once, and `commitsOf(dirs, since)` with async `git log` calls, at most 8 together ([ADR 0171](../../decisions/0171-cheaper-eval-reads.md)); `GitTargetHistoryReader`.
 3. **Use cases**, each with its port, command or query and a unit test in `test/core/evals/`:
    - query `read-target-histories`: async, the commits of every target a request names; refuses a bad bucket or an unknown target.
    - query `get-scorecards`: at once, since a turn's tool cannot wait. It takes the histories when the caller read them before, as the route does, else it reads them itself. Calibration and the eval tasks are read once, not per target.
