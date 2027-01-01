@@ -82,7 +82,10 @@ export function EvalsView({
   const [tries, setTries] = useState(0);
   const [open, setOpen] = useState(false);
   const { data, error } = useFetched(
-    () => api.evalScorecards({ since: sinceOf(range) }),
+    async () => ({
+      ...(await api.evalScorecards({ since: sinceOf(range) })),
+      range,
+    }),
     `evals:${range}:${tries}`,
   );
   const found = useFetched(() => findingsSource.load(), "evals-findings");
@@ -221,10 +224,14 @@ export function EvalsView({
           ))}
         </div>
       </div>
-      {needsCards && error !== "" && !data && (
+      {/* A range that failed to load leaves the last one's numbers: say which. */}
+      {needsCards && error !== "" && data?.range !== range && (
         <div className="mx-error" role="alert">
           <Icon.Alert size={16} aria-hidden="true" />
-          <p>{`Couldn't load evals: ${error}.`}</p>
+          <p>
+            {`Couldn't load evals: ${error}.`}
+            {data && ` Showing ${RANGE_LABEL[data.range]}.`}
+          </p>
           <button
             type="button"
             className="btn secondary"

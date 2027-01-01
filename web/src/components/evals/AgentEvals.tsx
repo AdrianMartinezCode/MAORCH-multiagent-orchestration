@@ -84,7 +84,7 @@ export function AgentEvals({ target, name }: Props) {
         : Promise.resolve(null),
     ]);
     setAt(Date.now());
-    return { now, before };
+    return { now, before, range };
   }, `evals:${target}:${range}:${tries}`);
   const retry = () => setTries((n) => n + 1);
   // The labels behind each judge tile: how many dev labels its rubric has.
@@ -173,7 +173,7 @@ export function AgentEvals({ target, name }: Props) {
   const eff = card.total.efficiency;
   const change = efficiencyChange(
     eff ?? null,
-    weeksBefore(data.before?.scorecards[0]?.weeks ?? [], range, at),
+    weeksBefore(data.before?.scorecards[0]?.weeks ?? [], data.range, at),
   );
   const collab = card.total.collaboration;
   const folder = `${team ? "teams" : "agents"}/${team ? target.slice(5) : target}/evals/regression/`;
@@ -201,6 +201,16 @@ export function AgentEvals({ target, name }: Props) {
           ))}
         </div>
       </div>
+      {/* A range that failed to load leaves the last one's numbers: say which. */}
+      {error !== "" && data.range !== range && (
+        <div className="mx-error" role="alert">
+          <Icon.Alert size={16} aria-hidden="true" />
+          <p>{`Couldn't load evals: ${error}. Showing ${RANGE_LABEL[data.range]}.`}</p>
+          <button type="button" className="btn secondary" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      )}
       {reportForm}
       {reports}
       <div className={`ev-tiles${team ? " two" : ""}`}>
@@ -263,7 +273,7 @@ export function AgentEvals({ target, name }: Props) {
       </section>
       {eff && (
         <section className="ev-card" aria-label="Efficiency">
-          <h3>Efficiency · vs the {range === "4w" ? 4 : 8} weeks before</h3>
+          <h3>Efficiency · vs the {data.range === "4w" ? 4 : 8} weeks before</h3>
           <dl className="ev-cells">
             {(
               [
