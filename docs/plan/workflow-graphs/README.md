@@ -28,7 +28,7 @@ The live server is not updated before W7 is merged and a run in a sandbox has wo
 | # | Epic | Contents | Needs | State |
 |---|---|---|---|---|
 | W1 | Domain | Spec: [w1-domain.md](w1-domain.md). Shape, checks, run state, joins, loops, `for_each`, nesting, revisions; property tests | | |
-| W2 | Store | Tables, repositories, scopes, lifetimes, versions; define, persist, archive, list, get; defaults source and switches; CLI and routes | W1 | |
+| W2 | Store | Spec: [w2-store.md](w2-store.md). Tables, repositories, scopes, lifetimes, versions; define, persist, archive, list, get; defaults source and switches; CLI and routes | W1 | |
 | W3 | Core seams | Per task: `effort`, no notice to the caller; `budget_usd` on `create_task`; a tool offered by turn | | |
 | W4 | Engine | `start-run`, `advance-run`, `finish-node`, owner and human nodes, `decide`, `revise`, `cancel`, limits, approval, recovery | W1, W2, W3 | |
 | W5 | Agents' side | The `workflow` tool, gate rules, the prompt block, the two skills | W4 | |
