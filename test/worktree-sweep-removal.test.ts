@@ -207,9 +207,10 @@ function merged() {
 
 /**
  * Puts a `git` first on PATH that runs `body` instead of `worktree remove`,
- * with `$target` the folder; everything else goes to the real git.
+ * with `$target` the folder; everything else goes to the real git, unless
+ * `others` takes it first.
  */
-function fakeRemove(body: string) {
+function fakeRemove(body: string, others = "") {
   const real = execFileSync("sh", ["-c", "command -v git"], {
     encoding: "utf8",
   }).trim();
@@ -222,6 +223,7 @@ if [ "$1" = worktree ] && [ "$2" = remove ]; then
   for target; do :; done
 ${body}
 fi
+${others}
 exec "${real}" "$@"
 `,
   );
@@ -230,10 +232,11 @@ exec "${real}" "$@"
 }
 
 /** Deletes some of the folder and then hangs until it is killed. */
-const slowRemove = () =>
+const slowRemove = (others = "") =>
   fakeRemove(
     `  rm -f "$target/.git" "$target/a.txt" "$target/node_modules/dep/index.js"
   exec sleep 30`,
+    others,
   );
 
 const hasBranch = (name: string) => git(repo, "branch", "--list", name) !== "";
@@ -436,4 +439,67 @@ describe("applySweep when what was moved aside cannot be moved back", () => {
       ]),
     );
   });
+});
+
+describe("applySweep cut-short removal with tracked files to restore", () => {
+  it(
+    "keeps the marker when the tracked files cannot be restored",
+    async () => {
+      const item = mergedWithRuns();
+      const thread = `task:${item.folder.replace("res@task@", "")}`;
+      const path = process.env.PATH;
+      // As on a full disk.
+      slowRemove(`if [ "$1" = checkout-index ]; then
+  echo "fatal: No space left on device" >&2
+  exit 128
+fi`);
+
+      const { entries } = await sweep(REMOVE_LIMIT_MS);
+
+      const entry = entryOf(entries, item.folder);
+      expect(entry.action).toBe("kept");
+      expect(entry.reason).toMatch(/half removed/);
+      expect(entry.movedTo).toBe(item.files);
+      expect(removalOf(item.folder)).toMatchObject({
+        pid: 0,
+        moves: item.moves,
+      });
+      expect(() => ensureWorktree("res", repo, trees, thread)).toThrow();
+
+      process.env.PATH = path;
+      repairRemovals(trees);
+      expect(existsSync(join(item.wt, "a.txt"))).toBe(true);
+      expect(readFileSync(join(item.wt, "runs/1/log.txt"), "utf8")).toBe(
+        "log\n",
+      );
+      expect(removalOf(item.folder)).toBeNull();
+    },
+    SLOW_TEST_MS,
+  );
+
+  it(
+    "restores a worktree whose tracked file was edited during the removal",
+    async () => {
+      const item = mergedWithRuns();
+      const edited = `${item.folder.replace("res@task@", "")}.txt`;
+      fakeRemove(`  echo edited > "$target/${edited}"
+  rm -f "$target/.git" "$target/a.txt"
+  exec sleep 30`);
+
+      const { entries } = await sweep(REMOVE_LIMIT_MS);
+
+      const entry = entryOf(entries, item.folder);
+      expect(entry.action).toBe("kept");
+      expect(entry.reason).not.toMatch(/half removed/);
+      expect(entry.reason).toMatch(/cut short/);
+      expect(entry.movedTo).toBeUndefined();
+      expect(readFileSync(join(item.wt, edited), "utf8")).toBe("edited\n");
+      expect(existsSync(join(item.wt, "a.txt"))).toBe(true);
+      expect(readFileSync(join(item.wt, "runs/1/log.txt"), "utf8")).toBe(
+        "log\n",
+      );
+      expect(removalOf(item.folder)).toBeNull();
+    },
+    SLOW_TEST_MS,
+  );
 });

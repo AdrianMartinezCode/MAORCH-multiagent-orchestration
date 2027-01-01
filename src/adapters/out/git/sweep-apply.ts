@@ -372,25 +372,30 @@ async function moveAside(
 
 /**
  * What a failed `git worktree remove` left, brought back where it can be.
- * `intact` when the folder is a whole worktree again. A removal that was killed
- * leaves git's record of the worktree and the folder partly deleted; one that
- * could not delete a file drops the record all the same.
+ * `intact` when the folder is a whole worktree again; `retry` when it is not,
+ * but a later repair can still try. A removal that was killed leaves git's
+ * record of the worktree and the folder partly deleted; one that could not
+ * delete a file drops the record all the same.
  */
 async function afterFailedRemoval(
   dir: string,
   path: string,
   error: unknown,
-): Promise<{ intact: boolean; reason: string }> {
+): Promise<{ intact: boolean; retry?: boolean; reason: string }> {
   const why = message(error);
-  const half = (what: string) => ({
+  const half = (what: string, retry: boolean) => ({
     intact: false,
+    retry,
     reason: `half removed: ${path} ${what}; no commit or branch was deleted: ${why}`,
   });
   try {
-    if (!existsSync(path)) return half("is gone, but git did not finish");
+    if (!existsSync(path)) {
+      return half("is gone, but git did not finish", false);
+    }
     const { worktrees } = await readRepo(dir);
     if (!worktrees.some((w) => w.path === path)) {
-      return half("is no longer a worktree, and what is left stays there");
+      const what = "is no longer a worktree, and what is left stays there";
+      return half(what, false);
     }
     // Otherwise git refused, and deleted nothing.
     if (!(error instanceof CutShort)) return { intact: true, reason: why };
@@ -400,11 +405,17 @@ async function afterFailedRemoval(
       ? ""
       : await git(dir, ["worktree", "repair", path]).catch(message);
     // Without its own `.git`, git would read the repository around it.
-    if (!existsSync(link)) return half(`has no .git file (${repair})`);
+    if (!existsSync(link)) return half(`has no .git file (${repair})`, true);
     // Creates the files that are missing, and writes over none.
-    await git(path, ["checkout-index", "--all", "--quiet"]);
+    try {
+      await git(path, ["checkout-index", "--all", "--quiet"]);
+    } catch (failed) {
+      // It also fails on a file that is there with other content, which stays.
+      if ((await git(path, ["ls-files", "--deleted"])) !== "") throw failed;
+    }
   } catch (failed) {
-    return half(`could not be restored (${message(failed)})`);
+    // Also when git's record could not be read: a repair reads it again.
+    return half(`could not be restored (${message(failed)})`, true);
   }
   const reason = `the removal was cut short and the tracked files were restored; ignored files may be gone: ${why}`;
   return { intact: true, reason };
@@ -541,6 +552,8 @@ async function removeItem(
       } catch (error) {
         const left = await afterFailedRemoval(dir, item.path, error);
         if (!left.intact) {
+          // The next sweep or turn restores the folder and moves the files back.
+          if (left.retry) release.keep();
           const where = aside && { movedTo: aside.to };
           return { ...kept(left.reason), ...where, saved };
         }
