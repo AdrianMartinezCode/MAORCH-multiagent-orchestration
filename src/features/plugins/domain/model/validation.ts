@@ -1,6 +1,6 @@
 // What loading a plugin would say, without registering it.
 import { UnknownPluginError } from "../errors/unknown-plugin.error.ts";
-import type { Inspection, PluginIssue } from "./inspection.ts";
+import { type Inspection, type PluginIssue, shownIssue } from "./inspection.ts";
 import { overlapWarnings } from "./overlap.ts";
 import type { Trust } from "./plugin.ts";
 
@@ -33,7 +33,7 @@ export const validationOf = (
   id: found.manifest?.id ?? null,
   path,
   agents: found.agents,
-  errors: found.errors,
+  errors: found.errors.map(shownIssue),
   warnings: overlapWarnings(found.agents, coreAgents),
   trust: trust ?? "none",
 });

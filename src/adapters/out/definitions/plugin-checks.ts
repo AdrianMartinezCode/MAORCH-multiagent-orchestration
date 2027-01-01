@@ -7,6 +7,11 @@ import { basename, join } from "node:path";
 import type { AgentConfig } from "../../../core/agent/domain/model/agent-config.ts";
 import type { Field } from "../../../core/agent/domain/model/agent-fields.ts";
 import { checkPluginKeys } from "../../../core/agent/domain/model/plugin-agent.ts";
+import {
+  CodeOffError,
+  staleCodeText,
+  untrustedCodeText,
+} from "../../../core/plugin/domain/errors/code-off.error.ts";
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
@@ -66,7 +71,7 @@ export function checkPluginAgent(
       : [join(agentDir, "agent.ts"), null];
   const unreadable = codeProblem(root.definitionsDir);
   if (unreadable) {
-    throw new AgentConfigError(
+    throw new CodeOffError(
       at,
       field,
       `its code is not trusted: ${unreadable.file}: ${unreadable.problem}`,
@@ -74,17 +79,9 @@ export function checkPluginAgent(
   }
   const trust = trustOf(root);
   if (trust === "none") {
-    throw new AgentConfigError(
-      at,
-      field,
-      `its code is not trusted: run \`plugins trust ${scope.id}\` after reading it`,
-    );
+    throw new CodeOffError(at, field, untrustedCodeText(scope.id));
   }
   if (trust === "stale") {
-    throw new AgentConfigError(
-      at,
-      field,
-      `its code changed since it was trusted (stale hash): read it and run \`plugins trust ${scope.id}\` again`,
-    );
+    throw new CodeOffError(at, field, staleCodeText(scope.id));
   }
 }

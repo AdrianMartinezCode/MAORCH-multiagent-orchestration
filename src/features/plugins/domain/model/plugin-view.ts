@@ -1,5 +1,10 @@
 // One plugin as `plugins list` shows it, from its entry and what the reader found.
-import type { Inspection, PluginIssue, RuleName } from "./inspection.ts";
+import {
+  type Inspection,
+  type PluginIssue,
+  type RuleName,
+  shownIssue,
+} from "./inspection.ts";
 import { manifestPathOf, type PluginEntry, type Trust } from "./plugin.ts";
 
 export type PluginView = PluginEntry & {
@@ -27,13 +32,10 @@ export type PluginView = PluginEntry & {
   codeOff: string[];
 };
 
-/** The load errors `checkPluginAgent` raises for code that is not trusted (ADR 0154). */
-const CODE_OFF = /^its code (is not trusted|changed since it was trusted)/;
-
 /** The agent of a trust error: its file is `agents/<folder>/agent.md` or `agent.ts`. */
 export const codeOffIds = (plugin: string, errors: PluginIssue[]): string[] =>
   errors
-    .filter((e) => CODE_OFF.test(e.problem))
+    .filter((e) => e.code === "code_off")
     .map((e) => `${plugin}.${e.file.split(/[/\\]/).at(-2)}`);
 
 /** The manifest's id when it is not the registered one, else null. */
@@ -86,7 +88,7 @@ export function pluginView(
     skills: found.skills,
     rules: found.rules,
     manifestId,
-    errors,
+    errors: errors.map(shownIssue),
     codeOff: codeOffIds(entry.id, errors),
   };
 }
