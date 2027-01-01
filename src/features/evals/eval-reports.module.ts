@@ -90,15 +90,11 @@ export function evalReportsModule(deps: EvalReportsModuleDeps): {
       evalReports,
       evalTasks,
       findTarget,
-      new StartInvestigationUseCase(
-        findAgent,
-        applyTaskChanges,
-        ids,
-        unitOfWork,
-        events,
-      ),
+      new StartInvestigationUseCase(findAgent, applyTaskChanges, ids),
       ids,
       clock,
+      unitOfWork,
+      events,
     ),
     closeReport: new CloseReportUseCase(
       evalReports,

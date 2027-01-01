@@ -14,8 +14,16 @@ import type {
 import type { FindTargetPort } from "../../../src/features/evals/ports/in/find-target.port.ts";
 import type { StartInvestigationPort } from "../../../src/features/evals/ports/in/start-investigation.port.ts";
 import type { FindTargetQuery } from "../../../src/features/evals/queries/find-target/find-target.query.ts";
+import { aMessage } from "../fakes/a-message.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
-import { aReport, FakeEvalTasks, FakeReports, SeqIds } from "./report-fakes.ts";
+import { RecordingEvents } from "../fakes/recording-events.ts";
+import {
+  aReport,
+  FakeEvalTasks,
+  FakeReports,
+  SeqIds,
+  TrackedUnitOfWork,
+} from "./report-fakes.ts";
 
 class KnowsWorker implements FindTargetPort {
   execute({ target }: FindTargetQuery) {
@@ -30,13 +38,17 @@ class Starter implements StartInvestigationPort {
   execute({ report }: StartInvestigationCommand) {
     if (this.failure) throw this.failure;
     this.started.push(report.id);
-    return { taskId: "t_inv" };
+    return { taskId: "t_inv", queued: [aMessage()] };
   }
 }
 
 function setup(rows: Report[] = []) {
   const reports = new FakeReports(rows);
   const starter = new Starter();
+  const unitOfWork = new TrackedUnitOfWork();
+  /** For each event: whether it was published inside the unit of work. */
+  const published: boolean[] = [];
+  const events = new RecordingEvents(() => published.push(unitOfWork.inside));
   const tasks = new FakeEvalTasks({ t_ok: "human", t_trial: "evals:r1" });
   const useCase = new OpenReportUseCase(
     reports,
@@ -45,6 +57,8 @@ function setup(rows: Report[] = []) {
     starter,
     new SeqIds(),
     new FakeClock(),
+    unitOfWork,
+    events,
   );
   const open = (over: Partial<ReportInput> = {}, refusal?: string) =>
     useCase.execute(
@@ -60,13 +74,22 @@ function setup(rows: Report[] = []) {
         refusal,
       ),
     );
-  return { reports, starter, open };
+  return { reports, starter, open, events, published };
 }
 
 const threeFrom = (fromTask: string) =>
   ["rp_a", "rp_b", "rp_c"].map((id) => aReport({ id, fromTask }));
 
 describe("OpenReportUseCase", () => {
+  it("announces the investigation's message after the commit", () => {
+    const { open, events, published } = setup();
+    open();
+    expect(events.emitted).toEqual([
+      { type: "message_queued", message: aMessage() },
+    ]);
+    expect(published).toEqual([false]);
+  });
+
   it("refuses a fourth report from one task, before the other checks", () => {
     const { open, reports } = setup(threeFrom("t_ok"));
     expect(() => open({ fromTask: "t_ok", target: "ghost" })).toThrow(
