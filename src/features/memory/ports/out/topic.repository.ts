@@ -31,7 +31,8 @@ export interface TopicRepository {
   ): string;
   /**
    * The folder of one scope's topics, or null for a project scope with no
-   * project. `create` is as in `projectKey`.
+   * project: no repo, or one that `keepsNoProject`. `create` is as in
+   * `projectKey`.
    */
   scopeDir(
     agentMemDir: string,

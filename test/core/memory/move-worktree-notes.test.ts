@@ -263,6 +263,32 @@ describe("memory move-worktrees", () => {
     expect(read(from, "style")?.notes).toEqual(["stays"]);
   });
 
+  it.each([
+    ["an existing", false],
+    ["a gone", true],
+  ])("skips %s worktree of an eval trial repo", async (_, gone) => {
+    const trial = initRepo(join(dir, "data/evals/workspaces/e_1/case-1"));
+    const tree = addWorktree(trial, join(trial, "data/worktrees/x"), "x");
+    if (gone) rmSync(tree, { recursive: true, force: true });
+    const from = project("x", tree, { style: ["stays"] });
+
+    const result = await move();
+
+    expect(result.skipped).toMatchObject([
+      {
+        agent: "alice",
+        key: "x",
+        path: tree,
+        reason: expect.stringContaining("keeps no project memory"),
+      },
+    ]);
+    expect(result.moves).toEqual([]);
+    expect(readdirSync(join(agentDir(), "projects"))).toEqual(["x"]);
+    expect(readFileSync(join(from, "style.md"), "utf8")).toBe(
+      topicText(["stays"]),
+    );
+  });
+
   it("does not move a separate repo nested under the worktrees folder", async () => {
     const nested = initRepo(join(repo, ".claude/worktrees/z"));
     const from = project("z", nested, { style: ["stays"] });

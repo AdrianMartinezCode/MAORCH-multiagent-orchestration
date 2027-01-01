@@ -21,6 +21,10 @@ The key is the repo folder's name. If two repos share a name, the second gets a 
 
 A linked git worktree has no folder of its own: its project notes are those of the repo's main worktree ([ADR 0217](../decisions/0217-worktree-project-notes.md)). Only the top folder of a worktree maps this way. A subfolder (of a worktree too), a plain folder, a separate repo nested inside another, a submodule, a worktree of a bare repo, a missing path or a git failure keeps the path as given. Only memory does this: the agent still works in the worktree.
 
+An eval trial's throwaway repo, under `evals/workspaces/`, keeps no project memory, and neither does a worktree of it ([ADR 0218](../decisions/0218-eval-trials-keep-no-project-memory.md)). `remember` with scope `project` answers that nothing was saved; `recall`, `forget`, the prompt block, `memory import` and the memory overview act as without a project. Role notes work as usual. Folders an earlier trial left stay on disk, unread.
+
+A trial that replays a real repo works in a git worktree of it under `evals/workspaces/`. It reads that repo's project notes (`recall`, the prompt block, the Claude notes) and changes none: `remember` and `forget` with scope `project` answer that nothing was saved or removed, the prompt block says the notes are read-only, and `memory move-worktrees` leaves a folder stored under a trial's path where it is. A server worktree made from such a trial folder is not recognised as a trial's.
+
 A topic file looks like this:
 
 ```markdown
@@ -146,7 +150,7 @@ pnpm cli memory move-worktrees --only my-worktree          # move only this one
 - Past 30 notes, the rest go to `<name>-2`, then `-3`. The repo's own notes stay where they are.
 - An agent over 40 topics is reported (`OVER 40`) and nothing is cut.
 
-**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, its folder is still at a worktrees path but is no longer a git worktree (its `.git` is gone or pruned, or only build output is left), it is a second folder of a repo and so is not read, or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
+**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, its repo is an eval trial's (which keeps no project memory), its path is an eval trial's (which changes no project notes), its folder is still at a worktrees path but is no longer a git worktree (its `.git` is gone or pruned, or only build output is left), it is a second folder of a repo and so is not read, or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
 
 **Backup.** Before writing, the source folders and the repo's folders are copied to `<memory dir>.backup-<timestamp>` (for example `data/memory.backup-…`), and the command prints the path. A source folder is removed only after its notes read back; otherwise it is marked `kept`. Sources are also `kept`, with nothing written, when the repo's folder or its topics changed after the run read them; run the command again.
 

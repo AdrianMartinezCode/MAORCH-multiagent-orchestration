@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
 import {
+  keepsNoProject,
   legacyLines,
   type MemoryScope,
   type ProjectFolder,
@@ -117,8 +118,20 @@ export class FsTopicRepository implements TopicRepository {
     repo: string,
     opts: { create?: boolean; taken?: readonly string[] } = {},
   ): string {
-    // A linked worktree has no project of its own: its notes are the repo's.
-    const path = resolve(this.repos.projectRepo(resolve(repo)));
+    return this.keyAt(agentMemDir, this.repoOf(repo), opts);
+  }
+
+  /** A linked worktree has no project of its own: its notes are the repo's. */
+  private repoOf(repo: string): string {
+    return resolve(this.repos.projectRepo(resolve(repo)));
+  }
+
+  /** `projectKey` of a path `repoOf` gave, so that git is asked once. */
+  private keyAt(
+    agentMemDir: string,
+    path: string,
+    opts: { create?: boolean; taken?: readonly string[] },
+  ): string {
     const key = this.keyOf(agentMemDir, path, opts.taken ?? []);
     if (opts.create) {
       const dir = join(agentMemDir, "projects", key);
@@ -157,7 +170,9 @@ export class FsTopicRepository implements TopicRepository {
   ): string | null {
     if (scope === "role") return join(agentMemDir, "role");
     if (repo === null) return null;
-    const key = this.projectKey(agentMemDir, repo, { create });
+    const path = this.repoOf(repo);
+    if (keepsNoProject(path)) return null;
+    const key = this.keyAt(agentMemDir, path, { create });
     return join(agentMemDir, "projects", key);
   }
 

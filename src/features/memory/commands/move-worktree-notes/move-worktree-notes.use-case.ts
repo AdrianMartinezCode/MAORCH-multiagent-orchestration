@@ -5,7 +5,11 @@
 import { join, resolve } from "node:path";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import { UnknownMoveSelectorError } from "../../domain/errors/unknown-move-selector.error.ts";
-import type { ProjectFolder, Topic } from "../../domain/model/topic.ts";
+import {
+  keepsNoProject,
+  type ProjectFolder,
+  type Topic,
+} from "../../domain/model/topic.ts";
 import { memoryDir } from "../../domain/model/topic-name.ts";
 import {
   differs,
@@ -139,6 +143,10 @@ export class MoveWorktreeNotesUseCase implements MoveWorktreeNotesPort {
         leave("not selected by --only");
       } else if ("reason" in f) {
         leave(f.reason);
+      } else if (keepsNoProject(f.repo)) {
+        leave("its repo keeps no project memory");
+      } else if (keepsNoProject(resolve(f.path))) {
+        leave("an eval trial's folder, which changes no project notes");
       } else {
         const [stray] = this.folders.strays(f.dir);
         if (stray) {
