@@ -9,7 +9,7 @@ import {
   type TaskDetail,
   withEvents,
 } from "../tasks.ts";
-import type { TaskEvent, TeamView } from "../wire.ts";
+import type { Task, TaskEvent, TeamView } from "../wire.ts";
 import { BudgetMeter } from "./BudgetMeter.tsx";
 import { Composer } from "./Composer.tsx";
 import { ReportForm, useReportForm } from "./evals/ReportForm.tsx";
@@ -24,6 +24,7 @@ const FINAL = new Set(["completed", "failed", "canceled"]);
 export function TaskPanel({
   id,
   teams,
+  tasks,
   onTask,
   onThread,
   onStart,
@@ -32,6 +33,8 @@ export function TaskPanel({
 }: {
   id: string;
   teams: TeamView[];
+  /** The page's task list: a change in the subtasks it lists reads the task again. */
+  tasks?: Task[] | undefined;
   onChanged: () => void;
   onTask: (id: string) => void;
   onThread: (thread: string) => void;
@@ -62,6 +65,20 @@ export function TaskPanel({
     setDetail(null);
     void refresh();
   }, [refresh]);
+
+  // A subtask's change, or a new one, puts no event on this task's stream: the
+  // page's list is what shows it.
+  const subtasks = (tasks ?? [])
+    .filter((t) => t.parentTaskId === id)
+    .map((t) => `${t.id} ${t.state} ${t.updatedAt} ${t.costUsd}`)
+    .sort()
+    .join();
+  const seen = useRef(subtasks);
+  useEffect(() => {
+    if (seen.current === subtasks) return;
+    seen.current = subtasks;
+    void refresh();
+  }, [subtasks, refresh]);
 
   // Live: the task's own SSE stream (the shared one carries no task events),
   // opened from the last event loaded; the browser resumes it with
