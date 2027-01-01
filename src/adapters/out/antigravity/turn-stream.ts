@@ -39,8 +39,8 @@ export class AgyTurnStream {
   constructor(
     private readonly turn: OpenTurn,
     private readonly deps: {
-      store: { sessions: Pick<SessionRepository, "save"> };
-      events?: EventPublisher;
+      sessions: Pick<SessionRepository, "save">;
+      events: EventPublisher | undefined;
     },
     private readonly opts: {
       files: RunFiles;
@@ -73,14 +73,10 @@ export class AgyTurnStream {
     this.stop = stop;
     if (event.kind === "init") {
       this.sawInit = true;
-      this.deps.store.sessions.save(
-        this.turn.agent.id,
-        this.turn.message.thread,
-        {
-          id: event.conversationId,
-          promptHash: this.opts.promptHash,
-        },
-      );
+      this.deps.sessions.save(this.turn.agent.id, this.turn.message.thread, {
+        id: event.conversationId,
+        promptHash: this.opts.promptHash,
+      });
       if (this.opts.model) this.tracker.served(this.opts.model);
     } else if (event.kind === "text") {
       if (event.usage) this.usage(event.usage, event.stepIndex);

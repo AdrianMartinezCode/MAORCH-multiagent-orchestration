@@ -19,7 +19,7 @@ import {
   claudeArgs,
   claudeSystemPrompt,
 } from "../src/adapters/out/claude/args.ts";
-import { sdkOptions } from "../src/adapters/out/claude/sdk-runner.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 import { parseAgentConfig } from "../src/core/agent/domain/model/agent-config.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";

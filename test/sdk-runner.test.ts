@@ -7,12 +7,9 @@ import type {
   SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  ClaudeSdkRunner,
-  type QueryFn,
-  sdkOptions,
-  WRAP_UP_PROMPT,
-} from "../src/adapters/out/claude/sdk-runner.ts";
+import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
+import { WRAP_UP_PROMPT } from "../src/adapters/out/claude/sdk-budget.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
@@ -22,6 +19,7 @@ import type { OpenTurn } from "../src/core/engine/open-turn.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { claudeSdkRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
@@ -128,18 +126,21 @@ const useTool = (
 function setup(script: Script, opts: { timeoutMs?: number } = {}) {
   const { fn, calls } = fakeQuery(script);
   const { gate } = prolog(agentsDir);
-  const runner = new ClaudeSdkRunner(
+  const { "claude-sdk": runner } = claudeSdkRunnerModule(
     withToolUse({
       store,
       turns: new OpenTurnRegistry(systemIds),
+      clock: systemClock,
       gate,
       approvals: approvalApi({ store }),
+      tasks: taskPorts(store),
+    }),
+    {
       port: 7777,
       worktreesDir: join(root, "worktrees"),
       query: fn,
-      tasks: taskPorts(store),
       ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-    }),
+    },
   );
   const outcomes: TurnOutcome[] = [];
   const dispatcher = dispatcherProcess({
