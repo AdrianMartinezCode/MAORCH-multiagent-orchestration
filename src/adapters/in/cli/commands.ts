@@ -10,11 +10,12 @@ import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
+import type { SweepEntry } from "../../../core/worktree/domain/model/sweep-report.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { Store } from "../../../ports/store/store.ts";
-import type { SweepEntry } from "../../out/git/sweep-apply.ts";
-import { ghCli } from "../../out/git/sweep-facts.ts";
-import { planSweep, type SweepStore } from "../../out/git/sweep-plan.ts";
+import { ghCli } from "../../out/git/sweep-exec.ts";
+import { planSweep } from "../../out/git/sweep-plan.ts";
+import type { SweepPorts } from "../../out/git/sweep-ports.ts";
 import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
 import { defaultWorktreesDir } from "../../out/git/worktrees-dir.ts";
 
@@ -56,12 +57,12 @@ export class UsageError extends Error {}
  */
 export async function worktreesPlan(
   ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
-    store: SweepStore;
+    sweep: SweepPorts;
   },
   opts: { worktreesDir?: string; dataDir?: string; json?: boolean } = {},
 ): Promise<void> {
   const plan = await planSweep({
-    store: ctx.store,
+    ...ctx.sweep,
     specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     gh: ghCli(),
@@ -115,13 +116,13 @@ function printSweep(
 /** Runs one sweep now: it removes, pushes and opens draft PRs. */
 export async function worktreesPrune(
   ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
-    store: SweepStore;
+    sweep: SweepPorts;
   },
   dataDir: string,
   opts: { worktreesDir?: string } = {},
 ): Promise<void> {
   const { entries } = await runSweep({
-    store: ctx.store,
+    ...ctx.sweep,
     specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
     worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
     dataDir,

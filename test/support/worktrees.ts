@@ -1,6 +1,6 @@
 // The worktree module as `main` builds it, over a test's database.
 
-import type { SweepStore } from "../../src/adapters/out/git/sweep-plan.ts";
+import type { SweepPorts } from "../../src/adapters/out/git/sweep-ports.ts";
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import type { ThreadReader } from "../../src/core/message/ports/out/thread.reader.ts";
 import { ListWorktreesQuery } from "../../src/core/worktree/queries/list-worktrees/list-worktrees.query.ts";
@@ -29,13 +29,11 @@ export const listInstances = ({
     worktreesDir,
   }).listWorktrees.execute(new ListWorktreesQuery());
 
-/** What the sweep reads from `store`. */
-export const sweepStore = (
+/** What the sweep asks, answered from `store`. */
+export const sweepPorts = (
   store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">,
-): SweepStore => ({
-  tasks: store.tasks,
-  ...worktreeModule({
+): SweepPorts =>
+  worktreeModule({
     ...taskReadsModule(store.tasks),
     ...threadReadsModule(store),
-  }),
-});
+  });

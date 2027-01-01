@@ -546,13 +546,10 @@ async function worktreesCommand(
     if (values.prune) release = lockDatabase(values.db).release;
     store = openReadOnlyStore(values.db);
     const ctx = {
-      store: {
-        tasks: store.tasks,
-        ...worktreeModule({
-          ...taskReadsModule(store.tasks),
-          ...threadReadsModule(store),
-        }),
-      },
+      sweep: worktreeModule({
+        ...taskReadsModule(store.tasks),
+        ...threadReadsModule(store),
+      }),
       ...entitiesOf(values.agents, values.db, io, values.memory),
       out: io.out,
     };

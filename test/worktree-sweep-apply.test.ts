@@ -12,21 +12,19 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  applySweep,
-  type SweepEntry,
-} from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import {
   ensureWorktree,
   markRemoving,
 } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { sweepStore } from "./support/worktrees.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 
 // The apply step of the worktree and branch sweep, removal only
 // (docs/plan/worktree-sweep/spec.md).
@@ -143,7 +141,7 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = (gh: Gh = fakeGh().gh) =>
   planSweep({
-    store: sweepStore(store),
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -155,10 +153,7 @@ const apply = (
   planned: Awaited<ReturnType<typeof plan>>,
   gh: Gh = fakeGh().gh,
 ) =>
-  applySweep(
-    { store: sweepStore(store), gh, filesDir, reportPath, now },
-    planned,
-  );
+  applySweep({ ...sweepPorts(store), gh, filesDir, reportPath, now }, planned);
 
 const newTask = () =>
   seedTask(store.tasks, {

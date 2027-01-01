@@ -19,6 +19,7 @@ import { FindWorktreeHoldUseCase } from "../core/worktree/queries/find-worktree-
 import { ListWorktreesUseCase } from "../core/worktree/queries/list-worktrees/list-worktrees.use-case.ts";
 
 export type WorktreeModule = {
+  listRecentTasks: ListRecentTasksPort;
   findWorktreeHold: FindWorktreeHoldPort;
   findHuntOrigin: FindHuntOriginPort;
   checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
@@ -65,6 +66,7 @@ export function worktreeModule({
   listThreadMessages: ListThreadMessagesPort;
 }): WorktreeModule {
   return {
+    listRecentTasks,
     findWorktreeHold: new FindWorktreeHoldUseCase(
       listRecentTasks,
       findThreadTask,

@@ -2,41 +2,22 @@
 // which repos, which items, what holds them and what may happen to each. It only
 // reads; `sweep-apply.ts` is what changes things. Every git and gh process is
 // async and runs one at a time, so a server can plan hundreds of worktrees.
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import {
-  folderBlockers,
-  KEPT_TASK,
-  movedAside,
-} from "../../../core/worktree/domain/model/folder-blockers.ts";
-import {
-  agentbusBranch,
-  type InstanceName,
-  inAgentNamespace,
-  parseAgentBranch,
-  parseWorktreeFolder,
-  pushBranch,
-} from "../../../core/worktree/domain/model/instance-name.ts";
-import {
-  type PushTarget,
-  prText,
-  scanOutgoing,
-  scanPublished,
-} from "../../../core/worktree/domain/model/push-scan.ts";
+import { ListRecentTasksQuery } from "../../../core/task/queries/list-recent-tasks/list-recent-tasks.query.ts";
+import { movedAside } from "../../../core/worktree/domain/model/folder-blockers.ts";
+import { parseWorktreeFolder } from "../../../core/worktree/domain/model/instance-name.ts";
 import type {
-  Branch,
   LocalRepo,
   RemoteFacts,
   TipRead,
-  WorktreeState,
 } from "../../../core/worktree/domain/model/repo-facts.ts";
 import {
   attemptKey,
-  type Found,
   oneRequestPerCommit,
   ownBranches,
   type SweepItem,
@@ -50,43 +31,21 @@ import {
 } from "../../../core/worktree/domain/model/sweep-plan.ts";
 import { outcomeOf } from "../../../core/worktree/domain/model/tip-outcome.ts";
 import type { HoldOf } from "../../../core/worktree/domain/model/worktree-hold.ts";
-import type { CheckKeptAfterTimeoutPort } from "../../../core/worktree/ports/in/check-kept-after-timeout.port.ts";
-import type { FindHuntOriginPort } from "../../../core/worktree/ports/in/find-hunt-origin.port.ts";
-import type { FindWorktreeHoldPort } from "../../../core/worktree/ports/in/find-worktree-hold.port.ts";
-import { CheckKeptAfterTimeoutQuery } from "../../../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.query.ts";
-import { FindHuntOriginQuery } from "../../../core/worktree/queries/find-hunt-origin/find-hunt-origin.query.ts";
 import { FindWorktreeHoldQuery } from "../../../core/worktree/queries/find-worktree-hold/find-worktree-hold.query.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
+import { type Gh, message } from "./sweep-exec.ts";
+import { diskTime, findItems, heldCommits } from "./sweep-items.ts";
 import {
   commitTimes,
-  type Gh,
-  git,
-  notOnDefault,
-  otherRepoNames,
-  outgoingCommits,
   presentCommits,
-  readRemote,
   readRepo,
-  readTips,
-  readWorktree,
   repoOf,
-  unpublishedCommits,
-  unpublishedNames,
-} from "./sweep-facts.ts";
+} from "./sweep-local-facts.ts";
+import type { SweepPorts } from "./sweep-ports.ts";
+import { huntCheck, pullRequestFor, scannedPush } from "./sweep-publication.ts";
+import { readRemote } from "./sweep-remote-facts.ts";
+import { readTips } from "./sweep-tip-facts.ts";
 
-/**
- * What the plan reads from the database: the tasks, for their folders, and the
- * questions of `core/worktree` about what holds an item, asked again right
- * before each change.
- */
-export type SweepStore = Pick<Repositories, "tasks"> & {
-  findWorktreeHold: FindWorktreeHoldPort;
-  findHuntOrigin: FindHuntOriginPort;
-  checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
-};
-
-export type SweepDeps = {
-  store: SweepStore;
+export type SweepDeps = SweepPorts & {
   /** Every agent's spec, read again on each call. */
   specs: () => readonly AgentSpec[];
   worktreesDir: string;
@@ -103,241 +62,6 @@ export type SweepDeps = {
 
 const ALL = 1_000_000_000;
 const EVAL_WORKSPACES = `${sep}evals${sep}workspaces${sep}`;
-
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
-/** The instance and static worktrees and `agent/` branches of one repo. */
-async function findItems(
-  deps: SweepDeps,
-  repo: LocalRepo,
-  root: string,
-  folderRepo: ReadonlyMap<string, string>,
-  agents: readonly AgentId[],
-): Promise<{ instances: Found[]; statics: SweepItem[] }> {
-  const registered = new Map(
-    repo.worktrees.flatMap((w, index) =>
-      dirname(w.path) === root
-        ? [[basename(w.path), { ...w, main: index === 0 }] as const]
-        : [],
-    ),
-  );
-  const names = new Map<string, InstanceName>();
-  const statics: SweepItem[] = [];
-  for (const [folder, w] of registered) {
-    const name = parseWorktreeFolder(folder);
-    if (name) names.set(folder, name);
-    else if (!folder.includes("@") && !w.main) {
-      statics.push({
-        repo: repo.commonDir,
-        folder,
-        kind: "static",
-        path: w.path,
-        head: { sha: w.head, branch: w.branch },
-        branch: null,
-        tips: [],
-        action: "keep",
-        reason: "a static agent's own worktree is reused",
-        held: null,
-        moveRuns: false,
-      });
-    }
-  }
-  const branches = new Map(repo.branches.map((b) => [b.name, b]));
-  for (const b of repo.branches) {
-    const name = agentbusBranch(b.name, agents);
-    if (name) names.set(name.folder, name);
-  }
-
-  const instances: Found[] = [];
-  for (const name of names.values()) {
-    // A loose branch has no folder, also when one happens to share its name.
-    const w = parseAgentBranch(name.branch)
-      ? registered.get(name.folder)
-      : undefined;
-    const path = w?.path ?? null;
-    let status: WorktreeState | null = null;
-    let refusal: string | null = null;
-    // Also for a branch with no worktree.
-    const blockers = deps.store.checkKeptAfterTimeout.execute(
-      new CheckKeptAfterTimeoutQuery(name.thread),
-    )
-      ? [KEPT_TASK]
-      : [];
-    if (w && path !== null) {
-      const owner = folderRepo.get(name.folder);
-      if (w.main) refusal = "the folder is a clone, not a worktree";
-      else if (owner !== undefined && owner !== repo.commonDir) {
-        refusal = "the folder now belongs to another repository";
-      } else if (existsSync(path)) {
-        try {
-          status = await readWorktree(path);
-          blockers.push(...folderBlockers(status, w.locked));
-        } catch (error) {
-          refusal = `the worktree cannot be read: ${message(error)}`;
-        }
-      } else if (w.locked) {
-        blockers.push("the worktree is locked");
-      }
-    }
-    const elsewhere = repo.worktrees.find(
-      (other) => other.branch === name.branch && other.path !== path,
-    );
-    if (elsewhere) {
-      refusal ??= `${name.branch} is checked out in ${elsewhere.path}`;
-    }
-    const branch = branches.get(name.branch);
-    instances.push({
-      name,
-      path,
-      head: status
-        ? { sha: status.head, branch: status.branch }
-        : w
-          ? { sha: w.head, branch: w.branch }
-          : null,
-      branch: branch ? { name: branch.name, sha: branch.sha } : null,
-      status,
-      refusal,
-      blockers,
-    });
-  }
-  return { instances, statics };
-}
-
-/** When the folder or its branch was last written to; 0 when neither is there. */
-export function diskTime(
-  commonDir: string,
-  path: string | null,
-  branch: string,
-): number {
-  const paths = [
-    ...(path ? [path] : []),
-    join(commonDir, "logs", "refs", "heads", branch),
-  ];
-  return Math.max(
-    0,
-    ...paths.map((p) => statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? 0),
-  );
-}
-
-/**
- * Why a commit must not be pushed or given a PR because of a bug hunt, or null.
- * A hunt's reproductions stay off a repository not confirmed private, also in
- * another item's commits that hold them.
- */
-export function huntCheck(
-  store: SweepStore,
-  repo: LocalRepo,
-  remote: RemoteFacts,
-) {
-  const originOf = store.findHuntOrigin.execute(new FindHuntOriginQuery());
-  const kept = "kept off a repository not confirmed private";
-  let hunted: Set<string> | undefined;
-
-  const read = async (): Promise<Set<string>> => {
-    const tips = repo.worktrees.flatMap((w) => {
-      const name = parseWorktreeFolder(basename(w.path));
-      return name && w.head && originOf(name) ? [w.head] : [];
-    });
-    for (const b of repo.branches) {
-      const name = parseAgentBranch(b.name);
-      // A loose branch has no task tree to show it is no hunt's.
-      if (name ? originOf(name) : inAgentNamespace(b.name)) tips.push(b.sha);
-    }
-    return notOnDefault(repo.commonDir, remote, tips);
-  };
-
-  return async (name: InstanceName, sha: string): Promise<string | null> => {
-    if (remote.isPrivate) return null;
-    const why = originOf(name);
-    if (why !== null) return `${why}: ${kept}`;
-    hunted ??= await read();
-    if (hunted.size === 0) return null;
-    const shared = [
-      ...(await notOnDefault(repo.commonDir, remote, [sha])),
-    ].find((commit) => hunted?.has(commit));
-    return shared
-      ? `holds commit ${shared.slice(0, 7)}, which is or may be a bug hunt's: ${kept}`
-      : null;
-  };
-}
-
-export const pushTarget = async (
-  repo: string,
-  remote: RemoteFacts,
-  knownRepos: readonly string[],
-): Promise<PushTarget> => ({
-  isPrivate: remote.isPrivate,
-  otherRepos: remote.isPrivate
-    ? []
-    : await unpublishedNames(
-        repo,
-        remote.defaultSha,
-        otherRepoNames(repo, knownRepos, remote.url),
-      ),
-});
-
-/**
- * The title and body of the sweep's PR for `sha`, or why they or the branch
- * name must not be published.
- */
-export async function pullRequestFor(
-  repo: string,
-  remote: RemoteFacts,
-  sha: string,
-  name: InstanceName,
-  knownRepos: readonly string[],
-): Promise<{ title: string; body: string } | { keep: string }> {
-  const commits = await git(repo, [
-    "rev-list",
-    "--count",
-    `${remote.defaultSha}..${sha}`,
-  ]);
-  const subject = await git(repo, [
-    "log",
-    "-1",
-    "--no-show-signature",
-    "--format=%s",
-    sha,
-  ]);
-  const text = prText({
-    agent: name.agent,
-    thread: name.thread,
-    commits: Number(commits),
-    subject: subject.trim(),
-    // A loose branch has no thread.
-    ...(!parseAgentBranch(name.branch) && { branch: name.branch }),
-  });
-  const unsafe = scanPublished(
-    { ...name, title: text.title },
-    await pushTarget(repo, remote, knownRepos),
-  );
-  return unsafe === null ? text : { keep: unsafe };
-}
-
-/** A push only goes ahead when nothing it publishes is secret. */
-export async function scannedPush(
-  repo: string,
-  remote: RemoteFacts,
-  tip: SweepTip,
-  name: InstanceName,
-  knownRepos: readonly string[],
-): Promise<SweepTip> {
-  const keep = (reason: string): SweepTip => ({
-    sha: tip.sha,
-    outcome: { action: "keep", reason },
-  });
-  try {
-    const commits = await outgoingCommits(repo, remote, tip.sha);
-    const target = await pushTarget(repo, remote, knownRepos);
-    const why = scanOutgoing(commits, target) ?? scanPublished(name, target);
-    if (why !== null) return keep(why);
-    const branch = pushBranch(name.thread, tip.sha);
-    return { ...tip, push: { branch, commits: commits.length } };
-  } catch (error) {
-    return keep(message(error));
-  }
-}
 
 async function planRepo(
   deps: SweepDeps,
@@ -402,7 +126,7 @@ async function planRepo(
     }
   }
 
-  const hunted = remote ? huntCheck(deps.store, repo, remote) : null;
+  const hunted = remote ? huntCheck(deps.findHuntOrigin, repo, remote) : null;
   const items: SweepItem[] = [];
   for (const found of instances) {
     // The holds are sync database reads, and branch-only items await nothing.
@@ -490,45 +214,6 @@ async function planRepo(
   return { repo: summary, items: [...items, ...statics] };
 }
 
-/**
- * Says why a push of a commit must wait because it would publish a held item's
- * commit too; undefined when it would not. Only held items are waited for, so
- * no two items wait for each other.
- */
-async function heldCommits(
-  dir: string,
-  remote: RemoteFacts,
-  items: readonly SweepItem[],
-  own: readonly Branch[],
-): Promise<(sha: string) => string | undefined> {
-  const held = items.filter((item) => item.held !== null);
-  const pushes = items.some((item) =>
-    item.tips.some((t) => t.outcome.action === "push-pr"),
-  );
-  if (held.length === 0 || !pushes) return () => undefined;
-  const publishedBy = await unpublishedCommits(
-    dir,
-    remote,
-    items.flatMap((item) => item.tips.map((t) => t.sha)),
-    own,
-  );
-  const holders = new Map<string, SweepItem>();
-  for (const item of held) {
-    for (const { sha } of item.tips) {
-      for (const commit of publishedBy(sha)) holders.set(commit, item);
-    }
-  }
-  return (sha) => {
-    for (const commit of publishedBy(sha)) {
-      const item = holders.get(commit);
-      if (item) {
-        return `holds commit ${commit.slice(0, 7)} of ${item.folder}, which is held: ${item.held}`;
-      }
-    }
-    return undefined;
-  };
-}
-
 /** The folders directly in the worktrees folder; none when it does not exist. */
 async function foldersIn(dir: string): Promise<string[]> {
   try {
@@ -567,7 +252,9 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   const workspaces = new Set(
     [
       ...deps.specs().map((spec) => spec.workspace),
-      ...deps.store.tasks.list({ limit: ALL }).map((task) => task.workspace),
+      ...deps.listRecentTasks
+        .execute(new ListRecentTasksQuery(ALL))
+        .map((task) => task.workspace),
     ].filter((dir) => dir !== undefined && dir !== null),
   ) as Set<string>;
   const repos = new Set(folderRepo.values());
@@ -581,9 +268,7 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   }
   const knownRepos = [...repos].sort();
 
-  const holdOf = deps.store.findWorktreeHold.execute(
-    new FindWorktreeHoldQuery(now),
-  );
+  const holdOf = deps.findWorktreeHold.execute(new FindWorktreeHoldQuery(now));
   const agents = deps.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
     repos: [],

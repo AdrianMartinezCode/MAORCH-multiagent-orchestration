@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
@@ -20,7 +20,7 @@ import type { SweepPlan } from "../src/core/worktree/domain/model/sweep-plan.ts"
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { sweepStore } from "./support/worktrees.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 
 // An item built on the commits of a held one: a push of it would publish them
 // too (docs/plan/worktree-sweep/spec.md, "Holds").
@@ -163,7 +163,7 @@ function endHold() {
 
 const plan = (gh: Gh) =>
   planSweep({
-    store: sweepStore(store),
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -174,7 +174,7 @@ const plan = (gh: Gh) =>
 const apply = (planned: SweepPlan, gh: Gh) =>
   applySweep(
     {
-      store: sweepStore(store),
+      ...sweepPorts(store),
       gh,
       filesDir: join(root, "files"),
       reportPath: join(root, "report.jsonl"),

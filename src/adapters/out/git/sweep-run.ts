@@ -5,21 +5,21 @@ import { join } from "node:path";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Clock } from "../../../core/shared/clock.ts";
 import { attemptKey } from "../../../core/worktree/domain/model/sweep-plan.ts";
-import {
-  applySweep,
-  type SweepEntry,
-  type SweepReport,
-} from "./sweep-apply.ts";
-import { type Gh, ghCli } from "./sweep-facts.ts";
-import { planSweep, type SweepStore } from "./sweep-plan.ts";
+import type {
+  SweepEntry,
+  SweepReport,
+} from "../../../core/worktree/domain/model/sweep-report.ts";
+import { applySweep } from "./sweep-apply.ts";
+import { type Gh, ghCli } from "./sweep-exec.ts";
+import { planSweep } from "./sweep-plan.ts";
+import type { SweepPorts } from "./sweep-ports.ts";
 
 export const SWEEP_MS = 3_600_000;
 
 export const sweepReportPath = (dataDir: string) =>
   join(dataDir, "worktree-sweeps.jsonl");
 
-export type SweepRunDeps = {
-  store: SweepStore;
+export type SweepRunDeps = SweepPorts & {
   /** Every agent's spec, read again on each call. */
   specs: () => readonly AgentSpec[];
   worktreesDir: string;
@@ -35,9 +35,12 @@ export type SweepRunDeps = {
 
 /** Plans, with a fetch, and applies the plan. */
 export async function runSweep(deps: SweepRunDeps): Promise<SweepReport> {
-  const { store, specs, worktreesDir, dataDir, now, signal } = deps;
+  const { specs, worktreesDir, dataDir, now, signal } = deps;
   const shared = {
-    store,
+    listRecentTasks: deps.listRecentTasks,
+    findWorktreeHold: deps.findWorktreeHold,
+    findHuntOrigin: deps.findHuntOrigin,
+    checkKeptAfterTimeout: deps.checkKeptAfterTimeout,
     gh: deps.gh ?? ghCli(),
     ...(now && { now }),
     ...(signal && { signal }),

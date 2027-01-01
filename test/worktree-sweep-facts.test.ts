@@ -11,6 +11,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { scanOutgoing } from "../src/core/worktree/domain/model/push-scan.ts";
+import type { Branch } from "../src/core/worktree/domain/model/repo-facts.ts";
+import { tipOutcome } from "../src/core/worktree/domain/model/tip-outcome.ts";
 import {
   type Gh,
   ghCli,
@@ -21,10 +24,7 @@ import {
   readTips,
   readWorktree,
   repoOf,
-} from "../src/adapters/out/git/sweep-facts.ts";
-import { scanOutgoing } from "../src/core/worktree/domain/model/push-scan.ts";
-import type { Branch } from "../src/core/worktree/domain/model/repo-facts.ts";
-import { tipOutcome } from "../src/core/worktree/domain/model/tip-outcome.ts";
+} from "./support/sweep-reads.ts";
 
 // What the worktree and branch sweep reads (docs/plan/worktree-sweep/spec.md).
 

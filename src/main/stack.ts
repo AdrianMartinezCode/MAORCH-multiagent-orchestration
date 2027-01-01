@@ -13,7 +13,7 @@ import {
 } from "../adapters/out/definitions/sources.ts";
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
-import type { Gh } from "../adapters/out/git/sweep-facts.ts";
+import type { Gh } from "../adapters/out/git/sweep-exec.ts";
 import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
@@ -501,10 +501,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ? startSweeps({
         sweep: (signal) =>
           runSweep({
-            store: {
-              tasks: store.tasks,
-              ...worktreeModule({ ...tasks, ...threadReads }),
-            },
+            ...worktreeModule({ ...tasks, ...threadReads }),
             specs,
             worktreesDir,
             ...sweep,
