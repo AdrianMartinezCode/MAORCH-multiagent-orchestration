@@ -6,10 +6,12 @@ import { ListAgentSpecsQuery } from "../../../../core/agent/queries/list-agent-s
 import type { Caller } from "../../../../core/shared/caller.ts";
 import { DomainError } from "../../../../core/shared/domain.error.ts";
 import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
+import { CancelTaskCommand } from "../../../../core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../../../core/task/commands/create-task/create-task.command.ts";
 import { RecordTaskEventCommand } from "../../../../core/task/commands/record-task-event/record-task-event.command.ts";
 import { TaskNotFoundError } from "../../../../core/task/domain/errors/task-not-found.error.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
+import type { CancelTaskPort } from "../../../../core/task/ports/in/cancel-task.port.ts";
 import type { CreateTaskPort } from "../../../../core/task/ports/in/create-task.port.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import type { GetTaskPort } from "../../../../core/task/ports/in/get-task.port.ts";
@@ -28,7 +30,11 @@ import {
   text,
 } from "../../domain/model/feedback-draft.ts";
 import { handlesFeedback } from "../../domain/model/handles-feedback.ts";
-import { nextStep, triageInput } from "../../domain/model/triage-request.ts";
+import {
+  awaitsTriage,
+  nextStep,
+  triageInput,
+} from "../../domain/model/triage-request.ts";
 import type {
   GiveFeedbackPort,
   GivenFeedback,
@@ -42,7 +48,7 @@ export class GiveFeedbackUseCase implements GiveFeedbackPort {
   constructor(
     private readonly feedback: Pick<
       FeedbackRepository,
-      "of" | "upsert" | "setTriage"
+      "of" | "get" | "upsert" | "setTriage"
     >,
     private readonly getTask: GetTaskPort,
     private readonly findTaskChain: FindTaskChainPort,
@@ -51,6 +57,7 @@ export class GiveFeedbackUseCase implements GiveFeedbackPort {
     private readonly recordTaskEvent: RecordTaskEventPort,
     private readonly unitOfWork: UnitOfWork,
     private readonly viewFeedback: ViewFeedbackPort,
+    private readonly cancelTask: CancelTaskPort,
   ) {}
 
   async execute({
@@ -104,7 +111,11 @@ export class GiveFeedbackUseCase implements GiveFeedbackPort {
       const triage = await this.createTask.execute(
         new CreateTaskCommand(caller, curator, triageInput(stored, task)),
       );
-      const f = this.feedback.setTriage(stored.id, triage.id, "triaging");
+      const { row: f, claimed } = this.claimTriage(stored, triage.id);
+      if (!claimed) {
+        await this.stop(caller, triage.id);
+        return this.answer(f, nextStep.superseded);
+      }
       return {
         ...this.answer(f, nextStep.triaging(curator, triage.id, task.agent)),
         triageTask: triage,
@@ -112,6 +123,30 @@ export class GiveFeedbackUseCase implements GiveFeedbackPort {
     } catch (e) {
       if (!(e instanceof DomainError)) throw e;
       return this.answer(stored, nextStep.notStarted(e.message));
+    }
+  }
+
+  /** Puts the triage on the row, unless another submission won meanwhile. */
+  private claimTriage(
+    stored: Feedback,
+    triageTaskId: string,
+  ): { row: Feedback; claimed: boolean } {
+    return this.unitOfWork.run(() => {
+      const row = this.feedback.get(stored.id) ?? stored;
+      if (!awaitsTriage(row)) return { row, claimed: false };
+      return {
+        row: this.feedback.setTriage(row.id, triageTaskId, "triaging"),
+        claimed: true,
+      };
+    });
+  }
+
+  /** Stops a triage nobody will read; one that has ended refuses the cancel. */
+  private async stop(caller: Caller, taskId: string): Promise<void> {
+    try {
+      await this.cancelTask.execute(new CancelTaskCommand(caller, taskId));
+    } catch (e) {
+      if (!(e instanceof DomainError)) throw e;
     }
   }
 

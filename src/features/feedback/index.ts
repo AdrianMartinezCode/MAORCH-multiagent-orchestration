@@ -7,6 +7,7 @@ import type { ListPendingApprovalsPort } from "../../core/approval/ports/in/list
 import type { Clock } from "../../core/shared/clock.ts";
 import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import type { ChargeTaskPort } from "../../core/task/ports/in/charge-task.port.ts";
+import type { CancelTaskPort } from "../../core/task/ports/in/cancel-task.port.ts";
 import type { CreateTaskPort } from "../../core/task/ports/in/create-task.port.ts";
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../../core/task/ports/in/find-thread-task.port.ts";
@@ -105,6 +106,7 @@ export type FeedbackModuleDeps = {
   reactionReads: ReactionReadRepository;
   getTask: GetTaskPort;
   createTask: CreateTaskPort;
+  cancelTask: CancelTaskPort;
   chargeTask: ChargeTaskPort;
   findTaskChain: FindTaskChainPort;
   findThreadTask: FindThreadTaskPort;
@@ -139,6 +141,7 @@ export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
     recordTaskEvent,
     unitOfWork,
     viewFeedback,
+    deps.cancelTask,
   );
   const recordReaction = new RecordReactionUseCase(
     feedback,
