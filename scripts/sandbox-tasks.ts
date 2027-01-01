@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { ExternalCaller } from "../src/core/external-caller/domain/model/external-caller.ts";
+import { wireFeatures } from "../src/main/features.ts";
 import { startStack } from "../src/main/stack.ts";
 import { fakeResearcher } from "./fake-researcher.ts";
 
@@ -77,6 +78,8 @@ export async function startTasksSandbox(opts: {
     ),
   );
   gitWorkspace(join(root, "workspace"));
+  // Opening the database reads the features' migrations.
+  wireFeatures();
   const store = new SqliteStore(join(root, "agents.db"));
   const externalToken = systemIds.token();
   store.externals.add(
