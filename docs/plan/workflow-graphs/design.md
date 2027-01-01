@@ -128,7 +128,7 @@ flowchart LR
 |---|---|---|
 | 1 | "Never infinite" must be provable, not promised | At save: remove every edge and node that has a limit; what remains must have no cycle. Every limited loop also needs an `exhausted` exit. The run's own limits are a second stop |
 | 2 | A graph can get stuck | At save: every node is reachable from the start and can reach an end, and every outcome has an edge. All problems are returned at once |
-| 3 | A join inside a loop is ambiguous: which round does it wait for? | A parallel part must open and close inside the same loop. Each round has a number, and a join waits only for its own round and for branches that were started |
+| 3 | A join inside a loop is ambiguous: which round does it wait for? | A join waits only for branches that were started. What is left from earlier rounds is removed when a new round starts |
 | 4 | Some work has no fixed number of steps (one task per area in `bug-hunt`) | `for_each` over a list that an earlier node returned |
 | 5 | An agent answers in prose, but an edge needs an outcome | A node's task gets a `finish_node(outcome, outputs)` tool, checked against the node. If the agent ends without it, it is asked once; then the owner decides |
 | 6 | Conditions could become code | A closed list of comparisons on named values |
