@@ -135,6 +135,12 @@ A change of state is a rule too: `Task.move(task, state, ...)` returns the chang
 
 The companion object holds the rules that need one entity and nothing else (`Task.isFinal`). A rule over several loaded things, such as a task and its children, is a plain exported function in a file named after its subject (`task-budget.ts`: `budgetLeft(parent, children)`). Neither ever receives a repository, nor any object it would read with, however it is typed: the caller reads first and passes the data.
 
+One time is not passed in: when a row was stored (`updated_at`, the `created_at` of a log row such as a task event). It is a fact about the storage, so the adapter stamps it. A time that a rule decides with, or that the use case gives back, comes from `Clock`.
+
+**An error that is not a refusal** (`AgentConfigError`, `RulesLoadError`, `ModelsConfigError`, `ChainError`) extends `Error`, not `DomainError`: a broken file or a broken program is not an answer to the caller, and as a `DomainError` it would become a 4xx. It sits with the domain errors of its entity all the same. Code that carries on without a broken file catches that class alone and rethrows the rest.
+
+**The worktree sweep is the one exception to "a gateway decides nothing".** Its git steps check, lock, check again and remove, and nothing may come between the last check and the removal, so they stay together behind `WorktreeSweepGateway`, which is handed the rules and the reads it needs. Two of those reads (`FindWorktreeHoldPort`, `FindHuntOriginPort`) return a function: one snapshot of the open tasks, asked once per folder. No other query returns a function.
+
 ## Validation: two places, two questions
 
 | Where | Question | With |

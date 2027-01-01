@@ -78,3 +78,27 @@ Tests to run: `test/stack*.test.ts`, `test/server*.test.ts`, `test/cli*.test.ts`
 1. Gone: `LEGACY_ROOTS`, `LEGACY_APP_IMPORTS`, `test/layers-legacy.json`, `legacyMayImport`, `legacyFiles`, `legacyViolations`, `stalePairs`, `pruneLegacy`, and every branch and place for `src/core/domain`, `src/core/app`, `src/ports` and a feature's old `app/`, with the script when nothing is left for it. A file in such a folder is now a violation like any file in an unknown place, and one test shows it for each.
 2. `test/layers-old-names.json` and its functions stay until 4a and 4b are merged; they go in a last commit of the orchestrator.
 3. No rule about the new layout gets weaker. A test that only used an old path as a sample gets a new one and keeps its case; a test about the old folders alone goes, and the report names it. `rules.ts` is split by what it checks, each file under 300 lines, in `test/layers/`.
+
+## Slice 5: what the audit found
+
+From the audit of `src/core` at `9c9ba4a8`. Each rule named here is in `docs/standards/patterns.md`. Behaviour stays the same except in 5a.1.
+
+**5a. Task and message rules** (`src/core/task`, `src/core/message`, `src/core/workflow`, the task and thread routes, `src/contract`)
+1. `reply-task` and `cancel-task` ask `checkTaskAction` again after the `await`, so a reply to a task that ended while the gate decided is refused, not lost. A failing test first for each: the gate's promise is held, the task ends, and the reply (or cancel) is refused and writes nothing.
+2. `Task` has no `workflow` and `step`, and `ThreadSummary` neither. `annotate-tasks` returns a map by task id (as `list-thread-workflows` does), and a response at the edge joins the two. The JSON stays byte for byte the same, field order included; the contract's types keep the fields for the page.
+3. Rules to the domain: who is told of a cancel (`knows` in `apply-task-changes`), `waitsOnSubtask` in `settle-task-run`; `overBudget`, `ownBudgetLeft` and `cancelRefusal`, which need one task only, go in the `Task` companion.
+4. Written once: a message is still active (`queued` or `claimed`), in `message/domain`, used by `task-run.ts`, `list-worktrees` and 5b's hold; a thread waits on the human, over the two pending lists; the check for a blank input, asked by `create-task` before the gate and by `Task.create`; `clip` of `task-milestone.ts` and `notice.ts`.
+5. `ApplyTaskChanges` ends a failed task with the same steps as `FailTask`: one of them uses the other, if the order of writes and events stays the same.
+6. `ReadThreadMessages` and `ListThreadMessages`: the ports say which one throws on an empty thread.
+7. `threadGraph()` is given the subagents, `ThreadGraph` is `readonly`, and so are `TaskEvent` and its parts.
+8. `StartTaskRun` and `NotifyTaskCaller` say "Runs inside the caller's transaction." The comment at `message.ts:5` says which kinds are used.
+
+**5b. The other entities** (`src/core/{agent,approval,gate,plugin,schedule,shared,subscription,turn,worktree}`, `src/adapters/out/git/git-workspace.gateway.ts`, their repositories)
+1. `find-worktree-hold`: the reasons, their order and the days of grace are a pure function in `worktree/domain`, given what the use case read. It uses `Task.isFinal`. The query may return a function (written exception); what is read, and when, stays the same. "Still active" of a message comes from 5a: until it is merged, keep one local line and say so in the report.
+2. The two checks of `taskWorkspace` that need the agent alone ("has no default workspace", "does not work in a folder") move to a domain function of the agent, asked first by `resolve-task-workspace`; the gateway only finds the folder's repo top. Same texts, same order.
+3. `rejectedByPerson`: the repository returns the rejected requests and the use case filters with `Approval.rejectedByPerson`. Same order.
+4. `subscribe`: `Subscription` decides what a repeat keeps and takes and where a new subscriber starts; the repository stores the result, in one unit of work.
+5. `TraceSettingsRepository.put` does not validate again. `read-decision-trace`: the repository returns a parsed trace, not JSON text, with the same answer for a broken one.
+6. `Schedule.create` makes every new schedule. `isObject` and `isMapping` are the shared `isRecord`. The grant check of `decide-approval` and `list-approvals` is one function.
+7. `find-run-steps` and `find-workflow` catch the error of a broken folder alone and rethrow the rest; a test for each.
+8. `SubscriberState` and `Notice` are `readonly`. The comment of `core/shared/refused.error.ts` says what it is for now: an MCP tool that refuses bad arguments.
