@@ -24,7 +24,9 @@ Before `serve --sweep-worktrees` is switched on, the sweep must not remove a wor
 
 **A first sweep removes at most 10 per repository**, later ones 100. "First" lasts until the report holds a `removed` line for that repository: a sweep that removed nothing there showed the human nothing to check.
 
-**Removals are marked, repaired and one at a time.** While a folder is removed, a marker `.removing-<folder>.json` in the worktrees folder makes every turn, in any process, refuse it. It holds the writer's pid and start time (boot id and start ticks), so that a reused pid does not look alive; the reader's own pid counts as dead for a folder it is not removing. A marker of a dead process makes the next sweep, or the next turn for that folder, repair the `.git` file and restore missing tracked files, writing over none. A sweep that cuts a removal short and cannot restore the folder, which git still records, leaves the marker naming no writer, for the same repair; a file that is there with other content does not make the restore fail. A sweep takes a SQLite lock, `agentbus-sweep.lock` in the repository's git dir, before it changes that repository; another sweep keeps every item it would push or remove there.
+**Removals are marked, repaired and one at a time.** While a folder is removed, a marker `.removing-<folder>.json` in the worktrees folder makes every turn, in any process, refuse it. It holds the writer's pid and start time (boot id and start ticks), so that a reused pid does not look alive; the reader's own pid counts as dead for a folder it is not removing. A marker of a dead process makes the next sweep, or the next turn for that folder, repair the `.git` file and restore missing tracked files, writing over none. A sweep that cuts a removal short and cannot restore the folder, which git still records, leaves the marker naming no writer, for the same repair. A sweep takes a SQLite lock, `agentbus-sweep.lock` in the repository's git dir, before it changes that repository; another sweep keeps every item it would push or remove there.
+
+**A file is restored whole or not at all.** On a full disk git can leave a file empty or short, and a file that is only there would pass as restored and be committed by the next turn. So the missing files are checked out into a folder `.restore-*` next to the worktree, read back there (as written, or as git would add them, for line endings and filters) and hard linked into place, which never replaces anything and writes no content. `.gitattributes` files come back first. Any error, of the checkout, of that check or of a link, is a failed restore: the marker stays, turns are refused and the sweep reports the folder half removed. The next try starts again from what is missing, so no short file has to be told from a person's edit: a restore leaves none. A file that is there, whatever it holds, is left alone and does not make the restore fail.
 
 ## What each deletion loses and proves
 
@@ -82,6 +84,10 @@ Removals cut short:
 - A server stopped during a removal (systemd signals git too) can leave the folder half deleted. What is missing is tracked, rebuildable or moved aside, and the branch is not yet deleted. Rebuildable files are not restored and the item gets no report line. When git had already deleted the folder or dropped its record, moved files stay in `data/worktree-files/`; with the record left, the sweep keeps the missing folder.
 - A tracked file deleted on purpose and not committed is recreated if a marker is left over.
 - A repair that meets an error while moving back (no permission, a full disk) keeps the marker, and turns of that folder are refused until the move works. One that only finds something already there drops the marker: the files stay in `data/worktree-files/`, which the report line of a sweep that failed to move them names, and a killed removal has no line.
+- A restore also fails, and keeps failing until a person acts, where the filesystem has no hard links, for a file name that is not UTF-8, and where something else stands where a tracked folder was.
+- A restored file is not flushed to disk: a power loss right after a restore can still leave it empty.
+- A restore killed half way leaves its `.restore-*` folder, which sweeps report as not a git worktree. It can be deleted.
+- The server does nothing else while files are being restored.
 - Where `/proc` does not give a start time, a marker whose process id was reused keeps the folder refused.
 - The running git is found by its command line in Linux `/proc` only; elsewhere a repair can run while it still deletes.
 
@@ -95,3 +101,4 @@ Limits and locks:
 - Trust the database alone: it knows nothing of a person or of a process left running.
 - Ignore processes that cannot be inspected: any of them could be using the folder.
 - Keep deleted commits for ever, or as branches: the first only grows, the second brings them back into the sweep and into every branch list.
+- Restore straight into the worktree and check the files afterwards: a short file then stays, and a later try cannot tell it from a person's edit.
