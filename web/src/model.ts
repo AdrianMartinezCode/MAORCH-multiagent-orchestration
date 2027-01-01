@@ -142,6 +142,14 @@ export function reducer(state: UiState, action: Action): UiState {
       const thinking = Object.fromEntries(
         Object.entries(state.thinking).filter(([id]) => !ended.has(id)),
       );
+      // A claimed message is a turn running now: a page loaded in the middle of
+      // it got no `turn_started`.
+      for (const r of action.rows) {
+        if (r.type !== "message" || r.message.status !== "claimed") continue;
+        const { id, to } = r.message;
+        if (to === "human" || to.startsWith("external:")) continue;
+        thinking[id] ??= r.message;
+      }
       const cut = action.rows.length >= LOG_LIMIT;
       const read = withRows(
         { ...state, rows: [], threadOf: {}, loaded: true, cut, thinking },
