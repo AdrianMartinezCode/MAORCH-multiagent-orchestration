@@ -165,3 +165,16 @@ After slice 5. Every text, status and order of checks stays.
 6. **Feedback, small**: `adapters/in/mcp/arguments.ts` refuses with a `DomainError` of feedback's own instead of `RefusedError`, with today's text and kind.
 
 Tests to run: `test/core/memory`, `test/memory*.test.ts`, `test/cli-memory*.test.ts`, `test/agent-route-memory.test.ts`, `test/features/memory*`, `test/core/feedback`, `test/contract`, `test/contract-golden.test.ts`.
+
+## E8 fixes, part C: feedback
+
+Every text, status and order of checks stays.
+
+1. **Entity.** `Feedback`, `FeedbackAction` and `NewFeedback` in `domain/model/feedback.ts` are `readonly`, their arrays too.
+2. **Requests.** `GiveFeedbackRequest`, `ListFeedbackRequest` and `ReactionsRequest` in `adapters/in/http/`: a class with a private constructor, a static `parse` that throws `wrongShape(text)` and a `toCommand` or `toQuery`, as `src/adapters/in/http/task/list-tasks.request.ts` does. Every wrong body keeps its exact text, and the first thing wrong is the one named. The ratings and categories of a body are still checked by the use case, after the checks on the task.
+3. **One repository per file**, in `ports/out/` and in `adapters/out/sqlite/`: feedback, reaction settings, reaction reads. Old comments and unused imports go.
+4. **The view is made in one place.** Five use cases find the triage task and pass it to `feedbackView`. Give them one thing that does it, in the feature, named by the standards; if it is a use case, it has a port in `ports/in/` and is built once.
+
+Leave `adapters/in/mcp/arguments.ts` and `src/features/{memory,plans,plugins,evals}` alone: others are in them.
+
+Tests to run: `test/core/feedback`, `test/features/feedback*`, `test/feedback.test.ts`, `test/features/evals/feedback-hints.test.ts`, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`, `test/layers.test.ts`.
