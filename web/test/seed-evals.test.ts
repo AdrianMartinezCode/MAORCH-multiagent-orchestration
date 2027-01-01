@@ -5,7 +5,8 @@ import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { seedEvals } from "../../scripts/seed-evals.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
-import { calibrationRows } from "../../src/features/evals/app/labels.ts";
+import { GetCalibrationQuery } from "../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
+import { GetCalibrationUseCase } from "../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
 import { ListLabelQueueQuery } from "../../src/features/evals/queries/list-label-queue/list-label-queue.query.ts";
 import { ListLabelQueueUseCase } from "../../src/features/evals/queries/list-label-queue/list-label-queue.use-case.ts";
 
@@ -19,7 +20,10 @@ describe("the evals demo seed", () => {
     const store = new SqliteStore(path);
     seedEvals(store, path);
     // One calibrated judge and one that is not yet, and a queue with disagreements.
-    const rows = calibrationRows({ store: store.evals });
+    const rows = new GetCalibrationUseCase(
+      store.evalLabels,
+      store.judgedItems,
+    ).execute(new GetCalibrationQuery());
     const overall = rows.find((r) => r.rubric === "overall");
     const covers = rows.find((r) => r.rubric === "covers-request");
     expect(overall?.calibrated).toBe(true);

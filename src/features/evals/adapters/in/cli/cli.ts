@@ -1,19 +1,14 @@
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
-import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
-import { scorecardLines, selfMeasuresLines } from "../../../app/render.ts";
-import { readSelfMeasures } from "../../../app/self-measures.ts";
-import { parseSince, scorecardsView } from "../../../app/view.ts";
-import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import {
   SAMPLE_CAP_USD,
   SAMPLE_MAX_ITEMS,
 } from "../../../domain/model/judge-sample.ts";
-import { loadAllCases } from "../../out/fs/all-cases.ts";
-import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { labellingSwitch } from "./change-labelling-settings.cli.ts";
-import { type Ctx, one } from "./flags.cli.ts";
+import type { Ctx } from "./flags.cli.ts";
 import { calibrationCommand } from "./get-calibration.cli.ts";
+import { scorecardCommand } from "./get-scorecards.cli.ts";
+import { selfCommand } from "./get-self-measures.cli.ts";
 import { judgeCommand } from "./judge-sample.cli.ts";
 import { labellingRun } from "./label-item.cli.ts";
 import { runs } from "./list-eval-runs.cli.ts";
@@ -50,7 +45,7 @@ export const EVALS_CLI: CliCommand = {
       (await ctx.taskDeps()).features.evals.judging.judgeSample;
     switch (sub) {
       case "scorecard":
-        return scorecard(ctx, args);
+        return scorecardCommand(ctx, args);
       case "run":
         return startRun(ctx, args);
       case "runs":
@@ -64,7 +59,7 @@ export const EVALS_CLI: CliCommand = {
       case "judge":
         return judgeCommand(ctx, args, await judge());
       case "self":
-        return self(ctx, args);
+        return selfCommand(ctx, args);
       case "report":
         return reportCommand(ctx, args, await ctx.taskDeps());
       case "reports":
@@ -78,74 +73,6 @@ export const EVALS_CLI: CliCommand = {
     }
   },
 };
-
-function scorecard(ctx: Ctx, args: string[]): number {
-  const [target, ...extra] = args;
-  if (extra.length > 0) {
-    throw new UsageError("evals scorecard needs at most one <target>");
-  }
-  const since = ctx.flags.since;
-  if (since !== undefined && typeof since !== "string") {
-    throw new UsageError("--since needs a value");
-  }
-  let view: ReturnType<typeof scorecardsView>;
-  try {
-    const input = scorecardsInput(scorecardSources(ctx), ctx.store.evals);
-    view = scorecardsView(input, {
-      ...(target && { target }),
-      since: parseSince(since, Date.now()),
-    });
-  } catch (e) {
-    if (e instanceof ScorecardsError && e.code === "bad_request") {
-      throw new UsageError(e.message);
-    }
-    throw e;
-  }
-  for (const e of view.errors) {
-    ctx.err(`${e.file}${e.field ? ` ${e.field}` : ""}: ${e.problem}`);
-  }
-  // A named target whose profile is not there has no scorecard to show.
-  if (target && view.scorecards.length === 0) return 1;
-  if (ctx.json) {
-    ctx.out(JSON.stringify(view, null, 2));
-    return 0;
-  }
-  view.scorecards.forEach((card, i) => {
-    if (i > 0) ctx.out("");
-    for (const line of scorecardLines(card)) ctx.out(line);
-  });
-  if (view.scorecards.length === 0) ctx.out("no scorecards");
-  return 0;
-}
-
-function self(ctx: Ctx, args: string[]): number {
-  if (args.length > 0) throw new UsageError("evals self takes no arguments");
-  let since: string | null;
-  try {
-    since = parseSince(one(ctx.flags, "since"), Date.now());
-  } catch (e) {
-    if (e instanceof ScorecardsError) throw new UsageError(e.message);
-    throw e;
-  }
-  const measures = readSelfMeasures(
-    {
-      store: ctx.store.evals,
-      // The registry's plugins too, so their cases are read (E6).
-      cases: () =>
-        loadAllCases(
-          ctx.projectRoot,
-          ctx.listPlugins.execute(new ListPluginsQuery()).plugins,
-        ).cases,
-    },
-    since === null ? {} : { since },
-  );
-  if (ctx.json) {
-    ctx.out(JSON.stringify(measures, null, 2));
-    return 0;
-  }
-  for (const line of selfMeasuresLines(measures)) ctx.out(line);
-  return 0;
-}
 
 /** `evals labelling`: the view, the switch, or one item labelled now (L2). */
 async function labelling(ctx: Ctx, args: string[]): Promise<number> {

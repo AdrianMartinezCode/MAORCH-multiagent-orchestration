@@ -15,8 +15,6 @@ import { SqliteProposalRepository } from "./sqlite-proposal.repository.ts";
 import { SqliteReportRepository } from "./sqlite-report.repository.ts";
 import { SqliteScorecardReader } from "./sqlite-scorecard.reader.ts";
 
-export { SCORECARD_FACTS_SQL } from "./sqlite-scorecard.reader.ts";
-
 /** The nine repositories and readers over one database. */
 export const sqliteEvalsRepository = (
   db: Database.Database,

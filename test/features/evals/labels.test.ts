@@ -17,12 +17,13 @@ import {
   SqliteEvals,
   sqliteEvalsRepository,
 } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { calibrationRows } from "../../../src/features/evals/app/labels.ts";
 import { RecordLabelCommand } from "../../../src/features/evals/commands/record-label/record-label.command.ts";
 import { RecordLabelUseCase } from "../../../src/features/evals/commands/record-label/record-label.use-case.ts";
 import { LabelError } from "../../../src/features/evals/domain/errors/label.error.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import type { RubricRepository } from "../../../src/features/evals/ports/out/rubric.repository.ts";
+import { GetCalibrationQuery } from "../../../src/features/evals/queries/get-calibration/get-calibration.query.ts";
+import { GetCalibrationUseCase } from "../../../src/features/evals/queries/get-calibration/get-calibration.use-case.ts";
 import { ListLabelQueueQuery } from "../../../src/features/evals/queries/list-label-queue/list-label-queue.query.ts";
 import { ListLabelQueueUseCase } from "../../../src/features/evals/queries/list-label-queue/list-label-queue.use-case.ts";
 import { main } from "../../../src/main/cli-main.ts";
@@ -64,6 +65,11 @@ const labelQueue = (_d: LabelDeps, limit?: number) =>
     repos().judgedItems,
     repos().evalTasks,
   ).execute(new ListLabelQueueQuery(limit));
+
+const calibrationRows = (rubric?: string) =>
+  new GetCalibrationUseCase(repos().evalLabels, repos().judgedItems).execute(
+    new GetCalibrationQuery(rubric),
+  );
 
 let db: Db;
 let store: SqliteEvals;
@@ -435,7 +441,7 @@ describe("calibration rows", () => {
       label(id, real, "human", "2026-12-19T10:00:00.000Z");
       judge(store, id, real);
     }
-    const rows = calibrationRows(deps);
+    const rows = calibrationRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       rubric: "overall",
@@ -463,7 +469,7 @@ describe("calibration rows", () => {
     rate(db, d2, "alice", "bad");
     label(tr, "pass", "human", "2026-12-19T10:00:00.000Z");
     label(te, "pass", "human", "2026-12-19T10:00:00.000Z");
-    expect(calibrationRows(deps)[0]).toMatchObject({ n: 2, tp: 1, fp: 1 });
+    expect(calibrationRows()[0]).toMatchObject({ n: 2, tp: 1, fp: 1 });
   });
 
   it("gives a version with judged items and no labels an uncalibrated row, and splits versions and models", () => {
@@ -471,7 +477,7 @@ describe("calibration rows", () => {
     judge(store, "t_a", "pass");
     judge(store, "t_a", "pass", { sha: "b".repeat(40) });
     judge(store, "t_a", "pass", { model: "other" });
-    const rows = calibrationRows(deps);
+    const rows = calibrationRows();
     expect(rows).toHaveLength(3);
     for (const r of rows) {
       expect(r).toMatchObject({ n: 0, calibrated: false, reason: "n < 20" });
@@ -483,16 +489,16 @@ describe("calibration rows", () => {
     seedTask(db, id);
     label(id, "pass", "human", "2026-12-19T10:00:00.000Z");
     judge(store, id, "unknown");
-    expect(calibrationRows(deps)[0]).toMatchObject({ n: 0, unknown: 1 });
+    expect(calibrationRows()[0]).toMatchObject({ n: 0, unknown: 1 });
   });
 
   it("narrows to one rubric", () => {
     seedTask(db, "t_a");
     judge(store, "t_a", "pass");
     judge(store, "t_a", "pass", { rubric: "covers-request" });
-    expect(
-      calibrationRows(deps, "covers-request").map((r) => r.rubric),
-    ).toEqual(["covers-request"]);
+    expect(calibrationRows("covers-request").map((r) => r.rubric)).toEqual([
+      "covers-request",
+    ]);
   });
 });
 

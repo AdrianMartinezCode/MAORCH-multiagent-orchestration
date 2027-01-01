@@ -3,8 +3,8 @@
 // use case builds, trimmed, as JSON. The judge reads held-out trials too.
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
-import { judgesEvals } from "../../../app/field.ts";
 import { EvalItemRefusedError } from "../../../domain/errors/eval-item-refused.error.ts";
+import { judgesEvals } from "../../../domain/model/eval-role.ts";
 import { trimItem } from "../../../domain/model/judge.ts";
 import { GetEvalItemQuery } from "../../../queries/get-eval-item/get-eval-item.query.ts";
 

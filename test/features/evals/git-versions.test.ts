@@ -5,10 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  GitVersions,
-  gitVersionsFor,
-} from "../../../src/features/evals/adapters/out/git/git-versions.ts";
+import { GitTargetHistoryReader } from "../../../src/features/evals/adapters/out/git/git-target-history.reader.ts";
 
 let root: string;
 beforeEach(() => {
@@ -41,10 +38,12 @@ function repo() {
   return join(root, "agents", "x");
 }
 
-describe("GitVersions", () => {
+const reader = new GitTargetHistoryReader();
+
+describe("the history of a folder", () => {
   it("lists the commits that touched the folder, newest first", () => {
     const dir = repo();
-    const marks = new GitVersions().commits(dir);
+    const marks = reader.commits(dir);
     expect(marks.map((m) => m.subject)).toEqual(["second on x", "first on x"]);
     for (const m of marks) {
       expect(m.sha).toMatch(/^[0-9a-f]{40}$/);
@@ -55,20 +54,20 @@ describe("GitVersions", () => {
 
   it("keeps only the commits since a date", () => {
     const dir = repo();
-    const marks = new GitVersions().commits(dir, "2026-01-15T00:00:00Z");
+    const marks = reader.commits(dir, "2026-01-15T00:00:00Z");
     expect(marks.map((m) => m.subject)).toEqual(["second on x"]);
   });
 
   it("gives nothing for a folder outside any repo, without throwing", () => {
-    expect(new GitVersions().commits(root)).toEqual([]);
+    expect(reader.commits(root)).toEqual([]);
   });
 
   it("gives nothing for a folder that does not exist", () => {
-    expect(new GitVersions().commits(join(root, "missing"))).toEqual([]);
+    expect(reader.commits(join(root, "missing"))).toEqual([]);
   });
 });
 
-describe("gitVersionsFor", () => {
+describe("the histories of many folders", () => {
   const SINCE = "2026-01-15T00:00:00Z";
 
   function dirs(): string[] {
@@ -81,42 +80,17 @@ describe("gitVersionsFor", () => {
     ["without a since", undefined],
     ["with a since", SINCE],
   ])(
-    "gives the commits of each folder as GitVersions does, %s",
+    "gives the commits of each folder as one read at once does, %s",
     async (_, since) => {
       const all = dirs();
-      const sync = new GitVersions();
-      const prefetched = await gitVersionsFor(all, since);
+      const read = await reader.commitsOf(all, since);
       for (const dir of all) {
-        expect(prefetched.commits(dir, since)).toEqual(
-          sync.commits(dir, since),
-        );
+        expect(read.get(dir)).toEqual(reader.commits(dir, since));
       }
       // The fixture has history for the first two and none for the missing one.
-      expect(
-        prefetched.commits(all[0] as string, since).length,
-      ).toBeGreaterThan(0);
-      expect(prefetched.commits(all[1] as string, since)).toHaveLength(1);
-      expect(prefetched.commits(all[2] as string, since)).toEqual([]);
+      expect(read.get(all[0] as string)?.length).toBeGreaterThan(0);
+      expect(read.get(all[1] as string)).toHaveLength(1);
+      expect(read.get(all[2] as string)).toEqual([]);
     },
   );
-
-  it("falls back to reading git for a since it did not prefetch", async () => {
-    const all = dirs();
-    const prefetched = await gitVersionsFor(all, undefined);
-    expect(prefetched.commits(all[0] as string, SINCE)).toEqual(
-      new GitVersions().commits(all[0] as string, SINCE),
-    );
-    expect(
-      prefetched.commits(all[0] as string, SINCE).map((m) => m.subject),
-    ).toEqual(["second on x"]);
-  });
-
-  it("falls back to reading git for a folder it did not prefetch", async () => {
-    const all = dirs();
-    const prefetched = await gitVersionsFor([all[0] as string], SINCE);
-    expect(prefetched.commits(all[1] as string, SINCE)).toEqual(
-      new GitVersions().commits(all[1] as string, SINCE),
-    );
-    expect(prefetched.commits(all[1] as string, SINCE)).toHaveLength(1);
-  });
 });

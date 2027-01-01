@@ -3,33 +3,28 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import type { FindAgentPort } from "../../../src/core/agent/ports/in/find-agent.port.ts";
+import type { LoadTeamsPort } from "../../../src/core/agent/ports/in/load-teams.port.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
-import {
-  SqliteEvals,
-  sqliteEvalsRepository,
-} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { SAMPLE_TASKS } from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { FindTargetUseCase } from "../../../src/features/evals/queries/find-target/find-target.use-case.ts";
+import { SampleSignalTasksUseCase } from "../../../src/features/evals/queries/sample-signal-tasks/sample-signal-tasks.use-case.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
-let evals: SqliteEvals;
 let seq = 0;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
   seq = 0;
 });
 afterEach(() => db.close());
 
-const tool = (): FeatureTool => {
-  const t = EVALS_TEAM_TOOLS.find((x) => x.name === "sample_tasks");
-  if (!t) throw new Error("no tool sample_tasks");
-  return t;
-};
+const tool = (): FeatureTool => SAMPLE_TASKS;
 const actionOf = (args: Record<string, unknown>) => {
   const made = tool().toAction({ id: "c", name: "sample_tasks", args });
   if ("error" in made) throw new Error(made.error);
@@ -77,19 +72,36 @@ const event = (taskId: string, type: string) =>
     .run(taskId, seq++, type, NOW);
 
 function ctx(): ChainContext {
+  const findTarget = new FindTargetUseCase(
+    {
+      execute: ({ id }: FindAgentQuery) =>
+        (id === "builder" ? { id } : null) as ReturnType<
+          FindAgentPort["execute"]
+        >,
+    },
+    {
+      execute: () =>
+        ({
+          teams: [{ id: "dev", lead: "lead", members: [] }],
+        }) as unknown as ReturnType<LoadTeamsPort["execute"]>,
+    },
+  );
+  const { scorecardFacts } = sqliteEvalsRepository(
+    db,
+    new SqliteDecisionReader(db),
+  );
   return {
     spec: { id: "eval-lead" },
     clock: { now: () => Date.parse(NOW) },
-    store: {
-      tasks: {},
-      ...sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
-      evals,
-    },
-    agents: {
-      find: {
-        execute: ({ id }: FindAgentQuery) => (id === "builder" ? { id } : null),
+    features: {
+      evals: {
+        scorecards: {
+          sampleSignalTasks: new SampleSignalTasksUseCase(
+            findTarget,
+            scorecardFacts,
+          ),
+        },
       },
-      loadTeams: { execute: () => ({ teams: [{ id: "dev" }] }) },
     },
   } as unknown as ChainContext;
 }

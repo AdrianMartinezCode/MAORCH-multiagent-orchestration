@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import "../../../src/features/evals/index.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
   CONCLUDE_RUN,
   LIST_FINDINGS,
@@ -29,14 +28,19 @@ import {
   RUN_EVAL,
 } from "../../../src/features/evals/adapters/in/turn/run.tools.ts";
 import {
-  evalsFacts,
-  RUNS_EVALS,
-  runsEvals,
-} from "../../../src/features/evals/app/field.ts";
+  GET_SCORECARD,
+  GET_SELF_MEASURES,
+  SAMPLE_TASKS,
+} from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
 import { CancelEvalRunUseCase } from "../../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
 import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/eval-run-refused.error.ts";
+import {
+  evalsFacts,
+  RUNS_EVALS,
+  runsEvals,
+} from "../../../src/features/evals/domain/model/eval-role.ts";
 import type { EvalRun } from "../../../src/features/evals/domain/model/eval-run.ts";
 import { evalReportsModule } from "../../../src/features/evals/eval-reports.module.ts";
 import type { EvalRunsUseCases } from "../../../src/features/evals/eval-runs.module.ts";
@@ -54,7 +58,9 @@ const as = (role: string) =>
 const tools = [
   RECORD_FINDING,
   LIST_FINDINGS,
-  ...EVALS_TEAM_TOOLS,
+  GET_SCORECARD,
+  SAMPLE_TASKS,
+  GET_SELF_MEASURES,
   LIST_LABEL_QUEUE,
   GET_CALIBRATION,
   LIST_REPORTS,

@@ -1,5 +1,5 @@
 // The facts a scorecard counts (ADR 0162 §2), read from the core tables and
-// `eval_results`. What the numbers mean is decided in app/scorecard.ts; this
+// `eval_results`. What the numbers mean is decided in domain/model/scorecard.ts; this
 // file only selects and counts.
 import type Database from "better-sqlite3";
 import type {

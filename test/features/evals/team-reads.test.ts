@@ -7,11 +7,15 @@ import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-de
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-task-chain.port.ts";
 import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
   GET_EVAL_RUN,
   GET_TASK_TRACE,
 } from "../../../src/features/evals/adapters/in/turn/run.tools.ts";
+import {
+  GET_SCORECARD,
+  GET_SELF_MEASURES,
+  SAMPLE_TASKS,
+} from "../../../src/features/evals/adapters/in/turn/scorecard.tools.ts";
 import {
   SqliteEvals,
   sqliteEvalsRepository,
@@ -41,9 +45,13 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 const tool = (name: string): FeatureTool => {
-  const t = [GET_EVAL_RUN, GET_TASK_TRACE, ...EVALS_TEAM_TOOLS].find(
-    (x) => x.name === name,
-  );
+  const t = [
+    GET_EVAL_RUN,
+    GET_TASK_TRACE,
+    GET_SCORECARD,
+    SAMPLE_TASKS,
+    GET_SELF_MEASURES,
+  ].find((x) => x.name === name);
   if (!t) throw new Error(`no tool ${name}`);
   return t;
 };

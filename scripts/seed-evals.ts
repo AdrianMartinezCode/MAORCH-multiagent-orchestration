@@ -41,7 +41,6 @@ function seedJudges(
   made: { id: string; agent: string; state: Spec["state"] }[],
   ratings: { id: string; rating: string }[],
 ): void {
-  const evals = store.evals;
   const rated = new Map(ratings.map((r) => [r.id, r.rating]));
   const real = made.filter((m) => m.state !== "canceled");
   const truth = (m: { state: Spec["state"] }) =>
@@ -274,7 +273,6 @@ export function seedEvals(store: SqliteStore, path: string): void {
   // `trial` roll-up. Builder's earlier run fails two trials of add-slugify; its
   // latest run fixes that case and breaks fix-off-by-one, so the grid has a
   // "fixed (was 1 of 3)" and a "broke (was 3 of 3)". Reviewer passes all.
-  const evals = store.evals;
   const run = (
     id: string,
     target: string,
@@ -394,7 +392,7 @@ function seedReports(
     summary: null,
     closedAt: null,
   } as const;
-  const add = (r: Parameters<typeof store.evals.addReport>[0]) =>
+  const add = (r: Parameters<typeof store.evalReports.add>[0]) =>
     store.evalReports.add(r);
   add({
     ...base,
