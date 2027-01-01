@@ -16,9 +16,7 @@ export type ImportPlan = {
 };
 
 /** The named workspaces as absolute paths, each once. */
-export function repoPaths(
-  workspaces: (string | null | undefined)[],
-): string[] {
+export function repoPaths(workspaces: (string | null | undefined)[]): string[] {
   const paths = new Set<string>();
   for (const w of workspaces) if (w) paths.add(resolve(w));
   return [...paths];

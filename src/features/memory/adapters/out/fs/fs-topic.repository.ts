@@ -20,10 +20,7 @@ import {
   type ProjectFolder,
   type Topic,
 } from "../../../domain/model/topic.ts";
-import {
-  LEGACY_TOPIC,
-  sanitizeKey,
-} from "../../../domain/model/topic-name.ts";
+import { LEGACY_TOPIC, sanitizeKey } from "../../../domain/model/topic-name.ts";
 import type { TopicRepository } from "../../../ports/out/topic.repository.ts";
 
 const noteLines = (body: string) =>

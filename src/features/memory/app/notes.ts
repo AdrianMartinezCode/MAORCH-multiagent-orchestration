@@ -15,9 +15,9 @@ import {
   type NoteFilter,
   type NoteOrigin,
   type NoteView,
+  noteId as noteIdOf,
   noteTag,
   noteViews,
-  noteId as noteIdOf,
 } from "../domain/model/note-view.ts";
 import type { MemoryScope } from "../domain/model/topic.ts";
 import type { MemoryChangeRepos } from "../ports/out/note-change.repository.ts";

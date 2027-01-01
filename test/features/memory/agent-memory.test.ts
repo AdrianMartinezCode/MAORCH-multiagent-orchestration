@@ -25,9 +25,7 @@ describe("agent-memory", () => {
         dir: "/m/coder",
         legacy: { ...topic("legacy", ["old"]), readOnly: true },
         role: [topic("alpha", ["a <!-- msg:m1 -->"])],
-        projects: [
-          { key: "app", path: "/r/app", topics: [topic("p", ["x"])] },
-        ],
+        projects: [{ key: "app", path: "/r/app", topics: [topic("p", ["x"])] }],
       }),
     ).toEqual({
       dir: "/m/coder",

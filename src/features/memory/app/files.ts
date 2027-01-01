@@ -5,16 +5,16 @@
 // code makes.
 
 import {
-  addNote as withNote,
-  removeNote as withoutNote,
   noteText,
   type Topic,
+  addNote as withNote,
+  removeNote as withoutNote,
 } from "../domain/model/topic.ts";
 import type { TopicRepository } from "../ports/out/topic.repository.ts";
 
+export { matchingNotes } from "../domain/model/topic.ts";
 export type { Topic };
 export { noteText };
-export { matchingNotes } from "../domain/model/topic.ts";
 
 let current: TopicRepository | undefined;
 

@@ -31,10 +31,7 @@ describe("note-view", () => {
     };
     expect(noteId(spy, "coder", "role", null, "t", "x")).toBe("n_abcdef012345");
     noteId(spy, "coder", "project", "app", "t", "x");
-    expect(seen).toEqual([
-      "coder\0role\0\0t\0x",
-      "coder\0project\0app\0t\0x",
-    ]);
+    expect(seen).toEqual(["coder\0role\0\0t\0x", "coder\0project\0app\0t\0x"]);
   });
 
   it("noteTag is the tag of a trailing msg comment", () => {

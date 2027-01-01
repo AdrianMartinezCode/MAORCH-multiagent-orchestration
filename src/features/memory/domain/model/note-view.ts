@@ -52,9 +52,7 @@ export function noteId(
   topic: string,
   text: string,
 ): string {
-  const hash = digest(
-    [agent, scope, projectKey ?? "", topic, text].join("\0"),
-  );
+  const hash = digest([agent, scope, projectKey ?? "", topic, text].join("\0"));
   return `n_${hash.slice(0, 12)}`;
 }
 

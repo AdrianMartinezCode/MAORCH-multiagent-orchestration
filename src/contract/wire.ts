@@ -16,8 +16,8 @@ export type { TurnMetrics } from "../core/turn/domain/model/turn-metrics.ts";
 
 import type { MemoryView } from "../features/memory/domain/model/agent-memory.ts";
 
-export type { MemoryOverview } from "../features/memory/domain/model/memory-overview.ts";
 export type { MemoryTopicView } from "../features/memory/domain/model/agent-memory.ts";
+export type { MemoryOverview } from "../features/memory/domain/model/memory-overview.ts";
 export type {
   ClaudeIndexEntry,
   ClaudeNote,

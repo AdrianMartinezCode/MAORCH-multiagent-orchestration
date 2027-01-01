@@ -31,7 +31,9 @@ describe("memory-section", () => {
       CLAUDE_MAX,
     ]).toEqual([300, 30, 40, 60, 20]);
     expect(GUIDANCE).toMatch(/^Role notes \(true in any project\)/);
-    expect(PROJECT_OFF).toBe("Project notes are off: this turn has no workspace.");
+    expect(PROJECT_OFF).toBe(
+      "Project notes are off: this turn has no workspace.",
+    );
   });
 
   it("renderMemory says there are no notes, and that project notes are off without a workspace", () => {
@@ -88,7 +90,9 @@ describe("memory-section", () => {
       modified: "2026-02-01T00:00:00.000Z",
       notes: Array.from({ length: INLINE_MAX + 1 }, (_, i) => `n${i}`),
     });
-    const rest = Array.from({ length: INDEX_MAX + 1 }, (_, i) => topic(`t${i}`));
+    const rest = Array.from({ length: INDEX_MAX + 1 }, (_, i) =>
+      topic(`t${i}`),
+    );
     const out = renderMemory({
       legacy: null,
       role: [big, ...rest],
