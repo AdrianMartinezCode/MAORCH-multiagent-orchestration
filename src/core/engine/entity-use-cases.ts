@@ -17,13 +17,9 @@ import type { ListPendingApprovalsPort } from "../approval/ports/in/list-pending
 import type { ListRejectedApprovalsPort } from "../approval/ports/in/list-rejected-approvals.port.ts";
 import type { SettleApprovalPort } from "../approval/ports/in/settle-approval.port.ts";
 import type { ActionKeyFactory } from "../approval/ports/out/action-key.factory.ts";
-import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
 import type { GetThreadContextPort } from "../message/ports/in/get-thread-context.port.ts";
-import type { SendMessagePort } from "../message/ports/in/send-message.port.ts";
 import type { PluginRoot } from "../plugin/domain/model/plugin-root.ts";
 import type { ListPluginsPort } from "../plugin/ports/in/list-plugins.port.ts";
-import type { AskQuestionsPort } from "../question/ports/in/ask-questions.port.ts";
-import type { ApplyTaskChangesPort } from "../task/ports/in/apply-task-changes.port.ts";
 import type { CheckTaskActionPort } from "../task/ports/in/check-task-action.port.ts";
 import type { FindDelegationFactsPort } from "../task/ports/in/find-delegation-facts.port.ts";
 import type { FindTaskChainPort } from "../task/ports/in/find-task-chain.port.ts";
@@ -33,10 +29,7 @@ import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
-import type { SettleTaskRunPort } from "../task/ports/in/settle-task-run.port.ts";
 import type { WorkflowRepository } from "../workflow/ports/out/workflow.repository.ts";
-import type { CommitTurnPort } from "./commit-turn/commit-turn.port.ts";
-import type { ReleaseTurnPort } from "./release-turn/release-turn.port.ts";
 
 /** What entry points and tool calls ask of the approvals (ADR 0206). */
 export type ApprovalUseCases = {
@@ -105,17 +98,3 @@ export type TaskReads = {
 
 /** What the gate is told of a turn's thread, asked of the message entity. */
 export type ThreadContextReads = { getThreadContext: GetThreadContextPort };
-
-/**
- * What a runner that can also write through its tools is given to end a turn:
- * the engine's use case, and the ports a turn's tools ask.
- */
-export type CommitTasks = {
-  sendMessage: SendMessagePort;
-  askQuestions: AskQuestionsPort;
-  applyTaskChanges: ApplyTaskChangesPort;
-  settleTaskRun: SettleTaskRunPort;
-  announceEndedThreads: AnnounceEndedThreadsPort;
-  commitTurn: CommitTurnPort;
-  releaseTurn: ReleaseTurnPort;
-};

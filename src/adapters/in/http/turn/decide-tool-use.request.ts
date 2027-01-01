@@ -2,12 +2,10 @@
 import { z } from "zod";
 import { DecideToolUseCommand } from "../../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
+import { isRecord } from "../../../out/antigravity/tool-map.ts";
 import { wrongShape } from "../error.mapper.ts";
 
 const EXPECTED = "expected a PreToolUse body with tool_name and tool_input";
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const schema = z.object({
   tool_name: z.string(),

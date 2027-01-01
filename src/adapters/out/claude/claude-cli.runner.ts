@@ -1,4 +1,3 @@
-import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
@@ -18,9 +17,9 @@ import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
-import { withTurnContext } from "../../../features/context.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
+import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
 import { promptHashOf } from "../headless/prompt-hash.ts";
 import { resumeNoteFor } from "../headless/resume-note.ts";
@@ -31,7 +30,6 @@ import {
   failTurn,
   releaseOpenTurn,
 } from "../headless/turn-end.ts";
-import { turnWorkdir } from "../headless/workdir.ts";
 import {
   claudeArgs,
   claudeEnv,
@@ -62,13 +60,6 @@ type CliRun = {
   result: ClaudeResult | undefined;
   metrics: TurnMetrics;
   stream: TurnStream;
-};
-
-/** What a turn is run with, read when it starts. */
-type Prepared = {
-  spec: AgentSpec;
-  context: Awaited<ReturnType<typeof contextText>>;
-  workdir: string;
 };
 
 /**
@@ -107,7 +98,12 @@ export class ClaudeCliRunner implements AgentRunner {
     const charge = () =>
       whenFree(this.clock, "charge run", () => stream?.chargeFailed());
     try {
-      const prepared = await this.prepare(message, agent);
+      const prepared = await prepareTurn(
+        message,
+        agent,
+        this.tasks,
+        this.settings.worktreesDir,
+      );
       const { spec, workdir } = prepared;
       turn = this.turns.open({ agent, message, workdir });
       const session = this.sessions.find(spec.id, message.thread);
@@ -127,31 +123,6 @@ export class ClaudeCliRunner implements AgentRunner {
       // Drops held sends of a turn that did not commit; the token stops working.
       if (turn) this.turns.close(turn.token);
     }
-  }
-
-  private async prepare(
-    message: Message,
-    agent: AgentFolderReader,
-  ): Promise<Prepared> {
-    // agent.ts too: its context hook (ADR 0084); a broken one fails the turn.
-    const loaded = await agent.loadWithCode();
-    // The features' context for this turn, such as its project notes (ADR 0132).
-    const spec = withTurnContext(
-      loaded.spec,
-      { tasks: this.tasks },
-      message.thread,
-      agent.memoryRoot,
-      agent.pluginAgentsOf,
-    );
-    const context = await contextText(loaded.code, spec, message);
-    // Per thread for instantiated agents (ADR 0051) and tasks naming a repo (ADR 0073).
-    const workdir = turnWorkdir(
-      this.tasks,
-      spec,
-      message.thread,
-      this.settings.worktreesDir,
-    );
-    return { spec, context, workdir };
   }
 
   private async run(
