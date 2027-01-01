@@ -33,6 +33,8 @@ export type Execution = {
   readonly node: string;
   /** 1 for the node's first execution. */
   readonly number: number;
+  /** The nodes whose arrivals started it; none for the one that began the run. */
+  readonly arrivedFrom: readonly string[];
   readonly state: "running" | "held" | "ended";
   /** Only while `held`. */
   readonly heldFor?: HoldReason;
@@ -65,6 +67,8 @@ export type RunResult = "success" | "failed" | "stopped";
 export type WorkflowRun = {
   readonly graph: Graph;
   readonly parameters: RunValues;
+  /** The parameters that an agent wrote, in the run that started this one. */
+  readonly dataParameters: readonly string[];
   readonly arrivals: readonly Arrival[];
   readonly marks: readonly Mark[];
   /** In the order they started. End nodes have none. */
@@ -80,6 +84,21 @@ export type WorkflowRun = {
 /** The executions that run or are held: both still move. */
 export function activeExecutions(run: WorkflowRun): readonly Execution[] {
   return run.executions.filter((e) => e.state !== "ended");
+}
+
+/** Those that returned: ended, or held with the outputs they gave. */
+export function returnedExecutions(run: WorkflowRun): readonly Execution[] {
+  return run.executions.filter(
+    (e) => e.state === "ended" || e.outputs !== undefined,
+  );
+}
+
+export function outputValue(
+  execution: Execution | undefined,
+  name: string,
+): GraphValue | undefined {
+  const outputs = execution?.outputs;
+  return outputs && Object.hasOwn(outputs, name) ? outputs[name] : undefined;
 }
 
 export function runsOf(run: WorkflowRun, node: string): number {

@@ -5,6 +5,7 @@ import {
   type GraphEdge,
   type GraphLimits,
   type GraphNode,
+  type GraphOutput,
   OWNER,
 } from "../../../src/features/workflows/domain/model/graph.ts";
 import type {
@@ -58,7 +59,14 @@ const ENDS: Readonly<Record<string, RunResult>> = {
 };
 
 type Options = {
-  readonly nodes?: Record<string, { join?: "all" | "some"; maxRuns?: number }>;
+  readonly nodes?: Record<
+    string,
+    {
+      join?: "all" | "some";
+      maxRuns?: number;
+      outputs?: readonly GraphOutput[];
+    }
+  >;
   readonly limits?: GraphLimits;
 };
 
@@ -510,14 +518,18 @@ describe("loops", () => {
     expect(run.ends).toEqual(["gaveUp"]);
   });
 
-  const findings = graph("build review fix ok stuck", [
-    edge("build", "review"),
-    edge("review", "ok", "pass"),
-    loop("review", "fix", 5),
-    edge("review", "stuck", "unchanged", { output: "findings" }),
-    edge("review", OWNER, "exhausted"),
-    edge("fix", "review"),
-  ]);
+  const findings = graph(
+    "build review fix ok stuck",
+    [
+      edge("build", "review"),
+      edge("review", "ok", "pass"),
+      loop("review", "fix", 5),
+      edge("review", "stuck", "unchanged", { output: "findings" }),
+      edge("review", OWNER, "exhausted"),
+      edge("fix", "review"),
+    ],
+    { nodes: { review: { outputs: [{ name: "findings", type: "list" }] } } },
+  );
 
   function twoReviews(first: string[], second: string[]): WorkflowRun {
     let run = done(begin(findings), "build");
@@ -632,15 +644,19 @@ describe("choosing edges", () => {
   });
 
   it("reads the latest outputs of a node in a when", () => {
-    const g = graph("a b empty full", [
-      edge("a", "b"),
-      loop("b", "a"),
-      edge("b", OWNER, "exhausted"),
-      edge("b", "empty", "done", {
-        when: { op: "empty", ref: { node: "a", output: "items" } },
-      }),
-      edge("b", "full", "done", { else: true }),
-    ]);
+    const g = graph(
+      "a b empty full",
+      [
+        edge("a", "b"),
+        loop("b", "a"),
+        edge("b", OWNER, "exhausted"),
+        edge("b", "empty", "done", {
+          when: { op: "empty", ref: { node: "a", output: "items" } },
+        }),
+        edge("b", "full", "done", { else: true }),
+      ],
+      { nodes: { a: { outputs: [{ name: "items", type: "list" }] } } },
+    );
     let run = done(begin(g), "a", "done", { items: ["x"] });
     run = done(run, "b", "fail");
     run = done(done(run, "a", "done", { items: [] }), "b");
@@ -688,7 +704,9 @@ describe("choosing edges", () => {
   });
 
   it("applies nothing when one chosen edge goes to the owner", () => {
-    const g = graph("a b", [edge("a", "b"), edge("a", OWNER)]);
+    const g = graph("a b", [edge("a", "b"), edge("a", OWNER)], {
+      nodes: { a: { outputs: [{ name: "note", type: "text" }] } },
+    });
     const run = done(begin(g), "a", "done", { note: "hi" });
     expect(run.executions).toMatchObject([
       {
@@ -817,7 +835,10 @@ describe("decideNode", () => {
   });
 
   it("refuses outputs for a node that already returned some", () => {
-    const held = done(begin(ask), "a", "done", { verdict: "yes" });
+    const asking = graph("a b c", ask.edges, {
+      nodes: { a: { outputs: [{ name: "verdict", type: "text" }] } },
+    });
+    const held = done(begin(asking), "a", "done", { verdict: "yes" });
     expect(() =>
       decideNode(held, "a", {
         kind: "take",
@@ -838,10 +859,14 @@ describe("decideNode", () => {
       ref: { node: "a", output: "verdict" },
       value: "yes",
     } as const;
-    const g = graph("a b c", [
-      edge("a", "b", "done", { when }),
-      edge("a", "c", "done", { else: true }),
-    ]);
+    const g = graph(
+      "a b c",
+      [
+        edge("a", "b", "done", { when }),
+        edge("a", "c", "done", { else: true }),
+      ],
+      { nodes: { a: { outputs: [{ name: "verdict", type: "text" }] } } },
+    );
     const held = go(failNode(begin(g), "a", "boom"));
     const run = decide(held, "a", {
       kind: "take",

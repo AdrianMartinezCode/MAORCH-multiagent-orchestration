@@ -10,6 +10,7 @@ import {
   withExecution,
 } from "./run.ts";
 import { chooseEdges, takeEdges } from "./run-edges.ts";
+import { outputProblems } from "./run-outputs.ts";
 
 function running(run: WorkflowRun, node: string): Execution {
   const found = activeExecutions(run).find((e) => e.node === node);
@@ -51,8 +52,19 @@ export function finishNode(
 ): WorkflowRun {
   const execution = running(run, node);
   const found = run.graph.nodes.find((n) => n.id === node);
-  if (found?.kind === "end" || !found?.outcomes.includes(outcome)) {
-    throw new InvalidRunStepError(`node ${node} has no outcome ${outcome}`);
+  if (!found || found.kind === "end") {
+    throw new InvalidRunStepError(`node ${node} returns nothing`);
+  }
+  const problems = [
+    ...(found.outcomes.includes(outcome)
+      ? []
+      : [
+          `it has no outcome ${outcome} (use one of: ${found.outcomes.join(", ")})`,
+        ]),
+    ...outputProblems(found, outputs),
+  ];
+  if (problems.length > 0) {
+    throw new InvalidRunStepError(`node ${node}: ${problems.join("; ")}`);
   }
   return close(run, { ...execution, outcome, outputs }, outcome);
 }

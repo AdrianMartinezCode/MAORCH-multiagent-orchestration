@@ -14,6 +14,7 @@ import {
   withExecution,
 } from "./run.ts";
 import { edgesOn, isSpent, takeEdges } from "./run-edges.ts";
+import { outputProblems } from "./run-outputs.ts";
 
 function active(run: WorkflowRun, node: string): Execution {
   const found = activeExecutions(run).find((e) => e.node === node);
@@ -88,8 +89,17 @@ function takeOutcome(
   outputs: RunValues | undefined,
 ): WorkflowRun {
   const { node } = execution;
-  if (outputs && Object.keys(execution.outputs ?? {}).length > 0) {
+  const returned = Object.keys(execution.outputs ?? {}).length > 0;
+  if (outputs && returned) {
     throw new InvalidRunStepError(`node ${node} returned its outputs already`);
+  }
+  const found = run.graph.nodes.find((n) => n.id === node);
+  const problems =
+    found && !returned ? outputProblems(found, outputs ?? {}) : [];
+  if (problems.length > 0) {
+    throw new InvalidRunStepError(
+      `node ${node} needs its outputs with the decision: ${problems.join("; ")}`,
+    );
   }
   // Stored first, so that `when` can read what the owner gave.
   const given = outputs ? { ...execution, outputs } : execution;
@@ -127,7 +137,12 @@ function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
     ...closed,
     executions: [
       ...closed.executions,
-      { node, number: runs + 1, state: "running" },
+      {
+        node,
+        number: runs + 1,
+        arrivedFrom: execution.arrivedFrom,
+        state: "running",
+      },
     ],
   };
 }

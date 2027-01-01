@@ -1,0 +1,87 @@
+// What a node is given when it starts: its inputs and its instructions
+// (docs/plan/workflow-graphs/semantics.md, "Outcomes and outputs" and "Nested
+// workflows"). A `for_each` item will be one more kind of input.
+
+import type { GraphInput, GraphNode, GraphValue } from "./graph.ts";
+import { outputValue, returnedExecutions, type WorkflowRun } from "./run.ts";
+import { fillTemplate, templateReferences } from "./template.ts";
+
+export type InputEntry = {
+  /** The execution of the source it came from, 1 for the first. */
+  readonly round: number;
+  /** Absent when that execution returned nothing. */
+  readonly value?: GraphValue;
+};
+
+/** Data that an agent or a person wrote: never instructions. */
+export type NodeInput =
+  | {
+      readonly name: string;
+      readonly node: string;
+      readonly output: string;
+      readonly rounds: "last" | "all";
+      /** Empty while the source has not returned; at most one with `last`. */
+      readonly entries: readonly InputEntry[];
+    }
+  | {
+      readonly name: string;
+      /** A parameter of the run that is data. */
+      readonly parameter: string;
+      readonly value?: GraphValue;
+    };
+
+function fromNode(
+  run: WorkflowRun,
+  name: string,
+  { node, output, rounds = "last" }: GraphInput,
+): NodeInput {
+  const all = returnedExecutions(run).filter((e) => e.node === node);
+  const entries = (rounds === "all" ? all : all.slice(-1)).map((e) => {
+    const value = outputValue(e, output);
+    return value === undefined
+      ? { round: e.number }
+      : { round: e.number, value };
+  });
+  return { name, node, output, rounds, entries };
+}
+
+/** The data parameters that the instructions of `node` name. */
+function dataNamed(run: WorkflowRun, node: GraphNode): readonly string[] {
+  if (node.kind !== "agent" && node.kind !== "human") return [];
+  return templateReferences(node.instructions).filter((name) =>
+    run.dataParameters.includes(name),
+  );
+}
+
+/** The inputs of a node that starts, and the outputs of an end. */
+export function inputsOf(
+  run: WorkflowRun,
+  node: GraphNode,
+): readonly NodeInput[] {
+  if (node.kind === "end") {
+    return (node.outputs ?? []).map((o) => fromNode(run, o.name, o));
+  }
+  const declared = (node.inputs ?? []).map((i) =>
+    fromNode(run, `${i.node}.${i.output}`, i),
+  );
+  const parameters = dataNamed(run, node).map((name) => {
+    const value = run.parameters[name];
+    return value === undefined
+      ? { name, parameter: name }
+      : { name, parameter: name, value };
+  });
+  return [...declared, ...parameters];
+}
+
+/** The instructions with the parameters in, except those that are data. */
+export function instructionsOf(run: WorkflowRun, node: GraphNode): string {
+  if (node.kind !== "agent" && node.kind !== "human") return "";
+  const places = dataNamed(run, node).map((name) => [
+    name,
+    `see the input \`${name}\``,
+  ]);
+  return fillTemplate(node.instructions, {
+    ...run.parameters,
+    ...Object.fromEntries(places),
+  });
+}
