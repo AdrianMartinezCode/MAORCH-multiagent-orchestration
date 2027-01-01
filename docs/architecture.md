@@ -40,7 +40,7 @@ Requirements:
 | `ports`, `features/*/ports` | `core/domain`, `ports`, own feature's `domain`/`ports` | none |
 | `core/app` | `core/domain`, `ports`, `core/app`, the feature bridge (`features/{registry,types,context}.ts`) | `node:path`, `node:util` |
 | `features/*/app` | the above, its own feature's layers, and the `domain`/`ports`/`app` of features in its `dependsOn` | `node:path`, `node:util` |
-| feature bridge (`features/{registry,types,context}.ts`) | `core/domain`, `ports`, `core/app`, the bridge, `features/list.ts` | none |
+| feature bridge (`features/{registry,types,context}.ts`) | `core/domain`, `ports`, `core/app`, the bridge | none |
 | `adapters/{in,out}/<tech>`, `features/*/adapters` | anything but `main` | their libraries |
 | `contract` | `core/domain`, `ports`, `app` layers, `contract` | none |
 | `sdk` | `core/domain`, `ports`, `contract`, `sdk` | none |

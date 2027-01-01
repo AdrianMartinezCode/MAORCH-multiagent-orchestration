@@ -177,7 +177,6 @@ function entityShape(rest: string): Place | undefined {
 export function classify(file: string): Place {
   if (BRIDGE.has(file)) return { layer: "bridge" };
   if (ADAPTER_BRIDGE.has(file)) return { layer: "adapter-bridge" };
-  if (file === "src/features/list.ts") return { layer: "feature-index" };
   if (file.startsWith("src/core/domain/")) return { layer: "domain" };
   if (file.startsWith("src/core/app/")) return { layer: "app" };
   if (file.startsWith("src/ports/")) return { layer: "ports" };

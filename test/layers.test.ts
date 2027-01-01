@@ -166,7 +166,7 @@ it("classifies paths into layers", () => {
   expect(layer("src/features/registry.ts")).toBe("bridge");
   expect(layer("src/features/adapter-types.ts")).toBe("adapter-bridge");
   expect(layer("src/features/adapter-registry.ts")).toBe("adapter-bridge");
-  expect(layer("src/features/list.ts")).toBe("feature-index");
+  expect(layer("src/main/feature-list.ts")).toBe("main");
   expect(layer("src/features/memory/files.ts")).toBe("unplaced");
   expect(layer("src/ports/store/store.ts")).toBe("ports");
   expect(layer("src/adapters/out/sqlite/rows.ts")).toBe("adapters");
@@ -385,7 +385,6 @@ it("a feature's index imports its own use cases, and no others", () => {
       [own],
       [dep, USE_CASE],
     ],
-    ["src/features/list.ts", "", [], [own, USE_CASE]],
     ["src/main/a.ts", "", [own, dep, USE_CASE], []],
   ]);
 });
@@ -816,7 +815,6 @@ it("a feature's index imports only the features in its dependsOn", () => {
         `${THIRD}/index.ts`,
       ],
     ],
-    ["src/features/list.ts", "", [`${DEMO}/index.ts`, `${THIRD}/index.ts`], []],
   ]);
 });
 
