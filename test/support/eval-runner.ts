@@ -3,7 +3,6 @@
 // store. The use cases are the real ones, waiting for a task included.
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import { Task } from "../../src/core/task/domain/model/task.ts";
-import { ImmediateUnitOfWork } from "../core/fakes/immediate-unit-of-work.ts";
 import { AwaitEvalTaskUseCase } from "../../src/features/evals/commands/await-eval-task/await-eval-task.use-case.ts";
 import { CancelEvalRunCommand } from "../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.command.ts";
 import { CancelEvalRunUseCase } from "../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
@@ -31,6 +30,7 @@ import type { EvalVersionGateway } from "../../src/features/evals/ports/out/eval
 import type { JudgedItemReader } from "../../src/features/evals/ports/out/judged-item.reader.ts";
 import type { TrialWorkspaceGateway } from "../../src/features/evals/ports/out/trial-workspace.gateway.ts";
 import { aTask } from "../core/fakes/a-task.ts";
+import { ImmediateUnitOfWork } from "../core/fakes/immediate-unit-of-work.ts";
 
 export type TaskRequest = {
   target: string;

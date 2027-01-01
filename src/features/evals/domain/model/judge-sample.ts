@@ -60,9 +60,7 @@ function judgeable(
   t: Pick<SampleTask, "agent" | "requestedBy" | "labeller">,
 ): boolean {
   return (
-    t.agent !== JUDGE_AGENT &&
-    !t.labeller &&
-    !isEvalCaller(t.requestedBy ?? "")
+    t.agent !== JUDGE_AGENT && !t.labeller && !isEvalCaller(t.requestedBy ?? "")
   );
 }
 

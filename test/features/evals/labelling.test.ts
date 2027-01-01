@@ -8,8 +8,8 @@ import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
 import { dispatchable } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
-import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
+import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import { ListLabellingItemsUseCase } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.use-case.ts";
 import { judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
