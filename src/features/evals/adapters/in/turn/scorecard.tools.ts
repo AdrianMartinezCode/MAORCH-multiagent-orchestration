@@ -23,7 +23,6 @@ type EvalRead = {
   op: "scorecard" | "self" | "sample";
   target?: string;
   since?: string;
-  rubric?: string;
   n?: number;
 };
 

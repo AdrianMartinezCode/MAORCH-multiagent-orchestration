@@ -27,12 +27,12 @@ import type { GetCalibrationPort } from "./ports/in/get-calibration.port.ts";
 import type { GetEvalItemPort } from "./ports/in/get-eval-item.port.ts";
 import type { GetLabelItemPort } from "./ports/in/get-label-item.port.ts";
 import type { GetLabelQueueSummaryPort } from "./ports/in/get-label-queue-summary.port.ts";
+import type { IsHeldOutPort } from "./ports/in/is-held-out.port.ts";
 import type { LabelItemPort } from "./ports/in/label-item.port.ts";
 import type { ListLabelQueuePort } from "./ports/in/list-label-queue.port.ts";
 import type { ListLabellingItemsPort } from "./ports/in/list-labelling-items.port.ts";
 import type { RecordLabelPort } from "./ports/in/record-label.port.ts";
 import type { SubmitLabelPort } from "./ports/in/submit-label.port.ts";
-import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
 import type { JudgedItemReader } from "./ports/out/judged-item.reader.ts";
 import type { LabelRepository } from "./ports/out/label.repository.ts";
@@ -71,7 +71,6 @@ export type EvalLabelsModuleDeps = {
   labelJobs: LabelJobRepository;
   judgedItems: JudgedItemReader;
   evalTasks: EvalTaskReader;
-  evalRuns: EvalRunRepository;
   findAgent: FindAgentPort;
   listSubtasks: ListSubtasksPort;
   findTaskChain: FindTaskChainPort;
@@ -84,12 +83,13 @@ export type EvalLabelsModuleDeps = {
   projectRoot: PluginRoot;
 };
 
-/** The use cases of labels and labelling; `getEvalItem` is the judging part's. */
+/** The use cases of labels and labelling; `getEvalItem` and `isHeldOut` are the runs part's. */
 export function evalLabelsModule(
   deps: EvalLabelsModuleDeps,
   getEvalItem: GetEvalItemPort,
+  isHeldOut: IsHeldOutPort,
 ): { labels: LabelUseCases; labelling: LabellingUseCases } {
-  const { evalLabels, labelJobs, judgedItems, evalTasks, evalRuns } = deps;
+  const { evalLabels, labelJobs, judgedItems, evalTasks } = deps;
   const { findAgent, listSubtasks, findTaskChain, applyTaskChanges } = deps;
   const { unitOfWork, ids, clock, projectRoot } = deps;
   const events = deps.events ?? { publish: () => {} };
@@ -98,7 +98,7 @@ export function evalLabelsModule(
   const getTaskLabelItem = new GetTaskLabelItemUseCase(
     findTaskChain,
     getEvalItem,
-    evalRuns,
+    isHeldOut,
   );
   const checkLabelAnswer = new CheckLabelAnswerUseCase(
     getTaskLabelItem,
@@ -115,7 +115,7 @@ export function evalLabelsModule(
     rubrics,
     evalTasks,
     findTaskChain,
-    evalRuns,
+    isHeldOut,
     findAgent,
     clock,
   );
@@ -147,7 +147,7 @@ export function evalLabelsModule(
         findTaskChain,
         findAgent,
         evalTasks,
-        evalRuns,
+        isHeldOut,
         worktrees,
       ),
       checkLabelAnswer,
@@ -169,8 +169,7 @@ export function evalLabelsModule(
         evalLabels,
         judgedItems,
         evalTasks,
-        findTaskChain,
-        evalRuns,
+        isHeldOut,
       ),
       getCalibration: new GetCalibrationUseCase(evalLabels, judgedItems),
     },
@@ -179,8 +178,7 @@ export function evalLabelsModule(
       labelItem: new LabelItemUseCase(
         findAgent,
         getEvalItem,
-        findTaskChain,
-        evalRuns,
+        isHeldOut,
         labelJobs,
         listLabellingItems,
         startLabellingTask,

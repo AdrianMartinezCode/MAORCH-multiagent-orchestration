@@ -9,8 +9,10 @@ import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
 import { isLabeller } from "../../domain/model/eval-item.ts";
 import { profileOf } from "../../domain/model/eval-role.ts";
 import {
+  capReached,
+  EMPTY_SAMPLE,
   type ItemPick,
-  judgeUnderCaps,
+  leftForJudge,
   mergePicks,
   periodPicks,
   SAMPLE_MAX_ITEMS,
@@ -18,6 +20,7 @@ import {
   type SampleReport,
   sampleSince,
   stalePicks,
+  withGrade,
 } from "../../domain/model/judge-sample.ts";
 import type { Profile } from "../../domain/model/profile.ts";
 import type { JudgeItemPort } from "../../ports/in/judge-item.port.ts";
@@ -82,11 +85,56 @@ export class JudgeSampleUseCase implements JudgeSamplePort {
             (rubric) => this.rubrics.find(rubric)?.sha ?? null,
           )
         : [];
-    return judgeUnderCaps(
+    return this.judgeAll(
       mergePicks(period, stale),
-      { parallel: this.parallel, maxItems: maxItems ?? SAMPLE_MAX_ITEMS },
-      (pick, leftUsd) => this.judgeOne(pick, leftUsd),
+      maxItems ?? SAMPLE_MAX_ITEMS,
     );
+  }
+
+  /** Judges the picks, up to `parallel` at a time, until a cap forbids one more. */
+  private async judgeAll(
+    picks: readonly ItemPick[],
+    maxItems: number,
+  ): Promise<SampleReport> {
+    let report: SampleReport = { ...EMPTY_SAMPLE };
+    let inflight = 0;
+    let next = 0;
+    let stopped = false;
+    const waiting: (() => void)[] = [];
+    const wake = () => {
+      for (const w of waiting.splice(0)) w();
+    };
+    const worker = async () => {
+      while (!stopped && next < picks.length) {
+        const cap = capReached(report, inflight, maxItems);
+        if (cap !== null) {
+          // A running judge may yet free room: wait for one to answer.
+          if (inflight === 0) {
+            report = { ...report, [cap]: true };
+            stopped = true;
+            wake();
+            return;
+          }
+          await new Promise<void>((resolve) => waiting.push(resolve));
+          continue;
+        }
+        const pick = picks[next++] as ItemPick;
+        inflight++;
+        try {
+          const grade = await this.judgeOne(
+            pick,
+            leftForJudge(report, inflight),
+          );
+          report = withGrade(report, grade);
+        } finally {
+          inflight--;
+          wake();
+        }
+      }
+    };
+    const workers = Math.max(1, Math.floor(this.parallel));
+    await Promise.all(Array.from({ length: workers }, worker));
+    return report;
   }
 
   private async judgeOne({ task, rubric, dim }: ItemPick, leftUsd: number) {

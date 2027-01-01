@@ -75,10 +75,7 @@ import { questionModule } from "./question.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
-import {
-  type TaskLifecycleModule,
-  taskLifecycleModule,
-} from "./task-lifecycle.module.ts";
+import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
 

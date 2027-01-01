@@ -4,18 +4,18 @@ import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { HeldOutTaskError } from "../../domain/errors/held-out-task.error.ts";
 import { TraceOffsetError } from "../../domain/errors/trace-offset.error.ts";
-import { heldOut } from "../../domain/model/held-out.ts";
 import { traceText } from "../../domain/model/task-trace.ts";
 import type { GetTaskTracePort } from "../../ports/in/get-task-trace.port.ts";
-import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
+import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
+import { IsHeldOutQuery } from "../is-held-out/is-held-out.query.ts";
 import type { GetTaskTraceQuery } from "./get-task-trace.query.ts";
 
 export class GetTaskTraceUseCase implements GetTaskTracePort {
   constructor(
     private readonly findTaskChain: FindTaskChainPort,
     private readonly evalTasks: Pick<EvalTaskReader, "trajectory">,
-    private readonly evalRuns: Pick<EvalRunRepository, "get">,
+    private readonly isHeldOut: IsHeldOutPort,
   ) {}
 
   execute({ taskId, offset }: GetTaskTraceQuery): string | null {
@@ -23,7 +23,7 @@ export class GetTaskTraceUseCase implements GetTaskTracePort {
     const chain = this.findTaskChain.execute(new FindTaskChainQuery(taskId));
     const task = chain[0];
     if (!task) return null;
-    if (heldOut(chain, (id) => this.evalRuns.get(id)?.suite ?? null)) {
+    if (this.isHeldOut.execute(new IsHeldOutQuery(taskId))) {
       throw new HeldOutTaskError(taskId);
     }
     const read = traceText(

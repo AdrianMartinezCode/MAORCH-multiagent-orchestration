@@ -5,6 +5,7 @@ import type { ListPluginsPort } from "../../../../core/plugin/ports/in/list-plug
 import { ListPluginsQuery } from "../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { EvalRunRefusedError } from "../../domain/errors/eval-run-refused.error.ts";
 import type { EvalCase } from "../../domain/model/case.ts";
 import { type RunReport, runEndMessage } from "../../domain/model/run-end.ts";
@@ -62,6 +63,7 @@ export class StartEvalRunUseCase implements StartEvalRunPort {
     private readonly tellRunEnd: TellRunEndPort,
     private readonly clock: Pick<Clock, "now">,
     private readonly ids: Pick<IdGenerator, "shortId">,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute(command: StartEvalRunCommand): StartedEvalRun {
@@ -81,29 +83,32 @@ export class StartEvalRunUseCase implements StartEvalRunPort {
       ? { sha: at.sha, tree: at.tree, dirty: false }
       : this.versions.version(ownerDir);
     // The row exists before the first await, so the id is real when it returns.
-    this.evalRuns.create({
-      id: runId,
-      target,
-      suite,
-      kind,
-      trials,
-      createdBy,
-      gitSha: version.sha,
-      dirty: version.dirty,
-      ...(ref !== undefined && { ref }),
-      ...(version.tree != null && { tree: version.tree }),
-      status: "running",
-      costUsd: 0,
-      startedAt: this.now(),
-      endedAt: null,
-      pid: this.process.pid,
-      host: this.process.host,
+    // It commits with the wait: a run that cannot be waited for is not a run.
+    this.unitOfWork.run(() => {
+      this.evalRuns.create({
+        id: runId,
+        target,
+        suite,
+        kind,
+        trials,
+        createdBy,
+        gitSha: version.sha,
+        dirty: version.dirty,
+        ...(ref !== undefined && { ref }),
+        ...(version.tree != null && { tree: version.tree }),
+        status: "running",
+        costUsd: 0,
+        startedAt: this.now(),
+        endedAt: null,
+        pid: this.process.pid,
+        host: this.process.host,
+      });
+      // Until its end is told, the starter's task stays open (ADR 0198).
+      if (replyThread !== undefined) {
+        this.evalRuns.addWait({ runId, thread: replyThread, agent: createdBy });
+      }
     });
     this.registry.add(runId);
-    // Until its end is told, the starter's task stays open (ADR 0198).
-    if (replyThread !== undefined) {
-      this.evalRuns.addWait({ runId, thread: replyThread, agent: createdBy });
-    }
     const run: Run = {
       id: runId,
       target,

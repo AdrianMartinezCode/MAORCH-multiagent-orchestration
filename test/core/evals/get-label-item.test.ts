@@ -5,6 +5,7 @@ import type { TrajectoryStep } from "../../../src/features/evals/domain/model/ju
 import { GetLabelItemQuery } from "../../../src/features/evals/queries/get-label-item/get-label-item.query.ts";
 import { GetLabelItemUseCase } from "../../../src/features/evals/queries/get-label-item/get-label-item.use-case.ts";
 import type { GetTaskLabelItemQuery } from "../../../src/features/evals/queries/get-task-label-item/get-task-label-item.query.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeUseCase } from "./fakes.ts";
@@ -29,13 +30,14 @@ function setup(kind?: "instantiated") {
   const held = aHeldOutTask("t_held");
   const judge = aTask({ id: "t_judge", agent: "eval-judge" });
   const branches: [string, string | undefined][] = [];
+  const chains = new FakeChains(judged, child, held, judge);
   const useCase = new GetLabelItemUseCase(
     item,
     new FakeSubtasks({ t_1: [child, held, judge] }),
-    new FakeChains(judged, child, held, judge),
+    chains,
     new FakeAgents([anAgentSpec({ ...(kind && { kind }) })]),
     { trajectory: () => [step, step] },
-    holdoutRuns(),
+    new IsHeldOutUseCase(chains, holdoutRuns()),
     {
       branch: (agent, instance) => {
         branches.push([agent, instance]);

@@ -30,6 +30,7 @@ import type { EvalVersionGateway } from "../../src/features/evals/ports/out/eval
 import type { JudgedItemReader } from "../../src/features/evals/ports/out/judged-item.reader.ts";
 import type { TrialWorkspaceGateway } from "../../src/features/evals/ports/out/trial-workspace.gateway.ts";
 import { aTask } from "../core/fakes/a-task.ts";
+import { ImmediateUnitOfWork } from "../core/fakes/immediate-unit-of-work.ts";
 
 export type TaskRequest = {
   target: string;
@@ -368,6 +369,7 @@ export function startRun(
     { execute: () => {} },
     clock,
     deps.ids,
+    new ImmediateUnitOfWork(),
   );
   const cancel = new CancelEvalRunUseCase(evalRuns, registry, cancelTask);
   try {

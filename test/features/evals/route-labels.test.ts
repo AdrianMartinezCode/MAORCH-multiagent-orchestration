@@ -82,6 +82,17 @@ describe("POST /api/evals/labels", () => {
     expect(store.evalLabels.list()).toEqual([]);
   });
 
+  it("answers a label error with status 400 and only its message in the body", async () => {
+    seedTask(db, "t_a");
+    const res = await post({
+      task_id: "t_a",
+      rubric: "overall",
+      verdict: "maybe",
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "verdict must be pass or fail" });
+  });
+
   it("answers 400 naming the field for a missing field, an unknown task or an unknown rubric", async () => {
     seedTask(db, "t_a");
     const error = async (body: unknown) => {

@@ -7,6 +7,13 @@ export const REPORT_KINDS = [
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export type ReportStatus = "open" | "investigating" | "closed";
+export const REPORT_STATUSES: readonly ReportStatus[] = [
+  "open",
+  "investigating",
+  "closed",
+];
+export const isReportStatus = (v: unknown): v is ReportStatus =>
+  REPORT_STATUSES.some((status) => status === v);
 export const REPORT_VERDICTS = [
   "confirmed",
   "not-reproduced",

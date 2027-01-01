@@ -3,6 +3,7 @@
 // ones per ISO week, picked by the hash of the task id so the pick is stable.
 // Stale pairs (judged, but not at the rubric's version of today) are judged
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
+import { isEvalCaller } from "./eval-caller.ts";
 import { JUDGE_AGENT } from "./eval-item.ts";
 import type { RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
@@ -59,9 +60,7 @@ function judgeable(
   t: Pick<SampleTask, "agent" | "requestedBy" | "labeller">,
 ): boolean {
   return (
-    t.agent !== JUDGE_AGENT &&
-    !t.labeller &&
-    !(t.requestedBy ?? "").startsWith("evals:")
+    t.agent !== JUDGE_AGENT && !t.labeller && !isEvalCaller(t.requestedBy ?? "")
   );
 }
 
@@ -202,73 +201,52 @@ export type SampleReport = {
   limited: boolean;
 };
 
+/** The report of a call that has judged nothing yet. */
+export const EMPTY_SAMPLE: Readonly<SampleReport> = {
+  judged: 0,
+  cached: 0,
+  unknown: 0,
+  costUsd: 0,
+  capped: false,
+  created: 0,
+  limited: false,
+};
+
+// Each judge in flight may still spend its whole budget, so that much counts as
+// spent until it answers.
+const reserved = (report: SampleReport, inflight: number): number =>
+  report.costUsd + inflight * JUDGE_BUDGET_USD;
+
 /**
- * Judges the picks, up to `parallel` at a time. Stops when the judges have spent
- * the cap, counting what the ones still running may spend, or when `maxItems`
- * judge tasks were made, counting the running ones as made. `judge` grades one
- * pick and writes the grade; `leftUsd` is what its judge task may spend.
+ * The cap that forbids a new judge task now, or null: `capped` when the judges
+ * have spent the cap, `limited` when `maxItems` judge tasks were made, both
+ * counting the `inflight` ones still running.
  */
-export async function judgeUnderCaps(
-  picks: readonly ItemPick[],
-  limits: { parallel?: number; maxItems: number },
-  judge: (pick: ItemPick, leftUsd: number) => Promise<JudgeGrade>,
-): Promise<SampleReport> {
-  const report: SampleReport = {
-    judged: 0,
-    cached: 0,
-    unknown: 0,
-    costUsd: 0,
-    capped: false,
-    created: 0,
-    limited: false,
-  };
-  // Each judge in flight may still spend its whole budget, so a new one starts
-  // only while what is spent plus what the running ones may spend is under the cap.
-  const parallel = Math.max(1, Math.floor(limits.parallel ?? 1));
-  let inflight = 0;
-  let next = 0;
-  let stopped = false;
-  const waiting: (() => void)[] = [];
-  const wake = () => {
-    for (const w of waiting.splice(0)) w();
-  };
-  const reserved = () => report.costUsd + inflight * JUDGE_BUDGET_USD;
-  const spentOut = () => reserved() >= SAMPLE_CAP_USD - CAP_EPSILON;
+export function capReached(
+  report: SampleReport,
+  inflight: number,
+  maxItems: number,
+): "capped" | "limited" | null {
+  if (reserved(report, inflight) >= SAMPLE_CAP_USD - CAP_EPSILON) {
+    return "capped";
+  }
   // A running item may yet turn out to need no task (cached, refused).
-  const full = () => report.created + inflight >= limits.maxItems;
-
-  const judgeOne = async (pick: ItemPick) => {
-    const g = await judge(pick, SAMPLE_CAP_USD - reserved() + JUDGE_BUDGET_USD);
-    report.judged++;
-    report.costUsd += g.costUsd;
-    if (g.cached) report.cached++;
-    if (g.created) report.created++;
-    if (g.verdict === "unknown") report.unknown++;
-  };
-
-  const worker = async () => {
-    while (!stopped && next < picks.length) {
-      if (spentOut() || full()) {
-        if (inflight === 0) {
-          if (spentOut()) report.capped = true;
-          else report.limited = true;
-          stopped = true;
-          wake();
-          return;
-        }
-        await new Promise<void>((resolve) => waiting.push(resolve));
-        continue;
-      }
-      const pick = picks[next++] as ItemPick;
-      inflight++;
-      try {
-        await judgeOne(pick);
-      } finally {
-        inflight--;
-        wake();
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: parallel }, worker));
-  return report;
+  return report.created + inflight >= maxItems ? "limited" : null;
 }
+
+/** What a starting judge task may spend; `inflight` counts it too. */
+export const leftForJudge = (report: SampleReport, inflight: number): number =>
+  SAMPLE_CAP_USD - reserved(report, inflight) + JUDGE_BUDGET_USD;
+
+/** The report with one more grade counted. */
+export const withGrade = (
+  report: SampleReport,
+  g: JudgeGrade,
+): SampleReport => ({
+  ...report,
+  judged: report.judged + 1,
+  costUsd: report.costUsd + g.costUsd,
+  cached: report.cached + (g.cached ? 1 : 0),
+  created: report.created + (g.created ? 1 : 0),
+  unknown: report.unknown + (g.verdict === "unknown" ? 1 : 0),
+});

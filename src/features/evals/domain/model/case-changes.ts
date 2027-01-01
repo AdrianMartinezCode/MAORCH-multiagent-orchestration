@@ -69,20 +69,25 @@ const NO_FILE = "000000";
 const named = (paths: readonly string[]) =>
   paths.map((p) => JSON.stringify(p)).join(", ");
 
+/** The refusal of a branch or of what is in it. */
+export const caseRefusal = (why: string): string => `propose_change: ${why}`;
+
 /**
  * What lands must be what was checked, and what the human approves when asked,
  * so the branch's commit is pinned: it must change exactly the listed files,
  * none a symlink or submodule, and each case or rubric file must parse as it
  * stands in that commit. With no approval this is the only guard before ops.
- * `held` is what git said of the branch; `contentError` says why a file does
- * not parse as it stands in a commit, or null.
+ * `held` is what git said of the branch. `toParse` are the files the commit
+ * holds, in the order git gave them: the caller refuses the first that does
+ * not parse.
  */
 export function pinCaseChanges(
   { branch, files }: CaseChanges,
   held: BranchRead,
-  contentError: (commit: string, path: string) => string | null,
-): { caseChanges: CaseChanges & { commit: string } } | { error: string } {
-  const refuse = (why: string) => ({ error: `propose_change: ${why}` });
+):
+  | { caseChanges: CaseChanges & { commit: string }; toParse: string[] }
+  | { error: string } {
+  const refuse = (why: string) => ({ error: caseRefusal(why) });
   if ("error" in held) return refuse(held.error);
   const { commit, changes } = held;
   if (changes.length === 0) {
@@ -110,10 +115,8 @@ export function pinCaseChanges(
       `'files' must be exactly what branch '${branch}' changes; ${wrong}`,
     );
   }
-  for (const { path, newMode } of changes) {
-    if (newMode === NO_FILE) continue;
-    const problem = contentError(commit, path);
-    if (problem !== null) return refuse(problem);
-  }
-  return { caseChanges: { branch, files, commit } };
+  return {
+    caseChanges: { branch, files, commit },
+    toParse: changes.filter((c) => c.newMode !== NO_FILE).map((c) => c.path),
+  };
 }

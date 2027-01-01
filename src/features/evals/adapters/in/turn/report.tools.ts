@@ -11,8 +11,10 @@ import { CloseReportCommand } from "../../../commands/close-report/close-report.
 import { OpenReportCommand } from "../../../commands/open-report/open-report.command.ts";
 import { judgesEvals, runsEvals } from "../../../domain/model/eval-role.ts";
 import {
+  isReportStatus,
   REPORT_KINDS,
   REPORT_SEVERITIES,
+  REPORT_STATUSES,
   REPORT_VERDICTS,
   REPORTS_PER_TASK,
   type ReportCall,
@@ -135,21 +137,12 @@ export const REPORT_BEHAVIOUR: FeatureTool = {
 
 const LIST_REPORTS_DEFAULT = 50;
 const LIST_REPORTS_MAX = 200;
-const REPORT_STATUSES: readonly ReportStatus[] = [
-  "open",
-  "investigating",
-  "closed",
-];
-
-const isStatus = (v: unknown): v is ReportStatus =>
-  (REPORT_STATUSES as readonly unknown[]).includes(v);
-
 /** `list_reports`: an optional target, status and `limit`. */
 function parseListReports(
   args: Record<string, unknown>,
 ): { action: ListReports } | { error: string } {
   const { status, limit, target } = args;
-  if (status !== undefined && !isStatus(status)) {
+  if (status !== undefined && !isReportStatus(status)) {
     return {
       error: `list_reports's 'status' must be one of ${REPORT_STATUSES.join(", ")}`,
     };

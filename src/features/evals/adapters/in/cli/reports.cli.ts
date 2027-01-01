@@ -1,22 +1,15 @@
 // `evals reports`: the inbox, newest first.
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
-import type { CliCommand } from "../../../../adapter-types.ts";
-import type { ReportStatus } from "../../../domain/model/report.ts";
+import {
+  isReportStatus,
+  REPORT_STATUSES,
+} from "../../../domain/model/report.ts";
 import {
   type ReportView,
   reportView,
 } from "../../../domain/model/report-view.ts";
 import { ListReportsQuery } from "../../../queries/list-reports/list-reports.query.ts";
 import { type Ctx, one } from "./flags.cli.ts";
-
-const REPORT_STATUSES: readonly ReportStatus[] = [
-  "open",
-  "investigating",
-  "closed",
-];
-
-const isStatus = (v: string): v is ReportStatus =>
-  (REPORT_STATUSES as readonly string[]).includes(v);
 
 /** One line per report: id, target, kind, status, reporter, the verdict once closed, then what happened. */
 function reportListLines(reports: ReportView[]): string[] {
@@ -43,7 +36,7 @@ export function reportsCommand(ctx: Ctx, args: string[]): number {
   if (args.length > 0) throw new UsageError("evals reports takes no arguments");
   const target = one(ctx.flags, "target");
   const status = one(ctx.flags, "status");
-  if (status !== undefined && !isStatus(status)) {
+  if (status !== undefined && !isReportStatus(status)) {
     throw new UsageError(
       `--status must be one of ${REPORT_STATUSES.join(", ")}, got '${status}'`,
     );

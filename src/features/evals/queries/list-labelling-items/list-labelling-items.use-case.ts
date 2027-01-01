@@ -6,7 +6,6 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { isLabeller } from "../../domain/model/eval-item.ts";
-import { heldOut } from "../../domain/model/held-out.ts";
 import { startOfDay } from "../../domain/model/label-job.ts";
 import {
   type LabellingView,
@@ -15,13 +14,14 @@ import {
   labellingItems,
   labellingPage,
 } from "../../domain/model/labelling-item.ts";
+import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { ListLabellingItemsPort } from "../../ports/in/list-labelling-items.port.ts";
-import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
 import type { JudgedItemReader } from "../../ports/out/judged-item.reader.ts";
 import type { LabelRepository } from "../../ports/out/label.repository.ts";
 import type { LabelJobRepository } from "../../ports/out/label-job.repository.ts";
 import type { RubricRepository } from "../../ports/out/rubric.repository.ts";
+import { IsHeldOutQuery } from "../is-held-out/is-held-out.query.ts";
 import type { ListLabellingItemsQuery } from "./list-labelling-items.query.ts";
 
 const memo = <T>(read: (key: string) => T): ((key: string) => T) => {
@@ -44,7 +44,7 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
     private readonly rubrics: RubricRepository,
     private readonly evalTasks: Pick<EvalTaskReader, "rating">,
     private readonly findTaskChain: FindTaskChainPort,
-    private readonly evalRuns: Pick<EvalRunRepository, "get">,
+    private readonly isHeldOut: IsHeldOutPort,
     private readonly findAgent: FindAgentPort,
     private readonly clock: Pick<Clock, "now">,
   ) {}
@@ -53,7 +53,6 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
     const { rubric, state, limit, offset } = filter;
     const chainOf = (id: string) =>
       this.findTaskChain.execute(new FindTaskChainQuery(id));
-    const suiteOf = (id: string) => this.evalRuns.get(id)?.suite ?? null;
     const all = labellingItems({
       judged: labellable(
         this.judgedItems.items(rubric === undefined ? {} : { rubric }),
@@ -63,7 +62,7 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
       labels: this.labels.list(rubric),
       jobs: this.labelJobs.list(),
       rubricSha: memo((name) => this.rubrics.find(name)?.sha ?? null),
-      heldOut: memo((id) => heldOut(chainOf(id), suiteOf)),
+      heldOut: memo((id) => this.isHeldOut.execute(new IsHeldOutQuery(id))),
       feedback: memo((id) => this.evalTasks.rating(id)),
       cost: (id) => chainOf(id)[0]?.costUsd ?? null,
     });

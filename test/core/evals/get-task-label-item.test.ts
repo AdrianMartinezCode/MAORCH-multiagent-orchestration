@@ -5,6 +5,7 @@ import { LabellingRefusedError } from "../../../src/features/evals/domain/errors
 import type { GetEvalItemQuery } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.query.ts";
 import { GetTaskLabelItemQuery } from "../../../src/features/evals/queries/get-task-label-item/get-task-label-item.query.ts";
 import { GetTaskLabelItemUseCase } from "../../../src/features/evals/queries/get-task-label-item/get-task-label-item.use-case.ts";
+import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeUseCase } from "./fakes.ts";
 import {
@@ -21,10 +22,11 @@ function setup(input: string, judged: Task = aTask()) {
   const getItem = new FakeUseCase<GetEvalItemQuery, ReturnType<typeof anItem>>(
     () => anItem(),
   );
+  const chains = new FakeChains(aTask({ id: "t_label", input }), judged);
   const useCase = new GetTaskLabelItemUseCase(
-    new FakeChains(aTask({ id: "t_label", input }), judged),
+    chains,
     getItem,
-    holdoutRuns(),
+    new IsHeldOutUseCase(chains, holdoutRuns()),
   );
   const get = (labelTaskId: string | null = "t_label") =>
     useCase.execute(new GetTaskLabelItemQuery(labelTaskId));
