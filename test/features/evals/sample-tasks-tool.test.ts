@@ -6,7 +6,10 @@ import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-de
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
@@ -77,7 +80,11 @@ function ctx(): ChainContext {
   return {
     spec: { id: "eval-lead" },
     clock: { now: () => Date.parse(NOW) },
-    store: { tasks: {}, evals },
+    store: {
+      tasks: {},
+      ...sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
+      evals,
+    },
     agents: {
       find: {
         execute: ({ id }: FindAgentQuery) => (id === "builder" ? { id } : null),
