@@ -193,7 +193,7 @@ runtime.register(reviewer, dev);
 - `can_message`, `subscribes` and `route` (the family of the `runner:` kind) also become facts for the logic engine.
 - `capabilities:` opts an agent into shared powers such as a browser, each an MCP server per turn defined in `src/adapters/out/capabilities/` and gated by `capability_allowed/2` (ADR 0100, [guide](guides/capabilities.md)).
 - An optional `agent.ts` (own tools, ADR 0082) and restrict-only `rules/*.pl` per agent (ADR 0083); `agent.ts` hooks and `runner: code` (ADR 0084); per-agent `events.json` (ADR 0085) ([docs/research/agent-packages](research/agent-packages/README.md)).
-- `Agent` is our own class. A provider library only handles model calls (wrapped by `ModelAdapter`). No LangChain, no Claude Agent SDK.
+- `Agent` is our own class. A provider library only handles model calls (wrapped by `ModelGateway`). No LangChain, no Claude Agent SDK.
 - `shared/` (at the project root) holds modules several `agent.ts` files import; shared rules are `rules/*.pl`; shared skills are `shared/skills/<name>/SKILL.md`, listed as `shared:<name>` in `skills:` and loaded as a second plugin (ADR 0127); the dev agents share four on sizing architecture to the project.
 
 ## Components (target)
@@ -259,7 +259,7 @@ status: queued -> claimed -> done   (or failed after N attempts)
 
 - Claimed messages are marked `done` only after the turn is saved; unfinished claims return to `queued` on restart.
 - Delivery is at-least-once; the message id makes handling idempotent.
-- **One writer:** only the server process writes the database. Claude Code, the agentbus MCP server and other processes go through the server API.
+- **One writer of turns:** only the server process claims messages and commits turns. Claude Code, the agentbus MCP server and other processes go through the server API. The CLI commands the human runs (`send`, `cancel`, `approve` and the like) open the same database and write it themselves, in short transactions.
 - **Leases** are deferred: one process owns the queue and `recover()` re-queues claims on start ([ADR 0036](decisions/0036-lease-renewal-deferred.md)); `run` and `serve` lock the database (`<db>.server.pid`) before that, so a second server exits instead of re-queuing the first one's turns ([ADR 0099](decisions/0099-one-server-per-database.md)). Parallel turns in that one process do not change this ([ADR 0050](decisions/0050-parallel-turns.md)).
 - **Repositories and readers** in each entity's `ports/out/` cover all storage, so Postgres would be a new implementation, not a rewrite: `MessageQueue`, `TaskRepository`, `AuditLog`, `TurnReader` and the others. A use case takes only the ones it uses. `src/adapters/out/sqlite/` implements them over one connection, opened in `main/`. What a feature stores is the feature's own: the port in its `ports/out/`, the SQLite class and the migrations in its `adapters/out/sqlite/`, built from the shared database by its registry entry (the `stores` slot).
 - **The page reads the server only through `src/contract/`** (`wire.ts`: type-only re-exports of every type the page reads; `views.ts`: the response shapes the HTTP adapters build). `test/layers.test.ts` fails on any other import from `web/src` into `src/`.
@@ -270,13 +270,13 @@ status: queued -> claimed -> done   (or failed after N attempts)
 | | Provider route | Claude Code route |
 | --- | --- | --- |
 | Used for | Chat, planning, triage, summaries, reviews | Multi-file changes, refactors, features, debugging |
-| Runs as | `ModelAdapter` HTTP call (OpenRouter, Ollama, other OpenAI-compatible) | `claude -p --resume <id> --output-format stream-json` in a worktree |
+| Runs as | `ModelGateway` HTTP call (OpenRouter, Ollama, other OpenAI-compatible) | `claude -p --resume <id> --output-format stream-json` in a worktree |
 | Paid by | Free tiers | User's Claude subscription |
 
 A third route, `antigravity` (`runner: antigravity-cli`, [ADR 0181](decisions/0181-antigravity-cli-runner.md)), runs Google's `agy --print=` in a worktree on the user's own account. Its `PreToolUse` hook calls `POST /gate/antigravity`, the turn fails closed, and no cost is reported ([guide](guides/antigravity-agents.md)). Each turn's run files are in a fresh private `agentbus-agy-*` folder in the OS temp folder, removed when the turn ends; its token counts are summed from the stream's steps.
 
 ```ts
-interface ModelAdapter {
+interface ModelGateway {
   id: string;
   complete(req: TurnRequest): AsyncIterable<TurnEvent>;
   cost(usage: Usage): number;

@@ -240,7 +240,7 @@ export function createApp(deps: AppDeps): Hono {
     tasks: deps.tasks,
     ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
   });
-  // Each feature's routes, with the task service's deps (ADR 0128); the
+  // Each feature's routes, with the task use cases' deps (ADR 0128); the
   // tasks feature's come first (ADR 0138).
   for (const { mount } of adapterRegistry.routes) {
     mount(

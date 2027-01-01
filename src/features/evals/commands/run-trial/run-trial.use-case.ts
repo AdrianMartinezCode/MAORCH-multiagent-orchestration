@@ -235,7 +235,7 @@ export class RunTrialUseCase implements RunTrialPort {
     return commandGrade(dim, command, out);
   }
 
-  /** The trial's task; an error is the reason the task service refused. */
+  /** The trial's task; an error is the reason it was refused. */
   private async makeTask(
     { runId, target, evalCase }: RunTrialCommand,
     workspace: string,

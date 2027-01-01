@@ -24,7 +24,7 @@ src/
     out/<tech>/              sqlite, swipl, claude, openai, git, ...: we call them
   contract/                  response types the page imports
   sdk/                       what agent packages import
-  main/                      builds and connects everything
+  main/                      builds and connects everything, and the process of `serve` and `run`: signals, polling, restart
 ```
 
 - Names are singular: `core/task/`, not `core/tasks/`.

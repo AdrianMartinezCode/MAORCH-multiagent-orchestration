@@ -197,6 +197,8 @@ export function createTaskRoute(app: Hono, createTask: CreateTaskPort) {
 
 One exception, for the database tab alone: it shows raw tables, so there is no rule and no entity behind it. Its port `DbTableReader` and the allow-list of tables are in `core/shared/`, and its route (`adapters/in/http/db-route.ts`) reads the port directly, with no use case. No other route does.
 
+Another exception: `POST /gate/antigravity` catches every error and answers `deny`, because that CLI runs a tool whose hook failed. It also asks one of two use cases: `refuse-tool-use` for a call it cannot map, `decide-tool-use` for the rest.
+
 Errors become statuses in one place:
 
 ```ts
@@ -229,7 +231,7 @@ export function mapErrors(app: Hono) {
 The tools an agent calls inside a turn are entry points that live in the core, in `engine/<entity>-tools/`, because the tool-call chain runs them. So they differ in three ways:
 
 - They parse by hand, and write their schema by hand: zod stays out of the core. An MCP tool for outside sessions with the same name is another tool, with its own texts, so the two schemas are not a copy.
-- They answer with text. A `DomainError` becomes the tool's error text in one place, not in each tool.
+- They answer with text. A `DomainError` becomes the tool's error text in one place, the chain's execute step, not in each tool. The same holds for the tools of a feature.
 - They return the same shapes as the MCP tools. The `Response` of an entity that both use is in `engine/<entity>-tools/<entity>.response.ts`, and the MCP tools import it from there.
 
 ## Dependency injection

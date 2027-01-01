@@ -102,3 +102,25 @@ From the audit of `src/core` at `9c9ba4a8`. Each rule named here is in `docs/sta
 6. `Schedule.create` makes every new schedule. `isObject` and `isMapping` are the shared `isRecord`. The grant check of `decide-approval` and `list-approvals` is one function.
 7. `find-run-steps` and `find-workflow` catch the error of a broken folder alone and rethrow the rest; a test for each.
 8. `SubscriberState` and `Notice` are `readonly`. The comment of `core/shared/refused.error.ts` says what it is for now: an MCP tool that refuses bad arguments.
+
+## Slice 6: what the audit found at the edges and in `main`
+
+From the audit of `engine`, `adapters`, `main` and `features` at `9c9ba4a8`. Behaviour stays the same: statuses, bodies with their field order, texts, exit codes; no golden changes. Slice 5 is merged first.
+
+**6a. The agent routes and the app** (`src/adapters/in/http/agent/`, `src/adapters/in/http/app.ts`, `src/core/agent`, `src/core/engine`)
+1. `GET /api/agents`, `GET /api/agents/:id` and `GET /api/teams` each ask one query, in the entity or the engine as the imports allow (they join teams, approvals, questions, messages, workflows and plugins), and a response shapes its answer. No route reads `WorkflowRepository`: `workflows` leaves `EntityDeps` if nothing else needs it there. The `try`/`catch` of `list-agents.route.ts` goes, its behaviour stays. How often each file is read may go down, never up.
+2. The `runs` and `liveTurns` maps of `createApp` and what feeds them from events become a Registry in `core/engine`, built in `main`. `events` and `turns` are required fields; `createApp` builds no object of ours.
+3. "The plugin of an id is what comes before the dot" is one function in `core/plugin/domain/model/`, used by `team.response.ts`, `workflow-row.response.ts`, `swipl/rules.ts` and `definition-folders.ts`.
+
+**6b. The features' entry points** (`src/features/*/adapters/in/`, the error mapper, three core routes)
+1. No `try`/`catch` in `get-scorecards`, `open-report` and `list-registered-plugins`: the mapper gives the same statuses and bodies.
+2. A request class for `change-labelling-settings`, `record-label`, `open-report`, `list-threads`, `list-subagent-runs` and `wait-for-notices`, as `task/list-tasks.request.ts` does it; today's texts with `wrongShape`, today's defaults and clamps, each with a table test written against the old code first.
+3. A `DomainError` of a feature's turn tool becomes `error: <message>` in one place, the chain's execute step (`engine/tool-call/steps/execute-call.ts`), and where a call is resolved if a tool refuses there. The catches in the tools of evals, feedback, memory, plans and plugins go when they do only that; one that adds its own words stays, and the report names it. What the audit row, the step and the metrics say of such a call stays the same.
+
+**6c. `main` builds, and no more** (`src/main/`, `src/core/schedule`, `src/core/engine/dispatcher.process.ts`, `src/core/agent/domain`)
+1. The loop of `schedule.module.ts` is a command of `core/schedule`, `fire-due-schedules`: same order, same warnings, same count.
+2. The CLI builds the workflow use cases once: `taskDeps` is given them.
+3. "Load the plugin roots, warn once, fall back" is one function, used by the stack and the CLI.
+4. `stackDispatcher` takes the agents from the repository, if its warnings and the moment it reads the folders stay the same; which agents are instantiated, and their task limits, are functions of `core/agent/domain/model/`.
+5. `decide()` of the dispatcher is a use case, `decide-turn`, beside `start-turn` and `deny-turn`: same reads in the same order.
+6. `git-workspace.gateway.ts` exports the class; `main` builds it.

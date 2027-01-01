@@ -1,5 +1,5 @@
 // What a command of the CLI that starts tasks builds on first use: the gate and
-// the task service, beside the modules every command has.
+// the task use cases, beside the modules every command has.
 import { join } from "node:path";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
@@ -26,7 +26,7 @@ import { workflowModule } from "./workflow.module.ts";
 export type StartedTasks = FeatureDeps & { gate: ActionPolicy };
 
 /**
- * The task service and the gate of the database and its registered plugins, for a
+ * The task use cases and the gate of the database and its registered plugins, for a
  * command that starts tasks. The tasks run in a `serve` on the same database.
  */
 export async function taskDeps({
