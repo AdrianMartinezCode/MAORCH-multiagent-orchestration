@@ -52,6 +52,7 @@ The live server runs from the main checkout, which is not updated until the last
 - E4: an out port may return another out port of its entity (a repository of readers). From its review: the layer test refuses a repository, reader or gateway of `adapters/out` anywhere but in `main` and `adapters/out`.
 - E5: a command that waits may carry a `signal`, as a query does. A repository, queue or reader of another entity may wait on the layer test's list while its owner has no use case for it, never in a domain.
 - E6: an entity may keep its own shape of an error answer in `<entity>-error.response.ts`, which the one error mapper (or the CLI's one `catch`) asks. A caller outside a turn asks `authorize-action`, not the tool-call chain.
+- E7: two component kinds, Subscriber (a port that listens to a publisher) and Registry (what is alive in this process, in memory, only in `engine/`). The engine has no command and query folders: each of its use cases is a folder with its command, port and use case. What several adapters of one kind share, such as the headless runners, is plain functions in a folder of `adapters/out/`.
 
 ## Found on the way
 
