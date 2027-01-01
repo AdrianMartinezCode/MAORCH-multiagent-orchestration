@@ -316,7 +316,7 @@ describe("project notes of a worktree", () => {
     ["a separate repo nested inside it", (path: string) => initRepo(path)],
     ["a subfolder of it", (path: string) => folder(path)],
   ])("keeps apart the notes of %s", (_, make) => {
-    const own = join(repo, "data", "evals", "workspaces", "w");
+    const own = join(repo, "data", "nested", "w");
     folder(dirname(own));
     make(own);
     remember(own, "only here");

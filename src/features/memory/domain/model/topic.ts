@@ -25,6 +25,14 @@ export type ProjectFolder = {
 
 const TAG = /\s*<!-- msg:[^>]*-->\s*$/;
 
+/**
+ * Whether the repo at this absolute path has no project memory: an eval trial's
+ * throwaway repo (ADR 0162), by the path `rules/features/tasks.pl` knows it by.
+ * Ask it of a linked worktree's main repo, not of the worktree.
+ */
+export const keepsNoProject = (repo: string) =>
+  repo.includes("/evals/workspaces/");
+
 /** The scope folder; a project scope with no project has none. */
 export function requiredDir(dir: string | null): string {
   if (dir === null) throw new NoProjectError();

@@ -12,6 +12,7 @@ import {
   type MemoryOverview,
   overviewRepos,
 } from "../../domain/model/memory-overview.ts";
+import { keepsNoProject } from "../../domain/model/topic.ts";
 import type { GetAgentMemoryPort } from "../../ports/in/get-agent-memory.port.ts";
 import type { GetMemoryOverviewPort } from "../../ports/in/get-memory-overview.port.ts";
 import type { PersonalNotesReader } from "../../ports/out/personal-notes.reader.ts";
@@ -41,16 +42,21 @@ export class GetMemoryOverviewUseCase implements GetMemoryOverviewPort {
     const tasks = this.listRecentTasks.execute(
       new ListRecentTasksQuery(MANY_TASKS),
     );
-    const views = agents.map((a) => ({
-      id: a.id,
-      view: this.getAgentMemory.execute(
+    const views = agents.map((a) => {
+      const view = this.getAgentMemory.execute(
         new GetAgentMemoryQuery(root, a.id, a.dir),
-      ),
-    }));
-    // A worktree workspace is no project of its own.
-    const repos = knownRepos(tasks, agents).map((workspace) =>
-      this.projectRepos.projectRepo(workspace),
-    );
+      );
+      // Old folders of repos that keep no project memory stay on disk.
+      const projects = view.projects.filter(
+        (p) => p.path === null || !keepsNoProject(resolve(p.path)),
+      );
+      return { id: a.id, view: { ...view, projects } };
+    });
+    // A worktree workspace is no project of its own, and its repo may be one
+    // that keeps no project memory.
+    const repos = knownRepos(tasks, agents)
+      .map((workspace) => this.projectRepos.projectRepo(workspace))
+      .filter((repo) => !keepsNoProject(repo));
     return groupOverview({
       root,
       claudeDir: this.personalNotes.projectsDir,
