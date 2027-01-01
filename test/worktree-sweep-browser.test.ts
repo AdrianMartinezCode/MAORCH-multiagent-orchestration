@@ -23,6 +23,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // A worktree's `data/browser/` (screenshots) moves to the files folder, so that
 // it does not keep the worktree.
@@ -112,7 +113,7 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = () =>
   planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -124,7 +125,7 @@ const plan = () =>
 async function sweep(removeTimeoutMs?: number) {
   return applySweep(
     {
-      store,
+      store: sweepStore(store),
       gh,
       filesDir: files,
       reportPath: join(root, "sweeps.jsonl"),

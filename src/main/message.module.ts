@@ -23,14 +23,17 @@ import type { DismissThreadWaitsPort } from "../core/message/ports/in/dismiss-th
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
 import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
+import type { ListThreadMessagesPort } from "../core/message/ports/in/list-thread-messages.port.ts";
 import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../core/message/ports/out/thread.reader.ts";
 import { CheckThreadBusyUseCase } from "../core/message/queries/check-thread-busy/check-thread-busy.use-case.ts";
 import { CountQueuedMessagesUseCase } from "../core/message/queries/count-queued-messages/count-queued-messages.use-case.ts";
 import { FindMessageUseCase } from "../core/message/queries/find-message/find-message.use-case.ts";
 import { GetThreadContextUseCase } from "../core/message/queries/get-thread-context/get-thread-context.use-case.ts";
+import { ListThreadMessagesUseCase } from "../core/message/queries/list-thread-messages/list-thread-messages.use-case.ts";
 import { DismissQuestionsUseCase } from "../core/question/commands/dismiss-questions/dismiss-questions.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
@@ -65,6 +68,13 @@ export function messageReadsModule(store: Pick<MessageQueue, "get">): {
   findMessage: FindMessagePort;
 } {
   return { findMessage: new FindMessageUseCase(store) };
+}
+
+/** A thread's messages, for what is built without the whole module. */
+export function threadReadsModule(
+  store: Pick<ThreadReader, "threadMessages">,
+): { listThreadMessages: ListThreadMessagesPort } {
+  return { listThreadMessages: new ListThreadMessagesUseCase(store) };
 }
 
 /** What the entry points ask about messages and their threads. */

@@ -74,6 +74,17 @@ export type TaskLifecycleModule = MessageModule & {
   startTaskRun: StartTaskRunPort;
 };
 
+/** The task reads that need only the repository, for what is built without the whole module. */
+export function taskReadsModule(tasks: Store["tasks"]) {
+  return {
+    findThreadTask: new FindThreadTaskUseCase(tasks),
+    findTaskChain: new FindTaskChainUseCase(tasks),
+    listRecentTasks: new ListRecentTasksUseCase(tasks),
+    listSubtasks: new ListSubtasksUseCase(tasks),
+    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+  };
+}
+
 export function taskLifecycleModule({
   store,
   events,
@@ -139,11 +150,7 @@ export function taskLifecycleModule({
       announceEndedThreads,
       taskBranches,
     ),
-    findThreadTask: new FindThreadTaskUseCase(tasks),
-    findTaskChain: new FindTaskChainUseCase(tasks),
-    listRecentTasks: new ListRecentTasksUseCase(tasks),
-    listSubtasks: new ListSubtasksUseCase(tasks),
-    listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(tasks),
+    ...taskReadsModule(tasks),
     listTasks: new ListTasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),

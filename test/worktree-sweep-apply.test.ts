@@ -26,6 +26,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // The apply step of the worktree and branch sweep, removal only
 // (docs/plan/worktree-sweep/spec.md).
@@ -142,7 +143,7 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = (gh: Gh = fakeGh().gh) =>
   planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -153,7 +154,11 @@ const plan = (gh: Gh = fakeGh().gh) =>
 const apply = (
   planned: Awaited<ReturnType<typeof plan>>,
   gh: Gh = fakeGh().gh,
-) => applySweep({ store, gh, filesDir, reportPath, now }, planned);
+) =>
+  applySweep(
+    { store: sweepStore(store), gh, filesDir, reportPath, now },
+    planned,
+  );
 
 const newTask = () =>
   seedTask(store.tasks, {

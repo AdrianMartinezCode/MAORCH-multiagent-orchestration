@@ -45,7 +45,11 @@ import {
 import { featureUseCases } from "./features.ts";
 import { feedbackDryRunModule } from "./feedback-dry-run.module.ts";
 import { gateModule, gateQueriesModule } from "./gate.module.ts";
-import { messageEntries, messageModule } from "./message.module.ts";
+import {
+  messageEntries,
+  messageModule,
+  threadReadsModule,
+} from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule, registryFileFor } from "./plugin-root.module.ts";
 import { type QuestionModule, questionModule } from "./question.module.ts";
@@ -62,8 +66,10 @@ import { taskModule } from "./task.module.ts";
 import {
   type TaskLifecycleModule,
   taskLifecycleModule,
+  taskReadsModule,
 } from "./task-lifecycle.module.ts";
 import { workflowModule } from "./workflow.module.ts";
+import { worktreeModule } from "./worktree.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -540,7 +546,13 @@ async function worktreesCommand(
     if (values.prune) release = lockDatabase(values.db).release;
     store = openReadOnlyStore(values.db);
     const ctx = {
-      store,
+      store: {
+        tasks: store.tasks,
+        ...worktreeModule({
+          ...taskReadsModule(store.tasks),
+          ...threadReadsModule(store),
+        }),
+      },
       ...entitiesOf(values.agents, values.db, io, values.memory),
       out: io.out,
     };

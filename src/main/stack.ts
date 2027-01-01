@@ -68,7 +68,11 @@ import {
   gateQueriesModule,
 } from "./gate.module.ts";
 import { headlessRunnersModule } from "./headless-runners.module.ts";
-import { messageEntries, messageModule } from "./message.module.ts";
+import {
+  messageEntries,
+  messageModule,
+  threadReadsModule,
+} from "./message.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
@@ -81,6 +85,7 @@ import {
 } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
+import { worktreeModule } from "./worktree.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -499,7 +504,10 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ? startSweeps({
         sweep: (signal) =>
           runSweep({
-            store,
+            store: {
+              tasks: store.tasks,
+              ...worktreeModule({ ...tasks, ...threadReadsModule(store) }),
+            },
             specs,
             worktreesDir,
             ...sweep,

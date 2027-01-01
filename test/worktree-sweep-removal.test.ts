@@ -23,6 +23,7 @@ import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // A `git worktree remove` that is cut short or fails half way
 // (docs/plan/worktree-sweep/gaps.md, fix 7).
@@ -121,7 +122,7 @@ const now = () => Date.now() + 30 * DAY;
 /** Plans and applies, with the removal limit of the test when given. */
 async function sweep(removeTimeoutMs?: number) {
   const planned = await planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -130,7 +131,7 @@ async function sweep(removeTimeoutMs?: number) {
   });
   return applySweep(
     {
-      store,
+      store: sweepStore(store),
       gh,
       filesDir: join(root, "files"),
       reportPath: join(root, "sweeps.jsonl"),

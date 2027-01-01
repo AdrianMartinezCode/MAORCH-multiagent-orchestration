@@ -18,6 +18,7 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { folderBlockers } from "../src/core/worktree/domain/model/folder-blockers.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // Files inside a tool cache that ignores itself do not keep a worktree.
 
@@ -127,7 +128,7 @@ describe("planSweep and tool caches", () => {
       JSON.stringify(args[0] === "repo" ? { isPrivate: true } : []);
 
     const planned = await planSweep({
-      store,
+      store: sweepStore(store),
       specs: () => fsProject(agents).agents.all(),
       worktreesDir: trees,
       gh,

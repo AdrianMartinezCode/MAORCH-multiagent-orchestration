@@ -20,6 +20,7 @@ import type { SweepPlan } from "../src/core/worktree/domain/model/sweep-plan.ts"
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { sweepStore } from "./support/worktrees.ts";
 
 // An item built on the commits of a held one: a push of it would publish them
 // too (docs/plan/worktree-sweep/spec.md, "Holds").
@@ -162,7 +163,7 @@ function endHold() {
 
 const plan = (gh: Gh) =>
   planSweep({
-    store,
+    store: sweepStore(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -173,7 +174,7 @@ const plan = (gh: Gh) =>
 const apply = (planned: SweepPlan, gh: Gh) =>
   applySweep(
     {
-      store,
+      store: sweepStore(store),
       gh,
       filesDir: join(root, "files"),
       reportPath: join(root, "report.jsonl"),

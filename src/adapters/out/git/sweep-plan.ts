@@ -8,9 +8,6 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import {
   folderBlockers,
   KEPT_TASK,
@@ -25,7 +22,6 @@ import {
   pushBranch,
 } from "../../../core/worktree/domain/model/instance-name.ts";
 import {
-  fromBugHunt,
   type PushTarget,
   prText,
   scanOutgoing,
@@ -53,8 +49,14 @@ import {
   workspaceBranches,
 } from "../../../core/worktree/domain/model/sweep-plan.ts";
 import { outcomeOf } from "../../../core/worktree/domain/model/tip-outcome.ts";
+import type { HoldOf } from "../../../core/worktree/domain/model/worktree-hold.ts";
+import type { CheckKeptAfterTimeoutPort } from "../../../core/worktree/ports/in/check-kept-after-timeout.port.ts";
+import type { FindHuntOriginPort } from "../../../core/worktree/ports/in/find-hunt-origin.port.ts";
+import type { FindWorktreeHoldPort } from "../../../core/worktree/ports/in/find-worktree-hold.port.ts";
+import { CheckKeptAfterTimeoutQuery } from "../../../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.query.ts";
+import { FindHuntOriginQuery } from "../../../core/worktree/queries/find-hunt-origin/find-hunt-origin.query.ts";
+import { FindWorktreeHoldQuery } from "../../../core/worktree/queries/find-worktree-hold/find-worktree-hold.query.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import { keptAfterTimeout } from "../claude/instances.ts";
 import {
   commitTimes,
   type Gh,
@@ -72,9 +74,16 @@ import {
   unpublishedNames,
 } from "./sweep-facts.ts";
 
-/** What the plan reads from the database. */
-export type SweepStore = Pick<Repositories, "tasks"> &
-  Pick<ThreadReader, "threadMessages">;
+/**
+ * What the plan reads from the database: the tasks, for their folders, and the
+ * questions of `core/worktree` about what holds an item, asked again right
+ * before each change.
+ */
+export type SweepStore = Pick<Repositories, "tasks"> & {
+  findWorktreeHold: FindWorktreeHoldPort;
+  findHuntOrigin: FindHuntOriginPort;
+  checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
+};
 
 export type SweepDeps = {
   store: SweepStore;
@@ -92,11 +101,7 @@ export type SweepDeps = {
   noPr?: ReadonlyMap<string, string>;
 };
 
-const DAY_MS = 86_400_000;
-const KNOWN_GRACE_DAYS = 3;
-const UNKNOWN_GRACE_DAYS = 14;
 const ALL = 1_000_000_000;
-const EVAL_CALLER = "evals:";
 const EVAL_WORKSPACES = `${sep}evals${sep}workspaces${sep}`;
 
 const message = (error: unknown) =>
@@ -154,7 +159,9 @@ async function findItems(
     let status: WorktreeState | null = null;
     let refusal: string | null = null;
     // Also for a branch with no worktree.
-    const blockers = keptAfterTimeout(deps.store, name.thread)
+    const blockers = deps.store.checkKeptAfterTimeout.execute(
+      new CheckKeptAfterTimeoutQuery(name.thread),
+    )
       ? [KEPT_TASK]
       : [];
     if (w && path !== null) {
@@ -213,59 +220,6 @@ export function diskTime(
   );
 }
 
-/** Every task of the tree a task is in, read once per tree. */
-function taskTrees(store: SweepStore) {
-  const trees = new Map<string, Task[]>();
-  return (task: Task): Task[] => {
-    const root = store.tasks.chain(task.id).at(-1) ?? task;
-    let tree = trees.get(root.id);
-    if (!tree) {
-      const seen = new Map([[root.id, root]]);
-      // A Map's iteration also visits what is added while it runs.
-      for (const id of seen.keys()) {
-        for (const child of store.tasks.children(id)) seen.set(child.id, child);
-      }
-      tree = [...seen.values()];
-      trees.set(root.id, tree);
-    }
-    return tree;
-  };
-}
-
-/**
- * Why the item's commits may be a bug hunt's, or null. An origin this database
- * does not know may be one.
- */
-function huntOrigins(store: SweepStore) {
-  const treeOf = taskTrees(store);
-  return ({ agent, thread }: InstanceName): string | null => {
-    const found = "its work is a bug hunt's";
-    if (fromBugHunt({ agent, text: "" })) return found;
-    const id = Task.idOf(thread);
-    if (id) {
-      const task = store.tasks.get(id);
-      if (!task) return "its task is unknown, so it may be a bug hunt's";
-      const hunt = treeOf(task).some((t) =>
-        fromBugHunt({
-          agent: t.agent,
-          team: t.team,
-          requestedBy: t.requestedBy,
-          text: t.input,
-        }),
-      );
-      return hunt ? found : null;
-    }
-    const messages = store.threadMessages(thread);
-    if (messages.length === 0) {
-      return "its thread is unknown, so it may be a bug hunt's";
-    }
-    const hunt = messages.some((m) =>
-      fromBugHunt({ agent: m.from, team: m.team, text: m.body }),
-    );
-    return hunt ? found : null;
-  };
-}
-
 /**
  * Why a commit must not be pushed or given a PR because of a bug hunt, or null.
  * A hunt's reproductions stay off a repository not confirmed private, also in
@@ -276,7 +230,7 @@ export function huntCheck(
   repo: LocalRepo,
   remote: RemoteFacts,
 ) {
-  const originOf = huntOrigins(store);
+  const originOf = store.findHuntOrigin.execute(new FindHuntOriginQuery());
   const kept = "kept off a repository not confirmed private";
   let hunted: Set<string> | undefined;
 
@@ -305,42 +259,6 @@ export function huntCheck(
     return shared
       ? `holds commit ${shared.slice(0, 7)}, which is or may be a bug hunt's: ${kept}`
       : null;
-  };
-}
-
-/** Reads the holds of items; the whole tree of a task counts. */
-export function holds(store: SweepStore, now: number) {
-  const open = store.tasks.list({ allUnfinished: true, limit: 0 });
-  const treeOf = taskTrees(store);
-
-  /** Why nothing of the item may be pushed or removed, or null. */
-  return (name: InstanceName, lastWrite: number): string | null => {
-    const task = store.tasks.ofThread(name.thread);
-    const tree = task ? treeOf(task) : [];
-    const evals = tree.find((t) => t.requestedBy.startsWith(EVAL_CALLER));
-    if (evals) return `its task tree was started by ${evals.requestedBy}`;
-    const busy = tree.find((t) => !FINAL_STATES.includes(t.state));
-    if (busy) return `task ${busy.id} in its tree is ${busy.state}`;
-    const messages = store.threadMessages(name.thread);
-    const waiting = messages.find(
-      (m) => m.status === "queued" || m.status === "claimed",
-    );
-    if (waiting) return `a message in its thread is ${waiting.status}`;
-    // Not as part of a longer name; the branch name ends with the folder's.
-    const folder = name.folder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const named = new RegExp(`(?<![\\w-])${folder}(?![\\w-])`);
-    const naming = open.find((t) =>
-      named.test(`${t.input}\n${t.workspace ?? ""}`),
-    );
-    if (naming) return `open task ${naming.id} names ${name.folder}`;
-    const changed = task
-      ? Math.max(...tree.map((t) => Date.parse(t.updatedAt)))
-      : Math.max(lastWrite, ...messages.map((m) => Date.parse(m.createdAt)));
-    const days = task ? KNOWN_GRACE_DAYS : UNKNOWN_GRACE_DAYS;
-    if (now - changed >= days * DAY_MS) return null;
-    return task
-      ? `its task tree changed less than ${days} days ago`
-      : `its task is unknown to this database and it changed less than ${days} days ago`;
   };
 }
 
@@ -427,7 +345,7 @@ async function planRepo(
   root: string,
   folderRepo: ReadonlyMap<string, string>,
   knownRepos: readonly string[],
-  holdOf: ReturnType<typeof holds>,
+  holdOf: HoldOf,
   agents: readonly AgentId[],
 ): Promise<{ repo: SweepRepo; items: SweepItem[] }> {
   const { commonDir } = repo;
@@ -663,7 +581,9 @@ export async function planSweep(deps: SweepDeps): Promise<SweepPlan> {
   }
   const knownRepos = [...repos].sort();
 
-  const holdOf = holds(deps.store, now);
+  const holdOf = deps.store.findWorktreeHold.execute(
+    new FindWorktreeHoldQuery(now),
+  );
   const agents = deps.specs().map((spec) => spec.id);
   const plan: SweepPlan = {
     repos: [],
