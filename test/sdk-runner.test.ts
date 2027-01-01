@@ -675,6 +675,89 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 });
 
+describe("Agent SDK runner: the turn time limit note", () => {
+  const LIMIT_NOTE =
+    "[runtime] A turn is stopped after 15 minutes, and the task fails on the second stop. Commit each finished piece, and do not start a run that may not finish in time.";
+
+  /** A coder task with one message of `kind` queued in its thread. */
+  function taskMessage(kind: "task" | "reply", budgetUsd?: number) {
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "build it",
+      ...(budgetUsd !== undefined && { budgetUsd }),
+    });
+    if (kind === "reply") moveTask(store.tasks, task.id, "working");
+    const message = enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind,
+      body: "build it",
+      hops: 0,
+    });
+    return { task, message };
+  }
+
+  /** The prompt of the one run that the queued message gets. */
+  async function promptSent(opts: { timeoutMs?: number } = {}) {
+    const { dispatcher, calls } = setup(async function* () {
+      yield init();
+      yield result("Done.");
+    }, opts);
+    await dispatcher.runOnce();
+    expect(calls).toHaveLength(1);
+    const prompt = calls[0]?.prompt ?? "";
+    expect(prompt).toContain("build it");
+    return prompt;
+  }
+
+  it("tells a task's first turn the time limit before the message", async () => {
+    taskMessage("task");
+    const prompt = await promptSent();
+    expect(prompt).toContain(LIMIT_NOTE);
+    expect(prompt.indexOf(LIMIT_NOTE)).toBeLessThan(prompt.indexOf("build it"));
+  });
+
+  it("gives a task with a budget both the budget note and the time limit", async () => {
+    taskMessage("task", 5);
+    const prompt = await promptSent();
+    expect(prompt).toContain("[runtime] This task has $5.00 left to spend");
+    expect(prompt).toContain(LIMIT_NOTE);
+    expect(prompt.indexOf(LIMIT_NOTE)).toBeLessThan(prompt.indexOf("build it"));
+  });
+
+  it("states the configured time limit in minutes", async () => {
+    taskMessage("task");
+    const prompt = await promptSent({ timeoutMs: 20 * 60_000 });
+    expect(prompt).toContain(LIMIT_NOTE.replace("15 minutes", "20 minutes"));
+    expect(prompt).not.toContain("15 minutes");
+  });
+
+  it("does not repeat the time limit on a later turn of the task", async () => {
+    taskMessage("reply");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
+  });
+
+  it("gives a turn resumed after a timeout the resume note only", async () => {
+    const { task, message } = taskMessage("task");
+    store.tasks.append(task.id, "run.timeout", {
+      messageId: message.id,
+      agent: "coder",
+      error: "claude timed out after 900000 ms",
+      count: 1,
+    });
+    const prompt = await promptSent();
+    expect(prompt).toContain("Your last turn was stopped after");
+    expect(prompt).not.toContain("A turn is stopped after");
+  });
+
+  it("does not tell a message outside a task about the time limit", async () => {
+    send("build it");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
+  });
+});
+
 describe("runner kinds", () => {
   it("sends each turn to the runner its agent.md names, read every turn", async () => {
     const used: string[] = [];
