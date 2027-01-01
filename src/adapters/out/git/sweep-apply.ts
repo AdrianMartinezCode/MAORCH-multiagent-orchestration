@@ -22,11 +22,13 @@ import {
   type Gh,
   git,
   type LocalRepo,
+  type RemoteFacts,
   readRemote,
   readRepo,
   readTips,
   readWorktree,
   repoOf,
+  unpublishedCommits,
   type WorktreeState,
 } from "./sweep-facts.ts";
 import {
@@ -38,12 +40,14 @@ import {
   MAX_OPEN_SWEEP_PRS,
   movedAside,
   outcomeOf,
+  ownBranches,
   pullRequestFor,
   type SweepItem,
   type SweepPlan,
   type SweepStore,
   type SweepTip,
   scannedPush,
+  workspaceBranches,
 } from "./sweep-plan.ts";
 import { markRemoving } from "./worktree.ts";
 
@@ -106,10 +110,6 @@ const message = (error: unknown) =>
 
 const kept = (reason: string): Result => ({ action: "kept", reason });
 
-/** The human's own branches, whose holding a commit keeps it. */
-const ownBranches = (repo: LocalRepo, agents: readonly AgentId[]) =>
-  repo.branches.filter((b) => !agentbusBranch(b.name, agents));
-
 /** The name of an item: of its folder, or of a loose branch with none. */
 const nameOf = (item: SweepItem, agents: readonly AgentId[]) =>
   parseWorktreeFolder(item.folder) ??
@@ -155,6 +155,48 @@ function heldNow(
   );
   const held = holds(deps.store, deps.now?.() ?? Date.now())(name, lastWrite);
   return held === null ? null : `held: ${held}`;
+}
+
+/**
+ * Reads which other items have commits that a push of `sha` would publish too.
+ * The returned check says why one of them is held now, or null; like `heldNow`,
+ * it awaits nothing.
+ */
+async function othersHeld(
+  deps: ApplyDeps,
+  { items, agents }: SweepPlan,
+  item: SweepItem,
+  sha: string,
+  dir: string,
+  remote: RemoteFacts,
+  local: LocalRepo,
+): Promise<() => string | null> {
+  const others = items.filter((o) => o !== item && o.repo === dir);
+  const publishedBy = await unpublishedCommits(
+    dir,
+    remote,
+    [sha, ...others.flatMap((o) => o.tips.map((t) => t.sha))],
+    workspaceBranches(local, agents, items),
+  );
+  const pushed = publishedBy(sha);
+  const sharing = others.flatMap((other) => {
+    const name = nameOf(other, agents);
+    return other.tips.flatMap((tip) => {
+      const commit = [...publishedBy(tip.sha)].find((c) => pushed.has(c));
+      return name && commit ? [{ other, name, tip: tip.sha, commit }] : [];
+    });
+  });
+  const times = await commitTimes(dir, [sha, ...sharing.map((s) => s.tip)]);
+  return () => {
+    for (const { other, name, tip, commit } of sharing) {
+      const time = new Map([[tip, times.get(tip) ?? 0]]);
+      const held = heldNow(deps, other, name, dir, time);
+      if (held !== null) {
+        return `holds commit ${commit.slice(0, 7)} of ${other.folder}, which is ${held}`;
+      }
+    }
+    return null;
+  };
 }
 
 /**
@@ -435,8 +477,9 @@ async function publish(
   item: SweepItem,
   sha: string,
   dir: string,
-  { knownRepos, agents }: SweepPlan,
+  plan: SweepPlan,
 ): Promise<Result> {
+  const { knownRepos, agents } = plan;
   const name = nameOf(item, agents);
   if (!name) return kept("not a name the sweep pushes");
   const remote = await readRemote(dir, { gh: deps.gh, fetch: true });
@@ -483,10 +526,13 @@ async function publish(
     return kept("origin pushes to another place than it fetches from");
   }
 
+  const otherHeld = await othersHeld(deps, plan, item, sha, dir, remote, local);
   const changed = changedSince(await readRepo(dir), item, name);
   if (changed !== null) return kept(changed);
   const held = heldNow(deps, item, name, dir, times);
   if (held !== null) return kept(held);
+  const waits = otherHeld();
+  if (waits !== null) return { action: "waiting", reason: waits, sha };
   await git(from.dir, [
     "push",
     "--no-follow-tags",
