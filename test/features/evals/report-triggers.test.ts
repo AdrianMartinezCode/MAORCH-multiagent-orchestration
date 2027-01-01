@@ -13,12 +13,9 @@ import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
-import {
-  REPORT_BEHAVIOUR,
-  REPORTS_PER_TASK,
-  setReportDeps,
-} from "../../../src/features/evals/adapters/in/mcp/reports.ts";
 import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
+import { REPORT_BEHAVIOUR } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import { REPORTS_PER_TASK } from "../../../src/features/evals/domain/model/report.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import {
   dispatcherProcess,
@@ -27,6 +24,7 @@ import {
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { evalsFeatures } from "../../support/evals.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
 import { enqueue } from "../../support/messages.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
@@ -49,17 +47,8 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "report-triggers-"));
   store = new SqliteStore(join(dir, "agents.db"));
   events = [];
-  let n = 0;
-  setReportDeps({
-    store,
-    tasks: taskPorts(store),
-    ...projectDeps(fsProject(AGENTS)),
-    ids: { taskId: () => `t_inv${++n}` },
-    events: { publish: (e: unknown) => void events.push(e) },
-  } as unknown as FeatureDeps);
 });
 afterEach(() => {
-  setReportDeps(null);
   store.close();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -90,6 +79,12 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
       models: { get: () => fake },
       ...hostPorts,
       approvals: approvalApi({ store }),
+      // The runner's own events are not what the tests count.
+      events: {
+        publish: (e) => {
+          if (e.type === "message_queued") events.push(e);
+        },
+      },
       tasks: taskApi({
         store,
         gate,
@@ -294,6 +289,11 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
       clock: systemClock,
       ids: systemIds,
       events: { publish: (e: unknown) => void events.push(e) },
+      features: evalsFeatures({
+        store,
+        project: fsProject(AGENTS),
+        events: { publish: (e: unknown) => void events.push(e) },
+      }),
     }) as unknown as FeatureDeps;
   const call = (
     caller: string,
@@ -424,6 +424,12 @@ describe("the automatic trigger: the daily signal check", () => {
       ids: systemIds,
       events: { publish: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },
+      features: evalsFeatures({
+        store,
+        project: fsProject(AGENTS),
+        clock: { now: () => now },
+        events: { publish: (e: unknown) => void events.push(e) },
+      }),
     }) as unknown as FeatureDeps;
 
   it("opens one system report for two bad ratings in a week, and none the second time", () => {

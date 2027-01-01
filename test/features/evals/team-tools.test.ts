@@ -18,7 +18,17 @@ import {
   RUNS_EVALS,
   runsEvals,
 } from "../../../src/features/evals/app/field.ts";
-import { evals } from "../../../src/features/evals/index.ts";
+import {
+  CONCLUDE_RUN,
+  LIST_FINDINGS,
+  RECORD_FINDING,
+} from "../../../src/features/evals/adapters/in/turn/finding.tools.ts";
+import { PROPOSE_CHANGE } from "../../../src/features/evals/adapters/in/turn/proposal.tools.ts";
+import {
+  CLOSE_REPORT,
+  LIST_REPORTS,
+} from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import { evals, evalsModule } from "../../../src/features/evals/index.ts";
 import type {
   FeatureAction,
   FeatureTool,
@@ -28,7 +38,23 @@ import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 const base = { id: "eval-lead" } as AgentSpec;
 const as = (role: string) =>
   ({ ...base, runsEvals: role }) as unknown as AgentSpec;
-const tools = [...EVALS_TEAM_TOOLS, RUN_EVAL, CANCEL_EVAL_RUN];
+const tools = [
+  RECORD_FINDING,
+  LIST_FINDINGS,
+  ...EVALS_TEAM_TOOLS,
+  LIST_REPORTS,
+  CLOSE_REPORT,
+  CONCLUDE_RUN,
+  PROPOSE_CHANGE,
+  RUN_EVAL,
+  CANCEL_EVAL_RUN,
+];
+/** The evals use cases over the fakes a test gives. */
+const featuresOf = (deps: Record<string, unknown>) => ({
+  evals: evalsModule(
+    deps as unknown as Parameters<typeof evalsModule>[0],
+  ),
+});
 const tool = (name: string): FeatureTool => {
   const t = tools.find((x) => x.name === name);
   if (!t) throw new Error(`no tool ${name}`);
@@ -327,13 +353,13 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       "agents/builder/evals/regression/a.md": GOOD_CASE,
     });
     const made = propose.prepare?.(actionOf("propose_change", caseOnly), {
-      agents: {
+      features: featuresOf({
+        store: { evalRuns: { get: () => null } },
+        findAgent: { execute: () => null },
         loadTeams: { execute: () => ({ teams: [] }) },
-        find: { execute: () => null },
-      },
-      projectRoot: { definitionsDir: repo.dir },
-      store: { evalRuns: { get: () => null } },
-      approvals: { listRejected: { execute: () => [] } },
+        listRejectedApprovals: { execute: () => [] },
+        definitionsDir: repo.dir,
+      }),
     } as unknown as ChainContext);
     repo.remove();
     if (!made || "error" in made) throw new Error("not prepared");
@@ -349,9 +375,13 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       spec: { id: "eval-lead" },
       trigger: { thread: "task:t_9", id: "m_1" },
       // No proposal is recorded; the commit has no landing task yet.
-      store: { evalProposals: {}, tasks: { get: () => undefined } },
-      ids: { uuid: () => "u_1", taskId: () => "t_1" },
-      clock: { now: () => 0 },
+      features: featuresOf({
+        store: { evalProposals: {} },
+        findAgent: { execute: () => null },
+        findTaskChain: { execute: () => [] },
+        ids: { uuid: () => "u_1", taskId: () => "t_1" },
+        clock: { now: () => 0 },
+      }),
       taskOps,
     } as unknown as ChainContext;
     const action = {

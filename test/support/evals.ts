@@ -1,0 +1,39 @@
+// The evals use cases over a test's store, as `main` builds them, for a test
+// that makes its deps by hand.
+import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { Clock } from "../../src/core/shared/clock.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
+import { evalsModule } from "../../src/features/evals/index.ts";
+import { systemClock } from "../clock.ts";
+import { hostPorts } from "../ports.ts";
+import { projectDeps, type TestProject } from "./agents.ts";
+import { taskPorts } from "./tasks.ts";
+
+export const evalsFeatures = ({
+  store,
+  project,
+  clock = systemClock,
+  events,
+}: {
+  store: SqliteStore;
+  project: TestProject;
+  clock?: Pick<Clock, "now">;
+  events?: EventPublisher;
+}) => {
+  const { agents, projectRoot } = projectDeps(project);
+  return {
+    evals: evalsModule({
+      store,
+      findAgent: agents.find,
+      loadTeams: agents.loadTeams,
+      listRejectedApprovals: { execute: () => [] },
+      applyTaskChanges: taskPorts(store).applyTaskChanges,
+      findTaskChain: new FindTaskChainUseCase(store.tasks),
+      definitionsDir: projectRoot.definitionsDir,
+      ids: hostPorts.ids,
+      clock,
+      events,
+    }),
+  };
+};

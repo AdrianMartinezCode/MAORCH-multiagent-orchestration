@@ -47,7 +47,6 @@ import {
   setLabelDeps,
 } from "./adapters/in/mcp/label-tools.ts";
 import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
-import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/in/mcp/reports.ts";
 import {
   CANCEL_EVAL_RUN,
   RUN_EVAL,
@@ -62,6 +61,17 @@ import {
 } from "./adapters/in/server/recover.ts";
 import { startLabelling } from "./adapters/in/timer/labelling.ts";
 import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
+import {
+  CONCLUDE_RUN,
+  LIST_FINDINGS,
+  RECORD_FINDING,
+} from "./adapters/in/turn/finding.tools.ts";
+import { PROPOSE_CHANGE } from "./adapters/in/turn/proposal.tools.ts";
+import {
+  CLOSE_REPORT,
+  LIST_REPORTS,
+  REPORT_BEHAVIOUR,
+} from "./adapters/in/turn/report.tools.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
@@ -205,7 +215,15 @@ export const evals = defineFeature({
   tools: [
     ...EVALS_TOOLS,
     GET_EVAL_ITEM,
-    ...EVALS_TEAM_TOOLS,
+    RECORD_FINDING,
+    LIST_FINDINGS,
+    // get_scorecard to list_label_queue, then get_calibration and get_self_measures.
+    ...EVALS_TEAM_TOOLS.slice(0, 6),
+    LIST_REPORTS,
+    CLOSE_REPORT,
+    ...EVALS_TEAM_TOOLS.slice(6),
+    CONCLUDE_RUN,
+    PROPOSE_CHANGE,
     RUN_EVAL,
     CANCEL_EVAL_RUN,
     REPORT_BEHAVIOUR,
@@ -248,8 +266,6 @@ export const evals = defineFeature({
     tellLostRuns(deps);
     // `run_eval` starts runs from a turn, which has no task service of its own.
     setRunStarter(runStarterFor(deps));
-    // `report_behaviour` and `close_report` start investigations and tell reporters the same way.
-    setReportDeps(deps);
     // `submit_label` writes a label and ends its job in one transaction of the server's store.
     setLabelDeps(deps);
     // The daily signal check opens reports for what the scorecards and runs show (ADR 0173 §8).
