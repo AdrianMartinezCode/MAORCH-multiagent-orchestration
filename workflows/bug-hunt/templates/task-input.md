@@ -12,9 +12,9 @@ Fill `<commands>` from the repo's commands in `map.md`, keeping only those in th
 
 | Agent | Also |
 |---|---|
-| `verifier`, `bug-crawler`, `reviewer` | `pnpm check`, `pnpm lint`, `npm run lint` |
-| `debugger` | `pnpm check`, `pnpm exec tsc`, `go build` |
-| `builder` | `pnpm check`, `pnpm lint`, `npm run lint`, `pnpm typecheck`, `npm run build`, `go build`, `go vet`, `cargo build`, `cargo check`, `pip install`, `.venv/bin/pip install` |
+| `verifier`, `bug-crawler`, `reviewer` | `pnpm check`, `pnpm check:docs`, `pnpm lint`, `npm run lint` |
+| `debugger` | `pnpm check`, `pnpm check:docs`, `pnpm exec tsc`, `go build` |
+| `builder` | `pnpm check`, `pnpm check:docs`, `pnpm lint`, `npm run lint`, `pnpm typecheck`, `npm run build`, `go build`, `go vet`, `cargo build`, `cargo check`, `pip install`, `.venv/bin/pip install` |
 | `ux-evaluator` (no tests) | `pnpm build:web`, `npm run build` |
 | `scout` (reads only) | `git log`, `git show`, `git grep`, `git ls-files` |
 

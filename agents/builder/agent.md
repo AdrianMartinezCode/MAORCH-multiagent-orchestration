@@ -38,6 +38,7 @@ bash:
   - pnpm build:web
   - pnpm format
   - pnpm check
+  - pnpm check:docs
   - pnpm lint
   - pnpm typecheck
   - pnpm vitest
