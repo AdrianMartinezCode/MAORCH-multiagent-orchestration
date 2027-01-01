@@ -14,12 +14,15 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
-import { LEGACY_TOPIC, sanitizeKey } from "../../../app/names.ts";
 import {
   legacyLines,
   type ProjectFolder,
   type Topic,
 } from "../../../domain/model/topic.ts";
+import {
+  LEGACY_TOPIC,
+  sanitizeKey,
+} from "../../../domain/model/topic-name.ts";
 import type { TopicRepository } from "../../../ports/out/topic.repository.ts";
 
 const noteLines = (body: string) =>
