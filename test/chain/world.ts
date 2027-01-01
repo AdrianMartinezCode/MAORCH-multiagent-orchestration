@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toPreToolUseReply } from "../../src/adapters/out/claude/pre-tool-use.mapper.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
@@ -211,6 +212,7 @@ export class World {
       }),
       ids: systemIds,
       clock: systemClock,
+      toolOffers: new RegistryToolOfferReader(this.store),
       approvals: approvalApi({ store: this.store }),
       audit: (e) => audit.push(e),
       outgoing: [],

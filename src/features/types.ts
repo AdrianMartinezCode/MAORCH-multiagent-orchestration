@@ -63,6 +63,15 @@ export type FeatureTool = {
   inputSchema: Record<string, unknown>;
   /** Whether this agent sees the tool; all agents when unset. */
   offered?: (spec: AgentSpec) => boolean;
+  /**
+   * Whether this turn sees the tool, read when its tools are listed and again
+   * when one is called; every turn when unset. A tool it keeps out of a turn
+   * is unknown there. It narrows `offered`, it never widens it.
+   */
+  offeredIn?: (
+    repositories: FeatureRepositories,
+    turn: { agent: string; thread: string },
+  ) => boolean;
   /** Reads or writes memory notes: never offered to a memoryless agent. */
   memory?: true;
   toAction: (call: ToolCall) => { action: FeatureAction } | { error: string };

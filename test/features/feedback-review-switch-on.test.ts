@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
@@ -166,6 +167,7 @@ function propose(fb: string, triage: string) {
       clock: systemClock,
       ...hostPorts,
     }),
+    toolOffers: new RegistryToolOfferReader(h.store),
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },

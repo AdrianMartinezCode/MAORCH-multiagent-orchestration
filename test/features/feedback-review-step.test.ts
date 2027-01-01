@@ -7,6 +7,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
@@ -203,6 +204,7 @@ function propose(
     }),
     ids: systemIds,
     clock: systemClock,
+    toolOffers: new RegistryToolOfferReader(h.store),
     thread: { id: thread, hops: 0, turns: 0 },
     approvals: approvalApi({ store: h.store }),
     audit: (entry) => {

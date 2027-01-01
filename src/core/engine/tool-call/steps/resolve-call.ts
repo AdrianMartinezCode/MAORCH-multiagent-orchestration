@@ -1,5 +1,5 @@
 import { isFeatureAction, registry } from "../../../../features/registry.ts";
-import { toAction } from "../bus-tools.ts";
+import { toAction, unknownTool } from "../bus-tools.ts";
 import type { Interceptor } from "../interceptor.ts";
 import { runCapabilityTool } from "../run-capability-tool.ts";
 import { runCodeTool } from "../run-code-tool.ts";
@@ -29,6 +29,11 @@ export const resolveCall: Interceptor = {
       state.label = { action: `tool:${call.name}`, args: call.args };
       state.handler = () => runCapabilityTool(session, call);
       return next();
+    }
+    // A tool this turn is not offered does not exist for it: no gate, no run.
+    const turn = { agent: ctx.spec.id, thread: ctx.trigger.thread };
+    if (!ctx.toolOffers.isOffered(call.name, turn)) {
+      return stop(state, unknownTool(call.name));
     }
     // Then a feature's tool, found by call name (ADR 0128).
     const feature = registry.tools.get(call.name);

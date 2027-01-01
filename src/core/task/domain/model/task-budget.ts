@@ -29,8 +29,5 @@ export function newTaskBudget(
   ...asked: (number | undefined)[]
 ): number | undefined {
   const held = smallest(cap, facts.budgetLeft);
-  return smallest(
-    held === undefined ? undefined : Math.max(0, held),
-    ...asked,
-  );
+  return smallest(held === undefined ? undefined : Math.max(0, held), ...asked);
 }

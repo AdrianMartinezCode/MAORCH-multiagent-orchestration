@@ -15,6 +15,7 @@ import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
 import type { IdGenerator } from "../../shared/id.generator.ts";
 import type { TaskChange } from "../../task/domain/model/task-change.ts";
+import type { ToolOfferReader } from "../../turn/ports/out/tool-offer.reader.ts";
 import type {
   ApprovalUseCases,
   EntityDeps,
@@ -51,6 +52,8 @@ export type ToolCallContext = {
   questions: NewQuestion[];
   /** Task changes, held like `outgoing` until the turn commits (ADR 0065). */
   taskOps: TaskChange[];
+  /** Whether this turn is offered a tool it names. */
+  toolOffers: ToolOfferReader;
   /** Tools from the agent's `agent.ts` (ADR 0082). */
   tools?: Map<string, AgentTool>;
   /** The native turn's capability servers (ADR 0100). */

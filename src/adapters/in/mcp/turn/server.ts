@@ -7,10 +7,11 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { LoadedAgent } from "../../../../core/agent/domain/model/agent-code.ts";
 import type { ThreadContextReads } from "../../../../core/engine/entity-use-cases.ts";
+import type { ListTurnToolsPort } from "../../../../core/engine/list-turn-tools/list-turn-tools.port.ts";
+import { ListTurnToolsQuery } from "../../../../core/engine/list-turn-tools/list-turn-tools.query.ts";
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
 import { RunToolCallCommand } from "../../../../core/engine/run-tool-call/run-tool-call.command.ts";
 import type { RunToolCallPort } from "../../../../core/engine/run-tool-call/run-tool-call.port.ts";
-import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
 import { GetThreadContextQuery } from "../../../../core/message/queries/get-thread-context/get-thread-context.query.ts";
 import { AgentConfigError } from "../../../../core/shared/agent-config.error.ts";
 import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
@@ -18,6 +19,7 @@ import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
 export type AgentbusDeps = {
   runToolCall: RunToolCallPort;
   tasks: ThreadContextReads;
+  listTurnTools: ListTurnToolsPort;
 };
 
 /**
@@ -48,8 +50,11 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     const { spec } = await loaded(turn);
+    const listed = deps.listTurnTools.execute(
+      new ListTurnToolsQuery(spec, turn.message.thread),
+    );
     return {
-      tools: agentToolSpecs(spec).map((t) => ({
+      tools: listed.map((t) => ({
         name: t.name,
         description: t.description,
         inputSchema: t.parameters as { type: "object" },
