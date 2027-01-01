@@ -10,6 +10,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
+import { usage } from "../../src/adapters/in/cli/usage.ts";
 import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
@@ -22,7 +23,7 @@ import { GetThreadContextQuery } from "../../src/core/message/queries/get-thread
 import { GetThreadContextUseCase } from "../../src/core/message/queries/get-thread-context/get-thread-context.use-case.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import type { LiveEvent } from "../../src/core/shared/live-event.ts";
-import { main, usage } from "../../src/main/cli-main.ts";
+import { main } from "../../src/main/cli-main.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";

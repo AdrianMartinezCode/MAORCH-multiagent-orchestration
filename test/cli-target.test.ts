@@ -1,6 +1,6 @@
 // `evals judge --target <agent>` (ADR 0162): the global parser knows --target.
 import { describe, expect, it } from "vitest";
-import { parse } from "../src/main/cli-main.ts";
+import { parse } from "../src/adapters/in/cli/arguments.ts";
 
 describe("the global CLI options", () => {
   it("accepts --target, as the evals help text lists it", () => {

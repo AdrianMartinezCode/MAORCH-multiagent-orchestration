@@ -1,23 +1,10 @@
-import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
-import { describeDecision } from "../../../core/gate/domain/model/gate-result.ts";
-import type { LogRow } from "../../../core/gate/domain/model/log-row.ts";
-import type { TurnOutcome } from "../../../core/turn/domain/model/turn.ts";
+// How a row of `log` reads: a message, a decision of the gate or a turn's text.
+import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
+import { describeDecision } from "../../../../core/gate/domain/model/gate-result.ts";
+import type { LogRow } from "../../../../core/gate/domain/model/log-row.ts";
+import { clock, quote } from "../line-text.ts";
 
 const NAME_WIDTH = 8;
-const BODY_WIDTH = 70;
-
-/** Local wall-clock time, HH:MM:SS. */
-export function clock(iso: string): string {
-  return new Date(iso).toTimeString().slice(0, 8);
-}
-
-/** One line, quoted, cut to `BODY_WIDTH` characters. */
-export function quote(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  const cut =
-    flat.length > BODY_WIDTH ? `${flat.slice(0, BODY_WIDTH - 1)}…` : flat;
-  return `"${cut}"`;
-}
 
 // Names longer than the column keep one space after them.
 const pad = (name: string) =>
@@ -133,11 +120,4 @@ function formatToolRow(at: string, e: AuditEntry): string {
   return e.decision === "allow"
     ? `${at}  ${pad(e.agent)}✓ ${pad(tool)}${tail}`
     : `${at}  ${pad(e.agent)}${mark(e)} ${pad(tool)} ${describeDecision(e)}${tail}`;
-}
-
-/** The line `run` prints after each turn. */
-export function formatOutcome(o: TurnOutcome): string {
-  const what = `${o.message.to} ← ${o.message.from}`;
-  const tail = o.error ? `: ${o.error}` : "";
-  return `${clock(new Date().toISOString())}  ${what}  ${o.status}${tail}`;
 }

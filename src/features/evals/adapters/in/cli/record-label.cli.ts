@@ -1,5 +1,5 @@
 // `pnpm cli evals label`: a person's label of a judged task.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { RecordLabelCommand } from "../../../commands/record-label/record-label.command.ts";
 import { LabelError } from "../../../domain/errors/label.error.ts";
 import type { Ctx } from "./flags.cli.ts";

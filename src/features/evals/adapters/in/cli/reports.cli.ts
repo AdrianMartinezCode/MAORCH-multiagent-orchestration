@@ -1,5 +1,5 @@
 // `evals reports`: the inbox, newest first.
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import {
   isReportStatus,
   REPORT_STATUSES,

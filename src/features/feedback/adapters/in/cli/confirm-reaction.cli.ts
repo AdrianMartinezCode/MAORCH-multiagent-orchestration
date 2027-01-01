@@ -1,7 +1,7 @@
 // `feedback confirm <fb_id>`: the person agrees with a rating read from their
 // reaction (ADR 0172).
 
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { ConfirmReactionCommand } from "../../../commands/confirm-reaction/confirm-reaction.command.ts";
 import { GetFeedbackQuery } from "../../../queries/get-feedback/get-feedback.query.ts";

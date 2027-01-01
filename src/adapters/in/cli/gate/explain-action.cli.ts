@@ -2,7 +2,7 @@
 // current rules, read-only (ADR 0153).
 import type { ExplainActionPort } from "../../../../core/gate/ports/in/explain-action.port.ts";
 import { ExplainActionQuery } from "../../../../core/gate/queries/explain-action/explain-action.query.ts";
-import { UsageError } from "../commands.ts";
+import { UsageError } from "../usage-error.ts";
 import { printTrace } from "./print-trace.ts";
 
 export async function explainActionCli(

@@ -38,5 +38,8 @@ export type CommandContext = {
   repair?: () => void;
 } & EntityDeps;
 
-/** A bad command line: the usage text follows the message, exit code 2. */
-export class UsageError extends Error {}
+/** Where a command line writes: stdout and stderr, a line at a time. */
+export type MainIO = {
+  out: (line: string) => void;
+  err: (line: string) => void;
+};

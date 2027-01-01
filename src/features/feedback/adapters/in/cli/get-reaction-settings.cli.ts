@@ -1,4 +1,4 @@
-import type { CommandContext } from "../../../../../adapters/in/cli/commands.ts";
+import type { CommandContext } from "../../../../../adapters/in/cli/command-context.ts";
 import { GetReactionSettingsQuery } from "../../../queries/get-reaction-settings/get-reaction-settings.query.ts";
 
 /** The setting as `status` prints it, with the calls made today against the cap. */

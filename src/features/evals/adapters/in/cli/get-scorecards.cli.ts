@@ -1,5 +1,5 @@
 // `pnpm cli evals scorecard`: scorecards of agents and teams as text (ADR 0162 §2).
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import type { CalibrationBasis } from "../../../domain/model/calibration.ts";
 import type {

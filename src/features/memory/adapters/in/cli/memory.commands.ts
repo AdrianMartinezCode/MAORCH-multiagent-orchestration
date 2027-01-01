@@ -1,5 +1,5 @@
 // `pnpm cli memory [<agent>] [--json]` and its other forms (ADR 0125).
-import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { defaultMemoryRoot } from "../../../../../adapters/out/definitions/memory-root.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { confirmNoteChangeCli } from "./confirm-note-change.cli.ts";

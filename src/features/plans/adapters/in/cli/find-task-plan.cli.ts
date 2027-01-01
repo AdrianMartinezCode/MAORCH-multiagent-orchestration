@@ -1,7 +1,5 @@
-import {
-  type CommandContext,
-  UsageError,
-} from "../../../../../adapters/in/cli/commands.ts";
+import type { CommandContext } from "../../../../../adapters/in/cli/command-context.ts";
+import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
 import { FindTaskPlanQuery } from "../../../queries/find-task-plan/find-task-plan.query.ts";
 

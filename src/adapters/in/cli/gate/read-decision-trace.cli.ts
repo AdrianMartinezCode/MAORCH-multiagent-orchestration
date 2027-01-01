@@ -3,7 +3,7 @@ import type { FindDecisionPort } from "../../../../core/gate/ports/in/find-decis
 import type { ReadDecisionTracePort } from "../../../../core/gate/ports/in/read-decision-trace.port.ts";
 import { FindDecisionQuery } from "../../../../core/gate/queries/find-decision/find-decision.query.ts";
 import { ReadDecisionTraceQuery } from "../../../../core/gate/queries/read-decision-trace/read-decision-trace.query.ts";
-import { UsageError } from "../commands.ts";
+import { UsageError } from "../usage-error.ts";
 import { printTrace } from "./print-trace.ts";
 
 export function readDecisionTraceCli(
