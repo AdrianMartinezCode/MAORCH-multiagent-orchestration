@@ -2,8 +2,8 @@
 // the merged topics say, and whether every note got there.
 import { TOPIC_NOTES_MAX } from "./memory-section.ts";
 import { noteText, type Topic } from "./topic.ts";
+import { TOPIC_NAME_MAX } from "./topic-name.ts";
 
-const TOPIC_NAME_MAX = 48;
 const WORKTREE = /^(.+)\/(?:\.claude|data)\/worktrees\/[^/]+\/?$/;
 
 /** The repo a worktree path names, for a worktree that is gone; else null. */
