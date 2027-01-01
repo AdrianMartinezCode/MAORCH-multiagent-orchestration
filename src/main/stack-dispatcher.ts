@@ -25,16 +25,8 @@ export function stackDispatcher(
   opts: StackOptions,
 ): DispatcherProcess {
   const { store } = opts;
-  const {
-    clock,
-    ids,
-    events,
-    entities,
-    capabilities,
-    port,
-    turns,
-    cancels,
-  } = core;
+  const { clock, ids, events, entities, capabilities, port, turns, cancels } =
+    core;
   const { models, gate, tasks, toolUse, toolCalls, worktreesDir } = services;
   const runnerTasks = {
     ...tasks,
