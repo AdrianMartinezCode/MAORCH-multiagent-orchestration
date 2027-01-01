@@ -15,7 +15,7 @@ export type EvalLabellingView = LabellingView;
 export type EvalLabellingSettings = LabellingView["settings"];
 
 // A behaviour report as `GET /api/evals/reports` lists it (ADR 0173).
-export type { ReportView as EvalReportView } from "../features/evals/app/reports.ts";
+export type { ReportView as EvalReportView } from "../features/evals/domain/model/report-view.ts";
 // A judge's agreement with the labels, and the judged items waiting for one.
 export type {
   Calibration as EvalCalibration,

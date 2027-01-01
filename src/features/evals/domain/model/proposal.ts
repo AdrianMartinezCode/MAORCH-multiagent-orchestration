@@ -91,7 +91,7 @@ export function preparedFields(
   proposals: readonly ProposedChange[],
   caseChanges: CaseChanges | undefined,
 ): { leads: string[]; hash: string } {
-  const leads = [...new Set(proposals.map((p) => p.lead as string))].sort();
+  const leads = [...new Set(proposals.flatMap((p) => p.lead ?? []))].sort();
   const hash = createHash("sha256")
     .update(JSON.stringify({ proposals, caseChanges: caseChanges ?? null }))
     .digest("hex")

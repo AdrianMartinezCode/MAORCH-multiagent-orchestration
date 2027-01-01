@@ -37,9 +37,15 @@ export class ProposeChangesUseCase implements ProposeChangesPort {
 
   execute(command: ProposeChangesCommand): ProposedTasks {
     const { batch, base, approved } = command;
+    const { caseChanges } = batch;
+    const led = batch.proposals.flatMap((p) =>
+      p.lead === undefined ? [] : [{ p, lead: p.lead }],
+    );
+    const commit = caseChanges?.commit;
     if (
       batch.hash === undefined ||
-      batch.proposals.some((p) => p.lead === undefined)
+      led.length !== batch.proposals.length ||
+      (caseChanges && commit === undefined)
     ) {
       throw new Error(
         "propose_change was not prepared: no hash or a proposal has no lead",
@@ -48,8 +54,7 @@ export class ProposeChangesUseCase implements ProposeChangesPort {
     const now = new Date(this.clock.now()).toISOString();
     const proposalIds: string[] = [];
     const ops: TaskChange[] = [];
-    for (const p of batch.proposals) {
-      const lead = p.lead as string;
+    for (const { p, lead } of led) {
       const id = this.ids.uuid();
       const taskId = this.ids.taskId();
       this.evalProposals.add(approvedProposal(p, { id, taskId }, now));
@@ -67,11 +72,10 @@ export class ProposeChangesUseCase implements ProposeChangesPort {
       });
       proposalIds.push(id);
     }
-    const { caseChanges } = batch;
-    if (!caseChanges) return { proposalIds, ops };
+    if (!caseChanges || commit === undefined) return { proposalIds, ops };
     // `human`: ops takes tasks from the human and outside sessions only. No
     // parent, reply thread or cause, so no agent hears of it.
-    const landingTask = landingTaskId(caseChanges.commit as string);
+    const landingTask = landingTaskId(commit);
     const landingState = this.stateOf(landingTask, command.madeThisTurn);
     if (landingState !== undefined) {
       return { proposalIds, ops, landingTask, landingState };
