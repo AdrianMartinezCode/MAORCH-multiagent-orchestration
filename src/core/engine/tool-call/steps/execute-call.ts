@@ -1,5 +1,6 @@
 import { isFeatureAction, registry } from "../../../../features/registry.ts";
-import type { ChainState, Interceptor } from "../interceptor.ts";
+import type { Interceptor } from "../interceptor.ts";
+import { required } from "../required.ts";
 import { sendMessage } from "./send-message.ts";
 import { stop } from "./stop.ts";
 
@@ -12,15 +13,18 @@ export const executeCall: Interceptor = {
   id: "core:execute",
   core: true,
   async run(state, next) {
-    const result = state.result as NonNullable<ChainState["result"]>;
+    const result = required(state.result, "result");
     if (result.decision !== "allow") {
-      state.outcome = { content: state.text as string, decision: result };
+      state.outcome = {
+        content: required(state.text, "text"),
+        decision: result,
+      };
     } else if (state.handler) {
-      const kind = (state.action as NonNullable<ChainState["action"]>).kind;
+      const { kind } = required(state.action, "action");
       state.ctx.effects.push({ kind });
       state.outcome = { content: await state.handler(), decision: result };
     } else {
-      const action = state.action as NonNullable<ChainState["action"]>;
+      const action = required(state.action, "action");
       if (isFeatureAction(action)) {
         // Found by call name, as resolve found it (ADR 0128).
         const tool = registry.tools.get(state.call.name);
