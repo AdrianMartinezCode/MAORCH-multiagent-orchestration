@@ -86,7 +86,9 @@ export function specsSignature(
     ]),
   ];
   const seen = { newest: 0 };
-  for (const tree of trees) stampTree(tree, out, seen);
+  // Some are the same folder (`agentsDir` is core's `agents/`, and plugins
+  // share `user/`): each is walked once (ADR 0216).
+  for (const tree of new Set(trees)) stampTree(tree, out, seen);
   return { sig: out.join("\n"), newest: seen.newest };
 }
 
