@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClauseLink, clauseRoute } from "../src/components/GateBits.tsx";
 import { RulesBrowser } from "../src/components/RulesBrowser.tsx";
+import { RefreshContext } from "../src/hooks/useFetched.ts";
 import { useRoute } from "../src/hooks/useRoute.ts";
 import { formatRoute, parseRoute, type Route } from "../src/route.ts";
 import { ref } from "./gate-fixtures.ts";
@@ -133,5 +134,48 @@ describe("the rules browser", () => {
     await waitFor(() => expect(scrolled).toEqual([`${GATE}:L304`]));
     view.rerender(browser(`${OTHER}:L12`));
     await waitFor(() => expect(scrolled.at(-1)).toBe(`${OTHER}:L12`));
+  });
+
+  it("does not scroll again when a refetch brings the same rules", async () => {
+    const first = await api.gateRule("core");
+    vi.mocked(api.gateRule).mockReset();
+    vi.mocked(api.gateRule).mockImplementation(async () =>
+      structuredClone(first),
+    );
+    const at = (signal: number) => (
+      <RefreshContext.Provider value={signal}>
+        {browser(`${OTHER}:L304`)}
+      </RefreshContext.Provider>
+    );
+    const view = render(at(0));
+    await waitFor(() => expect(scrolled).toEqual([`${OTHER}:L304`]));
+    await act(async () => view.rerender(at(1)));
+    expect(api.gateRule).toHaveBeenCalledTimes(2);
+    expect(scrolled).toEqual([`${OTHER}:L304`]);
+  });
+
+  it("scrolls to the new entity's clause for an old-style line hash", async () => {
+    const core = await api.gateRule("core");
+    vi.mocked(api.gateRule).mockImplementation(async (id: string) =>
+      id === "core"
+        ? core
+        : {
+            ...core,
+            id,
+            clauses: core.clauses.filter((c) => c.ref.file === OTHER),
+          },
+    );
+    const of = (entity: string) => (
+      <RulesBrowser
+        entity={entity}
+        rule={null}
+        hash="L304"
+        onRoute={vi.fn()}
+      />
+    );
+    const view = render(of("core"));
+    await waitFor(() => expect(scrolled).toEqual([`${GATE}:L304`]));
+    view.rerender(of("taint"));
+    await waitFor(() => expect(scrolled.at(-1)).toBe(`${OTHER}:L304`));
   });
 });

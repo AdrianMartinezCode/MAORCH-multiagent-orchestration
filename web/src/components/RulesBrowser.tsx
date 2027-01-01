@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Entity, EntitySummary } from "../../../src/contract/gate.ts";
 import { api } from "../api.ts";
 import { useFetched } from "../hooks/useFetched.ts";
@@ -121,11 +121,21 @@ function EntityDetail({
 }) {
   // A file:line link opens /gate/rules/<entity>#<file>:L<line> and scrolls to
   // that clause; an old #L<line> link goes to the first clause at that line.
+  // It scrolls once per hash: a refetch brings a new `e` and must not move the
+  // page. The entity is in the mark because `e` may still be the previous one.
+  const scrolled = useRef("");
   useEffect(() => {
-    if (!hash) return;
+    const mark = hash ? `${e.id}#${hash}` : "";
+    if (!hash || scrolled.current === mark) {
+      scrolled.current = mark;
+      return;
+    }
     const old = e.clauses.find((c) => `L${c.ref.line}` === hash);
     const id = old ? clauseAnchor(old.ref) : hash;
-    document.getElementById(id)?.scrollIntoView?.({ block: "center" });
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView?.({ block: "center" });
+    scrolled.current = mark;
   }, [e, hash]);
   const byPred = new Map<string, Entity["clauses"]>();
   for (const c of e.clauses) {
