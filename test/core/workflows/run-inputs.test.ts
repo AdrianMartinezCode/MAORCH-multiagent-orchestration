@@ -144,23 +144,23 @@ describe("missingInputs", () => {
     go(failNode(back(returned(begin(), "one")), "a", "boom"));
 
   it("names a declared input that has no value", () => {
-    expect(missingInputs(begin(), last)).toEqual(["a.v"]);
-    expect(missingInputs(failedSecond(), last)).toEqual(["a.v"]);
+    expect(missingInputs(begin(), last, [])).toEqual(["a.v"]);
+    expect(missingInputs(failedSecond(), last, [])).toEqual(["a.v"]);
   });
 
   it("names nothing when the input has a value", () => {
-    expect(missingInputs(returned(begin(), "one"), last)).toEqual([]);
+    expect(missingInputs(returned(begin(), "one"), last, [])).toEqual([]);
   });
 
   it("leaves out an optional input", () => {
     const node = agent("c", "", [{ node: "a", output: "v", optional: true }]);
-    expect(missingInputs(begin(), node)).toEqual([]);
+    expect(missingInputs(begin(), node, [])).toEqual([]);
   });
 
   it("names an input with rounds all only when no entry has a value", () => {
     const none = go(failNode(begin(), "a", "boom"));
-    expect(missingInputs(none, all)).toEqual(["a.v"]);
-    expect(missingInputs(failedSecond(), all)).toEqual([]);
+    expect(missingInputs(none, all, [])).toEqual(["a.v"]);
+    expect(missingInputs(failedSecond(), all, [])).toEqual([]);
   });
 
   it("names nothing for an end", () => {
@@ -171,7 +171,7 @@ describe("missingInputs", () => {
       result: "success",
       outputs: [{ name: "answer", node: "a", output: "v" }],
     };
-    expect(missingInputs(begin(), end)).toEqual([]);
+    expect(missingInputs(begin(), end, [])).toEqual([]);
   });
 
   const output = { node: "a", output: "v" };

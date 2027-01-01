@@ -89,7 +89,7 @@ export function inputsOf(
 export function missingInputs(
   run: WorkflowRun,
   node: GraphNode,
-  shape: readonly GraphParameter[] = [],
+  shape: readonly GraphParameter[],
 ): readonly string[] {
   if (node.kind === "end") return [];
   const inputs = (node.inputs ?? [])
