@@ -82,6 +82,7 @@ const concludeRun = (
       deps.evalRuns,
       deps.evalProposals,
       deps.clock,
+      { run: (work) => work() },
     ).execute(
       new ConcludeEvalRunCommand(
         a.runId,

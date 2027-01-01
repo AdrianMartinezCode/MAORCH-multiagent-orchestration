@@ -118,6 +118,7 @@ export function evalReportsModule(deps: EvalReportsModuleDeps): {
       evalRuns,
       deps.evalProposals,
       clock,
+      unitOfWork,
     ),
     prepareProposals: new PrepareProposalsUseCase(
       findTarget,
@@ -131,6 +132,7 @@ export function evalReportsModule(deps: EvalReportsModuleDeps): {
       deps.findTaskChain,
       ids,
       clock,
+      unitOfWork,
     ),
   };
   return { reports, findings };

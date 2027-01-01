@@ -4,6 +4,7 @@
 // proposal is missing.
 
 import type { Clock } from "../../../../core/shared/clock.ts";
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { ConcludedRunNotFoundError } from "../../domain/errors/concluded-run-not-found.error.ts";
 import { ProposalNotFoundError } from "../../domain/errors/proposal-not-found.error.ts";
 import type { ConcludeEvalRunPort } from "../../ports/in/conclude-eval-run.port.ts";
@@ -22,6 +23,7 @@ export class ConcludeEvalRunUseCase implements ConcludeEvalRunPort {
       "get" | "setOutcome"
     >,
     private readonly clock: Pick<Clock, "now">,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute({ runId, conclusions, proposal }: ConcludeEvalRunCommand): {
@@ -33,14 +35,16 @@ export class ConcludeEvalRunUseCase implements ConcludeEvalRunPort {
     if (proposal && !this.evalProposals.get(proposal.id)) {
       throw new ProposalNotFoundError(proposal.id);
     }
-    this.evalRuns.setConclusions(runId, conclusions);
-    if (!proposal) return { runId };
-    this.evalProposals.setOutcome(proposal.id, {
-      status: proposal.outcome,
-      afterRun: runId,
-      outcome: conclusions,
-      updatedAt: new Date(this.clock.now()).toISOString(),
+    return this.unitOfWork.run(() => {
+      this.evalRuns.setConclusions(runId, conclusions);
+      if (!proposal) return { runId };
+      this.evalProposals.setOutcome(proposal.id, {
+        status: proposal.outcome,
+        afterRun: runId,
+        outcome: conclusions,
+        updatedAt: new Date(this.clock.now()).toISOString(),
+      });
+      return { runId, proposalId: proposal.id, status: proposal.outcome };
     });
-    return { runId, proposalId: proposal.id, status: proposal.outcome };
   }
 }

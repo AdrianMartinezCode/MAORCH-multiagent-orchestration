@@ -10,7 +10,7 @@ import {
 import type { EvalRunRepository } from "../../../src/features/evals/ports/out/eval-run.repository.ts";
 import type { ProposalRepository } from "../../../src/features/evals/ports/out/proposal.repository.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
-import { anEvalRun } from "./report-fakes.ts";
+import { anEvalRun, TrackedUnitOfWork } from "./report-fakes.ts";
 
 function setup() {
   const conclusions: [string, string][] = [];
@@ -32,7 +32,12 @@ function setup() {
       outcomes.push([id, outcome]);
     },
   };
-  const useCase = new ConcludeEvalRunUseCase(runs, proposals, new FakeClock());
+  const useCase = new ConcludeEvalRunUseCase(
+    runs,
+    proposals,
+    new FakeClock(),
+    new TrackedUnitOfWork(),
+  );
   return { useCase, conclusions, outcomes };
 }
 
