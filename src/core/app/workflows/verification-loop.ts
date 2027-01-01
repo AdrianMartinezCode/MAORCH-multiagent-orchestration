@@ -5,31 +5,16 @@
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { Task } from "../../task/domain/model/task.ts";
 import {
-  type LoopFile,
-  type LoopSettings,
   loopFiles,
   loopSettings,
 } from "../../workflow/domain/model/kinds/verification-loop.ts";
-import type { Workflow } from "../../workflow/domain/model/workflow.ts";
 import {
-  type LoopRunView,
-  loopIterations,
-  loopPhase,
-  loopRuns,
-} from "../queries/verification-loop-runs.ts";
-import type {
-  KindRunStep,
-  KindRuntime,
-  KindViewContext,
-} from "./kind-runtime.ts";
-
-/** `kindView` of a verification-loop workflow in `GET /api/workflows/:name`. */
-export type VerificationLoopView = {
-  settings: LoopSettings;
-  maker: LoopFile;
-  verifiers: LoopFile[];
-  runs: LoopRunView[];
-};
+  loopRun,
+  loopRunStep,
+  type VerificationLoopView,
+} from "../../workflow/domain/model/loop-run.ts";
+import type { Workflow } from "../../workflow/domain/model/workflow.ts";
+import type { KindRuntime, KindViewContext } from "./kind-runtime.ts";
 
 function view(wf: Workflow, ctx: KindViewContext): VerificationLoopView {
   const settings = loopSettings(wf);
@@ -37,27 +22,14 @@ function view(wf: Workflow, ctx: KindViewContext): VerificationLoopView {
   return {
     settings,
     ...files,
-    runs: loopRuns(ctx.runs, ctx.store.tasks, files, settings),
+    runs: ctx.runs.map((r) =>
+      loopRun(r, ctx.store.tasks.children(r.task), files, settings),
+    ),
   };
 }
 
-/** An open run's step chip: `verify 2/3` (the iteration of the cap). */
-function runStep(
-  wf: Workflow,
-  task: Task,
-  store: Pick<Repositories, "tasks">,
-): KindRunStep | undefined {
-  const iterations = loopIterations(
-    store.tasks.children(task.id),
-    loopFiles(wf),
-  );
-  const at = loopPhase(iterations);
-  if (!at) return undefined;
-  return {
-    step: at.phase,
-    stepIndex: at.n,
-    steps: loopSettings(wf).maxIterations,
-  };
+function runStep(wf: Workflow, task: Task, store: Pick<Repositories, "tasks">) {
+  return loopRunStep(wf, store.tasks.children(task.id));
 }
 
 export const verificationLoopRuntime: KindRuntime = { view, runStep };

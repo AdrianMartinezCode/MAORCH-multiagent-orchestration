@@ -31,14 +31,16 @@ export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 
 // The verification-loop kind's view (ADR 0119).
 export type {
-  Finding,
   LoopIteration,
   LoopOutcome,
   LoopRunView,
-  Verdict,
+  VerificationLoopView,
   VerifierCheck,
-} from "../core/app/queries/verification-loop-runs.ts";
-export type { VerificationLoopView } from "../core/app/workflows/verification-loop.ts";
+} from "../core/workflow/domain/model/loop-run.ts";
+export type {
+  Finding,
+  Verdict,
+} from "../core/workflow/domain/model/loop-verdict.ts";
 export type { Approval } from "../core/approval/domain/model/approval.ts";
 export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
 export type {

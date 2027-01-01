@@ -10,11 +10,11 @@ import type {
 } from "../../../ports/store/store.ts";
 import type { Task } from "../../task/domain/model/task.ts";
 import type { Workflow } from "../../workflow/domain/model/workflow.ts";
-import type { WorkflowRunView } from "../queries/workflow-runs.ts";
+import type {
+  KindRunStep,
+  WorkflowRun,
+} from "../../workflow/domain/model/workflow-run.ts";
 import { verificationLoopRuntime } from "./verification-loop.ts";
-
-/** Where an open run is, for the step chip: `verify 2/3`, `build 3/5`. */
-export type KindRunStep = { step: string; stepIndex: number; steps: number };
 
 /** The repositories a kind's runtime may read: tasks and the features' own. */
 export type KindStore = Pick<Repositories, "tasks"> &
@@ -25,7 +25,7 @@ export type KindViewContext = {
   agentsDir: string;
   store: KindStore;
   /** The workflow's runs as `GET /api/workflows/:name` lists them. */
-  runs: WorkflowRunView[];
+  runs: WorkflowRun[];
 };
 
 export type KindRuntime = {

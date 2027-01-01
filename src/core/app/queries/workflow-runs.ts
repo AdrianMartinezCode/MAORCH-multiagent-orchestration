@@ -10,34 +10,17 @@ import type {
   WorkflowStep,
 } from "../../workflow/domain/model/workflow-listing.ts";
 import {
+  type KindRunStep,
+  runTasks,
+  stepOf,
+  type WorkflowRun,
+} from "../../workflow/domain/model/workflow-run.ts";
+import {
   runWorkflowName,
   workflowRequest,
 } from "../../workflow/domain/model/workflow-title.ts";
 import type { WorkflowRepository } from "../../workflow/ports/out/workflow.repository.ts";
-import {
-  type KindRunStep,
-  type KindStore,
-  kindRuntime,
-} from "../workflows/kind-runtime.ts";
-
-export { runWorkflowName };
-
-/** One run in `GET /api/workflows/:name`. */
-export type WorkflowRunView = {
-  task: string;
-  title: string;
-  state: Task["state"];
-  costUsd: number;
-  budgetUsd?: number;
-  /** The id of the step the run is at. */
-  step?: string;
-  /** Its place in the workflow, from 1. */
-  stepIndex?: number;
-  /** How many steps the workflow has. */
-  steps: number;
-  thread: string;
-  createdAt: string;
-};
+import { type KindStore, kindRuntime } from "../workflows/kind-runtime.ts";
 
 /**
  * Reads runs for one request. The workflow listing is read once, on the first
@@ -104,7 +87,7 @@ export class RunReader {
     const own = wf ? kindRuntime(wf.kind)?.runStep : undefined;
     if (wf && own) return own(wf, task, this.store);
     const steps = this.stepsOf(name);
-    const step = this.stepOf(task, steps);
+    const step = stepOf(task, steps, this.store.tasks.children(task.id));
     return step
       ? {
           step: step.id,
@@ -112,22 +95,6 @@ export class RunReader {
           steps: steps.length,
         }
       : undefined;
-  }
-
-  /**
-   * The step an open task is at: the step whose agent is the agent of its
-   * newest open subtask, or of the task itself when none is open. None when the
-   * task is over, when no step names that agent, or when two do (`build` and
-   * `fix` can share an agent, and the task cannot say which).
-   */
-  stepOf(task: Task, steps: WorkflowStep[]): WorkflowStep | undefined {
-    if (Task.isFinal(task.state)) return undefined;
-    const open = this.store.tasks
-      .children(task.id)
-      .filter((c) => !Task.isFinal(c.state));
-    const agent = (open[open.length - 1] ?? task).agent;
-    const named = steps.filter((s) => s.agent === agent);
-    return named.length === 1 ? named[0] : undefined;
   }
 
   /** The task with `workflow` and `step` filled in, or as it is when it names no workflow. */
@@ -160,9 +127,9 @@ export class RunReader {
    * (a request written as prose, with the workflow in its body), that task is
    * the run of the steps below it.
    */
-  runs(name: string): WorkflowRunView[] {
+  runs(name: string): WorkflowRun[] {
     const steps = this.stepsOf(name);
-    return this.runTasks()
+    return this.allRuns()
       .filter((r) => r.name === name)
       .map(({ task: t }) => {
         const at = this.runStepOf(name, t);
@@ -186,7 +153,7 @@ export class RunReader {
    */
   counts(): Map<string, { runs: number; running: number }> {
     const out = new Map<string, { runs: number; running: number }>();
-    for (const { name, task } of this.runTasks()) {
+    for (const { name, task } of this.allRuns()) {
       const c = out.get(name) ?? { runs: 0, running: 0 };
       c.runs += 1;
       if (!Task.isFinal(task.state)) c.running += 1;
@@ -195,44 +162,9 @@ export class RunReader {
     return out;
   }
 
-  /** Every run of every workflow, each once, newest first. */
-  private runTasks(): { name: string; task: Task }[] {
-    const seen = new Set<string>();
-    const out: { name: string; task: Task }[] = [];
-    for (const t of this.store.tasks.workflowTasks()) {
-      const name = runWorkflowName(t.input);
-      if (name === undefined || this.isStep(t)) continue;
-      const task = this.runOf(t);
-      const key = `${name}\0${task.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ name, task });
-    }
-    return out.sort((a, b) =>
-      a.task.createdAt < b.task.createdAt
-        ? 1
-        : a.task.createdAt > b.task.createdAt
-          ? -1
-          : 0,
-    );
-  }
-
-  /** The run a workflow task belongs to: its parent when that names no workflow, else itself. */
-  private runOf(task: Task): Task {
-    if (task.parentTaskId === undefined) return task;
-    const parent = this.store.tasks.get(task.parentTaskId);
-    return parent && runWorkflowName(parent.input) === undefined
-      ? parent
-      : task;
-  }
-
-  /** A subtask whose parent names the same workflow. */
-  private isStep(task: Task): boolean {
-    if (task.parentTaskId === undefined) return false;
-    const parent = this.store.tasks.get(task.parentTaskId);
-    return (
-      parent !== null &&
-      runWorkflowName(parent.input) === runWorkflowName(task.input)
+  private allRuns(): { name: string; task: Task }[] {
+    return runTasks(this.store.tasks.workflowTasks(), (id) =>
+      this.store.tasks.get(id),
     );
   }
 }

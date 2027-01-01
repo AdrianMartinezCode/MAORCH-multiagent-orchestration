@@ -13,9 +13,9 @@ import {
   type LoopIteration,
   loopIterations,
   loopOutcome,
-  parseVerdict,
-} from "../src/core/app/queries/verification-loop-runs.ts";
-import type { VerificationLoopView } from "../src/core/app/workflows/verification-loop.ts";
+  type VerificationLoopView,
+} from "../src/core/workflow/domain/model/loop-run.ts";
+import { parseVerdict } from "../src/core/workflow/domain/model/loop-verdict.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
 import {
