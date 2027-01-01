@@ -37,6 +37,7 @@ import type { RecallPersonalNotePort } from "./ports/in/recall-personal-note.por
 import type { RecallTopicPort } from "./ports/in/recall-topic.port.ts";
 import type { RejectNoteChangePort } from "./ports/in/reject-note-change.port.ts";
 import type { RememberNotePort } from "./ports/in/remember-note.port.ts";
+import type { FeedbackOriginReader } from "./ports/out/feedback-origin.reader.ts";
 import type { NoteChangeRepository } from "./ports/out/note-change.repository.ts";
 import type { PersonalNotesReader } from "./ports/out/personal-notes.reader.ts";
 import type { TopicRepository } from "./ports/out/topic.repository.ts";
@@ -84,9 +85,7 @@ export type MemoryModuleDeps = {
   personalNotes: PersonalNotesReader;
   noteChanges: NoteChangeRepository;
   /** The feedback a note's tag names; a server may keep none. */
-  feedback:
-    | { get(id: string): { taskId: string; createdAt: string } | null }
-    | undefined;
+  feedback: FeedbackOriginReader | undefined;
   unitOfWork: UnitOfWork;
   checkAgentExists: CheckAgentExistsPort;
   listAgentListings: ListAgentListingsPort;
