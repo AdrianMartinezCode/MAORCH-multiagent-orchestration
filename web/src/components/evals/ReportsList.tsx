@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { EvalReportView } from "../../../../src/contract/evals.ts";
 import { type EvalFindings, newestFirst, stamp } from "../../evals.ts";
 import { Markdown } from "../Markdown.tsx";
 import { BehaviourReports } from "./BehaviourReports.tsx";
@@ -12,20 +13,30 @@ export function ReportsList({
   findings,
   nameOf,
   reveal,
+  keep,
+  since,
 }: {
   findings: EvalFindings;
   nameOf: (target: string) => string;
   /** A behaviour report to open and scroll to. */
   reveal?: string | undefined;
+  /** Keeps the behaviour reports the page's filters select. */
+  keep: (r: EvalReportView) => boolean;
+  /** Where the page's Range starts; null for all. A review has no target. */
+  since: string | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const reports = newestFirst(findings.reports);
+  const reports = newestFirst(findings.reports).filter(
+    (r) => since === null || r.at >= since,
+  );
   return (
     <div className="ev-reports-view">
-      <BehaviourReports nameOf={nameOf} reveal={reveal} />
+      <BehaviourReports nameOf={nameOf} reveal={reveal} keep={keep} />
       <section className="ev-card" aria-label="Reviews and audits">
         <h3>Reviews and audits</h3>
-        {reports.length === 0 ? (
+        {reports.length === 0 && findings.reports.length > 0 ? (
+          <p className="ev-empty">No reviews match these filters.</p>
+        ) : reports.length === 0 ? (
           <p className="ev-empty">
             <strong>No reviews yet.</strong> Weekly reviews and auditor reports
             show up here.

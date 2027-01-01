@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api.ts";
 import {
   DIM_LABEL,
@@ -22,7 +22,7 @@ import {
   teamOf,
   weakest,
 } from "../evals-view.ts";
-import { unseenVerdicts, useSeen } from "../evalsSeen.ts";
+import { isUnseen, unseenVerdicts, useSeen } from "../evalsSeen.ts";
 import { useFetched } from "../hooks/useFetched.ts";
 import type { Route } from "../route.ts";
 import type { TeamView } from "../wire.ts";
@@ -82,13 +82,18 @@ export function EvalsView({
   const [tries, setTries] = useState(0);
   const [open, setOpen] = useState(false);
   const { data, error } = useFetched(
-    () => api.evalScorecards({ since: sinceOf(range) }),
+    async () => ({
+      ...(await api.evalScorecards({ since: sinceOf(range) })),
+      range,
+    }),
     `evals:${range}:${tries}`,
   );
   const found = useFetched(() => findingsSource.load(), "evals-findings");
   // Verdicts on the human's own reports they have not opened: the sub-tab's count.
   const mine = useFetched(() => api.evalReports(), "evals-reports-count");
   const seen = useSeen();
+  // Opening a verdict marks it seen; it stays listed while this page is open.
+  const wasUnseen = useRef(new Set<string>());
   const fresh = unseenVerdicts(mine.data?.reports ?? [], seen).length;
   const go = (next: {
     sub?: string | null;
@@ -135,6 +140,12 @@ export function EvalsView({
     days === null
       ? null
       : new Date(Date.now() - days * 86_400_000).toISOString();
+  // What Team, Source and Range keep of the lists that have their own endpoints.
+  // A null date is what still waits for the human: Range never hides it.
+  const inScope = (target: string, at: string | null) =>
+    filtered([{ target } as never], teams, { team, source }).length > 0 &&
+    (since === null || at === null || at >= since);
+  const narrowed = team !== "all" || source !== "all" || since !== null;
   const rows = [
     ...teams.flatMap((t) => {
       const card = cards.find((c) => c.target === `team:${t.id}`);
@@ -221,10 +232,14 @@ export function EvalsView({
           ))}
         </div>
       </div>
-      {needsCards && error !== "" && !data && (
+      {/* A range that failed to load leaves the last one's numbers: say which. */}
+      {needsCards && error !== "" && data?.range !== range && (
         <div className="mx-error" role="alert">
           <Icon.Alert size={16} aria-hidden="true" />
-          <p>{`Couldn't load evals: ${error}.`}</p>
+          <p>
+            {`Couldn't load evals: ${error}.`}
+            {data && ` Showing ${RANGE_LABEL[data.range]}.`}
+          </p>
           <button
             type="button"
             className="btn secondary"
@@ -432,9 +447,7 @@ export function EvalsView({
         ) : (
           <RunsList
             keep={(r) =>
-              filtered([{ target: r.target } as never], teams, { team, source })
-                .length > 0 &&
-              (since === null || r.startedAt >= since) &&
+              inScope(r.target, r.startedAt) &&
               (!query?.target || r.target === query.target)
             }
             nameOf={nameOf}
@@ -449,6 +462,18 @@ export function EvalsView({
           onRoute={onRoute}
           {...(onWaiting && { onWaiting })}
           {...(onSent && { onSent })}
+          {...(narrowed && {
+            scope: {
+              key: `${team}:${source}:${range}`,
+              keep: (i) =>
+                inScope(
+                  i.agent,
+                  i.state === "needs_human" || i.state === "failed"
+                    ? null
+                    : i.judgedAt,
+                ),
+            },
+          })}
         />
       )}
       {current === "reports" && (
@@ -456,6 +481,14 @@ export function EvalsView({
           findings={findings}
           nameOf={nameOf}
           reveal={query?.report}
+          keep={(r) => {
+            if (isUnseen(r, seen)) wasUnseen.current.add(r.id);
+            return inScope(
+              r.target,
+              wasUnseen.current.has(r.id) ? null : r.created_at,
+            );
+          }}
+          since={since}
         />
       )}
       {data && cards.length === 0 && ["table", "trends"].includes(current) && (
