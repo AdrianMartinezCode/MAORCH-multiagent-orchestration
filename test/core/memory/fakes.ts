@@ -200,6 +200,9 @@ export class FakeProjectRepos implements ProjectRepoReader {
   projectRepo(workspace: string): string {
     return workspace;
   }
+  isRepo(): boolean {
+    return false;
+  }
 }
 
 export class FakePersonalNotes

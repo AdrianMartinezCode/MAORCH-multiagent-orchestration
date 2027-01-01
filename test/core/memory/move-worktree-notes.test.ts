@@ -1,0 +1,466 @@
+// `memory move-worktrees` moves the project notes kept under a git worktree's
+// path into the main repo's folder of the same agent.
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { moveWorktreeNotesCli } from "../../../src/features/memory/adapters/in/cli/move-worktree-notes.cli.ts";
+import { FsMemoryFolderRepository } from "../../../src/features/memory/adapters/out/fs/fs-memory-folder.repository.ts";
+import { FsTopicRepository } from "../../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
+import { GitProjectRepoReader } from "../../../src/features/memory/adapters/out/git/git-project-repo.reader.ts";
+import { MoveWorktreeNotesCommand } from "../../../src/features/memory/commands/move-worktree-notes/move-worktree-notes.command.ts";
+import { MoveWorktreeNotesUseCase } from "../../../src/features/memory/commands/move-worktree-notes/move-worktree-notes.use-case.ts";
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ],
+    { cwd, stdio: "pipe" },
+  );
+
+const initRepo = (path: string) => {
+  mkdirSync(path, { recursive: true });
+  git(path, "init", "-q");
+  git(path, "commit", "-q", "--allow-empty", "-m", "init");
+  return path;
+};
+
+const addWorktree = (repo: string, path: string, branch: string) => {
+  git(repo, "worktree", "add", "-q", path, "-b", branch);
+  return path;
+};
+
+const folder = (path: string) => {
+  mkdirSync(path, { recursive: true });
+  return path;
+};
+
+let dir: string;
+let repo: string;
+let worktree: string;
+let memoryRoot: string;
+let backupDir: string;
+
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "memory-move-")));
+  repo = initRepo(join(dir, "app"));
+  worktree = addWorktree(repo, join(dir, "feature-tree"), "feature");
+  memoryRoot = folder(join(dir, "memory-root"));
+  backupDir = join(dir, "backup");
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const agentDir = (agent = "alice") => join(memoryRoot, agent);
+const projectDir = (key: string, agent = "alice") =>
+  join(agentDir(agent), "projects", key);
+const targetKey = (path = repo, agent = "alice") =>
+  new FsTopicRepository().projectKey(agentDir(agent), path);
+
+type Fixture = { description?: string; always?: boolean; modified?: string };
+
+const topicText = (notes: string[], f: Fixture = {}) =>
+  `---\ndescription: ${f.description ?? "d"}\n${f.always ? "load: always\n" : ""}` +
+  `modified: ${f.modified ?? "2026-01-02T00:00:00.000Z"}\n---\n` +
+  notes.map((n) => `- ${n}\n`).join("");
+
+const addTopic = (at: string, name: string, notes: string[], f?: Fixture) =>
+  writeFileSync(join(folder(at), `${name}.md`), topicText(notes, f));
+
+/** A project folder of an agent: its `.path` file and one file per topic. */
+const project = (
+  key: string,
+  path: string,
+  topics: Record<string, string[]> = {},
+  agent = "alice",
+) => {
+  const at = folder(projectDir(key, agent));
+  writeFileSync(join(at, ".path"), `${path}\n`);
+  for (const [name, notes] of Object.entries(topics)) addTopic(at, name, notes);
+  return at;
+};
+
+const target = (topics: Record<string, string[]> = {}, agent = "alice") =>
+  project(targetKey(repo, agent), repo, topics, agent);
+
+const read = (at: string, name: string) =>
+  new FsTopicRepository().readTopic(at, name);
+
+const useCase = (topics = new FsTopicRepository()) =>
+  new MoveWorktreeNotesUseCase(
+    topics,
+    new FsMemoryFolderRepository(),
+    new GitProjectRepoReader(),
+    { now: () => Date.parse("2026-06-01T00:00:00.000Z") },
+  );
+
+type Options = {
+  dryRun?: boolean;
+  agent?: string;
+  only?: string[];
+  skip?: string[];
+};
+
+const move = async (options: Options = {}, topics?: FsTopicRepository) =>
+  await useCase(topics).execute(
+    new MoveWorktreeNotesCommand(memoryRoot, {
+      dryRun: false,
+      backupDir,
+      only: [],
+      skip: [],
+      ...options,
+    }),
+  );
+
+describe("memory move-worktrees", () => {
+  it("writes nothing on a dry run and reports the move as planned", async () => {
+    const to = target({ style: ["kept"] });
+    const from = project("feature-tree", worktree, { style: ["moved"] });
+
+    const result = await move({ dryRun: true });
+
+    expect(result.moves[0]?.sources[0]?.outcome).toBe("planned");
+    expect(existsSync(backupDir)).toBe(false);
+    expect(readFileSync(join(to, "style.md"), "utf8")).toBe(
+      topicText(["kept"]),
+    );
+    expect(readFileSync(join(from, "style.md"), "utf8")).toBe(
+      topicText(["moved"]),
+    );
+  });
+
+  it("merges same-named topics into the main folder and backs both up", async () => {
+    const key = targetKey();
+    const to = target();
+    addTopic(to, "style", ["one <!-- msg:m1 -->"], { description: "main" });
+    const from = project("feature-tree", worktree);
+    const later = "2026-03-04T00:00:00.000Z";
+    addTopic(from, "style", ["two <!-- msg:m2 -->"], {
+      description: "tree",
+      always: true,
+      modified: later,
+    });
+
+    const result = await move();
+
+    expect(read(to, "style")).toEqual({
+      name: "style",
+      description: "main",
+      always: true,
+      modified: later,
+      notes: ["one <!-- msg:m1 -->", "two <!-- msg:m2 -->"],
+    });
+    expect(result.moves).toMatchObject([
+      {
+        agent: "alice",
+        targetKey: key,
+        sources: [
+          {
+            key: "feature-tree",
+            path: worktree,
+            topics: [{ name: "style", notes: 1 }],
+            outcome: "moved",
+          },
+        ],
+        topics: [
+          {
+            name: "style",
+            before: 1,
+            after: 2,
+            from: ["feature-tree"],
+            overflowOf: null,
+            droppedDescriptions: ["tree"],
+          },
+        ],
+      },
+    ]);
+    expect(existsSync(from)).toBe(false);
+    const backup = join(backupDir, "alice", "projects");
+    expect(read(join(backup, "feature-tree"), "style")?.notes).toEqual([
+      "two <!-- msg:m2 -->",
+    ]);
+    expect(read(join(backup, key), "style")?.notes).toEqual([
+      "one <!-- msg:m1 -->",
+    ]);
+  });
+
+  it("writes identical lines once and keeps notes with different msg tags", async () => {
+    const to = target({
+      style: ["same", "plain", "tagged <!-- msg:m1 -->"],
+    });
+    project("feature-tree", worktree, {
+      style: ["same", "plain <!-- msg:m2 -->", "tagged <!-- msg:m3 -->"],
+    });
+
+    await move();
+
+    expect([...(read(to, "style")?.notes ?? [])].sort()).toEqual([
+      "plain <!-- msg:m2 -->",
+      "same",
+      "tagged <!-- msg:m1 -->",
+      "tagged <!-- msg:m3 -->",
+    ]);
+  });
+
+  it("overflows the notes past 30 into a second topic", async () => {
+    const notes = Array.from({ length: 35 }, (_, i) => `note ${i}`);
+    const to = target({ style: notes.slice(0, 20) });
+    project("feature-tree", worktree, { style: notes.slice(20) });
+
+    const result = await move();
+
+    expect(read(to, "style")?.notes).toEqual(notes.slice(0, 30));
+    expect(read(to, "style-2")?.notes).toEqual(notes.slice(30));
+    expect(read(to, "style-2")?.description).toBe("d");
+    expect(
+      result.moves[0]?.topics.find((t) => t.name === "style-2")?.overflowOf,
+    ).toBe("style");
+  });
+
+  it.each([".claude/worktrees/x", "data/worktrees/y"])(
+    "moves the notes of a missing worktree at <repo>/%s",
+    async (sub) => {
+      const from = project("gone", join(repo, sub), { style: ["moved"] });
+
+      await move();
+
+      expect(existsSync(from)).toBe(false);
+      expect(read(projectDir(targetKey()), "style")?.notes).toEqual(["moved"]);
+    },
+  );
+
+  it("skips a missing worktree path under a plain folder", async () => {
+    const path = join(folder(join(dir, "plain")), ".claude/worktrees/x");
+    const from = project("gone", path, { style: ["stays"] });
+
+    const result = await move();
+
+    expect(result.skipped).toMatchObject([
+      { agent: "alice", key: "gone", path },
+    ]);
+    expect(result.moves).toEqual([]);
+    expect(read(from, "style")?.notes).toEqual(["stays"]);
+  });
+
+  it("does not move a separate repo nested under the worktrees folder", async () => {
+    const nested = initRepo(join(repo, ".claude/worktrees/z"));
+    const from = project("z", nested, { style: ["stays"] });
+
+    const result = await move();
+
+    expect(result.moves).toEqual([]);
+    expect(read(from, "style")?.notes).toEqual(["stays"]);
+  });
+
+  it("keeps the source when the written notes do not match", async () => {
+    class LosingTopics extends FsTopicRepository {
+      override writeTopic(
+        ...[at, topic, now]: Parameters<FsTopicRepository["writeTopic"]>
+      ) {
+        super.writeTopic(
+          at,
+          { ...topic, notes: topic.notes.slice(0, -1) },
+          now,
+        );
+      }
+    }
+    target({ style: ["one"] });
+    const from = project("feature-tree", worktree, { style: ["two", "three"] });
+
+    const result = await move({}, new LosingTopics());
+
+    expect(result.moves[0]?.sources[0]?.outcome).toBe("kept");
+    expect(read(from, "style")?.notes).toEqual(["two", "three"]);
+  });
+
+  it("leaves a source holding a line that is not a note on disk", async () => {
+    const from = project("feature-tree", worktree);
+    const text = `${topicText(["one"])}some plain prose\n`;
+    writeFileSync(join(from, "style.md"), text);
+
+    const result = await move();
+
+    expect(readFileSync(join(from, "style.md"), "utf8")).toBe(text);
+    const sources = result.moves.flatMap((m) => m.sources);
+    expect(sources.filter((s) => s.outcome === "moved")).toEqual([]);
+  });
+
+  describe("selectors", () => {
+    let first: string;
+    let second: string;
+    let bobs: string;
+    let otherTree: string;
+
+    beforeEach(() => {
+      otherTree = addWorktree(repo, join(dir, "other-tree"), "other");
+      first = project("feature-tree", worktree, { style: ["a"] });
+      second = project("other-tree", otherTree, { style: ["b"] });
+      bobs = project("feature-tree", worktree, { style: ["c"] }, "bob");
+    });
+    const left = () => [first, second, bobs].map((at) => existsSync(at));
+
+    it.each([
+      ["an agent id", () => "bob", [true, true, false]],
+      ["a folder key", () => "feature-tree", [false, true, false]],
+      ["an agent and key", () => "alice/feature-tree", [false, true, true]],
+      ["a worktree path", () => otherTree, [true, false, true]],
+    ])("moves only what %s selects", async (_, selector, expected) => {
+      await move({ only: [selector()] });
+
+      expect(left()).toEqual(expected);
+    });
+
+    it("leaves what skip selects", async () => {
+      await move({ skip: ["alice/feature-tree", otherTree] });
+
+      expect(left()).toEqual([true, true, false]);
+    });
+
+    it("moves only the given agent's folders", async () => {
+      await move({ agent: "bob" });
+
+      expect(left()).toEqual([true, true, false]);
+    });
+
+    it.each([
+      ["only", { only: ["nothing"] }],
+      ["skip", { skip: ["nothing"] }],
+      ["agent", { agent: "nobody" }],
+    ])("throws before writing when %s matches nothing", async (_, options) => {
+      await expect(move(options)).rejects.toThrow();
+
+      expect(left()).toEqual([true, true, true]);
+      expect(existsSync(backupDir)).toBe(false);
+    });
+  });
+
+  it("finds nothing to move on a second run", async () => {
+    project("feature-tree", worktree, { style: ["one"] });
+    await move();
+
+    expect((await move()).moves).toEqual([]);
+  });
+
+  it("resolves the repo to all notes when a worktree folder holds its key", async () => {
+    const key = targetKey();
+    const namesake = addWorktree(repo, join(dir, "elsewhere/app"), "namesake");
+    project(key, namesake, { style: ["from namesake"] });
+    project("feature-tree", worktree, { style: ["from feature"] });
+
+    await move();
+
+    const resolved = projectDir(targetKey());
+    expect([...(read(resolved, "style")?.notes ?? [])].sort()).toEqual([
+      "from feature",
+      "from namesake",
+    ]);
+    expect(readdirSync(join(agentDir(), "projects"))).toEqual([targetKey()]);
+  });
+
+  it("counts role and project topics in the index", async () => {
+    const topics = (prefix: string, count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`${prefix}-${i}`, ["n"]]),
+      );
+    for (let i = 0; i < 25; i++) {
+      addTopic(join(agentDir(), "role"), `role-${i}`, ["n"]);
+    }
+    target(topics("main", 10));
+    project("feature-tree", worktree, topics("tree", 10));
+
+    const result = await move();
+
+    expect(result.moves[0]?.index).toBe(45);
+  });
+
+  it("prints a dry run of one merge", async () => {
+    target({ style: ["one"] });
+    project("feature-tree", worktree, { style: ["two"] });
+    const lines: string[] = [];
+    const ctx = {
+      out: (l: string) => lines.push(l),
+      features: {
+        memory: {
+          moveWorktreeNotes: useCase(),
+          listNoteChanges: { execute: () => [] },
+        },
+      },
+    } as never;
+
+    await moveWorktreeNotesCli(ctx, memoryRoot, {
+      dryRun: true,
+      only: [],
+      skip: [],
+    });
+
+    const output = lines.join("\n").replaceAll(dir, "<tmp>");
+    expect(output).toMatchInlineSnapshot(`
+      "alice: into projects/app (<tmp>/app)
+        from projects/feature-tree (<tmp>/feature-tree)
+          topics: style 1
+        topic style: 1 -> 2 notes, merged, from feature-tree
+      dry run: nothing was written"
+    `);
+  });
+
+  it("prints overflow, the index limit, held folders and waiting changes", () => {
+    const names = Array.from({ length: 40 }, (_, i) => `t-${i}`);
+    target(Object.fromEntries(names.map((n) => [n, ["n"]])));
+    const notes = Array.from({ length: 32 }, (_, i) => `note ${i}`);
+    project("feature-tree", worktree, { style: notes });
+    project("gone", join(dir, "nowhere/x"), { style: ["stays"] });
+    const held = addWorktree(repo, join(dir, "held-tree"), "held");
+    project("held-tree", held, { style: ["unmerged"] });
+    const lines: string[] = [];
+    const ctx = {
+      out: (l: string) => lines.push(l),
+      features: {
+        memory: {
+          moveWorktreeNotes: useCase(),
+          listNoteChanges: {
+            execute: () => [{ agent: "alice", projectKey: "feature-tree" }],
+          },
+        },
+      },
+    } as never;
+
+    moveWorktreeNotesCli(ctx, memoryRoot, {
+      dryRun: true,
+      only: [],
+      skip: ["held-tree"],
+    });
+
+    const output = lines.join("\n").replaceAll(dir, "<tmp>");
+    expect(output).toMatchInlineSnapshot(`
+      "alice: into projects/app (<tmp>/app)
+        from projects/feature-tree (<tmp>/feature-tree)
+          topics: style 32
+        topic style: 0 -> 30 notes, new, from feature-tree
+        topic style-2: 0 -> 2 notes, overflow of 'style' (a topic holds 30), from feature-tree
+        OVER 40: the prompt would list 42 topics (role and project); 2 would not be shown
+      skipped alice/gone (<tmp>/nowhere/x): missing on disk and not a worktrees path
+      skipped alice/held-tree (<tmp>/held-tree): held back by --skip
+      1 waiting change on these notes: a moved note has a new id, so confirm will mark the change stale; propose it again
+      dry run: nothing was written"
+    `);
+  });
+});

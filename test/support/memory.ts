@@ -16,6 +16,7 @@ import {
   type MemoryAction,
 } from "../../src/features/memory/adapters/in/turn/memory.tools.ts";
 import { ClaudePersonalNotesReader } from "../../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import { FsMemoryFolderRepository } from "../../src/features/memory/adapters/out/fs/fs-memory-folder.repository.ts";
 import { FsTopicRepository } from "../../src/features/memory/adapters/out/fs/fs-topic.repository.ts";
 import { GitProjectRepoReader } from "../../src/features/memory/adapters/out/git/git-project-repo.reader.ts";
 import { ConfirmNoteChangeCommand } from "../../src/features/memory/commands/confirm-note-change/confirm-note-change.command.ts";
@@ -239,6 +240,7 @@ const modules = ({ store, agents, agentsDir }: NotesCtx) =>
     topics,
     personalNotes,
     projectRepos,
+    folders: new FsMemoryFolderRepository(),
     noteChanges: store.memoryChanges,
     feedback: store.feedback,
     unitOfWork: new SqliteUnitOfWork(store),

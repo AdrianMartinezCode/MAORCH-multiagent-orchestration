@@ -7,4 +7,6 @@ export interface ProjectRepoReader {
    * missing or git fails. Never throws.
    */
   projectRepo(workspace: string): string;
+  /** Whether `path` is the top of a git repo or worktree. Never throws. */
+  isRepo(path: string): boolean;
 }

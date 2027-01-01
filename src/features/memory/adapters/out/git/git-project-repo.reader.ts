@@ -38,4 +38,13 @@ export class GitProjectRepoReader implements ProjectRepoReader {
       return workspace;
     }
   }
+
+  isRepo(path: string): boolean {
+    try {
+      const top = git(path, ["rev-parse", "--show-toplevel"]);
+      return realpathSync(top) === realpathSync(path);
+    } catch {
+      return false;
+    }
+  }
 }
