@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { liveRunsHold } from "../../../src/features/evals/adapters/in/server/recover.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { markInterrupted } from "../../../src/features/evals/app/recover.ts";
 import type { RunRecord } from "../../../src/features/evals/ports/store.ts";
 
@@ -13,10 +16,12 @@ type Db = ReturnType<typeof openDatabase>;
 
 let db: Db;
 let store: SqliteEvals;
+let repos: ReturnType<typeof sqliteEvalsRepository>;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
   store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 
@@ -49,7 +54,7 @@ const proc = {
 };
 
 const recover = () =>
-  markInterrupted({ store, clock: { now: () => NOW }, proc });
+  markInterrupted({ ...repos, clock: { now: () => NOW }, proc });
 
 describe("markInterrupted", () => {
   it("marks only a running run of this host whose pid is dead", () => {
@@ -108,14 +113,12 @@ describe("liveRunsHold", () => {
         endedAt: "2026-12-19T10:30:00.000Z",
       }),
     );
-    expect(liveRunsHold({ store: { evals: store } })).toBe(
-      "1 eval run(s) in progress",
-    );
+    expect(liveRunsHold({ store: repos })).toBe("1 eval run(s) in progress");
   });
 
   it("is null when this process has no running run", () => {
     store.createRun(run({ id: "e_pid", ...here, pid: process.pid + 1 }));
     store.createRun(run({ id: "e_old" }));
-    expect(liveRunsHold({ store: { evals: store } })).toBeNull();
+    expect(liveRunsHold({ store: repos })).toBeNull();
   });
 });

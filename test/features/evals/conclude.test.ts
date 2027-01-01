@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import {
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   concludeRun,
   listFindings,
@@ -15,12 +18,14 @@ import {
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
 let store: SqliteEvals;
+let repos: ReturnType<typeof sqliteEvalsRepository>;
 const NOW = "2026-12-19T10:00:00.000Z";
 const clock = { now: () => Date.parse("2026-12-20T10:00:00.000Z") };
 
 beforeEach(() => {
   db = openDatabase(":memory:");
   store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   store.createRun({
     id: "e_2",
     target: "builder",
@@ -73,7 +78,7 @@ describe("conclude_run", () => {
         outcome: "refuted",
       }),
     );
-    expect(concludeRun({ store, clock }, action)).toEqual({
+    expect(concludeRun({ ...repos, clock }, action)).toEqual({
       runId: "e_2",
       proposalId: "p_1",
       status: "refuted",
@@ -91,14 +96,14 @@ describe("conclude_run", () => {
     const action = parse(
       parseConcludeRun({ run_id: "e_2", conclusions: "judge too lenient" }),
     );
-    expect("error" in concludeRun({ store, clock }, action)).toBe(false);
+    expect("error" in concludeRun({ ...repos, clock }, action)).toBe(false);
     expect(store.getRun("e_2")?.conclusions).toBe("judge too lenient");
     expect(store.getProposal("p_1")?.status).toBe("approved");
   });
 
   it("is an error for a run or a proposal that does not exist, and writes nothing", () => {
     const noRun = parse(parseConcludeRun({ run_id: "e_x", conclusions: "c" }));
-    expect(concludeRun({ store, clock }, noRun)).toEqual({
+    expect(concludeRun({ ...repos, clock }, noRun)).toEqual({
       error: expect.stringContaining("e_x"),
     });
     const noProposal = parse(
@@ -109,7 +114,7 @@ describe("conclude_run", () => {
         outcome: "confirmed",
       }),
     );
-    expect(concludeRun({ store, clock }, noProposal)).toEqual({
+    expect(concludeRun({ ...repos, clock }, noProposal)).toEqual({
       error: expect.stringContaining("p_x"),
     });
     expect(store.getRun("e_2")?.conclusions).toBeUndefined();
@@ -137,7 +142,7 @@ describe("conclude_run", () => {
 
 describe("record_finding and list_findings", () => {
   const deps = () => ({
-    store,
+    ...repos,
     ids: { uuid: () => "f_new" },
     clock,
   });
@@ -194,7 +199,7 @@ describe("record_finding and list_findings", () => {
       at: NOW,
     });
     const action = parse(parseListFindings({ label: "a" }));
-    expect(listFindings({ store }, action).map((f) => f.id)).toEqual(["f_a"]);
+    expect(listFindings(repos, action).map((f) => f.id)).toEqual(["f_a"]);
     expect("error" in parseListFindings({ limit: 0 })).toBe(true);
   });
 });

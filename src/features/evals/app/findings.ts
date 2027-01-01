@@ -4,7 +4,11 @@
 // of the stack, so a test needs no chain.
 import type { Clock } from "../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../core/shared/id.generator.ts";
-import type { EvalsStore, FindingRecord } from "../ports/store.ts";
+import type { Finding } from "../domain/model/finding.ts";
+import type { EvalRunRepository } from "../ports/out/eval-run.repository.ts";
+import type { EvalTaskReader } from "../ports/out/eval-task.reader.ts";
+import type { FindingRepository } from "../ports/out/finding.repository.ts";
+import type { ProposalRepository } from "../ports/out/proposal.repository.ts";
 
 const text = (v: unknown): v is string =>
   typeof v === "string" && v.trim() !== "";
@@ -135,18 +139,19 @@ export function parseConcludeRun(
 /** Writes one finding by `by`; the task must exist. Answers with the finding's id. */
 export function recordFinding(
   deps: {
-    store: Pick<EvalsStore, "addFinding" | "taskExists">;
+    evalTasks: Pick<EvalTaskReader, "exists">;
+    evalFindings: Pick<FindingRepository, "add">;
     ids: Pick<IdGenerator, "uuid">;
     clock: Pick<Clock, "now">;
   },
   by: string,
   action: RecordFinding,
 ): { id: string } | { error: string } {
-  if (!deps.store.taskExists(action.taskId)) {
+  if (!deps.evalTasks.exists(action.taskId)) {
     return { error: `no task ${action.taskId}` };
   }
   const id = deps.ids.uuid();
-  deps.store.addFinding({
+  deps.evalFindings.add({
     id,
     taskId: action.taskId,
     target: action.target,
@@ -160,10 +165,10 @@ export function recordFinding(
 
 /** Findings, newest first, as the action filters them. */
 export function listFindings(
-  deps: { store: Pick<EvalsStore, "findings"> },
+  deps: { evalFindings: Pick<FindingRepository, "list"> },
   action: ListFindings,
-): FindingRecord[] {
-  return deps.store.findings({
+): Finding[] {
+  return deps.evalFindings.list({
     ...(action.target !== undefined && { target: action.target }),
     ...(action.label !== undefined && { label: action.label }),
     ...(action.since !== undefined && { since: action.since }),
@@ -178,27 +183,25 @@ export function listFindings(
  */
 export function concludeRun(
   deps: {
-    store: Pick<
-      EvalsStore,
-      "getRun" | "setConclusions" | "getProposal" | "setProposalOutcome"
-    >;
+    evalRuns: Pick<EvalRunRepository, "get" | "setConclusions">;
+    evalProposals: Pick<ProposalRepository, "get" | "setOutcome">;
     clock: Pick<Clock, "now">;
   },
   action: ConcludeRun,
 ): { runId: string; proposalId?: string; status?: string } | { error: string } {
-  const { store } = deps;
-  if (!store.getRun(action.runId)) return { error: `no run ${action.runId}` };
+  const { evalRuns, evalProposals } = deps;
+  if (!evalRuns.get(action.runId)) return { error: `no run ${action.runId}` };
   if (
     action.proposalId !== undefined &&
-    !store.getProposal(action.proposalId)
+    !evalProposals.get(action.proposalId)
   ) {
     return { error: `no proposal ${action.proposalId}` };
   }
-  store.setConclusions(action.runId, action.conclusions);
+  evalRuns.setConclusions(action.runId, action.conclusions);
   if (action.proposalId === undefined || action.outcome === undefined) {
     return { runId: action.runId };
   }
-  store.setProposalOutcome(action.proposalId, {
+  evalProposals.setOutcome(action.proposalId, {
     status: action.outcome,
     afterRun: action.runId,
     outcome: action.conclusions,

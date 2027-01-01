@@ -525,7 +525,7 @@ function read(action: EvalRead | ListFindings, ctx: ChainContext): string {
   if ("error" in since) return `error: ${since.error}`;
   if (action.op === "findings") {
     return json({
-      findings: listFindings({ store: evals }, { ...action, ...since }),
+      findings: listFindings(ctx.store, { ...action, ...since }),
     });
   }
   switch (action.op) {
@@ -571,15 +571,15 @@ function read(action: EvalRead | ListFindings, ctx: ChainContext): string {
       }
       return json(
         pickSignalTasks(
-          evals.scorecardFacts(scopeOf(target), since.since),
+          ctx.store.scorecardFacts.facts(scopeOf(target), since.since),
           action.n ?? DEFAULT_SAMPLE,
         ),
       );
     }
     case "reports":
       return json({
-        reports: evals
-          .reports({
+        reports: ctx.store.evalReports
+          .list({
             ...(action.target && { target: action.target }),
             ...(action.status && { status: action.status }),
             limit: action.limit ?? LIST_REPORTS_DEFAULT,
@@ -617,8 +617,9 @@ function execute(
     case "eval_read":
       return read(a, ctx);
     case "record_finding": {
+      const { evalTasks, evalFindings } = ctx.store;
       const made = recordFinding(
-        { store: evals, ids: ctx.ids, clock: ctx.clock },
+        { evalTasks, evalFindings, ids: ctx.ids, clock: ctx.clock },
         ctx.spec.id,
         a,
       );
@@ -627,7 +628,11 @@ function execute(
         : `recorded finding ${made.id}`;
     }
     case "conclude_run": {
-      const made = concludeRun({ store: evals, clock: ctx.clock }, a);
+      const { evalRuns, evalProposals } = ctx.store;
+      const made = concludeRun(
+        { evalRuns, evalProposals, clock: ctx.clock },
+        a,
+      );
       return "error" in made ? `error: ${made.error}` : json(made);
     }
     case "close_report": {
@@ -730,13 +735,13 @@ export const EVALS_TEAM_TOOLS: FeatureTool[] = SPECS.map((s) => ({
   },
   ...(s.name === "propose_change" && {
     prepare(action: FeatureAction, ctx: ChainContext) {
-      const store = ctx.store.evals;
+      const { evalRuns } = ctx.store;
       const dir = ctx.projectRoot.definitionsDir;
       const ready = prepareProposeChange(asTeam(action) as ProposeChange, {
         teams: ctx.agents.loadTeams.execute(new LoadTeamsQuery()).teams,
         hasAgent: (id) =>
           ctx.agents.find.execute(new FindAgentQuery(id)) !== null,
-        runExists: (id) => store.getRun(id) !== null,
+        runExists: (id) => evalRuns.get(id) !== null,
         rejected: () =>
           ctx.approvals.listRejected
             .execute(new ListRejectedApprovalsQuery())
