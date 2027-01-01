@@ -4,6 +4,7 @@
 // session's `create_task`, `subscribe` and `unsubscribe` calls here and
 // hands them to the server under the session it knows.
 import { closeSync, openSync, readSync, statSync } from "node:fs";
+import { Subscription } from "../../../../core/subscription/domain/model/subscription.ts";
 
 export type TranscriptClaim = {
   subscribe: { target: string; level?: "actionable" | "all" }[];
@@ -31,13 +32,24 @@ const resultText = (content: unknown): string =>
           .join("")
       : "";
 
-/** The agentbus calls in transcript lines that succeeded, oldest first. */
+/**
+ * The agentbus calls in transcript lines that succeeded, oldest first. The
+ * server applies every subscribe before any unsubscribe, so an unsubscribe
+ * that a later call for its target overrides is left out: the last call wins.
+ */
 export function claimsFrom(lines: string[]): TranscriptClaim {
   const calls = new Map<
     string,
     { tool: string; input: Record<string, unknown> }
   >();
   const out: TranscriptClaim = { subscribe: [], unsubscribe: [] };
+  const subscribed = (entry: TranscriptClaim["subscribe"][number]) => {
+    const target = Subscription.normalizeTarget(entry.target);
+    out.unsubscribe = out.unsubscribe.filter(
+      (t) => Subscription.normalizeTarget(t) !== target,
+    );
+    out.subscribe.push(entry);
+  };
   for (const line of lines) {
     let entry: { type?: string; message?: { content?: unknown } };
     try {
@@ -64,14 +76,14 @@ export function claimsFrom(lines: string[]): TranscriptClaim {
         try {
           const id = (JSON.parse(text) as { task_id?: unknown }).task_id;
           if (typeof id === "string") {
-            out.subscribe.push({ target: `task:${id}` });
+            subscribed({ target: `task:${id}` });
           }
         } catch {
           // Not a task result.
         }
       } else if (typeof call.input.target === "string") {
         if (call.tool === "subscribe") {
-          out.subscribe.push({
+          subscribed({
             target: call.input.target,
             ...(call.input.level === "all" && { level: "all" as const }),
           });

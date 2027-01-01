@@ -27,6 +27,8 @@ export type WorkflowRunView = {
   task: string;
   title: string;
   state: Task["state"];
+  /** Who answers the task while it waits. */
+  requestedBy: Task["requestedBy"];
   costUsd: number;
   budgetUsd?: number;
   /** The id of the step the run is at. */
@@ -170,6 +172,7 @@ export class RunReader {
           task: t.id,
           title: workflowRequest(t.input),
           state: t.state,
+          requestedBy: t.requestedBy,
           costUsd: t.costUsd,
           ...(t.budgetUsd !== undefined && { budgetUsd: t.budgetUsd }),
           ...(at && { step: at.step, stepIndex: at.stepIndex }),

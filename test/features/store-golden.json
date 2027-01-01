@@ -2352,7 +2352,8 @@
           "active": 0,
           "activeAgents": [],
           "needsYou": 0,
-          "failed": true,
+          "failed": false,
+          "cancelled": true,
           "title": "Summarise every ADR in one paragraph each."
         },
         {
@@ -13864,7 +13865,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "taint",
-            "rules_version": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "action_term": "tool('Bash',bash('git diff','git diff'))",
             "trace_id": null
           },
@@ -13892,7 +13893,7 @@
             "base_decision": "deny",
             "base_rule": "bash_simple/1",
             "layer": "decide_rule",
-            "rules_version": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "action_term": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
             "trace_id": 4
           },
@@ -13920,7 +13921,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "agent",
-            "rules_version": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "action_term": "tool('Bash',bash('git push -u origin fix/greet-typo','git push -u origin fix/greet-typo'))",
             "trace_id": 3
           },
@@ -13949,7 +13950,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "taint",
-            "rules_version": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "action_term": "tool('Bash',bash('git status','git status'))",
             "trace_id": 2
           },
@@ -13977,7 +13978,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "decide_rule",
-            "rules_version": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "action_term": "tool('Bash',bash('git status','git status'))",
             "trace_id": 1
           },
@@ -27915,6 +27916,7 @@
         "workflow": "adaptive-change",
         "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
         "state": "working",
+        "requestedBy": "human",
         "version": 2,
         "size": "medium",
         "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
@@ -28025,6 +28027,7 @@
         "workflow": "adaptive-change",
         "title": "Fix the typo 'recieve' in the tasks guide.",
         "state": "completed",
+        "requestedBy": "human",
         "version": 1,
         "size": "trivial",
         "rationale": "One word in one markdown file; nothing to check beyond the diff.",
@@ -28070,6 +28073,7 @@
         "workflow": "adaptive-change",
         "title": "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
         "state": "working",
+        "requestedBy": "human",
         "version": 1,
         "size": "large",
         "rationale": "Touches team loading, the task store (a new column), the delegation guards in Prolog and the Teams view. Two outside questions: how other orchestrators split budgets.",
@@ -29781,6 +29785,7 @@
             "task": "<task15>",
             "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
             "state": "working",
+            "requestedBy": "human",
             "costUsd": 2.1,
             "budgetUsd": 14,
             "step": "build",
@@ -29793,6 +29798,7 @@
             "task": "<task214>",
             "title": "Fix the typo 'recieve' in the tasks guide.",
             "state": "completed",
+            "requestedBy": "human",
             "costUsd": 0,
             "budgetUsd": 14,
             "steps": 4,
@@ -29803,6 +29809,7 @@
             "task": "<task213>",
             "title": "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
             "state": "working",
+            "requestedBy": "human",
             "costUsd": 0,
             "budgetUsd": 14,
             "steps": 4,
@@ -29862,6 +29869,7 @@
               "workflow": "adaptive-change",
               "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
               "state": "working",
+              "requestedBy": "human",
               "version": 2,
               "size": "medium",
               "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
@@ -29959,6 +29967,7 @@
               "workflow": "adaptive-change",
               "title": "Fix the typo 'recieve' in the tasks guide.",
               "state": "completed",
+              "requestedBy": "human",
               "version": 1,
               "size": "trivial",
               "rationale": "One word in one markdown file; nothing to check beyond the diff.",
@@ -29999,6 +30008,7 @@
               "workflow": "adaptive-change",
               "title": "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
               "state": "working",
+              "requestedBy": "human",
               "version": 1,
               "size": "large",
               "rationale": "Touches team loading, the task store (a new column), the delegation guards in Prolog and the Teams view. Two outside questions: how other orchestrators split budgets.",
@@ -30136,6 +30146,7 @@
             "task": "<task81>",
             "title": "Retry a failed webhook delivery with backoff.",
             "state": "input-required",
+            "requestedBy": "external:term",
             "costUsd": 0.6,
             "budgetUsd": 8,
             "step": "verify",
@@ -30148,6 +30159,7 @@
             "task": "<task161>",
             "title": "Show the cost of each subtask in the task tree.",
             "state": "working",
+            "requestedBy": "external:term",
             "costUsd": 0.3,
             "budgetUsd": 8,
             "step": "verify",
@@ -30160,6 +30172,7 @@
             "task": "<task140>",
             "title": "Add a --json flag to `pnpm cli teams`.",
             "state": "completed",
+            "requestedBy": "external:term",
             "costUsd": 0.4,
             "budgetUsd": 8,
             "steps": 4,
@@ -30553,7 +30566,7 @@
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rulesVersion": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "traced": false
           },
           {
@@ -30580,7 +30593,7 @@
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rulesVersion": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "traced": true
           },
           {
@@ -30607,7 +30620,7 @@
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "1b5819c5025d846ec3e986e2ba43288e0dea14d91bd97944a3d10036509052f0",
+            "rulesVersion": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
             "traced": true
           }
         ],

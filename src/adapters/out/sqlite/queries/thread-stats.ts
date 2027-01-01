@@ -1,6 +1,7 @@
 // What a thread's list row shows beyond its messages: cost, budget, who is
 // working, what waits on the human and whether it failed (ui redesign, step 3).
 import type Database from "better-sqlite3";
+import { CANCELLED } from "../../../../core/engine/running-turn.registry.ts";
 import type { ThreadStats } from "../../../../core/message/domain/model/thread.ts";
 
 const marks = (ids: readonly string[]) => ids.map(() => "?").join(", ");
@@ -107,19 +108,40 @@ export function threadStats(
     if (s) s.needsYou = r.n;
   }
 
+  // A message the human cancelled is stored as failed (ADR 0058) but is not a
+  // failure (ADR 0111).
   const dead = db
     .prepare(
       `SELECT DISTINCT d.thread FROM messages d
        WHERE d.thread IN (${marks(ids)}) AND d.status = 'failed'
+         AND d.last_error IS NOT ?
          AND NOT EXISTS (
            SELECT 1 FROM messages later
            WHERE later.thread = d.thread AND later.to_agent = d.to_agent
              AND later.status = 'done' AND later.seq > d.seq)`,
     )
-    .all(...ids) as { thread: string }[];
+    .all(...ids, CANCELLED) as { thread: string }[];
   for (const r of dead) {
     const s = at(r.thread);
     if (s) s.failed = true;
+  }
+
+  // Stopped, until a message sent after the stop finishes. `updated_at` of a
+  // cancelled message is when it was stopped.
+  const stopped = db
+    .prepare(
+      `SELECT DISTINCT c.thread FROM messages c
+       WHERE c.thread IN (${marks(ids)}) AND c.status = 'failed'
+         AND c.last_error = ?
+         AND NOT EXISTS (
+           SELECT 1 FROM messages later
+           WHERE later.thread = c.thread AND later.status = 'done'
+             AND later.seq > c.seq AND later.created_at > c.updated_at)`,
+    )
+    .all(...ids, CANCELLED) as { thread: string }[];
+  for (const r of stopped) {
+    const s = at(r.thread);
+    if (s) s.cancelled = true;
   }
 
   for (const [id, s] of stats) {
