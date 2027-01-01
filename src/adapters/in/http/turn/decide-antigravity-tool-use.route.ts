@@ -4,16 +4,13 @@
 // for the runner to hold the stream's tool steps against
 // (docs/plan/antigravity-cli/spec.md, fail-closed layer 4).
 import type { Context } from "hono";
-import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
-import type { HookCall, OpenTurn } from "../../../core/engine/open-turn.ts";
-import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
-import {
-  isRecord,
-  keyArgument,
-  mapAgyCall,
-} from "../../out/antigravity/tool-map.ts";
-import { bearer } from "./auth.ts";
-import type { HookDeps } from "./gate-route.ts";
+import { DecideToolUseCommand } from "../../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
+import type { HookCall, OpenTurn } from "../../../../core/engine/open-turn.ts";
+import type { AuditEntry } from "../../../../core/gate/domain/model/audit-entry.ts";
+import { keyArgument, mapAgyCall } from "../../../out/antigravity/tool-map.ts";
+import { bearer } from "../auth.ts";
+import { DecideAntigravityToolUseRequest } from "./decide-antigravity-tool-use.request.ts";
+import type { HookDeps } from "./decide-tool-use.route.ts";
 
 /** A decision, and the reason agy's model sees. */
 type Reply = { decision: HookCall["decision"]; reason: string };
@@ -28,13 +25,11 @@ type AntigravityHookDeps = HookDeps & {
 async function decide(
   deps: AntigravityHookDeps,
   turn: OpenTurn,
-  name: string,
-  call: Record<string, unknown>,
-  cwd: unknown,
+  request: DecideAntigravityToolUseRequest,
 ): Promise<Reply> {
-  const { id, args } = call;
+  const { tool: name, id, args, cwd } = request;
   const mapped =
-    name && isRecord(args)
+    name && args
       ? mapAgyCall(name, args, { cwd, workdir: turn.workdir })
       : { deny: "malformed hook call" };
   if ("deny" in mapped) {
@@ -42,16 +37,15 @@ async function decide(
     deps.audit({
       agent: turn.agent.load().id,
       action: `tool:${name || "unknown"}`,
-      args: isRecord(args) ? args : {},
+      args: args ?? {},
       decision: "deny",
       rule: RULE,
       messageId: turn.message.id,
     });
     return { decision: "deny", reason: `denied by ${RULE}: ${mapped.deny}` };
   }
-  const use = { ...mapped, id: typeof id === "string" ? id : "" };
   const { result, text } = await deps.decideToolUse.execute(
-    new DecideToolUseCommand(turn, use),
+    new DecideToolUseCommand(turn, { ...mapped, id }),
   );
   return {
     decision: result.decision === "allow" ? "allow" : "deny",
@@ -66,19 +60,18 @@ export async function antigravityGateHook(
   const turn = deps.turns.get(bearer(c));
   if (!turn) return c.json({ error: "missing or bad turn token" }, 401);
 
-  const body: unknown = await c.req.json().catch(() => null);
-  const hook = isRecord(body) ? body : {};
-  const call = isRecord(hook.toolCall) ? hook.toolCall : {};
-  const name = typeof call.name === "string" ? call.name : "";
-  const reply = await decide(deps, turn, name, call, hook.cwd).catch(
+  const request = DecideAntigravityToolUseRequest.parse(
+    await c.req.json().catch(() => null),
+  );
+  const reply = await decide(deps, turn, request).catch(
     (e: unknown): Reply => ({
       decision: "deny",
       reason: `the gate failed: ${e instanceof Error ? e.message : String(e)}`,
     }),
   );
   turn.hookCalls.push({
-    tool: name,
-    key: keyArgument(name, isRecord(call.args) ? call.args : {}),
+    tool: request.tool,
+    key: keyArgument(request.tool, request.args ?? {}),
     decision: reply.decision,
   });
   // agy runs a call only on `auto_approve`; `allow` was never probed.

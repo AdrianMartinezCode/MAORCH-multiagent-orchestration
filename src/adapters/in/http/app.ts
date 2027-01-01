@@ -46,15 +46,13 @@ import type { Workspace } from "../../../ports/workspace.ts";
 import { gitWorkspace } from "../../out/git/workspace.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
-import { handleAgentbus } from "../mcp/server.ts";
 import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
+import { handleAgentbus } from "../mcp/turn/server.ts";
 import { agentRoutes } from "./agent/agent.routes.ts";
-import { antigravityGateHook } from "./antigravity-gate-route.ts";
 import { bearer, externalCaller, localAccess } from "./auth.ts";
 import { dbRoutes } from "./db-route.ts";
 import { mapErrors } from "./error.mapper.ts";
 import { type GatePorts, gateRoutes } from "./gate/gate.routes.ts";
-import { gateHook } from "./gate-route.ts";
 import { cancelThreadRoute } from "./message/cancel-thread.route.ts";
 import {
   postMessageRoute,
@@ -70,6 +68,8 @@ import {
   type SubscriptionRoutePorts,
   subscriptionRoutes,
 } from "./subscription/subscription.routes.ts";
+import { antigravityGateHook } from "./turn/decide-antigravity-tool-use.route.ts";
+import { gateHook } from "./turn/decide-tool-use.route.ts";
 import { webRoutes } from "./web.ts";
 
 /** Every port the page and the API read: the service's, and the query ports. */

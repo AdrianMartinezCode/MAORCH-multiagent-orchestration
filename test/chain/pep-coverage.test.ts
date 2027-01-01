@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";

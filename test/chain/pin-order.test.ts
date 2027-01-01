@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
