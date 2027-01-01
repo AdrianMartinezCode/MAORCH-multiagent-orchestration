@@ -61,13 +61,24 @@ export function addNote(topic: Topic, note: string, tag?: string): boolean {
   return true;
 }
 
-/** The notes whose text contains `part`, as they are stored. */
-export const matchingNotes = (topic: Topic, part: string) =>
-  topic.notes.filter((n) => noteText(n).includes(part));
+/**
+ * The notes `part` names, as they are stored: the first whose whole text it is,
+ * else every one whose text contains it.
+ */
+export function matchingNotes(topic: Topic, part: string): string[] {
+  const exact = topic.notes.find((n) => noteText(n) === noteText(part));
+  return exact === undefined
+    ? topic.notes.filter((n) => noteText(n).includes(part))
+    : [exact];
+}
 
-/** The notes whose text contains `part`; removes the one when only one does. */
+/** The texts of the notes `part` names; removes the one when only one does. */
 export function removeNote(topic: Topic, part: string): string[] {
   const hits = matchingNotes(topic, part);
-  if (hits.length === 1) topic.notes = topic.notes.filter((n) => n !== hits[0]);
+  const [hit] = hits;
+  // By place, not by value: an identical copy of the note stays.
+  if (hits.length === 1 && hit !== undefined) {
+    topic.notes.splice(topic.notes.indexOf(hit), 1);
+  }
   return hits.map(noteText);
 }

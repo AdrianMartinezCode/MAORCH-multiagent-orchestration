@@ -26,7 +26,7 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
   constructor(
     private readonly subscriptions: Pick<
       SubscriptionRepository,
-      "state" | "subscribe" | "unsubscribe"
+      "state" | "list" | "subscribe" | "advance" | "unsubscribe"
     >,
     private readonly checkTarget: CheckTargetPort,
     private readonly findTaskChain: FindTaskChainPort,
@@ -58,6 +58,12 @@ export class ClaimSubscriptionsUseCase implements ClaimSubscriptionsPort {
           level: level ?? "actionable",
           at: new Date(this.clock.now()).toISOString(),
         });
+        const restarted = Subscription.restarted(
+          this.subscriptions.state(who),
+          this.subscriptions.list(who),
+          start,
+        );
+        if (restarted) this.subscriptions.advance(who, restarted);
         this.subscriptions.subscribe(who, subscription, start);
         this.subscriptions.unsubscribe(shared, target);
         out.subscribed.push(target);
