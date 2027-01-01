@@ -9,7 +9,6 @@ import {
   recordLabel,
 } from "../../../app/labels.ts";
 import { openReport, parseReport, reportView } from "../../../app/reports.ts";
-import { runsReader } from "../../../app/service.ts";
 import {
   parseSince,
   scorecardsView,
@@ -29,6 +28,8 @@ import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { gitVersionsFor } from "../../out/git/git-versions.ts";
 import { reportDepsFor } from "../mcp/reports.ts";
 import { labellingDepsFor } from "../timer/labelling.ts";
+import { getEvalRunRoute } from "./get-eval-run.route.ts";
+import { listEvalRunsRoute } from "./list-eval-runs.route.ts";
 
 const STATUS = { not_found: 404, bad_request: 400 } as const;
 
@@ -189,17 +190,8 @@ export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
     c.json(calibrationRows(labelDeps(deps), c.req.query("rubric"))),
   );
 
-  // Runs are read from the store only; starting one is the CLI's and agentbus's.
-  app.get("/api/evals/runs", (c) =>
-    c.json({
-      runs: runsReader(deps.store.evals).listRuns(c.req.query("target")),
-    }),
-  );
-
-  app.get("/api/evals/runs/:id", (c) => {
-    const view = runsReader(deps.store.evals).getRun(c.req.param("id"));
-    return view ? c.json(view) : c.json({ error: "no such run" }, 404);
-  });
+  listEvalRunsRoute(app, deps);
+  getEvalRunRoute(app, deps);
 
   // The reports inbox (ADR 0173): read from the store, newest first.
   app.get("/api/evals/reports", (c) => {
