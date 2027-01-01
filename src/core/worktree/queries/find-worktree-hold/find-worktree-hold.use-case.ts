@@ -2,17 +2,14 @@ import type { ListThreadMessagesPort } from "../../../message/ports/in/list-thre
 import { ListThreadMessagesQuery } from "../../../message/queries/list-thread-messages/list-thread-messages.query.ts";
 import { isEvalCaller } from "../../../shared/caller.ts";
 import { FINAL_STATES } from "../../../task/domain/model/task-state.ts";
-import type { FindTaskChainPort } from "../../../task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../../../task/ports/in/find-thread-task.port.ts";
 import type { ListRecentTasksPort } from "../../../task/ports/in/list-recent-tasks.port.ts";
-import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
-import { FindTaskChainQuery } from "../../../task/queries/find-task-chain/find-task-chain.query.ts";
 import { FindThreadTaskQuery } from "../../../task/queries/find-thread-task/find-thread-task.query.ts";
 import { ListRecentTasksQuery } from "../../../task/queries/list-recent-tasks/list-recent-tasks.query.ts";
-import { ListSubtasksQuery } from "../../../task/queries/list-subtasks/list-subtasks.query.ts";
-import { taskTrees } from "../../domain/model/task-tree.ts";
 import type { HoldOf } from "../../domain/model/worktree-hold.ts";
+import type { FindTaskTreePort } from "../../ports/in/find-task-tree.port.ts";
 import type { FindWorktreeHoldPort } from "../../ports/in/find-worktree-hold.port.ts";
+import { FindTaskTreeQuery } from "../find-task-tree/find-task-tree.query.ts";
 import type { FindWorktreeHoldQuery } from "./find-worktree-hold.query.ts";
 
 const DAY_MS = 86_400_000;
@@ -23,18 +20,14 @@ export class FindWorktreeHoldUseCase implements FindWorktreeHoldPort {
   constructor(
     private readonly listRecentTasks: ListRecentTasksPort,
     private readonly findThreadTask: FindThreadTaskPort,
-    private readonly findTaskChain: FindTaskChainPort,
-    private readonly listSubtasks: ListSubtasksPort,
+    private readonly findTaskTree: FindTaskTreePort,
     private readonly listThreadMessages: ListThreadMessagesPort,
   ) {}
 
   execute({ now }: FindWorktreeHoldQuery): HoldOf {
     // No finished task: only those still open.
     const open = this.listRecentTasks.execute(new ListRecentTasksQuery(0));
-    const treeOf = taskTrees(
-      (id) => this.findTaskChain.execute(new FindTaskChainQuery(id)),
-      (id) => this.listSubtasks.execute(new ListSubtasksQuery(id)),
-    );
+    const treeOf = this.findTaskTree.execute(new FindTaskTreeQuery());
 
     return (name, lastWrite) => {
       const task = this.findThreadTask.execute(

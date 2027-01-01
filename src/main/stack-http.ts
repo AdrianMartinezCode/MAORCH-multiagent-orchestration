@@ -1,0 +1,110 @@
+// The stack's HTTP server: the app, the watch of the plugin registry that tells
+// its pages, and the listening socket.
+
+import { createApp } from "../adapters/in/http/app.ts";
+import { listenLocal } from "../adapters/in/http/start.ts";
+import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
+import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
+import { agentGateModule, gateQueriesModule } from "./gate.module.ts";
+import { messageEntries } from "./message.module.ts";
+import { metricsModule } from "./metrics.module.ts";
+import { modelModule } from "./model.module.ts";
+import type { StackOptions } from "./stack.ts";
+import type { StackCore } from "./stack-core.ts";
+import type { StackServices } from "./stack-services.ts";
+import { turnModule } from "./turn.module.ts";
+import { worktreeListModule } from "./worktree.module.ts";
+
+export async function startHttp(
+  core: StackCore,
+  services: StackServices,
+  opts: StackOptions,
+) {
+  const { store } = opts;
+  const {
+    clock,
+    ids,
+    events,
+    message,
+    externalCallers,
+    entities,
+    port,
+    turns,
+    token,
+    sources,
+  } = core;
+  const {
+    catalog,
+    rulesDir,
+    gate,
+    reachReader,
+    explainedPolicy,
+    ruleReader,
+    tasks,
+    approvals,
+    toolUse,
+    subscriptions,
+    worktreesDir,
+    features,
+    workflowViews,
+    threadReads,
+    kept,
+  } = services;
+  const app = createApp({
+    store,
+    features,
+    workflowViews,
+    messages: messageEntries({
+      message,
+      store,
+      ...entities,
+      events,
+      ids,
+    }),
+    tasks,
+    subscriptions,
+    authenticateExternalCaller: externalCallers.authenticate,
+    ...entities,
+    ...worktreeListModule({
+      worktreesDir,
+      listSpecs: entities.agents.listSpecs,
+      findThreadTask: tasks.findThreadTask,
+      ...kept,
+      ...threadReads,
+    }),
+    token,
+    port,
+    ...(opts.noAuth && { noAuth: true }),
+    events,
+    turns,
+    ...toolUse,
+    clock,
+    ids,
+    gate,
+    approvals,
+    ...agentGateModule({
+      reachReader,
+      agentRuleReader: new PrologAgentRuleReader(rulesDir),
+    }),
+    ...turnModule(store.turnReader),
+    metrics: metricsModule({
+      reader: store.metricsReader,
+      listAgentSpecs: entities.agents.listSpecs,
+      clock,
+    }),
+    gateQueries: gateQueriesModule({
+      store,
+      clock,
+      engine: { explained: explainedPolicy, rules: ruleReader },
+    }),
+    webhooks: sources.webhooks,
+    ...(catalog && { models: modelModule({ catalog }) }),
+    ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
+  });
+  // The CLI writes the registry from another process: poll its mtime (ADR 0154).
+  const stopPluginsWatch = opts.pluginsFile
+    ? watchRegistryFile(opts.pluginsFile, events, clock)
+    : () => {};
+  const server = await listenLocal(app, port);
+  return { server, stopPluginsWatch };
+}
