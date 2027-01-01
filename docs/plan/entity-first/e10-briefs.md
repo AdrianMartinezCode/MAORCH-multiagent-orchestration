@@ -58,3 +58,23 @@ After 1 and 2b. Check first that `src/core/metrics` and `src/core/worktree/comma
 For 3c: `main` keeps what it is for, joining modules and choosing the command; a command's own code goes to `adapters/in/cli/<entity>/`. `test/cli*.test.ts` and the contract goldens show that the usage text, every option, every message and every exit code stay the same.
 
 Tests to run: `test/stack*.test.ts`, `test/server*.test.ts`, `test/cli*.test.ts`, `test/serve*.test.ts`, `test/main*`, `test/contract*.test.ts`, `test/features/registry.test.ts`, `test/layers.test.ts`, and the files whose support code you edited.
+
+## E10 slice 4: the exceptions go
+
+`test/layers-old-names.json` lists ten lines the rules of today would refuse. Each is fixed in the code, not allowed in the rules. Three tasks that share no file.
+
+**4a. Another entity is asked through its own use cases**
+1. `decide-approval`, `answer-question` and `record-task-tool-call` read a message with `MessageQueue.get`. They ask `FindMessagePort` instead.
+2. `apply-task-changes` cancels the messages of a task's thread, and `fail-task-run` fails a message, both inside a larger transaction. Each gets a synchronous command of `core/message` that publishes nothing: `cancel-thread-messages` (gives the ids, as the queue does) and `fail-message`. `fail-task-run` reads the message with `FindMessagePort` and is given `maxAttempts`, a number, by `main`.
+3. Every read and write stays in the transaction it is in now, in the same order. One test per command shows that a failure after it rolls it back.
+4. `core/turn/ports/out/agent.runner.ts` names the out port of the agent. The engine runs turns and reads agents, so the port `AgentRunner` goes to the engine, beside what calls it, if the rules let the runners in `adapters/out` implement it there. If they do not, stop on this point and report it; do not change a rule.
+
+**4b. The HTTP app holds no gate and no store**
+1. `AppDeps.store` goes: the database tab gets `tables` (`DbTableReader`, the written exception of patterns.md), and nothing else of the store is left.
+2. `AppDeps.gate` and the `audit` functions handed to the routes go: a use case is given `ActionPolicy` and `AuditLog` by its constructor, in `main`, and an entry point only builds the command. Where a turn's tool server wraps `audit` today, what it adds goes in the command.
+3. What is audited, in which order, and what is decided stay the same: compare with the golden and chain tests.
+
+**4c. The rules check only the new layout** (`test/layers/rules.ts`, `test/layers.test.ts`, the lists, `scripts/layers-legacy-prune.ts`)
+1. Gone: `LEGACY_ROOTS`, `LEGACY_APP_IMPORTS`, `test/layers-legacy.json`, `legacyMayImport`, `legacyFiles`, `legacyViolations`, `stalePairs`, `pruneLegacy`, and every branch and place for `src/core/domain`, `src/core/app`, `src/ports` and a feature's old `app/`, with the script when nothing is left for it. A file in such a folder is now a violation like any file in an unknown place, and one test shows it for each.
+2. `test/layers-old-names.json` and its functions stay until 4a and 4b are merged; they go in a last commit of the orchestrator.
+3. No rule about the new layout gets weaker. A test that only used an old path as a sample gets a new one and keeps its case; a test about the old folders alone goes, and the report names it. `rules.ts` is split by what it checks, each file under 300 lines, in `test/layers/`.
