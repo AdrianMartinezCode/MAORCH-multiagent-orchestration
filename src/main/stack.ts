@@ -32,8 +32,6 @@ import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import { NativeRunner } from "../core/app/loop.ts";
-import { CodeRunner } from "../core/app/runners/code.ts";
 import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
@@ -59,9 +57,11 @@ import { approvalModule } from "./approval.module.ts";
 import { entityDeps, prologDeps } from "./deps.ts";
 import {
   cancellingModule,
+  codeRunnerModule,
   decideToolUseModule,
   dispatcherProcess,
   engineModule,
+  nativeRunnerModule,
   toolCallModule,
   watchdogProcess,
 } from "./engine.module.ts";
@@ -344,7 +344,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     events,
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
-  const native = new NativeRunner({
+  const { native } = nativeRunnerModule({
     store,
     tasks: runnerTasks,
     ...toolCalls,
@@ -376,13 +376,12 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       ...opts.antigravity,
       worktreesDir,
     }),
-    code: new CodeRunner({
+    ...codeRunnerModule({
       store,
       tasks: runnerTasks,
       ...toolCalls,
       ids,
       clock,
-      events,
     }),
     "claude-sdk": new ClaudeSdkRunner({
       ...claudeDeps,

@@ -12,10 +12,12 @@ import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definiti
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
 import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
 import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
-import { dispatcherProcess } from "../../../src/main/engine.module.ts";
+import {
+  dispatcherProcess,
+  nativeRunnerModule,
+} from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -74,7 +76,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const native = new NativeRunner(
+  const { native } = nativeRunnerModule(
     withToolCalls({
       clock: systemClock,
       store,

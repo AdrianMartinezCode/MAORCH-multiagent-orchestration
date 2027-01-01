@@ -17,7 +17,7 @@
 //   renderRouter               src/core/domain/workflows/router.ts
 //   loadModelsConfig           src/adapters/out/definitions/models.ts
 //   CatalogModelGatewayFactory (view)        src/adapters/out/models/catalog-model-gateway.factory.ts
-//   systemMessage, buildContext src/core/app/context.ts
+//   systemMessage, buildContext src/core/engine/turn-context.ts
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,8 +29,11 @@ import { loadTeams } from "../../src/adapters/out/definitions/teams.ts";
 import { listWorkflows } from "../../src/adapters/out/definitions/workflow-listing.ts";
 import { loadWorkflow } from "../../src/adapters/out/definitions/workflows.ts";
 import { CatalogModelGatewayFactory } from "../../src/adapters/out/models/catalog-model-gateway.factory.ts";
-import { buildContext, systemMessage } from "../../src/core/app/context.ts";
 import { renderRouter } from "../../src/core/domain/workflows/router.ts";
+import {
+  buildContext,
+  systemMessage,
+} from "../../src/core/engine/turn-context.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { systemClock } from "../clock.ts";
 import { golden, Masker } from "./golden.ts";

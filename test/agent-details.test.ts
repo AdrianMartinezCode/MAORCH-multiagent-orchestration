@@ -4,8 +4,8 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { runTurn } from "../src/core/app/runners/native.ts";
 import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
+import { nativeRunnerModule } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
@@ -81,13 +81,13 @@ describe("turn steps", () => {
         get: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
       },
     };
+    const { native } = nativeRunnerModule(withToolCalls(deps));
     await expect(
-      runTurn(
+      native.deliver(
         trigger,
         new Agent({ dir: join(h.root, "agents", "planner") }),
-        withToolCalls(deps),
       ),
-    ).rejects.toThrow("crash before commit");
+    ).resolves.toMatchObject({ error: "crash before commit" });
     expect(h.store.turns.steps(trigger.id)).toEqual([]);
   });
 });

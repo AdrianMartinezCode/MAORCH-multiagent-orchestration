@@ -5,7 +5,6 @@ import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { runTurn } from "../src/core/app/runners/native.ts";
 import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
 import { InvalidAnswerError } from "../src/core/question/domain/errors/invalid-answer.error.ts";
@@ -13,6 +12,7 @@ import type { QuestionAnswer } from "../src/core/question/domain/model/question.
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { main } from "../src/main/cli-main.ts";
+import { nativeRunnerModule } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import {
   crashOnNextCommit,
@@ -145,13 +145,13 @@ describe("a native agent asks", () => {
         get: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
       },
     };
+    const { native } = nativeRunnerModule(withToolCalls(deps));
     await expect(
-      runTurn(
+      native.deliver(
         trigger,
         new Agent({ dir: join(h.root, "agents", "planner") }),
-        withToolCalls(deps),
       ),
-    ).rejects.toThrow("crash before commit");
+    ).resolves.toMatchObject({ error: "crash before commit" });
     expect(h.store.questions.pending()).toEqual([]);
   });
 });

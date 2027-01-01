@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
@@ -17,6 +16,11 @@ import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import {
+  resumeNote,
+  withNote,
+} from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
@@ -119,6 +123,10 @@ export class ClaudeCodeRunner implements AgentRunner {
       const promptHash = sha256(system);
       const session = this.deps.store.sessions.find(spec.id, message.thread);
       const changed = session !== null && session.promptHash !== promptHash;
+      const taskId = Task.idOf(message.thread);
+      const timeouts = taskId
+        ? this.deps.store.tasks.eventsOfType(taskId, "run.timeout")
+        : [];
       const { exit, result, metrics, stream } = await this.run(turn, {
         args: claudeArgs({
           spec,
@@ -127,7 +135,7 @@ export class ClaudeCodeRunner implements AgentRunner {
           session: session?.id ?? null,
         }),
         input: withNote(
-          resumeNote(this.deps.store, message),
+          resumeNote(timeouts, message.id),
           claudePrompt(message, changed ? system : undefined, context),
         ),
         promptHash,

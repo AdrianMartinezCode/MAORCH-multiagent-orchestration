@@ -12,7 +12,6 @@ import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { qualifiedSkill } from "../../../core/agent/domain/model/skill.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
-import { resumeNote, withNote } from "../../../core/app/task-timeout.ts";
 import { CommitTurnCommand } from "../../../core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../core/engine/commit-turn/commit-turn.port.ts";
 import { DecideToolUseCommand } from "../../../core/engine/decide-tool-use/decide-tool-use.command.ts";
@@ -29,6 +28,11 @@ import { whenFree } from "../../../core/engine/when-free.ts";
 import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import {
+  resumeNote,
+  withNote,
+} from "../../../core/task/domain/model/task-timeout.ts";
 import type { ChargeTaskPort } from "../../../core/task/ports/in/charge-task.port.ts";
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { AgentRunner } from "../../../core/turn/ports/out/agent.runner.ts";
@@ -353,9 +357,13 @@ export class ClaudeSdkRunner implements AgentRunner {
       // A task's run stops at a soft limit, then gets the rest of its budget
       // to finish with what it has (ADR 0079).
       const soft = budget === undefined ? undefined : softBudget(budget);
+      const taskId = Task.idOf(message.thread);
+      const timeouts = taskId
+        ? this.deps.store.tasks.eventsOfType(taskId, "run.timeout")
+        : [];
       await runQuery(
         withNote(
-          resumeNote(this.deps.store, message),
+          resumeNote(timeouts, message.id),
           budget === undefined ? prompt : `${budgetNote(budget)}\n\n${prompt}`,
         ),
         session?.id ?? null,
