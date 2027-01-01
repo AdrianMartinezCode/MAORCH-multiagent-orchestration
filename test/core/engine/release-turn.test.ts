@@ -6,6 +6,7 @@ import type {
   StoredMessage,
 } from "../../../src/core/message/domain/model/message.ts";
 import type { MessageQueue } from "../../../src/core/message/ports/out/message.queue.ts";
+import type { UnitOfWork } from "../../../src/core/shared/unit-of-work.ts";
 
 const message: Message = {
   id: "m1",
@@ -37,10 +38,37 @@ const queued = (
   ...(lastError !== undefined && { lastError }),
 });
 
+const immediate: UnitOfWork = { run: (work) => work() };
+
 const release = (queue: OneMessage, timedOut?: boolean) =>
-  new ReleaseTurnUseCase(queue).execute(
+  new ReleaseTurnUseCase(immediate, queue).execute(
     new ReleaseTurnCommand(message, "boom", timedOut),
   );
+
+it("reads and releases the message inside one unit of work", () => {
+  const log: string[] = [];
+  const unitOfWork: UnitOfWork = {
+    run: (work) => {
+      log.push("begin");
+      const result = work();
+      log.push("end");
+      return result;
+    },
+  };
+  const queue: Pick<MessageQueue, "get" | "release"> = {
+    get: () => {
+      log.push("get");
+      return queued("claimed");
+    },
+    release: () => {
+      log.push("release");
+    },
+  };
+  new ReleaseTurnUseCase(unitOfWork, queue).execute(
+    new ReleaseTurnCommand(message, "boom"),
+  );
+  expect(log).toEqual(["begin", "get", "release", "end"]);
+});
 
 it("releases a claimed message with the error", () => {
   const queue = new OneMessage(queued("claimed"));

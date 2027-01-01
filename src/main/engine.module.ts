@@ -113,7 +113,7 @@ export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
 
 export function engineModule(d: EngineModuleDeps): EngineModule {
   return {
-    releaseTurn: new ReleaseTurnUseCase(d.store),
+    releaseTurn: new ReleaseTurnUseCase(new SqliteUnitOfWork(d.store), d.store),
     commitTurn: new CommitTurnUseCase(
       new SqliteUnitOfWork(d.store),
       d.store,

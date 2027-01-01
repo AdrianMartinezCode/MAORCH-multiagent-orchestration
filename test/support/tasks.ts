@@ -193,12 +193,13 @@ export const cancelThread = (
 
 /** Ends a turn that did not commit, as a runner does. */
 export const releaseOrCancelled = (
-  store: ConstructorParameters<typeof ReleaseTurnUseCase>[0],
+  store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
+    ConstructorParameters<typeof ReleaseTurnUseCase>[1],
   message: Message,
   error: string,
   opts: { timedOut?: boolean } = {},
 ) =>
-  new ReleaseTurnUseCase(store).execute(
+  new ReleaseTurnUseCase(new SqliteUnitOfWork(store), store).execute(
     new ReleaseTurnCommand(message, error, opts.timedOut),
   );
 
