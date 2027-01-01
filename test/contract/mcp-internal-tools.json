@@ -293,7 +293,7 @@
     "name": "create_task"
   },
   "/mcp tool forget": {
-    "description": "Remove the one note of a topic that contains the given text, such as a wrong or stale note.",
+    "description": "Remove the one note of a topic that contains the given text, such as a wrong or stale note. A note whose whole text is the given text wins.",
     "inputSchema": {
       "properties": {
         "note": {
