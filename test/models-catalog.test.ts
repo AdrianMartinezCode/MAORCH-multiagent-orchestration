@@ -131,6 +131,50 @@ describe("ModelCatalog", () => {
     expect(c.health.snapshot().g?.lastReason).toBe("auth");
   });
 
+  it("treats an empty base URL variable as unset", () => {
+    const { factory, specs } = fakeFactory();
+    const local = parseModelsConfig(
+      { models: { l: { provider: "ollama", model: "qwen3:8b" } } },
+      "test",
+    );
+    new ModelCatalog(local, systemClock, { OLLAMA_BASE_URL: "" }, factory).get(
+      "l",
+    );
+    expect(specs[0]?.baseURL).toBe("http://127.0.0.1:11434/v1");
+  });
+
+  it.each([
+    ["unset", {}],
+    ["empty", { THE_VAR: "" }],
+  ])(
+    "refuses a model whose only base URL variable is %s, naming it",
+    (_, env) => {
+      const { factory, specs } = fakeFactory();
+      const envOnly = parseModelsConfig(
+        {
+          providers: { p: { baseURLEnv: "THE_VAR" } },
+          models: { m: { provider: "p", model: "x" } },
+        },
+        "test",
+      );
+      const c = new ModelCatalog(envOnly, systemClock, env, factory);
+      expect(() => c.get("m")).toThrow(/THE_VAR is not set/);
+      expect(specs).toEqual([]);
+    },
+  );
+
+  it("treats a model's empty base URL as unset", () => {
+    const { factory, specs } = fakeFactory();
+    const blank = {
+      ...config,
+      models: { h: { provider: "groq", model: "llama", baseURL: "" } },
+    };
+    new ModelCatalog(blank, systemClock, { GROQ_API_KEY: "k" }, factory).get(
+      "h",
+    );
+    expect(specs[0]?.baseURL).toBe("https://example.invalid/v1");
+  });
+
   it("views the catalog without keys", () => {
     const view = new ModelCatalog(
       config,
