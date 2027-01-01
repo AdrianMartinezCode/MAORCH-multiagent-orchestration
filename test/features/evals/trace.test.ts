@@ -2,11 +2,49 @@
 // denied step stay, what was dropped is marked, and `offset` reads the rest.
 // A held-out task is refused before any step is read (ADR 0167).
 import { describe, expect, it } from "vitest";
-import {
-  type TraceSource,
-  taskTrace,
-} from "../../../src/features/evals/app/trace.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import type { TrajectoryStep } from "../../../src/features/evals/domain/model/judge.ts";
+import { GetTaskTraceQuery } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.query.ts";
+import { GetTaskTraceUseCase } from "../../../src/features/evals/queries/get-task-trace/get-task-trace.use-case.ts";
+
+type TraceSource = {
+  task(id: string): {
+    id: string;
+    agent: string;
+    thread: string;
+    input: string;
+    result: string;
+    requestedBy: string;
+  } | null;
+  trajectory(thread: string): TrajectoryStep[];
+  suiteOf(runId: string): string;
+};
+
+type Reads = ConstructorParameters<typeof GetTaskTraceUseCase>;
+
+/** The text `get_task_trace` gives: the trace, or `error: ...`. */
+function taskTrace(src: TraceSource, id: string, offset?: number): string {
+  const read = new GetTaskTraceUseCase(
+    {
+      execute: () => {
+        const task = src.task(id);
+        return task ? [task] : [];
+      },
+    } as unknown as Reads[0],
+    { trajectory: (thread: string) => src.trajectory(thread) } as Reads[1],
+    {
+      get: (runId: string) => ({ suite: src.suiteOf(runId) }),
+    } as unknown as Reads[2],
+  );
+  try {
+    return (
+      read.execute(new GetTaskTraceQuery(id, offset)) ?? `error: no task ${id}`
+    );
+  } catch (e) {
+    if (e instanceof DomainError) return `error: ${e.message}`;
+    throw e;
+  }
+}
 
 const step = (
   i: number,
@@ -34,7 +72,6 @@ function source(
             requestedBy: o.requestedBy ?? "human",
           }
         : null,
-    chain: () => [{ requestedBy: o.requestedBy ?? "human" }],
     trajectory: () => steps,
     suiteOf: () => (o.holdout ? "holdout" : "regression"),
   };

@@ -1,15 +1,15 @@
 // The wire types of evals scorecards and runs (ADR 0162 §2), shared by the page,
 // the CLI and the HTTP route. They are defined with the feature that builds them.
 
-import type { LabellingView } from "../features/evals/app/labelling.ts";
 import type { EvalRun } from "../features/evals/domain/model/eval-run.ts";
+import type { LabellingView } from "../features/evals/domain/model/labelling-item.ts";
 
 export type { LabelEvidence as EvalLabelEvidence } from "../features/evals/domain/model/label.ts";
 // Automatic labelling (L2): every judged item with its state, and the settings.
 export type {
   LabellingItem as EvalLabellingItem,
   LabellingState as EvalLabellingState,
-} from "../features/evals/domain/model/labelling.ts";
+} from "../features/evals/domain/model/labelling-item.ts";
 export type { EvalRun };
 export type EvalLabellingView = LabellingView;
 export type EvalLabellingSettings = LabellingView["settings"];

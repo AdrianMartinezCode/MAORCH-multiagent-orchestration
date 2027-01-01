@@ -3,13 +3,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
-  dispatchable,
-  labellingView,
-} from "../../../src/features/evals/app/labelling.ts";
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import { dispatchable } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
+import { ListLabellingItemsUseCase } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.use-case.ts";
 import { judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
 const NOW = "2026-12-24T12:00:00.000Z";
@@ -31,20 +33,43 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
-const view = (query?: Parameters<typeof labellingView>[1]) =>
-  labellingView(
+type Filter = ConstructorParameters<typeof ListLabellingItemsQuery>[0];
+type Reads = ConstructorParameters<typeof ListLabellingItemsUseCase>;
+
+const view = (filter?: Filter) => {
+  const repos = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+  const sha = (name: string) =>
+    name in shas ? (shas[name] as string | null) : SHA;
+  return new ListLabellingItemsUseCase(
+    repos.evalLabels,
+    repos.judgedItems,
+    repos.labelJobs,
     {
-      store,
-      clock: { now: () => Date.parse(NOW) },
-      rubricSha: (name: string) =>
-        name in shas ? (shas[name] as string | null) : SHA,
-      heldOut: (taskId: string) => held.has(taskId),
-      taskCost: (taskId: string) => costs.get(taskId) ?? null,
-      labeller: (agent: string) =>
-        agent === "eval-labeller" || agent === "eval-labeller-sonnet",
-    },
-    query,
-  );
+      find: (name: string) => {
+        const found = sha(name);
+        return found === null ? null : { name, sha: found };
+      },
+    } as unknown as Reads[3],
+    repos.evalTasks,
+    {
+      // A held-out task was requested by a run of the holdout suite.
+      execute: ({ id }: { id: string }) => [
+        {
+          requestedBy: held.has(id) ? "evals:e_h" : "human",
+          costUsd: costs.get(id),
+        },
+      ],
+    } as unknown as Reads[5],
+    { get: () => ({ suite: "holdout" }) } as unknown as Reads[6],
+    {
+      execute: ({ id }: { id: string }) =>
+        id === "eval-labeller" || id === "eval-labeller-sonnet"
+          ? { id, labelsEvals: true }
+          : null,
+    } as unknown as Reads[7],
+    { now: () => Date.parse(NOW) },
+  ).execute(new ListLabellingItemsQuery(filter));
+};
 
 const item = (taskId: string, rubric = "overall") =>
   view().items.find((i) => i.taskId === taskId && i.rubric === rubric);

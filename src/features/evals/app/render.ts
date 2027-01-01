@@ -1,16 +1,11 @@
 // A scorecard as text lines for `pnpm cli evals scorecard` (ADR 0162 §2).
-import type {
-  CalibrationBasis,
-  CalibrationRow,
-} from "../domain/model/calibration.ts";
+import type { CalibrationBasis } from "../domain/model/calibration.ts";
 import type {
   Rate,
   Scorecard,
   ScorecardWeek,
 } from "../domain/model/scorecard.ts";
 import type { SelfMeasures } from "../domain/model/self-measures.ts";
-import type { LabellingSettings } from "../ports/store.ts";
-import type { LabellingView } from "./labelling.ts";
 
 const percent = (x: number | null) =>
   x === null ? "-" : `${Math.round(x * 100)}`;
@@ -28,66 +23,6 @@ const num = (x: number | null, digits = 1) =>
 const usd = (x: number | null) => (x === null ? "-" : `$${x.toFixed(2)}`);
 
 const seconds = (x: number | null) => (x === null ? "-" : `${Math.round(x)}s`);
-
-/** The calibration rows as a table: one line per rubric version and judge model. */
-export function calibrationLines(rows: readonly CalibrationRow[]): string[] {
-  const body = rows.map((r) => [
-    r.rubric,
-    r.rubricSha.slice(0, 7),
-    r.judgeModel || "-",
-    String(r.n),
-    num(r.tpr, 2),
-    num(r.tnr, 2),
-    num(r.kappa, 2),
-    !r.calibrated
-      ? `uncalibrated (${r.reason})`
-      : r.basis === "human"
-        ? "calibrated"
-        : `calibrated (agent ${r.agentLabels}, human ${r.humanLabels})`,
-  ]);
-  const table = [
-    ["rubric", "sha", "model", "n", "TPR", "TNR", "κ", "flag"],
-    ...body,
-  ];
-  const widths = table[0]?.map((_, i) =>
-    Math.max(...table.map((row) => (row[i] ?? "").length)),
-  );
-  return table.map((row) =>
-    row
-      .map((cell, i) => cell.padEnd(widths?.[i] ?? 0))
-      .join("  ")
-      .trimEnd(),
-  );
-}
-
-/** The dispatcher's switch and limits on one line. */
-export function labellingSettingsLine(s: LabellingSettings): string {
-  return `labelling ${s.enabled ? "on" : "off"}: max running ${s.maxRunning}, ${usd(s.dailyUsd)} a day, ${usd(s.taskUsd)} a task`;
-}
-
-/** The labelling view as text: the settings, the counts, then one line per item. */
-export function labellingLines(view: LabellingView): string[] {
-  return [
-    `${labellingSettingsLine(view.settings)}, spent today ${usd(view.today.spentUsd)}`,
-    Object.entries(view.counts)
-      .map(([state, n]) => `${state} ${n}`)
-      .join(", "),
-    ...view.items.map((i) =>
-      [
-        i.taskId.padEnd(12),
-        i.rubric.padEnd(16),
-        i.state.padEnd(11),
-        i.label ? `${i.label.verdict} by ${i.label.by}` : "",
-        i.reason ?? "",
-        i.state === "working" ? `task ${i.labelTaskId}` : "",
-        i.error ?? "",
-      ]
-        .filter((part) => part !== "")
-        .join(" ")
-        .trimEnd(),
-    ),
-  ];
-}
 
 /** The evals team's self-measures as text lines (ADR 0162 §7). */
 export function selfMeasuresLines(m: SelfMeasures): string[] {

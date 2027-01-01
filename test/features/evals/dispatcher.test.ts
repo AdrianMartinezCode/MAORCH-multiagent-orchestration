@@ -3,8 +3,10 @@
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
+import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import { seedTask } from "../../support/seed-task.ts";
 import {
+  builtUseCases,
   deps,
   end,
   events,
@@ -90,17 +92,9 @@ describe("labellingTick", () => {
     settings({ dailyUsd: 1, taskUsd: 1 });
     await tick();
     end(made()[0]?.id as string, "failed", "budget spent");
-    const { labellingView } = await import(
-      "../../../src/features/evals/app/labelling.ts"
+    const view = builtUseCases().labelling.listLabellingItems.execute(
+      new ListLabellingItemsQuery(),
     );
-    const view = labellingView({
-      store: store.evals,
-      clock: { now: () => Date.now() },
-      rubricSha: () => null,
-      heldOut: () => false,
-      taskCost: () => 0,
-      labeller: () => false,
-    });
     expect(view.today.spentUsd).toBe(1);
   });
 

@@ -4,11 +4,6 @@ import { restart } from "../../adapters/out/system/self-update.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
 import { evalsRoutes } from "./adapters/in/http/route.ts";
-import {
-  GET_LABEL_ITEM,
-  SUBMIT_LABEL,
-  setLabelDeps,
-} from "./adapters/in/mcp/label-tools.ts";
 import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
 import { EVALS_TEAM_TOOLS } from "./adapters/in/mcp/team-tools.ts";
 import { liveRunsHold, recoverRuns } from "./adapters/in/server/recover.ts";
@@ -21,6 +16,12 @@ import {
   RECORD_FINDING,
 } from "./adapters/in/turn/finding.tools.ts";
 import { GET_EVAL_ITEM } from "./adapters/in/turn/item.tools.ts";
+import {
+  GET_CALIBRATION,
+  GET_LABEL_ITEM,
+  LIST_LABEL_QUEUE,
+  SUBMIT_LABEL,
+} from "./adapters/in/turn/label.tools.ts";
 import { PROPOSE_CHANGE } from "./adapters/in/turn/proposal.tools.ts";
 import {
   CLOSE_REPORT,
@@ -57,6 +58,12 @@ import {
   RUNS_EVALS,
 } from "./app/field.ts";
 import {
+  type EvalLabelsModuleDeps,
+  evalLabelsModule,
+  type LabellingUseCases,
+  type LabelUseCases,
+} from "./eval-labels.module.ts";
+import {
   type EvalReportsModuleDeps,
   evalReportsModule,
   type FindingUseCases,
@@ -75,6 +82,8 @@ export type EvalsUseCases = {
   judging: EvalJudgingUseCases;
   reports: ReportUseCases;
   findings: FindingUseCases;
+  labels: LabelUseCases;
+  labelling: LabellingUseCases;
 };
 
 declare module "../types.ts" {
@@ -83,13 +92,19 @@ declare module "../types.ts" {
   }
 }
 
-export type EvalsModuleDeps = EvalRunsModuleDeps & EvalReportsModuleDeps;
+export type EvalsModuleDeps = EvalRunsModuleDeps &
+  EvalReportsModuleDeps &
+  EvalLabelsModuleDeps;
 
 /** Evals' use cases, built once per process. */
-export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => ({
-  ...evalRunsModule(deps),
-  ...evalReportsModule(deps),
-});
+export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => {
+  const runs = evalRunsModule(deps);
+  return {
+    ...runs,
+    ...evalReportsModule(deps),
+    ...evalLabelsModule(deps, runs.judging.getEvalItem),
+  };
+};
 
 export const evals = defineFeature({
   id: "evals",
@@ -103,10 +118,12 @@ export const evals = defineFeature({
     LIST_EVAL_RUNS,
     GET_EVAL_RUN,
     GET_TASK_TRACE,
-    ...EVALS_TEAM_TOOLS.slice(1, 3),
+    ...EVALS_TEAM_TOOLS.slice(1, 2),
+    LIST_LABEL_QUEUE,
     LIST_REPORTS,
     CLOSE_REPORT,
-    ...EVALS_TEAM_TOOLS.slice(3),
+    GET_CALIBRATION,
+    ...EVALS_TEAM_TOOLS.slice(2),
     CONCLUDE_RUN,
     PROPOSE_CHANGE,
     RUN_EVAL,
@@ -149,11 +166,9 @@ export const evals = defineFeature({
     recoverRuns(recoverEvalRuns);
     // A restart asked for waits for the runs this server works on (ADR 0091).
     restart.holdWhile(() => liveRunsHold(countLiveRuns));
-    // `submit_label` writes a label and ends its job in one transaction of the server's store.
-    setLabelDeps(deps);
     // The daily signal check opens reports for what the scorecards and runs show (ADR 0173 §8).
     startSignalCheck(deps);
     // Automatic labelling: a tick now and every 5 minutes; off until switched on.
-    startLabelling(deps);
+    startLabelling(deps.features.evals.labelling.dispatchLabelling, deps.clock);
   },
 });

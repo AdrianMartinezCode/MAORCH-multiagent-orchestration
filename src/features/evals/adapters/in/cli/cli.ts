@@ -1,36 +1,24 @@
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
-import { labellingView, MAX_LABELLING_LIMIT } from "../../../app/labelling.ts";
-import { calibrationRows, recordLabel } from "../../../app/labels.ts";
-import {
-  calibrationLines,
-  labellingLines,
-  labellingSettingsLine,
-  scorecardLines,
-  selfMeasuresLines,
-} from "../../../app/render.ts";
+import { scorecardLines, selfMeasuresLines } from "../../../app/render.ts";
 import { readSelfMeasures } from "../../../app/self-measures.ts";
 import { parseSince, scorecardsView } from "../../../app/view.ts";
-import { LabelError } from "../../../domain/errors/label.error.ts";
 import { ScorecardsError } from "../../../domain/errors/scorecards.error.ts";
 import {
   SAMPLE_CAP_USD,
   SAMPLE_MAX_ITEMS,
 } from "../../../domain/model/judge-sample.ts";
-import {
-  isAmountUsd,
-  isLabellingState,
-  isRunningLimit,
-  LABELLING_STATES,
-} from "../../../domain/model/labelling.ts";
-import { labelDeps } from "../../out/fs/label-deps.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { loadAllCases } from "../../out/system/service.ts";
-import { labelItem, labellingDepsFor } from "../timer/labelling.ts";
-import { type Ctx, numberFlag, one } from "./flags.cli.ts";
+import { labellingSwitch } from "./change-labelling-settings.cli.ts";
+import { type Ctx, one } from "./flags.cli.ts";
+import { calibrationCommand } from "./get-calibration.cli.ts";
 import { judgeCommand } from "./judge-sample.cli.ts";
+import { labellingRun } from "./label-item.cli.ts";
 import { runs } from "./list-eval-runs.cli.ts";
+import { labellingList } from "./list-labelling-items.cli.ts";
+import { labelCommand } from "./record-label.cli.ts";
 import { reportCommand } from "./report.cli.ts";
 import { reportsCommand } from "./reports.cli.ts";
 import { startRun } from "./run-eval.cli.ts";
@@ -70,9 +58,9 @@ export const EVALS_CLI: CliCommand = {
       case "show":
         return show(ctx, args);
       case "label":
-        return label(ctx, args);
+        return labelCommand(ctx, args);
       case "calibration":
-        return calibration(ctx, args);
+        return calibrationCommand(ctx, args);
       case "judge":
         return judgeCommand(ctx, args, await judge());
       case "self":
@@ -130,43 +118,6 @@ function scorecard(ctx: Ctx, args: string[]): number {
   return 0;
 }
 
-function label(ctx: Ctx, args: string[]): number {
-  const [taskId, rubric, verdict, ...extra] = args;
-  if (!taskId || !rubric || extra.length > 0) {
-    throw new UsageError("evals label needs <task_id> <rubric> pass|fail");
-  }
-  if (verdict !== "pass" && verdict !== "fail") {
-    throw new UsageError(`verdict must be pass or fail, got '${verdict}'`);
-  }
-  try {
-    const { split } = recordLabel(labelDeps(ctx), {
-      taskId,
-      rubric,
-      verdict,
-      by: "human",
-    });
-    ctx.out(`labeled ${taskId} ${rubric} ${verdict} (split ${split})`);
-    return 0;
-  } catch (e) {
-    if (!(e instanceof LabelError)) throw e;
-    ctx.err(e.message);
-    return 1;
-  }
-}
-
-function calibration(ctx: Ctx, args: string[]): number {
-  if (args.length > 0)
-    throw new UsageError("evals calibration takes no arguments");
-  const rows = calibrationRows(labelDeps(ctx), one(ctx.flags, "rubric"));
-  if (ctx.json) {
-    ctx.out(JSON.stringify(rows, null, 2));
-    return 0;
-  }
-  if (rows.length === 0) ctx.out("no judged items");
-  else for (const line of calibrationLines(rows)) ctx.out(line);
-  return 0;
-}
-
 function self(ctx: Ctx, args: string[]): number {
   if (args.length > 0) throw new UsageError("evals self takes no arguments");
   let since: string | null;
@@ -204,68 +155,5 @@ async function labelling(ctx: Ctx, args: string[]): Promise<number> {
   if ((verb !== "on" && verb !== "off") || rest.length > 0) {
     throw new UsageError("evals labelling takes on, off or run");
   }
-  const maxRunning = numberFlag(
-    ctx.flags,
-    "max-running",
-    isRunningLimit,
-    "a whole number above 0",
-  );
-  const [dailyUsd, taskUsd] = ["daily-usd", "task-usd"].map((name) =>
-    numberFlag(ctx.flags, name, isAmountUsd, "a number of USD above 0"),
-  );
-  const settings = ctx.store.evals.setLabellingSettings({
-    enabled: verb === "on",
-    ...(maxRunning !== undefined && { maxRunning }),
-    ...(dailyUsd !== undefined && { dailyUsd }),
-    ...(taskUsd !== undefined && { taskUsd }),
-  });
-  ctx.out(
-    ctx.json
-      ? JSON.stringify(settings, null, 2)
-      : labellingSettingsLine(settings),
-  );
-  return 0;
-}
-
-async function labellingList(ctx: Ctx): Promise<number> {
-  const state = one(ctx.flags, "state");
-  if (state !== undefined && !isLabellingState(state)) {
-    throw new UsageError(
-      `--state must be one of ${LABELLING_STATES.join(", ")}, got '${state}'`,
-    );
-  }
-  const view = labellingView(labellingDepsFor(await ctx.taskDeps()), {
-    ...(state !== undefined && { state }),
-    limit: MAX_LABELLING_LIMIT,
-  });
-  if (ctx.json) {
-    ctx.out(JSON.stringify(view, null, 2));
-    return 0;
-  }
-  for (const line of labellingLines(view)) ctx.out(line);
-  const total = state
-    ? view.counts[state]
-    : Object.values(view.counts).reduce((a, b) => a + b, 0);
-  if (total > view.items.length) {
-    ctx.out(`${total - view.items.length} more not shown`);
-  }
-  return 0;
-}
-
-async function labellingRun(ctx: Ctx, args: string[]): Promise<number> {
-  const [ref, ...extra] = args;
-  if (!ref || extra.length > 0) {
-    throw new UsageError("evals labelling run needs <task_id>:<rubric>");
-  }
-  const agent = one(ctx.flags, "agent");
-  const made = labelItem(await ctx.taskDeps(), ref, {
-    trial: ctx.flags.trial === true,
-    ...(agent !== undefined && { agent }),
-  });
-  if ("error" in made) {
-    ctx.err(made.error);
-    return 1;
-  }
-  ctx.out(ctx.json ? JSON.stringify(made, null, 2) : made.taskId);
-  return 0;
+  return labellingSwitch(ctx, verb === "on");
 }

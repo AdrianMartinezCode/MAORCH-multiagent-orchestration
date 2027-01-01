@@ -12,6 +12,10 @@ import {
   LIST_FINDINGS,
   RECORD_FINDING,
 } from "../../../src/features/evals/adapters/in/turn/finding.tools.ts";
+import {
+  GET_CALIBRATION,
+  LIST_LABEL_QUEUE,
+} from "../../../src/features/evals/adapters/in/turn/label.tools.ts";
 import { PROPOSE_CHANGE } from "../../../src/features/evals/adapters/in/turn/proposal.tools.ts";
 import {
   CLOSE_REPORT,
@@ -51,6 +55,8 @@ const tools = [
   RECORD_FINDING,
   LIST_FINDINGS,
   ...EVALS_TEAM_TOOLS,
+  LIST_LABEL_QUEUE,
+  GET_CALIBRATION,
   LIST_REPORTS,
   CLOSE_REPORT,
   CONCLUDE_RUN,

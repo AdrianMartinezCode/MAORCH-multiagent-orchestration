@@ -1,11 +1,20 @@
 // What the dispatcher tests start from: an in-memory store, the deps of a
 // labelling tick and the rows they seed. Call `reset` before each test.
 import { resolve } from "node:path";
-import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
+import { FindTaskChainUseCase } from "../../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
+import { ListSubtasksUseCase } from "../../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { startLabelling } from "../../../src/features/evals/adapters/in/timer/labelling.ts";
+import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
 import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics.ts";
+import { DispatchLabellingCommand } from "../../../src/features/evals/commands/dispatch-labelling/dispatch-labelling.command.ts";
+import { LabelItemCommand } from "../../../src/features/evals/commands/label-item/label-item.command.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
+import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskPorts } from "../../support/tasks.ts";
 import { judge } from "./label-seed.ts";
@@ -14,10 +23,71 @@ export const repo = resolve(".");
 export const MISSING = "/nonexistent/project";
 /** The version of the `overall` rubric as the dispatcher loads it. */
 export const CURRENT = loadRubrics(repo).rubrics.get("overall")?.sha as string;
-// Loaded per call, so each test reports the missing module on its own.
-export const mod = () =>
-  import("../../../src/features/evals/adapters/in/timer/labelling.ts");
-type Deps = Parameters<Awaited<ReturnType<typeof mod>>["labellingTick"]>[0];
+type Deps = {
+  store: SqliteStore;
+  tasks: ReturnType<typeof taskPorts>;
+  projectRoot: Parameters<typeof evalLabelsModule>[0]["projectRoot"];
+  agents: { find: Parameters<typeof evalLabelsModule>[0]["findAgent"] };
+  ids: Parameters<typeof evalLabelsModule>[0]["ids"];
+  events: ReturnType<typeof publisher>;
+  clock: Parameters<typeof startLabelling>[1];
+};
+
+/** The labelling use cases over `d`, as the server builds them. */
+export function builtUseCases(d: Deps = deps()) {
+  const { store } = d;
+  const findTaskChain = new FindTaskChainUseCase(store.tasks);
+  const getEvalItem = new GetEvalItemUseCase(
+    findTaskChain,
+    store.evalTasks,
+    new FsRubricRepository(d.projectRoot.definitionsDir),
+    d.agents.find,
+  );
+  return evalLabelsModule(
+    {
+      evalLabels: store.evalLabels,
+      labelJobs: store.labelJobs,
+      judgedItems: store.judgedItems,
+      evalTasks: store.evalTasks,
+      evalRuns: store.evalRuns,
+      findAgent: d.agents.find,
+      listSubtasks: new ListSubtasksUseCase(store.tasks),
+      findTaskChain,
+      applyTaskChanges: d.tasks.applyTaskChanges,
+      announceEndedThreads: d.tasks.announceEndedThreads,
+      unitOfWork: new SqliteUnitOfWork(store),
+      ids: d.ids,
+      clock: d.clock,
+      events: d.events,
+      projectRoot: d.projectRoot,
+    },
+    getEvalItem,
+  );
+}
+
+/** The dispatcher's round, one item labelled now and the timer. */
+export const mod = async () => ({
+  labellingTick: (d: Deps, now: number) =>
+    builtUseCases(d).labelling.dispatchLabelling.execute(
+      new DispatchLabellingCommand(now),
+    ),
+  labelItem: (
+    d: Deps,
+    ref: string,
+    o: { trial?: boolean; agent?: string } = {},
+  ): { taskId: string } | { error: string } => {
+    try {
+      return builtUseCases(d).labelling.labelItem.execute(
+        new LabelItemCommand(ref, o.trial ?? false, o.agent),
+      );
+    } catch (e) {
+      if (e instanceof DomainError) return { error: e.message };
+      throw e;
+    }
+  },
+  startLabelling: (d: Deps) =>
+    startLabelling(builtUseCases(d).labelling.dispatchLabelling, d.clock),
+});
 
 export let store: SqliteStore;
 export let specs: Record<string, object>;
@@ -53,7 +123,7 @@ const publisher = () => ({
   subscribe: () => () => {},
 });
 
-export const deps = () =>
+export const deps = (): Deps =>
   ({
     store,
     tasks: taskPorts(store, publisher()),
@@ -72,7 +142,6 @@ export const deps = () =>
         return () => {};
       },
     },
-    workspace: gitWorkspace,
   }) as unknown as Deps;
 
 export function seed(

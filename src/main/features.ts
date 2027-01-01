@@ -175,6 +175,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       evalReports: store.evalReports,
       evalFindings: store.evalFindings,
       evalProposals: store.evalProposals,
+      labelJobs: store.labelJobs,
       findAgent: agents.find,
       loadTeams: agents.loadTeams,
       unitOfWork,

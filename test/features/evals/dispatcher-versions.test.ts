@@ -1,16 +1,14 @@
 // Labelling across rubric versions: CURRENT is the loaded rubric's version, SHA
 // and OLDER are earlier ones.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
-import {
-  SUBMIT_LABEL,
-  setLabelDeps,
-} from "../../../src/features/evals/adapters/in/mcp/label-tools.ts";
+import { SUBMIT_LABEL } from "../../../src/features/evals/adapters/in/turn/label.tools.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
-import { itemState } from "../../../src/features/evals/domain/model/labelling.ts";
+import { itemState } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
 import { moveTask } from "../../support/seed-task.ts";
 import {
+  builtUseCases,
   CURRENT,
   deps,
   end,
@@ -28,7 +26,6 @@ import { SHA } from "./label-seed.ts";
 const OLDER = "0".repeat(40);
 
 beforeEach(reset);
-afterEach(() => setLabelDeps(null));
 
 /** A job of t_a, with its labelling task. */
 function job(
@@ -154,17 +151,11 @@ describe("submit_label from a job at an older version", () => {
       },
     });
     if ("error" in made) throw new Error(made.error);
-    const { agents, projectRoot, ids, clock } = deps();
     const ctx = {
       spec: { id: "eval-labeller", labelsEvals: true },
       trigger: { thread: "task:t_label" },
-      store,
-      agents,
-      projectRoot,
-      ids,
-      clock,
+      features: { evals: builtUseCases(deps()) },
     } as unknown as ChainContext;
-    setLabelDeps({ store });
     const out = await SUBMIT_LABEL.execute(
       made.action,
       ctx,

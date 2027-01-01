@@ -13,20 +13,57 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
-  calibrationRows,
-  type LabelDeps,
-  labelQueue,
-  recordLabel,
-} from "../../../src/features/evals/app/labels.ts";
+  SqliteEvals,
+  sqliteEvalsRepository,
+} from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { calibrationRows } from "../../../src/features/evals/app/labels.ts";
+import { RecordLabelCommand } from "../../../src/features/evals/commands/record-label/record-label.command.ts";
+import { RecordLabelUseCase } from "../../../src/features/evals/commands/record-label/record-label.use-case.ts";
 import { LabelError } from "../../../src/features/evals/domain/errors/label.error.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { RubricRepository } from "../../../src/features/evals/ports/out/rubric.repository.ts";
+import { ListLabelQueueQuery } from "../../../src/features/evals/queries/list-label-queue/list-label-queue.query.ts";
+import { ListLabelQueueUseCase } from "../../../src/features/evals/queries/list-label-queue/list-label-queue.use-case.ts";
 import { main } from "../../../src/main/cli-main.ts";
 import { systemClock } from "../../clock.ts";
 import { idsIn, judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
 type Db = ReturnType<typeof openDatabase>;
+type LabelDeps = {
+  store: SqliteEvals;
+  ids: typeof systemIds;
+  clock: typeof systemClock;
+  hasRubric: (name: string) => boolean;
+};
+
+const repos = () => sqliteEvalsRepository(db, new SqliteDecisionReader(db));
+
+const recordLabel = (
+  d: LabelDeps,
+  l: {
+    taskId: string;
+    rubric: string;
+    verdict: "pass" | "fail";
+    by: string;
+  },
+) =>
+  new RecordLabelUseCase(
+    repos().evalLabels,
+    {
+      find: (name: string) => (d.hasRubric(name) ? { name } : null),
+    } as unknown as RubricRepository,
+    repos().evalTasks,
+    d.ids,
+    d.clock,
+  ).execute(new RecordLabelCommand(l.taskId, l.rubric, l.verdict, l.by));
+
+const labelQueue = (_d: LabelDeps, limit?: number) =>
+  new ListLabelQueueUseCase(
+    repos().evalLabels,
+    repos().judgedItems,
+    repos().evalTasks,
+  ).execute(new ListLabelQueueQuery(limit));
 
 let db: Db;
 let store: SqliteEvals;
