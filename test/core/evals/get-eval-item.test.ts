@@ -3,13 +3,14 @@ import type { FindAgentPort } from "../../../src/core/agent/ports/in/find-agent.
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-task-chain.port.ts";
 import { EvalItemRefusedError } from "../../../src/features/evals/domain/errors/eval-item-refused.error.ts";
+import type { TrajectoryStep } from "../../../src/features/evals/domain/model/judge.ts";
 import { GetEvalItemQuery } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.query.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeRubrics, FakeUseCase } from "./fakes.ts";
 
-const step = { tool: "bash", args: "ls", decision: "allow" } as const;
+const step: TrajectoryStep = { tool: "bash", args: "ls", decision: "allow" };
 
 function setup(...chain: Task[]) {
   const findChain = new FakeUseCase<
