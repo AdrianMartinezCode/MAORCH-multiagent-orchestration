@@ -709,6 +709,34 @@ describe("work that is not stuck is left alone", () => {
   });
 });
 
+describe("a stall that ended meanwhile", () => {
+  it("is found twice for one task but acted on once", () => {
+    const { task, message } = startTask("lead");
+    enqueue(h.store, {
+      thread: task.thread,
+      from: "writer",
+      to: "lead",
+      kind: "tell",
+      body: "and this",
+      hops: 0,
+    });
+    // Two agents: one agent has one claimed message at a time.
+    claim();
+    claim();
+    // The resume is spent, so the first stall fails the task.
+    h.store.tasks.append(task.id, "run.timeout", {
+      messageId: message.id,
+      resumed: true,
+    });
+
+    const found = checkStalled(deps(), later(PAST));
+
+    expect(found).toHaveLength(2);
+    expect(stalls(task.id)).toHaveLength(1);
+    expect(h.store.tasks.get(task.id)?.state).toBe("failed");
+  });
+});
+
 describe("the watchdog timer", () => {
   it("starts no timer with a limit of 0, and stop clears the one it started", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
