@@ -40,6 +40,7 @@ import {
   MAX_OPEN_SWEEP_PRS,
   movedAside,
   outcomeOf,
+  ownBranches,
   pullRequestFor,
   type SweepItem,
   type SweepPlan,
@@ -108,10 +109,6 @@ const message = (error: unknown) =>
 
 const kept = (reason: string): Result => ({ action: "kept", reason });
 
-/** The human's own branches, whose holding a commit keeps it. */
-const ownBranches = (repo: LocalRepo, agents: readonly AgentId[]) =>
-  repo.branches.filter((b) => !agentbusBranch(b.name, agents));
-
 /** The name of an item: of its folder, or of a loose branch with none. */
 const nameOf = (item: SweepItem, agents: readonly AgentId[]) =>
   parseWorktreeFolder(item.folder) ??
@@ -171,12 +168,15 @@ async function othersHeld(
   sha: string,
   dir: string,
   remote: RemoteFacts,
+  local: LocalRepo,
 ): Promise<() => string | null> {
   const others = items.filter((o) => o !== item && o.repo === dir);
-  const publishedBy = await unpublishedCommits(dir, remote, [
-    sha,
-    ...others.flatMap((o) => o.tips.map((t) => t.sha)),
-  ]);
+  const publishedBy = await unpublishedCommits(
+    dir,
+    remote,
+    [sha, ...others.flatMap((o) => o.tips.map((t) => t.sha))],
+    ownBranches(local, agents),
+  );
   const pushed = publishedBy(sha);
   const sharing = others.flatMap((other) => {
     const name = nameOf(other, agents);
@@ -525,7 +525,7 @@ async function publish(
     return kept("origin pushes to another place than it fetches from");
   }
 
-  const otherHeld = await othersHeld(deps, plan, item, sha, dir, remote);
+  const otherHeld = await othersHeld(deps, plan, item, sha, dir, remote, local);
   const changed = changedSince(await readRepo(dir), item, name);
   if (changed !== null) return kept(changed);
   const held = heldNow(deps, item, name, dir, times);

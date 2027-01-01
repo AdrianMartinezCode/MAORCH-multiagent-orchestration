@@ -717,19 +717,23 @@ export async function notOnDefault(
 }
 
 /**
- * For each of `tips`, the commits a push of it would publish, the nearest
- * first: those no live remote ref reaches. Read for all tips at once.
+ * For each of `tips`, the commits of its own that a push of it would publish,
+ * the nearest first: those that no live remote ref and no branch of
+ * `ownBranches` reaches. What such a branch reaches is not the tip's own work:
+ * a worktree starts at the workspace's HEAD, pushed or not. Read for all tips
+ * at once.
  */
 export async function unpublishedCommits(
   dir: string,
   remote: RemoteFacts,
   tips: readonly string[],
+  ownBranches: readonly Branch[],
 ): Promise<(tip: string) => Set<string>> {
-  const live = remote.refs.map((r) => r.sha);
-  const present = await presentCommits(dir, [...tips, ...live]);
+  const reached = [...remote.refs, ...ownBranches].map((r) => r.sha);
+  const present = await presentCommits(dir, [...tips, ...reached]);
   const revs = [
     ...tips.filter((sha) => present.has(sha)),
-    ...live.filter((sha) => present.has(sha)).map((sha) => `^${sha}`),
+    ...reached.filter((sha) => present.has(sha)).map((sha) => `^${sha}`),
   ];
   const out = await git(
     dir,

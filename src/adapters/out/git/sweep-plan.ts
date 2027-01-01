@@ -30,6 +30,7 @@ import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { keptAfterTimeout } from "../claude/instances.ts";
 import {
+  type Branch,
   commitTimes,
   type Gh,
   git,
@@ -228,6 +229,13 @@ export function folderBlockers(
     ...(ignored.length > 0 ? [`ignored files ${some(ignored)}`] : []),
   ];
 }
+
+/**
+ * The local branches the sweep does not take: holding a commit keeps it, and
+ * what they reach is no held item's own.
+ */
+export const ownBranches = (repo: LocalRepo, agents: readonly AgentId[]) =>
+  repo.branches.filter((b) => !agentbusBranch(b.name, agents));
 
 /** The instance and static worktrees and `agent/` branches of one repo. */
 async function findItems(
@@ -652,7 +660,7 @@ async function planRepo(
         commonDir,
         remote,
         tips,
-        repo.branches.filter((b) => !agentbusBranch(b.name, agents)),
+        ownBranches(repo, agents),
       );
       const present = await presentCommits(commonDir, [
         ...tips,
@@ -750,7 +758,12 @@ async function planRepo(
   if (remote) {
     const triedAt = (folder: string, sha: string) =>
       deps.noPr?.get(attemptKey(commonDir, folder, sha)) ?? "";
-    const heldInside = await heldCommits(commonDir, remote, items);
+    const heldInside = await heldCommits(
+      commonDir,
+      remote,
+      items,
+      ownBranches(repo, agents),
+    );
     oneRequestPerCommit(items, instances, remote, triedAt, heldInside);
     sayWhyHolderStays(items, instances);
   }
@@ -766,6 +779,7 @@ async function heldCommits(
   dir: string,
   remote: RemoteFacts,
   items: readonly SweepItem[],
+  own: readonly Branch[],
 ): Promise<(sha: string) => string | undefined> {
   const held = items.filter((item) => item.held !== null);
   const pushes = items.some((item) =>
@@ -776,6 +790,7 @@ async function heldCommits(
     dir,
     remote,
     items.flatMap((item) => item.tips.map((t) => t.sha)),
+    own,
   );
   const holders = new Map<string, SweepItem>();
   for (const item of held) {

@@ -301,3 +301,90 @@ describe("an item built on a held item's commits", () => {
     ]);
   });
 });
+
+// What the workspace's local branches already reach is inherited, not the held
+// item's own, so it makes nothing wait.
+describe("an item built on the commits a held item inherited", () => {
+  /** An unpushed commit on the workspace's `main`, where both worktrees start. */
+  function inherited() {
+    const base = commit(repo, "h");
+    const [y, x] = items(2) as [Item, Item];
+    return { x, y, base };
+  }
+
+  it("goes when the held item sits at the unpushed commit both started at", async () => {
+    const { x, y, base } = inherited();
+    const top = commit(y.wt, "y");
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+    const { entries } = await apply(planned, gh);
+
+    expect(of(entries, y).action).toBe("pr-opened");
+    expect(published().sort()).toEqual([base, top].sort());
+  });
+
+  it("goes without the held item's own commit on the same unpushed base", async () => {
+    const { x, y, base } = inherited();
+    commit(x.wt, "x");
+    const top = commit(y.wt, "y");
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+    const { entries } = await apply(planned, gh);
+
+    expect(of(entries, y).action).toBe("pr-opened");
+    expect(published().sort()).toEqual([base, top].sort());
+  });
+
+  it("waits for the held item's own commit above the unpushed base", async () => {
+    const { x, y } = inherited();
+    const below = commit(x.wt, "x");
+    git(y.wt, "reset", "-q", "--hard", below);
+    commit(y.wt, "y");
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    await apply(planned, gh);
+
+    expect(of(planned.items, y).action).toBe("wait");
+    expect(of(planned.items, y).reason).toContain(below.slice(0, 7));
+    expect(published()).toEqual([]);
+  });
+
+  it("waits when the held commit arrived through a merge", async () => {
+    const [y, x] = items(2) as [Item, Item];
+    const held = commit(x.wt, "x");
+    commit(y.wt, "y");
+    git(y.wt, "merge", "-q", "--no-edit", held);
+    hold(x);
+    const gh = fakeGh();
+
+    const planned = await plan(gh);
+    await apply(planned, gh);
+
+    expect(of(planned.items, y).action).toBe("wait");
+    expect(published()).toEqual([]);
+  });
+
+  it("waits when the hold starts after the plan and the held item moved on", async () => {
+    const { x, y } = stacked();
+    const gh = fakeGh();
+    const planned = await plan(gh);
+    expect(of(planned.items, y).action).toBe("push-pr");
+
+    commit(x.wt, "x2");
+    hold(x);
+    const { entries } = await apply(planned, gh);
+
+    const entry = of(entries, y);
+    expect(entry.action).toBe("waiting");
+    expect(entry.reason).toContain(x.folder);
+    expect(published()).toEqual([]);
+  });
+});
