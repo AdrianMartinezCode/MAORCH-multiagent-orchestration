@@ -489,6 +489,8 @@ describe("the signal check: dedupe and the daily cap", () => {
     check().execute(new CheckSignalsCommand(now));
     const targets = new Set(facts.mock.calls.map(([scope]) => scope.id));
     expect(targets.size).toBeGreaterThan(1);
+    // Every target is asked twice: by the scorecards and by the loop over them.
+    expect(facts.mock.calls).toHaveLength(2 * targets.size);
     // Once in the scorecards view, once for the loop over its targets.
     expect(listed).toHaveBeenCalledTimes(2);
     expect(facts.mock.calls.filter(([, , ids]) => !ids)).toEqual([]);
