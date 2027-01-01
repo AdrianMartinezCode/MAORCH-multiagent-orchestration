@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";

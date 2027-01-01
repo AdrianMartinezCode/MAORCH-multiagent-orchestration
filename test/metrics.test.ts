@@ -1,12 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
+import { loadModelsConfig } from "../src/adapters/out/definitions/models.ts";
 import {
   parseCpuTime,
   readProcess,
 } from "../src/adapters/out/headless/sample.ts";
 import { throttle } from "../src/adapters/out/headless/throttle.ts";
-import { MetricsTracker } from "../src/core/domain/metrics.ts";
-import { loadModelsConfig } from "../src/main/models-config.ts";
+import { MetricsTracker } from "../src/core/turn/domain/model/metrics-tracker.ts";
 
 describe("MetricsTracker (ADR 0053)", () => {
   it("counts a reply once, sets context from main replies, and lets the end replace the sums", () => {

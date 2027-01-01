@@ -16,7 +16,7 @@ import {
   type Exec,
   execReal,
 } from "../../../../../adapters/out/system/self-update.ts";
-import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { bad } from "../../in/mcp/args.ts";
 
 const PLUGIN_DIR = ".agentbus";

@@ -1,7 +1,7 @@
 // The view of automatic labelling (L2): every judged item with its state, and
 // which of them the dispatcher may take. The rules are in domain/labelling.ts;
 // the rows are the store's.
-import type { Clock } from "../../../ports/clock.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import {
   type LabellingItem,
   type LabellingState,

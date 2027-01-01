@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { agentToolSpecs } from "../src/core/app/tools.ts";
+import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
 import { featureContext } from "../src/features/context.ts";
 import {
   type MemoryToolContext,

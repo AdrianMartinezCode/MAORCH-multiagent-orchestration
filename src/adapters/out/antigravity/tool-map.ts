@@ -1,17 +1,16 @@
 // agy's tool calls as the Claude tool names and inputs the rules decide on
 // (docs/plan/antigravity-cli/spec.md, "Tool map"). Only names and arguments
 // seen or documented are mapped; anything else is a deny that names it.
+
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { isRecord } from "../../../core/shared/is-record.ts";
 
 export type MappedCall =
   | { tool: string; input: Record<string, unknown> }
   | { deny: string };
 
 type Args = Record<string, unknown>;
-
-export const isRecord = (v: unknown): v is Args =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** What an argument must be: its test, and the words for a denial. */
 const KINDS = {

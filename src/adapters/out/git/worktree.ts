@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { threadOfPart } from "../../../core/domain/worktree-sweep.ts";
 
 export const git = (cwd: string, args: string[]) =>
@@ -51,6 +52,17 @@ export function worktreeName(agent: AgentId, thread?: string): WorktreeName {
   const name = `${agent}${AT}${part}`;
   return { folder: name, branch: `agent/${name}` };
 }
+
+/**
+ * The thread that names the agent's worktree: a task's own folder gets one per
+ * thread, otherwise only an instantiated agent does (ADR 0051, 0073).
+ */
+export const worktreeThread = (
+  spec: Pick<AgentSpec, "kind">,
+  workspace: { ownWorktree: boolean },
+  thread: string,
+): string | undefined =>
+  workspace.ownWorktree || spec.kind === "instantiated" ? thread : undefined;
 
 /** Folders the sweep is removing right now. */
 const removing = new Set<string>();

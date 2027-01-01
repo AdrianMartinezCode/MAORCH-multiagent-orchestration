@@ -8,15 +8,15 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import { handleAgentbus } from "../../src/adapters/in/mcp/server.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -121,7 +121,7 @@ async function viaAgentbus(
       return DENY;
     },
   };
-  const turn = new TurnRegistry(systemIds).open({
+  const turn = new OpenTurnRegistry(systemIds).open({
     agent: new Agent({
       dir: join(world.agentsDir, "lead"),
       memoryRoot: world.memoryRoot,
@@ -274,12 +274,13 @@ it.each([
 
 /** Where an effect may be written, each with why (ADR 0128); every entry must still match. */
 const EFFECT_WRITERS: Record<string, string> = {
-  "src/core/app/chain/": "the chain's execute steps",
-  "src/core/app/code-tool.ts":
+  "src/core/engine/tool-call/": "the chain's execute steps",
+  "src/core/engine/tool-call/run-code-tool.ts":
     "the code tool's handler, called by core:execute",
-  "src/core/app/capability-tool.ts":
+  "src/core/engine/tool-call/run-capability-tool.ts":
     "the capability tool's handler, called by core:execute",
-  "src/core/app/commit.ts": "commits a turn's held effects",
+  "src/core/engine/commit-turn/commit-turn.use-case.ts":
+    "commits a turn's held effects",
   "src/core/task/commands/change-tasks/change-tasks.use-case.ts":
     "applies and announces; its callers are listed here too",
   "src/core/task/commands/create-task/create-task.use-case.ts":

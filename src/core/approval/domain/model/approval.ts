@@ -2,7 +2,7 @@
 // human approves (a one-shot grant) or rejects it.
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "used";
 

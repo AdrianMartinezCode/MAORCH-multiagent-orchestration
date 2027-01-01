@@ -158,6 +158,16 @@ describe("the filters of the labels list", () => {
     expect(screen.queryByText("Nothing needs you.")).toBeNull();
   });
 
+  it.each([{}, { team: "dev" }])(
+    "does not say nothing needs you above a list of failed labels (%o)",
+    async (query) => {
+      items.push({ ...item("t_ask", "builder"), state: "failed" });
+      const { container } = open("labels", query);
+      await shown(container, "t_ask");
+      expect(screen.queryByText(/Nothing .*needs you/)).toBeNull();
+    },
+  );
+
   it("says when no labels match the filters", async () => {
     open("labels", { source: "plugins" });
     expect(

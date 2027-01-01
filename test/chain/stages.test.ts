@@ -1,13 +1,16 @@
 // What a feature step sees at each stage (ADR 0129): audit before the effect,
 // metrics after it, and a deny after the gate is a result, not a stop.
 import { afterAll, expect, it } from "vitest";
-import { CORE_STEPS } from "../../src/core/app/chain/core-steps.ts";
-import { newEffectSink, runChain } from "../../src/core/app/chain/run.ts";
+import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
 import type {
   ChainState,
   Interceptor,
   Stage,
-} from "../../src/core/app/chain/types.ts";
+} from "../../src/core/engine/tool-call/interceptor.ts";
+import {
+  newEffectSink,
+  runChain,
+} from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import { ALLOW, World } from "./world.ts";
 
 const world = new World();

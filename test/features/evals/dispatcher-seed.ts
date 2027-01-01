@@ -47,7 +47,7 @@ export function reset(): void {
 }
 
 const publisher = () => ({
-  emit: (e: { type: string }) => {
+  publish: (e: { type: string }) => {
     events.push(e);
   },
   subscribe: () => () => {},

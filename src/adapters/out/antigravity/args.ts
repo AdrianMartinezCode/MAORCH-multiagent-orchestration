@@ -3,7 +3,7 @@
 // errors").
 
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import { systemMessage } from "../../../core/app/context.ts";
+import { systemMessage } from "../../../core/engine/turn-context.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import { claudePrompt, TOKEN_ENV } from "../claude/args.ts";
 

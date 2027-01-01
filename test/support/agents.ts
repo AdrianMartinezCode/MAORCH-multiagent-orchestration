@@ -7,7 +7,7 @@ import { FsTeamRepository } from "../../src/adapters/out/definitions/fs-team.rep
 import { FsWorkflowRepository } from "../../src/adapters/out/definitions/fs-workflow.repository.ts";
 import type { AgentRepository } from "../../src/core/agent/ports/out/agent.repository.ts";
 import type { TeamRepository } from "../../src/core/agent/ports/out/team.repository.ts";
-import type { EntityDeps } from "../../src/core/app/act.ts";
+import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
 import {
   corePluginRoot,
   type PluginRoot,

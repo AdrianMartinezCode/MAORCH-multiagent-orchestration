@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import Database from "better-sqlite3";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { ApprovalRepository } from "../../../core/approval/ports/out/approval.repository.ts";
-import type { TurnStep } from "../../../core/domain/steps.ts";
 import type { ExternalCallerRepository } from "../../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { AuditEntry } from "../../../core/gate/domain/model/audit-entry.ts";
 import type { DecisionReader } from "../../../core/gate/ports/out/decision.reader.ts";
@@ -21,8 +20,10 @@ import type { QuestionRepository } from "../../../core/question/ports/out/questi
 import type { ScheduleRepository } from "../../../core/schedule/ports/out/schedule.repository.ts";
 import type { SubscriptionRepository } from "../../../core/subscription/ports/out/subscription.repository.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
+import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
+import type { TurnReader } from "../../../core/turn/ports/out/turn.reader.ts";
+import type { TurnRepository } from "../../../core/turn/ports/out/turn.repository.ts";
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
-import type { AgentActivity } from "../../../ports/store/agent-activity.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
 import type {
@@ -31,12 +32,8 @@ import type {
   MetricsTurnRow,
   MetricsTurnsQuery,
 } from "../../../ports/store/metrics.ts";
-import type { Session, SessionTotals } from "../../../ports/store/session.ts";
-import type { StepStore } from "../../../ports/store/step.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
-import type { TurnRecord } from "../../../ports/store/turn.ts";
 import { repairSteps } from "./compact-steps.ts";
-import { agentActivity, turnSteps } from "./queries/agent-details.ts";
 import { readTable, tableCounts } from "./queries/browse.ts";
 import { readLog } from "./queries/log.ts";
 import { metricsRollup, metricsTurns } from "./queries/metrics-rollup.ts";
@@ -48,12 +45,6 @@ import {
 } from "./queries/threads.ts";
 import { type MessageRow, now, toMessage, toStored } from "./rows.ts";
 import { openDatabase } from "./schema.ts";
-import {
-  clearSession,
-  getSession,
-  saveSession,
-  saveSessionTotals,
-} from "./sessions.ts";
 import { SqliteApprovalRepository } from "./sqlite-approval.repository.ts";
 import { SqliteDecisionReader } from "./sqlite-decision.reader.ts";
 import { SqliteExternalCallerRepository } from "./sqlite-external-caller.repository.ts";
@@ -63,10 +54,12 @@ import {
 } from "./sqlite-gate-trace.repository.ts";
 import { SqliteQuestionRepository } from "./sqlite-question.repository.ts";
 import { SqliteScheduleRepository } from "./sqlite-schedule.repository.ts";
+import { SqliteSessionRepository } from "./sqlite-session.repository.ts";
 import { SqliteSubscriptionRepository } from "./sqlite-subscription.repository.ts";
 import { SqliteTaskRepository } from "./sqlite-task.repository.ts";
 import { SqliteTraceSettingsRepository } from "./sqlite-trace-settings.repository.ts";
-import { SqliteSteps } from "./steps.ts";
+import { SqliteTurnReader } from "./sqlite-turn.reader.ts";
+import { SqliteTurnRepository } from "./sqlite-turn.repository.ts";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -107,7 +100,9 @@ export class SqliteStore implements Store {
   readonly approvals: ApprovalRepository;
   readonly questions: QuestionRepository;
   readonly schedules: ScheduleRepository;
-  readonly steps: StepStore;
+  readonly turns: TurnRepository;
+  readonly sessions: SessionRepository;
+  readonly turnReader: TurnReader;
   readonly tasks: TaskRepository;
   readonly externals: ExternalCallerRepository;
   readonly subscriptions: SubscriptionRepository;
@@ -126,7 +121,9 @@ export class SqliteStore implements Store {
     this.approvals = new SqliteApprovalRepository(this.db);
     this.questions = new SqliteQuestionRepository(this.db);
     this.schedules = new SqliteScheduleRepository(this.db);
-    this.steps = new SqliteSteps(this.db);
+    this.turns = new SqliteTurnRepository(this.db);
+    this.sessions = new SqliteSessionRepository(this.db);
+    this.turnReader = new SqliteTurnReader(this.db, this.turns);
     this.tasks = new SqliteTaskRepository(this.db);
     this.externals = new SqliteExternalCallerRepository(this.db);
     this.subscriptions = new SqliteSubscriptionRepository(this.db);
@@ -157,14 +154,6 @@ export class SqliteStore implements Store {
     opts: { before: number | null; limit: number },
   ): TablePage {
     return readTable(this.db, table, opts);
-  }
-
-  activity(agent: AgentId, turnLimit?: number): AgentActivity {
-    return agentActivity(this.db, agent, turnLimit);
-  }
-
-  turnSteps(agent: AgentId, messageId: string): TurnStep[] | undefined {
-    return turnSteps(this.db, this.steps, agent, messageId);
   }
 
   enqueue(message: Message): void {
@@ -423,42 +412,6 @@ export class SqliteStore implements Store {
       )
       .run(rulesVersion, JSON.stringify(rulesFiles));
     this.seenVersions.add(rulesVersion);
-  }
-
-  saveTurn(turn: TurnRecord): void {
-    this.db
-      .prepare(
-        `INSERT OR REPLACE INTO turns (message_id, agent, output_text, tool_calls_json, created_at, metrics_json)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        turn.messageId,
-        turn.agent,
-        turn.outputText,
-        JSON.stringify(turn.toolCalls),
-        now(),
-        turn.metrics ? JSON.stringify(turn.metrics) : null,
-      );
-  }
-
-  getSession(agent: AgentId, thread: string): Session | null {
-    return getSession(this.db, agent, thread);
-  }
-
-  saveSession(agent: AgentId, thread: string, session: Session): void {
-    saveSession(this.db, agent, thread, session);
-  }
-
-  saveSessionTotals(
-    agent: AgentId,
-    thread: string,
-    totals: SessionTotals,
-  ): void {
-    saveSessionTotals(this.db, agent, thread, totals);
-  }
-
-  clearSession(agent: AgentId, thread: string): void {
-    clearSession(this.db, agent, thread);
   }
 
   log(opts: { thread?: string; limit?: number } = {}): LogRow[] {

@@ -1,7 +1,7 @@
 // The rows a metrics roll-up reads: committed turns with their chain attempts,
 // dead deliveries, and tasks (redesign step 11, ADR 0115 addendum).
 import type Database from "better-sqlite3";
-import type { TurnMetrics } from "../../../../core/domain/metrics.ts";
+import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import type {
   Facts,
   FailFact,

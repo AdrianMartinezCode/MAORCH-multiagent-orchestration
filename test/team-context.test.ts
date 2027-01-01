@@ -9,7 +9,7 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { teamFields } from "../src/adapters/out/definitions/teams.ts";
 import type { Team } from "../src/core/agent/domain/model/team.ts";
 import { teamContext } from "../src/core/agent/domain/model/team-context.ts";
-import { systemMessage } from "../src/core/app/context.ts";
+import { systemMessage } from "../src/core/engine/turn-context.ts";
 
 const DEV: Team = {
   id: "dev",

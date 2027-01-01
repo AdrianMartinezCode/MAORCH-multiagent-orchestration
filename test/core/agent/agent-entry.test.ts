@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentEntry } from "../../../src/core/agent/domain/model/agent-entry.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 
 describe("AgentEntry.of", () => {

@@ -1,4 +1,4 @@
-import type { Clock } from "../../../../ports/clock.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import type { GetLatestCursorPort } from "../../../task/ports/in/get-latest-cursor.port.ts";
 import { GetLatestCursorQuery } from "../../../task/queries/get-latest-cursor/get-latest-cursor.query.ts";

@@ -5,7 +5,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
 import { createClaudeReviewer } from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
 import type {
@@ -127,7 +128,7 @@ function propose(fb: string, triage: string) {
     plugins: [],
     granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
   }).gate;
-  const ctx: ActContext = {
+  const ctx: ToolCallContext = {
     trigger: enqueue(h.store, {
       thread,
       from: "human",
@@ -136,7 +137,7 @@ function propose(fb: string, triage: string) {
       body: "triage",
       hops: 0,
     }),
-    spec: project.agents.find("curator") as ActContext["spec"],
+    spec: project.agents.find("curator") as ToolCallContext["spec"],
     agent: new FsAgentFolderReader({
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
@@ -153,7 +154,8 @@ function propose(fb: string, triage: string) {
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { ...approvalApi({ store: h.store }), store: h.store },
+    approvals: approvalApi({ store: h.store }),
+    store: h.store,
     audit: () => {},
     outgoing: [],
     questions: [],

@@ -14,19 +14,18 @@ import { vi } from "vitest";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { openaiModelFactory } from "../../src/adapters/out/openai/factory.ts";
 import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import { PrologEngine } from "../../src/adapters/out/swipl/engine.ts";
 import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { CancelRegistry } from "../../src/core/app/cancel.ts";
-import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
 import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
 import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
 import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
+import { modelCatalogOf, modelModule } from "../../src/main/model.module.ts";
 import { Masker } from "../features/golden.ts";
 import { fsProject } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
@@ -279,7 +278,7 @@ export type Opened = {
   project: ReturnType<typeof fsProject>;
   memoryRoot: string;
   /** The turns whose tokens `/mcp` accepts. */
-  turns: TurnRegistry;
+  turns: OpenTurnRegistry;
   /** A request to the app with the page token; `headers` replace it. */
   request: (
     path: string,
@@ -359,9 +358,9 @@ export async function buildWorld(): Promise<World> {
     const store = new SqliteStore(db);
     current = store;
     const events = new EventBus();
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     cancels.follow(events);
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const app = createApp({
       store,
       agentsDir,
@@ -387,12 +386,13 @@ export async function buildWorld(): Promise<World> {
       ...over,
       rulesDir: RULES,
       webhooks: sources.webhooks,
-      models: new ModelCatalog(
-        loadModelsConfig(join(root, "config", "models.json")),
-        systemClock,
-        {},
-        openaiModelFactory,
-      ),
+      models: modelModule({
+        catalog: modelCatalogOf(
+          join(root, "config", "models.json"),
+          systemClock,
+          {},
+        ),
+      }),
       memoryRoot,
       pluginsFile,
       taskPollMs: 5,

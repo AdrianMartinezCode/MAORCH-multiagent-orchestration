@@ -1,7 +1,7 @@
 // What a thread's list row shows beyond its messages: cost, budget, who is
 // working, what waits on the human and whether it failed (ui redesign, step 3).
 import type Database from "better-sqlite3";
-import { CANCELLED } from "../../../../core/app/cancel.ts";
+import { CANCELLED } from "../../../../core/engine/running-turn.registry.ts";
 import type { ThreadStats } from "../../../../core/message/domain/model/thread.ts";
 
 const marks = (ids: readonly string[]) => ids.map(() => "?").join(", ");

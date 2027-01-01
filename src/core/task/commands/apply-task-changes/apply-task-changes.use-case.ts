@@ -1,4 +1,3 @@
-import type { Clock } from "../../../../ports/clock.ts";
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
@@ -9,6 +8,7 @@ import type {
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../../../message/ports/out/message.queue.ts";
+import type { Clock } from "../../../shared/clock.ts";
 import { Task } from "../../domain/model/task.ts";
 import type { TaskChangeResult } from "../../domain/model/task-change.ts";
 import { callerBody, taskBody } from "../../domain/model/task-notice.ts";

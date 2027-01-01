@@ -1,6 +1,6 @@
 // How a task relates to a caller, over its chain as `tasks.chain(id)` returns it:
 // the task first, then the tasks above it.
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { Task } from "./task.ts";
 
 /** How a task relates to a caller (ADR 0090). */

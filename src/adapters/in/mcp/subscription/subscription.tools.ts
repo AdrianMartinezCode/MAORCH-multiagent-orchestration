@@ -1,6 +1,6 @@
 // The subscription tools of an outside session (ADR 0118). Served by
 // `/mcp/external` and its stdio bridge; agents never get them.
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import type { DeliverNoticesPort } from "../../../../core/subscription/ports/in/deliver-notices.port.ts";
 import type { ListSubscriptionsPort } from "../../../../core/subscription/ports/in/list-subscriptions.port.ts";
 import type { SubscribePort } from "../../../../core/subscription/ports/in/subscribe.port.ts";

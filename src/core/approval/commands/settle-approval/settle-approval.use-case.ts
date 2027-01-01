@@ -1,7 +1,7 @@
-import type { EventPublisher } from "../../../../ports/events.ts";
 import { APPROVED_RULE } from "../../../gate/domain/model/approved-rule.ts";
 import type { GateResult } from "../../../gate/domain/model/gate-result.ts";
 import { describeDecision } from "../../../gate/domain/model/gate-result.ts";
+import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
 import { Approval } from "../../domain/model/approval.ts";
 import type { RequestApprovalPort } from "../../ports/in/request-approval.port.ts";
@@ -20,7 +20,7 @@ export class SettleApprovalUseCase implements SettleApprovalPort {
     private readonly unitOfWork: UnitOfWork,
     private readonly requestApproval: RequestApprovalPort,
     private readonly actionKeys: ActionKeyFactory,
-    private readonly events: Pick<EventPublisher, "emit">,
+    private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
   execute(command: SettleApprovalCommand): Settled {
@@ -54,7 +54,7 @@ export class SettleApprovalUseCase implements SettleApprovalPort {
       return { result: current, text: describeDecision(current) };
     }
     const { approval, created } = requested;
-    if (created) this.events.emit({ type: "approval_requested", approval });
+    if (created) this.events.publish({ type: "approval_requested", approval });
     return {
       result: current,
       text: `needs approval (request ${approval.id}); end your turn, you will get a message when it is decided`,

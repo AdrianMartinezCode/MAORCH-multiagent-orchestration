@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
-import type { Clock } from "../../../../../ports/clock.ts";
-import type { EventPublisher } from "../../../../../ports/events.ts";
+import type { Clock } from "../../../../../core/shared/clock.ts";
+import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 
 const WATCH_MS = 1000;
 
@@ -28,6 +28,6 @@ export function watchRegistryFile(
     const now = mtimeOf(file);
     if (now === seen) return;
     seen = now;
-    events.emit({ type: "plugins_changed" });
+    events.publish({ type: "plugins_changed" });
   });
 }

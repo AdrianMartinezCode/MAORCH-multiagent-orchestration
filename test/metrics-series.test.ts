@@ -8,9 +8,9 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import type { TurnMetrics } from "../src/core/domain/metrics.ts";
-import type { Attempt } from "../src/core/domain/turn.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
 import type {
   MetricsResult,
   MetricsTurnRow,
@@ -51,27 +51,29 @@ const turn = (
   attempts?: Attempt[],
 ) => {
   store.claimNext(msg.to);
-  store.saveTurn({
-    messageId: msg.id,
-    agent: msg.to,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 0,
-      cachedTokens: 0,
-      outputTokens: 0,
-      durationMs: 1000,
-      ...metrics,
-    },
-  });
-  store.complete(msg.id);
-  store.steps.save(msg.id, [
+  store.turns.save(
     {
-      kind: "model_call",
-      round: 1,
-      ...(attempts !== undefined && { attempts }),
+      messageId: msg.id,
+      agent: msg.to,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        durationMs: 1000,
+        ...metrics,
+      },
     },
-  ]);
+    [
+      {
+        kind: "model_call",
+        round: 1,
+        ...(attempts !== undefined && { attempts }),
+      },
+    ],
+  );
+  store.complete(msg.id);
 };
 
 const die = (msg: Message, reason = "boom") => {

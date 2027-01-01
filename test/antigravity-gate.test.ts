@@ -21,7 +21,8 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
@@ -42,7 +43,7 @@ type Ledger = { hookCalls: { tool: string; key: string; decision: string }[] };
 let root: string;
 let wt: string;
 let store: SqliteStore;
-let turns: TurnRegistry;
+let turns: OpenTurnRegistry;
 let app: Hono;
 let agy: OpenTurn;
 let claude: OpenTurn;
@@ -70,7 +71,7 @@ beforeEach(() => {
     "coder",
     `route: claude-code\n${FIELDS.replace("[planner]", "[planner, agy]")}`,
   );
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   app = createApp({
     ids: systemIds,
     clock: systemClock,

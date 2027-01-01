@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import {
   readSignalInput,
@@ -129,6 +130,19 @@ describe("dimension drop", () => {
         findSignals(input({ scorecards: [card("builder", weeks)] })),
       ).toEqual([]);
     }
+  });
+
+  it.each([
+    ["with no verdicts (n 0)", { verified: rate(0, 0) }],
+    ["without verified", {}],
+  ])("is quiet for a last full week %s", (_, last) => {
+    const weeks = [
+      ...PRIOR.map((w) => ({ ...week(w), verified: rate(9, 10) })),
+      { ...week(LAST), ...last },
+    ];
+    expect(
+      findSignals(input({ scorecards: [card("builder", weeks)] })),
+    ).toEqual([]);
   });
 
   it("reads a calibrated judge tile and leaves an uncalibrated one out", () => {
@@ -366,7 +380,7 @@ describe("reportSignals: dedupe and the daily cap", () => {
       tasks: taskPorts(store),
       ...projectDeps(fsProject(AGENTS)),
       ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
-      events: { emit: () => {} },
+      events: { publish: () => {} },
       clock: { now: () => now, every: () => () => {} },
     }) as unknown as FeatureDeps;
 
@@ -407,6 +421,49 @@ describe("reportSignals: dedupe and the daily cap", () => {
     // Once in the scorecards view, once for the loop over its targets.
     expect(listed).toHaveBeenCalledTimes(2);
     expect(facts.mock.calls.filter(([, , ids]) => !ids)).toEqual([]);
+  });
+
+  it("blames a failed review on the builder's verified rate, not the architect's", () => {
+    const db = openDatabase(join(dir, "agents.db"));
+    const insert = db.prepare(
+      `INSERT INTO tasks (id, agent, requested_by, parent_task_id, thread, input,
+                          state, result, created_at, updated_at)
+       VALUES (@id, @agent, 'human', @parent, 'task:' || @id, 'do it', 'completed',
+               @result, @at, @at)`,
+    );
+    let minute = 0;
+    const add = (
+      id: string,
+      agent: string,
+      week: string,
+      parent: string | null = null,
+      result: string | null = null,
+    ) => {
+      const at = new Date(
+        Date.parse(`${week}T10:00:00.000Z`) + 60_000 * minute++,
+      ).toISOString();
+      insert.run({ id, agent, parent, result, at });
+    };
+    for (const week of [...PRIOR, LAST]) {
+      const verdict =
+        week === LAST ? "Verdict: fail\n- [blocking] x" : "Verdict: pass";
+      for (let i = 0; i < 3; i++) {
+        const p = `t_p${week}_${i}`;
+        add(p, "lead", week);
+        add(`t_a${week}_${i}`, "architect", week, p);
+        add(`t_b${week}_${i}`, "builder", week, p);
+        add(`t_r${week}_${i}`, "reviewer", week, p, verdict);
+      }
+    }
+    db.close();
+
+    const keys = findSignals(readSignalInput(deps(), now)).map((s) => s.key);
+    expect(keys.filter((k) => k.startsWith("dim:builder:verified"))).toEqual([
+      `dim:builder:verified:${LAST}`,
+    ]);
+    expect(keys.filter((k) => k.startsWith("dim:architect:verified"))).toEqual(
+      [],
+    );
   });
 
   it("opens a system report with the signal key, and a regression one starts an investigation", () => {

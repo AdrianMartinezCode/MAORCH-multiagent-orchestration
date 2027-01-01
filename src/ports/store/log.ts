@@ -1,6 +1,6 @@
 import type { AuditEntry } from "../../core/gate/domain/model/audit-entry.ts";
 import type { StoredMessage } from "../../core/message/domain/model/message.ts";
-import type { TurnRecord } from "./turn.ts";
+import type { TurnRecord } from "../../core/turn/domain/model/turn.ts";
 
 export type LogRow =
   | { type: "message"; at: string; message: StoredMessage }

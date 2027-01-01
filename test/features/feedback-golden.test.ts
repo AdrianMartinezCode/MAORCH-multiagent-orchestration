@@ -14,7 +14,7 @@ import { noticeInstructions } from "../../src/adapters/in/mcp/subscription/notic
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { agentFacts } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { registry } from "../../src/features/registry.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
 import { systemClock } from "../clock.ts";

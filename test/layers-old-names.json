@@ -4,19 +4,6 @@
     "import: src/core/message/ports/out/thread.reader.ts",
     "import: src/core/gate/ports/out/action.policy.ts"
   ],
-  "src/adapters/in/http/gate-route.ts": [
-    "import: src/core/message/ports/out/thread.reader.ts",
-    "import: src/core/gate/ports/out/action.policy.ts",
-    "import: src/core/gate/ports/out/audit.log.ts"
-  ],
-  "src/adapters/in/http/task/cancel-task.route.ts": [
-    "store: src/ports/store/store.ts"
-  ],
-  "src/adapters/in/mcp/server.ts": [
-    "import: src/core/message/ports/out/thread.reader.ts",
-    "import: src/core/gate/ports/out/action.policy.ts"
-  ],
-  "src/adapters/out/claude/runner.ts": ["banned: store"],
   "src/adapters/out/git/sweep-plan.ts": ["banned: store"],
   "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
   "src/adapters/out/system/clock.ts": ["naming: Clock"],
@@ -34,6 +21,9 @@
   ],
   "src/core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts": [
     "import: src/core/message/ports/out/message.queue.ts"
+  ],
+  "src/core/turn/ports/out/agent.runner.ts": [
+    "import: src/core/agent/ports/out/agent-folder.reader.ts"
   ],
   "src/features/evals/adapters/in/mcp/run-tool.ts": ["banned: starter"],
   "src/features/evals/adapters/out/system/service.ts": ["banned: service"],

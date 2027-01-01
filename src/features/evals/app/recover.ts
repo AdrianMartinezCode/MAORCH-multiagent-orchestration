@@ -4,7 +4,7 @@
 // is this server's own (a starting server owns no run yet) or now belongs to a
 // process started after the run. A live process that may own the run, another
 // host's run and a run from before v21 (no pid) are left alone.
-import type { Clock } from "../../../ports/clock.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
 export type RecoverDeps = {

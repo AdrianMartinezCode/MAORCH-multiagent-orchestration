@@ -1,6 +1,6 @@
 import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-exists.port.ts";
 import { CheckAgentExistsQuery } from "../../../agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import type { FindTaskChainPort } from "../../../task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../task/queries/find-task-chain/find-task-chain.query.ts";

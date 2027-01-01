@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
 import { taskLineResponse } from "../../../../core/engine/task-tools/task.response.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { ListTasksQuery } from "../../../../core/task/queries/list-tasks/list-tasks.query.ts";
 import { ListTasksWaitingOnHumanQuery } from "../../../../core/task/queries/list-tasks-waiting-on-human/list-tasks-waiting-on-human.query.ts";
 import type { FeatureTasks } from "../../../../features/feature-deps.ts";

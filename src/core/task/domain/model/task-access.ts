@@ -3,7 +3,7 @@
 // the gate as a relation (ADR 0090, 0114).
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
-import type { Caller } from "../../../domain/caller.ts";
+import type { Caller } from "../../../shared/caller.ts";
 import type { DomainError } from "../../../shared/domain.error.ts";
 import { NotTaskAgentError } from "../errors/not-task-agent.error.ts";
 import { SelfTaskError } from "../errors/self-task.error.ts";

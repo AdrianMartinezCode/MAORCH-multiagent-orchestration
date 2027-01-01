@@ -7,25 +7,26 @@ import type {
   SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  ClaudeSdkRunner,
-  type QueryFn,
-  sdkOptions,
-  WRAP_UP_PROMPT,
-} from "../src/adapters/out/claude/sdk-runner.ts";
+import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
+import { WRAP_UP_PROMPT } from "../src/adapters/out/claude/sdk-budget.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import type { AgentRunner } from "../src/core/turn/ports/out/agent.runner.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { claudeSdkRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
+import { withToolUse } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
@@ -125,19 +126,24 @@ const useTool = (
 function setup(script: Script, opts: { timeoutMs?: number } = {}) {
   const { fn, calls } = fakeQuery(script);
   const { gate } = prolog(agentsDir);
-  const runner = new ClaudeSdkRunner({
-    store,
-    turns: new TurnRegistry(systemIds),
-    gate,
-    approvals: approvalApi({ store }),
-    port: 7777,
-    worktreesDir: join(root, "worktrees"),
-    query: fn,
-    tasks: taskPorts(store),
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-  });
+  const { "claude-sdk": runner } = claudeSdkRunnerModule(
+    withToolUse({
+      store,
+      turns: new OpenTurnRegistry(systemIds),
+      clock: systemClock,
+      gate,
+      approvals: approvalApi({ store }),
+      tasks: taskPorts(store),
+    }),
+    {
+      port: 7777,
+      worktreesDir: join(root, "worktrees"),
+      query: fn,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+    },
+  );
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
     tasks: taskPorts(store),
@@ -169,7 +175,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
     const first = send("fix it");
     await dispatcher.runUntilIdle();
     expect(store.get(first.id)?.status).toBe("done");
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
     const opts = calls[0]?.options as Options;
     expect(opts).toMatchObject({
       model: "sonnet",
@@ -289,8 +295,8 @@ describe("Agent SDK runner (ADR 0068)", () => {
       },
     ]);
     expect(
-      store.steps
-        .forMessage(msg.id)
+      store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call")
         .map((s) => s.kind === "tool_call" && s.decision?.rule),
     ).toEqual(["bash_allowed/2", "bash_allowed/2"]);
@@ -359,7 +365,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       },
     ]);
     const [message] = store.threadMessages(task.thread);
-    const steps = store.steps.forMessage(message?.id as string);
+    const steps = store.turns.steps(message?.id as string);
     expect(steps.filter((s) => s.parent === "toolu_Agent")).toHaveLength(2);
     expect(store.tasks.get(task.id)).toMatchObject({
       state: "completed",
@@ -520,6 +526,21 @@ describe("Agent SDK runner (ADR 0068)", () => {
     expect(store.get(msg.id)?.status).toBe("queued");
   });
 
+  it("does not commit a run that answered but was stopped before it ended", async () => {
+    const { dispatcher, outcomes } = setup(
+      async function* (options, hook) {
+        yield init();
+        yield result("Done.");
+        yield* hangsUntilAborted(options, hook);
+      },
+      { timeoutMs: 50 },
+    );
+    const msg = send("slow end");
+    await dispatcher.runOnce();
+    expect(outcomes[0]).toMatchObject({ status: "released", timedOut: true });
+    expect(store.get(msg.id)?.status).toBe("queued");
+  });
+
   it("puts the resume note before the prompt of a message that already timed out once", async () => {
     const task = seedTask(store.tasks, {
       agent: "coder",
@@ -564,7 +585,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       status: "queued",
       lastError: "agentbus MCP server is failed",
     });
-    expect(store.getSession("coder", "t1")?.id).toBe("sess-1");
+    expect(store.sessions.find("coder", "t1")?.id).toBe("sess-1");
   });
 
   it("releases with the error when query() throws", async () => {
@@ -664,7 +685,7 @@ describe("runner kinds", () => {
         return { status: "done" };
       },
     });
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store,
       tasks: taskPorts(store),

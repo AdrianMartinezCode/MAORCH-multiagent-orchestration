@@ -1,4 +1,4 @@
-import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type {
   TaskEvent,

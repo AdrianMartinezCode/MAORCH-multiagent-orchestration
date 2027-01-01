@@ -1,22 +1,42 @@
-// Watches node:fs in every test file and fails one that reads an eval file of
-// this repo without being in the landing's list (test/eval-reads-guard.ts).
+// Watches node:fs in every test file and fails one that reads an eval file or a
+// docs-only file of this repo without being in the matching list
+// (test/eval-reads-guard.ts).
 // Not seen: reads of a child process, and of a copy of the files.
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { join, relative } from "node:path";
 import { afterAll, expect } from "vitest";
-import { evalFile, evalReads, unlisted } from "./eval-reads-guard.ts";
+import {
+  docsFile,
+  docsReads,
+  evalFile,
+  evalReads,
+  fromLibrary,
+  unlisted,
+  unlistedDocs,
+} from "./eval-reads-guard.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const PATCHED = Symbol.for("eval-reads");
+
+function note(path: unknown) {
+  const evalRead = evalFile(ROOT, path);
+  if (evalRead !== undefined) evalReads.add(evalRead);
+  const docsRead = docsFile(ROOT, path);
+  if (docsRead === undefined) return;
+  // Tools look up package.json on their own.
+  if (docsRead === "package.json" && fromLibrary(new Error().stack ?? "")) {
+    return;
+  }
+  docsReads.add(docsRead);
+}
 
 function watch(target: object, names: string[]) {
   const functions = target as Record<string, (...args: unknown[]) => unknown>;
   for (const name of names) {
     functions[name] = new Proxy(functions[name] as () => unknown, {
       apply(read, self, args) {
-        const file = evalFile(ROOT, args[0]);
-        if (file !== undefined) evalReads.add(file);
+        note(args[0]);
         return Reflect.apply(read, self, args);
       },
     });
@@ -36,9 +56,13 @@ if (!(PATCHED in fs)) {
   syncBuiltinESMExports();
 }
 evalReads.clear();
+docsReads.clear();
 
 afterAll(() => {
   const testFile = relative(ROOT, expect.getState().testPath ?? "");
-  const message = unlisted(testFile, evalReads);
-  if (message !== undefined) throw new Error(message);
+  const messages = [
+    unlisted(testFile, evalReads),
+    unlistedDocs(testFile, docsReads),
+  ].filter((m) => m !== undefined);
+  if (messages.length > 0) throw new Error(messages.join("\n"));
 });

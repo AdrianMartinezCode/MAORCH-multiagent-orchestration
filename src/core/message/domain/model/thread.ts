@@ -1,7 +1,7 @@
 // What a thread's list row shows beyond its messages: cost, budget, who is
 // working, what waits on the human and whether it failed (ui redesign, step 3).
 
-import type { TurnMetrics } from "../../../domain/metrics.ts";
+import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
 
 export const Thread = {
   /** The id of a new thread, from a fresh short id. */

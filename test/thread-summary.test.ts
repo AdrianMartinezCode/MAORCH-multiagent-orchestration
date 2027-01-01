@@ -42,19 +42,22 @@ const finish = (to: string) => {
 };
 
 const turn = (msg: Message, agent: string, costUsd?: number) =>
-  store.saveTurn({
-    messageId: msg.id,
-    agent,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 1,
-      cachedTokens: 0,
-      outputTokens: 1,
-      durationMs: 5,
-      ...(costUsd !== undefined && { costUsd }),
+  store.turns.save(
+    {
+      messageId: msg.id,
+      agent,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 1,
+        cachedTokens: 0,
+        outputTokens: 1,
+        durationMs: 5,
+        ...(costUsd !== undefined && { costUsd }),
+      },
     },
-  });
+    [],
+  );
 
 const ask = (msg: Message, id: string) =>
   seedQuestion(store.questions, {

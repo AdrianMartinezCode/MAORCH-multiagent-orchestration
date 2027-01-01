@@ -47,7 +47,7 @@ export function unregister(
     new AnnounceEndedThreadsCommand(cancelled),
   );
   for (const message of queued) {
-    deps.tasks.events?.emit({ type: "message_queued", message });
+    deps.tasks.events?.publish({ type: "message_queued", message });
   }
   deps.registry.write(deps.registry.read().filter((e) => e.id !== id));
   return { id, cancelled: open };

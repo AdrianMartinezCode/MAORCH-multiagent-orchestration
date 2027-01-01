@@ -1,6 +1,6 @@
 // The body of `POST /api/tasks`.
 import { z } from "zod";
-import type { Caller } from "../../../../core/domain/caller.ts";
+import type { Caller } from "../../../../core/shared/caller.ts";
 import { CreateTaskCommand } from "../../../../core/task/commands/create-task/create-task.command.ts";
 import { wrongShape } from "../error.mapper.ts";
 

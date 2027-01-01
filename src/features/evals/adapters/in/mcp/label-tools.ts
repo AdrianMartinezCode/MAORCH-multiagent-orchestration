@@ -5,7 +5,7 @@
 // nothing. Neither takes the item as an argument: the task's input names it.
 import { worktreeName } from "../../../../../adapters/out/git/worktree.ts";
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
-import type { ChainContext } from "../../../../../core/app/chain/types.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
@@ -49,7 +49,7 @@ type CurrentItem = { item: EvalItem; labelTaskId: string };
 function currentItem(ctx: ChainContext): CurrentItem | { error: string } {
   const labelTaskId = Task.idOf(ctx.trigger.thread);
   const input = labelTaskId
-    ? ctx.approvals.store.tasks.get(labelTaskId)?.input
+    ? ctx.store.tasks.get(labelTaskId)?.input
     : undefined;
   const ref = input?.match(ITEM_LINE)?.[1];
   if (!labelTaskId || ref === undefined) {
@@ -60,7 +60,7 @@ function currentItem(ctx: ChainContext): CurrentItem | { error: string } {
   }
   const parsed = parseItemRef(ref);
   if ("error" in parsed) return parsed;
-  const made = buildItem(itemSource(ctx.approvals.store, ctx), ref);
+  const made = buildItem(itemSource(ctx.store, ctx), ref);
   if ("error" in made) return made;
   if (heldOut(traceSource(ctx), made.item.taskId)) {
     return {
@@ -72,7 +72,7 @@ function currentItem(ctx: ChainContext): CurrentItem | { error: string } {
 
 /** The tasks under `id` at every level, without those of judges and labellers. */
 function descendants(ctx: ChainContext, id: string) {
-  const { tasks } = ctx.approvals.store;
+  const { tasks } = ctx.store;
   const under = (parent: string): ReturnType<typeof tasks.children> =>
     tasks
       .children(parent)
@@ -90,7 +90,7 @@ function descendants(ctx: ChainContext, id: string) {
 
 /** The branch the task's agent worked on: its own, or the instance's; null when none can be named. */
 function branchOf(ctx: ChainContext, taskId: string): string | null {
-  const task = ctx.approvals.store.tasks.get(taskId);
+  const task = ctx.store.tasks.get(taskId);
   if (!task) return null;
   const instance =
     ctx.agents.find.execute(new FindAgentQuery(task.agent))?.kind ===
@@ -254,7 +254,7 @@ function wrongEvidence(
   item: EvalItem,
   evidence: readonly LabelEvidence[],
 ): string | null {
-  const { tasks, evals } = ctx.approvals.store;
+  const { tasks, evals } = ctx.store;
   const scope = new Set([
     item.taskId,
     ...descendants(ctx, item.taskId).map((t) => t.id),
@@ -277,7 +277,7 @@ function wrongEvidence(
 function checkAnswer(action: SubmitLabel, ctx: ChainContext) {
   const current = currentItem(ctx);
   if ("error" in current) return current;
-  const job = ctx.approvals.store.evals.labelJobByTask(current.labelTaskId);
+  const job = ctx.store.evals.labelJobByTask(current.labelTaskId);
   if (job && job.state !== "working") {
     return { error: "this item was already answered" };
   }

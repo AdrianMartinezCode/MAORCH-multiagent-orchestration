@@ -1,19 +1,20 @@
 {
-  "name": "multi-agent-orchestration",
+  "name": "maorch",
   "version": "0.1.0",
-  "description": "Local multi-agent orchestration: own agent loop, durable SQLite queue, gate",
+  "description": "MAORCH, local multi-agent orchestration: own agent loop, durable SQLite queue, gate",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "lint": "biome check .",
     "format": "biome check --write .",
     "build:web": "vite build --config web/vite.config.ts --logLevel warn",
-    "test": "vitest run",
+    "test": "node scripts/test.ts",
     "golden:record": "tsx scripts/golden-record.ts",
     "inventory:record": "tsx scripts/inventory-record.ts",
     "move-files": "tsx scripts/move-files.ts",
     "layers:prune": "tsx scripts/layers-legacy-prune.ts",
     "test:e2e": "pnpm build:web && vitest run --config vitest.e2e.config.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm build:web && pnpm test",
+    "check:docs": "node scripts/check-docs.ts",
     "cli": "tsx src/cli.ts",
     "smoke:model": "tsx scripts/model-smoke.ts",
     "smoke:capability": "tsx scripts/capability-smoke.ts",
@@ -54,7 +55,7 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/AdrianMartinezCode/multi-agent-orchestration.git"
+    "url": "https://github.com/AdrianMartinezCode/MAORCH-multiagent-orchestration.git"
   },
   "engines": {
     "node": ">=24"

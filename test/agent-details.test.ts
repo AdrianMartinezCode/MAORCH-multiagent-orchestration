@@ -1,10 +1,11 @@
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { runTurn } from "../src/core/app/runners/native.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
+import { nativeRunnerModule } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
@@ -13,6 +14,7 @@ import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { approvalApi, taskApi } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -33,7 +35,7 @@ describe("turn steps", () => {
     const trigger = h.fromHuman("planner", "write a haiku");
     await runner.runOnce();
     h.reopen();
-    expect(h.store.steps.forMessage(trigger.id)).toEqual([
+    expect(h.store.turns.steps(trigger.id)).toEqual([
       {
         kind: "model_call",
         round: 1,
@@ -58,31 +60,35 @@ describe("turn steps", () => {
     const gate = prolog(join(h.root, "agents")).gate;
     const project = fsProject(join(h.root, "agents"));
     const clock = systemClock;
+    // One store for the runner and its commit, as `main` wires them.
+    const store = crashOnNextCommit(h.store);
     const deps = {
       clock,
-      store: crashOnNextCommit(h.store),
+      store,
       gate,
       ...hostPorts,
       project,
       approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
-        store: h.store,
+        store,
         gate,
         project,
         clock,
         ...hostPorts,
       }),
       ...projectDeps(project),
-      models: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
+      models: {
+        get: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
+      },
     };
+    const { native } = nativeRunnerModule(withToolCalls(deps));
     await expect(
-      runTurn(
+      native.deliver(
         trigger,
         new Agent({ dir: join(h.root, "agents", "planner") }),
-        deps,
       ),
-    ).rejects.toThrow("crash before commit");
-    expect(h.store.steps.forMessage(trigger.id)).toEqual([]);
+    ).resolves.toMatchObject({ error: "crash before commit" });
+    expect(h.store.turns.steps(trigger.id)).toEqual([]);
   });
 });
 
@@ -127,14 +133,14 @@ describe("GET /api/agents/:id", () => {
     };
     h.setup({ planner: [] });
     const msg = h.fromHuman("planner", "go");
-    events.emit({ type: "turn_started", agent: "planner", message: msg });
+    events.publish({ type: "turn_started", agent: "planner", message: msg });
     const metrics = {
       inputTokens: 5,
       cachedTokens: 0,
       outputTokens: 1,
       durationMs: 9,
     };
-    events.emit({
+    events.publish({
       type: "turn_metrics",
       agent: "planner",
       messageId: msg.id,
@@ -143,7 +149,7 @@ describe("GET /api/agents/:id", () => {
     expect(await live()).toEqual([
       { messageId: msg.id, agent: "planner", thread: msg.thread, metrics },
     ]);
-    events.emit({
+    events.publish({
       type: "turn_finished",
       agent: "planner",
       messageId: msg.id,
@@ -160,7 +166,7 @@ describe("GET /api/agents/:id", () => {
     const first = h.fromHuman("planner", "write a haiku");
     await runner.runOnce();
     const queued = h.fromHuman("planner", "and another", "t2");
-    h.store.saveSession("planner", "t1", { id: "s-1", promptHash: "h" });
+    h.store.sessions.save("planner", "t1", { id: "s-1", promptHash: "h" });
     requestApproval(h.store.approvals, {
       agent: "planner",
       thread: "t2",
@@ -233,6 +239,146 @@ describe("GET /api/agents/:id", () => {
     expect((await get("ghost")).status).toBe(404);
   });
 
+  describe("the JSON shape of the agent's activity", () => {
+    const T0 = "2030-01-01T00:00:00.000Z";
+    const T1 = "2030-01-02T00:00:00.000Z";
+    const T2 = "2030-01-03T00:00:00.000Z";
+    const at = (iso: string) => vi.setSystemTime(new Date(iso));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      at(T0);
+      h.writeAgent("planner", []);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const activity = async () => {
+      const body: {
+        sessions: { thread: string }[];
+        pending: { id: string }[];
+        turns: { messageId: string }[];
+      } = await (await get("planner")).json();
+      return body;
+    };
+
+    /** A message the planner got, delivered and answered. */
+    const turn = (body: string, metrics?: TurnMetrics) => {
+      const msg = h.fromHuman("planner", body);
+      h.store.claimNext("planner");
+      h.store.complete(msg.id);
+      h.store.turns.save(
+        {
+          messageId: msg.id,
+          agent: "planner",
+          outputText: "ok",
+          toolCalls: [],
+          ...(metrics && { metrics }),
+        },
+        [],
+      );
+      return msg;
+    };
+
+    it("ends the response with workflows, sessions, pending and turns", async () => {
+      expect(Object.keys(await activity()).slice(-4)).toEqual([
+        "workflows",
+        "sessions",
+        "pending",
+        "turns",
+      ]);
+    });
+
+    it("lists sessions newest first, with their keys in order", async () => {
+      at(T1);
+      h.store.sessions.save("planner", "newer", {
+        id: "s-2",
+        promptHash: null,
+      });
+      at(T0);
+      h.store.sessions.save("planner", "older", { id: "s-1", promptHash: "h" });
+
+      const { sessions } = await activity();
+
+      expect(sessions.map((s) => s.thread)).toEqual(["newer", "older"]);
+      expect(Object.keys(sessions[0] ?? {})).toEqual([
+        "thread",
+        "sessionId",
+        "promptHash",
+        "updatedAt",
+      ]);
+    });
+
+    it("lists pending messages in queue order, with their keys in order", async () => {
+      h.store.enqueue({
+        id: "z-first",
+        thread: "t1",
+        from: "human",
+        to: "planner",
+        kind: "task",
+        body: "one",
+        hops: 0,
+        createdAt: T2,
+        replyTo: "r",
+        cause: "c",
+        team: "dev",
+      });
+      const second = h.fromHuman("planner", "two", "t2");
+      h.store.claimNext("planner");
+      h.store.release("z-first", "boom");
+
+      const { pending } = await activity();
+
+      expect(pending.map((m) => m.id)).toEqual(["z-first", second.id]);
+      expect(Object.keys(pending[0] ?? {})).toEqual([
+        "id",
+        "thread",
+        "from",
+        "to",
+        "kind",
+        "body",
+        "hops",
+        "createdAt",
+        "replyTo",
+        "cause",
+        "team",
+        "status",
+        "attempts",
+        "lastError",
+        "attemptErrors",
+      ]);
+    });
+
+    it("lists turns newest first, with their keys in order and metrics only when present", async () => {
+      at(T1);
+      const newer = turn("newer", {
+        inputTokens: 5,
+        cachedTokens: 0,
+        outputTokens: 1,
+        durationMs: 9,
+      });
+      at(T0);
+      const older = turn("older");
+
+      const { turns } = await activity();
+
+      const keys = [
+        "messageId",
+        "thread",
+        "from",
+        "trigger",
+        "output",
+        "at",
+        "stepCount",
+        "audit",
+      ];
+      expect(turns.map((t) => t.messageId)).toEqual([newer.id, older.id]);
+      expect(Object.keys(turns[0] ?? {})).toEqual([...keys, "metrics"]);
+      expect(Object.keys(turns[1] ?? {})).toEqual(keys);
+    });
+  });
+
   describe("turn steps without the page loading them all", () => {
     const getPath = async (path: string) => {
       const app = createApp({
@@ -271,7 +417,14 @@ describe("GET /api/agents/:id", () => {
       expect(res.status).toBe(200);
       const steps = await res.json();
       expect(steps).toHaveLength(3);
-      expect(steps).toEqual(h.store.steps.forMessage(first.id));
+      expect(steps).toEqual(h.store.turns.steps(first.id));
+    });
+
+    it("answers an unknown turn with its error body", async () => {
+      h.writeAgent("planner", []);
+      const res = await getPath("/api/agents/planner/turns/nope/steps");
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe('{"error":"no such turn of this agent"}');
     });
 
     it("is 404 for another agent's turn and for an unknown message", async () => {

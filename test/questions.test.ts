@@ -5,14 +5,14 @@ import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { runTurn } from "../src/core/app/runners/native.ts";
-import { toAction } from "../src/core/app/tools.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
 import { InvalidAnswerError } from "../src/core/question/domain/errors/invalid-answer.error.ts";
 import type { QuestionAnswer } from "../src/core/question/domain/model/question.ts";
+import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { main } from "../src/main/cli-main.ts";
-import type { EventPublisher } from "../src/ports/events.ts";
+import { nativeRunnerModule } from "../src/main/engine.module.ts";
 import { systemClock } from "./clock.ts";
 import {
   crashOnNextCommit,
@@ -26,6 +26,7 @@ import { prolog, RULES_DIR } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
+import { withToolCalls } from "./support/tool-calls.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -124,29 +125,33 @@ describe("a native agent asks", () => {
     const gate = prolog(join(h.root, "agents")).gate;
     const project = fsProject(join(h.root, "agents"));
     const clock = systemClock;
+    // One store for the runner and its commit, as `main` wires them.
+    const store = crashOnNextCommit(h.store);
     const deps = {
       clock,
-      store: crashOnNextCommit(h.store),
+      store,
       gate,
       ...hostPorts,
       ...projectDeps(project),
       approvals: approvalApi({ store: h.store }),
       tasks: taskApi({
-        store: h.store,
+        store,
         gate,
         project,
         clock,
         ...hostPorts,
       }),
-      models: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
+      models: {
+        get: () => new FakeModel([[ask({ question: "Q?" })], [text("ok")]]),
+      },
     };
+    const { native } = nativeRunnerModule(withToolCalls(deps));
     await expect(
-      runTurn(
+      native.deliver(
         trigger,
         new Agent({ dir: join(h.root, "agents", "planner") }),
-        deps,
       ),
-    ).rejects.toThrow("crash before commit");
+    ).resolves.toMatchObject({ error: "crash before commit" });
     expect(h.store.questions.pending()).toEqual([]);
   });
 });

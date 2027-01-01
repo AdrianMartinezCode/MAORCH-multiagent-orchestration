@@ -509,7 +509,15 @@ export function LabelQueue({
     const items = sections[s];
     const count = counts[s];
     if (count === 0 && items.length === 0) {
-      if (s === "needs_human") return nothing;
+      if (s === "needs_human") {
+        // Failed labels wait on you too, so the list above them never says nothing does.
+        if (counts.failed === 0) return nothing;
+        return all ? null : (
+          <p className="ev-empty ev-card">
+            No label waits for your decision, but {counts.failed} failed.
+          </p>
+        );
+      }
       return all ? null : <p className="ev-empty ev-card">No {s} items.</p>;
     }
     const isCard = s === "needs_human" || s === "failed";

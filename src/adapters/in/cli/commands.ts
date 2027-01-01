@@ -1,13 +1,14 @@
 import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
-import type { ApprovalUseCases, EntityDeps } from "../../../core/app/act.ts";
-import { cancelThread } from "../../../core/app/cancel.ts";
+import type { CancelThreadPort } from "../../../core/engine/cancel-thread/cancel-thread.port.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+} from "../../../core/engine/entity-use-cases.ts";
 import type { AnnounceEndedThreadsPort } from "../../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { DismissStaleWaitsPort } from "../../../core/message/ports/in/dismiss-stale-waits.port.ts";
-import type { EndThreadPort } from "../../../core/message/ports/in/end-thread.port.ts";
 import type { AnswerQuestionPort } from "../../../core/question/ports/in/answer-question.port.ts";
 import type { ListPendingQuestionsPort } from "../../../core/question/ports/in/list-pending-questions.port.ts";
 import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-task-changes.port.ts";
-import type { CancelThreadTaskPort } from "../../../core/task/ports/in/cancel-thread-task.port.ts";
 import type { Store } from "../../../ports/store/store.ts";
 import { defaultWorktreesDir } from "../../out/claude/instances.ts";
 import type { SweepEntry } from "../../out/git/sweep-apply.ts";
@@ -21,8 +22,7 @@ export type CommandContext = {
   /** The task's use cases a command needs; `serve`'s stack builds its own. */
   tasks: {
     applyTaskChanges: ApplyTaskChangesPort;
-    cancelThreadTask: CancelThreadTaskPort;
-    endThread: EndThreadPort;
+    cancelThread: CancelThreadPort;
     dismissStaleWaits: DismissStaleWaitsPort;
     announceEndedThreads: AnnounceEndedThreadsPort;
     answerQuestion: AnswerQuestionPort;
@@ -43,25 +43,6 @@ export type CommandContext = {
 
 /** A bad command line: the usage text follows the message, exit code 2. */
 export class UsageError extends Error {}
-
-/**
- * Cancels a thread's queued and running messages (ADR 0058). From the CLI a
- * running turn is not killed, but it can no longer commit.
- */
-export function cancel(ctx: CommandContext, thread: string): void {
-  const { messageIds, dismissed } = cancelThread(
-    { store: ctx.store, tasks: ctx.tasks },
-    thread,
-  );
-  const also = dismissed
-    ? ` and dismissed ${dismissed} approval(s) or question(s)`
-    : "";
-  ctx.out(
-    messageIds.length === 0 && dismissed === 0
-      ? `nothing to cancel in thread ${thread}`
-      : `cancelled ${messageIds.length} message(s)${also} in thread ${thread}`,
-  );
-}
 
 /**
  * Shows what the worktree and branch sweep would do with each item

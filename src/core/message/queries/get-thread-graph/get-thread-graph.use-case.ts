@@ -1,5 +1,6 @@
-import type { StepStore } from "../../../../ports/store/step.ts";
 import { threadSubagents } from "../../../turn/domain/model/subagent.ts";
+import type { ListSubagentStepsPort } from "../../../turn/ports/in/list-subagent-steps.port.ts";
+import { ListSubagentStepsQuery } from "../../../turn/queries/list-subagent-steps/list-subagent-steps.query.ts";
 import { ThreadNotFoundError } from "../../domain/errors/thread-not-found.error.ts";
 import {
   type ThreadGraph,
@@ -12,7 +13,7 @@ import type { GetThreadGraphQuery } from "./get-thread-graph.query.ts";
 export class GetThreadGraphUseCase implements GetThreadGraphPort {
   constructor(
     private readonly threads: Pick<ThreadReader, "threadMessages">,
-    private readonly steps: Pick<StepStore, "subagentSteps">,
+    private readonly listSubagentSteps: ListSubagentStepsPort,
   ) {}
 
   execute({ thread }: GetThreadGraphQuery): ThreadGraph {
@@ -23,7 +24,7 @@ export class GetThreadGraphUseCase implements GetThreadGraphPort {
     graph.subagents = threadSubagents(
       messages.map((m) => ({
         agent: m.to,
-        steps: this.steps.subagentSteps(m.id),
+        steps: this.listSubagentSteps.execute(new ListSubagentStepsQuery(m.id)),
       })),
     );
     return graph;

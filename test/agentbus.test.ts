@@ -15,21 +15,21 @@ import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
-import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
-import { taskPorts } from "./support/tasks.ts";
+import { commitTurn, taskPorts } from "./support/tasks.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 let root: string;
 let store: SqliteStore;
-let turns: TurnRegistry;
+let turns: OpenTurnRegistry;
 let bus: EventBus;
 let events: LiveEvent[];
 let app: Hono;
@@ -45,7 +45,7 @@ beforeEach(() => {
     join(agentDir, "agent.md"),
     "---\nroute: claude-code\nworkspace: repo\ncan_message: [planner]\n---\nCode.\n",
   );
-  turns = new TurnRegistry(systemIds);
+  turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   events = [];
   bus.subscribe((e) => events.push(e));

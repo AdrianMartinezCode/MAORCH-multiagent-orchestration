@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ListAgentsQuery } from "../../../src/core/agent/queries/list-agents/list-agents.query.ts";
 import { ListAgentsUseCase } from "../../../src/core/agent/queries/list-agents/list-agents.use-case.ts";
-import type { Caller } from "../../../src/core/domain/caller.ts";
+import type { Caller } from "../../../src/core/shared/caller.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { InMemoryAgentRepository } from "../fakes/in-memory-agent.repository.ts";
 

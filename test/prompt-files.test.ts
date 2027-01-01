@@ -11,7 +11,7 @@ import {
   promptText,
   USER_MAX_CHARS,
 } from "../src/core/agent/domain/model/prompt-files.ts";
-import { systemMessage } from "../src/core/app/context.ts";
+import { systemMessage } from "../src/core/engine/turn-context.ts";
 
 function project(files: { user?: string; soul?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), "prompt-files-"));

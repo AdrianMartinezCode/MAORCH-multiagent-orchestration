@@ -100,10 +100,9 @@ export function tileText(
   dim: string,
 ): { value: string; sub: string } {
   if (r.n === 0 || r.rate === null) {
-    return {
-      value: "—",
-      sub: dim === "rating" ? "No ratings yet (n 0)" : "No tasks yet (n 0)",
-    };
+    const what =
+      dim === "rating" ? "ratings" : dim === "verified" ? "verdicts" : "tasks";
+    return { value: "—", sub: `No ${what} yet (n 0)` };
   }
   if (r.n < MIN_N) {
     return {

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MAX_TOOL_ROUNDS } from "../src/core/app/runners/native.ts";
+import { MAX_TOOL_ROUNDS } from "../src/core/engine/runners/native.runner.ts";
 import {
   crashOnNextCommit,
   Harness,
@@ -286,7 +286,7 @@ describe("NativeRunner", () => {
     });
     const trigger = h.fromHuman("planner", "go");
     await runner.runOnce();
-    const turn = h.store
+    const turn = h.store.turnReader
       .activity("planner")
       .turns.find((t) => t.messageId === trigger.id);
     expect(turn?.metrics).toMatchObject({
