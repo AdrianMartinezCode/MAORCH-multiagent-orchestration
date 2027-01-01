@@ -45,9 +45,11 @@ Tests to run: as 2a, plus `test/cli*.test.ts`.
 
 ## E10 slice 3: `main`, and the last of the old ports
 
+Two tasks, one after the other, because both change `src/main`: **3a** is points 1 and 2, **3b** is points 3 and 4, started once 3a is merged.
+
 After 1 and 2b. Check first that `src/core/metrics` and `src/core/worktree/commands` exist; if not, you are on a wrong base: stop and say so.
 
-1. **Built once.** `ListPendingApprovals`, `ListPendingQuestions`, `FindTaskChain`, `GetTask` and `ExplainAction` are each built in several modules of `src/main`. Each is built in one module, its own entity's, and handed to the others. Where a command of the CLI starts no server, it joins the same modules. `git grep -hoE "new [A-Za-z]+UseCase\(" -- src | sort | uniq -c` shows no number above 1, or the report says why.
+1. **Built once.** `ListPendingApprovals`, `ListPendingQuestions`, `FindTaskChain`, `GetTask`, `ExplainAction` and `CheckKeptAfterTimeout` are each built in several modules of `src/main`. Each is built in one module, its own entity's, and handed to the others. Where a command of the CLI starts no server, it joins the same modules. `git grep -hoE "new [A-Za-z]+UseCase\(" -- src | sort | uniq -c` shows no number above 1, or the report says why.
 2. **`src/ports/store/store.ts` goes.** `main` takes what the class that opens the database gives, `SqliteStore`'s fields, by a type in `src/main`; a module asks for the repositories it uses, not for the store. The features' fields by declaration merging need a place of their own: `src/features/types.ts` or a file beside it. `src/ports` is empty and gone.
 3. **`stack.ts` and `cli-main.ts`** are split by what they start, each file under 300 lines. The parsing of arguments and the usage text are the CLI's (`adapters/in/cli/`), not `main`'s. The order in which the server starts and stops its parts does not change: write that order down in a comment in `stack.ts`.
 4. `commands.ts` and `format.ts` of the CLI: what is left in them goes to the entity it prints, or keeps a name that says what it is.
