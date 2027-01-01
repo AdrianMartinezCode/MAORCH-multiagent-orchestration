@@ -294,7 +294,6 @@ export async function main(
       applyTaskChanges: tasks.applyTaskChanges,
       announceEndedThreads: tasks.announceEndedThreads,
       pluginsFile: registryFileFor(values.db),
-      listLoadableRoots: rootsOf(values.db, values.agents),
     }),
     workflowViews: workflowModule({
       store,
@@ -394,7 +393,7 @@ export async function main(
               startExplainer(
                 values.agents,
                 undefined,
-                rootsOf(values.db, values.agents).execute(
+                entities.listLoadableRoots.execute(
                   new ListLoadableRootsQuery(),
                 ),
               ),
@@ -479,13 +478,6 @@ export async function main(
   }
 }
 
-/** The loadable roots of the registry beside `db`. */
-const rootsOf = (db: string, agentsDir: string) =>
-  pluginRootModule({
-    file: registryFileFor(db),
-    serverRoot: corePluginRoot(agentsDir).serverRoot,
-  }).listLoadableRoots;
-
 /**
  * `worktrees`: the dry run, `--prune` (one sweep) or `--report` (the last one).
  * The database is read only.
@@ -544,7 +536,10 @@ function entitiesOf(
   memoryDir?: string,
 ) {
   let registryWarning = "";
-  const listLoadableRoots = rootsOf(db, agentsDir);
+  const { listLoadableRoots } = pluginRootModule({
+    file: registryFileFor(db),
+    serverRoot: corePluginRoot(agentsDir).serverRoot,
+  });
   const roots = () => {
     try {
       return listLoadableRoots.execute(new ListLoadableRootsQuery());
@@ -555,7 +550,8 @@ function entitiesOf(
       return [];
     }
   };
-  return entityDeps(agentsDir, roots, memoryDir);
+  // The one instance, which the features are given too.
+  return { ...entityDeps(agentsDir, roots, memoryDir), listLoadableRoots };
 }
 
 /**
@@ -582,7 +578,9 @@ async function taskDeps(
   const { agentsDir } = entities;
   const { serverRoot } = entities.projectRoot;
   // Throws on an unreadable registry: no task starts without its plugins' rules.
-  const plugins = rootsOf(db, agentsDir).execute(new ListLoadableRootsQuery());
+  const plugins = entities.listLoadableRoots.execute(
+    new ListLoadableRootsQuery(),
+  );
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir: join(serverRoot, "rules"),
