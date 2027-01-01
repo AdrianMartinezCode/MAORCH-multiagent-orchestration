@@ -6,6 +6,7 @@ import type { ListExternalCallersPort } from "../../../../core/external-caller/p
 import type { RemoveExternalCallerPort } from "../../../../core/external-caller/ports/in/remove-external-caller.port.ts";
 import type { TrustAnswersPort } from "../../../../core/external-caller/ports/in/trust-answers.port.ts";
 import { hookEntry } from "../subscription/notices-hook.ts";
+import { UsageError } from "../usage-error.ts";
 import { addExternalCallerCli } from "./add-external-caller.cli.ts";
 import { setGrant } from "./grant-approvals.cli.ts";
 import { listExternalCallersCli } from "./list-external-callers.cli.ts";
@@ -37,7 +38,7 @@ export function external(
     listExternalCallersCli(externalCallers.list, out);
     return;
   }
-  if (!name) throw new Error(`external ${action} needs <name>`);
+  if (!name) throw new UsageError(`external ${action} needs <name>`);
   switch (action) {
     case "hook":
       out(
@@ -71,7 +72,7 @@ export function external(
       );
       return;
     default:
-      throw new Error(
+      throw new UsageError(
         `unknown external action '${action}' (add, list, remove, grant, revoke, trust-answers, untrust-answers, hook)`,
       );
   }

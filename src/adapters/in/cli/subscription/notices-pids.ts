@@ -14,19 +14,11 @@ import { join } from "node:path";
 export const pidFile = (session: string) =>
   join("data", "notices", `${session}.pid`);
 
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /**
- * True when `pid` runs `wait-notices` (Linux `/proc`). The session id is not
- * on the command line (the hook passes it on stdin), so the pid file, named
- * by session, is what ties a pid to a session.
+ * True when `pid` runs `wait-notices` (Linux `/proc`), whoever owns it; false
+ * for a process that is gone. The session id is not on the command line (the
+ * hook passes it on stdin), so the pid file, named by session, is what ties a
+ * pid to a session.
  */
 export function isWaiter(pid: number): boolean {
   try {
@@ -58,7 +50,7 @@ export function takeOver(root: string, session: string): () => void {
     const owner = file.slice(0, -".pid".length);
     const path = join(dir, file);
     const pid = pidIn(path);
-    const waiter = pid > 0 && alive(pid) && isWaiter(pid);
+    const waiter = pid > 0 && isWaiter(pid);
     if (waiter && owner === session && pid !== process.pid) {
       try {
         process.kill(pid, "SIGTERM");

@@ -58,3 +58,6 @@ The migration moves code; it does not change what the system does. These are the
 - In both Claude runners, a cancel that lands between the end of a refused run and its write stays a cancel.
 - An outside session reads the text of a refusal only. Any other error is logged by the server and answered with `error: internal error`; before, it could show paths of ours.
 - `GET /api/plugins`: an error that is ours answers the default `Internal Server Error`; a broken registry file still answers with its message.
+- The server's lock: one that cannot be read, or a new one that names no pid, stops the start with its reason; before, it was taken over. One left without a pid, as a power cut leaves it, is still taken over after 10 seconds.
+- `pnpm cli external` with a missing name or an unknown action exits 2 with the usage. The advice for a refused token names `--save`.
+- The waiter's log names the error's code where it said nothing or `retry error`. `external remove` deletes the token file after the caller is removed.

@@ -33,7 +33,7 @@ import { openCliContext } from "./cli-context.ts";
 import { entityDeps, startExplainer } from "./deps.ts";
 import { gateQueriesModule } from "./gate.module.ts";
 import { messageEntries } from "./message.module.ts";
-import { modelCatalogOf, modelModule } from "./model.module.ts";
+import { modelCatalogOf, modelUsageModule } from "./model.module.ts";
 import { run, serve } from "./run.ts";
 
 export async function databaseCommand(
@@ -74,17 +74,20 @@ export async function databaseCommand(
       case "models":
         // Built with no plugin roots: this command lists core's agents alone.
         listModelsCli({
-          ...modelModule({
+          ...modelUsageModule({
             catalog: modelCatalogOf(values.models, systemClock),
+            listSpecs: entityDeps(ctx.agentsDir, []).agents.listSpecs,
           }),
-          agents: entityDeps(ctx.agentsDir, []).agents,
           out: ctx.out,
         });
         break;
       case "teams":
         // Built with no plugin roots: this command shows core's alone.
         listTeamsCli(
-          { agents: entityDeps(ctx.agentsDir, []).agents, out: ctx.out },
+          {
+            getTeamRoster: entityDeps(ctx.agentsDir, []).agents.getTeamRoster,
+            out: ctx.out,
+          },
           values.json,
         );
         break;

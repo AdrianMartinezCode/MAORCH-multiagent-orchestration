@@ -167,6 +167,14 @@ describe("stdio bridge (ADR 0072)", () => {
     expect(body(r2)).toMatch(/not reachable at http:\/\/127\.0\.0\.1:7777/);
   });
 
+  it("tells a refused caller to add the token again with --save", async () => {
+    const refused = await bridged("wrong");
+    const r = await refused.callTool({ name: "list_agents", arguments: {} });
+    expect(body(r)).toBe(
+      "the agent server refused this caller's token; add it again with `pnpm cli external add <name> --save`",
+    );
+  });
+
   it("builds the Claude Desktop entry that starts it inside WSL", () => {
     expect(
       desktopEntry(

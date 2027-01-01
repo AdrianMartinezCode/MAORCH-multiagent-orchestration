@@ -118,6 +118,15 @@ export function teamRoles(
   return roles;
 }
 
+/** The teams, the team files that do not load, and the agents in no team. */
+export type TeamRoster = TeamLoad & { readonly noTeam: AgentId[] };
+
+/** Those of `agents` that no team has as lead or member, sorted. */
+export function agentsWithoutTeam(teams: Team[], agents: AgentId[]): AgentId[] {
+  const inTeam = teamRoles(teams);
+  return agents.filter((id) => !inTeam.has(id)).sort();
+}
+
 /**
  * The folder name of `dir`, refused when it is no team's. Asked before the
  * folder's `team.md` is read.

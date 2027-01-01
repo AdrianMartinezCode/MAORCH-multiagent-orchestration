@@ -9,7 +9,7 @@ import type { ModelFactory } from "../src/adapters/out/models/model.factory.ts";
 import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
-import { modelCatalogOf, modelModule } from "../src/main/model.module.ts";
+import { modelCatalogOf, modelUsageModule } from "../src/main/model.module.ts";
 import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 
@@ -171,12 +171,13 @@ describe("pnpm cli models, pinned", () => {
       }
       const lines: string[] = [];
       listModelsCli({
-        ...modelModule({
+        ...modelUsageModule({
           catalog: modelCatalogOf(file, systemClock, {
             GROQ_API_KEY: "secret",
           }),
+          listSpecs: projectDeps(fsProject(join(root, "agents"))).agents
+            .listSpecs,
         }),
-        ...projectDeps(fsProject(join(root, "agents"))),
         out: (l) => lines.push(l),
       });
       expect(lines).toEqual([

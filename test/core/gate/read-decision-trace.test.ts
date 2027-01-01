@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readDecisionTraceCli } from "../../../src/adapters/in/cli/gate/read-decision-trace.cli.ts";
 import { DecisionNotFoundError } from "../../../src/core/gate/domain/errors/decision-not-found.error.ts";
+import type { FindDecisionPort } from "../../../src/core/gate/ports/in/find-decision.port.ts";
 import { ReadDecisionTraceQuery } from "../../../src/core/gate/queries/read-decision-trace/read-decision-trace.query.ts";
 import { ReadDecisionTraceUseCase } from "../../../src/core/gate/queries/read-decision-trace/read-decision-trace.use-case.ts";
 import { aDecision, aTrace } from "../fakes/a-decision.ts";
@@ -49,5 +51,25 @@ describe("ReadDecisionTraceUseCase", () => {
   it("throws for an unknown decision", () => {
     const read = setup();
     expect(() => read(99)).toThrow(DecisionNotFoundError);
+  });
+});
+
+describe("readDecisionTraceCli", () => {
+  it("throws DecisionNotFoundError for an unknown decision id", () => {
+    const findDecision: FindDecisionPort = { execute: () => null };
+    const readDecisionTrace = new ReadDecisionTraceUseCase(
+      new FakeDecisionReader([]),
+      new FakeGateTraceRepository(),
+      new FakeTraceSettingsRepository({ default: "off", agents: {} }),
+    );
+    const run = () =>
+      readDecisionTraceCli(
+        { out: () => {}, findDecision, readDecisionTrace },
+        ["9"],
+        { json: false },
+      );
+
+    expect(run).toThrow(DecisionNotFoundError);
+    expect(run).toThrow(/^no decision 9$/);
   });
 });
