@@ -4,10 +4,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { FsAgentFolderReader } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadModelsConfig } from "../src/adapters/out/definitions/models.ts";
 import { loadSkills } from "../src/adapters/out/definitions/skills.ts";
 import { loadSubagents } from "../src/adapters/out/definitions/subagents.ts";
 import { agentFactPreds } from "../src/adapters/out/swipl/inventory.ts";
+import { afterTurn } from "../src/core/engine/after-turn.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { ModelsConfigError } from "../src/core/model/domain/model/models-config.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
@@ -52,6 +55,59 @@ describe.each([
     const error = thrown(() => load(dir));
     expect(error).toBeInstanceOf(AgentConfigError);
     expect(String(error)).toMatch(/EISDIR/);
+  });
+});
+
+/** An agent folder whose `file` is a folder, so it cannot be read. */
+function unreadableAgent(name: string, file: string): FsAgentFolderReader {
+  const dir = folder(join(tmp, "agent-folders", name, "agents", "probe"));
+  if (file !== "agent.md") {
+    writeFileSync(join(dir, "agent.md"), "---\nmodel: default\n---\nP.\n");
+  }
+  folder(join(dir, file));
+  return new FsAgentFolderReader({ dir });
+}
+
+describe.each(["agent.md", "SOUL.md"])(
+  "an agent with an unreadable %s",
+  (f) => {
+    it("makes load() throw AgentConfigError", () => {
+      const reader = unreadableAgent(`load-${f}`, f);
+      expect(thrown(() => reader.load())).toBeInstanceOf(AgentConfigError);
+    });
+
+    it("makes loadWithCode() throw AgentConfigError", async () => {
+      const reader = unreadableAgent(`code-${f}`, f);
+      await expect(reader.loadWithCode()).rejects.toBeInstanceOf(
+        AgentConfigError,
+      );
+    });
+  },
+);
+
+describe("afterTurn of an agent that cannot be loaded", () => {
+  it("returns, and says why on stderr", async () => {
+    const reader = unreadableAgent("after-turn", "SOUL.md");
+    const why = await reader.loadWithCode().then(
+      () => "loaded",
+      (err: Error) => err.message,
+    );
+    const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const message: Message = {
+      id: "m1",
+      thread: "t1",
+      from: "human",
+      to: "probe",
+      kind: "tell",
+      body: "Hi",
+      hops: 0,
+      createdAt: "2026-01-01T10:00:00.000Z",
+    };
+    await expect(
+      afterTurn(reader, message, { status: "done" }),
+    ).resolves.toBeUndefined();
+    expect(write).toHaveBeenCalledWith(`afterTurn: agents/probe: ${why}\n`);
+    write.mockRestore();
   });
 });
 

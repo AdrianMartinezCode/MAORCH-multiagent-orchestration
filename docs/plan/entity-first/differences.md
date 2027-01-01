@@ -53,3 +53,4 @@ The migration moves code; it does not change what the system does. These are the
 - A missing or broken `config/models.json` is reported with its path; an unreadable skill or subagent file gives the real reason instead of "no file".
 - Two submissions of the same feedback at once leave one triage task: the one that comes second stops its own and says so. Before, both ran.
 - Reading the tasks of a reaction, and the plan of a task, no longer hides an error that is ours; only a task that cannot be read, or a workflow that does not load, is left out.
+- An agent folder with an unreadable file is treated as one with a broken `agent.md`: listed with its reason, left out of the specs. A bug of ours in that reading is no longer taken for a broken agent. An `afterTurn` hook that cannot load prints why.

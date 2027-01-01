@@ -3,6 +3,7 @@
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import { Task } from "../../../task/domain/model/task.ts";
+import { WORKFLOW_PREFIX } from "../../../workflow/domain/model/workflow-title.ts";
 
 /** A URL with a host: `scheme://[user@]host/path` or `user@host:path`. */
 const HOSTED =
@@ -201,8 +202,10 @@ const HUNT_AGENTS: ReadonlySet<AgentId> = new Set([
 // A file in a `bughunt/` folder (a hunt's run folder, its reports or its
 // reproductions), a brief of the bug-hunt workflow, or a request to reproduce
 // or refute bug reports.
-const HUNT_TEXT =
-  /(?<![\w-])bughunt\/[\w-]|^\s*Workflow: bug-hunt(?![\w-])|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)/i;
+const HUNT_TEXT = new RegExp(
+  String.raw`(?<![\w-])bughunt\/[\w-]|^\s*${WORKFLOW_PREFIX}bug-hunt(?![\w-])|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)`,
+  "i",
+);
 
 /**
  * Whether a task or message is a bug hunt's: by who got it or asked for it, or

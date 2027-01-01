@@ -1,6 +1,8 @@
 // What a workflow task asked for, read from its input. No imports: the store
 // and the workflow runs both use it.
-const HEAD = /^Workflow: (\S+)/;
+/** How the input of a task about a workflow starts, before the workflow's name. */
+export const WORKFLOW_PREFIX = "Workflow: ";
+const HEAD = new RegExp(`^${WORKFLOW_PREFIX}(\\S+)`);
 
 /** The workflow a task's input names: `Workflow: dev-change, file: spec.md` gives `dev-change`. */
 export function runWorkflowName(input: string): string | undefined {

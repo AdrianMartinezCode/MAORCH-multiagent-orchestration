@@ -1,4 +1,5 @@
 // The task that investigates a report (ADR 0173 §3).
+import { WORKFLOW_PREFIX } from "../../../../core/workflow/domain/model/workflow-title.ts";
 import type { Report } from "./report.ts";
 
 /** The agent that investigates; it takes tasks from the human only. */
@@ -14,7 +15,7 @@ export const investigationBudget = (maxBudgetUsd: number | undefined): number =>
 /** What the task of an investigation reads first; the workflow of the same name takes it from here. */
 export function investigationInput(report: Report): string {
   return [
-    "Workflow: eval-investigate",
+    `${WORKFLOW_PREFIX}eval-investigate`,
     `Report: ${report.id}`,
     `Target: ${report.target}`,
     `Kind: ${report.kind}`,

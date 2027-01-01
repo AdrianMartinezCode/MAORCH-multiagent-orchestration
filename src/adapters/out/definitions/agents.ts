@@ -9,6 +9,7 @@ import type {
   PluginRoot,
   PluginRoots,
 } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { realPath } from "../git/git-workspace.gateway.ts";
 import { scopeOf } from "./agent-names.ts";
 import { FsAgentFolderReader } from "./fs-agent-folder.reader.ts";
@@ -80,12 +81,13 @@ export function pluginAgents(
   );
 }
 
-/** The specs of the agents that load; a broken one is left out. */
+/** The specs of the agents that load; one with a broken or unreadable file is left out. */
 export function loadable(agents: FsAgentFolderReader[]): AgentSpec[] {
   return agents.flatMap((agent) => {
     try {
       return [agent.load()];
-    } catch {
+    } catch (err) {
+      if (!(err instanceof AgentConfigError)) throw err;
       return [];
     }
   });

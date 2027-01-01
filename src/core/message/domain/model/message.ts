@@ -37,6 +37,12 @@ export type MessageStatus = "queued" | "claimed" | "done" | "failed";
 export const isActiveStatus = (status: MessageStatus): boolean =>
   status === "queued" || status === "claimed";
 
+/**
+ * The error a message the human cancelled is stored with: it is `failed`, but it
+ * is not a failure (ADR 0058, ADR 0111).
+ */
+export const CANCELLED = "cancelled by the human";
+
 /** A message as stored, with its delivery state. */
 export type StoredMessage = Message & {
   readonly status: MessageStatus;
