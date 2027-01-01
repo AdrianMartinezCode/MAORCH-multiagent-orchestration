@@ -14,6 +14,7 @@ import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
 import { HOOK_STEPS } from "../../src/core/engine/tool-call/hook-steps.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import { systemClock } from "../clock.ts";
@@ -89,7 +90,7 @@ async function sendViaAgentbus(result: GateResult) {
   const turn = openTurn();
   const project = fsProject(world.agentsDir);
   const deps = {
-    store,
+    audit: (entry: AuditEntry) => store.audit(entry),
     tasks: taskApi({
       store: world.store,
       gate,

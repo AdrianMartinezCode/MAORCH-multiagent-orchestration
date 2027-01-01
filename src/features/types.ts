@@ -22,13 +22,13 @@ import type { WorkflowKindReader } from "../core/workflow/ports/out/workflow-kin
 import type {
   FeatureRepositories,
   Repositories,
-  Store,
 } from "../ports/store/store.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
 
 /** What a workflow kind reads from: tasks, the features' own repositories and the `agents/` folder. */
 export type WorkflowKindDeps = {
-  store: Pick<Repositories, "tasks"> & Partial<FeatureRepositories>;
+  tasks: Pick<Repositories["tasks"], "get" | "children">;
+  repositories: Partial<FeatureRepositories>;
   agentsDir: string;
 };
 
@@ -121,12 +121,12 @@ export type ExternalPart = {
 };
 
 /**
- * What an agent's context is built for: a turn (its store and thread), or the
- * load with no turn yet (`store` and `thread` null).
+ * What an agent's context is built for: a turn (the tasks' reads and its
+ * thread), or the load with no turn yet (`tasks` and `thread` null).
  */
 export type TurnContext = {
   memoryRoot: string;
-  store: Pick<Repositories, "tasks"> | null;
+  tasks: Pick<Repositories["tasks"], "ofThread"> | null;
   thread: string | null;
   /**
    * The agents of the plugins whose repo holds `workspace` (ADR 0164), or null
@@ -177,7 +177,7 @@ export type Feature = {
    * feature must send a message into the task's thread when the wait ends, also
    * after a restart: nothing else moves the task on.
    */
-  holdsTask?: (store: Store, task: Task) => boolean;
+  holdsTask?: (repositories: FeatureRepositories, task: Task) => boolean;
   /** What a workflow kind reads, by kind name (ADR 0122). */
   workflowKinds?: Record<
     string,

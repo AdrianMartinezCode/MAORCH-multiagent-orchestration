@@ -568,7 +568,6 @@ describe("feedback confirm (ADR 0172)", () => {
       });
     await FEEDBACK_CLI.run(
       {
-        store: h.store,
         tasks: taskPorts(h.store),
         approvals: approvalApi({ store: h.store }),
         ...projectDeps(project),

@@ -17,6 +17,7 @@ import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -131,7 +132,7 @@ async function viaAgentbus(
   });
   const project = fsProject(world.agentsDir);
   const deps = {
-    store: world.store,
+    audit: (entry: AuditEntry) => world.store.audit(entry),
     tasks: taskApi({
       store: world.store,
       gate,

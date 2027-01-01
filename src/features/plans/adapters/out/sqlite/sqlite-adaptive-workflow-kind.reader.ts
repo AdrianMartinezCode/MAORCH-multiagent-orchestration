@@ -15,10 +15,12 @@ import {
 } from "../../../domain/model/plan-progress.ts";
 
 export class SqliteAdaptiveWorkflowKindReader implements WorkflowKindReader {
-  constructor(private readonly store: WorkflowKindDeps["store"]) {}
+  constructor(
+    private readonly deps: Pick<WorkflowKindDeps, "tasks" | "repositories">,
+  ) {}
 
   view(wf: Workflow): AdaptiveKindView | undefined {
-    const { plans } = this.store;
+    const { plans } = this.deps.repositories;
     if (!plans) return undefined;
     const st = readAdaptive(wf);
     const { library, ...settings } = st;
@@ -33,7 +35,7 @@ export class SqliteAdaptiveWorkflowKindReader implements WorkflowKindReader {
 
   /** An open run's chip: the first step that runs now, and how far the plan is. */
   runStep(wf: Workflow, task: Task): KindRunStep | undefined {
-    const plan = this.store.plans?.get(task.id);
+    const plan = this.deps.repositories.plans?.get(task.id);
     if (!plan) return undefined;
     const v = planView(plan, readAdaptive(wf), this.runOf(plan.taskId));
     const step = v.current[0];
@@ -47,8 +49,8 @@ export class SqliteAdaptiveWorkflowKindReader implements WorkflowKindReader {
 
   private runOf(taskId: string) {
     return {
-      task: this.store.tasks.get(taskId),
-      children: this.store.tasks.children(taskId),
+      task: this.deps.tasks.get(taskId),
+      children: this.deps.tasks.children(taskId),
     };
   }
 }

@@ -7,7 +7,10 @@ import { OpenReportCommand } from "../../../commands/open-report/open-report.com
 import { reportView } from "../../../domain/model/report-view.ts";
 import { parseReport } from "../turn/report.args.ts";
 
-export function openReportRoute(app: Hono, deps: FeatureDeps): void {
+export function openReportRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features">,
+): void {
   app.post("/api/evals/reports", async (c) => {
     let body: unknown;
     try {

@@ -162,7 +162,7 @@ export const evals = defineFeature({
   routes: evalsRoutes,
   cli: [EVALS_CLI],
   // A task whose run is still going waits for its end (ADR 0198).
-  holdsTask: (store, task) => store.evalRuns.waits(task.thread).length > 0,
+  holdsTask: ({ evalRuns }, task) => evalRuns.waits(task.thread).length > 0,
   onStart(deps) {
     const { recoverEvalRuns, countLiveRuns } = deps.features.evals.runs;
     // Marks the runs a dead server left, and tells the agents that started them.

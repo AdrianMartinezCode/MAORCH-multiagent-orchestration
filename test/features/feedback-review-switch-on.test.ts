@@ -170,7 +170,6 @@ function propose(fb: string, triage: string) {
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
     approvals: approvalApi({ store: h.store }),
-    store: h.store,
     audit: () => {},
     outgoing: [],
     questions: [],

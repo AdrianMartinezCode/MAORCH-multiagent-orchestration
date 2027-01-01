@@ -13,7 +13,6 @@ import type {
   ThreadContextReads,
 } from "../../../../core/engine/entity-use-cases.ts";
 import type { OpenTurn } from "../../../../core/engine/open-turn.ts";
-import type { RunningTurnRegistry } from "../../../../core/engine/running-turn.registry.ts";
 import { agentToolSpecs } from "../../../../core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../../../core/engine/tool-call/run-tool.ts";
 import { taskContextOf } from "../../../../core/engine/tool-call/task-context.ts";
@@ -27,11 +26,11 @@ import type { EventPublisher } from "../../../../core/shared/event.publisher.ts"
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ToolCall } from "../../../../core/turn/domain/model/tool-call.ts";
-import type { FeatureStore } from "../../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../../features/types.ts";
 
 export type AgentbusDeps = {
-  store: FeatureStore;
+  /** Writes a call's decision, at once. */
+  audit: (entry: AuditEntry) => void;
   features: FeatureUseCases;
   tasks: TaskReads & ThreadContextReads;
   gate: ToolCallContext["gate"];
@@ -39,7 +38,6 @@ export type AgentbusDeps = {
   events: EventPublisher;
   ids: IdGenerator;
   clock: Clock;
-  cancels?: RunningTurnRegistry;
 } & EntityDeps;
 
 /**
@@ -108,14 +106,13 @@ function agentbus(turn: OpenTurn, deps: AgentbusDeps): Server {
         new GetThreadContextQuery(turn.message),
       ),
       approvals: deps.approvals,
-      store: deps.store,
       features: deps.features,
       events: deps.events,
       tasks: deps.tasks,
       // The call already happened; write its decision now, like the hook does.
       audit: (entry) => {
         audited = entry;
-        deps.store.audit(entry);
+        deps.audit(entry);
       },
       // Held in the turn until the runner commits it (ADR 0014).
       outgoing: turn.outgoing,

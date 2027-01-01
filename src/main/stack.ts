@@ -362,10 +362,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     events,
     turns,
     ...toolUse,
-    cancels,
     clock,
     ids,
-    workspace,
     gate,
     approvals,
     ...agentGateModule({
@@ -393,7 +391,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ...engineModule({ ...tasks, store, events }),
   };
   const toolCalls = toolCallModule({
-    store,
     features,
     tasks: runnerTasks,
     gate,
@@ -464,22 +461,15 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   // What each feature does once at start, such as marking dead eval runs (E3).
   for (const { run } of adapterRegistry.starts) {
     run({
-      store,
       features,
       tasks,
       approvals,
       workflowViews,
       subscriptions,
       authenticateExternalCaller: externalCallers.authenticate,
-      gate,
       ...entities,
-      workspace,
       clock,
-      ids,
       events,
-      cancels,
-      worktreesDir,
-      ...(opts.parallel !== undefined && { parallel: opts.parallel }),
     });
   }
   // Tasks whose work stopped moving are resumed once or failed (ADR 0117).

@@ -4,7 +4,10 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { reportView } from "../../../domain/model/report-view.ts";
 import { GetReportQuery } from "../../../queries/get-report/get-report.query.ts";
 
-export function getReportRoute(app: Hono, deps: FeatureDeps): void {
+export function getReportRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features">,
+): void {
   app.get("/api/evals/reports/:id", (c) => {
     const report = deps.features.evals.reports.getReport.execute(
       new GetReportQuery(c.req.param("id")),

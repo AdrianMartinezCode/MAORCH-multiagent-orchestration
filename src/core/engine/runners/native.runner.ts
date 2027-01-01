@@ -148,7 +148,7 @@ export class NativeRunner implements AgentRunner {
   ): AgentSpec {
     return withTurnContext(
       spec,
-      { tasks: this.tasks },
+      this.tasks,
       trigger.thread,
       agent.memoryRoot,
       agent.pluginAgentsOf,

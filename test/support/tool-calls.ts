@@ -22,6 +22,7 @@ import {
   decideToolUseModule,
 } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
+import type { Store } from "../../src/ports/store/store.ts";
 import { cancellingPorts, noTaskWork } from "./tasks.ts";
 
 export const withToolUse = <D extends DecideToolUseModuleDeps>(
@@ -31,7 +32,9 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
   ...decideToolUseModule(deps),
 });
 
-export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
+export const withToolCalls = <
+  D extends Omit<RunToolCallDeps, "features"> & { store: Store },
+>(
   deps: D,
   /** Replaces what a test fakes of the features' use cases. */
   fake: (features: FeatureUseCases) => FeatureUseCases = (f) => f,

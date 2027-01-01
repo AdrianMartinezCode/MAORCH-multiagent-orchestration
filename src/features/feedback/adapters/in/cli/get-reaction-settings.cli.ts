@@ -2,7 +2,9 @@ import type { CommandContext } from "../../../../../adapters/in/cli/commands.ts"
 import { GetReactionSettingsQuery } from "../../../queries/get-reaction-settings/get-reaction-settings.query.ts";
 
 /** The setting as `status` prints it, with the calls made today against the cap. */
-export function showReactions(ctx: CommandContext): void {
+export function showReactions(
+  ctx: Pick<CommandContext, "features" | "out">,
+): void {
   const { settings, usedToday } =
     ctx.features.feedback.getReactionSettings.execute(
       new GetReactionSettingsQuery(),

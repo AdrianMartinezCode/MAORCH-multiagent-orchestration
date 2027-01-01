@@ -16,11 +16,15 @@ import { bad, text } from "./external-args.ts";
 const EXTERNAL_SUITES = ["regression", "capability"] as const;
 
 /** Whether the human granted `caller` the right to spend on evals. */
-export const mayRun = (deps: FeatureDeps, caller: Caller) =>
+export const mayRun = (deps: Pick<FeatureDeps, "approvals">, caller: Caller) =>
   deps.approvals.checkGrant.execute(new CheckApprovalGrantQuery(caller));
 
 /** Refuses a caller without the grant; `what` is what it may not start. */
-export function requireGrant(deps: FeatureDeps, caller: Caller, what: string) {
+export function requireGrant(
+  deps: Pick<FeatureDeps, "approvals">,
+  caller: Caller,
+  what: string,
+) {
   if (mayRun(deps, caller)) return;
   const name = externalName(caller) ?? caller;
   throw new RefusedError(

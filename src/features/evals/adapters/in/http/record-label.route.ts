@@ -4,7 +4,10 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { RecordLabelCommand } from "../../../commands/record-label/record-label.command.ts";
 import { LabelError } from "../../../domain/errors/label.error.ts";
 
-export function recordLabelRoute(app: Hono, deps: FeatureDeps): void {
+export function recordLabelRoute(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features">,
+): void {
   app.post("/api/evals/labels", async (c) => {
     let body: unknown;
     try {

@@ -9,7 +9,7 @@ import { ConfirmNoteChangeCommand } from "../../../commands/confirm-note-change/
 
 export function confirmNoteChangeRoute(
   app: Hono,
-  deps: FeatureDeps,
+  deps: Pick<FeatureDeps, "features">,
   env: RouteEnv,
 ): void {
   app.post("/api/memory/changes/:id/confirm", (c) =>

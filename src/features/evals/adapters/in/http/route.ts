@@ -14,7 +14,10 @@ import { listReportsRoute } from "./list-reports.route.ts";
 import { openReportRoute } from "./open-report.route.ts";
 import { recordLabelRoute } from "./record-label.route.ts";
 
-export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
+export function evalsRoutes(
+  app: Hono,
+  deps: Pick<FeatureDeps, "features" | "clock">,
+): void {
   getScorecardsRoute(app, deps);
 
   recordLabelRoute(app, deps);
