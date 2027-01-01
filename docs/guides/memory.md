@@ -146,13 +146,13 @@ pnpm cli memory move-worktrees --only my-worktree          # move only this one
 - Past 30 notes, the rest go to `<name>-2`, then `-3`. The repo's own notes stay where they are.
 - An agent over 40 topics is reported (`OVER 40`) and nothing is cut.
 
-**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, its folder is still at a worktrees path but is no longer a git worktree (its `.git` is gone or pruned, or only build output is left), or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
+**What is left alone.** The output says why for each `skipped` folder: you held it back or did not pick it, its path is missing and names no git repo, its folder is still at a worktrees path but is no longer a git worktree (its `.git` is gone or pruned, or only build output is left), it is a second folder of a repo and so is not read, or it (or a topic file of the repo's that would be rewritten) holds something a rewrite would drop. That means a line that is not a note, unknown frontmatter, or a file that is not a topic.
 
-**Backup.** Before writing, the source folders and the repo's folders are copied to `<memory dir>.backup-<timestamp>` (for example `data/memory.backup-…`), and the command prints the path. A source folder is removed only after its notes read back; otherwise it is marked `kept`.
+**Backup.** Before writing, the source folders and the repo's folders are copied to `<memory dir>.backup-<timestamp>` (for example `data/memory.backup-…`), and the command prints the path. A source folder is removed only after its notes read back; otherwise it is marked `kept`. Sources are also `kept`, with nothing written, when the repo's folder or its topics changed after the run read them; run the command again.
 
-**Renamed folders.** A repo folder that had a hash suffix (`my-app-3f9a1c`) because a worktree folder held the plain name is renamed to the plain name once that folder is gone, and the output lists the rename. A run that is not a dry run also repairs one left by a run that was cut short, even with nothing to move.
+**Which folder is the repo's.** A project folder is found by its `.path`: the plain folder (`my-app`) when that names the repo, else another folder of the agent that does (`my-app-3f9a1c`). So a repo keeps its folder, suffix included, when the plain name becomes free; no folder is renamed, and the dry run names the folder the run writes to. If two folders name one repo, such as after a run that was cut short, only the first is read and the other is listed as skipped. Move its notes by hand.
 
-**Waiting changes.** A moved note, and every note of a renamed folder, has a new id, so a proposed change that waits on it becomes `stale` when you confirm it. Propose it again.
+**Waiting changes.** A moved note has a new id, so a proposed change that waits on it becomes `stale` when you confirm it. Propose it again.
 
 ## Moving the old MEMORY.md
 
