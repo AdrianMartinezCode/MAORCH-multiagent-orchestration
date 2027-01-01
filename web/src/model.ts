@@ -108,7 +108,12 @@ export type Action =
   | { type: "plugins"; plugins: PluginsLoad }
   | { type: "pending"; approvals: Approval[]; questions: Question[] }
   | { type: "log"; rows: LogRow[]; since?: UiState["ended"] }
-  | { type: "threadRows"; thread: string; rows: LogRow[] }
+  | {
+      type: "threadRows";
+      thread: string;
+      rows: LogRow[];
+      since?: UiState["ended"];
+    }
   | { type: "whole"; whole: Whole }
   | { type: "tasks"; tasks: Task[] }
   | { type: "event"; event: LiveEvent }
@@ -177,7 +182,11 @@ export function reducer(state: UiState, action: Action): UiState {
       };
     }
     case "threadRows":
-      return mergeThread(state, action.thread, action.rows);
+      // A cut log may not reach a running turn's message; its thread's rows do.
+      return {
+        ...mergeThread(state, action.thread, action.rows),
+        thinking: liveTurns(state, action.rows, action.since),
+      };
     case "whole":
       return { ...state, whole: action.whole };
     case "teams":

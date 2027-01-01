@@ -167,10 +167,11 @@ export function useWorld() {
     let alive = true;
     const say = (whole: Whole) => alive && dispatch({ type: "whole", whole });
     say({ thread: open, status: "loading" });
+    const since = ended.current;
     api.log(open).then(
       (rows) => {
         if (!alive) return;
-        dispatch({ type: "threadRows", thread: open, rows });
+        dispatch({ type: "threadRows", thread: open, rows, since });
         say({ thread: open, status: "ready" });
       },
       (e: unknown) =>
