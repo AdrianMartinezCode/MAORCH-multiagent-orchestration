@@ -9,6 +9,7 @@ import {
 import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
 import type { GateInput } from "../../gate/domain/model/gate-input.ts";
+import { withPendingCreates } from "../../task/domain/model/pending-creates.ts";
 import { Task } from "../../task/domain/model/task.ts";
 import { pluginMarks } from "../../task/domain/model/task-event.ts";
 import { taskRelation } from "../../task/domain/model/task-relation.ts";
@@ -81,15 +82,12 @@ export function taskGateFacts(
   const { spec, trigger } = ctx;
   const task = asTask(action);
   if (task.kind === "create_task") {
-    const facts = ctx.tasks.findDelegationFacts.execute(
-      new FindDelegationFactsQuery(spec.id, trigger.thread),
+    const facts = withPendingCreates(
+      ctx.tasks.findDelegationFacts.execute(
+        new FindDelegationFactsQuery(spec.id, trigger.thread),
+      ),
+      ctx.taskOps.filter((o) => o.op === "create"),
     );
-    const pending = ctx.taskOps.filter((o) => o.op === "create");
-    facts.openTasks = (facts.openTasks ?? 0) + pending.length;
-    // What the turn's earlier creates hold is no longer there to hand out.
-    if (facts.budgetLeft !== undefined) {
-      facts.budgetLeft -= pending.reduce((n, o) => n + (o.budgetUsd ?? 0), 0);
-    }
     const own = Task.idOf(trigger.thread);
     const current = ctx.tasks.findThreadTask.execute(
       new FindThreadTaskQuery(trigger.thread),
