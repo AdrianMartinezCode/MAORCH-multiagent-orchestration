@@ -1,0 +1,15 @@
+export class JudgeItemCommand {
+  constructor(
+    /** The task whose result is judged. */
+    readonly taskId: string,
+    readonly result: string | null,
+    /** The rubric's name. */
+    readonly rubric: string,
+    /** The dimension the grade is written under. */
+    readonly dim: string,
+    /** `evals:<run>` or `evals:judge`. */
+    readonly requestedBy: string,
+    /** What may still be spent, so the judge task never goes over a run's budget. */
+    readonly leftUsd?: number,
+  ) {}
+}

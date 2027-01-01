@@ -22,9 +22,9 @@ export const CANCELED_REASON = "run canceled";
 
 /** Why a start cannot be asked as it is; null when it can. */
 export function startRefusal(asked: {
-  suite?: string;
-  trials?: number;
-  budgetUsd?: number;
+  suite?: string | undefined;
+  trials?: number | undefined;
+  budgetUsd?: number | undefined;
 }): string | null {
   const { suite, trials, budgetUsd } = asked;
   if (suite !== undefined && !SUITES.includes(suite)) {
