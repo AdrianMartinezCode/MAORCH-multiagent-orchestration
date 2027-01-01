@@ -65,7 +65,12 @@ describe("AGENT_NAME", () => {
 describe("an accepted agent name", () => {
   it.each(ACCEPTED)("%j is a team's lead", (name) => {
     const data = { name: "Dev", description: "d", lead: name };
-    const team = parseTeam("teams/dev", { data, body: "" }, anyAgent, new Map());
+    const team = parseTeam(
+      "teams/dev",
+      { data, body: "" },
+      anyAgent,
+      new Map(),
+    );
     expect(team.lead).toBe(name);
   });
 

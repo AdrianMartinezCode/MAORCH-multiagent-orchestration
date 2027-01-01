@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { commonFields } from "../../../src/core/agent/domain/model/agent-fields.ts";
 import {
   checkSubagentSkills,
   parseAgentConfig,
 } from "../../../src/core/agent/domain/model/agent-config.ts";
+import { commonFields } from "../../../src/core/agent/domain/model/agent-fields.ts";
 import {
   checkPluginKeys,
   pluginDefaultWorkspace,
