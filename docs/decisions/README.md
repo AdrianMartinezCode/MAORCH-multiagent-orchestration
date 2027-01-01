@@ -209,6 +209,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0211](0211-one-full-suite-and-a-docs-check.md) | A full `pnpm test` takes a per-user `flock`, so one full suite runs on the machine at a time, and `pnpm check:docs` checks a docs-only change without it; extends 0201 |
 | [0212](0212-non-blocking-findings-are-a-pass.md) | A review that finds only non-blocking issues is a pass: the reviewer opens its report with `Verdict: pass` or `Verdict: fail` (pass: nothing has to be fixed before merging); an older `N findings` line passes only when it says plainly that none blocks and asks for no work, and in doubt fails; amends 0202 and 0119 |
 | [0213](0213-a-timeout-says-more.md) | The note of a turn resumed after a timeout says the 15 minute limit, that a second stop fails the task, and to report committed work without a full test run; a task that fails on its second timeout names its branch and the commits its base does not have, at most 10; amends 0116 |
+| [0214](0214-agents-check-docs-and-a-short-lock-wait.md) | The agents that may run `pnpm check` may run `pnpm check:docs`, agent runners wait 60 s for the full-suite lock unless the server sets `TEST_LOCK_WAIT_SECONDS`, and exit 75 is neither a pass nor a failure; extends 0211 |
 
 ## Template
 
