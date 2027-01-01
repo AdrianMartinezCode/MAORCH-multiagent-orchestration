@@ -8,7 +8,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import type { ReportView } from "../../../src/features/evals/app/reports.ts";
+import type { ReportView } from "../../../src/features/evals/domain/model/report-view.ts";
 import type { ReportRecord } from "../../../src/features/evals/ports/store.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";

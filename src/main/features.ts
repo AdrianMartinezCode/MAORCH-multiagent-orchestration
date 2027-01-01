@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { GrantApprovalPort } from "../core/approval/ports/in/grant-approval.port.ts";
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
+import type { ListRejectedApprovalsPort } from "../core/approval/ports/in/list-rejected-approvals.port.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import type { FeatureToolRepositories } from "../core/engine/tool-call/tool-call-context.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
@@ -82,6 +83,7 @@ export type FeatureUseCasesDeps = EntityDeps & {
   listLatestTaskEvents: ListLatestTaskEventsPort;
   listPendingApprovals: ListPendingApprovalsPort;
   grantApproval: GrantApprovalPort;
+  listRejectedApprovals: ListRejectedApprovalsPort;
   /** Only a started server gives these two: they reach the `claude` command. */
   reactionReader?: ReactionReaderGateway | undefined;
   noteReviewer?: NoteReviewerGateway | undefined;
@@ -170,7 +172,11 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       evalTasks: store.evalTasks,
       evalLabels: store.evalLabels,
       judgedItems: store.judgedItems,
+      evalReports: store.evalReports,
+      evalFindings: store.evalFindings,
+      evalProposals: store.evalProposals,
       findAgent: agents.find,
+      loadTeams: agents.loadTeams,
       unitOfWork,
     }),
   };

@@ -2,18 +2,98 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
+import {
+  parseConcludeRun,
+  parseListFindings,
+  parseRecordFinding,
+} from "../../../src/features/evals/adapters/in/turn/finding.tools.ts";
 import {
   SqliteEvals,
   sqliteEvalsRepository,
 } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import {
-  concludeRun,
-  listFindings,
-  parseConcludeRun,
-  parseListFindings,
-  parseRecordFinding,
-  recordFinding,
-} from "../../../src/features/evals/app/findings.ts";
+import { ConcludeEvalRunCommand } from "../../../src/features/evals/commands/conclude-eval-run/conclude-eval-run.command.ts";
+import { ConcludeEvalRunUseCase } from "../../../src/features/evals/commands/conclude-eval-run/conclude-eval-run.use-case.ts";
+import { RecordFindingCommand } from "../../../src/features/evals/commands/record-finding/record-finding.command.ts";
+import { RecordFindingUseCase } from "../../../src/features/evals/commands/record-finding/record-finding.use-case.ts";
+import { DEFAULT_FINDINGS_LIMIT } from "../../../src/features/evals/domain/model/finding.ts";
+import { ListFindingsQuery } from "../../../src/features/evals/queries/list-findings/list-findings.query.ts";
+import { ListFindingsUseCase } from "../../../src/features/evals/queries/list-findings/list-findings.use-case.ts";
+
+/** A refusal as `{ error }`, as the tools answer it. */
+const refusals = <T>(work: () => T): T | { error: string } => {
+  try {
+    return work();
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    throw e;
+  }
+};
+
+const recordFinding = (
+  deps: {
+    evalTasks: ConstructorParameters<typeof RecordFindingUseCase>[0];
+    evalFindings: ConstructorParameters<typeof RecordFindingUseCase>[1];
+    ids: ConstructorParameters<typeof RecordFindingUseCase>[2];
+    clock: ConstructorParameters<typeof RecordFindingUseCase>[3];
+  },
+  by: string,
+  a: { taskId: string; target: string; label: string; note?: string },
+) =>
+  refusals(() =>
+    new RecordFindingUseCase(
+      deps.evalTasks,
+      deps.evalFindings,
+      deps.ids,
+      deps.clock,
+    ).execute(
+      new RecordFindingCommand(by, a.taskId, a.target, a.label, a.note),
+    ),
+  );
+
+const listFindings = (
+  deps: {
+    evalFindings: ConstructorParameters<typeof ListFindingsUseCase>[0];
+  },
+  a: { target?: string; label?: string; since?: string; limit?: number },
+) =>
+  new ListFindingsUseCase(deps.evalFindings).execute(
+    new ListFindingsQuery({
+      ...(a.target !== undefined && { target: a.target }),
+      ...(a.label !== undefined && { label: a.label }),
+      ...(a.since !== undefined && { since: a.since }),
+      limit: a.limit ?? DEFAULT_FINDINGS_LIMIT,
+    }),
+  );
+
+const concludeRun = (
+  deps: {
+    evalRuns: ConstructorParameters<typeof ConcludeEvalRunUseCase>[0];
+    evalProposals: ConstructorParameters<typeof ConcludeEvalRunUseCase>[1];
+    clock: ConstructorParameters<typeof ConcludeEvalRunUseCase>[2];
+  },
+  a: {
+    runId: string;
+    conclusions: string;
+    proposalId?: string;
+    outcome?: "confirmed" | "refuted";
+  },
+) =>
+  refusals(() =>
+    new ConcludeEvalRunUseCase(
+      deps.evalRuns,
+      deps.evalProposals,
+      deps.clock,
+    ).execute(
+      new ConcludeEvalRunCommand(
+        a.runId,
+        a.conclusions,
+        a.proposalId !== undefined && a.outcome !== undefined
+          ? { id: a.proposalId, outcome: a.outcome }
+          : undefined,
+      ),
+    ),
+  );
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;

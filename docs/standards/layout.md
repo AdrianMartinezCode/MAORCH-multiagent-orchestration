@@ -42,7 +42,7 @@ src/
 | `engine` | any entity's public files and out ports, `shared` |
 | `features/<feature>` | the same as an entity, plus the features in its `dependsOn` |
 | `adapters` | `core` and `features`, except `*.use-case.ts`; their own libraries |
-| `features/<feature>/index.ts` | the feature's own files, its use cases included: it is the feature's module |
+| `features/<feature>/index.ts` | the feature's own files, its use cases included: it is the feature's module. A feature too big for one file splits it in `<part>.module.ts` files beside it, which `index.ts` joins (evals) |
 | `contract`, `sdk` | public files and `shared` |
 | `main` | everything |
 

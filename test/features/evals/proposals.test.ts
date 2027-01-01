@@ -3,19 +3,96 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
+import {
+  PROPOSE_CHANGE,
+  type ProposeChange,
+  parseProposeChange,
+} from "../../../src/features/evals/adapters/in/turn/proposal.tools.ts";
 import {
   SqliteEvals,
   sqliteEvalsRepository,
 } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import {
-  executeProposals,
-  landingInput,
-  owningLead,
-  type ProposeChange,
-  parseProposeChange,
-  prepareProposeChange,
-  proposeTerm,
-} from "../../../src/features/evals/app/proposals.ts";
+import { ProposeChangesCommand } from "../../../src/features/evals/commands/propose-changes/propose-changes.command.ts";
+import { ProposeChangesUseCase } from "../../../src/features/evals/commands/propose-changes/propose-changes.use-case.ts";
+import type { BranchRead } from "../../../src/features/evals/domain/model/case-changes.ts";
+import { landingInput } from "../../../src/features/evals/domain/model/landing-task.ts";
+import { owningLead } from "../../../src/features/evals/domain/model/proposal.ts";
+import { FindTargetUseCase } from "../../../src/features/evals/queries/find-target/find-target.use-case.ts";
+import { PrepareProposalsQuery } from "../../../src/features/evals/queries/prepare-proposals/prepare-proposals.query.ts";
+import { PrepareProposalsUseCase } from "../../../src/features/evals/queries/prepare-proposals/prepare-proposals.use-case.ts";
+import type { FeatureAction } from "../../../src/features/types.ts";
+
+/** The term the gate reads of a batch. */
+const proposeTerm = (a: ProposeChange) =>
+  PROPOSE_CHANGE.term(a as unknown as FeatureAction, {} as never);
+
+type Known = {
+  teams: readonly { id: string; lead: string; members: readonly string[] }[];
+  hasAgent: (id: string) => boolean;
+  runExists: (id: string) => boolean;
+  rejected: () => readonly Record<string, unknown>[];
+  branchChanges: (branch: string) => BranchRead;
+  contentError: (commit: string, path: string) => string | null;
+};
+
+/** `prepare-proposals` over the fakes of a test; a refusal as `{ error }`. */
+function prepareProposeChange(
+  action: ProposeChange,
+  known: Known,
+): { action: ProposeChange } | { error: string } {
+  const findTarget = new FindTargetUseCase(
+    { execute: ({ id }) => (known.hasAgent(id) ? ({ id } as never) : null) },
+    { execute: () => ({ teams: known.teams }) as never },
+  );
+  const useCase = new PrepareProposalsUseCase(
+    findTarget,
+    { get: (id) => (known.runExists(id) ? ({ id } as never) : null) },
+    { changes: known.branchChanges, contentError: known.contentError },
+    {
+      execute: () =>
+        known
+          .rejected()
+          .map((args) => ({ action: "propose_change", args }) as never),
+    },
+  );
+  try {
+    const batch = useCase.execute(
+      new PrepareProposalsQuery(action.proposals, action.caseChanges),
+    );
+    return { action: { ...action, ...batch } };
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** `propose-changes` over the fakes of a test. */
+function executeProposals(
+  deps: {
+    evalProposals: ConstructorParameters<typeof ProposeChangesUseCase>[0];
+    ids: ConstructorParameters<typeof ProposeChangesUseCase>[3];
+    clock: ConstructorParameters<typeof ProposeChangesUseCase>[4];
+    taskState: (id: string) => string | undefined;
+  },
+  action: ProposeChange,
+  base: ConstructorParameters<typeof ProposeChangesCommand>[1],
+  budgetFor: (agent: string) => number | undefined = () => undefined,
+  approved = false,
+) {
+  return new ProposeChangesUseCase(
+    deps.evalProposals,
+    { execute: ({ id }) => ({ maxBudgetUsd: budgetFor(id) }) as never },
+    {
+      execute: ({ id }) => {
+        const state = deps.taskState(id);
+        return state === undefined ? [] : ([{ state }] as never);
+      },
+    },
+    deps.ids,
+    deps.clock,
+  ).execute(new ProposeChangesCommand(action, base, approved, [], {}));
+}
 
 const teams = [
   { id: "dev", lead: "lead", members: ["lead", "builder", "reviewer"] },

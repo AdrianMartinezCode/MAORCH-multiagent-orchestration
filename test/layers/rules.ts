@@ -198,7 +198,9 @@ export function classify(file: string): Place {
     if (place) return { ...place, feature };
     const legacy = /^(domain|ports|app|adapters)\//.exec(rest)?.[1];
     if (legacy) return { layer: legacy as Layer, feature };
-    if (rest === "index.ts") return { layer: "feature-index", feature };
+    if (rest === "index.ts" || /^[a-z-]+\.module\.ts$/.test(rest)) {
+      return { layer: "feature-index", feature };
+    }
     return { layer: "unplaced" };
   }
   const sided = /^src\/adapters\/(in|out)\/(?:([^/]+)\/)?/.exec(file);
@@ -431,7 +433,7 @@ function mayImport(
 ): boolean {
   const to = classify(target);
   // Only main builds a use case (patterns.md, "Dependency injection"), and a
-  // feature's module (its index.ts) its own.
+  // feature's module (its index.ts and the parts beside it) its own.
   if (target.endsWith(".use-case.ts") && from.layer !== "main") {
     const module =
       from.layer === "feature-index" &&
@@ -854,7 +856,7 @@ const REPOSITORY =
 
 /** Who may import one: `main` builds it, its neighbours in adapters/out reuse it. */
 const BUILDS_REPOSITORIES =
-  /^src\/(?:main\/|(?:features\/[^/]+\/)?adapters\/out\/|features\/[^/]+\/index\.ts$)/;
+  /^src\/(?:main\/|(?:features\/[^/]+\/)?adapters\/out\/|features\/[^/]+\/(?:index|[a-z-]+\.module)\.ts$)/;
 
 function srcViolations(
   file: string,

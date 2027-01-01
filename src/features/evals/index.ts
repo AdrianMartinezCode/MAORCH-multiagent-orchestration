@@ -1,22 +1,6 @@
 // Evals (ADR 0162) as a feature module (ADR 0128).
-import { join } from "node:path";
-import { defaultWorktreesDir } from "../../adapters/out/claude/instances.ts";
 import { SqliteDecisionReader } from "../../adapters/out/sqlite/sqlite-decision.reader.ts";
 import { restart } from "../../adapters/out/system/self-update.ts";
-import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
-import type { ActionPolicy } from "../../core/gate/ports/out/action.policy.ts";
-import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";
-import type { PluginRoot } from "../../core/plugin/domain/model/plugin-root.ts";
-import type { ListPluginsPort } from "../../core/plugin/ports/in/list-plugins.port.ts";
-import type { Clock } from "../../core/shared/clock.ts";
-import type { EventPublisher } from "../../core/shared/event.publisher.ts";
-import type { IdGenerator } from "../../core/shared/id.generator.ts";
-import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
-import type { ApplyTaskChangesPort } from "../../core/task/ports/in/apply-task-changes.port.ts";
-import type { CancelTaskPort } from "../../core/task/ports/in/cancel-task.port.ts";
-import type { CreateTaskPort } from "../../core/task/ports/in/create-task.port.ts";
-import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
-import type { WaitForTaskPort } from "../../core/task/ports/in/wait-for-task.port.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
 import { evalsRoutes } from "./adapters/in/http/route.ts";
@@ -26,21 +10,30 @@ import {
   setLabelDeps,
 } from "./adapters/in/mcp/label-tools.ts";
 import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
-import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/in/mcp/reports.ts";
 import { EVALS_TEAM_TOOLS } from "./adapters/in/mcp/team-tools.ts";
 import { liveRunsHold, recoverRuns } from "./adapters/in/server/recover.ts";
 import { startLabelling } from "./adapters/in/timer/labelling.ts";
 import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
 import { EVAL_CHECK } from "./adapters/in/turn/eval-check.tool.ts";
+import {
+  CONCLUDE_RUN,
+  LIST_FINDINGS,
+  RECORD_FINDING,
+} from "./adapters/in/turn/finding.tools.ts";
 import { GET_EVAL_ITEM } from "./adapters/in/turn/item.tools.ts";
-import { CANCEL_EVAL_RUN, RUN_EVAL } from "./adapters/in/turn/run.tools.ts";
-import { FsCaseRepository } from "./adapters/out/fs/fs-case.repository.ts";
-import { FsProfileRepository } from "./adapters/out/fs/fs-profile.repository.ts";
-import { FsRubricRepository } from "./adapters/out/fs/fs-rubric.repository.ts";
-import { GitEvalVersionGateway } from "./adapters/out/git/git-eval-version.gateway.ts";
-import { GitTrialWorkspaceGateway } from "./adapters/out/git/git-trial-workspace.gateway.ts";
-import { NodeRunProcessGateway } from "./adapters/out/process/node-run-process.gateway.ts";
-import { ShellCheckCommandGateway } from "./adapters/out/process/shell-check-command.gateway.ts";
+import { PROPOSE_CHANGE } from "./adapters/in/turn/proposal.tools.ts";
+import {
+  CLOSE_REPORT,
+  LIST_REPORTS,
+  REPORT_BEHAVIOUR,
+} from "./adapters/in/turn/report.tools.ts";
+import {
+  CANCEL_EVAL_RUN,
+  GET_EVAL_RUN,
+  GET_TASK_TRACE,
+  LIST_EVAL_RUNS,
+  RUN_EVAL,
+} from "./adapters/in/turn/run.tools.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
@@ -63,55 +56,25 @@ import {
   labelsEvals,
   RUNS_EVALS,
 } from "./app/field.ts";
-import { AwaitEvalTaskUseCase } from "./commands/await-eval-task/await-eval-task.use-case.ts";
-import { CancelEvalRunUseCase } from "./commands/cancel-eval-run/cancel-eval-run.use-case.ts";
-import { JudgeItemUseCase } from "./commands/judge-item/judge-item.use-case.ts";
-import { JudgeSampleUseCase } from "./commands/judge-sample/judge-sample.use-case.ts";
-import { RecoverEvalRunsUseCase } from "./commands/recover-eval-runs/recover-eval-runs.use-case.ts";
-import { RunTrialUseCase } from "./commands/run-trial/run-trial.use-case.ts";
-import { EvalRunRegistry } from "./commands/start-eval-run/eval-run.registry.ts";
-import { StartEvalRunUseCase } from "./commands/start-eval-run/start-eval-run.use-case.ts";
-import { TellRunEndUseCase } from "./commands/tell-run-end/tell-run-end.use-case.ts";
-import type { CancelEvalRunPort } from "./ports/in/cancel-eval-run.port.ts";
-import type { CountLiveRunsPort } from "./ports/in/count-live-runs.port.ts";
-import type { GetEvalItemPort } from "./ports/in/get-eval-item.port.ts";
-import type { GetEvalRunPort } from "./ports/in/get-eval-run.port.ts";
-import type { GetTaskTracePort } from "./ports/in/get-task-trace.port.ts";
-import type { JudgeSamplePort } from "./ports/in/judge-sample.port.ts";
-import type { ListEvalRunsPort } from "./ports/in/list-eval-runs.port.ts";
-import type { RecoverEvalRunsPort } from "./ports/in/recover-eval-runs.port.ts";
-import type { StartEvalRunPort } from "./ports/in/start-eval-run.port.ts";
-import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
-import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
-import type { JudgedItemReader } from "./ports/out/judged-item.reader.ts";
-import type { LabelRepository } from "./ports/out/label.repository.ts";
-import { CountLiveRunsUseCase } from "./queries/count-live-runs/count-live-runs.use-case.ts";
-import { GetEvalItemUseCase } from "./queries/get-eval-item/get-eval-item.use-case.ts";
-import { GetEvalRunUseCase } from "./queries/get-eval-run/get-eval-run.use-case.ts";
-import { GetTaskTraceUseCase } from "./queries/get-task-trace/get-task-trace.use-case.ts";
-import { ListEvalRunsUseCase } from "./queries/list-eval-runs/list-eval-runs.use-case.ts";
-
-/** Suite runs: what their entry points and the server's start ask. */
-export type EvalRunsUseCases = {
-  startEvalRun: StartEvalRunPort;
-  cancelEvalRun: CancelEvalRunPort;
-  recoverEvalRuns: RecoverEvalRunsPort;
-  countLiveRuns: CountLiveRunsPort;
-  getEvalRun: GetEvalRunPort;
-  listEvalRuns: ListEvalRunsPort;
-  getTaskTrace: GetTaskTracePort;
-};
-
-/** The judge's item and the sample of real tasks. */
-export type EvalJudgingUseCases = {
-  getEvalItem: GetEvalItemPort;
-  judgeSample: JudgeSamplePort;
-};
+import {
+  type EvalReportsModuleDeps,
+  evalReportsModule,
+  type FindingUseCases,
+  type ReportUseCases,
+} from "./eval-reports.module.ts";
+import {
+  type EvalJudgingUseCases,
+  type EvalRunsModuleDeps,
+  type EvalRunsUseCases,
+  evalRunsModule,
+} from "./eval-runs.module.ts";
 
 /** What evals offers its entry points, part by part. */
 export type EvalsUseCases = {
   runs: EvalRunsUseCases;
   judging: EvalJudgingUseCases;
+  reports: ReportUseCases;
+  findings: FindingUseCases;
 };
 
 declare module "../types.ts" {
@@ -120,146 +83,32 @@ declare module "../types.ts" {
   }
 }
 
-export type EvalsModuleDeps = {
-  evalRuns: EvalRunRepository;
-  evalTasks: EvalTaskReader;
-  evalLabels: LabelRepository;
-  judgedItems: JudgedItemReader;
-  findAgent: FindAgentPort;
-  listPlugins: ListPluginsPort;
-  findTaskChain: FindTaskChainPort;
-  createTask: CreateTaskPort;
-  cancelTask: CancelTaskPort;
-  waitForTask: WaitForTaskPort;
-  applyTaskChanges: ApplyTaskChangesPort;
-  sendMessage: SendMessagePort;
-  gate: Pick<ActionPolicy, "decide">;
-  unitOfWork: UnitOfWork;
-  events?: EventPublisher | undefined;
-  clock: Pick<Clock, "now">;
-  ids: Pick<IdGenerator, "shortId">;
-  projectRoot: PluginRoot;
-  agentsDir: string;
-  /** The folder of the agents' instance worktrees when it is not the default. */
-  worktreesDir?: string | undefined;
-  /** Turns the server runs at once; the judge sample uses no more (ADR 0168 §7). */
-  parallel?: number | undefined;
-};
-
-/** Judge tasks at once when no server says; the default of `serve --parallel`. */
-const DEFAULT_JUDGE_PARALLEL = 4;
-
-/** The use cases of runs and judging, over the one registry of this process. */
-function runsAndJudging(deps: EvalsModuleDeps): EvalsUseCases {
-  const { evalRuns, evalTasks, judgedItems, findAgent, clock, ids } = deps;
-  const { findTaskChain, createTask, cancelTask, projectRoot, parallel } = deps;
-  const { serverRoot, definitionsDir } = projectRoot;
-  const registry = new EvalRunRegistry();
-  const runProcess = new NodeRunProcessGateway();
-  const versions = new GitEvalVersionGateway(definitionsDir);
-  const rubrics = new FsRubricRepository(definitionsDir);
-  const getEvalItem = new GetEvalItemUseCase(
-    findTaskChain,
-    evalTasks,
-    rubrics,
-    findAgent,
-  );
-  const awaitEvalTask = new AwaitEvalTaskUseCase(
-    deps.waitForTask,
-    cancelTask,
-    clock,
-  );
-  const judgeItem = new JudgeItemUseCase(
-    rubrics,
-    findAgent,
-    judgedItems,
-    getEvalItem,
-    createTask,
-    awaitEvalTask,
-  );
-  const runTrial = new RunTrialUseCase(
-    evalRuns,
-    evalTasks,
-    new GitTrialWorkspaceGateway(
-      join(serverRoot, "data", "evals", "workspaces"),
-      join(definitionsDir, "evals", "fixtures"),
-      deps.worktreesDir ?? defaultWorktreesDir(deps.agentsDir),
-    ),
-    versions,
-    new ShellCheckCommandGateway(),
-    deps.gate,
-    createTask,
-    cancelTask,
-    awaitEvalTask,
-    judgeItem,
-    registry,
-    clock,
-    ids,
-  );
-  const tellRunEnd = new TellRunEndUseCase(
-    evalRuns,
-    deps.applyTaskChanges,
-    deps.sendMessage,
-    deps.unitOfWork,
-    deps.events ?? { publish: () => {} },
-  );
-  return {
-    runs: {
-      startEvalRun: new StartEvalRunUseCase(
-        evalRuns,
-        versions,
-        new FsCaseRepository(projectRoot),
-        deps.listPlugins,
-        runProcess,
-        registry,
-        runTrial,
-        tellRunEnd,
-        clock,
-        ids,
-      ),
-      cancelEvalRun: new CancelEvalRunUseCase(evalRuns, registry, cancelTask),
-      recoverEvalRuns: new RecoverEvalRunsUseCase(
-        evalRuns,
-        runProcess,
-        registry,
-        tellRunEnd,
-        clock,
-      ),
-      countLiveRuns: new CountLiveRunsUseCase(evalRuns, runProcess),
-      getEvalRun: new GetEvalRunUseCase(evalRuns, deps.evalLabels, judgedItems),
-      listEvalRuns: new ListEvalRunsUseCase(evalRuns),
-      getTaskTrace: new GetTaskTraceUseCase(findTaskChain, evalTasks, evalRuns),
-    },
-    judging: {
-      getEvalItem,
-      judgeSample: new JudgeSampleUseCase(
-        judgedItems,
-        evalRuns,
-        judgeItem,
-        rubrics,
-        new FsProfileRepository(deps.agentsDir),
-        findAgent,
-        clock,
-        ids,
-        parallel !== undefined && Number.isInteger(parallel) && parallel >= 1
-          ? parallel
-          : DEFAULT_JUDGE_PARALLEL,
-      ),
-    },
-  };
-}
+export type EvalsModuleDeps = EvalRunsModuleDeps & EvalReportsModuleDeps;
 
 /** Evals' use cases, built once per process. */
-export function evalsModule(deps: EvalsModuleDeps): EvalsUseCases {
-  return runsAndJudging(deps);
-}
+export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => ({
+  ...evalRunsModule(deps),
+  ...evalReportsModule(deps),
+});
 
 export const evals = defineFeature({
   id: "evals",
   tools: [
     EVAL_CHECK,
     GET_EVAL_ITEM,
-    ...EVALS_TEAM_TOOLS,
+    RECORD_FINDING,
+    LIST_FINDINGS,
+    // get_scorecard; sample_tasks and list_label_queue; get_calibration and get_self_measures.
+    ...EVALS_TEAM_TOOLS.slice(0, 1),
+    LIST_EVAL_RUNS,
+    GET_EVAL_RUN,
+    GET_TASK_TRACE,
+    ...EVALS_TEAM_TOOLS.slice(1, 3),
+    LIST_REPORTS,
+    CLOSE_REPORT,
+    ...EVALS_TEAM_TOOLS.slice(3),
+    CONCLUDE_RUN,
+    PROPOSE_CHANGE,
     RUN_EVAL,
     CANCEL_EVAL_RUN,
     REPORT_BEHAVIOUR,
@@ -300,8 +149,6 @@ export const evals = defineFeature({
     recoverRuns(recoverEvalRuns);
     // A restart asked for waits for the runs this server works on (ADR 0091).
     restart.holdWhile(() => liveRunsHold(countLiveRuns));
-    // `report_behaviour` and `close_report` start investigations and tell reporters the same way.
-    setReportDeps(deps);
     // `submit_label` writes a label and ends its job in one transaction of the server's store.
     setLabelDeps(deps);
     // The daily signal check opens reports for what the scorecards and runs show (ADR 0173 §8).

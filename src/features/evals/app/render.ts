@@ -11,7 +11,6 @@ import type {
 import type { SelfMeasures } from "../domain/model/self-measures.ts";
 import type { LabellingSettings } from "../ports/store.ts";
 import type { LabellingView } from "./labelling.ts";
-import type { ReportView } from "./reports.ts";
 
 const percent = (x: number | null) =>
   x === null ? "-" : `${Math.round(x * 100)}`;
@@ -153,27 +152,6 @@ function dimensionLines(b: ScorecardWeek): string[] {
     lines.push(`${name} (${tile.rubric}, judged) ${rate(tile)}${flag(tile)}`);
   }
   return lines;
-}
-
-/** One line per report: id, target, kind, status, reporter, the verdict once closed, then what happened. */
-export function reportListLines(reports: ReportView[]): string[] {
-  return reports.map((r) =>
-    [
-      r.id.padEnd(12),
-      r.target.padEnd(18),
-      r.kind.padEnd(12),
-      r.status.padEnd(13),
-      r.reporter.padEnd(10),
-      ...(r.verdict !== null
-        ? [
-            `${r.verdict.verdict}${r.verdict.severity !== null ? ` (${r.verdict.severity})` : ""}`,
-          ]
-        : r.investigation_task !== null
-          ? [`inv ${r.investigation_task}`]
-          : []),
-      r.what.length > 60 ? `${r.what.slice(0, 57)}...` : r.what,
-    ].join(" "),
-  );
 }
 
 /**

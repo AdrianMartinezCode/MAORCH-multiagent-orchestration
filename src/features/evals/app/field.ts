@@ -1,13 +1,22 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import type { Team } from "../../../core/agent/domain/model/team.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
-import { type EvalSpec, labelsEvals } from "../domain/model/eval-role.ts";
+import {
+  type EvalSpec,
+  judgesEvals,
+  labelsEvals,
+  runsEvals,
+} from "../domain/model/eval-role.ts";
 
 export {
   DEFAULT_PROFILE,
+  EVAL_ROLES,
+  type EvalRole,
   type EvalSpec,
+  judgesEvals,
   labelsEvals,
   profileOf,
+  runsEvals,
 } from "../domain/model/eval-role.ts";
 
 /** The profile a team without `eval_profile:` gets. */
@@ -37,25 +46,11 @@ export const LABELS_EVALS: FieldSpec = {
   specKey: "labelsEvals",
 };
 
-/** The roles of the evals team's agents (`runs_evals`, ADR 0162 §6). */
-export const EVAL_ROLES = ["lead", "designer", "auditor"] as const;
-export type EvalRole = (typeof EVAL_ROLES)[number];
-
 /** Gets the evals team's tools, as one of its roles; the gate decides by role. Core agents only. */
 export const RUNS_EVALS: FieldSpec = {
   key: "runs_evals",
   type: "string",
   specKey: "runsEvals",
-};
-
-/** Whether the agent has `judges_evals: true`. */
-export const judgesEvals = (spec: AgentSpec): boolean =>
-  (spec as EvalSpec).judgesEvals === true;
-
-/** The agent's `runs_evals` role; null when unset or not one of the roles. */
-export const runsEvals = (spec: AgentSpec): EvalRole | null => {
-  const role = (spec as EvalSpec).runsEvals;
-  return EVAL_ROLES.find((r) => r === role) ?? null;
 };
 
 /** `judges_evals(Agent)`, `runs_evals(Agent, Role)` and `labels_evals(Agent)` for the agents with the keys. */

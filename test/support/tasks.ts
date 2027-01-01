@@ -417,6 +417,12 @@ export const featuresApi = ({
       clock: systemClock,
       ids: systemIds,
     }).grant,
+    listRejectedApprovals: approvalApi({
+      store,
+      events: new EventBus(),
+      clock: systemClock,
+      ids: systemIds,
+    }).listRejected,
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
 
@@ -461,6 +467,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
       chargeTask: chargeTaskApi(deps.store),
       listPendingApprovals: approvals.listPending,
       grantApproval: approvals.grant,
+      listRejectedApprovals: approvals.listRejected,
       ...deps,
     }),
     ...deps,

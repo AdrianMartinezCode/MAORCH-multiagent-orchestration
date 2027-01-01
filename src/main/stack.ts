@@ -321,6 +321,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     listLatestTaskEvents: tasks.listLatestTaskEvents,
     listPendingApprovals: approvals.listPending,
     grantApproval: approvals.grant,
+    listRejectedApprovals: approvals.listRejected,
     reactionReader: opts.reactionReader,
     noteReviewer: opts.noteReviewer,
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),

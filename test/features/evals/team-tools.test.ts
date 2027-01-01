@@ -8,7 +8,20 @@ import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
+  CONCLUDE_RUN,
+  LIST_FINDINGS,
+  RECORD_FINDING,
+} from "../../../src/features/evals/adapters/in/turn/finding.tools.ts";
+import { PROPOSE_CHANGE } from "../../../src/features/evals/adapters/in/turn/proposal.tools.ts";
+import {
+  CLOSE_REPORT,
+  LIST_REPORTS,
+} from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
+import {
   CANCEL_EVAL_RUN,
+  GET_EVAL_RUN,
+  GET_TASK_TRACE,
+  LIST_EVAL_RUNS,
   RUN_EVAL,
 } from "../../../src/features/evals/adapters/in/turn/run.tools.ts";
 import {
@@ -21,7 +34,8 @@ import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval
 import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/eval-run-refused.error.ts";
 import type { EvalRun } from "../../../src/features/evals/domain/model/eval-run.ts";
-import type { EvalRunsUseCases } from "../../../src/features/evals/index.ts";
+import { evalReportsModule } from "../../../src/features/evals/eval-reports.module.ts";
+import type { EvalRunsUseCases } from "../../../src/features/evals/eval-runs.module.ts";
 import { evals } from "../../../src/features/evals/index.ts";
 import type {
   FeatureAction,
@@ -33,7 +47,26 @@ import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 const base = { id: "eval-lead" } as AgentSpec;
 const as = (role: string) =>
   ({ ...base, runsEvals: role }) as unknown as AgentSpec;
-const tools = [...EVALS_TEAM_TOOLS, RUN_EVAL, CANCEL_EVAL_RUN];
+const tools = [
+  RECORD_FINDING,
+  LIST_FINDINGS,
+  ...EVALS_TEAM_TOOLS,
+  LIST_REPORTS,
+  CLOSE_REPORT,
+  CONCLUDE_RUN,
+  PROPOSE_CHANGE,
+  LIST_EVAL_RUNS,
+  GET_EVAL_RUN,
+  GET_TASK_TRACE,
+  RUN_EVAL,
+  CANCEL_EVAL_RUN,
+];
+/** The evals use cases over the fakes a test gives. */
+const featuresOf = (deps: Record<string, unknown>) => ({
+  evals: evalReportsModule(
+    deps as unknown as Parameters<typeof evalReportsModule>[0],
+  ),
+});
 const tool = (name: string): FeatureTool => {
   const t = tools.find((x) => x.name === name);
   if (!t) throw new Error(`no tool ${name}`);
@@ -317,13 +350,13 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       "agents/builder/evals/regression/a.md": GOOD_CASE,
     });
     const made = propose.prepare?.(actionOf("propose_change", caseOnly), {
-      agents: {
+      features: featuresOf({
+        evalRuns: { get: () => null },
+        findAgent: { execute: () => null },
         loadTeams: { execute: () => ({ teams: [] }) },
-        find: { execute: () => null },
-      },
-      projectRoot: { definitionsDir: repo.dir },
-      store: { evalRuns: { get: () => null } },
-      approvals: { listRejected: { execute: () => [] } },
+        listRejectedApprovals: { execute: () => [] },
+        projectRoot: { definitionsDir: repo.dir },
+      }),
     } as unknown as ChainContext);
     repo.remove();
     if (!made || "error" in made) throw new Error("not prepared");
@@ -339,9 +372,14 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       spec: { id: "eval-lead" },
       trigger: { thread: "task:t_9", id: "m_1" },
       // No proposal is recorded; the commit has no landing task yet.
-      store: { evalProposals: {}, tasks: { get: () => undefined } },
-      ids: { uuid: () => "u_1", taskId: () => "t_1" },
-      clock: { now: () => 0 },
+      features: featuresOf({
+        evalProposals: {},
+        projectRoot: { definitionsDir: "/no-repo" },
+        findAgent: { execute: () => null },
+        findTaskChain: { execute: () => [] },
+        ids: { uuid: () => "u_1", taskId: () => "t_1" },
+        clock: { now: () => 0 },
+      }),
       taskOps,
     } as unknown as ChainContext;
     const action = {

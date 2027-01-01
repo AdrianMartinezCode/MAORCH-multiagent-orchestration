@@ -9,6 +9,10 @@ import type { FindTaskChainPort } from "../../../src/core/task/ports/in/find-tas
 import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
+  GET_EVAL_RUN,
+  GET_TASK_TRACE,
+} from "../../../src/features/evals/adapters/in/turn/run.tools.ts";
+import {
   SqliteEvals,
   sqliteEvalsRepository,
 } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
@@ -37,7 +41,9 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 const tool = (name: string): FeatureTool => {
-  const t = EVALS_TEAM_TOOLS.find((x) => x.name === name);
+  const t = [GET_EVAL_RUN, GET_TASK_TRACE, ...EVALS_TEAM_TOOLS].find(
+    (x) => x.name === name,
+  );
   if (!t) throw new Error(`no tool ${name}`);
   return t;
 };

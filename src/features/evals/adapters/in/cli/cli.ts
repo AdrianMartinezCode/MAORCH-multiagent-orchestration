@@ -1,18 +1,15 @@
 import { UsageError } from "../../../../../adapters/in/cli/commands.ts";
 import { ListPluginsQuery } from "../../../../../core/plugin/queries/list-plugins/list-plugins.query.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
-import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { labellingView, MAX_LABELLING_LIMIT } from "../../../app/labelling.ts";
 import { calibrationRows, recordLabel } from "../../../app/labels.ts";
 import {
   calibrationLines,
   labellingLines,
   labellingSettingsLine,
-  reportListLines,
   scorecardLines,
   selfMeasuresLines,
 } from "../../../app/render.ts";
-import { openReport, parseReport, reportView } from "../../../app/reports.ts";
 import { readSelfMeasures } from "../../../app/self-measures.ts";
 import { parseSince, scorecardsView } from "../../../app/view.ts";
 import { LabelError } from "../../../domain/errors/label.error.ts";
@@ -27,19 +24,17 @@ import {
   isRunningLimit,
   LABELLING_STATES,
 } from "../../../domain/model/labelling.ts";
-import type { ReportStatus } from "../../../ports/store.ts";
 import { labelDeps } from "../../out/fs/label-deps.ts";
 import { scorecardSources, scorecardsInput } from "../../out/fs/scorecards.ts";
 import { loadAllCases } from "../../out/system/service.ts";
-import { reportDepsFor } from "../mcp/reports.ts";
 import { labelItem, labellingDepsFor } from "../timer/labelling.ts";
 import { type Ctx, numberFlag, one } from "./flags.cli.ts";
 import { judgeCommand } from "./judge-sample.cli.ts";
 import { runs } from "./list-eval-runs.cli.ts";
+import { reportCommand } from "./report.cli.ts";
+import { reportsCommand } from "./reports.cli.ts";
 import { startRun } from "./run-eval.cli.ts";
 import { show } from "./show-eval-run.cli.ts";
-
-const REPORT_STATUSES: string[] = ["open", "investigating", "closed"];
 
 /** `pnpm cli evals scorecard | run | runs | show | labelling` (ADR 0162 §2, §6). */
 export const EVALS_CLI: CliCommand = {
@@ -83,9 +78,9 @@ export const EVALS_CLI: CliCommand = {
       case "self":
         return self(ctx, args);
       case "report":
-        return report(ctx, args, await ctx.taskDeps());
+        return reportCommand(ctx, args, await ctx.taskDeps());
       case "reports":
-        return reports(ctx, args);
+        return reportsCommand(ctx, args);
       case "labelling":
         return labelling(ctx, args);
       default:
@@ -272,82 +267,5 @@ async function labellingRun(ctx: Ctx, args: string[]): Promise<number> {
     return 1;
   }
   ctx.out(ctx.json ? JSON.stringify(made, null, 2) : made.taskId);
-  return 0;
-}
-
-/** `evals report`: opens a report as the human (ADR 0173); the same service as every other trigger. */
-async function report(
-  ctx: Ctx,
-  args: string[],
-  deps: FeatureDeps,
-): Promise<number> {
-  if (args.length !== 2) {
-    throw new UsageError("evals report needs <target> and <what>");
-  }
-  const [target, what] = args;
-  const tasks = ctx.flags.task;
-  if (tasks !== undefined && !Array.isArray(tasks)) {
-    throw new UsageError("--task needs a value");
-  }
-  const parsed = parseReport({
-    target,
-    what,
-    kind: one(ctx.flags, "kind"),
-    ...(tasks !== undefined && { task_ids: tasks }),
-    ...(one(ctx.flags, "expected") !== undefined && {
-      expected: one(ctx.flags, "expected"),
-    }),
-  });
-  if ("error" in parsed) {
-    throw new UsageError(parsed.error.replace(/^report_behaviour's /, ""));
-  }
-  const made = openReport(reportDepsFor(deps), {
-    ...parsed.action,
-    reporter: "human",
-  });
-  if ("error" in made) {
-    ctx.err(made.error);
-    return 1;
-  }
-  const { report: r, outcome, startError } = made;
-  if (ctx.json) {
-    ctx.out(JSON.stringify({ report: reportView(r), outcome }, null, 2));
-  } else {
-    // The id first: it is the contract.
-    ctx.out(
-      outcome === "opened"
-        ? `${r.id} open (waits for the weekly review)`
-        : `${r.id} ${outcome === "joined" ? "joined" : "started"} investigation ${r.investigationTask}`,
-    );
-  }
-  if (startError !== undefined) {
-    ctx.err(`recorded, but its investigation did not start: ${startError}`);
-    return 1;
-  }
-  return 0;
-}
-
-/** `evals reports`: the inbox, newest first. */
-function reports(ctx: Ctx, args: string[]): number {
-  if (args.length > 0) throw new UsageError("evals reports takes no arguments");
-  const target = one(ctx.flags, "target");
-  const status = one(ctx.flags, "status");
-  if (status !== undefined && !REPORT_STATUSES.includes(status)) {
-    throw new UsageError(
-      `--status must be one of ${REPORT_STATUSES.join(", ")}, got '${status}'`,
-    );
-  }
-  const views = ctx.store.evals
-    .reports({
-      ...(target !== undefined && { target }),
-      ...(status !== undefined && { status: status as ReportStatus }),
-    })
-    .map(reportView);
-  if (ctx.json) {
-    ctx.out(JSON.stringify({ reports: views }, null, 2));
-    return 0;
-  }
-  for (const line of reportListLines(views)) ctx.out(line);
-  if (views.length === 0) ctx.out("no reports");
   return 0;
 }

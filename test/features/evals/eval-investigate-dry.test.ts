@@ -12,8 +12,6 @@ import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definiti
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
-import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
-import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import {
   dispatcherProcess,
   nativeRunnerModule,
@@ -36,16 +34,8 @@ let store: SqliteStore;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "eval-investigate-dry-"));
   store = new SqliteStore(join(dir, "agents.db"));
-  setReportDeps({
-    store,
-    tasks: taskPorts(store),
-    ...projectDeps(fsProject(AGENTS)),
-    ids: { taskId: () => "t_inv1" },
-    events: { publish: () => {} },
-  } as unknown as FeatureDeps);
 });
 afterEach(() => {
-  setReportDeps(null);
   store.close();
   rmSync(dir, { recursive: true, force: true });
 });

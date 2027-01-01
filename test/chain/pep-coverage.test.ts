@@ -292,18 +292,14 @@ const EFFECT_WRITERS: Record<string, string> = {
     "after authorize-action resolves, which throws unless the gate allows",
   "src/core/engine/task-tools/execute-task.ts":
     "the task tools' effect, called only by core:execute",
-  "src/features/evals/adapters/in/mcp/team-tools.ts":
+  "src/features/evals/adapters/in/turn/proposal.tools.ts":
     "propose_change's effect, run only after the human's grant (ADR 0162)",
-  "src/features/evals/adapters/in/mcp/run-tool.ts":
-    "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
+  "src/features/evals/commands/start-investigation/start-investigation.use-case.ts":
+    "creates the investigation task as the human (eval-lead takes tasks from the human only), after the gate allowed report_behaviour or for the human's own report (ADR 0173)",
+  "src/features/evals/commands/close-report/close-report.use-case.ts":
+    "tells each agent that reported the verdict, after the gate allowed close_report (ADR 0173)",
   "src/features/evals/commands/tell-run-end/tell-run-end.use-case.ts":
     "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
-  "src/features/evals/commands/start-investigation/start-investigation.use-case.ts":
-    "report_behaviour's effect, run only after the gate allowed the call, or the daily signal check's: creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
-  "src/features/evals/commands/close-report/close-report.use-case.ts":
-    "close_report's effect, run only after the gate allowed the call: tells the agents that reported, in their threads (ADR 0173)",
-  "src/features/evals/adapters/in/mcp/reports.ts":
-    "report_behaviour's execute, run only after the gate allowed the call, creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
   "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
     "plugins remove --force cancels the plugin's tasks: the human's operator command, or a tool the gate already decided (ADR 0154)",
   "src/features/evals/adapters/in/timer/labelling.ts":

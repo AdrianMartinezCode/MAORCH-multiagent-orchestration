@@ -120,6 +120,7 @@ export function createApp({
       listLatestTaskEvents: tasks.listLatestTaskEvents,
       listPendingApprovals: approvals.listPending,
       grantApproval: approvals.grant,
+      listRejectedApprovals: approvals.listRejected,
       reactionReader: deps.reactionReader,
     }),
     ...entities,

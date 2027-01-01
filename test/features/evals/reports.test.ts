@@ -2,21 +2,93 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { DomainError } from "../../../src/core/shared/domain.error.ts";
+import { parseReport } from "../../../src/features/evals/adapters/in/turn/report.args.ts";
+import { parseCloseReport } from "../../../src/features/evals/adapters/in/turn/report.tools.ts";
 import { EVALS_MIGRATION_V24 } from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
 import {
   SqliteEvals,
   sqliteEvalsRepository,
 } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import {
-  closeReport,
-  openReport,
-  parseCloseReport,
-  parseReport,
-  type ReportDeps,
-  type ReportInput,
-  reportView,
-} from "../../../src/features/evals/app/reports.ts";
+import { CloseReportCommand } from "../../../src/features/evals/commands/close-report/close-report.command.ts";
+import { CloseReportUseCase } from "../../../src/features/evals/commands/close-report/close-report.use-case.ts";
+import { OpenReportCommand } from "../../../src/features/evals/commands/open-report/open-report.command.ts";
+import { OpenReportUseCase } from "../../../src/features/evals/commands/open-report/open-report.use-case.ts";
+import { NoInvestigatorError } from "../../../src/features/evals/domain/errors/no-investigator.error.ts";
+import type { ReportInput } from "../../../src/features/evals/domain/model/report.ts";
+import { reportView } from "../../../src/features/evals/domain/model/report-view.ts";
 import type { ReportRecord } from "../../../src/features/evals/ports/store.ts";
+
+type ReportDeps = ReturnType<typeof sqliteEvalsRepository> & {
+  ids: { uuid: () => string };
+  clock: { now: () => number };
+  knownTarget: (target: string) => boolean;
+  startInvestigation: (
+    report: ReportRecord,
+  ) => { taskId: string } | { error: string };
+  deliver: (thread: string, message: string) => void;
+};
+
+/** A refusal as `{ error }`, as the entry points answer it. */
+const refusals = <T>(work: () => T): T | { error: string } => {
+  try {
+    return work();
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    throw e;
+  }
+};
+
+/** `open-report` over the fakes of a test. */
+const openReport = (d: ReportDeps, report: ReportInput) =>
+  refusals(() =>
+    new OpenReportUseCase(
+      d.evalReports,
+      d.evalTasks,
+      {
+        execute: ({ target }) =>
+          d.knownTarget(target) ? { target, lead: "ops" } : null,
+      },
+      {
+        execute: (command) => {
+          const started = d.startInvestigation(command.report);
+          if ("taskId" in started) return started;
+          const refused = new NoInvestigatorError();
+          refused.message = started.error;
+          throw refused;
+        },
+      },
+      d.ids,
+      d.clock,
+    ).execute(new OpenReportCommand(report)),
+  );
+
+/** `close-report`, each reply it queues handed to `deliver`. */
+const closeReport = (
+  d: ReportDeps,
+  c: Pick<CloseReportCommand, "reportId" | "verdict" | "summary"> &
+    Partial<Pick<CloseReportCommand, "severity">>,
+) =>
+  refusals(() =>
+    new CloseReportUseCase(
+      d.evalReports,
+      {
+        execute: ({ changes }) => {
+          for (const op of changes) {
+            if (op.op === "reply") {
+              d.deliver(`task:${op.taskId}`, op.message);
+            }
+          }
+          return { queued: [], cancelled: [] };
+        },
+      },
+      { run: (work) => work() },
+      { publish: () => {} },
+      d.clock,
+    ).execute(
+      new CloseReportCommand(c.reportId, c.verdict, c.severity, c.summary),
+    ),
+  );
 
 type Db = ReturnType<typeof openDatabase>;
 let db: Db;
