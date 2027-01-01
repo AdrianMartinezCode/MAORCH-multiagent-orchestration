@@ -2486,6 +2486,7 @@
       "current": ["build"],
       "done": 2,
       "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+      "requestedBy": "human",
       "revisions": [
         {
           "added": [],
