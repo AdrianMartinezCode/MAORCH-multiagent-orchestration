@@ -143,7 +143,7 @@ export function TaskPanel({
             link
           />
         )}
-        <TaskState state={task.state} />
+        <TaskState state={task.state} requestedBy={task.requestedBy} />
         <span className="muted">
           from {task.requestedBy}
           {task.budgetUsd === undefined && ` · ${money(task.costUsd)}`}

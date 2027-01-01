@@ -52,10 +52,12 @@ export type NeedsYou = {
   count: number;
 };
 
+/** The human answers only the tasks they asked for. */
+export const asksHuman = (t: Task): boolean =>
+  t.state === "input-required" && t.requestedBy === "human";
+
 export function needsYou(state: UiState): NeedsYou {
-  const tasks = state.tasks.filter(
-    (t) => t.state === "input-required" && t.requestedBy === "human",
-  );
+  const tasks = state.tasks.filter(asksHuman);
   return {
     questions: state.questions,
     approvals: state.approvals,
