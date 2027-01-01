@@ -6,7 +6,10 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { ChangeConflictError } from "../../domain/errors/change-conflict.error.ts";
 import { NoteChangeNotFoundError } from "../../domain/errors/note-change-not-found.error.ts";
-import type { MemoryChange } from "../../domain/model/note-change.ts";
+import {
+  assertPending,
+  type MemoryChange,
+} from "../../domain/model/note-change.ts";
 import { rewriteNote } from "../../domain/model/topic.ts";
 import type { ConfirmNoteChangePort } from "../../ports/in/confirm-note-change.port.ts";
 import type { FindNotePort } from "../../ports/in/find-note.port.ts";
@@ -28,11 +31,7 @@ export class ConfirmNoteChangeUseCase implements ConfirmNoteChangePort {
     const out = this.unitOfWork.run(() => {
       const change = this.noteChanges.get(id);
       if (!change) throw new NoteChangeNotFoundError(id);
-      if (change.status !== "pending") {
-        throw new ChangeConflictError(
-          `change ${id} is ${change.status}, not pending`,
-        );
-      }
+      assertPending(change);
       const found = this.findNote.execute(
         new FindNoteQuery(memoryRoot, change.agent, change.noteId),
       );
