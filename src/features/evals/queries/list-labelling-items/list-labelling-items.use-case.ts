@@ -5,14 +5,16 @@ import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-a
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
-import { isLabeller } from "../../domain/model/eval-item.ts";
+import { isLabeller, JUDGE_AGENT } from "../../domain/model/eval-item.ts";
 import { startOfDay } from "../../domain/model/label-job.ts";
 import {
+  type LabellingItem,
   type LabellingView,
   labellable,
   labellingCounts,
   labellingItems,
   labellingPage,
+  withAttempts,
 } from "../../domain/model/labelling-item.ts";
 import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { ListLabellingItemsPort } from "../../ports/in/list-labelling-items.port.ts";
@@ -23,15 +25,6 @@ import type { LabelJobRepository } from "../../ports/out/label-job.repository.ts
 import type { RubricRepository } from "../../ports/out/rubric.repository.ts";
 import { IsHeldOutQuery } from "../is-held-out/is-held-out.query.ts";
 import type { ListLabellingItemsQuery } from "./list-labelling-items.query.ts";
-
-const memo = <T>(read: (key: string) => T): ((key: string) => T) => {
-  const seen = new Map<string, { value: T }>();
-  return (key) => {
-    const hit = seen.get(key) ?? { value: read(key) };
-    seen.set(key, hit);
-    return hit.value;
-  };
-};
 
 export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
   constructor(
@@ -51,21 +44,7 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
 
   execute({ filter }: ListLabellingItemsQuery): LabellingView {
     const { rubric, state, limit, offset } = filter;
-    const chainOf = (id: string) =>
-      this.findTaskChain.execute(new FindTaskChainQuery(id));
-    const all = labellingItems({
-      judged: labellable(
-        this.judgedItems.items(rubric === undefined ? {} : { rubric }),
-        (agent) =>
-          isLabeller(agent, this.findAgent.execute(new FindAgentQuery(agent))),
-      ),
-      labels: this.labels.list(rubric),
-      jobs: this.labelJobs.list(),
-      rubricSha: memo((name) => this.rubrics.find(name)?.sha ?? null),
-      heldOut: memo((id) => this.isHeldOut.execute(new IsHeldOutQuery(id))),
-      feedback: memo((id) => this.evalTasks.rating(id)),
-      cost: (id) => chainOf(id)[0]?.costUsd ?? null,
-    });
+    const all = this.allItems(rubric);
     const settings = this.labelJobs.settings();
     return {
       settings,
@@ -83,5 +62,46 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
               ...(offset !== undefined && { offset }),
             }),
     };
+  }
+
+  /** Every item, of one rubric when asked; each thing it needs is read once. */
+  private allItems(rubric: string | undefined): LabellingItem[] {
+    const judged = this.judgedItems.items(
+      rubric === undefined ? {} : { rubric },
+    );
+    const agents = new Set(judged.map((j) => j.agent));
+    agents.delete(JUDGE_AGENT);
+    const labellers = new Set(
+      [...agents].filter((agent) =>
+        isLabeller(agent, this.findAgent.execute(new FindAgentQuery(agent))),
+      ),
+    );
+    const listed = labellable(judged, labellers);
+    const shas = new Map<string, string>();
+    for (const name of new Set(listed.map((j) => j.rubric))) {
+      const sha = this.rubrics.find(name)?.sha;
+      if (sha !== undefined) shas.set(name, sha);
+    }
+    const grouped = withAttempts({
+      judged: listed,
+      labels: this.labels.list(rubric),
+      jobs: this.labelJobs.list(),
+      shas,
+    });
+    const tasks = [...new Set(grouped.map((i) => i.taskId))];
+    const costs = new Map<string, number>();
+    for (const { labelTaskId } of grouped.flatMap((i) => i.attempts)) {
+      const cost = this.findTaskChain.execute(
+        new FindTaskChainQuery(labelTaskId),
+      )[0]?.costUsd;
+      if (cost !== undefined) costs.set(labelTaskId, cost);
+    }
+    return labellingItems(grouped, {
+      heldOut: new Set(
+        tasks.filter((id) => this.isHeldOut.execute(new IsHeldOutQuery(id))),
+      ),
+      feedback: new Map(tasks.map((id) => [id, this.evalTasks.rating(id)])),
+      costs,
+    });
   }
 }

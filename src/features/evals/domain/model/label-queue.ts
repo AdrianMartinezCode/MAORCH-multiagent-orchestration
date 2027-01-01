@@ -39,16 +39,15 @@ export function unlabelledItems(
 /**
  * The queue of `unlabelled` items: where the judge and the task's feedback
  * disagree come first, then the newest. A label by feedback or by an agent does
- * not take an item out: only the human's does. `rating` is asked once per task.
+ * not take an item out: only the human's does. `ratings` holds the rating of
+ * the items' tasks.
  */
 export function queueItems(
   unlabelled: readonly JudgedItem[],
-  rating: (taskId: string) => FactRating | null,
+  ratings: ReadonlyMap<string, FactRating | null>,
 ): LabelQueueItem[] {
-  const ratings = new Map<string, FactRating | null>();
   const items: LabelQueueItem[] = [];
   for (const j of unlabelled) {
-    if (!ratings.has(j.taskId)) ratings.set(j.taskId, rating(j.taskId));
     const feedback = ratings.get(j.taskId) ?? null;
     items.push({
       taskId: j.taskId,
@@ -94,9 +93,9 @@ export type LabelQueueView = {
  */
 export function queueSummary(
   queue: readonly LabelQueueItem[],
-  opts: { limit?: number; hidden: (taskId: string) => boolean },
+  opts: { limit?: number; hidden: ReadonlySet<string> },
 ): LabelQueueView {
-  const items = queue.filter((i) => !opts.hidden(i.taskId));
+  const items = queue.filter((i) => !opts.hidden.has(i.taskId));
   const rubrics = new Map<string, { count: number; disagreeing: number }>();
   for (const i of items) {
     const r = rubrics.get(i.rubric) ?? { count: 0, disagreeing: 0 };

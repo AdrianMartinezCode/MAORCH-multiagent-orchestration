@@ -45,6 +45,7 @@ import { GetLabelQueueSummaryUseCase } from "./queries/get-label-queue-summary/g
 import { GetTaskLabelItemUseCase } from "./queries/get-task-label-item/get-task-label-item.use-case.ts";
 import { ListLabelQueueUseCase } from "./queries/list-label-queue/list-label-queue.use-case.ts";
 import { ListLabellingItemsUseCase } from "./queries/list-labelling-items/list-labelling-items.use-case.ts";
+import { ListTasksUnderUseCase } from "./queries/list-tasks-under/list-tasks-under.use-case.ts";
 
 /** What labels offer their entry points. */
 export type LabelUseCases = {
@@ -100,12 +101,12 @@ export function evalLabelsModule(
     getEvalItem,
     isHeldOut,
   );
+  const listTasksUnder = new ListTasksUnderUseCase(listSubtasks, findAgent);
   const checkLabelAnswer = new CheckLabelAnswerUseCase(
     getTaskLabelItem,
     labelJobs,
-    listSubtasks,
+    listTasksUnder,
     findTaskChain,
-    findAgent,
     evalTasks,
   );
   const listLabellingItems = new ListLabellingItemsUseCase(
@@ -143,7 +144,7 @@ export function evalLabelsModule(
       ),
       getLabelItem: new GetLabelItemUseCase(
         getTaskLabelItem,
-        listSubtasks,
+        listTasksUnder,
         findTaskChain,
         findAgent,
         evalTasks,

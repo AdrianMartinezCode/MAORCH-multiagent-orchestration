@@ -6,6 +6,7 @@ import type { LabelJob } from "../../../src/features/evals/domain/model/label-jo
 import { CheckLabelAnswerQuery } from "../../../src/features/evals/queries/check-label-answer/check-label-answer.query.ts";
 import { CheckLabelAnswerUseCase } from "../../../src/features/evals/queries/check-label-answer/check-label-answer.use-case.ts";
 import type { GetTaskLabelItemQuery } from "../../../src/features/evals/queries/get-task-label-item/get-task-label-item.query.ts";
+import { ListTasksUnderUseCase } from "../../../src/features/evals/queries/list-tasks-under/list-tasks-under.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeUseCase } from "./fakes.ts";
@@ -31,9 +32,11 @@ function setup(...jobs: LabelJob[]) {
   const useCase = new CheckLabelAnswerUseCase(
     item,
     new FakeLabelJobs(jobs),
-    new FakeSubtasks({ t_1: [child, judge, labeller] }),
+    new ListTasksUnderUseCase(
+      new FakeSubtasks({ t_1: [child, judge, labeller] }),
+      new FakeAgents([anAgentSpec()]),
+    ),
     new FakeChains(aTask(), child, judge, labeller),
-    new FakeAgents([anAgentSpec()]),
     { trajectory: () => [step] },
   );
   return (...evidence: LabelEvidence[]) =>

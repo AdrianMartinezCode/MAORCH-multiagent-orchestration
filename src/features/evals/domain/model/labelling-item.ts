@@ -164,27 +164,36 @@ const groupByItem = <T extends { taskId: string; rubric: string }>(
   return groups;
 };
 
+/** One judged item with its judge rows, its label and the attempts it shows. */
+export type ItemAttempts = {
+  taskId: string;
+  rubric: string;
+  agent: string;
+  /** The rubric's current version; null when it has no file. */
+  sha: string | null;
+  label: ItemLabel | null;
+  /** Oldest first. */
+  rows: ItemJudgeRow[];
+  attempts: ItemJob[];
+};
+
 /**
- * Every judged item, those needing the human first, then working, queued and
- * labelled; the latest judged first within each. `judged` and `jobs` come
- * oldest first, and `labels` holds the one that counts for each item.
+ * The judged rows grouped by item, each with the attempts it shows. `judged` and
+ * `jobs` come oldest first, `labels` holds the one that counts for each item and
+ * `shas` the current version of each rubric that has a file.
  */
-export function labellingItems(input: {
+export function withAttempts(input: {
   judged: readonly ItemJudgeRow[];
   labels: readonly ItemLabel[];
   jobs: readonly ItemJob[];
-  rubricSha: (rubric: string) => string | null;
-  heldOut: (taskId: string) => boolean;
-  feedback: (taskId: string) => FactRating | null;
-  cost: (labelTaskId: string) => number | null;
-}): LabellingItem[] {
+  shas: ReadonlyMap<string, string>;
+}): ItemAttempts[] {
   const labels = new Map(input.labels.map((l) => [itemKey(l), l]));
   const jobs = groupByItem(input.jobs);
-  const items: LabellingItem[] = [];
-  for (const [key, rows] of groupByItem(input.judged)) {
+  return [...groupByItem(input.judged)].map(([key, rows]) => {
     const { taskId, rubric, agent } = rows[0] as ItemJudgeRow;
     const label = labels.get(key) ?? null;
-    const sha = input.rubricSha(rubric);
+    const sha = input.shas.get(rubric) ?? null;
     const all = jobs.get(key) ?? [];
     // The attempts shown are those at the current version. The human's label
     // stands through a new version, and so does what the agent said before it.
@@ -192,6 +201,25 @@ export function labellingItems(input: {
     if (attempts.length === 0 && label?.by === "human") {
       attempts = all.filter((j) => j.rubricSha === all.at(-1)?.rubricSha);
     }
+    return { taskId, rubric, agent, sha, label, rows, attempts };
+  });
+}
+
+/**
+ * Every judged item, those needing the human first, then working, queued and
+ * labelled; the latest judged first within each. `heldOut` and `feedback` are of
+ * the items' tasks, `costs` of the label tasks of their attempts.
+ */
+export function labellingItems(
+  judged: readonly ItemAttempts[],
+  input: {
+    heldOut: ReadonlySet<string>;
+    feedback: ReadonlyMap<string, FactRating | null>;
+    costs: ReadonlyMap<string, number>;
+  },
+): LabellingItem[] {
+  const items: LabellingItem[] = [];
+  for (const { taskId, rubric, agent, sha, label, rows, attempts } of judged) {
     const job = attempts.reduce<ItemJob | null>(
       (latest, j) => (!latest || j.attempt > latest.attempt ? j : latest),
       null,
@@ -199,12 +227,13 @@ export function labellingItems(input: {
     const { state, reason, error } = itemState({
       label,
       rubricSha: sha,
-      heldOut: input.heldOut(taskId),
+      heldOut: input.heldOut.has(taskId),
       job,
     });
-    const costs = attempts
-      .map((j) => input.cost(j.labelTaskId))
-      .filter((c) => c !== null);
+    const costs = attempts.flatMap((j) => {
+      const cost = input.costs.get(j.labelTaskId);
+      return cost === undefined ? [] : [cost];
+    });
     items.push({
       taskId,
       rubric,
@@ -234,7 +263,7 @@ export function labellingItems(input: {
         reason: r.reason,
         at: r.at,
       })),
-      feedback: input.feedback(taskId),
+      feedback: input.feedback.get(taskId) ?? null,
       judgedAt: (rows.at(-1) as ItemJudgeRow).at,
     });
   }
@@ -249,8 +278,9 @@ export function labellingItems(input: {
 /** The judge's and every labeller's own tasks are not items, so neither labels the other. */
 export const labellable = <T extends { agent: string }>(
   judged: readonly T[],
-  isLabeller: (agent: string) => boolean,
-): T[] => judged.filter((j) => j.agent !== JUDGE_AGENT && !isLabeller(j.agent));
+  labellers: ReadonlySet<string>,
+): T[] =>
+  judged.filter((j) => j.agent !== JUDGE_AGENT && !labellers.has(j.agent));
 
 /** The view of automatic labelling, as `GET /api/evals/labelling` gives it. */
 export type LabellingView = {
