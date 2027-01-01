@@ -6,6 +6,10 @@ export class FsProfileRepository implements ProfileRepository {
   constructor(private readonly agentsDir: string) {}
 
   all(): Profile[] {
-    return loadProfiles(this.agentsDir).profiles;
+    return this.load().profiles;
+  }
+
+  load() {
+    return loadProfiles(this.agentsDir);
   }
 }
