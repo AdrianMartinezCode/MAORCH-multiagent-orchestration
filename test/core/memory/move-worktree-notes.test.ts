@@ -2,6 +2,7 @@
 // path into the main repo's folder of the same agent.
 import { execFileSync } from "node:child_process";
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -538,5 +539,84 @@ describe("memory move-worktrees", () => {
       1 waiting change on these notes: a moved note has a new id, so confirm will mark the change stale; propose it again
       dry run: nothing was written"
     `);
+  });
+
+  const runCli = (
+    dryRun: boolean,
+    changes: { agent: string; projectKey: string }[] = [],
+  ) => {
+    const lines: string[] = [];
+    const ctx = {
+      out: (l: string) => lines.push(l),
+      features: {
+        memory: {
+          moveWorktreeNotes: useCase(),
+          listNoteChanges: { execute: () => changes },
+        },
+      },
+    } as never;
+    moveWorktreeNotesCli(ctx, memoryRoot, { dryRun, only: [], skip: [] });
+    return lines.join("\n");
+  };
+
+  it("moves same-named removed worktrees of two repos to their own repo", async () => {
+    const other = initRepo(join(dir, "x/main"));
+    project("x", join(repo, ".claude/worktrees/x"), { style: ["of app"] });
+    project("x-abc123", join(other, "data/worktrees/x"), {
+      style: ["of other"],
+    });
+
+    const result = await move();
+
+    expect(
+      result.moves.flatMap((m) => m.sources).map((s) => s.outcome),
+    ).toEqual(["moved", "moved"]);
+    expect(readdirSync(join(agentDir(), "projects")).sort()).toEqual(
+      [targetKey(), targetKey(other)].sort(),
+    );
+  });
+
+  it("skips a source when the repo's topic it joins holds a prose line", async () => {
+    const to = target();
+    const text = `${topicText(["own"])}some prose\n`;
+    writeFileSync(join(to, "style.md"), text);
+    const from = project("feature-tree", worktree, { style: ["moved"] });
+
+    const result = await move();
+
+    expect(readFileSync(join(to, "style.md"), "utf8")).toBe(text);
+    expect(existsSync(from)).toBe(true);
+    expect(result.skipped).toMatchObject([
+      { agent: "alice", key: "feature-tree" },
+    ]);
+  });
+
+  it("keeps the source when a note is saved to it after the plan", async () => {
+    const from = project("feature-tree", worktree, { style: ["early"] });
+    class LateTopics extends FsTopicRepository {
+      private saved = false;
+      override writeTopic(
+        ...args: Parameters<FsTopicRepository["writeTopic"]>
+      ) {
+        super.writeTopic(...args);
+        if (this.saved) return;
+        this.saved = true;
+        appendFileSync(join(from, "style.md"), "- late\n");
+      }
+    }
+
+    const result = await move({}, new LateTopics());
+
+    expect(result.moves[0]?.sources[0]?.outcome).toBe("kept");
+    expect(read(from, "style")?.notes).toEqual(["early", "late"]);
+  });
+
+  it("renames a hex key from the command line with nothing to move", () => {
+    project("app-abc123", repo, { style: ["kept"] });
+
+    runCli(false);
+
+    expect(read(projectDir("app"), "style")?.notes).toEqual(["kept"]);
+    expect(existsSync(projectDir("app-abc123"))).toBe(false);
   });
 });
