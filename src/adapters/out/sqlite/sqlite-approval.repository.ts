@@ -127,16 +127,10 @@ export class SqliteApprovalRepository implements ApprovalRepository {
     ).map(toApproval);
   }
 
-  rejectedByPerson(): Approval[] {
-    // `Approval.dismiss` rejects too: a pending one as `cancel`, an approved one
-    // with its reason.
+  rejected(): Approval[] {
     return (
       this.db
-        .prepare(
-          `SELECT * FROM approvals WHERE status = 'rejected'
-             AND coalesce(decided_by, 'human') != 'cancel'
-             AND coalesce(reason, '') NOT LIKE 'dismissed after approval: %'`,
-        )
+        .prepare("SELECT * FROM approvals WHERE status = 'rejected'")
         .all() as Row[]
     ).map(toApproval);
   }

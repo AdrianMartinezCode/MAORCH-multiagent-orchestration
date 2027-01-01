@@ -108,10 +108,7 @@ export const Approval = {
     if (approval.status !== "approved") return null;
     return { ...approval, status: "used" };
   },
-  /**
-   * A person rejected it; a dismissal is no rejection (ADR 0093). The SQLite
-   * `rejectedByPerson` query says the same, held equal by the contract test.
-   */
+  /** A person rejected it; a dismissal is no rejection (ADR 0093). */
   rejectedByPerson(approval: Approval): boolean {
     return (
       approval.status === "rejected" &&
