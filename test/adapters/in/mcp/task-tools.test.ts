@@ -46,9 +46,9 @@ beforeEach(() => {
   // Records what was asked for; every task gets the agent's default folder.
   const workspace: TaskWorkspaceGateway = {
     ...gitWorkspace,
-    taskWorkspace: (_root, _target, requested) => {
-      folders.push(requested);
-      return {};
+    repoTop: (_root, path) => {
+      folders.push(path);
+      return { workspace: path };
     },
   };
   project = fsProject(agentsDir);
@@ -216,6 +216,15 @@ describe("task tools: trimmed strings", () => {
   });
 
   it("create_task trims the agent, input and workspace", async () => {
+    // Only an agent that works in a folder may be named one.
+    const file = join(h.root, "agents", "planner", "agent.md");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(
+        "---\n",
+        "---\nroute: claude-code\nworkspaces: [/some]\n",
+      ),
+    );
     const id = idOf(
       await run("create_task", {
         agent: " planner ",

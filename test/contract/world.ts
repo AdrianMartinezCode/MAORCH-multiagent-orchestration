@@ -369,12 +369,10 @@ export async function buildWorld(): Promise<World> {
       ids: systemIds,
       // No git: the folder a task names is taken or refused by its name.
       workspace: {
-        taskWorkspace: (_root, _target, requested) => {
-          if (requested === undefined) return {};
-          return requested === "/home/demo/nowhere"
-            ? { error: `no folder ${requested}` }
-            : { workspace: requested };
-        },
+        repoTop: (_root, path) =>
+          path === "/home/demo/nowhere"
+            ? { error: `no folder ${path}` }
+            : { workspace: path },
       },
       project,
       ...prolog,

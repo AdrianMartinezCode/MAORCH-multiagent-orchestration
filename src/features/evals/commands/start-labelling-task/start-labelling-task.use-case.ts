@@ -3,6 +3,7 @@
 // caller's `create_task`. The job is inserted in the transaction of its task, so
 // a restart neither loses an item nor makes a second task.
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
+import { workspaceRefusal } from "../../../../core/agent/domain/model/task-workspace.ts";
 import type { FindAgentPort } from "../../../../core/agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { PluginRoot } from "../../../../core/plugin/domain/model/plugin-root.ts";
@@ -102,10 +103,13 @@ export class StartLabellingTaskUseCase implements StartLabellingTaskPort {
         : undefined);
     if (!path) return NO_WORKSPACE;
     const root = this.projectRoot.repoDir;
-    const made = this.workspaces.taskWorkspace(root, labeller, path);
+    const made =
+      workspaceRefusal(labeller, path) === null
+        ? this.workspaces.repoTop(root, path)
+        : null;
     // A repo that is gone is kept as named: it must not fail the labelling.
     return (
-      ("workspace" in made && made.workspace) ||
+      (made && "workspace" in made && made.workspace) ||
       this.worktrees.projectPath(root, path)
     );
   }

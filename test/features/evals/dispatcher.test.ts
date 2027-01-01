@@ -286,10 +286,7 @@ describe("labellingTick", () => {
     await tick();
     const { workspace } = made()[0] ?? {};
     expect(workspace).toBeTruthy();
-    const target = { id: "x", route: "claude-code" } as Parameters<
-      typeof gitWorkspace.taskWorkspace
-    >[1];
-    expect(gitWorkspace.taskWorkspace(repo, target, workspace)).toHaveProperty(
+    expect(gitWorkspace.repoTop(repo, workspace as string)).toHaveProperty(
       "error",
     );
   });

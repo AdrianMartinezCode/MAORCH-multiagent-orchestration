@@ -20,7 +20,8 @@ type Options = {
   judged?: Task;
   agentWorkspace?: string;
   maxBudgetUsd?: number;
-  made?: { workspace?: string } | { error: string };
+  made?: { workspace: string } | { error: string };
+  labellerRoute?: "provider";
 };
 
 function setup(options: Options = {}) {
@@ -37,6 +38,7 @@ function setup(options: Options = {}) {
     new FakeAgents([
       anAgentSpec({
         id: "eval-labeller",
+        route: options.labellerRoute ?? "claude-code",
         ...(options.maxBudgetUsd !== undefined && {
           maxBudgetUsd: options.maxBudgetUsd,
         }),
@@ -48,8 +50,8 @@ function setup(options: Options = {}) {
     ]),
     new FakeChains(options.judged ?? aTask()),
     {
-      taskWorkspace: (root, _target, requested) => {
-        asked.push([root, requested]);
+      repoTop: (root, path) => {
+        asked.push([root, path]);
         return options.made ?? { workspace: "/top" };
       },
     },
@@ -183,6 +185,9 @@ describe("StartLabellingTaskUseCase", () => {
     expect(setup({ judged, made: { error: "gone" } }).workspace()).toBe(
       "/repo|/gone",
     );
-    expect(setup({ judged, made: {} }).workspace()).toBe("/repo|/gone");
+    // A labeller that works in no folder is not asked about one.
+    expect(setup({ judged, labellerRoute: "provider" }).workspace()).toBe(
+      "/repo|/gone",
+    );
   });
 });
