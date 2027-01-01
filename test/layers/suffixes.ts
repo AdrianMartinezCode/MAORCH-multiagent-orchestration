@@ -79,7 +79,7 @@ export function suffixFits(suffix: string, place: Place): boolean {
     );
   }
   if (layer === "engine" && place.useCase) {
-    return ["command", "use-case", "port"].includes(suffix);
+    return ["command", "query", "use-case", "port"].includes(suffix);
   }
   switch (suffix) {
     case "command":

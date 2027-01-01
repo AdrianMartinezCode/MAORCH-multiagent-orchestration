@@ -11,6 +11,7 @@ import { FindMessageUseCase } from "../../src/core/message/queries/find-message/
 import { ChargeTaskUseCase } from "../../src/core/task/commands/charge-task/charge-task.use-case.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
+import type { WorkflowRepository } from "../../src/core/workflow/ports/out/workflow.repository.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
 import { featureUseCases } from "../../src/main/features.ts";
 import type { Repositories } from "../../src/main/repositories.ts";
@@ -31,6 +32,7 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
 export const withToolCalls = <
   D extends Omit<RunToolCallDeps, "features" | "auditLog"> & {
     store: Repositories;
+    workflows: WorkflowRepository;
   },
 >(
   deps: D,

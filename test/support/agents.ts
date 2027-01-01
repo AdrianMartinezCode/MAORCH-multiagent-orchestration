@@ -44,7 +44,9 @@ export const fsProject = (
 });
 
 /** The fields of the server's deps that come from the project (ADR 0206). */
-export const projectDeps = (project: TestProject): EntityDeps => ({
+export const projectDeps = (
+  project: TestProject,
+): EntityDeps & { workflows: WorkflowRepository } => ({
   agents: agentModule(project),
   ...pluginModule(project),
   workflows: project.workflows,

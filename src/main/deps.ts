@@ -33,6 +33,7 @@ import {
   type PluginRoots,
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
+import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import { ReadWorkflowUseCase } from "../core/workflow/queries/read-workflow/read-workflow.use-case.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
 import { explainActionModule } from "./gate.module.ts";
@@ -46,7 +47,7 @@ export function entityDeps(
   agentsDir: string,
   pluginRoots: PluginRoots,
   memoryDir?: string,
-): EntityDeps & { agents: AgentModule } {
+): EntityDeps & { agents: AgentModule; workflows: WorkflowRepository } {
   const workflows = new FsWorkflowRepository(agentsDir, pluginRoots);
   return {
     agents: agentModule({

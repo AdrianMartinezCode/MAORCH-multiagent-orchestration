@@ -24,6 +24,7 @@ import { FindMessageUseCase } from "../../src/core/message/queries/find-message/
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import type { TaskWorkspaceGateway } from "../../src/core/task/ports/out/task-workspace.gateway.ts";
 import type { ReactionReaderGateway } from "../../src/features/feedback/ports/out/reaction-reader.gateway.ts";
+import { agentPagesModule } from "../../src/main/agent-pages.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
 import {
   agentGateModule,
@@ -58,10 +59,7 @@ type Filled =
   | "features"
   | "events"
   | "turns"
-  | "liveAgents"
-  | "listReachableAgents"
-  | "getAgentRules"
-  | "getAgentActivity"
+  | "agentPages"
   | "listTurnSteps"
   | "gateQueries"
   | "metrics"
@@ -75,7 +73,6 @@ type Filled =
   | "approvals"
   | "subscriptions"
   | "authenticateExternalCaller"
-  | "listWorktrees"
   | Exclude<keyof EntityDeps, "agentsDir">;
 
 export function createApp({
@@ -163,31 +160,46 @@ export function createApp({
     tasks,
     events,
   });
-  const liveAgents = deps.liveAgents ?? new LiveAgentRegistry();
+  const liveAgents = new LiveAgentRegistry();
   liveAgents.follow(events);
+  const messages = messageApi({
+    ...entities,
+    events,
+    clock: deps.clock,
+    ids: deps.ids,
+  });
+  const { getAgentActivity, listTurnSteps } = turnModule(deps.store.turnReader);
   return app({
-    liveAgents,
     turns: deps.turns ?? new OpenTurnRegistry(deps.ids),
     tables: deps.store.dbTables,
-    ...worktreeListModule({
-      worktreesDir:
-        deps.worktreesDir ?? defaultWorktreesDir(entities.agentsDir),
-      listSpecs: entities.agents.listSpecs,
-      findThreadTask: tasks.findThreadTask,
-      ...keptAfterTimeoutModule(tasks),
-      ...threadReadsModule(deps.store),
+    agentPages: agentPagesModule({
+      ...entities,
+      liveAgents,
+      countQueuedMessages: messages.countQueuedMessages,
+      listPendingApprovals: approvals.listPending,
+      listPendingQuestions: tasks.listPendingQuestions,
+      getAgentActivity,
+      ...worktreeListModule({
+        worktreesDir:
+          deps.worktreesDir ?? defaultWorktreesDir(entities.agentsDir),
+        listSpecs: entities.agents.listSpecs,
+        findThreadTask: tasks.findThreadTask,
+        ...keptAfterTimeoutModule(tasks),
+        ...threadReadsModule(deps.store),
+      }),
+      ...agentGateModule({
+        reachReader,
+        agentRuleReader: new PrologAgentRuleReader(rulesDir),
+      }),
+      ...(deps.models && { findModelKind: deps.models.findModelKind }),
     }),
+    listTurnSteps,
     features,
     ...entities,
     events,
     workflowViews:
       deps.workflowViews ??
       workflowModule({ ...entities, listSubtasks: tasks.listSubtasks }),
-    ...agentGateModule({
-      reachReader,
-      agentRuleReader: new PrologAgentRuleReader(rulesDir),
-    }),
-    ...turnModule(deps.store.turnReader),
     metrics:
       deps.metrics ??
       metricsModule({
@@ -205,14 +217,7 @@ export function createApp({
             ? { explained: explainedPolicy, rules: ruleReader }
             : null,
       }),
-    messages:
-      deps.messages ??
-      messageApi({
-        ...entities,
-        events,
-        clock: deps.clock,
-        ids: deps.ids,
-      }),
+    messages: deps.messages ?? messages,
     subscriptions:
       deps.subscriptions ??
       subscriptionsApi(

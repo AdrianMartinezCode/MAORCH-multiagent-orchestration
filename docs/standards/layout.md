@@ -12,7 +12,7 @@ src/
         out/                 what the entity needs from outside
       commands/<use-case>/   changes something
       queries/<use-case>/    only reads
-    engine/                  long-running processes: dispatcher, runners, turn commit, watchdog, tool-call chain
+    engine/                  long-running processes: dispatcher, runners, turn commit, watchdog, tool-call chain; queries that join entities with what is live
       <use-case>/            one folder per use case: its command or query, port and use case
       runners/, tool-call/   the turns run here, and the chain every tool call passes
       <entity>-tools/        the tools an agent calls inside a turn

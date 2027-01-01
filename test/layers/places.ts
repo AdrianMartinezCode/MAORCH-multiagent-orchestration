@@ -76,9 +76,8 @@ export function classify(file: string): Place {
     const [, entity, rest] = inCore;
     if (entity === "engine") {
       // A use case of the engine is a folder of its own, with its port beside it.
-      const useCase = /^([^/]+)\/[^/]+\.(?:command|use-case|port)\.ts$/.exec(
-        rest,
-      )?.[1];
+      const useCase =
+        /^([^/]+)\/[^/]+\.(?:command|query|use-case|port)\.ts$/.exec(rest)?.[1];
       return {
         layer: entity,
         entityFirst: true,

@@ -6,6 +6,7 @@ import { listenLocal } from "../adapters/in/http/start.ts";
 import { PrologAgentRuleReader } from "../adapters/out/swipl/prolog-agent-rule.reader.ts";
 import { LiveAgentRegistry } from "../core/engine/live-agent.registry.ts";
 import { watchRegistryFile } from "../features/plugins/adapters/in/timer/watch.ts";
+import { agentPagesModule } from "./agent-pages.module.ts";
 import { agentGateModule, gateQueriesModule } from "./gate.module.ts";
 import { messageEntries } from "./message.module.ts";
 import { metricsModule } from "./metrics.module.ts";
@@ -54,29 +55,45 @@ export async function startHttp(
   // Follows the bus before the app and its features subscribe to anything.
   const liveAgents = new LiveAgentRegistry();
   liveAgents.follow(events);
+  const messages = messageEntries({
+    message,
+    store,
+    ...entities,
+    events,
+    ids,
+  });
+  const models = catalog && modelModule({ catalog });
+  const { getAgentActivity, listTurnSteps } = turnModule(store.turnReader);
   const app = createApp({
-    liveAgents,
     tables: store.dbTables,
     features,
     workflowViews,
-    messages: messageEntries({
-      message,
-      store,
-      ...entities,
-      events,
-      ids,
-    }),
+    messages,
     tasks,
     subscriptions,
     authenticateExternalCaller: externalCallers.authenticate,
     ...entities,
-    ...worktreeListModule({
-      worktreesDir,
-      listSpecs: entities.agents.listSpecs,
-      findThreadTask: tasks.findThreadTask,
-      ...kept,
-      ...threadReads,
+    agentPages: agentPagesModule({
+      ...entities,
+      liveAgents,
+      countQueuedMessages: messages.countQueuedMessages,
+      listPendingApprovals: approvals.listPending,
+      listPendingQuestions: tasks.listPendingQuestions,
+      getAgentActivity,
+      ...worktreeListModule({
+        worktreesDir,
+        listSpecs: entities.agents.listSpecs,
+        findThreadTask: tasks.findThreadTask,
+        ...kept,
+        ...threadReads,
+      }),
+      ...agentGateModule({
+        reachReader,
+        agentRuleReader: new PrologAgentRuleReader(rulesDir),
+      }),
+      ...(models && { findModelKind: models.findModelKind }),
     }),
+    listTurnSteps,
     token,
     port,
     ...(opts.noAuth && { noAuth: true }),
@@ -87,11 +104,6 @@ export async function startHttp(
     clock,
     ids,
     approvals,
-    ...agentGateModule({
-      reachReader,
-      agentRuleReader: new PrologAgentRuleReader(rulesDir),
-    }),
-    ...turnModule(store.turnReader),
     metrics: metricsModule({
       reader: store.metricsReader,
       listAgentSpecs: entities.agents.listSpecs,
@@ -103,7 +115,7 @@ export async function startHttp(
       engine: { explained: explainedPolicy, rules: ruleReader },
     }),
     webhooks: sources.webhooks,
-    ...(catalog && { models: modelModule({ catalog }) }),
+    ...(models && { models }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
   });
   // The CLI writes the registry from another process: poll its mtime (ADR 0154).
