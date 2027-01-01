@@ -1,6 +1,5 @@
 // Builds the use cases' deps from a server's files: the registry next to the
 // database, the repos on disk, the human's home folder (ADR 0154).
-import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { systemClock } from "../../../../../adapters/out/system/clock.ts";
@@ -10,6 +9,7 @@ import type { EventPublisher } from "../../../../../core/shared/event.publisher.
 import type { PluginsDeps } from "../../../app/deps.ts";
 import { loadableRoots } from "../../../app/roots.ts";
 import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
+import { FsCoreAgentReader } from "./fs-core-agent.reader.ts";
 import { FsPluginEntryRepository } from "./fs-plugin-entry.repository.ts";
 import { FsPluginSourceReader } from "./fs-plugin-source.reader.ts";
 import { PublishingPluginEntryRepository } from "./publishing-plugin-entry.repository.ts";
@@ -27,21 +27,6 @@ export const diskSource = (): FsPluginSourceReader =>
   // `os.homedir()` reads $HOME on each call, so a test points it at a temp folder.
   new FsPluginSourceReader({ home: homedir() });
 
-/** The core agents: each folder of this server's `agents/` that has an `agent.md` (ADR 0165). */
-function coreAgentIds(agentsDir: string): string[] {
-  try {
-    return readdirSync(agentsDir, { withFileTypes: true })
-      .filter(
-        (e) =>
-          e.isDirectory() && existsSync(join(agentsDir, e.name, "agent.md")),
-      )
-      .map((e) => e.name)
-      .sort();
-  } catch {
-    return [];
-  }
-}
-
 export function pluginsDeps(opts: {
   file: string;
   serverRoot: string;
@@ -55,6 +40,7 @@ export function pluginsDeps(opts: {
   events?: EventPublisher;
 }): PluginsDeps {
   const file: PluginEntryRepository = new FsPluginEntryRepository(opts.file);
+  const coreAgents = new FsCoreAgentReader(join(opts.serverRoot, "agents"));
   return {
     registry: opts.events
       ? new PublishingPluginEntryRepository(file, opts.events)
@@ -62,7 +48,7 @@ export function pluginsDeps(opts: {
     source: diskSource(),
     clock: opts.clock ?? systemClock,
     serverRoot: opts.serverRoot,
-    coreAgents: () => coreAgentIds(join(opts.serverRoot, "agents")),
+    coreAgents: () => coreAgents.ids(),
     tasks: {
       store: opts.store,
       applyTaskChanges: opts.tasks.applyTaskChanges,
