@@ -10,7 +10,7 @@ import { gitWorkspace } from "../../../../src/adapters/out/git/git-workspace.gat
 import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
 import { RefusedError } from "../../../../src/core/shared/refused.error.ts";
-import type { WorkspaceGateway } from "../../../../src/core/worktree/ports/out/workspace.gateway.ts";
+import type { TaskWorkspaceGateway } from "../../../../src/core/task/ports/out/task-workspace.gateway.ts";
 import { systemClock } from "../../../clock.ts";
 import { Harness } from "../../../harness.ts";
 import { prolog } from "../../../prolog.ts";
@@ -44,7 +44,7 @@ beforeEach(() => {
   addExternal(h.store.externals, "term");
   folders = [];
   // Records what was asked for; every task gets the agent's default folder.
-  const workspace: WorkspaceGateway = {
+  const workspace: TaskWorkspaceGateway = {
     ...gitWorkspace,
     taskWorkspace: (_root, _target, requested) => {
       folders.push(requested);

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { createApp } from "../adapters/in/http/app.ts";
 import { freePort, listenLocal } from "../adapters/in/http/start.ts";
+import { startSweeps } from "../adapters/in/timer/sweep-worktrees.ts";
 import type { AntigravitySettings } from "../adapters/out/antigravity/antigravity.runner.ts";
 import { McpCapabilityGateway } from "../adapters/out/capabilities/session.ts";
 import type { ClaudeCliSettings } from "../adapters/out/claude/claude-cli.runner.ts";
@@ -13,8 +14,7 @@ import {
 } from "../adapters/out/definitions/sources.ts";
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
-import type { Gh } from "../adapters/out/git/sweep-facts.ts";
-import { runSweep, startSweeps } from "../adapters/out/git/sweep-run.ts";
+import type { Gh } from "../adapters/out/git/sweep-exec.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { CatalogModelGatewayFactory } from "../adapters/out/models/catalog-model-gateway.factory.ts";
@@ -83,7 +83,7 @@ import { taskModule } from "./task.module.ts";
 import { taskLifecycleModule } from "./task-lifecycle.module.ts";
 import { turnModule } from "./turn.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { worktreeListModule, worktreeModule } from "./worktree.module.ts";
+import { worktreeListModule, worktreeSweepModule } from "./worktree.module.ts";
 
 export type StackOptions = {
   store: Store;
@@ -499,20 +499,19 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     holding: () => dispatcher.holding,
   });
   const stopWatchdog = watchdog.start();
-  const { sweep } = opts;
-  const stopSweeps = sweep
+  const sweeps =
+    opts.sweep &&
+    worktreeSweepModule({
+      ...tasks,
+      ...threadReads,
+      listSpecs: entities.agents.listSpecs,
+      worktreesDir,
+      ...opts.sweep,
+      clock,
+    });
+  const stopSweeps = sweeps
     ? startSweeps({
-        sweep: (signal) =>
-          runSweep({
-            store: {
-              tasks: store.tasks,
-              ...worktreeModule({ ...tasks, ...threadReads }),
-            },
-            specs,
-            worktreesDir,
-            ...sweep,
-            signal,
-          }),
+        sweepWorktrees: sweeps.sweepWorktrees,
         clock,
         warn,
       })

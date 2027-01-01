@@ -1,4 +1,3 @@
-import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { CancelThreadPort } from "../../../core/engine/cancel-thread/cancel-thread.port.ts";
 import type {
   ApprovalUseCases,
@@ -12,11 +11,6 @@ import type { ApplyTaskChangesPort } from "../../../core/task/ports/in/apply-tas
 import type { ListWorkflowsPort } from "../../../core/workflow/ports/in/list-workflows.port.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { Store } from "../../../ports/store/store.ts";
-import type { SweepEntry } from "../../out/git/sweep-apply.ts";
-import { ghCli } from "../../out/git/sweep-facts.ts";
-import { planSweep, type SweepStore } from "../../out/git/sweep-plan.ts";
-import { lastSweep, noPrAttempts, runSweep } from "../../out/git/sweep-run.ts";
-import { defaultWorktreesDir } from "../../out/git/worktrees-dir.ts";
 
 export type CommandContext = {
   /** All the ports: `run` and `serve` hand them to the stack (`main/run.ts`). */
@@ -49,97 +43,3 @@ export type CommandContext = {
 
 /** A bad command line: the usage text follows the message, exit code 2. */
 export class UsageError extends Error {}
-
-/**
- * Shows what the worktree and branch sweep would do with each item
- * (docs/plan/worktree-sweep/spec.md). It does not fetch and changes nothing.
- */
-export async function worktreesPlan(
-  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
-    store: SweepStore;
-  },
-  opts: { worktreesDir?: string; dataDir?: string; json?: boolean } = {},
-): Promise<void> {
-  const plan = await planSweep({
-    store: ctx.store,
-    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
-    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
-    gh: ghCli(),
-    fetch: false,
-    // So that the PRs shown are those a sweep would try.
-    ...(opts.dataDir && { noPr: await noPrAttempts(opts.dataDir) }),
-  });
-  if (opts.json) {
-    ctx.out(JSON.stringify(plan));
-    return;
-  }
-  const list = (repo: string | null) => {
-    for (const i of plan.items.filter((i) => i.repo === repo)) {
-      ctx.out(`${i.folder}  ${i.action}  ${i.reason}`);
-    }
-  };
-  for (const repo of plan.repos) {
-    ctx.out(`repo ${repo.commonDir}`);
-    if (repo.error !== null) ctx.out(repo.error);
-    list(repo.commonDir);
-    if (repo.evalTrials > 0) {
-      ctx.out(`eval trial worktrees: ${repo.evalTrials}`);
-    }
-  }
-  list(null);
-  const totals = Object.entries(plan.totals).map(([a, n]) => `${a} ${n}`);
-  ctx.out(`totals: ${totals.join(", ")}`);
-}
-
-/** One line per thing a sweep did, then how many of each. */
-function printSweep(
-  out: (line: string) => void,
-  entries: readonly SweepEntry[],
-): void {
-  const totals = { removed: 0, "pr-opened": 0, kept: 0, waiting: 0 };
-  for (const e of entries) {
-    totals[e.action]++;
-    const details = [
-      e.reason,
-      ...(e.pr ? [e.pr] : []),
-      ...(e.movedTo
-        ? [`ignored or untracked files moved to ${e.movedTo}`]
-        : []),
-    ];
-    out(`${e.folder}  ${e.action}  ${details.join("  ")}`);
-  }
-  const counts = Object.entries(totals).map(([a, n]) => `${a} ${n}`);
-  out(`totals: ${counts.join(", ")}`);
-}
-
-/** Runs one sweep now: it removes, pushes and opens draft PRs. */
-export async function worktreesPrune(
-  ctx: Pick<CommandContext, "agentsDir" | "agents" | "out"> & {
-    store: SweepStore;
-  },
-  dataDir: string,
-  opts: { worktreesDir?: string } = {},
-): Promise<void> {
-  const { entries } = await runSweep({
-    store: ctx.store,
-    specs: () => ctx.agents.listSpecs.execute(new ListAgentSpecsQuery()),
-    worktreesDir: opts.worktreesDir ?? defaultWorktreesDir(ctx.agentsDir),
-    dataDir,
-  });
-  printSweep(ctx.out, entries);
-}
-
-/** Prints the last sweep recorded in `dataDir`. */
-export async function worktreesReport(
-  dataDir: string,
-  out: (line: string) => void,
-): Promise<void> {
-  const entries = await lastSweep(dataDir);
-  const [first] = entries;
-  if (!first) {
-    out("no sweep recorded");
-    return;
-  }
-  out(`sweep ${first.sweep}`);
-  printSweep(out, entries);
-}

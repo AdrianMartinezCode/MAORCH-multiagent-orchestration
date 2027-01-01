@@ -35,6 +35,7 @@ import type { ReplyTaskPort } from "../core/task/ports/in/reply-task.port.ts";
 import type { ResolveTaskWorkspacePort } from "../core/task/ports/in/resolve-task-workspace.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WatchTaskPort } from "../core/task/ports/in/watch-task.port.ts";
+import type { TaskWorkspaceGateway } from "../core/task/ports/out/task-workspace.gateway.ts";
 import { CheckTaskActionUseCase } from "../core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { FindDelegationFactsUseCase } from "../core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import { GetLatestCursorUseCase } from "../core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
@@ -45,7 +46,6 @@ import { ReadTaskFeedUseCase } from "../core/task/queries/read-task-feed/read-ta
 import { ResolveTaskWorkspaceUseCase } from "../core/task/queries/resolve-task-workspace/resolve-task-workspace.use-case.ts";
 import { WaitForTaskUseCase } from "../core/task/queries/wait-for-task/wait-for-task.use-case.ts";
 import { WatchTaskUseCase } from "../core/task/queries/watch-task/watch-task.use-case.ts";
-import type { WorkspaceGateway } from "../core/worktree/ports/out/workspace.gateway.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
 
@@ -99,7 +99,7 @@ export function taskModule({
   /** The project's folders: a workspace is taken relative to its repo. */
   projectRoot: PluginRoot;
   /** Normalises the folder a new task names (ADR 0073). */
-  workspace: WorkspaceGateway;
+  workspace: TaskWorkspaceGateway;
   clock: Clock;
   ids: IdGenerator;
   events: EventPublisher;

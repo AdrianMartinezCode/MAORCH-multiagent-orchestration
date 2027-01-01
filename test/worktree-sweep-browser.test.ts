@@ -13,17 +13,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  applySweep,
-  type SweepEntry,
-} from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { sweepStore } from "./support/worktrees.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 
 // A worktree's `data/browser/` (screenshots) moves to the files folder, so that
 // it does not keep the worktree.
@@ -113,7 +112,7 @@ const now = () => Date.now() + 30 * DAY;
 
 const plan = () =>
   planSweep({
-    store: sweepStore(store),
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -125,10 +124,10 @@ const plan = () =>
 async function sweep(removeTimeoutMs?: number) {
   return applySweep(
     {
-      store: sweepStore(store),
+      ...sweepPorts(store),
       gh,
       filesDir: files,
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       now,
       ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),
     },

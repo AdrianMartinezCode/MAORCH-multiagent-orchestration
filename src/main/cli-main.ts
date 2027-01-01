@@ -5,9 +5,6 @@ import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   UsageError,
-  worktreesPlan,
-  worktreesPrune,
-  worktreesReport,
 } from "../adapters/in/cli/commands.ts";
 import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
 import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
@@ -19,7 +16,11 @@ import {
 } from "../adapters/in/cli/message/message.commands.ts";
 import { listModelsCli } from "../adapters/in/cli/model/list-models.cli.ts";
 import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
+import { worktreesReport } from "../adapters/in/cli/worktree/get-last-sweep.cli.ts";
+import { worktreesPlan } from "../adapters/in/cli/worktree/plan-worktree-sweep.cli.ts";
+import { worktreesPrune } from "../adapters/in/cli/worktree/sweep-worktrees.cli.ts";
 import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
+import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import type { TraceLimits } from "../adapters/out/sqlite/sqlite-gate-trace.repository.ts";
 import {
@@ -70,7 +71,7 @@ import {
   taskReadsModule,
 } from "./task-lifecycle.module.ts";
 import { workflowModule } from "./workflow.module.ts";
-import { worktreeModule } from "./worktree.module.ts";
+import { sweepReportModule, worktreeSweepModule } from "./worktree.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -540,28 +541,28 @@ async function worktreesCommand(
   let store: ReturnType<typeof openReadOnlyStore> | undefined;
   try {
     if (values.report) {
-      await worktreesReport(dataDir, io.out);
+      await worktreesReport(sweepReportModule(dataDir).getLastSweep, io.out);
       return 0;
     }
     // A sweep changes things: never beside a server, which may run its own.
     if (values.prune) release = lockDatabase(values.db).release;
     store = openReadOnlyStore(values.db);
+    const threadReads = threadReadsModule(store);
+    const entities = entitiesOf(values.agents, values.db, io, values.memory);
     const ctx = {
-      store: {
-        tasks: store.tasks,
-        ...worktreeModule({
-          ...taskReadsModule(store.tasks),
-          ...threadReadsModule(store),
-        }),
-      },
-      ...entitiesOf(values.agents, values.db, io, values.memory),
+      ...worktreeSweepModule({
+        ...taskReadsModule(store.tasks),
+        ...threadReads,
+        listSpecs: entities.agents.listSpecs,
+        worktreesDir:
+          values.worktrees ?? defaultWorktreesDir(entities.agentsDir),
+        dataDir,
+        clock: systemClock,
+      }),
       out: io.out,
     };
-    const dir = values.worktrees !== undefined && {
-      worktreesDir: values.worktrees,
-    };
-    if (values.prune) await worktreesPrune(ctx, dataDir, { ...dir });
-    else await worktreesPlan(ctx, { json: values.json, dataDir, ...dir });
+    if (values.prune) await worktreesPrune(ctx);
+    else await worktreesPlan(ctx, { json: values.json });
     return 0;
   } catch (e) {
     io.err(`error: ${(e as Error).message}`);

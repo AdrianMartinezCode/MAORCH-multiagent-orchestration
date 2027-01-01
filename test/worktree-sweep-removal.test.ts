@@ -12,18 +12,17 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  applySweep,
-  REMOVE_TIMEOUT_MS,
-  type SweepEntry,
-} from "../src/adapters/out/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
+import { REMOVE_TIMEOUT_MS } from "../src/adapters/out/git/sweep-remove.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
-import { sweepStore } from "./support/worktrees.ts";
+import { sweepPorts } from "./support/worktrees.ts";
 
 // A `git worktree remove` that is cut short or fails half way
 // (docs/plan/worktree-sweep/gaps.md, fix 7).
@@ -122,7 +121,7 @@ const now = () => Date.now() + 30 * DAY;
 /** Plans and applies, with the removal limit of the test when given. */
 async function sweep(removeTimeoutMs?: number) {
   const planned = await planSweep({
-    store: sweepStore(store),
+    ...sweepPorts(store),
     specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
@@ -131,10 +130,10 @@ async function sweep(removeTimeoutMs?: number) {
   });
   return applySweep(
     {
-      store: sweepStore(store),
+      ...sweepPorts(store),
       gh,
       filesDir: join(root, "files"),
-      reportPath: join(root, "sweeps.jsonl"),
+      report: new FsSweepReportRepository(root),
       now,
       ...(removeTimeoutMs !== undefined && { removeTimeoutMs }),
     },
