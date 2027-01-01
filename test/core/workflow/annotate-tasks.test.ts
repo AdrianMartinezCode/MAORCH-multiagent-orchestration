@@ -3,12 +3,12 @@ import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { AnnotateTasksQuery } from "../../../src/core/workflow/queries/annotate-tasks/annotate-tasks.query.ts";
 import { AnnotateTasksUseCase } from "../../../src/core/workflow/queries/annotate-tasks/annotate-tasks.use-case.ts";
 import { FindRunStepsUseCase } from "../../../src/core/workflow/queries/find-run-steps/find-run-steps.use-case.ts";
-import { childrenOf, fakeWorkflows, task } from "./fakes.ts";
+import { fakeWorkflows, listSubtasksOf, task } from "./fakes.ts";
 
 const annotate = (tasks: Task[]) =>
   new AnnotateTasksUseCase(
     new FindRunStepsUseCase(
-      { children: childrenOf(tasks) },
+      listSubtasksOf(tasks),
       fakeWorkflows(),
       () => undefined,
     ),

@@ -1,4 +1,6 @@
 import { Task } from "../../../task/domain/model/task.ts";
+import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
+import { ListSubtasksQuery } from "../../../task/queries/list-subtasks/list-subtasks.query.ts";
 import { loopRunStep } from "../../domain/model/loop-run.ts";
 import type { Workflow } from "../../domain/model/workflow.ts";
 import type {
@@ -16,7 +18,7 @@ type Loaded = { workflow: Workflow | null; steps: () => WorkflowStep[] };
 
 export class FindRunStepsUseCase implements FindRunStepsPort {
   constructor(
-    private readonly tasks: { children(id: string): Task[] },
+    private readonly listSubtasks: ListSubtasksPort,
     private readonly workflows: Pick<
       WorkflowRepository,
       "workflows" | "workflow" | "workflowSteps"
@@ -83,16 +85,20 @@ export class FindRunStepsUseCase implements FindRunStepsPort {
     { workflow, steps }: Loaded,
   ): KindRunStep | undefined {
     if (workflow?.kind === "verification-loop") {
-      return loopRunStep(workflow, this.tasks.children(task.id));
+      return loopRunStep(workflow, this.children(task.id));
     }
     if (workflow) {
       const own = this.kinds(workflow.kind);
       if (own?.runStep) return own.runStep(workflow, task);
     }
     const all = steps();
-    const step = stepOf(task, all, this.tasks.children(task.id));
+    const step = stepOf(task, all, this.children(task.id));
     return step
       ? { step: step.id, stepIndex: all.indexOf(step) + 1, steps: all.length }
       : undefined;
+  }
+
+  private children(taskId: string): Task[] {
+    return this.listSubtasks.execute(new ListSubtasksQuery(taskId));
   }
 }

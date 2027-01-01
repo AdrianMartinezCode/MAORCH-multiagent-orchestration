@@ -2,17 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { ListWorkflowsQuery } from "../../../src/core/workflow/queries/list-workflows/list-workflows.query.ts";
 import { ListWorkflowsUseCase } from "../../../src/core/workflow/queries/list-workflows/list-workflows.use-case.ts";
-import { entry, fakeWorkflows, getFrom, listingOf, task } from "./fakes.ts";
+import {
+  entry,
+  fakeWorkflows,
+  listingOf,
+  listWorkflowTasksOf,
+  task,
+} from "./fakes.ts";
 
 const listing = listingOf({ workflows: [entry("dev-change"), entry("loop")] });
 
-/** `naming` is what `workflowTasks()` returns; `others` are only reached by id. */
+/** `naming` are the listed workflow tasks; `others` are only reached as parents. */
 const list = (naming: Task[], others: Task[] = [], of = listing) =>
   new ListWorkflowsUseCase(
-    {
-      workflowTasks: () => naming,
-      get: getFrom([...naming, ...others]),
-    },
+    listWorkflowTasksOf(naming, others),
     fakeWorkflows(of),
   ).execute(new ListWorkflowsQuery());
 

@@ -1,6 +1,8 @@
 // The workflow's queries (ADR 0206), built by hand over one store. A kind
 // another feature adds is looked up in the registry on each call.
 
+import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
+import { ListWorkflowTasksUseCase } from "../core/task/queries/list-workflow-tasks/list-workflow-tasks.use-case.ts";
 import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import type { WorkflowKindReaders } from "../core/workflow/ports/out/workflow-kind.reader.ts";
 import { AnnotateTasksUseCase } from "../core/workflow/queries/annotate-tasks/annotate-tasks.use-case.ts";
@@ -21,16 +23,19 @@ export function workflowModule({
 }): FeatureWorkflowViews {
   const kinds: WorkflowKindReaders = (kind) =>
     registry.workflowKinds.get(kind)?.create({ store, agentsDir });
-  const findRunSteps = new FindRunStepsUseCase(store.tasks, workflows, kinds);
+  const listSubtasks = new ListSubtasksUseCase(store.tasks);
+  const listWorkflowTasks = new ListWorkflowTasksUseCase(store.tasks);
+  const findRunSteps = new FindRunStepsUseCase(listSubtasks, workflows, kinds);
   return {
     annotateTasks: new AnnotateTasksUseCase(findRunSteps),
     listThreadWorkflows: new ListThreadWorkflowsUseCase(
-      store.tasks,
+      listWorkflowTasks,
       findRunSteps,
     ),
-    listWorkflows: new ListWorkflowsUseCase(store.tasks, workflows),
+    listWorkflows: new ListWorkflowsUseCase(listWorkflowTasks, workflows),
     findWorkflow: new FindWorkflowUseCase(
-      store.tasks,
+      listWorkflowTasks,
+      listSubtasks,
       workflows,
       kinds,
       findRunSteps,

@@ -16,6 +16,7 @@ import { FailTaskUseCase } from "../core/task/commands/fail-task/fail-task.use-c
 import { FailTaskRunUseCase } from "../core/task/commands/fail-task-run/fail-task-run.use-case.ts";
 import { MoveTaskUseCase } from "../core/task/commands/move-task/move-task.use-case.ts";
 import { NotifyTaskCallerUseCase } from "../core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
+import { RecordTaskEventUseCase } from "../core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { RecordTaskToolCallUseCase } from "../core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
 import { SettleTaskRunUseCase } from "../core/task/commands/settle-task-run/settle-task-run.use-case.ts";
 import { StartTaskRunUseCase } from "../core/task/commands/start-task-run/start-task-run.use-case.ts";
@@ -27,6 +28,7 @@ import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
+import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
@@ -44,6 +46,7 @@ export type TaskLifecycleModule = MessageModule & {
   failTaskRun: FailTaskRunPort;
   findThreadTask: FindThreadTaskPort;
   notifyTaskCaller: NotifyTaskCallerPort;
+  recordTaskEvent: RecordTaskEventPort;
   recordTaskToolCall: RecordTaskToolCallPort;
   settleTaskRun: SettleTaskRunPort;
   startTaskRun: StartTaskRunPort;
@@ -109,6 +112,7 @@ export function taskLifecycleModule({
     ),
     findThreadTask: new FindThreadTaskUseCase(tasks),
     notifyTaskCaller,
+    recordTaskEvent: new RecordTaskEventUseCase(tasks),
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,

@@ -1,4 +1,6 @@
 import type { Task } from "../../../task/domain/model/task.ts";
+import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
+import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
 import { runWorkflowName } from "../../domain/model/workflow-title.ts";
 import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
 import type { ListThreadWorkflowsPort } from "../../ports/in/list-thread-workflows.port.ts";
@@ -7,8 +9,7 @@ import type { ListThreadWorkflowsQuery } from "./list-thread-workflows.query.ts"
 
 export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
   constructor(
-    /** Newest first. */
-    private readonly tasks: { workflowTasks(): Task[] },
+    private readonly listWorkflowTasks: ListWorkflowTasksPort,
     private readonly findRunSteps: FindRunStepsPort,
   ) {}
 
@@ -19,7 +20,9 @@ export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
     { workflow: string; step?: string }
   > {
     const newest = new Map<string, { name: string; task: Task }>();
-    for (const task of this.tasks.workflowTasks()) {
+    for (const { task } of this.listWorkflowTasks.execute(
+      new ListWorkflowTasksQuery(),
+    )) {
       if (newest.has(task.thread) || !threads.includes(task.thread)) continue;
       const name = runWorkflowName(task.input);
       if (name !== undefined) newest.set(task.thread, { name, task });

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { restart } from "../../../src/adapters/out/system/self-update.ts";
 import { run } from "../../../src/main/run.ts";
+import { workflowModule } from "../../../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
 import { approvalApi, taskPorts } from "../../support/tasks.ts";
 
@@ -39,6 +40,10 @@ describe("server start", () => {
           approvals: approvalApi({ store }),
           db,
           ...projectDeps(fsProject(agents)),
+          workflowViews: workflowModule({
+            store,
+            ...projectDeps(fsProject(agents)),
+          }),
           out: () => {},
           repair: () => {},
         },

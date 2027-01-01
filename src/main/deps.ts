@@ -33,6 +33,7 @@ import {
   type PluginRoots,
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
+import { ReadWorkflowUseCase } from "../core/workflow/queries/read-workflow/read-workflow.use-case.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
 import { explainActionModule } from "./gate.module.ts";
 import { pluginModule } from "./plugin.module.ts";
@@ -46,13 +47,16 @@ export function entityDeps(
   pluginRoots: PluginRoots,
   memoryDir?: string,
 ): EntityDeps & { agents: AgentModule } {
+  const workflows = new FsWorkflowRepository(agentsDir, pluginRoots);
   return {
     agents: agentModule({
       agents: new FsAgentRepository(agentsDir, pluginRoots, memoryDir),
       teams: new FsTeamRepository(agentsDir, pluginRoots),
     }),
     ...pluginModule({ plugins: new FsPluginRepository(pluginRoots) }),
-    workflows: new FsWorkflowRepository(agentsDir, pluginRoots),
+    workflows,
+    // Here and not in `workflow.module.ts`: a turn's context needs no store.
+    readWorkflow: new ReadWorkflowUseCase(workflows, agentsDir),
     projectRoot: corePluginRoot(agentsDir),
     agentsDir,
   };

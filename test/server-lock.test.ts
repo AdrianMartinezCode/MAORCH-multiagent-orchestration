@@ -18,6 +18,7 @@ import {
 } from "../src/adapters/out/system/server-lock.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { approvalApi, taskPorts } from "./support/tasks.ts";
@@ -171,6 +172,10 @@ describe("a second server on the same database", () => {
         approvals: approvalApi({ store }),
         db,
         ...projectDeps(fsProject(agents)),
+        workflowViews: workflowModule({
+          store,
+          ...projectDeps(fsProject(agents)),
+        }),
         out: () => {},
         repair: () => order.push(`repair, locked: ${existsSync(lockPath(db))}`),
       },

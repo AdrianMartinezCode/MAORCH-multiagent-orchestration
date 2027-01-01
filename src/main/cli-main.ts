@@ -281,6 +281,11 @@ export async function main(
     approvals,
     db: values.db,
     ...entities,
+    workflowViews: workflowModule({
+      store,
+      workflows: entities.workflows,
+      agentsDir: entities.agentsDir,
+    }),
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
