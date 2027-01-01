@@ -9,6 +9,7 @@ import {
   parseSources,
   type Sources,
 } from "../../../core/schedule/domain/model/event-sources.ts";
+import { isNoEntry } from "./absent.ts";
 import { trustOf } from "./plugin-checks.ts";
 import { codeProblem } from "./plugin-code.ts";
 import { loadPlugins } from "./plugins.ts";
@@ -87,7 +88,11 @@ export function addAgentSources(
       )
       .map((e) => e.name)
       .sort();
-  } catch {
+  } catch (err) {
+    // A project with no agents folder has no events of its agents.
+    if (!isNoEntry(err)) {
+      sources.errors.push(`${agentsDir}: ${(err as Error).message}`);
+    }
     return sources;
   }
   for (const id of ids) {

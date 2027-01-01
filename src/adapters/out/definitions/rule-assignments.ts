@@ -3,7 +3,7 @@
 // decision 7). Only validated values reach the text (core/gate/domain/
 // model/rule-assignments.ts); a list with a problem gives no clauses and one error per
 // problem, named by file and field. Nothing is cached: every call rereads.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type Catalogue,
@@ -12,7 +12,8 @@ import {
   usesClause,
 } from "../../../core/gate/domain/model/rule-assignments.ts";
 import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
-import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
+import { absent } from "./absent.ts";
 import { agentNamesFor, scopeOf } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadPlugins } from "./plugins.ts";
@@ -160,7 +161,7 @@ export function loadRuleAssignments(
     });
   };
 
-  /** Fail one agent closed for a team file that did not load (ADR 0195). */
+  /** Fail one agent closed for a file of its that did not load (ADR 0195). */
   const hold = (id: string, error: AgentConfigError): void => {
     const held = out.failed.find((f) => f.kind === "agent" && f.id === id);
     if (held) held.errors.push(error);
@@ -211,19 +212,26 @@ function assign(
 ): void {
   const prefix = source.plugin ? `${source.plugin}.` : "";
   for (const folder of agentFolders(source.agentsDir)) {
+    const id = `${prefix}${folder}`;
     const file = join(source.agentsDir, folder, "agent.md");
     let own: Located[] = [];
     try {
       const { data } = splitFrontmatter(readFileSync(file, "utf8"), file);
-      const raw = (data as { rules?: unknown } | null)?.rules;
-      own = checked(raw, file, source, {
-        kind: "agent",
-        id: `${prefix}${folder}`,
-      });
-    } catch {
-      // A broken agent.md is that agent's own error, shown where it loads.
+      if (typeof data !== "object" || data === null || Array.isArray(data)) {
+        throw new AgentConfigError(file, null, "frontmatter must be a mapping");
+      }
+      const raw = (data as { rules?: unknown }).rules;
+      own = checked(raw, file, source, { kind: "agent", id });
+    } catch (err) {
+      // Its own rules cannot be known, and a turn of it may be running.
+      hold(
+        id,
+        err instanceof AgentConfigError
+          ? err
+          : new AgentConfigError(file, null, (err as Error).message),
+      );
     }
-    emit("agent", `${prefix}${folder}`, source.plugin, [...wide, ...own]);
+    emit("agent", id, source.plugin, [...wide, ...own]);
   }
   const load = loadTeams(source.agentsDir, source.teamsDir, scope);
   const { teams, broken = [] } = load;
@@ -255,10 +263,10 @@ function assign(
 
 /** The folders of `agentsDir` that hold an `agent.md`, sorted. */
 function agentFolders(agentsDir: string): string[] {
-  if (!existsSync(agentsDir)) return [];
+  if (absent(agentsDir)) return [];
   return readdirSync(agentsDir, { withFileTypes: true })
     .filter(
-      (e) => e.isDirectory() && existsSync(join(agentsDir, e.name, "agent.md")),
+      (e) => e.isDirectory() && !absent(join(agentsDir, e.name, "agent.md")),
     )
     .map((e) => e.name)
     .sort();

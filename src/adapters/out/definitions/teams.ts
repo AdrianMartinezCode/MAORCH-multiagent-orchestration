@@ -22,6 +22,7 @@ import {
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
+import { absent, isNoEntry } from "./absent.ts";
 import { agentDirOf, agentNamesFor } from "./agent-names.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
@@ -36,27 +37,27 @@ export function loadTeams(
 ): TeamLoad {
   const root = teamsDir ?? teamsDirFor(agentsDir);
   const load: TeamLoad = { teams: [], errors: [] };
-  if (!existsSync(root)) return load;
-  const agents = agentNamesFor(agentsDir, scope);
-  const claimed = new Map<AgentId, TeamId>();
   let folders: string[];
   try {
     folders = readdirSync(root, { withFileTypes: true })
-      .filter(
-        (e) => e.isDirectory() && existsSync(join(root, e.name, "team.md")),
-      )
+      .filter((e) => e.isDirectory() && !absent(join(root, e.name, "team.md")))
       .map((e) => e.name)
       .sort();
   } catch (err) {
-    load.errors.push(
-      new AgentConfigError(
-        root,
-        null,
-        `cannot read teams folder: ${(err as Error).message}`,
-      ),
+    if (isNoEntry(err)) return load;
+    const error = new AgentConfigError(
+      root,
+      null,
+      `cannot read teams folder: ${(err as Error).message}`,
     );
+    load.errors.push(error);
+    // Nobody knows who its teams have, so it holds as a team file that names
+    // nobody does (ADR 0195).
+    load.broken = [{ error, named: [], open: false }];
     return load;
   }
+  const agents = agentNamesFor(agentsDir, scope);
+  const claimed = new Map<AgentId, TeamId>();
   for (const folder of folders) {
     const dir = join(root, folder);
     const file = join(dir, "team.md");
