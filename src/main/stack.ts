@@ -33,7 +33,6 @@ import { systemIds } from "../adapters/out/system/ids.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import { Dispatcher } from "../core/app/dispatcher.ts";
-import { NativeRunner } from "../core/app/loop.ts";
 import { CodeRunner } from "../core/app/runners/code.ts";
 import { STALL_MINUTES_DEFAULT, startWatchdog } from "../core/app/watchdog.ts";
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
@@ -61,6 +60,7 @@ import {
   cancellingModule,
   decideToolUseModule,
   engineModule,
+  nativeRunnerModule,
   toolCallModule,
 } from "./engine.module.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
@@ -342,7 +342,7 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     events,
     ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
-  const native = new NativeRunner({
+  const { native } = nativeRunnerModule({
     store,
     tasks: runnerTasks,
     ...toolCalls,

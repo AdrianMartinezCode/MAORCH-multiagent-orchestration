@@ -13,7 +13,6 @@ import type {
   CapabilityGateway,
   CapabilitySession,
 } from "../../../src/core/agent/ports/out/capability.gateway.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
 import type { CommitTurnCommand } from "../../../src/core/engine/commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../../../src/core/engine/commit-turn/commit-turn.port.ts";
 import type { ReleaseTurnCommand } from "../../../src/core/engine/release-turn/release-turn.command.ts";
@@ -21,6 +20,7 @@ import type { ReleaseTurnPort } from "../../../src/core/engine/release-turn/rele
 import { ReleaseTurnUseCase } from "../../../src/core/engine/release-turn/release-turn.use-case.ts";
 import type { RunToolCallCommand } from "../../../src/core/engine/run-tool-call/run-tool-call.command.ts";
 import type { RunToolCallPort } from "../../../src/core/engine/run-tool-call/run-tool-call.port.ts";
+import { NativeRunner } from "../../../src/core/engine/runners/native.runner.ts";
 import type { ThreadContext } from "../../../src/core/gate/domain/model/gate-input.ts";
 import type { Message } from "../../../src/core/message/domain/model/message.ts";
 import type { GetThreadContextPort } from "../../../src/core/message/ports/in/get-thread-context.port.ts";
@@ -30,11 +30,7 @@ import type { ChargeTaskCommand } from "../../../src/core/task/commands/charge-t
 import type { ChargeTaskPort } from "../../../src/core/task/ports/in/charge-task.port.ts";
 import type { TurnResult } from "../../../src/core/turn/domain/model/turn.ts";
 import { systemClock } from "../../clock.ts";
-import { hostPorts } from "../../ports.ts";
-import { prolog } from "../../prolog.ts";
-import { fsProject } from "../../support/agents.ts";
 import { enqueue } from "../../support/messages.ts";
-import { taskApi } from "../../support/tasks.ts";
 import { RecordingEvents } from "../fakes/recording-events.ts";
 
 class FakeChargeTask implements ChargeTaskPort {
@@ -136,33 +132,20 @@ const newFakes = (root: string) => {
 type Fakes = ReturnType<typeof newFakes>;
 
 /** The only place that builds the runner. */
-const nativeRunner = (fakes: Fakes) => {
-  const { store, events } = fakes;
-  const agentsDir = join(fakes.root, "agents");
-  const tasks = taskApi({
-    store,
-    gate: prolog(agentsDir, { granted: () => false }).gate,
-    project: fsProject(agentsDir),
-    clock: systemClock,
-    events,
-    ...hostPorts,
-  });
-  return new NativeRunner({
-    store,
-    tasks: {
-      ...tasks,
-      chargeTask: fakes.chargeTask,
-      commitTurn: fakes.commitTurn,
-      releaseTurn: fakes.releaseTurn,
-      getThreadContext: fakes.getThreadContext,
-    },
-    models: { get: () => fakes.model },
-    clock: systemClock,
-    events,
-    capabilities: fakes.capabilities,
-    runToolCall: fakes.runToolCall,
-  });
-};
+const nativeRunner = (fakes: Fakes) =>
+  new NativeRunner(
+    fakes.store,
+    fakes.store.tasks,
+    { get: () => fakes.model },
+    fakes.capabilities,
+    fakes.getThreadContext,
+    fakes.runToolCall,
+    fakes.commitTurn,
+    fakes.releaseTurn,
+    fakes.chargeTask,
+    systemClock,
+    fakes.events,
+  );
 
 const { text, toolCall } = FakeModel;
 

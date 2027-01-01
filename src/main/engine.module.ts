@@ -1,6 +1,7 @@
 // The engine's use cases, built by hand (ADR 0206).
 
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import type { CapabilityGateway } from "../core/agent/ports/out/capability.gateway.ts";
 import type { SettleApprovalPort } from "../core/approval/ports/in/settle-approval.port.ts";
 import type { CancelThreadPort } from "../core/engine/cancel-thread/cancel-thread.port.ts";
 import { CancelThreadUseCase } from "../core/engine/cancel-thread/cancel-thread.use-case.ts";
@@ -15,6 +16,7 @@ import {
   type RunToolCallDeps,
   RunToolCallUseCase,
 } from "../core/engine/run-tool-call/run-tool-call.use-case.ts";
+import { NativeRunner } from "../core/engine/runners/native.runner.ts";
 import type { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
 import type { StopTaskPort } from "../core/engine/stop-task/stop-task.port.ts";
 import { StopTaskUseCase } from "../core/engine/stop-task/stop-task.use-case.ts";
@@ -25,11 +27,15 @@ import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts"
 import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
+import type { ModelGatewayFactory } from "../core/model/ports/out/model-gateway.factory.ts";
 import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.port.ts";
+import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
+import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
+import type { AgentRunner } from "../core/turn/ports/out/agent.runner.ts";
 import type {
   Repositories,
   Store,
@@ -108,6 +114,42 @@ export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
   return {
     cancelThread,
     stopTask: new StopTaskUseCase(d.store.tasks, cancelThread),
+  };
+}
+
+export type NativeRunnerModuleDeps = {
+  store: Pick<MessageQueue, "history"> & Pick<Repositories, "tasks">;
+  tasks: {
+    getThreadContext: GetThreadContextPort;
+    commitTurn: CommitTurnPort;
+    releaseTurn: ReleaseTurnPort;
+    chargeTask: ChargeTaskPort;
+  };
+  models: ModelGatewayFactory;
+  capabilities: CapabilityGateway;
+  runToolCall: RunToolCallPort;
+  clock: Clock;
+  events?: EventPublisher | undefined;
+};
+
+/** The runner of `runner: native` agents. */
+export function nativeRunnerModule(d: NativeRunnerModuleDeps): {
+  native: AgentRunner;
+} {
+  return {
+    native: new NativeRunner(
+      d.store,
+      d.store.tasks,
+      d.models,
+      d.capabilities,
+      d.tasks.getThreadContext,
+      d.runToolCall,
+      d.tasks.commitTurn,
+      d.tasks.releaseTurn,
+      d.tasks.chargeTask,
+      d.clock,
+      d.events,
+    ),
   };
 }
 

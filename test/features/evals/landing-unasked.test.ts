@@ -11,8 +11,8 @@ import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definiti
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
-import { NativeRunner } from "../../../src/core/app/loop.ts";
 import type { ModelEvent } from "../../../src/core/model/domain/model/model-call.ts";
+import { nativeRunnerModule } from "../../../src/main/engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
@@ -58,7 +58,7 @@ function setup(steps: ModelEvent[][], agentId = "eval-lead") {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
   const project = fsProject(AGENTS);
-  const native = new NativeRunner(
+  const { native } = nativeRunnerModule(
     withToolCalls({
       clock: systemClock,
       store,
