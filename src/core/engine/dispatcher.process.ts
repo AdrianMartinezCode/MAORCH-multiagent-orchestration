@@ -17,7 +17,8 @@ import type { EventPublisher } from "../shared/event.publisher.ts";
 import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
 import { overBudget } from "../task/domain/model/task-budget.ts";
 import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
-import type { TaskRepository } from "../task/ports/out/task.repository.ts";
+import type { FindThreadTaskPort } from "../task/ports/in/find-thread-task.port.ts";
+import { FindThreadTaskQuery } from "../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { TurnOutcome, TurnResult } from "../turn/domain/model/turn.ts";
 import type { AgentRunner } from "../turn/ports/out/agent.runner.ts";
 import { afterTurn } from "./after-turn.ts";
@@ -42,7 +43,7 @@ export type DispatcherDeps = {
     MessageQueue,
     "activeBefore" | "claimNext" | "exhausted" | "fail"
   >;
-  tasks: Pick<TaskRepository, "ofThread">;
+  findThreadTask: FindThreadTaskPort;
   getThreadContext: ThreadContextReads["getThreadContext"];
   startTurn: StartTurnPort;
   unclaimTurn: UnclaimTurnPort;
@@ -326,7 +327,11 @@ export class DispatcherProcess {
         new GetThreadContextQuery(message),
       ),
       // A task that spent its budget runs no more turns (ADR 0067).
-      ...(overBudget(this.deps.tasks.ofThread(message.thread)) && {
+      ...(overBudget(
+        this.deps.findThreadTask.execute(
+          new FindThreadTaskQuery(message.thread),
+        ),
+      ) && {
         task: { overBudget: true },
       }),
       ...(message.team && { team: message.team }),

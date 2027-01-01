@@ -8,7 +8,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { taskGateFacts } from "../src/core/engine/task-tools/prepare-task.ts";
 import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
-import { taskOfThread } from "../src/core/engine/tool-call/plugins-env.ts";
+import { taskContextOf } from "../src/core/engine/tool-call/plugins-env.ts";
+import { FindThreadTaskQuery } from "../src/core/task/queries/find-thread-task/find-thread-task.query.ts";
+import { FindThreadTaskUseCase } from "../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { runTool } from "../src/core/engine/tool-call/run-tool.ts";
 import { newEffectSink } from "../src/core/engine/tool-call/tool-call-chain.ts";
 import { PLUGINS_TOOLS } from "../src/features/plugins/adapters/in/mcp/tools.ts";
@@ -114,12 +116,15 @@ describe("the task a call works on", () => {
       input: "Set up the plugin",
       workspace: "/some/repo",
     });
-    expect(taskOfThread(world.store, task.thread)).toEqual({
+    const find = new FindThreadTaskUseCase(world.store.tasks);
+    const of = (thread: string) =>
+      taskContextOf(find.execute(new FindThreadTaskQuery(thread)));
+    expect(of(task.thread)).toEqual({
       id: task.id,
       workspace: "/some/repo",
     });
-    expect(taskOfThread(world.store, "t1")).toBeUndefined();
-    expect(taskOfThread(world.store, "task:t_nothere")).toBeUndefined();
+    expect(of("t1")).toBeUndefined();
+    expect(of("task:t_nothere")).toBeUndefined();
   });
 });
 

@@ -1,10 +1,11 @@
 import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
 import { stepDecision } from "../../gate/domain/model/gate-result.ts";
+import { FindThreadTaskQuery } from "../../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { EntityDeps, TaskReads } from "../entity-use-cases.ts";
 import {
   type PluginsEnvSource,
   pluginsEnv,
-  taskOfThread,
+  taskContextOf,
 } from "../tool-call/plugins-env.ts";
 import { runTool } from "../tool-call/run-tool.ts";
 import type { ToolCallContext } from "../tool-call/tool-call-context.ts";
@@ -33,7 +34,11 @@ export class RunToolCallUseCase implements RunToolCallPort {
     const deps = this.deps;
     const { trigger, spec, agent, tools, thread, capabilities } = scope;
     const plugins = pluginsEnv(deps);
-    const task = taskOfThread(deps.store, trigger.thread);
+    const task = taskContextOf(
+      deps.tasks.findThreadTask.execute(
+        new FindThreadTaskQuery(trigger.thread),
+      ),
+    );
     let audited: AuditEntry | undefined;
     const run = () =>
       runTool(call, {

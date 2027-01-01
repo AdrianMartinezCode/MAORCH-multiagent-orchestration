@@ -11,7 +11,8 @@ import {
   stalledError,
   stalledWork,
 } from "../task/domain/model/task-stall.ts";
-import type { TaskRepository } from "../task/ports/out/task.repository.ts";
+import type { FindThreadTaskPort } from "../task/ports/in/find-thread-task.port.ts";
+import { FindThreadTaskQuery } from "../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { RunningTurnRegistry } from "./running-turn.registry.ts";
 import { SettleStalledTurnCommand } from "./settle-stalled-turn/settle-stalled-turn.command.ts";
 import type { SettleStalledTurnPort } from "./settle-stalled-turn/settle-stalled-turn.port.ts";
@@ -23,7 +24,7 @@ const MINUTE = 60_000;
 
 export type WatchdogDeps = {
   queue: Pick<MessageQueue, "activeBefore">;
-  tasks: Pick<TaskRepository, "ofThread">;
+  findThreadTask: FindThreadTaskPort;
   settleStalledTurn: SettleStalledTurnPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
   cancels: RunningTurnRegistry;
@@ -65,14 +66,14 @@ export class WatchdogProcess {
   }
 
   private find(nowMs: number): Stalled[] {
-    const { queue, tasks, cancels, stallMs, parallel } = this.deps;
+    const { queue, findThreadTask, cancels, stallMs, parallel } = this.deps;
     // Everything queued or claimed: an agent's other claimed message may be recent.
     const messages = queue.activeBefore(new Date(nowMs + 1000).toISOString());
     const holding = this.deps.holding?.() ?? false;
     return stalledWork({
       active: messages.map((message) => ({
         message,
-        task: tasks.ofThread(message.thread),
+        task: findThreadTask.execute(new FindThreadTaskQuery(message.thread)),
         lastBeat: cancels.lastBeat(message.id),
       })),
       nowMs,

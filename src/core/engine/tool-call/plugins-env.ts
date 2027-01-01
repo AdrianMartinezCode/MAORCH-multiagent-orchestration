@@ -1,10 +1,11 @@
 // What the plugin tools read from a call's context (ADR 0160): the registry's
-// inputs and the task of the trigger's thread. One builder for the external
+// inputs and the task of the trigger's thread. One mapping for the external
 // server, native and code turns and the agentbus endpoint.
 
 import type { PluginRoot } from "../../plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../../shared/clock.ts";
 import type { EventPublisher } from "../../shared/event.publisher.ts";
+import type { Task } from "../../task/domain/model/task.ts";
 import type { PluginsEnv, TaskContext } from "./tool-call-context.ts";
 
 /** What a server has that the registry's inputs come from. */
@@ -31,13 +32,8 @@ export function pluginsEnv(from: PluginsEnvSource): PluginsEnv | undefined {
   };
 }
 
-/** The task whose thread this is (`task:<id>`), with the workspace stored at create time. */
-export function taskOfThread(
-  store: Pick<PluginsEnv["store"], "tasks">,
-  thread: string,
-): TaskContext | undefined {
-  if (!thread.startsWith("task:")) return undefined;
-  const task = store.tasks.get(thread.slice("task:".length));
+/** A thread's task as a call sees it, with the workspace stored at create time. */
+export function taskContextOf(task: Task | null): TaskContext | undefined {
   if (!task) return undefined;
   return {
     id: task.id,
