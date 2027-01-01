@@ -2,7 +2,7 @@
 
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { SUMMARY_MAX } from "./reaction-prompt.ts";
-import type { Candidate } from "./reaction-reading.ts";
+import type { Candidate, Reading } from "./reaction-reading.ts";
 
 /** Most tasks one message is read against. */
 export const MAX_CANDIDATES = 3;
@@ -47,6 +47,23 @@ export function candidatesAmong(
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .slice(0, MAX_CANDIDATES)
     .map(summary);
+}
+
+/** The key that makes one message of one session read once. */
+export const readKey = (session: string, uuid: string): string =>
+  `${session}:${uuid}`;
+
+/** The reaction a reading asks to store, or why there is none. */
+export function reactionIn(reading: Reading | null) {
+  if (!reading) return "unread" as const;
+  const { task, rating, lesson, quote } = reading;
+  if (rating === "none" || !task) return "none" as const;
+  return {
+    taskId: task,
+    rating,
+    ...(lesson && { lesson }),
+    ...(quote && { quote }),
+  };
 }
 
 /** The UTC day (`YYYY-MM-DD`) the daily cap counts. */

@@ -19,6 +19,8 @@ import {
   candidatesAmong,
   capReached,
   type ReactionMessage,
+  reactionIn,
+  readKey,
   utcDay,
 } from "../domain/model/reaction-candidates.ts";
 import type { Candidate, Reading } from "../domain/model/reaction-reading.ts";
@@ -151,14 +153,9 @@ function record(
   caller: Caller,
   reading: Reading | null,
 ): ReadOutcome {
-  if (!reading) return "unread";
-  if (reading.rating === "none" || !reading.task) return "none";
-  const kept = recordReaction(deps.store, deps.tasks.getTask, caller, {
-    taskId: reading.task,
-    rating: reading.rating,
-    ...(reading.lesson && { lesson: reading.lesson }),
-    ...(reading.quote && { quote: reading.quote }),
-  });
+  const reaction = reactionIn(reading);
+  if (typeof reaction === "string") return reaction;
+  const kept = recordReaction(deps.store, deps.tasks.getTask, caller, reaction);
   return kept ? "rated" : "kept";
 }
 
@@ -180,7 +177,7 @@ async function readOne(
     }
     return;
   }
-  const key = `${body.session}:${m.uuid}`;
+  const key = readKey(body.session, m.uuid);
   // Claimed before the call: a message is never read twice, even after a crash.
   if (!deps.store.reactionReads.claim(key, body.session, null, at)) return;
   try {
