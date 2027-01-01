@@ -793,3 +793,75 @@ describe("ClaudeCliRunner with a fake claude", () => {
     expect(outcomes[0]?.error).toMatch(/not a git repository/);
   });
 });
+
+describe("ClaudeCliRunner: the turn time limit note", () => {
+  const LIMIT_NOTE =
+    "[runtime] A turn is stopped after 15 minutes, and the task fails on the second stop. Commit each finished piece, and do not start a run that may not finish in time.";
+
+  /** A coder task with one message of `kind` queued in its thread. */
+  function taskMessage(kind: "task" | "reply") {
+    const seeded = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "build it",
+    });
+    if (kind === "reply") moveTask(store.tasks, seeded.id, "working");
+    const message = enqueue(store, {
+      thread: seeded.thread,
+      from: "planner",
+      to: "coder",
+      kind,
+      body: "build it",
+      hops: 0,
+    });
+    return { seeded, message };
+  }
+
+  /** The prompt of the one run that the queued message gets. */
+  async function promptSent(opts: { timeoutMs?: number } = {}) {
+    const { dispatcher } = setup({}, opts);
+    await dispatcher.runOnce();
+    const starts = records().filter((r) => r.argv);
+    expect(starts).toHaveLength(1);
+    const prompt = String(starts[0]?.prompt);
+    expect(prompt).toContain("build it");
+    return prompt;
+  }
+
+  it("tells a task's first turn the time limit before the message", async () => {
+    taskMessage("task");
+    const prompt = await promptSent();
+    expect(prompt).toContain(LIMIT_NOTE);
+    expect(prompt.indexOf(LIMIT_NOTE)).toBeLessThan(prompt.indexOf("build it"));
+  });
+
+  it("states the configured time limit in minutes", async () => {
+    taskMessage("task");
+    const prompt = await promptSent({ timeoutMs: 20 * 60_000 });
+    expect(prompt).toContain(LIMIT_NOTE.replace("15 minutes", "20 minutes"));
+    expect(prompt).not.toContain("15 minutes");
+  });
+
+  it("does not repeat the time limit on a later turn of the task", async () => {
+    taskMessage("reply");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
+  });
+
+  it("gives a turn resumed after a timeout the resume note only", async () => {
+    const { seeded, message } = taskMessage("task");
+    store.tasks.append(seeded.id, "run.timeout", {
+      messageId: message.id,
+      agent: "coder",
+      error: "claude timed out after 900000 ms",
+      count: 1,
+    });
+    const prompt = await promptSent();
+    expect(prompt).toContain("Your last turn was stopped after");
+    expect(prompt).not.toContain("A turn is stopped after");
+  });
+
+  it("does not tell a message outside a task about the time limit", async () => {
+    task("build it");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
+  });
+});
