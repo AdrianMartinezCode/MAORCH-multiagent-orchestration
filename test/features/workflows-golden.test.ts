@@ -192,7 +192,7 @@ describe("workflows golden (before workflows become a feature module)", () => {
         load: m.mask(systemMessage(spec)),
         turn: m.mask(
           systemMessage(
-            withTurnContext(spec, w.store, "t1", w.memoryRoot),
+            withTurnContext(spec, w.store.tasks, "t1", w.memoryRoot),
             "turn text",
           ),
         ),

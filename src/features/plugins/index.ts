@@ -167,8 +167,8 @@ export function pluginModule(deps: PluginModuleDeps): PluginUseCases {
 
 /** The section naming the agents of the plugin whose repo this turn works in. */
 function pluginAgentsContext(spec: AgentSpec, turn: TurnContext): string {
-  if (spec.plugin || !turn.store || turn.thread === null) return "";
-  const task = turn.store.tasks.ofThread(turn.thread);
+  if (spec.plugin || !turn.tasks || turn.thread === null) return "";
+  const task = turn.tasks.ofThread(turn.thread);
   const workspace = actingWorkspace(task, spec);
   const agents = workspace ? turn.pluginAgentsOf(workspace) : null;
   return pluginAgentsSection(spec, agents ?? []);
