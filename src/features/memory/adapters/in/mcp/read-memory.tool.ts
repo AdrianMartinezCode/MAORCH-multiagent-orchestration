@@ -3,6 +3,7 @@ import { RefusedError } from "../../../../../core/shared/refused.error.ts";
 import type { ExternalTool } from "../../../../types.ts";
 import { FindNoteQuery } from "../../../queries/find-note/find-note.query.ts";
 import { AGENT, DATA, NOTE_ID, str } from "./memory.args.ts";
+import { noteResponse } from "./note.response.ts";
 
 export const readMemoryTool: ExternalTool = {
   name: "read_memory",
@@ -27,6 +28,9 @@ export const readMemoryTool: ExternalTool = {
         "not_found",
       );
     }
-    return { ...found.note, description: found.topic.description };
+    return {
+      ...noteResponse(found.note),
+      description: found.topic.description,
+    };
   },
 };

@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ConfirmNoteChangeUseCase } from "../../../src/features/memory/commands/confirm-note-change/confirm-note-change.use-case.ts";
 import { ChangeConflictError } from "../../../src/features/memory/domain/errors/change-conflict.error.ts";
 import { NoteChangeNotFoundError } from "../../../src/features/memory/domain/errors/note-change-not-found.error.ts";
-import { FakeUnitOfWork, ROLE, topic } from "./fakes.ts";
+import { clock, FakeUnitOfWork, ROLE, stamp, topic } from "./fakes.ts";
 import { oneNote } from "./note-fakes.ts";
 
 function proposed(newText: string | null) {
   const world = oneNote();
   const { id } = world.changes.propose({
+    ...stamp,
     agent: "a1",
     scope: "role",
     projectKey: null,
@@ -24,6 +25,7 @@ function proposed(newText: string | null) {
     world.changes,
     world.topics,
     world.find,
+    clock,
   );
   return { ...world, work, confirm, command: { memoryRoot: "/mem", id } };
 }
@@ -56,7 +58,7 @@ describe("ConfirmNoteChangeUseCase", () => {
 
   it("refuses a change that is not pending", () => {
     const { changes, confirm, command } = proposed(null);
-    changes.decide(command.id, "rejected", "human");
+    changes.decide(command.id, "rejected", "human", stamp.proposedAt);
     const run = () => confirm.execute(command);
     expect(run).toThrow(ChangeConflictError);
     expect(run).toThrow(`change ${command.id} is rejected, not pending`);

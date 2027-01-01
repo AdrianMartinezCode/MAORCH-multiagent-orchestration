@@ -9,11 +9,11 @@ export type NoteView = {
   project: { key: string; path: string | null } | null;
   topic: string;
   text: string;
-  origin_task: string | null;
+  originTask: string | null;
   created: string | null;
-  topic_modified: string | null;
-  read_only: boolean;
-  pending_change: string | null;
+  topicModified: string | null;
+  readOnly: boolean;
+  pendingChange: string | null;
 };
 
 export type NoteFilter = {
@@ -93,11 +93,11 @@ export function noteViews(
         project,
         topic: topic.name,
         text,
-        origin_task: from.task,
+        originTask: from.task,
         created: from.created,
-        topic_modified: topic.modified,
-        read_only: topic.readOnly === true,
-        pending_change: of.pending.get(id) ?? null,
+        topicModified: topic.modified,
+        readOnly: topic.readOnly === true,
+        pendingChange: of.pending.get(id) ?? null,
       },
     };
   });

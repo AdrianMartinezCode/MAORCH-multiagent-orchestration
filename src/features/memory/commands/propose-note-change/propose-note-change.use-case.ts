@@ -1,6 +1,8 @@
 // Stores a proposed edit or delete of one note and changes nothing on disk
 // (ADR 0169). A newer proposal for the same note replaces the earlier one.
 
+import type { Clock } from "../../../../core/shared/clock.ts";
+import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
 import { InvalidNoteTextError } from "../../domain/errors/invalid-note-text.error.ts";
 import { InvalidTopicError } from "../../domain/errors/invalid-topic.error.ts";
 import { NoteNotFoundError } from "../../domain/errors/note-not-found.error.ts";
@@ -18,6 +20,8 @@ export class ProposeNoteChangeUseCase implements ProposeNoteChangePort {
   constructor(
     private readonly noteChanges: Pick<NoteChangeRepository, "propose">,
     private readonly findNote: FindNotePort,
+    private readonly ids: Pick<IdGenerator, "shortId">,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute(command: ProposeNoteChangeCommand): MemoryChange {
@@ -27,12 +31,14 @@ export class ProposeNoteChangeUseCase implements ProposeNoteChangePort {
     );
     if (!found) throw new NoteNotFoundError(noteId, agent);
     const { note } = found;
-    if (note.read_only) {
+    if (note.readOnly) {
       throw new InvalidTopicError(
         `topic '${note.topic}' is read-only (the old MEMORY.md)`,
       );
     }
     return this.noteChanges.propose({
+      id: `mc_${this.ids.shortId()}`,
+      proposedAt: new Date(this.clock.now()).toISOString(),
       agent,
       scope: note.scope,
       projectKey: note.project?.key ?? null,

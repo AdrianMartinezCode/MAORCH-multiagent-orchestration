@@ -11,27 +11,28 @@ export type ChangeStatus =
 
 /** One proposed edit or delete of one note: the exact note and texts, nothing a retry could widen. */
 export type MemoryChange = {
-  id: string;
-  agent: string;
-  scope: "role" | "project";
+  readonly id: string;
+  readonly agent: string;
+  readonly scope: "role" | "project";
   /** The project folder key; null for role notes. */
-  projectKey: string | null;
-  topic: string;
-  noteId: string;
-  op: ChangeOp;
-  oldText: string;
+  readonly projectKey: string | null;
+  readonly topic: string;
+  readonly noteId: string;
+  readonly op: ChangeOp;
+  readonly oldText: string;
   /** Null for a delete. */
-  newText: string | null;
-  proposedBy: string;
-  proposedAt: string;
-  status: ChangeStatus;
-  decidedBy: string | null;
-  decidedAt: string | null;
-  reason: string | null;
+  readonly newText: string | null;
+  readonly proposedBy: string;
+  readonly proposedAt: string;
+  readonly status: ChangeStatus;
+  readonly decidedBy: string | null;
+  readonly decidedAt: string | null;
+  readonly reason: string | null;
 };
 
 export type NewMemoryChange = Pick<
   MemoryChange,
+  | "id"
   | "agent"
   | "scope"
   | "projectKey"
@@ -41,4 +42,5 @@ export type NewMemoryChange = Pick<
   | "oldText"
   | "newText"
   | "proposedBy"
+  | "proposedAt"
 >;

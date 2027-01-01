@@ -1,6 +1,7 @@
 // Saves one note to a topic (ADR 0125). Synchronous, with no await between read
 // and write: turns share one process, so no two interleave.
 
+import type { Clock } from "../../../../core/shared/clock.ts";
 import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
 import type { FindThreadTaskPort } from "../../../../core/task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../../../../core/task/queries/find-thread-task/find-thread-task.query.ts";
@@ -30,6 +31,7 @@ export class RememberNoteUseCase implements RememberNotePort {
       "readTopic" | "writeTopic" | "scopeDir"
     >,
     private readonly findThreadTask: FindThreadTaskPort,
+    private readonly clock: Pick<Clock, "now">,
   ) {}
 
   execute({ turn, scope, topic, note, options }: RememberNoteCommand): {
@@ -73,7 +75,11 @@ export class RememberNoteUseCase implements RememberNotePort {
     if (changed) {
       // Only now create the project folder and its `.path`.
       const target = this.topics.scopeDir(agentMem, repo, scope, true);
-      this.topics.writeTopic(requiredDir(target), after);
+      this.topics.writeTopic(
+        requiredDir(target),
+        after,
+        new Date(this.clock.now()),
+      );
     }
     return { added: changed && fresh, notes: after.notes.length };
   }

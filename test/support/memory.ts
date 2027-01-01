@@ -55,9 +55,12 @@ const topics = new FsTopicRepository();
 const personalNotes = new ClaudePersonalNotesReader();
 const feature = memoryFeature({ topics, personalNotes });
 
+import { systemClock } from "../../src/adapters/out/system/clock.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+
 export const readTopic = (dir: string, name: string) =>
   topics.readTopic(dir, name);
-export const writeTopic = (dir: string, topic: Topic, at?: Date) =>
+export const writeTopic = (dir: string, topic: Topic, at = new Date()) =>
   topics.writeTopic(dir, topic, at);
 export const projectKey = (
   agentMemDir: string,
@@ -99,8 +102,12 @@ export function runMemoryTool(
     agent: { memoryRoot },
     features: {
       memory: {
-        rememberNote: new RememberNoteUseCase(topics, findThreadTask),
-        forgetNote: new ForgetNoteUseCase(topics, findThreadTask),
+        rememberNote: new RememberNoteUseCase(
+          topics,
+          findThreadTask,
+          systemClock,
+        ),
+        forgetNote: new ForgetNoteUseCase(topics, findThreadTask, systemClock),
         recallTopic: new RecallTopicUseCase(topics, findThreadTask),
         recallPersonalNote: new RecallPersonalNoteUseCase(
           personalNotes,
@@ -210,6 +217,7 @@ export function applyImport(
     repository,
     { execute: () => [{ id, dir: agentDir }] as never },
     new ListRecentTasksUseCase(store.tasks),
+    systemClock,
   ).execute(new ImportNotesCommand(dirname(agentMemDir), { dryRun: false }));
 }
 
@@ -233,6 +241,8 @@ const modules = ({ store, agents, agentsDir }: NotesCtx) =>
     listRecentTasks: new ListRecentTasksUseCase(store.tasks),
     findMessage: new FindMessageUseCase(store),
     agentsDir,
+    ids: systemIds,
+    clock: systemClock,
   });
 
 export const proposeChange = (

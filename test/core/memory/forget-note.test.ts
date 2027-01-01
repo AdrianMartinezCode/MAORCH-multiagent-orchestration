@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ForgetNoteCommand } from "../../../src/features/memory/commands/forget-note/forget-note.command.ts";
 import { ForgetNoteUseCase } from "../../../src/features/memory/commands/forget-note/forget-note.use-case.ts";
-import { FakeTopics, noTask, ROLE, topic, turn } from "./fakes.ts";
+import { clock, FakeTopics, noTask, ROLE, topic, turn } from "./fakes.ts";
 
 const setup = () => {
   const topics = new FakeTopics();
   topics.put(ROLE, topic("ci", ["run lint", "run tests"]));
-  return { topics, useCase: new ForgetNoteUseCase(topics, noTask) };
+  return { topics, useCase: new ForgetNoteUseCase(topics, noTask, clock) };
 };
 
 describe("ForgetNoteUseCase", () => {

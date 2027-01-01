@@ -10,9 +10,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { NoteResponse } from "../src/features/memory/adapters/in/mcp/note.response.ts";
 import { ChangeConflictError } from "../src/features/memory/domain/errors/change-conflict.error.ts";
 import type { MemoryChange } from "../src/features/memory/domain/model/note-change.ts";
-import type { NoteView } from "../src/features/memory/domain/model/note-view.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
@@ -152,7 +152,7 @@ const del = (note_id: string) => propose("delete_memory", { note_id });
 const listed = async (args: Record<string, unknown>) => {
   const out = await tool("list_memory", args);
   if (typeof out === "string") throw new Error(out);
-  return (out as { notes: NoteView[] }).notes;
+  return (out as { notes: NoteResponse[] }).notes;
 };
 
 const stored = () => h.store.memoryChanges.all();
@@ -910,6 +910,8 @@ describe("the page's routes", () => {
   it("an unknown change id is 404 on confirm and reject", async () => {
     // A known change is rejected first, so a missing route is not mistaken for a 404.
     const known = h.store.memoryChanges.propose({
+      id: "mc_known",
+      proposedAt: new Date().toISOString(),
       agent: "writer",
       scope: "role",
       projectKey: null,
@@ -970,6 +972,8 @@ describe("pnpm cli memory changes, confirm and reject", () => {
   function proposeInDb(noteIdOf = idOf("Short")) {
     const s = new SqliteStore(db);
     const c = s.memoryChanges.propose({
+      id: "mc_cli",
+      proposedAt: new Date().toISOString(),
       agent: "writer",
       scope: "role",
       projectKey: null,
@@ -1004,7 +1008,7 @@ describe("pnpm cli memory changes, confirm and reject", () => {
     seed();
     const c = proposeInDb("n_000000000000");
     const s = new SqliteStore(db);
-    s.memoryChanges.decide(c.id, "rejected", "human");
+    s.memoryChanges.decide(c.id, "rejected", "human", new Date().toISOString());
     s.close();
     expect((await cli("memory", "changes")).out).not.toContain(c.id);
     expect((await cli("memory", "changes", "--all")).out).toContain(c.id);

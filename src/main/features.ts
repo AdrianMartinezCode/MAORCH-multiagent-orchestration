@@ -127,6 +127,8 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     listRecentTasks: deps.listRecentTasks,
     findMessage: messageReadsModule(store).findMessage,
     agentsDir: deps.agentsDir,
+    ids: deps.ids,
+    clock: deps.clock,
   });
   return {
     plans: planModule(deps),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RememberNoteCommand } from "../../../src/features/memory/commands/remember-note/remember-note.command.ts";
 import { RememberNoteUseCase } from "../../../src/features/memory/commands/remember-note/remember-note.use-case.ts";
 import {
+  clock,
   FakeTopics,
   noProject,
   noTask,
@@ -13,7 +14,7 @@ import {
 
 const setup = () => {
   const topics = new FakeTopics();
-  return { topics, useCase: new RememberNoteUseCase(topics, noTask) };
+  return { topics, useCase: new RememberNoteUseCase(topics, noTask, clock) };
 };
 
 describe("RememberNoteUseCase", () => {

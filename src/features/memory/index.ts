@@ -3,6 +3,8 @@ import type { AgentSpec } from "../../core/agent/domain/model/agent-spec.ts";
 import type { CheckAgentExistsPort } from "../../core/agent/ports/in/check-agent-exists.port.ts";
 import type { ListAgentListingsPort } from "../../core/agent/ports/in/list-agent-listings.port.ts";
 import type { FindMessagePort } from "../../core/message/ports/in/find-message.port.ts";
+import type { Clock } from "../../core/shared/clock.ts";
+import type { IdGenerator } from "../../core/shared/id.generator.ts";
 import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import type { FindThreadTaskPort } from "../../core/task/ports/in/find-thread-task.port.ts";
 import type { ListRecentTasksPort } from "../../core/task/ports/in/list-recent-tasks.port.ts";
@@ -95,6 +97,10 @@ export type MemoryModuleDeps = {
   findMessage: FindMessagePort;
   /** The `agents/` folder. */
   agentsDir: string;
+  /** The ids of proposed changes. */
+  ids: IdGenerator;
+  /** The time of a write, a proposal and a decision. */
+  clock: Clock;
 };
 
 /** Memory's use cases, built once per process. */
@@ -110,6 +116,8 @@ export function memoryModule({
   listRecentTasks,
   findMessage,
   agentsDir,
+  ids,
+  clock,
 }: MemoryModuleDeps): MemoryUseCases {
   const listNotes = new ListNotesUseCase(
     topics,
@@ -122,8 +130,8 @@ export function memoryModule({
   const findNote = new FindNoteUseCase(listNotes);
   const getAgentMemory = new GetAgentMemoryUseCase(topics);
   return {
-    rememberNote: new RememberNoteUseCase(topics, findThreadTask),
-    forgetNote: new ForgetNoteUseCase(topics, findThreadTask),
+    rememberNote: new RememberNoteUseCase(topics, findThreadTask, clock),
+    forgetNote: new ForgetNoteUseCase(topics, findThreadTask, clock),
     recallTopic: new RecallTopicUseCase(topics, findThreadTask),
     recallPersonalNote: new RecallPersonalNoteUseCase(
       personalNotes,
@@ -132,18 +140,29 @@ export function memoryModule({
     listNotes,
     findNote,
     listNoteChanges: new ListNoteChangesUseCase(noteChanges),
-    proposeNoteChange: new ProposeNoteChangeUseCase(noteChanges, findNote),
+    proposeNoteChange: new ProposeNoteChangeUseCase(
+      noteChanges,
+      findNote,
+      ids,
+      clock,
+    ),
     confirmNoteChange: new ConfirmNoteChangeUseCase(
       unitOfWork,
       noteChanges,
       topics,
       findNote,
+      clock,
     ),
-    rejectNoteChange: new RejectNoteChangeUseCase(unitOfWork, noteChanges),
+    rejectNoteChange: new RejectNoteChangeUseCase(
+      unitOfWork,
+      noteChanges,
+      clock,
+    ),
     importNotes: new ImportNotesUseCase(
       topics,
       listAgentListings,
       listRecentTasks,
+      clock,
     ),
     getMemoryOverview: new GetMemoryOverviewUseCase(
       getAgentMemory,

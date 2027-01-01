@@ -61,7 +61,7 @@ export class FsTopicRepository implements TopicRepository {
       });
   }
 
-  writeTopic(dir: string, topic: Topic, now = new Date()): void {
+  writeTopic(dir: string, topic: Topic, now: Date): void {
     const file = join(dir, `${topic.name}.md`);
     if (topic.notes.length === 0) {
       rmSync(file, { force: true });
